@@ -123,6 +123,12 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const currentNumber = isControlled ? (props.value ?? 0) : uncontrolledValue;
   const step = props.step ?? 1;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  let inputRadius = tokens.radii.md;
+  if (config.defaults.input.shape === "pill") {
+    inputRadius = tokens.radii.full;
+  } else if (config.defaults.input.shape === "sharp") {
+    inputRadius = 0;
+  }
   const isInvalid = props.invalid === true || formField?.invalid === true;
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
@@ -372,6 +378,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   }, []);
 
   const surfaceState = deriveNumberInputState(isDisabled, isInvalid, focused, hovered);
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const boundaryShakeMs = Math.max(50, Math.round(320 * Math.max(0, config.motion.durationScale)));
   const activeShake =
@@ -431,7 +438,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
         emphasis={emphasis}
         focused={focused}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={inputRadius}
         state={surfaceState}
         style={{
           display: "flex",
@@ -442,6 +449,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
           gap: tokens.spacing["1"] ?? 4,
           width: "100%",
           boxSizing: "border-box",
+          borderWidth: isBorderless ? 0 : undefined,
           fontVariantNumeric: "tabular-nums",
           animation: activeShake,
         }}

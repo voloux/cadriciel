@@ -13,6 +13,7 @@ export function resolveTextFieldMetrics(
   tokens: CompiledTokenSet,
   size: TextFieldSize,
   baseSize = 16,
+  shape: "rounded" | "pill" | "sharp" = "rounded",
 ): TextFieldMetrics {
   const height = tokens.controlHeights[size];
   const scale = baseSize / 16;
@@ -24,6 +25,12 @@ export function resolveTextFieldMetrics(
     radius = tokens.radii.sm;
   } else if (size === "lg") {
     radius = tokens.radii.lg;
+  }
+
+  if (shape === "pill") {
+    radius = tokens.radii.full;
+  } else if (shape === "sharp") {
+    radius = 0;
   }
 
   return {

@@ -6,6 +6,13 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
   const lightAngle = resolved.surface.refraction.lightAngle;
   const lightAngleMode: "pointer-reactive" | "gyro-reactive" | "fixed" =
     typeof lightAngle === "number" ? "fixed" : lightAngle;
+  const radiusBase =
+    resolved.geometry.radiusMultiplier > 0
+      ? Math.min(
+          9999,
+          Math.round(resolved.geometry.radiusBase / resolved.geometry.radiusMultiplier),
+        )
+      : resolved.geometry.radiusBase;
 
   return {
     preset: resolved.preset,
@@ -14,7 +21,7 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     sansFontFamily: resolved.typography.fontFamily.sans.join(", "),
     baseSize: resolved.typography.baseSize,
     spacingUnit: resolved.geometry.spacingUnit,
-    radiusBase: resolved.geometry.radiusBase,
+    radiusBase,
 
     colorScheme: resolved.color.scheme,
     contrastMode: resolved.color.contrast,
@@ -28,6 +35,9 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     infoColor: resolved.color.semantic.info ?? "",
     canvasLight: resolved.color.canvas.light ?? "",
     canvasDark: resolved.color.canvas.dark ?? "",
+    foregroundMutedLight: resolved.color.foregroundMuted.light ?? "",
+    foregroundMutedDark: resolved.color.foregroundMuted.dark ?? "",
+    preserveBrandSeed: resolved.color.preserveBrandSeed,
 
     material: resolved.surface.material,
     translucencyOpacity: resolved.surface.translucency.opacity,
@@ -43,9 +53,11 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     borderWidth: resolved.surface.border.width,
     borderStyle: resolved.surface.border.style,
     borderOpacity: resolved.surface.border.opacity,
+    borderColorMode: resolved.surface.border.colorMode,
     elevationModel: resolved.surface.elevation.model,
     elevationIntensity: resolved.surface.elevation.intensity,
     elevationOffsetScale: resolved.surface.elevation.offsetScale,
+    elevationShadowTint: resolved.surface.elevation.shadowTint,
     noiseOpacity: resolved.surface.texture.noiseOpacity,
     grainScale: resolved.surface.texture.grainScale,
 
@@ -59,6 +71,8 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     weightBold: resolved.typography.weights.bold,
     lineHeightScale: resolved.typography.lineHeightScale,
     letterSpacingOffset: resolved.typography.letterSpacingOffset,
+    headingTransform: resolved.typography.headingTransform,
+    uiTransform: resolved.typography.uiTransform,
     tabularNumerals: resolved.typography.tabularNumerals,
     opticalSizing: resolved.typography.opticalSizing,
     maxFontScale: resolved.typography.maxFontScale,
@@ -68,6 +82,7 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     touchTargetMin: resolved.geometry.touchTargetMin,
     controlHeightRatio: resolved.geometry.controlHeightRatio,
     borderRadiusCap: resolved.geometry.borderRadiusCap,
+    radiusMultiplier: resolved.geometry.radiusMultiplier,
 
     motionProfile: resolved.motion.profile,
     durationScale: resolved.motion.durationScale,
@@ -148,9 +163,22 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     iconDefaultSize: resolved.icons.defaultSize,
 
     defaultButtonEmphasis: resolved.defaults.button.emphasis,
+    defaultButtonShape: resolved.defaults.button.shape,
+    defaultButtonFontWeight: resolved.defaults.button.fontWeight,
+    defaultButtonTextTransform: resolved.defaults.button.textTransform,
     defaultInputEmphasis: resolved.defaults.input.emphasis,
+    defaultInputShape: resolved.defaults.input.shape,
+    defaultInputBorderless: resolved.defaults.input.borderless,
+    defaultCardEmphasis: resolved.defaults.card.emphasis,
+    defaultCardRadius: resolved.defaults.card.radius,
+    defaultBadgeEmphasis: resolved.defaults.badge.emphasis,
+    defaultBadgeShape: resolved.defaults.badge.shape,
+    defaultBadgeTextTransform: resolved.defaults.badge.textTransform,
+    defaultTabsVariant: resolved.defaults.tabs.variant,
+    defaultAvatarShape: resolved.defaults.avatar.shape,
     defaultSheetBackdropBlur: resolved.defaults.sheet.backdropBlur,
     defaultToastPosition: resolved.defaults.toast.position,
+    defaultSwitchShape: resolved.defaults.switch.shape,
     defaultFirstDayOfWeek: resolved.defaults.date.firstDayOfWeek,
   };
 }

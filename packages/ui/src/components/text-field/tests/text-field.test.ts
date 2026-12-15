@@ -74,4 +74,72 @@ await describe("TextField", async () => {
     assert.ok(html.includes('aria-invalid="true"'));
     assert.ok(html.includes("3/3"));
   });
+
+  await it("honors config.defaults.input.shape for pill and sharp inputs", () => {
+    const pillHtml = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { input: { shape: "pill" } } } },
+        createElement(TextField, { placeholder: "Search" }),
+      ),
+    );
+    assert.ok(pillHtml.includes('data-vx-radius="9999"'));
+
+    const sharpHtml = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { input: { shape: "sharp" } } } },
+        createElement(TextField, { placeholder: "Code" }),
+      ),
+    );
+    assert.ok(sharpHtml.includes('data-vx-radius="0"'));
+  });
+
+  await it("honors config.defaults.input.borderless at rest while preserving focused and invalid borders", () => {
+    const restTree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "outlined", defaults: { input: { borderless: true } } } },
+        createElement(TextField, { placeholder: "Borderless", testId: "borderless-field" }),
+      ),
+    );
+
+    try {
+      const root = restTree.getByTestId("borderless-field-root");
+      const frame = root.querySelector('[data-vx-surface="recessed"]');
+      assert.ok(frame instanceof HTMLElement);
+      assert.equal(frame.style.borderWidth, "0px");
+
+      const input = restTree.getByTestId("borderless-field");
+      act(() => {
+        input.focus();
+      });
+      assert.notEqual(frame.style.borderWidth, "0px");
+      assert.ok(frame.style.borderWidth.length > 0);
+    } finally {
+      restTree.unmount();
+    }
+
+    const invalidTree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "outlined", defaults: { input: { borderless: true } } } },
+        createElement(TextField, {
+          placeholder: "Invalid",
+          invalid: true,
+          testId: "invalid-borderless-field",
+        }),
+      ),
+    );
+
+    try {
+      const root = invalidTree.getByTestId("invalid-borderless-field-root");
+      const frame = root.querySelector('[data-vx-surface="recessed"]');
+      assert.ok(frame instanceof HTMLElement);
+      assert.notEqual(frame.style.borderWidth, "0px");
+      assert.ok(frame.style.borderWidth.length > 0);
+    } finally {
+      invalidTree.unmount();
+    }
+  });
 });

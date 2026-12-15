@@ -66,16 +66,20 @@ export function resolveHeadingStyle(
   const fontFamily = config.typography.fontFamily[config.typography.roles.heading].join(", ");
   const weightValue =
     options.level <= 2 ? config.typography.weights.bold : config.typography.weights.semibold;
+  const letterSpacingValue = config.typography.headingLetterSpacing ?? scale.letterSpacing;
+  const textTransform =
+    config.typography.headingTransform === "uppercase" ? "uppercase" : undefined;
 
   const baseStyle: PrimitiveStyle = {
     margin: 0,
     fontFamily,
     fontSize: scale.fontSize,
     lineHeight: `${String(scale.lineHeight)}px`,
-    letterSpacing: `${String(scale.letterSpacing)}em`,
+    letterSpacing: `${String(letterSpacingValue)}em`,
     fontWeight: toFontWeight(weightValue),
     color,
     textAlign: options.align,
+    textTransform,
     textWrap: "balance",
   };
 

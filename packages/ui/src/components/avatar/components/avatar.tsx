@@ -38,7 +38,7 @@ export function Avatar(props: AvatarProps): ReactElement {
     alt,
     name = "",
     size = "md",
-    shape = "circle",
+    shape,
     tone,
     presence,
     pulse = false,
@@ -62,9 +62,16 @@ export function Avatar(props: AvatarProps): ReactElement {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [hovered, setHovered] = useState(false);
 
+  const resolvedShape = shape ?? config.defaults.avatar.shape;
   const metrics = avatarSizeMap[size];
-  const borderRadius =
-    shape === "circle" ? tokens.radii.full : Math.max(4, Math.round(metrics.dimension * 0.26));
+  let borderRadius: number;
+  if (resolvedShape === "circle") {
+    borderRadius = tokens.radii.full;
+  } else if (resolvedShape === "square") {
+    borderRadius = 0;
+  } else {
+    borderRadius = Math.max(4, Math.round(metrics.dimension * 0.26));
+  }
   const showImage = src !== undefined && src.length > 0 && failedSrc !== src;
   const isImageLoaded = showImage && loadedSrc === src;
   const hasName = name.trim().length > 0;
@@ -86,7 +93,14 @@ export function Avatar(props: AvatarProps): ReactElement {
   }, [src]);
 
   const outerDimension = storyRing ? metrics.dimension + 6 : metrics.dimension;
-  const outerRadius = shape === "circle" ? tokens.radii.full : borderRadius + 3;
+  let outerRadius: number;
+  if (resolvedShape === "circle") {
+    outerRadius = tokens.radii.full;
+  } else if (resolvedShape === "square") {
+    outerRadius = 0;
+  } else {
+    outerRadius = borderRadius + 3;
+  }
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {

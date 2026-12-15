@@ -5,7 +5,11 @@ export interface PresetDefinition {
   readonly surface: ResolvedVolouxConfig["surface"];
   readonly motionProfile: ResolvedVolouxConfig["motion"]["profile"];
   readonly interaction: Pick<ResolvedVolouxConfig["interaction"], "press" | "hover" | "focusRing">;
-  readonly defaults: Pick<ResolvedVolouxConfig["defaults"], "button" | "input" | "sheet">;
+  readonly defaults: {
+    readonly button: Pick<ResolvedVolouxConfig["defaults"]["button"], "emphasis">;
+    readonly input: Pick<ResolvedVolouxConfig["defaults"]["input"], "emphasis">;
+    readonly sheet: ResolvedVolouxConfig["defaults"]["sheet"];
+  };
   readonly radiusMultiplier: number;
   readonly borderRadiusCap?: number | undefined;
   readonly icons?:
@@ -22,9 +26,9 @@ export interface PresetDefinition {
   readonly neutralTint?: { readonly chroma: number; readonly hue: number } | undefined;
   readonly typography?:
     | {
-        readonly bodyRole?: "sans" | "serif" | "mono" | undefined;
+        readonly bodyRole?: "sans" | "display" | "serif" | "mono" | undefined;
         readonly headingRole?: "sans" | "display" | "serif" | "mono" | undefined;
-        readonly uiRole?: "sans" | "mono" | undefined;
+        readonly uiRole?: "sans" | "display" | "serif" | "mono" | undefined;
         readonly scaleRatio?: number | undefined;
         readonly weights?:
           | {

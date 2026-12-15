@@ -111,4 +111,41 @@ await describe("Switch", async () => {
     assert.ok(ltrHtml.includes("translate3d("));
     assert.ok(rtlHtml.includes("translate3d(-"));
   });
+
+  await it("honors config.defaults.switch.shape for pill, rounded, and sharp track and thumb radii", () => {
+    const cases: ReadonlyArray<{
+      readonly shape: "pill" | "rounded" | "sharp";
+      readonly expectedTrackRadius: string;
+      readonly expectedThumbRadius: string;
+    }> = [
+      { shape: "pill", expectedTrackRadius: "9999", expectedThumbRadius: "9999px" },
+      { shape: "rounded", expectedTrackRadius: "8", expectedThumbRadius: "5px" },
+      { shape: "sharp", expectedTrackRadius: "0", expectedThumbRadius: "0px" },
+    ];
+
+    for (const entry of cases) {
+      const tree = renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated", defaults: { switch: { shape: entry.shape } } } },
+          createElement(Switch, {
+            checked: true,
+            label: `${entry.shape} switch`,
+            testId: `switch-${entry.shape}`,
+          }),
+        ),
+      );
+      try {
+        const root = tree.getByTestId(`switch-${entry.shape}`);
+        const track = root.querySelector("[data-vx-radius]");
+        assert.ok(track instanceof HTMLElement, `Expected track for ${entry.shape}`);
+        assert.equal(track.getAttribute("data-vx-radius"), entry.expectedTrackRadius);
+        const thumb = track.firstElementChild;
+        assert.ok(thumb instanceof HTMLElement, `Expected thumb for ${entry.shape}`);
+        assert.equal(thumb.style.borderRadius, entry.expectedThumbRadius);
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
 });

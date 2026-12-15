@@ -377,7 +377,12 @@ export function Select(props: SelectProps): ReactElement {
     lg: tokens.radii.lg,
   };
   const triggerPaddingInline = triggerPaddingBySize[size];
-  const triggerRadius = triggerRadiusBySize[size];
+  let triggerRadius = triggerRadiusBySize[size];
+  if (config.defaults.input.shape === "pill") {
+    triggerRadius = tokens.radii.full;
+  } else if (config.defaults.input.shape === "sharp") {
+    triggerRadius = 0;
+  }
 
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -402,6 +407,8 @@ export function Select(props: SelectProps): ReactElement {
   } else if (triggerHovered) {
     triggerSurfaceState = "hover";
   }
+
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !triggerFocused && !open;
 
   let triggerTone = tone;
   if (isInvalid) {
@@ -483,6 +490,7 @@ export function Select(props: SelectProps): ReactElement {
             width: "100%",
             paddingInline: triggerPaddingInline,
             boxSizing: "border-box",
+            borderWidth: isBorderless ? 0 : undefined,
           }}
           tier="recessed"
           tone={triggerTone}

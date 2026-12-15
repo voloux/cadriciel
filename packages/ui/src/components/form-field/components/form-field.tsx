@@ -140,6 +140,9 @@ export function FormField(props: FormFieldProps): ReactElement {
                 lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 fontWeight: resolveFontWeight(config.typography.weights.medium),
                 color: hasError ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+                textTransform:
+                  config.typography.uiTransform === "uppercase" ? "uppercase" : undefined,
+                letterSpacing: config.typography.uiTransform === "uppercase" ? "0.04em" : undefined,
               }}
             >
               {props.label}

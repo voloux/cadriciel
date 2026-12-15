@@ -6,6 +6,13 @@ export interface TypographyScaleConfig {
         readonly mono?: readonly string[] | undefined;
       }
     | undefined;
+  readonly roles?:
+    | {
+        readonly body?: "sans" | "display" | "serif" | "mono" | undefined;
+        readonly heading?: "sans" | "display" | "serif" | "mono" | undefined;
+        readonly ui?: "sans" | "display" | "serif" | "mono" | undefined;
+      }
+    | undefined;
   readonly scaleRatio?: number | undefined;
   readonly weights?:
     | {
@@ -17,6 +24,9 @@ export interface TypographyScaleConfig {
     | undefined;
   readonly lineHeightScale?: number | undefined;
   readonly letterSpacingOffset?: number | undefined;
+  readonly headingLetterSpacing?: number | undefined;
+  readonly headingTransform?: "none" | "uppercase" | undefined;
+  readonly uiTransform?: "none" | "uppercase" | undefined;
   readonly tabularNumerals?: boolean | undefined;
   readonly opticalSizing?: boolean | undefined;
   readonly maxFontScale?: number | undefined;

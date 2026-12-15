@@ -88,4 +88,55 @@ await describe("Card", async () => {
     assert.ok(html.includes('data-vx-radius="24"'));
     assert.ok(html.includes("Glass card"));
   });
+
+  await it("uses config.defaults.card emphasis, tier, and radius while explicit props take precedence", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            geometry: { spacingUnit: 4, radiusBase: 8 },
+            defaults: { card: { emphasis: "outline", tier: "recessed", radius: "sm" } },
+          },
+        },
+        createElement(Card, { testId: "default-card" }, createElement("span", null, "Default")),
+        createElement(
+          Card,
+          { emphasis: "glass", tier: "base", radius: 20, testId: "override-card" },
+          createElement("span", null, "Override"),
+        ),
+        createElement(
+          VolouxProvider,
+          { config: { defaults: { card: { radius: "none" } } } },
+          createElement(
+            Card,
+            { radius: 24, padding: 8, testId: "outer-card" },
+            createElement(
+              Card,
+              { testId: "sharp-nested-card" },
+              createElement("span", null, "Sharp"),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      const defaultCard = tree.getByTestId("default-card");
+      assert.equal(defaultCard.getAttribute("data-vx-emphasis"), "outline");
+      assert.equal(defaultCard.getAttribute("data-vx-surface"), "recessed");
+      assert.equal(defaultCard.getAttribute("data-vx-radius"), "6");
+
+      const overrideCard = tree.getByTestId("override-card");
+      assert.equal(overrideCard.getAttribute("data-vx-emphasis"), "glass");
+      assert.equal(overrideCard.getAttribute("data-vx-surface"), "base");
+      assert.equal(overrideCard.getAttribute("data-vx-radius"), "20");
+
+      const sharpNestedCard = tree.getByTestId("sharp-nested-card");
+      assert.equal(sharpNestedCard.getAttribute("data-vx-radius"), "0");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

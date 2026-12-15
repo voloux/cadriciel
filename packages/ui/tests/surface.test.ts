@@ -1198,4 +1198,421 @@ await describe("@voloux/ui/surface", async () => {
       tree.unmount();
     }
   });
+
+  await it("honors neutral glass translucency.opacity, custom surface/border, borderless dark cards, bottom-lip, and shadowTint", () => {
+    const appleGlassTokens = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "liquid-glass",
+        palette: { brand: "#007AFF", neutral: "#8E8E93" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 14 },
+        surface: { translucency: { opacity: 0.52, blur: 24, tintStrength: 0 } },
+      }),
+    );
+    const appleGlass = resolveSurfaceRecipe(appleGlassTokens, {
+      tier: "raised",
+      emphasis: "glass",
+      tone: "neutral",
+      state: "rest",
+      scheme: "light",
+    });
+    assert.equal(appleGlass.backgroundColor, "rgba(255, 255, 255, 0.52)");
+
+    const raycastTokens = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "frosted-acrylic",
+        palette: { brand: "#FF6363", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        color: { surface: { dark: "#1C1C1E" } },
+        surface: { translucency: { opacity: 0.72, blur: 20, tintStrength: 0.2 } },
+      }),
+    );
+    const raycastGlass = resolveSurfaceRecipe(raycastTokens, {
+      tier: "raised",
+      emphasis: "glass",
+      tone: "neutral",
+      state: "rest",
+      scheme: "dark",
+    });
+    assert.ok(raycastGlass.backgroundColor.endsWith(", 0.72)"));
+
+    const spotifyTokens = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "elevated",
+        palette: { brand: "#1DB954", neutral: "#727272" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 8 },
+        color: {
+          canvas: { dark: "#121212" },
+          surface: { dark: "#181818" },
+          surfaceRecessed: { dark: "#0A0A0A" },
+          preserveBrandSeed: true,
+        },
+        surface: { border: { width: 0, style: "none" } },
+      }),
+    );
+    const spotifyCardRest = resolveSurfaceRecipe(spotifyTokens, {
+      tier: "raised",
+      emphasis: "soft",
+      tone: "neutral",
+      state: "rest",
+      scheme: "dark",
+    });
+    const spotifyCardHover = resolveSurfaceRecipe(spotifyTokens, {
+      tier: "raised",
+      emphasis: "soft",
+      tone: "neutral",
+      state: "hover",
+      scheme: "dark",
+    });
+    const spotifyRecessed = resolveSurfaceRecipe(spotifyTokens, {
+      tier: "recessed",
+      emphasis: "soft",
+      tone: "neutral",
+      state: "rest",
+      scheme: "dark",
+    });
+    assert.equal(spotifyCardRest.backgroundColor, "#181818");
+    assert.ok(
+      parseColorToOklch(spotifyCardHover.backgroundColor).l >
+        parseColorToOklch(spotifyCardRest.backgroundColor).l,
+    );
+    assert.equal(spotifyRecessed.backgroundColor, "#0a0a0a");
+    assert.equal(spotifyCardRest.borderWidth, 0);
+    assert.equal(spotifyCardRest.borderStyle, "none");
+    assert.equal(spotifyCardRest.borderColor, "transparent");
+
+    const duolingoTokens = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#58CC02", neutral: "#777777" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 14 },
+        color: { border: { light: "#E5E5E5" }, preserveBrandSeed: true },
+        surface: {
+          border: { width: 2, style: "solid", opacity: 1 },
+          elevation: { model: "bottom-lip", intensity: 1, offsetScale: 1 },
+        },
+      }),
+    );
+    const duoBtnRest = resolveSurfaceRecipe(duolingoTokens, {
+      tier: "raised",
+      emphasis: "solid",
+      tone: "brand",
+      state: "rest",
+      scheme: "light",
+    });
+    const duoBtnPress = resolveSurfaceRecipe(duolingoTokens, {
+      tier: "raised",
+      emphasis: "solid",
+      tone: "brand",
+      state: "press",
+      scheme: "light",
+    });
+    const duoCardRest = resolveSurfaceRecipe(duolingoTokens, {
+      tier: "raised",
+      emphasis: "outline",
+      tone: "neutral",
+      state: "rest",
+      scheme: "light",
+    });
+    assert.ok(duoBtnRest.boxShadow.startsWith("0 4px 0px 0px #"));
+    assert.ok(
+      extractFirstColorLuminance(duoBtnRest.boxShadow) <
+        parseColorToOklch(duolingoTokens.light.ramps.brand.step9).l,
+    );
+    assert.ok(duoBtnPress.boxShadow.startsWith("0 0px 0px 0px #"));
+    assert.equal(duoBtnPress.transformTranslateY, 4);
+    assert.equal(duoCardRest.borderColor, "#e5e5e5");
+    assert.equal(duoCardRest.boxShadow, "0 4px 0px 0px #e5e5e5");
+
+    const stripeTokens = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "elevated",
+        palette: { brand: "#635BFF", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 8 },
+        surface: {
+          border: { colorMode: "tone" },
+          elevation: { model: "layered-shadow", intensity: 1, shadowTint: "brand" },
+        },
+      }),
+    );
+    const stripeCard = resolveSurfaceRecipe(stripeTokens, {
+      tier: "raised",
+      emphasis: "soft",
+      tone: "brand",
+      state: "rest",
+      scheme: "light",
+    });
+    assert.equal(stripeCard.borderColor, stripeTokens.light.ramps.brand.step9);
+    assert.equal(stripeCard.boxShadow.includes("rgba(15, 23, 42,"), false);
+
+    const hardBrandTokens = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "brutalist",
+        palette: { brand: "#FF385C", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 0 },
+        surface: { elevation: { model: "hard-offset", shadowTint: "brand" } },
+      }),
+    );
+    const hardBrand = resolveSurfaceRecipe(hardBrandTokens, {
+      tier: "raised",
+      emphasis: "outline",
+      tone: "neutral",
+      state: "rest",
+      scheme: "light",
+    });
+    assert.ok(hardBrand.boxShadow.includes(hardBrandTokens.light.ramps.brand.step9));
+  });
+
+  await it("preserves new color, surface, typographyScale, and defaults fields across nested VolouxProviders", () => {
+    let samePresetConfig: ReturnType<typeof useVolouxConfig> | undefined;
+    let switchedPresetConfig: ReturnType<typeof useVolouxConfig> | undefined;
+
+    function useSameReader(): ReactElement {
+      samePresetConfig = useVolouxConfig();
+      return createElement("span", null, "same");
+    }
+
+    function useSwitchedReader(): ReactElement {
+      switchedPresetConfig = useVolouxConfig();
+      return createElement("span", null, "switched");
+    }
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            color: {
+              brand: { light: "#171717", dark: "#FFFFFF" },
+              surface: { dark: "#111111" },
+              surfaceRecessed: { dark: "#050505" },
+              foreground: { dark: "#EDEDED" },
+              border: { dark: "#262626" },
+              preserveBrandSeed: true,
+            },
+            surface: { border: { colorMode: "strong" }, elevation: { shadowTint: "brand" } },
+            typographyScale: {
+              roles: { heading: "display", ui: "mono" },
+              headingLetterSpacing: -0.03,
+              headingTransform: "uppercase",
+              uiTransform: "uppercase",
+            },
+            defaults: {
+              button: { shape: "pill", fontWeight: "bold", textTransform: "uppercase" },
+              input: { shape: "pill" },
+              card: { emphasis: "outline", tier: "base", radius: "sm" },
+              badge: { emphasis: "soft", shape: "rounded", textTransform: "uppercase" },
+              tabs: { variant: "segmented" },
+              avatar: { shape: "square" },
+            },
+          },
+          scheme: "dark",
+        },
+        createElement(
+          VolouxProvider,
+          { config: { layout: { direction: "rtl" } } },
+          createElement(useSameReader),
+        ),
+        createElement(
+          VolouxProvider,
+          { config: { preset: "flat" } },
+          createElement(useSwitchedReader),
+        ),
+      ),
+    );
+
+    try {
+      assert.ok(samePresetConfig !== undefined);
+      assert.equal(samePresetConfig.color.brand.dark, "#FFFFFF");
+      assert.equal(samePresetConfig.color.surface.dark, "#111111");
+      assert.equal(samePresetConfig.color.preserveBrandSeed, true);
+      assert.equal(samePresetConfig.surface.border.colorMode, "strong");
+      assert.equal(samePresetConfig.surface.elevation.shadowTint, "brand");
+      assert.equal(samePresetConfig.typography.roles.heading, "display");
+      assert.equal(samePresetConfig.typography.roles.ui, "mono");
+      assert.equal(samePresetConfig.typography.headingLetterSpacing, -0.03);
+      assert.equal(samePresetConfig.typography.headingTransform, "uppercase");
+      assert.equal(samePresetConfig.typography.uiTransform, "uppercase");
+      assert.equal(samePresetConfig.defaults.button.shape, "pill");
+      assert.equal(samePresetConfig.defaults.card.emphasis, "outline");
+      assert.equal(samePresetConfig.defaults.card.radius, "sm");
+      assert.equal(samePresetConfig.defaults.badge.textTransform, "uppercase");
+      assert.equal(samePresetConfig.defaults.tabs.variant, "segmented");
+
+      assert.ok(switchedPresetConfig !== undefined);
+      assert.equal(switchedPresetConfig.preset, "flat");
+      assert.equal(switchedPresetConfig.color.brand.dark, "#FFFFFF");
+      assert.equal(switchedPresetConfig.color.surface.dark, "#111111");
+      assert.equal(switchedPresetConfig.color.surfaceRecessed.dark, "#050505");
+      assert.equal(switchedPresetConfig.color.foreground.dark, "#EDEDED");
+      assert.equal(switchedPresetConfig.color.border.dark, "#262626");
+      assert.equal(switchedPresetConfig.color.preserveBrandSeed, true);
+      assert.equal(switchedPresetConfig.surface.border.colorMode, "strong");
+      assert.equal(switchedPresetConfig.surface.elevation.shadowTint, "brand");
+      assert.equal(switchedPresetConfig.typography.roles.heading, "display");
+      assert.equal(switchedPresetConfig.typography.roles.ui, "mono");
+      assert.equal(switchedPresetConfig.typography.headingLetterSpacing, -0.03);
+      assert.equal(switchedPresetConfig.typography.headingTransform, "uppercase");
+      assert.equal(switchedPresetConfig.typography.uiTransform, "uppercase");
+      assert.equal(switchedPresetConfig.defaults.button.shape, "pill");
+      assert.equal(switchedPresetConfig.defaults.button.fontWeight, "bold");
+      assert.equal(switchedPresetConfig.defaults.button.textTransform, "uppercase");
+      assert.equal(switchedPresetConfig.defaults.input.shape, "pill");
+      assert.deepEqual(switchedPresetConfig.defaults.card, {
+        emphasis: "outline",
+        tier: "base",
+        radius: "sm",
+      });
+      assert.deepEqual(switchedPresetConfig.defaults.badge, {
+        emphasis: "soft",
+        shape: "rounded",
+        textTransform: "uppercase",
+      });
+      assert.deepEqual(switchedPresetConfig.defaults.tabs, { variant: "segmented" });
+      assert.deepEqual(switchedPresetConfig.defaults.avatar, { shape: "square" });
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("preserves brand step9 on solid selected state while using step10 on solid hover and press", () => {
+    const tokens = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#58CC02", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        color: { preserveBrandSeed: true },
+      }),
+    );
+
+    for (const scheme of ["light", "dark"] as const) {
+      const ramp = tokens[scheme].ramps.brand;
+      const restRecipe = resolveSurfaceRecipe(tokens, {
+        tier: "raised",
+        emphasis: "solid",
+        tone: "brand",
+        state: "rest",
+        scheme,
+      });
+      const selectedStateRecipe = resolveSurfaceRecipe(tokens, {
+        tier: "raised",
+        emphasis: "solid",
+        tone: "brand",
+        state: "selected",
+        scheme,
+      });
+      const selectedFlagRecipe = resolveSurfaceRecipe(tokens, {
+        tier: "raised",
+        emphasis: "solid",
+        tone: "brand",
+        state: "rest",
+        selected: true,
+        scheme,
+      });
+      const hoverRecipe = resolveSurfaceRecipe(tokens, {
+        tier: "raised",
+        emphasis: "solid",
+        tone: "brand",
+        state: "hover",
+        scheme,
+      });
+      const selectedHoverRecipe = resolveSurfaceRecipe(tokens, {
+        tier: "raised",
+        emphasis: "solid",
+        tone: "brand",
+        state: "hover",
+        selected: true,
+        scheme,
+      });
+      const pressRecipe = resolveSurfaceRecipe(tokens, {
+        tier: "raised",
+        emphasis: "solid",
+        tone: "brand",
+        state: "press",
+        scheme,
+      });
+
+      assert.equal(restRecipe.backgroundColor, ramp.step9);
+      assert.equal(selectedStateRecipe.backgroundColor, ramp.step9);
+      assert.equal(selectedFlagRecipe.backgroundColor, ramp.step9);
+      assert.equal(hoverRecipe.backgroundColor, ramp.step10);
+      assert.equal(selectedHoverRecipe.backgroundColor, ramp.step10);
+      assert.equal(pressRecipe.backgroundColor, ramp.step10);
+      assert.notEqual(ramp.step9, ramp.step10);
+    }
+  });
+
+  await it("propagates foregroundMuted, radiusMultiplier, input.borderless, and switch.shape across nested providers without compounding", () => {
+    let samePresetConfig: ReturnType<typeof useVolouxConfig> | undefined;
+    let switchedPresetConfig: ReturnType<typeof useVolouxConfig> | undefined;
+
+    function useSameReader(): ReactElement {
+      samePresetConfig = useVolouxConfig();
+      return createElement("span", null, "same");
+    }
+
+    function useSwitchedReader(): ReactElement {
+      switchedPresetConfig = useVolouxConfig();
+      return createElement("span", null, "switched");
+    }
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "flat",
+            color: { foregroundMuted: { light: "#555555", dark: "#9CA3AF" } },
+            geometryScale: { radiusMultiplier: 2 },
+            defaults: { input: { borderless: true }, switch: { shape: "rounded" } },
+          },
+        },
+        createElement(
+          VolouxProvider,
+          { config: { layout: { direction: "rtl" } } },
+          createElement(useSameReader),
+        ),
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(useSwitchedReader),
+        ),
+      ),
+    );
+
+    try {
+      assert.ok(samePresetConfig !== undefined);
+      assert.equal(samePresetConfig.color.foregroundMuted.light, "#555555");
+      assert.equal(samePresetConfig.color.foregroundMuted.dark, "#9CA3AF");
+      assert.equal(samePresetConfig.geometry.radiusMultiplier, 2);
+      assert.equal(samePresetConfig.geometry.radiusBase, 20);
+      assert.equal(samePresetConfig.defaults.input.borderless, true);
+      assert.equal(samePresetConfig.defaults.switch.shape, "rounded");
+
+      assert.ok(switchedPresetConfig !== undefined);
+      assert.equal(switchedPresetConfig.preset, "elevated");
+      assert.equal(switchedPresetConfig.color.foregroundMuted.light, "#555555");
+      assert.equal(switchedPresetConfig.color.foregroundMuted.dark, "#9CA3AF");
+      assert.equal(switchedPresetConfig.geometry.radiusMultiplier, 2);
+      assert.equal(switchedPresetConfig.geometry.radiusBase, 20);
+      assert.equal(switchedPresetConfig.defaults.input.borderless, true);
+      assert.equal(switchedPresetConfig.defaults.switch.shape, "rounded");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

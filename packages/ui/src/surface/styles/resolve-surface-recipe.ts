@@ -1,6 +1,7 @@
 import {
   computeConcentricRadius,
   formatColorWithAlpha,
+  oklchToSrgbHex,
   parseColorToOklch,
 } from "@voloux/ui/tokens";
 
@@ -71,7 +72,27 @@ function resolveTierBaseColor(
     return { bg: neutral.step12, fg: neutral.step1 };
   }
   if (tier === "recessed") {
+    if (schemeTokens.hasCustomSurfaceRecessed) {
+      return { bg: schemeTokens.surfaceRecessed, fg: schemeTokens.foreground };
+    }
     return { bg: isDark ? neutral.step1 : neutral.step2, fg: schemeTokens.foreground };
+  }
+  if (
+    schemeTokens.hasCustomSurface &&
+    (tier === "raised" || tier === "floating" || tier === "overlay")
+  ) {
+    if (tier === "raised") {
+      return { bg: schemeTokens.surface, fg: schemeTokens.foreground };
+    }
+    const surfaceOklch = parseColorToOklch(schemeTokens.surface);
+    const lift = tier === "overlay" ? 0.04 : 0.02;
+    const nextL = isDark
+      ? Math.min(0.95, surfaceOklch.l + lift)
+      : Math.min(1, surfaceOklch.l + lift * 0.5);
+    return {
+      bg: oklchToSrgbHex({ l: nextL, c: surfaceOklch.c, h: surfaceOklch.h, alpha: 1 }),
+      fg: schemeTokens.foreground,
+    };
   }
   if (config.preset === "neumorphic" && (tier === "base" || tier === "raised")) {
     return { bg: schemeTokens.canvas, fg: schemeTokens.foreground };
@@ -145,6 +166,31 @@ function applyPaperTone(bg: string, isDark: boolean): string {
   );
 }
 
+function hasExplicitCustomSurface(schemeTokens: SchemeTokenSet, tier: SurfaceTier): boolean {
+  if (tier === "recessed") {
+    return schemeTokens.hasCustomSurfaceRecessed;
+  }
+  if (tier === "raised" || tier === "floating" || tier === "overlay") {
+    return schemeTokens.hasCustomSurface;
+  }
+  return false;
+}
+
+function stepCustomSurfaceBg(
+  baseBg: string,
+  isDark: boolean,
+  isEffectivePress: boolean,
+  isHoverOrSelected: boolean,
+): string {
+  if (!isEffectivePress && !isHoverOrSelected) {
+    return baseBg;
+  }
+  const oklch = parseColorToOklch(baseBg);
+  const delta = isEffectivePress ? 0.06 : 0.03;
+  const nextL = isDark ? Math.min(0.95, oklch.l + delta) : Math.max(0.05, oklch.l - delta);
+  return oklchToSrgbHex({ l: nextL, c: oklch.c, h: oklch.h, alpha: 1 });
+}
+
 function stepInvertedSurfaceBg(
   baseBg: string,
   isDark: boolean,
@@ -187,7 +233,7 @@ function resolveLayer1Colors(
     (isGlassEmphasis || (isGlassMaterial && coords.emphasis !== "solid"));
 
   if (coords.emphasis === "solid") {
-    if (isHoverOrSelected || isEffectivePress) {
+    if (coords.state === "hover" || isEffectivePress) {
       return { backgroundColor: ramp.step10, foregroundColor: ramp.onSolid, isGlassActive: false };
     }
     return { backgroundColor: ramp.step9, foregroundColor: ramp.onSolid, isGlassActive: false };
@@ -261,6 +307,13 @@ function resolveLayer1Colors(
     }
 
     const base = resolveTierBaseColor(schemeTokens, config, coords.tier, neutral);
+    if (coords.tone === "neutral" && hasExplicitCustomSurface(schemeTokens, coords.tier)) {
+      return {
+        backgroundColor: stepCustomSurfaceBg(base.bg, isDark, isEffectivePress, isHoverOrSelected),
+        foregroundColor: base.fg,
+        isGlassActive: false,
+      };
+    }
     if (isEffectivePress) {
       const pressBg =
         coords.tone === "neutral" && material === "paper"
@@ -303,12 +356,12 @@ function resolveLayer1Colors(
 
     if (coords.tone === "neutral") {
       const isFrosted = material === "frosted";
-      let baseAlpha: number;
+      const configuredOpacity = config.surface.translucency.opacity;
+      let fallbackAlpha = 0.42;
       if (isFrosted) {
-        baseAlpha = isDark ? 0.56 : 0.64;
-      } else {
-        baseAlpha = 0.42;
+        fallbackAlpha = isDark ? 0.56 : 0.64;
       }
+      const baseAlpha = configuredOpacity >= 0.98 ? fallbackAlpha : configuredOpacity;
       let stateDelta = 0;
       if (isEffectivePress) {
         stateDelta = isDark ? 0.12 : 0.14;
@@ -316,8 +369,29 @@ function resolveLayer1Colors(
         stateDelta = isDark ? 0.06 : 0.08;
       }
       const alpha = Number(Math.min(0.92, baseAlpha + stateDelta).toFixed(3));
+      const { tintStrength } = config.surface.translucency;
       let bg: string;
-      if (isDark) {
+      if (tintStrength > 0) {
+        const tintSource = schemeTokens.hasCustomSurface
+          ? schemeTokens.surface
+          : schemeTokens.canvas;
+        let baseGlassHex = "#ffffff";
+        if (isDark) {
+          baseGlassHex = isFrosted ? "#181c24" : "#121620";
+        }
+        const baseOklch = parseColorToOklch(baseGlassHex);
+        const sourceOklch = parseColorToOklch(tintSource);
+        const blend = Math.min(0.5, tintStrength);
+        bg = formatColorWithAlpha(
+          {
+            l: baseOklch.l + (sourceOklch.l - baseOklch.l) * blend,
+            c: baseOklch.c + (sourceOklch.c - baseOklch.c) * blend,
+            h: sourceOklch.c > 0.001 ? sourceOklch.h : baseOklch.h,
+            alpha,
+          },
+          alpha,
+        );
+      } else if (isDark) {
         bg = isFrosted ? `rgba(24, 28, 36, ${alpha})` : `rgba(18, 22, 32, ${alpha})`;
       } else {
         bg = `rgba(255, 255, 255, ${alpha})`;
@@ -359,6 +433,13 @@ function resolveLayer1Colors(
 
   if (coords.tone === "neutral") {
     const base = resolveTierBaseColor(schemeTokens, config, coords.tier, neutral);
+    if (hasExplicitCustomSurface(schemeTokens, coords.tier)) {
+      return {
+        backgroundColor: stepCustomSurfaceBg(base.bg, isDark, isEffectivePress, isHoverOrSelected),
+        foregroundColor: base.fg,
+        isGlassActive: false,
+      };
+    }
     const isPhysicalGround =
       config.preset === "neumorphic" ||
       ((material === "clay" || material === "metallic") && coords.tier === "raised");
@@ -438,6 +519,7 @@ function resolveBorder(
   const isInvalid = coords.invalid === true || coords.state === "invalid";
   const isSelected = coords.selected === true || coords.state === "selected";
   const isActiveEdge = coords.state === "hover" || coords.state === "press" || isSelected;
+  const isExplicitBorderless = configured.style === "none" || configured.width === 0;
 
   if (isInvalid) {
     return {
@@ -459,13 +541,12 @@ function resolveBorder(
   }
 
   if (
-    config.preset === "brutalist" ||
-    config.preset === "neo-brutalist" ||
-    config.preset === "high-contrast"
+    configured.colorMode === "foreground" &&
+    (!isExplicitBorderless || coords.emphasis === "outline")
   ) {
     return {
       borderColor: schemeTokens.foreground,
-      borderWidth: Math.max(2, configured.width),
+      borderWidth: Math.max(1, configured.width),
       borderStyle: "solid",
     };
   }
@@ -481,7 +562,16 @@ function resolveBorder(
 
   if (coords.emphasis === "outline") {
     const width = Math.max(1, configured.width);
-    const color = isActiveEdge ? ramp.step9 : ramp.step8;
+    let color: string;
+    if (configured.colorMode === "tone") {
+      color = isActiveEdge ? ramp.step10 : ramp.step9;
+    } else if (coords.tone === "neutral" && schemeTokens.hasCustomBorder) {
+      color = isActiveEdge ? schemeTokens.borderStrong : schemeTokens.borderSubtle;
+    } else if (configured.colorMode === "strong" && coords.tone === "neutral") {
+      color = schemeTokens.borderStrong;
+    } else {
+      color = isActiveEdge ? ramp.step9 : ramp.step8;
+    }
     const style = STRUCTURAL_BORDER_STYLES.has(configured.style) ? configured.style : "solid";
     return { borderColor: color, borderWidth: width, borderStyle: style };
   }
@@ -494,10 +584,43 @@ function resolveBorder(
       ((material === "liquid-glass" || material === "frosted") && coords.emphasis !== "solid"));
 
   if (isGlassSurface) {
+    let glassBorderColor: string;
+    if (coords.tone === "neutral" && schemeTokens.hasCustomBorder) {
+      glassBorderColor = isActiveEdge ? schemeTokens.borderStrong : schemeTokens.borderSubtle;
+    } else {
+      glassBorderColor = isDark ? "rgba(255, 255, 255, 0.16)" : "rgba(255, 255, 255, 0.52)";
+    }
     return {
-      borderColor: isDark ? "rgba(255, 255, 255, 0.16)" : "rgba(255, 255, 255, 0.52)",
+      borderColor: glassBorderColor,
       borderWidth: Math.max(1, configured.width),
       borderStyle: configured.style === "none" ? "solid" : configured.style,
+    };
+  }
+
+  if (isExplicitBorderless) {
+    return { borderColor: "transparent", borderWidth: 0, borderStyle: "none" };
+  }
+
+  const effectiveWidth =
+    configured.style === "hairline" ? Math.min(1, configured.width) : configured.width;
+
+  if (coords.tone === "neutral" && schemeTokens.hasCustomBorder) {
+    return {
+      borderColor: isActiveEdge ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+      borderWidth: effectiveWidth,
+      borderStyle: configured.style,
+    };
+  }
+
+  if (configured.colorMode === "tone") {
+    return { borderColor: ramp.step9, borderWidth: effectiveWidth, borderStyle: configured.style };
+  }
+
+  if (configured.colorMode === "strong" && coords.tone === "neutral") {
+    return {
+      borderColor: schemeTokens.borderStrong,
+      borderWidth: effectiveWidth,
+      borderStyle: configured.style,
     };
   }
 
@@ -513,7 +636,7 @@ function resolveBorder(
     return {
       borderColor: "rgba(255, 255, 255, 0.09)",
       borderWidth: Math.max(1, configured.width),
-      borderStyle: configured.style === "none" ? "solid" : configured.style,
+      borderStyle: configured.style,
     };
   }
 
@@ -521,15 +644,11 @@ function resolveBorder(
     return {
       borderColor: formatColorWithAlpha(parseColorToOklch(ramp.step9), 0.28),
       borderWidth: Math.max(1, configured.width),
-      borderStyle: configured.style === "none" ? "solid" : configured.style,
+      borderStyle: configured.style,
     };
   }
 
-  if (
-    isDark &&
-    config.color.darkModel === "hairline" &&
-    (configured.style === "hairline" || configured.style === "none")
-  ) {
+  if (isDark && config.color.darkModel === "hairline" && configured.style === "hairline") {
     const hairlineAlpha = Number(Math.max(0.1, configured.opacity * 0.7).toFixed(3));
     return {
       borderColor: `rgba(255, 255, 255, ${hairlineAlpha})`,
@@ -538,12 +657,6 @@ function resolveBorder(
     };
   }
 
-  if (configured.style === "none" || configured.width === 0) {
-    return { borderColor: "transparent", borderWidth: 0, borderStyle: "none" };
-  }
-
-  const effectiveWidth =
-    configured.style === "hairline" ? Math.min(1, configured.width) : configured.width;
   let baseBorderColor: string;
   if (coords.tone === "neutral") {
     if (isDark && config.color.darkModel === "hairline") {
@@ -699,6 +812,38 @@ function resolveElevation(
     };
   }
 
+  if (model === "bottom-lip") {
+    const lipY = Math.max(2, Math.round(4 * offsetScale * Math.min(1.25, tierMult)));
+    let lipColor: string;
+    if (coords.emphasis === "solid") {
+      const baseOklch = parseColorToOklch(schemeTokens.ramps[coords.tone].step9);
+      lipColor = oklchToSrgbHex({
+        l: Math.max(0.05, baseOklch.l - 0.12),
+        c: baseOklch.c,
+        h: baseOklch.h,
+        alpha: 1,
+      });
+    } else if (coords.tone !== "neutral") {
+      lipColor = schemeTokens.ramps[coords.tone].step7;
+    } else {
+      lipColor = schemeTokens.hasCustomBorder
+        ? schemeTokens.borderStrong
+        : schemeTokens.ramps.neutral.step6;
+    }
+    let activeY = lipY;
+    if (isPressed) {
+      activeY = 0;
+    } else if (isHovered) {
+      activeY = lipY + 1;
+    }
+    return {
+      boxShadow: appendHoverGlow(`0 ${activeY}px 0px 0px ${lipColor}`, hoverGlow),
+      elevationShadowOffset: { width: 0, height: activeY },
+      elevationShadowRadius: 0,
+      elevationShadowOpacity: activeY > 0 ? 1 : 0,
+    };
+  }
+
   if (model === "hard-offset") {
     const baseOffset = Math.max(2, Math.round(4 * offsetScale * Math.min(1.5, tierMult)));
     let offset = baseOffset;
@@ -707,10 +852,15 @@ function resolveElevation(
     } else if (isHovered) {
       offset = baseOffset + 1;
     }
-    const shadowColor =
-      config.preset === "neo-brutalist" && coords.tone !== "neutral" && coords.emphasis !== "solid"
-        ? schemeTokens.ramps[coords.tone].step9
-        : schemeTokens.foreground;
+    const { shadowTint } = config.surface.elevation;
+    let shadowColor = schemeTokens.foreground;
+    if (shadowTint === "tone" && coords.tone !== "neutral" && coords.emphasis !== "solid") {
+      shadowColor = schemeTokens.ramps[coords.tone].step9;
+    } else if (shadowTint === "brand") {
+      shadowColor = schemeTokens.ramps.brand.step9;
+    } else if (shadowTint === "neutral") {
+      shadowColor = schemeTokens.ramps.neutral.step12;
+    }
     return {
       boxShadow: appendHoverGlow(`${offset}px ${offset}px 0px ${shadowColor}`, hoverGlow),
       elevationShadowOffset: { width: offset, height: offset },
@@ -941,7 +1091,19 @@ function resolveElevation(
   const ringAlpha = Math.min(0.16, Number((0.04 * intensity).toFixed(3)));
   const ambAlpha = Math.min(0.24, Number((0.05 * intensity).toFixed(3)));
   const keyAlpha = Math.min(0.36, Number((0.08 * intensity).toFixed(3)));
-  const layeredShadow = `0 0 0 1px rgba(15, 23, 42, ${ringAlpha}), 0 ${ambY}px ${ambBlur}px rgba(15, 23, 42, ${ambAlpha}), 0 ${keyY}px ${keyBlur}px -${keySpread}px rgba(15, 23, 42, ${keyAlpha})`;
+  const { shadowTint } = config.surface.elevation;
+  let ringColor = `rgba(15, 23, 42, ${ringAlpha})`;
+  let ambColor = `rgba(15, 23, 42, ${ambAlpha})`;
+  let keyColor = `rgba(15, 23, 42, ${keyAlpha})`;
+  if (shadowTint === "brand" || shadowTint === "tone") {
+    const tintRamp =
+      shadowTint === "brand" ? schemeTokens.ramps.brand : schemeTokens.ramps[coords.tone];
+    const tintBase = parseColorToOklch(tintRamp.step12);
+    ringColor = formatColorWithAlpha(tintBase, ringAlpha);
+    ambColor = formatColorWithAlpha(tintBase, ambAlpha);
+    keyColor = formatColorWithAlpha(tintBase, keyAlpha);
+  }
+  const layeredShadow = `0 0 0 1px ${ringColor}, 0 ${ambY}px ${ambBlur}px ${ambColor}, 0 ${keyY}px ${keyBlur}px -${keySpread}px ${keyColor}`;
   return {
     boxShadow: appendHoverGlow(layeredShadow, hoverGlow),
     elevationShadowOffset: { width: 0, height: keyY },
@@ -1005,6 +1167,18 @@ function resolveTransform(
       };
     }
     const tierMult = getTierElevationMultiplier(coords.tier);
+    if (config.surface.elevation.model === "bottom-lip" && tierMult > 0) {
+      const lipY = Math.max(
+        2,
+        Math.round(4 * config.surface.elevation.offsetScale * Math.min(1.25, tierMult)),
+      );
+      return {
+        transformScale: config.interaction.press.scale,
+        transformTranslateX: 0,
+        transformTranslateY: lipY,
+        opacity: config.interaction.press.opacity,
+      };
+    }
     const baseOffset = Math.max(
       2,
       Math.round(4 * config.surface.elevation.offsetScale * Math.min(1.5, tierMult)),

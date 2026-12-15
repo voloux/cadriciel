@@ -82,4 +82,51 @@ await describe("Button", async () => {
     assert.ok(html.includes('type="submit"'));
     assert.ok(html.includes("Submitted"));
   });
+
+  await it("applies config.defaults.button shape, fontWeight, and textTransform while explicit props win", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            defaults: {
+              button: {
+                emphasis: "outline",
+                shape: "pill",
+                fontWeight: "bold",
+                textTransform: "uppercase",
+              },
+            },
+          },
+        },
+        createElement(Button, { testId: "pill-btn" }, "Continue"),
+        createElement(Button, { emphasis: "solid", testId: "override-btn" }, "Override"),
+      ),
+    );
+
+    try {
+      const pillBtn = tree.getByTestId("pill-btn");
+      assert.ok(pillBtn.innerHTML.includes('data-vx-emphasis="outline"'));
+      assert.ok(pillBtn.innerHTML.includes('data-vx-radius="9999"'));
+      const pillSurface = pillBtn.querySelector("[data-vx-surface]");
+      assert.ok(pillSurface instanceof HTMLElement);
+      assert.equal(pillSurface.style.fontWeight, "700");
+      assert.equal(pillSurface.style.textTransform, "uppercase");
+
+      const overrideBtn = tree.getByTestId("override-btn");
+      assert.ok(overrideBtn.innerHTML.includes('data-vx-emphasis="solid"'));
+    } finally {
+      tree.unmount();
+    }
+
+    const sharpHtml = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { button: { shape: "sharp" } } } },
+        createElement(Button, null, "Sharp"),
+      ),
+    );
+    assert.ok(sharpHtml.includes('data-vx-radius="0"'));
+  });
 });

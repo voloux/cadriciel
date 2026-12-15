@@ -15,17 +15,7 @@ import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { AvatarGroupProps } from "../types/avatar-group-props.js";
 
 export function AvatarGroup(props: AvatarGroupProps): ReactElement {
-  const {
-    items,
-    max = 4,
-    size = "md",
-    shape = "circle",
-    ariaLabel,
-    id,
-    testId,
-    style,
-    ref,
-  } = props;
+  const { items, max = 4, size = "md", shape, ariaLabel, id, testId, style, ref } = props;
 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -38,13 +28,20 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const containerRef = useRef<unknown>(null);
 
+  const resolvedShape = shape ?? config.defaults.avatar.shape;
   const safeMax = Math.max(1, Math.floor(max));
   const visibleItems = items.slice(0, safeMax);
   const overflowCount = Math.max(0, items.length - visibleItems.length);
   const metrics = avatarSizeMap[size];
   const overlapOffset = -Math.round(metrics.dimension * 0.25);
-  const badgeRadius =
-    shape === "circle" ? tokens.radii.full : Math.max(4, Math.round(metrics.dimension * 0.26));
+  let badgeRadius: number;
+  if (resolvedShape === "circle") {
+    badgeRadius = tokens.radii.full;
+  } else if (resolvedShape === "square") {
+    badgeRadius = 0;
+  } else {
+    badgeRadius = Math.max(4, Math.round(metrics.dimension * 0.26));
+  }
 
   const closePopover = useCallback((): void => {
     setPopoverOpen(false);
@@ -137,7 +134,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
             <Avatar
               name={item.name}
               presence={item.presence}
-              shape={shape}
+              shape={resolvedShape}
               size={size}
               src={item.src}
             />
@@ -235,7 +232,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
               <Avatar
                 name={item.name}
                 presence={item.presence}
-                shape={shape}
+                shape={resolvedShape}
                 size="xs"
                 src={item.src}
               />

@@ -72,4 +72,41 @@ await describe("Heading", async () => {
     assert.ok(html.includes("<h1"));
     assert.ok(html.includes("SSR Title"));
   });
+
+  await it("honors config.typography headingLetterSpacing and headingTransform while explicit style wins", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            typographyScale: { headingLetterSpacing: -0.04, headingTransform: "uppercase" },
+          },
+          scheme: "light",
+        },
+        createElement(Heading, { level: 1, testId: "styled-heading" }, "Display Title"),
+        createElement(
+          Heading,
+          {
+            level: 1,
+            style: { letterSpacing: "0.02em", textTransform: "none" },
+            testId: "override-heading",
+          },
+          "Override Title",
+        ),
+      ),
+    );
+
+    try {
+      const styled = tree.getByTestId("styled-heading");
+      assert.equal(styled.style.letterSpacing, "-0.04em");
+      assert.equal(styled.style.textTransform, "uppercase");
+
+      const override = tree.getByTestId("override-heading");
+      assert.equal(override.style.letterSpacing, "0.02em");
+      assert.equal(override.style.textTransform, "none");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

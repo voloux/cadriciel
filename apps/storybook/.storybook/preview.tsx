@@ -202,6 +202,7 @@ const preview: Preview = {
           "Design Labs",
           [
             "Configuration Playground",
+            "Brand Fidelity Benchmark",
             "Design Tokens & Contrast Matrix",
             "Motion Physics Lab",
             "All 126 Components Gallery",

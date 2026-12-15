@@ -22,10 +22,24 @@ export function Badge(props: BadgeProps): ReactElement | null {
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
   const tone = props.tone ?? "brand";
-  const emphasis = props.emphasis ?? "solid";
+  const emphasis = props.emphasis ?? config.defaults.badge.emphasis;
   const max = props.max ?? 99;
   const isDot = props.dot === true;
   const isPulse = props.pulse === true;
+  const effectiveTransform =
+    config.defaults.badge.textTransform !== "none"
+      ? config.defaults.badge.textTransform
+      : config.typography.uiTransform;
+  const isUppercase = effectiveTransform === "uppercase";
+
+  let badgeRadius = tokens.radii.full;
+  if (!isDot) {
+    if (config.defaults.badge.shape === "rounded") {
+      badgeRadius = tokens.radii.sm;
+    } else if (config.defaults.badge.shape === "sharp") {
+      badgeRadius = 0;
+    }
+  }
 
   const isStandaloneTextChild =
     props.label === undefined &&
@@ -102,6 +116,8 @@ export function Badge(props: BadgeProps): ReactElement | null {
           lineHeight: "16px",
           fontWeight: resolveFontWeight(config.typography.weights.semibold),
           fontVariantNumeric: "tabular-nums",
+          letterSpacing: isUppercase ? "0.04em" : undefined,
+          textTransform: isUppercase ? "uppercase" : undefined,
           whiteSpace: "nowrap",
           animation:
             isBumping && !isMotionReduced
@@ -127,6 +143,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
     isDot,
     isAnchored,
     isBumping,
+    isUppercase,
     config.typography.fontFamily,
     config.typography.roles.ui,
     config.typography.weights.semibold,
@@ -147,7 +164,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
         as="span"
         emphasis={emphasis}
         id={isAnchored ? undefined : props.id}
-        radius={tokens.radii.full}
+        radius={badgeRadius}
         style={badgeStyle}
         testID={indicatorTestId}
         tier="base"
@@ -169,7 +186,16 @@ export function Badge(props: BadgeProps): ReactElement | null {
             }}
           />
         ) : null}
-        {!isDot ? <TextPrimitive as="span">{content}</TextPrimitive> : null}
+        {!isDot ? (
+          <TextPrimitive
+            as="span"
+            style={
+              isUppercase ? { textTransform: "uppercase", letterSpacing: "0.04em" } : undefined
+            }
+          >
+            {content}
+          </TextPrimitive>
+        ) : null}
       </SurfaceFrame>
     );
 

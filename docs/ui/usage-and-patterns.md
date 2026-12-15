@@ -4,29 +4,28 @@ Import components across all 12 domains, render the 2,078 Bootstrap Icons, confi
 
 ## Complete 12-Domain Component Directory
 
-`@voloux/ui` exports 126 components in total: 125 domain components grouped across 12 domain subpaths plus the standalone `Icon` component exported from `@voloux/ui` and `@voloux/ui/primitives`. Every component below is also re-exported from the root `@voloux/ui` barrel.
+`@voloux/ui` exports 126 components across 12 domain subpaths, with `Icon` exported from `@voloux/ui/media`, `@voloux/ui/primitives`, and the root `@voloux/ui` barrel. Every component below is also re-exported from `@voloux/ui`.
 
-| Domain Subpath                           | Count | Exported Components                                                                                                                                                                                                                       |
-| ---------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@voloux/ui/layout`                      | 10    | `AspectRatio`, `Container`, `Divider`, `Grid`, `Masonry`, `ScrollArea`, `SplitPane`, `Stack`, `StickyHeader`, `Surface`                                                                                                                   |
-| `@voloux/ui/typography`                  | 7     | `Blockquote`, `CodeBlock`, `Heading`, `Highlight`, `InlineCode`, `Kbd`, `Text`                                                                                                                                                            |
-| `@voloux/ui/actions`                     | 10    | `ActionBar`, `Button`, `ButtonGroup`, `CopyButton`, `FloatingActionButton`, `HoldToConfirmButton`, `IconButton`, `Link`, `SplitButton`, `ToggleButton`                                                                                    |
-| `@voloux/ui/forms`                       | 14    | `CurrencyInput`, `FormField`, `MarkdownInput`, `NumberInput`, `OtpInput`, `PasswordInput`, `PhoneInput`, `PinPad`, `RichTextEditor`, `SearchInput`, `SignaturePad`, `TagInput`, `TextArea`, `TextField` (also exports `FormFieldContext`) |
-| `@voloux/ui/selection`                   | 14    | `Checkbox`, `CheckboxGroup`, `ColorPicker`, `Combobox`, `FileUpload`, `MultiSelect`, `RadioGroup`, `RangeSlider`, `Rating`, `ReactionPicker`, `SegmentedControl`, `Select`, `Slider`, `Switch`                                            |
-| `@voloux/ui/temporal`                    | 6     | `Calendar`, `DatePicker`, `DateRangePicker`, `DurationPicker`, `ScheduleView`, `TimePicker`                                                                                                                                               |
-| `@voloux/ui/navigation`                  | 12    | `BackToTop`, `BottomTabBar`, `Breadcrumbs`, `CommandPalette`, `NavigationRail`, `Pagination`, `Sidebar`, `SkipLink`, `Stepper`, `TableOfContents`, `Tabs`, `TopAppBar`                                                                    |
-| `@voloux/ui/overlays`                    | 11    | `ActionSheet`, `AlertDialog`, `BottomSheet`, `ContextMenu`, `Drawer`, `DropdownMenu`, `HoverCard`, `Lightbox`, `Modal`, `Popover`, `Tooltip`                                                                                              |
-| `@voloux/ui/feedback`                    | 11    | `Alert`, `Badge`, `Banner`, `Chip`, `Coachmark`, `EmptyState`, `ProgressBar`, `ProgressRing`, `Skeleton`, `Spinner`, `Toast`                                                                                                              |
-| `@voloux/ui/collections`                 | 14    | `Accordion`, `Card`, `Carousel`, `Collapsible`, `DataTable`, `FilterBar`, `KanbanBoard`, `KeyValueList`, `List`, `SortableList`, `StatCard`, `SwipeableRow`, `Timeline`, `TreeView`                                                       |
-| `@voloux/ui/media`                       | 9     | `AudioPlayer`, `Avatar`, `AvatarGroup`, `ChartSuite`, `Image`, `ImageCropper`, `MapSurface`, `QrCode`, `VideoPlayer`                                                                                                                      |
-| `@voloux/ui/surfaces`                    | 7     | `ChatComposer`, `ChatThread`, `CommentThread`, `DiffViewer`, `NotificationCenter`, `PricingTable`, `StreamingMessage`                                                                                                                     |
-| `@voloux/ui` and `@voloux/ui/primitives` | 1     | `Icon`                                                                                                                                                                                                                                    |
+| Domain Subpath           | Count | Exported Components                                                                                                                                                                                                                       |
+| ------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@voloux/ui/layout`      | 10    | `AspectRatio`, `Container`, `Divider`, `Grid`, `Masonry`, `ScrollArea`, `SplitPane`, `Stack`, `StickyHeader`, `Surface`                                                                                                                   |
+| `@voloux/ui/typography`  | 7     | `Blockquote`, `CodeBlock`, `Heading`, `Highlight`, `InlineCode`, `Kbd`, `Text`                                                                                                                                                            |
+| `@voloux/ui/actions`     | 10    | `ActionBar`, `Button`, `ButtonGroup`, `CopyButton`, `FloatingActionButton`, `HoldToConfirmButton`, `IconButton`, `Link`, `SplitButton`, `ToggleButton`                                                                                    |
+| `@voloux/ui/forms`       | 14    | `CurrencyInput`, `FormField`, `MarkdownInput`, `NumberInput`, `OtpInput`, `PasswordInput`, `PhoneInput`, `PinPad`, `RichTextEditor`, `SearchInput`, `SignaturePad`, `TagInput`, `TextArea`, `TextField` (also exports `FormFieldContext`) |
+| `@voloux/ui/selection`   | 14    | `Checkbox`, `CheckboxGroup`, `ColorPicker`, `Combobox`, `FileUpload`, `MultiSelect`, `RadioGroup`, `RangeSlider`, `Rating`, `ReactionPicker`, `SegmentedControl`, `Select`, `Slider`, `Switch`                                            |
+| `@voloux/ui/temporal`    | 6     | `Calendar`, `DatePicker`, `DateRangePicker`, `DurationPicker`, `ScheduleView`, `TimePicker`                                                                                                                                               |
+| `@voloux/ui/navigation`  | 12    | `BackToTop`, `BottomTabBar`, `Breadcrumbs`, `CommandPalette`, `NavigationRail`, `Pagination`, `Sidebar`, `SkipLink`, `Stepper`, `TableOfContents`, `Tabs`, `TopAppBar`                                                                    |
+| `@voloux/ui/overlays`    | 11    | `ActionSheet`, `AlertDialog`, `BottomSheet`, `ContextMenu`, `Drawer`, `DropdownMenu`, `HoverCard`, `Lightbox`, `Modal`, `Popover`, `Tooltip`                                                                                              |
+| `@voloux/ui/feedback`    | 11    | `Alert`, `Badge`, `Banner`, `Chip`, `Coachmark`, `EmptyState`, `ProgressBar`, `ProgressRing`, `Skeleton`, `Spinner`, `Toast`                                                                                                              |
+| `@voloux/ui/collections` | 14    | `Accordion`, `Card`, `Carousel`, `Collapsible`, `DataTable`, `FilterBar`, `KanbanBoard`, `KeyValueList`, `List`, `SortableList`, `StatCard`, `SwipeableRow`, `Timeline`, `TreeView`                                                       |
+| `@voloux/ui/media`       | 10    | `AudioPlayer`, `Avatar`, `AvatarGroup`, `ChartSuite`, `Icon`, `Image`, `ImageCropper`, `MapSurface`, `QrCode`, `VideoPlayer`                                                                                                              |
+| `@voloux/ui/surfaces`    | 7     | `ChatComposer`, `ChatThread`, `CommentThread`, `DiffViewer`, `NotificationCenter`, `PricingTable`, `StreamingMessage`                                                                                                                     |
 
 _Source: `packages/ui/src/index.ts` and `packages/ui/src/domains/*.ts`._
 
 ## Icons and Embedded Bootstrap Icons
 
-`@voloux/ui` embeds 2,078 Bootstrap Icons as compact vector path data with zero external icon font requests. Import `Icon`, `bootstrapIconNames`, `isBootstrapIconName`, and the `BootstrapIconName` type from `@voloux/ui` or `@voloux/ui/primitives`.
+`@voloux/ui` embeds 2,078 Bootstrap Icons as compact vector path data with zero external icon font requests. Import `Icon` from `@voloux/ui`, `@voloux/ui/media`, or `@voloux/ui/primitives`, and import `bootstrapIconNames`, `isBootstrapIconName`, and the `BootstrapIconName` type from `@voloux/ui` or `@voloux/ui/primitives` (`@voloux/ui/media` also exports `IconProps`, `IconSize`, and `BootstrapIconName`).
 
 ### Render and Validate Icons
 
@@ -77,6 +76,49 @@ Override icon rendering or defaults for an entire subtree using `IconAdapterCont
 - **`IconDefaultsContext`:** Supply default `defaultSize`, `color`, `strokeWidth`, `lineCap`, or `opticalWeightMatch` values without wrapping every `Icon` instance.
 - **`IconAdapterContext`:** Provide a `{ renderIcon }` adapter to delegate icon rendering to a custom SVG set, native symbol library, or `react-native-svg` renderer.
 - **String icon slots via `renderIconSlot`:** Component props that accept an icon slot (such as `Button`, `Alert`, or `Banner`) pass through the internal `renderIconSlot` helper. Passing a `BootstrapIconName` string (such as `"check-circle"`), a structural icon alias, or a custom React node renders consistently without boilerplate JSX.
+
+## Global Control Shapes and Component Defaults
+
+Configure brand-wide control shapes, borderless inputs, switch geometry, button typography, card surface presentation, and tab indicators once under `defaults` in `voloux.config.json` instead of repeating variant props at every call site. Per-instance component props still override these defaults when a single screen needs an exception.
+
+```json
+{
+  "defaults": {
+    "button": {
+      "emphasis": "solid",
+      "shape": "pill",
+      "fontWeight": "bold",
+      "textTransform": "none"
+    },
+    "input": { "emphasis": "soft", "shape": "pill", "borderless": true },
+    "card": { "emphasis": "outline", "tier": "raised", "radius": "lg" },
+    "badge": { "emphasis": "soft", "shape": "pill", "textTransform": "none" },
+    "tabs": { "variant": "segmented" },
+    "avatar": { "shape": "rounded" },
+    "switch": { "shape": "rounded" }
+  }
+}
+```
+
+Both `Card` and `StatCard` inherit `defaults.card.emphasis`, `defaults.card.tier`, and `defaults.card.radius`, and `Badge` inherits `defaults.badge.emphasis`, `defaults.badge.shape`, and `defaults.badge.textTransform` (falling back to `typographyScale.uiTransform` when set to `"none"`). Setting `defaults.input.borderless` to `true` (default `false`) removes resting borders (`borderWidth: 0`) across text-entry controls (`TextField`, `SearchInput`, `Select`, `Combobox`, `PasswordInput`, `NumberInput`, and `TextArea`) while preserving focus and invalid-state borders. Setting `defaults.switch.shape` (`"pill" | "rounded" | "sharp"`, default `"pill"`) controls `Switch` track and thumb corner geometry: `"pill"` uses full pill and circle radii, `"rounded"` uses `radii.sm` and `Math.max(2, radii.xs)`, and `"sharp"` uses `0`. Use nested `<VolouxProvider config={{ defaults: { ... } }}>` overrides whenever a specific subtree—such as a dense admin drawer or marketing hero—requires a different control shape or card tier than the root application.
+
+### Brand Ink Preservation, Muted Foreground Ink, and Radius Scaling
+
+Fine-tune brand color fidelity, secondary ink contrast, and global corner rounding without replacing your active style preset:
+
+```json
+{
+  "color": {
+    "foregroundMuted": { "light": "#52525B", "dark": "#A1A1AA" },
+    "preserveBrandSeed": true
+  },
+  "geometryScale": { "radiusMultiplier": 1.25 }
+}
+```
+
+- **`color.foregroundMuted` (`{ light?: ColorInput; dark?: ColorInput }`):** Supply optional light and dark muted secondary foreground ink tokens. Voloux preserves the exact configured color when it passes active-scheme text contrast against the canvas and falls back to contrast-adjusted ink when needed.
+- **`color.preserveBrandSeed` (`boolean`, default `false`):** Preserve the exact brand hex on `step9` across solid resting and solid selected states, including checked `Switch`, checked `Checkbox`, and active `ToggleButton`. The exact hex also applies to `step11` (active `Tabs`, brand text, and links) whenever it passes text contrast against the surface (`step1`).
+- **`geometryScale.radiusMultiplier` (`number`, range `0`–`3`, optional):** Override the active style preset's default corner-radius multiplier (`preset.radiusMultiplier`) directly in configuration. Omit this field to inherit the active style preset's multiplier.
 
 ## Configurable Advanced Interactions
 

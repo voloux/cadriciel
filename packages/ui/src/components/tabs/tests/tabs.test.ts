@@ -104,4 +104,30 @@ await describe("Tabs", async () => {
     assert.ok(html.includes('role="tabpanel"'));
     assert.ok(html.includes("Activity content"));
   });
+
+  await it("honors config.defaults.tabs.variant while explicit variant prop takes precedence", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { tabs: { variant: "segmented" } } } },
+        createElement(Tabs, { items: TAB_ITEMS, defaultValue: "overview", testId: "default-tabs" }),
+        createElement(Tabs, {
+          items: TAB_ITEMS,
+          defaultValue: "overview",
+          variant: "glass",
+          testId: "glass-tabs",
+        }),
+      ),
+    );
+
+    try {
+      const defaultTablist = tree.getByTestId("default-tabs-tablist");
+      assert.equal(defaultTablist.parentElement?.getAttribute("data-vx-surface"), "recessed");
+
+      const glassTablist = tree.getByTestId("glass-tabs-tablist");
+      assert.equal(glassTablist.parentElement?.getAttribute("data-vx-emphasis"), "glass");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

@@ -1,1 +1,1 @@
-export type AvatarShape = "circle" | "squircle";
+export type AvatarShape = "circle" | "squircle" | "rounded" | "square";

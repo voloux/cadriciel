@@ -36,6 +36,7 @@ export function resolveButtonMetrics(
   tokens: CompiledTokenSet,
   size: ButtonSize,
   baseSize = 16,
+  shape: "rounded" | "pill" | "sharp" = "rounded",
 ): ButtonMetrics {
   const typo = tokens.typography[size];
   const height = tokens.controlHeights[size];
@@ -48,6 +49,12 @@ export function resolveButtonMetrics(
     radius = tokens.radii.sm;
   } else if (size === "lg" || size === "xl") {
     radius = tokens.radii.lg;
+  }
+
+  if (shape === "pill") {
+    radius = tokens.radii.full;
+  } else if (shape === "sharp") {
+    radius = 0;
   }
 
   return {

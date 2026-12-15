@@ -62,14 +62,20 @@ export function Card(props: CardProps): ReactElement {
   );
   const isSelected = props.selected === true;
   const tone = props.tone ?? (isSelected ? "brand" : "neutral");
-  const emphasis = props.emphasis ?? "soft";
-  const tier = props.tier ?? "raised";
+  const emphasis = props.emphasis ?? config.defaults.card.emphasis;
+  const tier = props.tier ?? config.defaults.card.tier;
   const resolvedPadding = props.padding ?? tokens.spacing["4"] ?? 16;
   const concentricRadius = useConcentricRadius(0);
-  const resolvedRadius =
-    props.radius ??
-    (config.geometry.concentricRadius ? concentricRadius : undefined) ??
-    tokens.radii.lg;
+  const defaultCardRadius = tokens.radii[config.defaults.card.radius];
+  let resolvedRadius: number;
+  if (props.radius !== undefined) {
+    resolvedRadius = props.radius;
+  } else if (config.defaults.card.radius === "none") {
+    resolvedRadius = 0;
+  } else {
+    resolvedRadius =
+      (config.geometry.concentricRadius ? concentricRadius : undefined) ?? defaultCardRadius;
+  }
   const innerRadius = resolvedRadius > 0 ? Math.max(4, resolvedRadius - resolvedPadding) : 0;
 
   let interactionState: SurfaceInteractionState = "rest";

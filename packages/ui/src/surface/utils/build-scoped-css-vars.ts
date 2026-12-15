@@ -27,6 +27,8 @@ export function buildScopedCssVars(
   const vars: Record<string, string> = {
     ...emitMotionCssVars(tokens),
     "--vx-canvas": activeTokens.canvas,
+    "--vx-surface": activeTokens.surface,
+    "--vx-surface-recessed": activeTokens.surfaceRecessed,
     "--vx-fg": activeTokens.foreground,
     "--vx-fg-muted": activeTokens.foregroundMuted,
     "--vx-brand": activeTokens.ramps.brand.step9,

@@ -145,6 +145,13 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = props.invalid === true || formField?.invalid === true;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  const inputShape = config.defaults.input.shape;
+  let inputRadius = tokens.radii.md;
+  if (inputShape === "pill") {
+    inputRadius = tokens.radii.full;
+  } else if (inputShape === "sharp") {
+    inputRadius = 0;
+  }
   const inputId = props.id ?? formField?.fieldId ?? `vx-search-input-${generatedId}`;
   const listboxId = `${inputId}-recent-list`;
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
@@ -313,6 +320,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   }, []);
 
   const surfaceState = deriveSearchState(isDisabled, isInvalid, focused, hovered);
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const showClear = currentValue.length > 0 && !isDisabled;
   const showShortcut = props.showShortcutBadge !== false && !focused && currentValue.length === 0;
@@ -342,7 +350,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         emphasis={emphasis}
         focused={focused}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={inputRadius}
         state={surfaceState}
         style={{
           display: "flex",
@@ -353,6 +361,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           gap: tokens.spacing["2"] ?? 8,
           width: "100%",
           boxSizing: "border-box",
+          borderWidth: isBorderless ? 0 : undefined,
           animation: shakeAnimation,
         }}
         tier="recessed"

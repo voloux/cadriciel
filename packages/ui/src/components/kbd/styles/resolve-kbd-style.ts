@@ -54,6 +54,7 @@ export function resolveKbdStyle(
     lineHeight: `${String(scale.lineHeight)}px`,
     fontWeight: 500,
     color: schemeTokens.foreground,
+    textTransform: config.typography.uiTransform === "uppercase" ? "uppercase" : undefined,
     whiteSpace: "nowrap",
   };
 

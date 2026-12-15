@@ -66,8 +66,8 @@ export function resolveConfig(
   const profileDefaults = defaultMotionProfiles[motionProfile];
 
   const baseRadius = override?.geometry?.radiusBase ?? config.geometry.radiusBase;
-  const effectiveRadius =
-    preset.radiusMultiplier === 0 ? 0 : Math.round(baseRadius * preset.radiusMultiplier);
+  const radiusMultiplier = geometryScale.radiusMultiplier ?? preset.radiusMultiplier;
+  const effectiveRadius = radiusMultiplier === 0 ? 0 : Math.round(baseRadius * radiusMultiplier);
 
   return {
     version: "1.0",
@@ -89,9 +89,9 @@ export function resolveConfig(
           presetType?.defaultFontStacks?.mono ?? ["ui-monospace", "SFMono-Regular", "monospace"],
       },
       roles: {
-        body: presetType?.bodyRole ?? "sans",
-        heading: presetType?.headingRole ?? "sans",
-        ui: presetType?.uiRole ?? "sans",
+        body: typographyScale.roles?.body ?? presetType?.bodyRole ?? "sans",
+        heading: typographyScale.roles?.heading ?? presetType?.headingRole ?? "sans",
+        ui: typographyScale.roles?.ui ?? presetType?.uiRole ?? "sans",
       },
       baseSize: override?.typography?.baseSize ?? config.typography.baseSize,
       scaleRatio: typographyScale.scaleRatio ?? presetType?.scaleRatio ?? 1.2,
@@ -104,6 +104,9 @@ export function resolveConfig(
       lineHeightScale: typographyScale.lineHeightScale ?? presetType?.lineHeightScale ?? 1.45,
       letterSpacingOffset:
         typographyScale.letterSpacingOffset ?? presetType?.letterSpacingOffset ?? 0,
+      headingLetterSpacing: typographyScale.headingLetterSpacing,
+      headingTransform: typographyScale.headingTransform ?? "none",
+      uiTransform: typographyScale.uiTransform ?? "none",
       tabularNumerals: typographyScale.tabularNumerals ?? true,
       opticalSizing: typographyScale.opticalSizing ?? true,
       maxFontScale: typographyScale.maxFontScale ?? 2,
@@ -111,6 +114,7 @@ export function resolveConfig(
     geometry: {
       spacingUnit: override?.geometry?.spacingUnit ?? config.geometry.spacingUnit,
       radiusBase: effectiveRadius,
+      radiusMultiplier,
       density: geometryScale.density ?? "comfortable",
       concentricRadius: geometryScale.concentricRadius ?? true,
       touchTargetMin: geometryScale.touchTargetMin ?? 44,
@@ -130,6 +134,19 @@ export function resolveConfig(
         info: colorAxis.semantic?.info,
       },
       canvas: { light: colorAxis.canvas?.light, dark: colorAxis.canvas?.dark },
+      brand: { light: colorAxis.brand?.light, dark: colorAxis.brand?.dark },
+      surface: { light: colorAxis.surface?.light, dark: colorAxis.surface?.dark },
+      surfaceRecessed: {
+        light: colorAxis.surfaceRecessed?.light,
+        dark: colorAxis.surfaceRecessed?.dark,
+      },
+      foreground: { light: colorAxis.foreground?.light, dark: colorAxis.foreground?.dark },
+      foregroundMuted: {
+        light: colorAxis.foregroundMuted?.light,
+        dark: colorAxis.foregroundMuted?.dark,
+      },
+      border: { light: colorAxis.border?.light, dark: colorAxis.border?.dark },
+      preserveBrandSeed: colorAxis.preserveBrandSeed ?? false,
       chromaScale: colorAxis.chromaScale ?? preset.color.chromaScale,
     },
     surface: {
@@ -155,11 +172,13 @@ export function resolveConfig(
         width: surfaceAxis.border?.width ?? preset.surface.border.width,
         style: surfaceAxis.border?.style ?? preset.surface.border.style,
         opacity: surfaceAxis.border?.opacity ?? preset.surface.border.opacity,
+        colorMode: surfaceAxis.border?.colorMode ?? preset.surface.border.colorMode,
       },
       elevation: {
         model: surfaceAxis.elevation?.model ?? preset.surface.elevation.model,
         intensity: surfaceAxis.elevation?.intensity ?? preset.surface.elevation.intensity,
         offsetScale: surfaceAxis.elevation?.offsetScale ?? preset.surface.elevation.offsetScale,
+        shadowTint: surfaceAxis.elevation?.shadowTint ?? preset.surface.elevation.shadowTint,
       },
       texture: {
         noiseOpacity: surfaceAxis.texture?.noiseOpacity ?? preset.surface.texture.noiseOpacity,
@@ -270,12 +289,34 @@ export function resolveConfig(
       defaultSize: iconsAxis.defaultSize ?? 20,
     },
     defaults: {
-      button: { emphasis: defaultsAxis.button?.emphasis ?? preset.defaults.button.emphasis },
-      input: { emphasis: defaultsAxis.input?.emphasis ?? preset.defaults.input.emphasis },
+      button: {
+        emphasis: defaultsAxis.button?.emphasis ?? preset.defaults.button.emphasis,
+        shape: defaultsAxis.button?.shape ?? "rounded",
+        fontWeight: defaultsAxis.button?.fontWeight ?? "semibold",
+        textTransform: defaultsAxis.button?.textTransform ?? "none",
+      },
+      input: {
+        emphasis: defaultsAxis.input?.emphasis ?? preset.defaults.input.emphasis,
+        shape: defaultsAxis.input?.shape ?? "rounded",
+        borderless: defaultsAxis.input?.borderless ?? false,
+      },
+      card: {
+        emphasis: defaultsAxis.card?.emphasis ?? "soft",
+        tier: defaultsAxis.card?.tier ?? "raised",
+        radius: defaultsAxis.card?.radius ?? "lg",
+      },
+      badge: {
+        emphasis: defaultsAxis.badge?.emphasis ?? "solid",
+        shape: defaultsAxis.badge?.shape ?? "pill",
+        textTransform: defaultsAxis.badge?.textTransform ?? "none",
+      },
+      tabs: { variant: defaultsAxis.tabs?.variant ?? "underline" },
+      avatar: { shape: defaultsAxis.avatar?.shape ?? "circle" },
       sheet: {
         backdropBlur: defaultsAxis.sheet?.backdropBlur ?? preset.defaults.sheet.backdropBlur,
       },
       toast: { position: defaultsAxis.toast?.position ?? "bottom-end" },
+      switch: { shape: defaultsAxis.switch?.shape ?? "pill" },
       date: { firstDayOfWeek: defaultsAxis.date?.firstDayOfWeek ?? 0 },
     },
   };

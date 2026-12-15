@@ -334,6 +334,12 @@ await describe("@voloux/ui/tokens", async () => {
     const brutalist = compileTokens(resolveConfig({ ...base, preset: "brutalist" }));
     assert.equal(brutalist.radii.full, 0);
 
+    const sharpOutlined = compileTokens(
+      resolveConfig({ ...base, preset: "outlined", geometry: { spacingUnit: 4, radiusBase: 0 } }),
+    );
+    assert.equal(sharpOutlined.radii.md, 0);
+    assert.equal(sharpOutlined.radii.full, 9999);
+
     const terminal = compileTokens(resolveConfig({ ...base, preset: "terminal" }));
     assert.equal(terminal.radii.full, 3);
 
@@ -352,5 +358,237 @@ await describe("@voloux/ui/tokens", async () => {
       neuDarkL > 0.18 && neuDarkL < 0.25,
       `Expected dark shadow headroom, got L=${neuDarkL}`,
     );
+  });
+
+  await it("supports preserveBrandSeed, per-scheme brand, canvas-anchored dark neutral ramp, and custom surface/border/foreground", () => {
+    const duolingo = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#58CC02", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 12 },
+        color: { preserveBrandSeed: true },
+      }),
+    );
+    assert.equal(duolingo.light.ramps.brand.step9, "#58cc02");
+    assert.equal(duolingo.dark.ramps.brand.step9, "#58cc02");
+    for (const entry of auditTokenContrast(duolingo)) {
+      assert.equal(entry.passed, true, `Failed contrast on ${entry.scheme} ${entry.pair}`);
+    }
+
+    const strictFallback = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "high-contrast",
+        palette: { brand: "#58CC02", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 8 },
+        color: { preserveBrandSeed: true, contrast: "high" },
+      }),
+    );
+    for (const entry of auditTokenContrast(strictFallback)) {
+      assert.equal(entry.passed, true, `Failed high contrast fallback on ${entry.pair}`);
+    }
+
+    const vercel = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#171717", neutral: "#666666" },
+        typography: { fontFamily: { sans: ["Geist", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 6 },
+        color: {
+          brand: { light: "#171717", dark: "#FFFFFF" },
+          canvas: { light: "#FFFFFF", dark: "#000000" },
+          surface: { light: "#FAFAFA", dark: "#0A0A0A" },
+          surfaceRecessed: { light: "#F5F5F5", dark: "#050505" },
+          foreground: { light: "#171717", dark: "#EDEDED" },
+          border: { light: "#EAEAEA", dark: "#262626" },
+          preserveBrandSeed: true,
+        },
+        surface: { border: { opacity: 1 } },
+      }),
+    );
+    assert.equal(vercel.light.ramps.brand.step9, "#171717");
+    assert.equal(vercel.dark.ramps.brand.step9, "#ffffff");
+    assert.equal(vercel.dark.focusRing, "#ffffff");
+    assert.equal(vercel.light.hasCustomSurface, true);
+    assert.equal(vercel.light.surface, "#fafafa");
+    assert.equal(vercel.dark.surface, "#0a0a0a");
+    assert.equal(vercel.dark.hasCustomSurfaceRecessed, true);
+    assert.equal(vercel.dark.surfaceRecessed, "#050505");
+    assert.equal(vercel.dark.foreground, "#ededed");
+    assert.equal(vercel.dark.hasCustomBorder, true);
+    assert.equal(vercel.dark.borderSubtle, "#262626");
+    assert.equal(vercel.dark.borderStrong, "#262626");
+    for (const entry of auditTokenContrast(vercel)) {
+      assert.equal(entry.passed, true, `Failed Vercel contrast on ${entry.scheme} ${entry.pair}`);
+    }
+
+    const discord = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#5865F2", neutral: "#4E5058" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 8 },
+        color: {
+          canvas: { dark: "#313338" },
+          border: { light: "#DDDDDD", dark: "#3F4147" },
+          preserveBrandSeed: true,
+        },
+        surface: { border: { opacity: 0.5 } },
+      }),
+    );
+    const canvasL = parseColorToOklch(discord.dark.canvas).l;
+    const step1L = parseColorToOklch(discord.dark.ramps.neutral.step1).l;
+    const step2L = parseColorToOklch(discord.dark.ramps.neutral.step2).l;
+    const step3L = parseColorToOklch(discord.dark.ramps.neutral.step3).l;
+    const step4L = parseColorToOklch(discord.dark.ramps.neutral.step4).l;
+    const step5L = parseColorToOklch(discord.dark.ramps.neutral.step5).l;
+    assert.ok(step1L < canvasL, `Expected recessed step1 (${step1L}) < canvas (${canvasL})`);
+    assert.ok(step2L > canvasL, `Expected step2 (${step2L}) > canvas (${canvasL})`);
+    assert.ok(step3L > step2L && step4L > step3L && step5L > step4L);
+    assert.equal(discord.light.borderSubtle, "#dddddd");
+    assert.equal(discord.light.borderStrong, "#dddddd");
+    assert.equal(discord.dark.borderSubtle, "#3f4147");
+    assert.equal(discord.dark.borderStrong, "#3f4147");
+    assert.equal(discord.dark.ramps.brand.step9, "#5865f2");
+
+    const flatOpaqueBorder = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#2563EB", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 8 },
+        color: { border: { light: "#DDDDDD", dark: "rgba(63, 65, 71, 0.5)" } },
+      }),
+    );
+    assert.equal(flatOpaqueBorder.light.borderSubtle, "#dddddd");
+    assert.equal(flatOpaqueBorder.light.borderStrong, "#dddddd");
+    assert.ok(flatOpaqueBorder.dark.borderSubtle.endsWith(", 0.5)"));
+    assert.equal(flatOpaqueBorder.dark.borderStrong, "#3f4147");
+  });
+
+  await it("preserves accessible brand step11, supports color.foregroundMuted, and applies geometryScale.radiusMultiplier", () => {
+    const blackBrand = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#000000", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        color: { preserveBrandSeed: true },
+      }),
+    );
+    assert.equal(blackBrand.light.ramps.brand.step11, "#000000");
+
+    const steamDarkBrand = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#66C0F4", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        color: { preserveBrandSeed: true },
+      }),
+    );
+    assert.equal(steamDarkBrand.dark.ramps.brand.step11, "#66c0f4");
+
+    const lowContrastYellow = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#FFFF00", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        color: { preserveBrandSeed: true },
+      }),
+    );
+    const guard = new ContrastGuard("standard");
+    assert.notEqual(lowContrastYellow.light.ramps.brand.step11, "#ffff00");
+    assert.equal(
+      guard.passes(
+        lowContrastYellow.light.ramps.brand.step11,
+        lowContrastYellow.light.ramps.brand.step1,
+        "text",
+      ),
+      true,
+    );
+
+    const mutedAccessible = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#2563EB", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        color: {
+          canvas: { light: "#FFFFFF", dark: "#0A0A0A" },
+          foregroundMuted: { light: "#555555", dark: "#9CA3AF" },
+        },
+      }),
+    );
+    assert.equal(mutedAccessible.light.foregroundMuted, "#555555");
+    assert.equal(mutedAccessible.dark.foregroundMuted, "#9ca3af");
+    for (const entry of auditTokenContrast(mutedAccessible)) {
+      assert.equal(entry.passed, true, `Contrast failed on ${entry.scheme} ${entry.pair}`);
+    }
+
+    const mutedInaccessible = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#2563EB", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        color: {
+          canvas: { light: "#FFFFFF", dark: "#0A0A0A" },
+          foregroundMuted: { light: "#E5E5E5", dark: "#1A1A1A" },
+        },
+      }),
+    );
+    assert.notEqual(mutedInaccessible.light.foregroundMuted, "#e5e5e5");
+    assert.notEqual(mutedInaccessible.dark.foregroundMuted, "#1a1a1a");
+    for (const entry of auditTokenContrast(mutedInaccessible)) {
+      assert.equal(entry.passed, true, `Fallback failed on ${entry.scheme} ${entry.pair}`);
+    }
+
+    const presetDefaultRadius = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#2563EB", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+      }),
+    );
+    assert.equal(presetDefaultRadius.radii.md, 8);
+
+    const multipliedRadius = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#2563EB", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        geometryScale: { radiusMultiplier: 1.5 },
+      }),
+    );
+    assert.equal(multipliedRadius.radii.md, 15);
+
+    const sharpMultipliedRadius = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "elevated",
+        palette: { brand: "#2563EB", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        geometryScale: { radiusMultiplier: 0 },
+      }),
+    );
+    assert.equal(sharpMultipliedRadius.radii.md, 0);
   });
 });

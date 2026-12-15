@@ -41,7 +41,58 @@ export function generateConfigJsonSchema(): Record<string, unknown> {
           radiusBase: { type: "number", minimum: 0, maximum: 9999 },
         },
       },
-      color: { type: "object" },
+      color: {
+        type: "object",
+        properties: {
+          scheme: { type: "string", enum: ["system", "light", "dark"] },
+          contrast: { type: "string", enum: ["standard", "high", "apca-strict"] },
+          darkModel: {
+            type: "string",
+            enum: ["tonal-lift", "hairline", "shadow", "glass-luminance"],
+          },
+          semantic: {
+            type: "object",
+            properties: {
+              secondary: { type: "string" },
+              accent: { type: "string" },
+              success: { type: "string" },
+              warning: { type: "string" },
+              danger: { type: "string" },
+              info: { type: "string" },
+            },
+          },
+          canvas: {
+            type: "object",
+            properties: { light: { type: "string" }, dark: { type: "string" } },
+          },
+          brand: {
+            type: "object",
+            properties: { light: { type: "string" }, dark: { type: "string" } },
+          },
+          surface: {
+            type: "object",
+            properties: { light: { type: "string" }, dark: { type: "string" } },
+          },
+          surfaceRecessed: {
+            type: "object",
+            properties: { light: { type: "string" }, dark: { type: "string" } },
+          },
+          foreground: {
+            type: "object",
+            properties: { light: { type: "string" }, dark: { type: "string" } },
+          },
+          foregroundMuted: {
+            type: "object",
+            properties: { light: { type: "string" }, dark: { type: "string" } },
+          },
+          border: {
+            type: "object",
+            properties: { light: { type: "string" }, dark: { type: "string" } },
+          },
+          preserveBrandSeed: { type: "boolean", default: false },
+          chromaScale: { type: "number", minimum: 0, maximum: 1.5 },
+        },
+      },
       surface: {
         type: "object",
         properties: {
@@ -52,6 +103,7 @@ export function generateConfigJsonSchema(): Record<string, unknown> {
           border: {
             type: "object",
             properties: {
+              width: { type: "number", minimum: 0 },
               style: {
                 type: "string",
                 enum: [
@@ -65,6 +117,8 @@ export function generateConfigJsonSchema(): Record<string, unknown> {
                   "none",
                 ],
               },
+              opacity: { type: "number", minimum: 0, maximum: 1 },
+              colorMode: { type: "string", enum: ["subtle", "strong", "foreground", "tone"] },
             },
           },
           elevation: {
@@ -81,14 +135,36 @@ export function generateConfigJsonSchema(): Record<string, unknown> {
                   "clay-puff",
                   "bevel-tactile",
                   "neon-glow",
+                  "bottom-lip",
                 ],
               },
+              intensity: { type: "number", minimum: 0 },
+              offsetScale: { type: "number", minimum: 0 },
+              shadowTint: { type: "string", enum: ["neutral", "tone", "foreground", "brand"] },
             },
           },
         },
       },
-      typographyScale: { type: "object" },
-      geometryScale: { type: "object" },
+      typographyScale: {
+        type: "object",
+        properties: {
+          roles: {
+            type: "object",
+            properties: {
+              body: { type: "string", enum: ["sans", "display", "serif", "mono"] },
+              heading: { type: "string", enum: ["sans", "display", "serif", "mono"] },
+              ui: { type: "string", enum: ["sans", "display", "serif", "mono"] },
+            },
+          },
+          headingLetterSpacing: { type: "number", minimum: -0.1, maximum: 0.2 },
+          headingTransform: { type: "string", enum: ["none", "uppercase"], default: "none" },
+          uiTransform: { type: "string", enum: ["none", "uppercase"], default: "none" },
+        },
+      },
+      geometryScale: {
+        type: "object",
+        properties: { radiusMultiplier: { type: "number", minimum: 0, maximum: 3 } },
+      },
       motion: { type: "object" },
       interaction: {
         type: "object",
@@ -145,7 +221,96 @@ export function generateConfigJsonSchema(): Record<string, unknown> {
       },
       layout: { type: "object" },
       icons: { type: "object" },
-      defaults: { type: "object" },
+      defaults: {
+        type: "object",
+        properties: {
+          button: {
+            type: "object",
+            properties: {
+              emphasis: { type: "string", enum: ["solid", "soft", "outline", "ghost", "glass"] },
+              shape: { type: "string", enum: ["rounded", "pill", "sharp"], default: "rounded" },
+              fontWeight: {
+                type: "string",
+                enum: ["medium", "semibold", "bold"],
+                default: "semibold",
+              },
+              textTransform: { type: "string", enum: ["none", "uppercase"], default: "none" },
+            },
+          },
+          input: {
+            type: "object",
+            properties: {
+              emphasis: { type: "string", enum: ["solid", "soft", "outline", "ghost", "glass"] },
+              shape: { type: "string", enum: ["rounded", "pill", "sharp"], default: "rounded" },
+              borderless: { type: "boolean", default: false },
+            },
+          },
+          card: {
+            type: "object",
+            properties: {
+              emphasis: { type: "string", enum: ["soft", "outline", "glass"], default: "soft" },
+              tier: { type: "string", enum: ["base", "raised", "recessed"], default: "raised" },
+              radius: {
+                type: "string",
+                enum: ["none", "xs", "sm", "md", "lg", "xl"],
+                default: "lg",
+              },
+            },
+          },
+          badge: {
+            type: "object",
+            properties: {
+              emphasis: { type: "string", enum: ["solid", "soft", "outline"], default: "solid" },
+              shape: { type: "string", enum: ["pill", "rounded", "sharp"], default: "pill" },
+              textTransform: { type: "string", enum: ["none", "uppercase"], default: "none" },
+            },
+          },
+          tabs: {
+            type: "object",
+            properties: {
+              variant: {
+                type: "string",
+                enum: ["underline", "pill", "segmented", "glass"],
+                default: "underline",
+              },
+            },
+          },
+          avatar: {
+            type: "object",
+            properties: {
+              shape: { type: "string", enum: ["circle", "rounded", "square"], default: "circle" },
+            },
+          },
+          sheet: { type: "object", properties: { backdropBlur: { type: "boolean" } } },
+          toast: {
+            type: "object",
+            properties: {
+              position: {
+                type: "string",
+                enum: [
+                  "top-start",
+                  "top-center",
+                  "top-end",
+                  "bottom-start",
+                  "bottom-center",
+                  "bottom-end",
+                ],
+                default: "bottom-end",
+              },
+            },
+          },
+          switch: {
+            type: "object",
+            properties: {
+              shape: { type: "string", enum: ["pill", "rounded", "sharp"], default: "pill" },
+            },
+          },
+          date: {
+            type: "object",
+            properties: { firstDayOfWeek: { type: "integer", minimum: 0, maximum: 6, default: 0 } },
+          },
+        },
+      },
     },
   };
 }

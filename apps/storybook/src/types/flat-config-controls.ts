@@ -23,6 +23,9 @@ export interface FlatConfigControls {
   readonly infoColor: string;
   readonly canvasLight: string;
   readonly canvasDark: string;
+  readonly foregroundMutedLight: string;
+  readonly foregroundMutedDark: string;
+  readonly preserveBrandSeed: boolean;
 
   // 3. Surface & Optics
   readonly material:
@@ -54,6 +57,7 @@ export interface FlatConfigControls {
     | "bevel"
     | "none";
   readonly borderOpacity: number;
+  readonly borderColorMode: "subtle" | "strong" | "foreground" | "tone";
   readonly elevationModel:
     | "none"
     | "layered-shadow"
@@ -62,9 +66,11 @@ export interface FlatConfigControls {
     | "hard-offset"
     | "clay-puff"
     | "bevel-tactile"
-    | "neon-glow";
+    | "neon-glow"
+    | "bottom-lip";
   readonly elevationIntensity: number;
   readonly elevationOffsetScale: number;
+  readonly elevationShadowTint: "neutral" | "tone" | "foreground" | "brand";
   readonly noiseOpacity: number;
   readonly grainScale: number;
 
@@ -79,6 +85,8 @@ export interface FlatConfigControls {
   readonly weightBold: number;
   readonly lineHeightScale: number;
   readonly letterSpacingOffset: number;
+  readonly headingTransform: "none" | "uppercase";
+  readonly uiTransform: "none" | "uppercase";
   readonly tabularNumerals: boolean;
   readonly opticalSizing: boolean;
   readonly maxFontScale: number;
@@ -89,6 +97,7 @@ export interface FlatConfigControls {
   readonly touchTargetMin: number;
   readonly controlHeightRatio: number;
   readonly borderRadiusCap: number;
+  readonly radiusMultiplier: number;
 
   // 6. Motion
   readonly motionProfile: "snappy" | "fluid" | "playful" | "calm" | "instant";
@@ -174,7 +183,19 @@ export interface FlatConfigControls {
 
   // 10. Component Defaults
   readonly defaultButtonEmphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
+  readonly defaultButtonShape: "rounded" | "pill" | "sharp";
+  readonly defaultButtonFontWeight: "medium" | "semibold" | "bold";
+  readonly defaultButtonTextTransform: "none" | "uppercase";
   readonly defaultInputEmphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
+  readonly defaultInputShape: "rounded" | "pill" | "sharp";
+  readonly defaultInputBorderless: boolean;
+  readonly defaultCardEmphasis: "soft" | "outline" | "glass";
+  readonly defaultCardRadius: "none" | "xs" | "sm" | "md" | "lg" | "xl";
+  readonly defaultBadgeEmphasis: "solid" | "soft" | "outline";
+  readonly defaultBadgeShape: "pill" | "rounded" | "sharp";
+  readonly defaultBadgeTextTransform: "none" | "uppercase";
+  readonly defaultTabsVariant: "underline" | "pill" | "segmented" | "glass";
+  readonly defaultAvatarShape: "circle" | "rounded" | "square";
   readonly defaultSheetBackdropBlur: boolean;
   readonly defaultToastPosition:
     | "top-start"
@@ -183,5 +204,6 @@ export interface FlatConfigControls {
     | "bottom-start"
     | "bottom-center"
     | "bottom-end";
+  readonly defaultSwitchShape: "pill" | "rounded" | "sharp";
   readonly defaultFirstDayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 }

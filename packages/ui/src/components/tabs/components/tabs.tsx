@@ -173,7 +173,7 @@ export function Tabs(props: TabsProps): ReactElement {
 
   const isControlled = props.value !== undefined;
   const activeValue = props.value ?? uncontrolledValue;
-  const variant = props.variant ?? "underline";
+  const variant = props.variant ?? config.defaults.tabs.variant;
   const orientation = props.orientation ?? "horizontal";
   const isVertical = orientation === "vertical";
   const isRtl = config.layout.direction === "rtl";

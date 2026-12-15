@@ -34,6 +34,30 @@ function buildSchemeTokens(
   seeds: Record<SemanticTone, OklchColor>,
 ): SchemeTokenSet {
   const guard = new ContrastGuard(config.color.contrast);
+
+  const customCanvas = scheme === "light" ? config.color.canvas.light : config.color.canvas.dark;
+  const canvasLightnessDef = presetDefinitions[config.preset].canvasLightness;
+  const lightL = canvasLightnessDef?.light ?? 0.992;
+  const darkL = canvasLightnessDef?.dark ?? 0.135;
+  const canvasChroma =
+    canvasLightnessDef?.warmChroma ??
+    (scheme === "light" ? seeds.neutral.c * 0.08 : seeds.neutral.c * 0.12);
+  const canvasHue = canvasLightnessDef?.warmHue ?? seeds.neutral.h;
+  const defaultCanvas = oklchToSrgbHex({
+    l: scheme === "light" ? lightL : darkL,
+    c: canvasChroma,
+    h: canvasHue,
+    alpha: 1,
+  });
+  const customCanvasOklch =
+    customCanvas !== undefined ? parseColorToOklch(customCanvas) : undefined;
+  const canvas =
+    customCanvasOklch !== undefined ? oklchToSrgbHex(customCanvasOklch) : defaultCanvas;
+
+  const customBrandInput = scheme === "light" ? config.color.brand.light : config.color.brand.dark;
+  const brandSeed =
+    customBrandInput !== undefined ? parseColorToOklch(customBrandInput) : seeds.brand;
+
   const ramps: Record<SemanticTone, TonalRamp> = {
     neutral: generateTonalRamp(
       seeds.neutral,
@@ -41,8 +65,16 @@ function buildSchemeTokens(
       config.color.chromaScale,
       config.color.contrast,
       true,
+      customCanvasOklch !== undefined ? { canvasLightness: customCanvasOklch.l } : undefined,
     ),
-    brand: generateTonalRamp(seeds.brand, scheme, config.color.chromaScale, config.color.contrast),
+    brand: generateTonalRamp(
+      brandSeed,
+      scheme,
+      config.color.chromaScale,
+      config.color.contrast,
+      false,
+      config.color.preserveBrandSeed ? { preserveExactSeed: true } : undefined,
+    ),
     secondary: generateTonalRamp(
       seeds.secondary,
       scheme,
@@ -76,44 +108,100 @@ function buildSchemeTokens(
     info: generateTonalRamp(seeds.info, scheme, config.color.chromaScale, config.color.contrast),
   };
 
-  const customCanvas = scheme === "light" ? config.color.canvas.light : config.color.canvas.dark;
-  const canvasLightness = presetDefinitions[config.preset].canvasLightness;
-  const lightL = canvasLightness?.light ?? 0.992;
-  const darkL = canvasLightness?.dark ?? 0.135;
-  const canvasChroma =
-    canvasLightness?.warmChroma ??
-    (scheme === "light" ? seeds.neutral.c * 0.08 : seeds.neutral.c * 0.12);
-  const canvasHue = canvasLightness?.warmHue ?? seeds.neutral.h;
-  const defaultCanvas = oklchToSrgbHex({
-    l: scheme === "light" ? lightL : darkL,
-    c: canvasChroma,
-    h: canvasHue,
-    alpha: 1,
-  });
-  const canvas =
-    customCanvas !== undefined ? oklchToSrgbHex(parseColorToOklch(customCanvas)) : defaultCanvas;
-  const foreground = guard.ensureAccessibleForeground(
-    canvas,
-    parseColorToOklch(ramps.neutral.step12),
-    "text",
-  );
-  const foregroundMuted = guard.ensureAccessibleForeground(
-    canvas,
-    parseColorToOklch(ramps.neutral.step11),
-    "text",
-  );
+  const customForegroundInput =
+    scheme === "light" ? config.color.foreground.light : config.color.foreground.dark;
+  let foreground: string;
+  if (customForegroundInput !== undefined) {
+    const parsedFg = parseColorToOklch(customForegroundInput);
+    const exactFgHex = oklchToSrgbHex({ l: parsedFg.l, c: parsedFg.c, h: parsedFg.h, alpha: 1 });
+    foreground = guard.passes(exactFgHex, canvas, "text")
+      ? exactFgHex
+      : guard.ensureAccessibleForeground(canvas, parsedFg, "text");
+  } else {
+    foreground = guard.ensureAccessibleForeground(
+      canvas,
+      parseColorToOklch(ramps.neutral.step12),
+      "text",
+    );
+  }
+
+  const customForegroundMutedInput =
+    scheme === "light" ? config.color.foregroundMuted.light : config.color.foregroundMuted.dark;
+  let foregroundMuted: string;
+  if (customForegroundMutedInput !== undefined) {
+    const parsedFgMuted = parseColorToOklch(customForegroundMutedInput);
+    const exactFgMutedHex = oklchToSrgbHex({
+      l: parsedFgMuted.l,
+      c: parsedFgMuted.c,
+      h: parsedFgMuted.h,
+      alpha: 1,
+    });
+    foregroundMuted = guard.passes(exactFgMutedHex, canvas, "text")
+      ? exactFgMutedHex
+      : guard.ensureAccessibleForeground(canvas, parsedFgMuted, "text");
+  } else {
+    foregroundMuted = guard.ensureAccessibleForeground(
+      canvas,
+      parseColorToOklch(ramps.neutral.step11),
+      "text",
+    );
+  }
+
+  const customSurfaceInput =
+    scheme === "light" ? config.color.surface.light : config.color.surface.dark;
+  const hasCustomSurface = customSurfaceInput !== undefined;
+  const defaultSurface = scheme === "dark" ? ramps.neutral.step3 : "#ffffff";
+  const surface = hasCustomSurface
+    ? oklchToSrgbHex(parseColorToOklch(customSurfaceInput))
+    : defaultSurface;
+
+  const customSurfaceRecessedInput =
+    scheme === "light" ? config.color.surfaceRecessed.light : config.color.surfaceRecessed.dark;
+  const hasCustomSurfaceRecessed = customSurfaceRecessedInput !== undefined;
+  const defaultSurfaceRecessed = scheme === "dark" ? ramps.neutral.step1 : ramps.neutral.step2;
+  const surfaceRecessed = hasCustomSurfaceRecessed
+    ? oklchToSrgbHex(parseColorToOklch(customSurfaceRecessedInput))
+    : defaultSurfaceRecessed;
+
+  const customBorderInput =
+    scheme === "light" ? config.color.border.light : config.color.border.dark;
+  const hasCustomBorder = customBorderInput !== undefined;
   const subtleOpacity = config.surface.border.opacity > 0 ? config.surface.border.opacity : 0.14;
+  let borderSubtle: string;
+  let borderStrong: string;
+  if (hasCustomBorder) {
+    const parsedBorder = parseColorToOklch(customBorderInput);
+    const exactBorderHex = oklchToSrgbHex({
+      l: parsedBorder.l,
+      c: parsedBorder.c,
+      h: parsedBorder.h,
+      alpha: 1,
+    });
+    borderSubtle =
+      parsedBorder.alpha < 1
+        ? formatColorWithAlpha(parsedBorder, parsedBorder.alpha)
+        : exactBorderHex;
+    borderStrong = exactBorderHex;
+  } else {
+    borderSubtle = formatColorWithAlpha(
+      parseColorToOklch(ramps.neutral.step8),
+      Math.max(0, Math.min(1, subtleOpacity)),
+    );
+    borderStrong = ramps.neutral.step8;
+  }
 
   return {
     scheme,
     canvas,
+    surface,
+    surfaceRecessed,
+    hasCustomSurface,
+    hasCustomSurfaceRecessed,
+    hasCustomBorder,
     foreground,
     foregroundMuted,
-    borderSubtle: formatColorWithAlpha(
-      parseColorToOklch(ramps.neutral.step8),
-      Math.max(0, Math.min(1, subtleOpacity)),
-    ),
-    borderStrong: ramps.neutral.step8,
+    borderSubtle,
+    borderStrong,
     focusRing: ramps.brand.step9,
     scrim: scheme === "light" ? "rgba(15, 23, 42, 0.36)" : "rgba(2, 6, 23, 0.62)",
     ramps,
@@ -262,7 +350,7 @@ export function compileTokens(config: ResolvedVolouxConfig): CompiledTokenSet {
       md: Math.min(cap, r),
       lg: Math.min(cap, Math.round(r * 1.5)),
       xl: Math.min(cap, Math.round(r * 2)),
-      full: Math.min(cap, r === 0 ? 0 : 9999),
+      full: Math.min(cap, 9999),
     },
     controlHeights: {
       xs: Math.round(28 * hRatio),

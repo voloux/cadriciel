@@ -64,6 +64,9 @@ function applyPresetChangePreservingBrand(
       : {}),
     ...(preserved.color?.semantic !== undefined ? { semantic: preserved.color.semantic } : {}),
     ...(preserved.color?.canvas !== undefined ? { canvas: preserved.color.canvas } : {}),
+    ...(preserved.color?.foregroundMuted !== undefined
+      ? { foregroundMuted: preserved.color.foregroundMuted }
+      : {}),
   };
 
   const resolved = resolveConfig({

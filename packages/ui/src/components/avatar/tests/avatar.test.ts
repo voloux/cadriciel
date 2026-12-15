@@ -74,4 +74,25 @@ await describe("Avatar", async () => {
     assert.ok(html.includes("AT"));
     assert.ok(html.includes("Status: busy"));
   });
+
+  await it("honors config.defaults.avatar.shape while explicit shape prop takes precedence", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { avatar: { shape: "square" } } } },
+        createElement(Avatar, { name: "Ada Lovelace", testId: "square-avatar" }),
+        createElement(Avatar, { name: "Ada Lovelace", shape: "circle", testId: "circle-avatar" }),
+      ),
+    );
+
+    try {
+      const squareDisc = view.getByTestId("square-avatar-disc");
+      assert.ok(squareDisc.style.borderRadius === "0px" || squareDisc.style.borderRadius === "0");
+
+      const circleDisc = view.getByTestId("circle-avatar-disc");
+      assert.equal(circleDisc.style.borderRadius, "9999px");
+    } finally {
+      view.unmount();
+    }
+  });
 });

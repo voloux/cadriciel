@@ -80,6 +80,11 @@ export function flatControlsToVolouxConfig(controls: FlatConfigControls): Voloux
         light: optionalColor(controls.canvasLight),
         dark: optionalColor(controls.canvasDark),
       },
+      foregroundMuted: {
+        light: optionalColor(controls.foregroundMutedLight),
+        dark: optionalColor(controls.foregroundMutedDark),
+      },
+      preserveBrandSeed: controls.preserveBrandSeed,
     },
     surface: {
       material: controls.material,
@@ -101,11 +106,13 @@ export function flatControlsToVolouxConfig(controls: FlatConfigControls): Voloux
         width: controls.borderWidth,
         style: controls.borderStyle,
         opacity: controls.borderOpacity,
+        colorMode: controls.borderColorMode,
       },
       elevation: {
         model: controls.elevationModel,
         intensity: controls.elevationIntensity,
         offsetScale: controls.elevationOffsetScale,
+        shadowTint: controls.elevationShadowTint,
       },
       texture: {
         noiseOpacity: Math.max(0, Math.min(0.15, controls.noiseOpacity)),
@@ -127,6 +134,8 @@ export function flatControlsToVolouxConfig(controls: FlatConfigControls): Voloux
       },
       lineHeightScale: controls.lineHeightScale,
       letterSpacingOffset: controls.letterSpacingOffset,
+      headingTransform: controls.headingTransform,
+      uiTransform: controls.uiTransform,
       tabularNumerals: controls.tabularNumerals,
       opticalSizing: controls.opticalSizing,
       maxFontScale: controls.maxFontScale,
@@ -137,6 +146,7 @@ export function flatControlsToVolouxConfig(controls: FlatConfigControls): Voloux
       touchTargetMin: controls.touchTargetMin,
       controlHeightRatio: controls.controlHeightRatio,
       borderRadiusCap: controls.borderRadiusCap,
+      radiusMultiplier: Math.max(0, Math.min(3, controls.radiusMultiplier)),
     },
     motion: {
       profile: controls.motionProfile,
@@ -247,10 +257,28 @@ export function flatControlsToVolouxConfig(controls: FlatConfigControls): Voloux
       defaultSize: controls.iconDefaultSize,
     },
     defaults: {
-      button: { emphasis: controls.defaultButtonEmphasis },
-      input: { emphasis: controls.defaultInputEmphasis },
+      button: {
+        emphasis: controls.defaultButtonEmphasis,
+        shape: controls.defaultButtonShape,
+        fontWeight: controls.defaultButtonFontWeight,
+        textTransform: controls.defaultButtonTextTransform,
+      },
+      input: {
+        emphasis: controls.defaultInputEmphasis,
+        shape: controls.defaultInputShape,
+        borderless: controls.defaultInputBorderless,
+      },
+      card: { emphasis: controls.defaultCardEmphasis, radius: controls.defaultCardRadius },
+      badge: {
+        emphasis: controls.defaultBadgeEmphasis,
+        shape: controls.defaultBadgeShape,
+        textTransform: controls.defaultBadgeTextTransform,
+      },
+      tabs: { variant: controls.defaultTabsVariant },
+      avatar: { shape: controls.defaultAvatarShape },
       sheet: { backdropBlur: controls.defaultSheetBackdropBlur },
       toast: { position: controls.defaultToastPosition },
+      switch: { shape: controls.defaultSwitchShape },
       date: { firstDayOfWeek: controls.defaultFirstDayOfWeek },
     },
   };

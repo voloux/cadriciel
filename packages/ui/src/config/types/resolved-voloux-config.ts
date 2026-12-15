@@ -13,9 +13,9 @@ export interface ResolvedVolouxConfig {
       readonly mono: readonly string[];
     };
     readonly roles: {
-      readonly body: "sans" | "serif" | "mono";
+      readonly body: "sans" | "display" | "serif" | "mono";
       readonly heading: "sans" | "display" | "serif" | "mono";
-      readonly ui: "sans" | "mono";
+      readonly ui: "sans" | "display" | "serif" | "mono";
     };
     readonly baseSize: number;
     readonly scaleRatio: number;
@@ -27,6 +27,9 @@ export interface ResolvedVolouxConfig {
     };
     readonly lineHeightScale: number;
     readonly letterSpacingOffset: number;
+    readonly headingLetterSpacing?: number | undefined;
+    readonly headingTransform: "none" | "uppercase";
+    readonly uiTransform: "none" | "uppercase";
     readonly tabularNumerals: boolean;
     readonly opticalSizing: boolean;
     readonly maxFontScale: number;
@@ -34,6 +37,7 @@ export interface ResolvedVolouxConfig {
   readonly geometry: {
     readonly spacingUnit: number;
     readonly radiusBase: number;
+    readonly radiusMultiplier: number;
     readonly density: "compact" | "comfortable" | "spacious";
     readonly concentricRadius: boolean;
     readonly touchTargetMin: number;
@@ -56,6 +60,31 @@ export interface ResolvedVolouxConfig {
       readonly light?: ColorInput | undefined;
       readonly dark?: ColorInput | undefined;
     };
+    readonly brand: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly surface: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly surfaceRecessed: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly foreground: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly foregroundMuted: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly border: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly preserveBrandSeed: boolean;
     readonly chromaScale: number;
   };
   readonly surface: {
@@ -92,6 +121,7 @@ export interface ResolvedVolouxConfig {
         | "bevel"
         | "none";
       readonly opacity: number;
+      readonly colorMode: "subtle" | "strong" | "foreground" | "tone";
     };
     readonly elevation: {
       readonly model:
@@ -102,9 +132,11 @@ export interface ResolvedVolouxConfig {
         | "hard-offset"
         | "clay-puff"
         | "bevel-tactile"
-        | "neon-glow";
+        | "neon-glow"
+        | "bottom-lip";
       readonly intensity: number;
       readonly offsetScale: number;
+      readonly shadowTint: "neutral" | "tone" | "foreground" | "brand";
     };
     readonly texture: { readonly noiseOpacity: number; readonly grainScale: number };
   };
@@ -216,8 +248,29 @@ export interface ResolvedVolouxConfig {
     readonly defaultSize: number;
   };
   readonly defaults: {
-    readonly button: { readonly emphasis: "solid" | "soft" | "outline" | "ghost" | "glass" };
-    readonly input: { readonly emphasis: "solid" | "soft" | "outline" | "ghost" | "glass" };
+    readonly button: {
+      readonly emphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
+      readonly shape: "rounded" | "pill" | "sharp";
+      readonly fontWeight: "medium" | "semibold" | "bold";
+      readonly textTransform: "none" | "uppercase";
+    };
+    readonly input: {
+      readonly emphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
+      readonly shape: "rounded" | "pill" | "sharp";
+      readonly borderless: boolean;
+    };
+    readonly card: {
+      readonly emphasis: "soft" | "outline" | "glass";
+      readonly tier: "base" | "raised" | "recessed";
+      readonly radius: "none" | "xs" | "sm" | "md" | "lg" | "xl";
+    };
+    readonly badge: {
+      readonly emphasis: "solid" | "soft" | "outline";
+      readonly shape: "pill" | "rounded" | "sharp";
+      readonly textTransform: "none" | "uppercase";
+    };
+    readonly tabs: { readonly variant: "underline" | "pill" | "segmented" | "glass" };
+    readonly avatar: { readonly shape: "circle" | "rounded" | "square" };
     readonly sheet: { readonly backdropBlur: boolean };
     readonly toast: {
       readonly position:
@@ -228,6 +281,7 @@ export interface ResolvedVolouxConfig {
         | "bottom-center"
         | "bottom-end";
     };
+    readonly switch: { readonly shape: "pill" | "rounded" | "sharp" };
     readonly date: { readonly firstDayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6 };
   };
 }

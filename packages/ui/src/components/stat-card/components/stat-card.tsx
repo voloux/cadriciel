@@ -426,10 +426,10 @@ export function StatCard(props: StatCardProps): ReactElement {
       testId={testId}
     >
       <SurfaceFrame
-        emphasis="outline"
-        radius={tokens.radii.lg}
+        emphasis={config.defaults.card.emphasis}
+        radius={tokens.radii[config.defaults.card.radius]}
         style={cardStyle}
-        tier="raised"
+        tier={config.defaults.card.tier}
         tilt={tilt}
         tone="neutral"
       >

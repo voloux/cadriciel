@@ -66,11 +66,23 @@ export function Button(props: ButtonProps): ReactElement {
   const isFocusableWhenDisabled = props.focusableWhenDisabled === true;
   const isEffectivelyDisabled = isDisabled || isLoading;
   const isAttached = group?.attached === true;
+  const resolvedShape = config.defaults.button.shape;
+  const buttonFontWeight = resolveFontWeight(
+    config.typography.weights[config.defaults.button.fontWeight],
+  );
+  const effectiveTransform =
+    config.defaults.button.textTransform !== "none"
+      ? config.defaults.button.textTransform
+      : config.typography.uiTransform;
+  const isUppercase = effectiveTransform === "uppercase";
 
   const metrics = useMemo(
-    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
-    [tokens, size, config.typography.baseSize],
+    () => resolveButtonMetrics(tokens, size, config.typography.baseSize, resolvedShape),
+    [tokens, size, config.typography.baseSize, resolvedShape],
   );
+  const effectiveLetterSpacing = isUppercase
+    ? Math.round((metrics.letterSpacing + 0.04) * 1000) / 1000
+    : metrics.letterSpacing;
   const pressMotion = usePressMotion({
     pressed,
     hovered,
@@ -186,8 +198,9 @@ export function Button(props: ButtonProps): ReactElement {
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
       lineHeight: `${metrics.lineHeight}px`,
-      letterSpacing: `${metrics.letterSpacing}em`,
-      fontWeight: resolveFontWeight(config.typography.weights.medium),
+      letterSpacing: `${effectiveLetterSpacing}em`,
+      fontWeight: buttonFontWeight,
+      textTransform: isUppercase ? "uppercase" : undefined,
       whiteSpace: "nowrap",
     };
 
@@ -199,9 +212,11 @@ export function Button(props: ButtonProps): ReactElement {
     props.fullWidth,
     isAttached,
     metrics,
+    effectiveLetterSpacing,
+    buttonFontWeight,
+    isUppercase,
     config.typography.fontFamily,
     config.typography.roles.ui,
-    config.typography.weights.medium,
     props.style,
   ]);
 
@@ -352,7 +367,9 @@ export function Button(props: ButtonProps): ReactElement {
                 style={{
                   fontSize: metrics.fontSize,
                   lineHeight: `${metrics.lineHeight}px`,
-                  fontWeight: resolveFontWeight(config.typography.weights.medium),
+                  fontWeight: buttonFontWeight,
+                  textTransform: isUppercase ? "uppercase" : undefined,
+                  letterSpacing: isUppercase ? `${effectiveLetterSpacing}em` : undefined,
                 }}
               >
                 {props.children}

@@ -151,7 +151,67 @@ await describe("@voloux/storybook complete 126-component and configuration cover
         true,
         `Expected valid VolouxConfig for preset "${preset}", issues: ${JSON.stringify(validation.issues)}`,
       );
+
+      const reResolved = resolveConfig(reconstructed);
+      assert.equal(
+        reResolved.geometry.radiusBase,
+        resolved.geometry.radiusBase,
+        `Expected radiusBase round-trip fidelity for preset "${preset}"`,
+      );
+      assert.equal(
+        reResolved.geometry.radiusMultiplier,
+        resolved.geometry.radiusMultiplier,
+        `Expected radiusMultiplier round-trip fidelity for preset "${preset}"`,
+      );
+      assert.equal(reResolved.defaults.switch.shape, resolved.defaults.switch.shape);
+      assert.equal(reResolved.defaults.input.borderless, resolved.defaults.input.borderless);
+      assert.deepEqual(reResolved.color.foregroundMuted, resolved.color.foregroundMuted);
     }
+  });
+
+  await it("round-trips custom Cycle 2 config options through flat controls without loss", () => {
+    const customResolved = resolveConfig({
+      ...defaultStorybookConfig,
+      preset: "soft",
+      color: {
+        ...defaultStorybookConfig.color,
+        foregroundMuted: { light: "#475569", dark: "#94A3B8" },
+      },
+      geometryScale: { radiusMultiplier: 1.5 },
+      defaults: { input: { borderless: true }, switch: { shape: "sharp" } },
+    });
+
+    const flat = volouxConfigToFlatControls(customResolved);
+    assert.equal(flat.defaultSwitchShape, "sharp");
+    assert.equal(flat.defaultInputBorderless, true);
+    assert.equal(flat.radiusMultiplier, 1.5);
+    assert.equal(flat.foregroundMutedLight, "#475569");
+    assert.equal(flat.foregroundMutedDark, "#94A3B8");
+
+    const reconstructed = flatControlsToVolouxConfig(flat);
+    assert.ok(reconstructed.defaults !== undefined);
+    assert.ok(reconstructed.geometryScale !== undefined);
+    assert.ok(reconstructed.color !== undefined);
+    assert.ok(reconstructed.color.foregroundMuted !== undefined);
+    assert.equal(reconstructed.defaults.switch?.shape, "sharp");
+    assert.equal(reconstructed.defaults.input?.borderless, true);
+    assert.equal(reconstructed.geometryScale.radiusMultiplier, 1.5);
+    assert.equal(reconstructed.color.foregroundMuted.light, "#475569");
+    assert.equal(reconstructed.color.foregroundMuted.dark, "#94A3B8");
+
+    const validation = validateConfig(reconstructed);
+    assert.equal(
+      validation.ok,
+      true,
+      `Expected valid custom Cycle 2 VolouxConfig, issues: ${JSON.stringify(validation.issues)}`,
+    );
+
+    const reResolved = resolveConfig(reconstructed);
+    assert.equal(reResolved.geometry.radiusBase, customResolved.geometry.radiusBase);
+    assert.equal(reResolved.geometry.radiusMultiplier, 1.5);
+    assert.equal(reResolved.defaults.switch.shape, "sharp");
+    assert.equal(reResolved.defaults.input.borderless, true);
+    assert.deepEqual(reResolved.color.foregroundMuted, { light: "#475569", dark: "#94A3B8" });
   });
 
   await it("builds storybook-static/index.json indexing Overview and all 126 component titles", () => {

@@ -102,10 +102,17 @@ export function TextField(props: TextFieldProps): ReactElement {
     (props.placeholder !== undefined && props.placeholder.length > 0);
 
   const metrics = useMemo(
-    () => resolveTextFieldMetrics(tokens, size, config.typography.baseSize),
-    [tokens, size, config.typography.baseSize],
+    () =>
+      resolveTextFieldMetrics(
+        tokens,
+        size,
+        config.typography.baseSize,
+        config.defaults.input.shape,
+      ),
+    [tokens, size, config.typography.baseSize, config.defaults.input.shape],
   );
   const surfaceState = deriveInputState(isDisabled, isInvalid, focused, hovered);
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const floatingLabelTransition = reducedMotion
     ? undefined
@@ -246,6 +253,7 @@ export function TextField(props: TextFieldProps): ReactElement {
           gap: metrics.gap,
           width: "100%",
           boxSizing: "border-box",
+          borderWidth: isBorderless ? 0 : undefined,
           animation: shakeAnimation,
         }}
         tier="recessed"

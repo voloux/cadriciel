@@ -1,7 +1,7 @@
 import { useContext, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
+import { formatColorWithAlpha, oklchToSrgbHex, parseColorToOklch } from "@voloux/ui/tokens";
 
 import { ConcentricRadiusContext } from "../context/concentric-radius-context.js";
 import { InheritedTextStyleContext } from "../context/inherited-text-style-context.js";
@@ -32,7 +32,24 @@ function resolveNativeShadowColor(
   tone: SemanticTone,
   emphasis: SurfaceEmphasis,
 ): string {
-  const { model } = config.surface.elevation;
+  const { model, shadowTint } = config.surface.elevation;
+  if (model === "bottom-lip") {
+    if (emphasis === "solid") {
+      const baseOklch = parseColorToOklch(activeTokens.ramps[tone].step9);
+      return oklchToSrgbHex({
+        l: Math.max(0.05, baseOklch.l - 0.12),
+        c: baseOklch.c,
+        h: baseOklch.h,
+        alpha: 1,
+      });
+    }
+    if (tone !== "neutral") {
+      return activeTokens.ramps[tone].step7;
+    }
+    return activeTokens.hasCustomBorder
+      ? activeTokens.borderStrong
+      : activeTokens.ramps.neutral.step6;
+  }
   if (model === "ambient-glow") {
     if (scheme === "dark" && tone === "neutral") {
       return "#000000";
@@ -50,9 +67,24 @@ function resolveNativeShadowColor(
     return tone === "neutral" ? activeTokens.ramps.neutral.step12 : activeTokens.ramps[tone].step11;
   }
   if (model === "hard-offset") {
-    return config.preset === "neo-brutalist" && tone !== "neutral" && emphasis !== "solid"
-      ? activeTokens.ramps[tone].step9
-      : activeTokens.foreground;
+    if (shadowTint === "tone" && tone !== "neutral" && emphasis !== "solid") {
+      return activeTokens.ramps[tone].step9;
+    }
+    if (shadowTint === "brand") {
+      return activeTokens.ramps.brand.step9;
+    }
+    if (shadowTint === "neutral") {
+      return activeTokens.ramps.neutral.step12;
+    }
+    return activeTokens.foreground;
+  }
+  if (model === "layered-shadow" && scheme === "light") {
+    if (shadowTint === "brand") {
+      return activeTokens.ramps.brand.step12;
+    }
+    if (shadowTint === "tone") {
+      return activeTokens.ramps[tone].step12;
+    }
   }
   return "#000000";
 }

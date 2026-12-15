@@ -19,6 +19,8 @@ const TONES: readonly SemanticTone[] = [
 function emitSchemeVars(scheme: SchemeTokenSet): string[] {
   const lines: string[] = [
     `  --vx-canvas: ${scheme.canvas};`,
+    `  --vx-surface: ${scheme.surface};`,
+    `  --vx-surface-recessed: ${scheme.surfaceRecessed};`,
     `  --vx-fg: ${scheme.foreground};`,
     `  --vx-fg-muted: ${scheme.foregroundMuted};`,
     `  --vx-border-subtle: ${scheme.borderSubtle};`,

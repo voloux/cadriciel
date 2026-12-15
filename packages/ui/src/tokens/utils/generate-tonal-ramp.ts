@@ -165,17 +165,58 @@ function resolveAccessibleTextStep(
   );
 }
 
+function buildCanvasAnchoredDarkNeutralSteps(
+  canvasLightness: number,
+): ReadonlyArray<readonly [number, number]> {
+  const step1 = Math.max(0.02, canvasLightness - 0.025);
+  const step2 = Math.min(0.45, canvasLightness + 0.03);
+  const step3 = Math.min(0.5, canvasLightness + 0.065);
+  const step4 = Math.min(0.56, canvasLightness + 0.105);
+  const step5 = Math.min(0.62, canvasLightness + 0.15);
+  const step6 = Math.min(0.75, Math.max(0.39, step5 + 0.08));
+  const step7 = Math.min(0.84, Math.max(0.465, step5 + 0.15));
+  const step8 = Math.min(0.92, Math.max(0.55, step5 + 0.22));
+  return [
+    [step1, 0.12],
+    [step2, 0.18],
+    [step3, 0.28],
+    [step4, 0.4],
+    [step5, 0.52],
+    [step6, 0.64],
+    [step7, 0.78],
+    [step8, 0.9],
+  ];
+}
+
+function resolvePreservedSolidStep(
+  seed: OklchColor,
+  guard: ContrastGuard,
+): { readonly step9: string; readonly step10: string; readonly onSolid: string } | undefined {
+  const exactHex = oklchToSrgbHex({ l: seed.l, c: seed.c, h: seed.h, alpha: 1 });
+  const onSolid = guard.selectOnSolidForeground(exactHex, "text");
+  if (!guard.passes(onSolid, exactHex, "text")) {
+    return undefined;
+  }
+  return { step9: exactHex, step10: resolveSolidHoverStep(exactHex, onSolid, guard), onSolid };
+}
+
 export function generateTonalRamp(
   seed: OklchColor,
   scheme: "light" | "dark",
   chromaScale: number,
   contrastMode: "standard" | "high" | "apca-strict",
   isNeutral = false,
+  options?: {
+    readonly canvasLightness?: number | undefined;
+    readonly preserveExactSeed?: boolean | undefined;
+  },
 ): TonalRamp {
   const neutralMode = isNeutral || seed.c <= 0.045;
   let surfaceCurve = DARK_CHROMATIC_SURFACE_STEPS;
   if (scheme === "light") {
     surfaceCurve = LIGHT_SURFACE_STEPS;
+  } else if (isNeutral && options?.canvasLightness !== undefined) {
+    surfaceCurve = buildCanvasAnchoredDarkNeutralSteps(options.canvasLightness);
   } else if (neutralMode) {
     surfaceCurve = DARK_NEUTRAL_SURFACE_STEPS;
   }
@@ -193,11 +234,18 @@ export function generateTonalRamp(
   });
 
   const step1 = hexSteps[0] ?? "#ffffff";
+  const exactHex =
+    options?.preserveExactSeed === true
+      ? oklchToSrgbHex({ l: seed.l, c: seed.c, h: seed.h, alpha: 1 })
+      : undefined;
   const step11BaseL = scheme === "light" ? 0.4 : 0.79;
   const step11BaseC = neutralMode
     ? Math.min(0.018, scaledChroma * (scheme === "light" ? 0.88 : 0.78))
     : scaledChroma * (scheme === "light" ? 0.88 : 0.78);
-  const step11 = resolveAccessibleTextStep(seed.h, step11BaseL, step11BaseC, step1, scheme, guard);
+  const step11 =
+    exactHex !== undefined && guard.passes(exactHex, step1, "text")
+      ? exactHex
+      : resolveAccessibleTextStep(seed.h, step11BaseL, step11BaseC, step1, scheme, guard);
 
   const step12L = scheme === "light" ? 0.175 : 0.93;
   const step12C = neutralMode
@@ -205,7 +253,9 @@ export function generateTonalRamp(
     : scaledChroma * (scheme === "light" ? 0.55 : 0.25);
   const step12 = oklchToSrgbHex({ l: step12L, c: step12C, h: seed.h, alpha: 1 });
 
-  const solid = resolveAccessibleSolidStep(seed, scheme, scaledChroma, guard);
+  const preserved =
+    options?.preserveExactSeed === true ? resolvePreservedSolidStep(seed, guard) : undefined;
+  const solid = preserved ?? resolveAccessibleSolidStep(seed, scheme, scaledChroma, guard);
 
   return {
     step1,

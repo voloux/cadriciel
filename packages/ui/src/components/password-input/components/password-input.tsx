@@ -75,6 +75,12 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
   const currentValue = isControlled ? (props.value ?? "") : uncontrolledValue;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  let inputRadius = tokens.radii.md;
+  if (config.defaults.input.shape === "pill") {
+    inputRadius = tokens.radii.full;
+  } else if (config.defaults.input.shape === "sharp") {
+    inputRadius = 0;
+  }
   const isInvalid = props.invalid === true || formField?.invalid === true;
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
@@ -88,6 +94,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
   const strength = useMemo(() => evaluatePasswordStrength(currentValue), [currentValue]);
   const surfaceState = derivePasswordState(isDisabled, isInvalid, focused, hovered);
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const showCapsLock =
     props.capsLockActive === true || (props.capsLockActive === undefined && detectedCapsLock);
@@ -197,7 +204,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
         emphasis={emphasis}
         focused={focused}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={inputRadius}
         state={surfaceState}
         style={{
           display: "flex",
@@ -208,6 +215,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
           gap: tokens.spacing["2"] ?? 8,
           width: "100%",
           boxSizing: "border-box",
+          borderWidth: isBorderless ? 0 : undefined,
           animation: shakeAnimation,
         }}
         tier="recessed"

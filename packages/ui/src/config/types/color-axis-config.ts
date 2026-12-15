@@ -17,5 +17,24 @@ export interface ColorAxisConfig {
   readonly canvas?:
     | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
     | undefined;
+  readonly brand?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
+  readonly surface?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
+  readonly surfaceRecessed?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
+  readonly foreground?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
+  readonly foregroundMuted?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
+  readonly border?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
+  readonly preserveBrandSeed?: boolean | undefined;
   readonly chromaScale?: number | undefined;
 }

@@ -50,4 +50,55 @@ await describe("Badge", async () => {
     );
     assert.ok(dotHtml.includes('data-testid="online-dot"'));
   });
+
+  await it("honors config.defaults.badge emphasis, shape, and uiTransform while preserving dot radius and explicit props", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            defaults: { badge: { emphasis: "outline", shape: "sharp" } },
+            typographyScale: { uiTransform: "uppercase" },
+          },
+        },
+        createElement(Badge, { label: "New", testId: "sharp-badge" }),
+        createElement(Badge, { label: "Pro", emphasis: "soft", testId: "soft-badge" }),
+        createElement(Badge, { dot: true, testId: "dot-badge" }),
+      ),
+    );
+
+    try {
+      const sharpBadge = view.getByTestId("sharp-badge");
+      assert.equal(sharpBadge.getAttribute("data-vx-emphasis"), "outline");
+      assert.equal(sharpBadge.getAttribute("data-vx-radius"), "0");
+      assert.equal(sharpBadge.style.textTransform, "uppercase");
+
+      const softBadge = view.getByTestId("soft-badge");
+      assert.equal(softBadge.getAttribute("data-vx-emphasis"), "soft");
+
+      const dotBadge = view.getByTestId("dot-badge");
+      assert.equal(dotBadge.getAttribute("data-vx-radius"), "9999");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("honors config.defaults.badge.textTransform independently of uiTransform", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat", defaults: { badge: { textTransform: "uppercase" } } } },
+        createElement(Badge, { label: "Live", testId: "upper-badge" }),
+      ),
+    );
+
+    try {
+      const upperBadge = view.getByTestId("upper-badge");
+      assert.equal(upperBadge.style.textTransform, "uppercase");
+      assert.equal(upperBadge.style.letterSpacing, "0.04em");
+    } finally {
+      view.unmount();
+    }
+  });
 });

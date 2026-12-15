@@ -124,6 +124,21 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "color" },
     table: { category: "2. Color" },
   },
+  foregroundMutedLight: {
+    description: "Optional light-mode muted foreground ink override.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
+  foregroundMutedDark: {
+    description: "Optional dark-mode muted foreground ink override.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
+  preserveBrandSeed: {
+    description: "Keep the exact brand seed color at step 9 instead of shifting lightness.",
+    control: { type: "boolean" },
+    table: { category: "2. Color" },
+  },
 
   // 3. Surface & Optics
   material: {
@@ -208,6 +223,12 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "range", min: 0, max: 1, step: 0.02 },
     table: { category: "3. Surface & Optics" },
   },
+  borderColorMode: {
+    description: "Semantic border color token source applied to surfaces.",
+    control: { type: "inline-radio" },
+    options: ["subtle", "strong", "foreground", "tone"],
+    table: { category: "3. Surface & Optics" },
+  },
   elevationModel: {
     description: "Shadow and depth model for raised surfaces.",
     control: { type: "select" },
@@ -220,6 +241,7 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
       "clay-puff",
       "bevel-tactile",
       "neon-glow",
+      "bottom-lip",
     ],
     table: { category: "3. Surface & Optics" },
   },
@@ -231,6 +253,12 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   elevationOffsetScale: {
     description: "Vertical and horizontal shadow offset multiplier.",
     control: { type: "range", min: 0, max: 2, step: 0.05 },
+    table: { category: "3. Surface & Optics" },
+  },
+  elevationShadowTint: {
+    description: "Color source tinting surface elevation shadows.",
+    control: { type: "inline-radio" },
+    options: ["neutral", "tone", "foreground", "brand"],
     table: { category: "3. Surface & Optics" },
   },
   noiseOpacity: {
@@ -295,6 +323,18 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "range", min: -0.05, max: 0.1, step: 0.005 },
     table: { category: "4. Typography Scale" },
   },
+  headingTransform: {
+    description: "Text transform applied to Heading typography.",
+    control: { type: "inline-radio" },
+    options: ["none", "uppercase"],
+    table: { category: "4. Typography Scale" },
+  },
+  uiTransform: {
+    description: "Text transform applied to UI labels and control text.",
+    control: { type: "inline-radio" },
+    options: ["none", "uppercase"],
+    table: { category: "4. Typography Scale" },
+  },
   tabularNumerals: {
     description: "Enable tabular-nums alignment for numeric displays.",
     control: { type: "boolean" },
@@ -336,6 +376,11 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   borderRadiusCap: {
     description: "Maximum computed border radius in pixels before full pills.",
     control: { type: "range", min: 0, max: 120, step: 2 },
+    table: { category: "5. Geometry Scale" },
+  },
+  radiusMultiplier: {
+    description: "Multiplier applied to geometry.radiusBase for preset or custom corner scaling.",
+    control: { type: "range", min: 0, max: 3, step: 0.05 },
     table: { category: "5. Geometry Scale" },
   },
 
@@ -737,10 +782,81 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     options: [...EMPHASIS_OPTIONS],
     table: { category: "10. Component Defaults" },
   },
+  defaultButtonShape: {
+    description: "Default corner shape for Button components.",
+    control: { type: "inline-radio" },
+    options: ["rounded", "pill", "sharp"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultButtonFontWeight: {
+    description: "Default font weight for Button labels.",
+    control: { type: "inline-radio" },
+    options: ["medium", "semibold", "bold"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultButtonTextTransform: {
+    description: "Default text transform for Button labels.",
+    control: { type: "inline-radio" },
+    options: ["none", "uppercase"],
+    table: { category: "10. Component Defaults" },
+  },
   defaultInputEmphasis: {
     description: "Default emphasis variant for form input controls.",
     control: { type: "select" },
     options: [...EMPHASIS_OPTIONS],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultInputShape: {
+    description: "Default corner shape for form input controls.",
+    control: { type: "inline-radio" },
+    options: ["rounded", "pill", "sharp"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultInputBorderless: {
+    description: "Render form input controls without a visible outer border by default.",
+    control: { type: "boolean" },
+    table: { category: "10. Component Defaults" },
+  },
+  defaultCardEmphasis: {
+    description: "Default emphasis variant for Card surfaces.",
+    control: { type: "inline-radio" },
+    options: ["soft", "outline", "glass"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultCardRadius: {
+    description: "Default corner radius token for Card surfaces.",
+    control: { type: "select" },
+    options: ["none", "xs", "sm", "md", "lg", "xl"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultBadgeEmphasis: {
+    description: "Default emphasis variant for Badge indicators.",
+    control: { type: "inline-radio" },
+    options: ["solid", "soft", "outline"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultBadgeShape: {
+    description: "Default corner shape for Badge indicators.",
+    control: { type: "inline-radio" },
+    options: ["pill", "rounded", "sharp"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultBadgeTextTransform: {
+    description: "Default text transform for Badge labels.",
+    control: { type: "inline-radio" },
+    options: ["none", "uppercase"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultTabsVariant: {
+    description: "Default visual presentation variant for Tabs.",
+    control: { type: "select" },
+    options: ["underline", "pill", "segmented", "glass"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultAvatarShape: {
+    description: "Default corner shape for Avatar frames.",
+    control: { type: "inline-radio" },
+    options: ["circle", "rounded", "square"],
     table: { category: "10. Component Defaults" },
   },
   defaultSheetBackdropBlur: {
@@ -752,6 +868,12 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     description: "Default viewport anchor position for Toast notifications.",
     control: { type: "select" },
     options: ["top-start", "top-center", "top-end", "bottom-start", "bottom-center", "bottom-end"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultSwitchShape: {
+    description: "Default track and thumb shape for Switch controls.",
+    control: { type: "inline-radio" },
+    options: ["pill", "rounded", "sharp"],
     table: { category: "10. Component Defaults" },
   },
   defaultFirstDayOfWeek: {

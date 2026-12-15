@@ -257,6 +257,17 @@ export function Switch(props: SwitchProps): ReactElement {
     ? schemeTokens.ramps.neutral.step5
     : schemeTokens.ramps.neutral.step4;
 
+  const switchShape = config.defaults.switch.shape;
+  let trackRadius = tokens.radii.full;
+  let thumbRadius = tokens.radii.full;
+  if (switchShape === "rounded") {
+    trackRadius = tokens.radii.sm;
+    thumbRadius = Math.max(2, tokens.radii.xs);
+  } else if (switchShape === "sharp") {
+    trackRadius = 0;
+    thumbRadius = 0;
+  }
+
   return (
     <PressablePrimitive
       ariaChecked={isChecked}
@@ -296,7 +307,7 @@ export function Switch(props: SwitchProps): ReactElement {
           emphasis={visualChecked ? "solid" : "soft"}
           focused={focused}
           padding={metrics.trackPadding}
-          radius={tokens.radii.full}
+          radius={trackRadius}
           state={surfaceState}
           style={{
             display: "inline-flex",
@@ -326,7 +337,7 @@ export function Switch(props: SwitchProps): ReactElement {
               justifyContent: "center",
               width: metrics.thumbSize,
               height: metrics.thumbSize,
-              borderRadius: tokens.radii.full,
+              borderRadius: thumbRadius,
               borderWidth: 0,
               boxSizing: "border-box",
               backgroundColor: visualChecked

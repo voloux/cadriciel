@@ -63,4 +63,30 @@ await describe("StatCard", async () => {
     assert.ok(html.includes("1420"));
     assert.ok(html.includes("<svg"));
   });
+
+  await it("honors config.defaults.card emphasis, tier, and radius", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            geometry: { spacingUnit: 4, radiusBase: 8 },
+            defaults: { card: { emphasis: "glass", tier: "recessed", radius: "sm" } },
+          },
+        },
+        createElement(StatCard, { label: "Uptime", value: "99.98%", testId: "kpi" }),
+      ),
+    );
+
+    try {
+      const surface = tree.getByTestId("kpi").querySelector("[data-vx-emphasis]");
+      assert.ok(surface !== null);
+      assert.equal(surface.getAttribute("data-vx-emphasis"), "glass");
+      assert.equal(surface.getAttribute("data-vx-surface"), "recessed");
+      assert.equal(surface.getAttribute("data-vx-radius"), "6");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

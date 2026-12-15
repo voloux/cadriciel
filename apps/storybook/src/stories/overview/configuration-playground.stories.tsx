@@ -127,7 +127,7 @@ function ConfigPlaygroundPreview(controls: FlatConfigControls): ReactElement {
               <Text>
                 Every required and optional property of voloux.config.json is exposed in the
                 Controls panel below and in the floating Voloux Config Studio. Adjusting any axis
-                recompiles tokens, optics, geometry, typography, and motion uniformly across all 125
+                recompiles tokens, optics, geometry, typography, and motion uniformly across all 126
                 components.
               </Text>
               <Stack direction="horizontal" gap="3" wrap>

@@ -20,17 +20,17 @@ function isFullVolouxConfig(input: VolouxConfig | PartialVolouxConfig): input is
 }
 
 function recoverBaseRadius(resolved: ResolvedVolouxConfig): number {
-  const parentPreset = presetDefinitions[resolved.preset];
-  if (parentPreset.radiusMultiplier <= 0) {
+  const effectiveMultiplier = resolved.geometry.radiusMultiplier;
+  if (effectiveMultiplier <= 0) {
     return DEFAULT_BASE_CONFIG.geometry.radiusBase;
   }
   const defaultEffective = Math.round(
-    DEFAULT_BASE_CONFIG.geometry.radiusBase * parentPreset.radiusMultiplier,
+    DEFAULT_BASE_CONFIG.geometry.radiusBase * effectiveMultiplier,
   );
   if (resolved.geometry.radiusBase === defaultEffective) {
     return DEFAULT_BASE_CONFIG.geometry.radiusBase;
   }
-  return Math.round(resolved.geometry.radiusBase / parentPreset.radiusMultiplier);
+  return Math.round(resolved.geometry.radiusBase / effectiveMultiplier);
 }
 
 function toBaseVolouxConfig(resolved: ResolvedVolouxConfig): VolouxConfig {
@@ -54,10 +54,14 @@ function toBaseVolouxConfig(resolved: ResolvedVolouxConfig): VolouxConfig {
         serif: resolved.typography.fontFamily.serif,
         mono: resolved.typography.fontFamily.mono,
       },
+      roles: resolved.typography.roles,
       scaleRatio: resolved.typography.scaleRatio,
       weights: resolved.typography.weights,
       lineHeightScale: resolved.typography.lineHeightScale,
       letterSpacingOffset: resolved.typography.letterSpacingOffset,
+      headingLetterSpacing: resolved.typography.headingLetterSpacing,
+      headingTransform: resolved.typography.headingTransform,
+      uiTransform: resolved.typography.uiTransform,
       tabularNumerals: resolved.typography.tabularNumerals,
       opticalSizing: resolved.typography.opticalSizing,
       maxFontScale: resolved.typography.maxFontScale,
@@ -68,6 +72,7 @@ function toBaseVolouxConfig(resolved: ResolvedVolouxConfig): VolouxConfig {
       touchTargetMin: resolved.geometry.touchTargetMin,
       controlHeightRatio: resolved.geometry.controlHeightRatio,
       borderRadiusCap: resolved.geometry.borderRadiusCap,
+      radiusMultiplier: resolved.geometry.radiusMultiplier,
     },
     motion: resolved.motion,
     interaction: resolved.interaction,
@@ -112,6 +117,25 @@ function toPresetSwitchBaseConfig(
   const parentBold = parentType?.weights?.bold ?? 700;
   const parentLineHeightScale = parentType?.lineHeightScale ?? 1.45;
   const parentLetterSpacingOffset = parentType?.letterSpacingOffset ?? 0;
+  const parentBodyRole = parentType?.bodyRole ?? "sans";
+  const parentHeadingRole = parentType?.headingRole ?? "sans";
+  const parentUiRole = parentType?.uiRole ?? "sans";
+  const customBorderColorMode =
+    resolved.surface.border.colorMode !== parentPreset.surface.border.colorMode
+      ? resolved.surface.border.colorMode
+      : undefined;
+  const customShadowTint =
+    resolved.surface.elevation.shadowTint !== parentPreset.surface.elevation.shadowTint
+      ? resolved.surface.elevation.shadowTint
+      : undefined;
+  const preservedSurface =
+    customBorderColorMode !== undefined || customShadowTint !== undefined
+      ? {
+          border:
+            customBorderColorMode !== undefined ? { colorMode: customBorderColorMode } : undefined,
+          elevation: customShadowTint !== undefined ? { shadowTint: customShadowTint } : undefined,
+        }
+      : undefined;
 
   return {
     version: "1.0",
@@ -137,11 +161,19 @@ function toPresetSwitchBaseConfig(
           : undefined,
       semantic: resolved.color.semantic,
       canvas: resolved.color.canvas,
+      brand: resolved.color.brand,
+      surface: resolved.color.surface,
+      surfaceRecessed: resolved.color.surfaceRecessed,
+      foreground: resolved.color.foreground,
+      foregroundMuted: resolved.color.foregroundMuted,
+      border: resolved.color.border,
+      preserveBrandSeed: resolved.color.preserveBrandSeed,
       chromaScale:
         resolved.color.chromaScale !== parentPreset.color.chromaScale
           ? resolved.color.chromaScale
           : undefined,
     },
+    surface: preservedSurface,
     typographyScale: {
       fontFamily: {
         display: stacksEqual(resolved.typography.fontFamily.display, parentDisplayStack)
@@ -153,6 +185,18 @@ function toPresetSwitchBaseConfig(
         mono: stacksEqual(resolved.typography.fontFamily.mono, parentMonoStack)
           ? undefined
           : resolved.typography.fontFamily.mono,
+      },
+      roles: {
+        body:
+          resolved.typography.roles.body !== parentBodyRole
+            ? resolved.typography.roles.body
+            : undefined,
+        heading:
+          resolved.typography.roles.heading !== parentHeadingRole
+            ? resolved.typography.roles.heading
+            : undefined,
+        ui:
+          resolved.typography.roles.ui !== parentUiRole ? resolved.typography.roles.ui : undefined,
       },
       scaleRatio:
         resolved.typography.scaleRatio !== parentScaleRatio
@@ -184,6 +228,9 @@ function toPresetSwitchBaseConfig(
         resolved.typography.letterSpacingOffset !== parentLetterSpacingOffset
           ? resolved.typography.letterSpacingOffset
           : undefined,
+      headingLetterSpacing: resolved.typography.headingLetterSpacing,
+      headingTransform: resolved.typography.headingTransform,
+      uiTransform: resolved.typography.uiTransform,
       tabularNumerals: resolved.typography.tabularNumerals,
       opticalSizing: resolved.typography.opticalSizing,
       maxFontScale: resolved.typography.maxFontScale,
@@ -196,6 +243,10 @@ function toPresetSwitchBaseConfig(
       borderRadiusCap:
         resolved.geometry.borderRadiusCap !== parentRadiusCap
           ? resolved.geometry.borderRadiusCap
+          : undefined,
+      radiusMultiplier:
+        resolved.geometry.radiusMultiplier !== parentPreset.radiusMultiplier
+          ? resolved.geometry.radiusMultiplier
           : undefined,
     },
     interaction: {
@@ -214,7 +265,24 @@ function toPresetSwitchBaseConfig(
       opticalWeightMatch: resolved.icons.opticalWeightMatch,
       defaultSize: resolved.icons.defaultSize,
     },
-    defaults: { toast: resolved.defaults.toast, date: resolved.defaults.date },
+    defaults: {
+      button: {
+        shape: resolved.defaults.button.shape,
+        fontWeight: resolved.defaults.button.fontWeight,
+        textTransform: resolved.defaults.button.textTransform,
+      },
+      input: {
+        shape: resolved.defaults.input.shape,
+        borderless: resolved.defaults.input.borderless,
+      },
+      card: resolved.defaults.card,
+      badge: resolved.defaults.badge,
+      tabs: resolved.defaults.tabs,
+      avatar: resolved.defaults.avatar,
+      toast: resolved.defaults.toast,
+      switch: resolved.defaults.switch,
+      date: resolved.defaults.date,
+    },
   };
 }
 

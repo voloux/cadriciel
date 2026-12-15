@@ -241,6 +241,12 @@ export function VolouxConfigStudio({
       case "canvasDark": {
         return compiledTokens.dark.canvas;
       }
+      case "foregroundMutedLight": {
+        return compiledTokens.light.foregroundMuted;
+      }
+      case "foregroundMutedDark": {
+        return compiledTokens.dark.foregroundMuted;
+      }
       default: {
         return activeSchemeTokens.ramps.neutral.step9;
       }
@@ -826,6 +832,9 @@ export function VolouxConfigStudio({
             {renderColor("Info", "infoColor", true)}
             {renderColor("Canvas Light", "canvasLight", true)}
             {renderColor("Canvas Dark", "canvasDark", true)}
+            {renderColor("Foreground Muted Light", "foregroundMutedLight", true)}
+            {renderColor("Foreground Muted Dark", "foregroundMutedDark", true)}
+            {renderBool("Preserve Brand Seed", "preserveBrandSeed")}
           </div>
         ) : undefined}
 
@@ -866,6 +875,12 @@ export function VolouxConfigStudio({
               "none",
             ])}
             {renderRange("Border Opacity", "borderOpacity", 0, 1, 0.02)}
+            {renderSelect("Border Color Mode", "borderColorMode", [
+              "subtle",
+              "strong",
+              "foreground",
+              "tone",
+            ])}
             {renderSelect("Elevation Model", "elevationModel", [
               "none",
               "layered-shadow",
@@ -875,9 +890,16 @@ export function VolouxConfigStudio({
               "clay-puff",
               "bevel-tactile",
               "neon-glow",
+              "bottom-lip",
             ])}
             {renderRange("Elevation Intensity", "elevationIntensity", 0, 1.5, 0.02)}
             {renderRange("Elevation Offset Scale", "elevationOffsetScale", 0, 2, 0.05)}
+            {renderSelect("Elevation Shadow Tint", "elevationShadowTint", [
+              "neutral",
+              "tone",
+              "foreground",
+              "brand",
+            ])}
             {renderRange("Noise Opacity", "noiseOpacity", 0, 0.15, 0.005)}
             {renderRange("Grain Scale", "grainScale", 0.25, 3, 0.05)}
           </div>
@@ -897,11 +919,14 @@ export function VolouxConfigStudio({
             {renderRange("Weight Bold", "weightBold", 100, 900, 50)}
             {renderRange("Line Height Scale", "lineHeightScale", 1, 2, 0.05)}
             {renderRange("Letter Spacing Offset", "letterSpacingOffset", -0.05, 0.1, 0.005)}
+            {renderSelect("Heading Transform", "headingTransform", ["none", "uppercase"])}
+            {renderSelect("UI Transform", "uiTransform", ["none", "uppercase"])}
             {renderBool("Tabular Numerals", "tabularNumerals")}
             {renderBool("Optical Sizing", "opticalSizing")}
             {renderRange("Max Font Scale", "maxFontScale", 1, 3, 0.1)}
             {renderRange("Spacing Unit (px)", "spacingUnit", 2, 16, 1)}
             {renderRange("Radius Base (px)", "radiusBase", 0, 40, 1)}
+            {renderRange("Radius Multiplier", "radiusMultiplier", 0, 3, 0.05)}
             {renderSelect("Density", "density", ["compact", "comfortable", "spacious"])}
             {renderBool("Concentric Radius", "concentricRadius")}
             {renderRange("Touch Target Min", "touchTargetMin", 32, 64, 2)}
@@ -1082,12 +1107,62 @@ export function VolouxConfigStudio({
               "ghost",
               "glass",
             ])}
+            {renderSelect("Default Button Shape", "defaultButtonShape", [
+              "rounded",
+              "pill",
+              "sharp",
+            ])}
+            {renderSelect("Default Button Weight", "defaultButtonFontWeight", [
+              "medium",
+              "semibold",
+              "bold",
+            ])}
+            {renderSelect("Default Button Transform", "defaultButtonTextTransform", [
+              "none",
+              "uppercase",
+            ])}
             {renderSelect("Default Input Emphasis", "defaultInputEmphasis", [
               "solid",
               "soft",
               "outline",
               "ghost",
               "glass",
+            ])}
+            {renderSelect("Default Input Shape", "defaultInputShape", ["rounded", "pill", "sharp"])}
+            {renderBool("Default Input Borderless", "defaultInputBorderless")}
+            {renderSelect("Default Card Emphasis", "defaultCardEmphasis", [
+              "soft",
+              "outline",
+              "glass",
+            ])}
+            {renderSelect("Default Card Radius", "defaultCardRadius", [
+              "none",
+              "xs",
+              "sm",
+              "md",
+              "lg",
+              "xl",
+            ])}
+            {renderSelect("Default Badge Emphasis", "defaultBadgeEmphasis", [
+              "solid",
+              "soft",
+              "outline",
+            ])}
+            {renderSelect("Default Badge Shape", "defaultBadgeShape", ["pill", "rounded", "sharp"])}
+            {renderSelect("Default Badge Transform", "defaultBadgeTextTransform", [
+              "none",
+              "uppercase",
+            ])}
+            {renderSelect("Default Tabs Variant", "defaultTabsVariant", [
+              "underline",
+              "pill",
+              "segmented",
+              "glass",
+            ])}
+            {renderSelect("Default Avatar Shape", "defaultAvatarShape", [
+              "circle",
+              "rounded",
+              "square",
             ])}
             {renderBool("Sheet Backdrop Blur", "defaultSheetBackdropBlur")}
             {renderSelect("Default Toast Position", "defaultToastPosition", [
@@ -1097,6 +1172,11 @@ export function VolouxConfigStudio({
               "bottom-start",
               "bottom-center",
               "bottom-end",
+            ])}
+            {renderSelect("Default Switch Shape", "defaultSwitchShape", [
+              "pill",
+              "rounded",
+              "sharp",
             ])}
             {renderSelect("First Day Of Week", "defaultFirstDayOfWeek", [0, 1, 2, 3, 4, 5, 6])}
           </div>

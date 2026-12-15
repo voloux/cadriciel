@@ -4,4 +4,5 @@ export interface GeometryScaleConfig {
   readonly touchTargetMin?: number | undefined;
   readonly controlHeightRatio?: number | undefined;
   readonly borderRadiusCap?: number | undefined;
+  readonly radiusMultiplier?: number | undefined;
 }

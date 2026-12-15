@@ -39,6 +39,7 @@ export interface SurfaceAxisConfig {
           | "none"
           | undefined;
         readonly opacity?: number | undefined;
+        readonly colorMode?: "subtle" | "strong" | "foreground" | "tone" | undefined;
       }
     | undefined;
   readonly elevation?:
@@ -52,9 +53,11 @@ export interface SurfaceAxisConfig {
           | "clay-puff"
           | "bevel-tactile"
           | "neon-glow"
+          | "bottom-lip"
           | undefined;
         readonly intensity?: number | undefined;
         readonly offsetScale?: number | undefined;
+        readonly shadowTint?: "neutral" | "tone" | "foreground" | "brand" | undefined;
       }
     | undefined;
   readonly texture?:

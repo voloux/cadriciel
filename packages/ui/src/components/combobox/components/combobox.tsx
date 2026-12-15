@@ -130,7 +130,14 @@ export function Combobox(props: ComboboxProps): ReactElement {
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = formField?.invalid === true;
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
   const emphasis = config.defaults.input.emphasis;
+  let inputRadius = tokens.radii.md;
+  if (config.defaults.input.shape === "pill") {
+    inputRadius = tokens.radii.full;
+  } else if (config.defaults.input.shape === "sharp") {
+    inputRadius = 0;
+  }
   const isLoading = props.loading === true;
   const trimmedQuery = query.trim();
 
@@ -363,7 +370,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
       <SurfaceFrame
         emphasis={emphasis}
         focused={focused}
-        radius={tokens.radii.md}
+        radius={inputRadius}
         state={resolveInputState(isDisabled, isInvalid, focused)}
         style={{
           display: "flex",
@@ -373,6 +380,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
           paddingInline: 10,
           gap: 8,
           boxSizing: "border-box",
+          borderWidth: isBorderless ? 0 : undefined,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
