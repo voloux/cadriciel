@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Select } from "../../../../dist/components/select/index.js";
+
+const GROUPED_OPTIONS = [
+  {
+    label: "Citrus",
+    options: [
+      { value: "lemon", label: "Lemon" },
+      { value: "orange", label: "Orange" },
+    ],
+  },
+  {
+    label: "Berries",
+    options: [
+      { value: "blueberry", label: "Blueberry" },
+      { value: "strawberry", label: "Strawberry" },
+    ],
+  },
+];
+
+await describe("Select", async () => {
+  await it("opens listbox, selects an option, and closes on Escape", () => {
+    const observed: string[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Select, {
+          options: GROUPED_OPTIONS,
+          placeholder: "Pick a fruit",
+          searchable: true,
+          testId: "fruit-select",
+          onChange: (next: string) => {
+            observed.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("fruit-select-trigger");
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.ok(trigger.textContent.includes("Pick a fruit"));
+
+      act(() => {
+        trigger.click();
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+      const listbox = tree.getByTestId("fruit-select-listbox");
+      assert.equal(listbox.getAttribute("role"), "listbox");
+      assert.ok(listbox.textContent.includes("Citrus"));
+      assert.ok(listbox.textContent.includes("Berries"));
+
+      const orange = tree.getByTestId("fruit-select-option-orange");
+      assert.equal(orange.getAttribute("role"), "option");
+
+      act(() => {
+        orange.click();
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.ok(trigger.textContent.includes("Orange"));
+      assert.deepEqual(observed, ["orange"]);
+
+      // Reopen and close via Escape
+      act(() => {
+        trigger.click();
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      act(() => {
+        trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("supports keyboard type-ahead selection", () => {
+    const observed: string[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(Select, {
+          options: GROUPED_OPTIONS,
+          testId: "typeahead-select",
+          onChange: (next: string) => {
+            observed.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("typeahead-select-trigger");
+      act(() => {
+        trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "s", bubbles: true }));
+      });
+      assert.deepEqual(observed, ["strawberry"]);
+      assert.ok(trigger.textContent.includes("Strawberry"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders selected label in SSR", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "brutalist" } },
+        createElement(Select, { options: GROUPED_OPTIONS, value: "blueberry" }),
+      ),
+    );
+    assert.ok(html.includes('role="combobox"'));
+    assert.ok(html.includes("Blueberry"));
+  });
+});

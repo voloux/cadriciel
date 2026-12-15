@@ -1,0 +1,21 @@
+import type { ColorInput } from "./color-input.js";
+
+export interface ColorAxisConfig {
+  readonly scheme?: "system" | "light" | "dark" | undefined;
+  readonly contrast?: "standard" | "high" | "apca-strict" | undefined;
+  readonly darkModel?: "tonal-lift" | "hairline" | "shadow" | "glass-luminance" | undefined;
+  readonly semantic?:
+    | {
+        readonly secondary?: ColorInput | undefined;
+        readonly accent?: ColorInput | undefined;
+        readonly success?: ColorInput | undefined;
+        readonly warning?: ColorInput | undefined;
+        readonly danger?: ColorInput | undefined;
+        readonly info?: ColorInput | undefined;
+      }
+    | undefined;
+  readonly canvas?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
+  readonly chromaScale?: number | undefined;
+}

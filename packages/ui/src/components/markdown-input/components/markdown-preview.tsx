@@ -1,0 +1,203 @@
+import { Box, TextPrimitive } from "@voloux/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { parseMarkdownBlocks } from "../utils/parse-markdown-blocks.js";
+import { parseMarkdownInline } from "../utils/parse-markdown-inline.js";
+
+import type { ReactElement } from "react";
+
+import type { MarkdownPreviewProps } from "../types/markdown-preview-props.js";
+
+export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = tokens[scheme];
+
+  const blocks = parseMarkdownBlocks(props.source);
+
+  if (blocks.length === 0) {
+    return (
+      <Box style={{ padding: 12 }} testId={props.testId}>
+        <TextPrimitive
+          as="p"
+          style={{
+            margin: 0,
+            fontSize: tokens.typography.sm.fontSize,
+            color: schemeTokens.ramps.neutral.step10,
+          }}
+        >
+          Nothing to preview
+        </TextPrimitive>
+      </Box>
+    );
+  }
+
+  return (
+    <Box
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 8,
+        padding: 12,
+        color: schemeTokens.ramps.neutral.step12,
+      }}
+      testId={props.testId}
+    >
+      {blocks.map((block) => {
+        if (block.kind === "code-block") {
+          return (
+            <Box
+              as="pre"
+              key={block.id}
+              style={{
+                margin: 0,
+                padding: 10,
+                borderRadius: tokens.radii.sm,
+                backgroundColor: schemeTokens.ramps.neutral.step3,
+                overflowX: "auto",
+              }}
+            >
+              <TextPrimitive
+                as="code"
+                style={{
+                  fontFamily: config.typography.fontFamily.mono.join(", "),
+                  fontSize: tokens.typography.sm.fontSize,
+                }}
+              >
+                {block.text}
+              </TextPrimitive>
+            </Box>
+          );
+        }
+
+        const segments = parseMarkdownInline(block.text);
+        const inlineChildren = segments.map((segment) => {
+          if (segment.kind === "bold") {
+            return (
+              <TextPrimitive
+                as="strong"
+                key={segment.id}
+                style={{ fontWeight: resolveFontWeight(config.typography.weights.bold) }}
+              >
+                {segment.text}
+              </TextPrimitive>
+            );
+          }
+          if (segment.kind === "italic") {
+            return (
+              <TextPrimitive as="em" key={segment.id} style={{ fontStyle: "italic" }}>
+                {segment.text}
+              </TextPrimitive>
+            );
+          }
+          if (segment.kind === "code") {
+            return (
+              <TextPrimitive
+                as="code"
+                key={segment.id}
+                style={{
+                  fontFamily: config.typography.fontFamily.mono.join(", "),
+                  paddingInline: 4,
+                  borderRadius: tokens.radii.xs,
+                  backgroundColor: schemeTokens.ramps.neutral.step3,
+                }}
+              >
+                {segment.text}
+              </TextPrimitive>
+            );
+          }
+          return (
+            <TextPrimitive as="span" key={segment.id}>
+              {segment.text}
+            </TextPrimitive>
+          );
+        });
+
+        if (block.kind === "heading") {
+          let headingTag: "h1" | "h2" | "h3" = "h1";
+          let headingSize = tokens.typography.xl.fontSize;
+          if (block.level === 2) {
+            headingTag = "h2";
+            headingSize = tokens.typography.lg.fontSize;
+          } else if (block.level === 3) {
+            headingTag = "h3";
+            headingSize = tokens.typography.md.fontSize;
+          }
+
+          return (
+            <TextPrimitive
+              as={headingTag}
+              key={block.id}
+              style={{
+                margin: 0,
+                fontSize: headingSize,
+                fontWeight: resolveFontWeight(config.typography.weights.bold),
+              }}
+            >
+              {inlineChildren}
+            </TextPrimitive>
+          );
+        }
+
+        if (block.kind === "blockquote") {
+          return (
+            <Box
+              as="blockquote"
+              key={block.id}
+              style={{
+                margin: 0,
+                paddingLeft: 12,
+                borderLeftWidth: 3,
+                borderStyle: "solid",
+                borderLeftColor: schemeTokens.ramps.brand.step7,
+                color: schemeTokens.ramps.neutral.step11,
+              }}
+            >
+              <TextPrimitive
+                as="p"
+                style={{
+                  margin: 0,
+                  fontSize: tokens.typography.md.fontSize,
+                  lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                  color: schemeTokens.ramps.neutral.step11,
+                }}
+              >
+                {inlineChildren}
+              </TextPrimitive>
+            </Box>
+          );
+        }
+
+        if (block.kind === "list-item") {
+          return (
+            <Box
+              key={block.id}
+              style={{ display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 6 }}
+            >
+              <TextPrimitive as="span">•</TextPrimitive>
+              <TextPrimitive as="span" style={{ fontSize: tokens.typography.md.fontSize }}>
+                {inlineChildren}
+              </TextPrimitive>
+            </Box>
+          );
+        }
+
+        return (
+          <TextPrimitive
+            as="p"
+            key={block.id}
+            style={{
+              margin: 0,
+              fontSize: tokens.typography.md.fontSize,
+              lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+            }}
+          >
+            {inlineChildren}
+          </TextPrimitive>
+        );
+      })}
+    </Box>
+  );
+}

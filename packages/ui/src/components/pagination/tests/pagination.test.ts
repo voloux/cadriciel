@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Pagination } from "../../../../dist/components/pagination/index.js";
+
+await describe("Pagination", async () => {
+  await it("renders page window with aria-current and handles page changes", () => {
+    const visited: number[] = [];
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Pagination, {
+          page: 5,
+          totalPages: 12,
+          testId: "pager",
+          onPageChange: (nextPage: number) => {
+            visited.push(nextPage);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const current = view.getByTestId("pager-page-5");
+      assert.equal(current.getAttribute("aria-current"), "page");
+
+      act(() => {
+        view.getByTestId("pager-next").click();
+      });
+      act(() => {
+        view.getByTestId("pager-prev").click();
+      });
+      act(() => {
+        view.getByTestId("pager-page-1").click();
+      });
+
+      assert.deepEqual(visited, [6, 4, 1]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("supports compact mode, jump input, and page size options", () => {
+    const pages: number[] = [];
+    const sizes: number[] = [];
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Pagination, {
+          page: 2,
+          totalPages: 10,
+          compact: true,
+          showJumpInput: true,
+          pageSize: 25,
+          pageSizeOptions: [10, 25, 50],
+          testId: "compact-pager",
+          onPageChange: (nextPage: number) => {
+            pages.push(nextPage);
+          },
+          onPageSizeChange: (nextSize: number) => {
+            sizes.push(nextSize);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const label = view.getByTestId("compact-pager-compact-label");
+      assert.ok(label.textContent.includes("2 / 10"));
+
+      const size50 = view.getByTestId("compact-pager-page-size-50");
+      assert.equal(size50.getAttribute("aria-pressed"), "false");
+      act(() => {
+        size50.click();
+      });
+      assert.deepEqual(sizes, [50]);
+
+      const input = view.getByTestId("compact-pager-jump-input");
+      assert.equal(input.getAttribute("aria-label"), "Jump to page");
+      assert.equal(pages.length, 0);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("renders in SSR", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Pagination, { page: 1, totalPages: 5, ariaLabel: "Results pagination" }),
+      ),
+    );
+    assert.ok(html.includes('aria-label="Results pagination"'));
+    assert.ok(html.includes('aria-current="page"'));
+  });
+});

@@ -1,0 +1,124 @@
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+
+import { MotionConfigContext } from "../context/motion-config-context.js";
+import { useReducedMotion } from "./use-reduced-motion.web.js";
+
+import type { CSSProperties } from "react";
+
+import type { SlidingIndicatorOptions } from "../types/sliding-indicator-options.js";
+import type { SlidingIndicatorResult } from "../types/sliding-indicator-result.js";
+
+interface IndicatorRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface IndicatorState {
+  readonly rect: IndicatorRect | null;
+  readonly animate: boolean;
+}
+
+const MICRO_SPRING_TRANSITION =
+  "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), height var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
+
+function isHtmlElement(value: unknown): value is HTMLElement {
+  return typeof HTMLElement !== "undefined" && value instanceof HTMLElement;
+}
+
+export function useSlidingIndicator(options: SlidingIndicatorOptions): SlidingIndicatorResult {
+  const { containerRef, activeElement, reducedMotion } = options;
+
+  const motionConfig = useContext(MotionConfigContext);
+  const systemReducedMotion = useReducedMotion();
+
+  const durationScale = motionConfig?.durationScale ?? 1;
+  const configReducedMotion = motionConfig?.reducedMotion ?? "system";
+  const effectiveReduced =
+    reducedMotion ??
+    (configReducedMotion === "instant" ||
+      configReducedMotion === "fade" ||
+      systemReducedMotion ||
+      durationScale <= 0);
+
+  const [state, setState] = useState<IndicatorState>({ rect: null, animate: false });
+
+  const measure = useCallback((): void => {
+    const container = containerRef.current;
+    if (!isHtmlElement(container) || !isHtmlElement(activeElement)) {
+      setState({ rect: null, animate: false });
+      return;
+    }
+
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = activeElement.getBoundingClientRect();
+    const nextRect: IndicatorRect = {
+      x: activeRect.left - containerRect.left + container.scrollLeft,
+      y: activeRect.top - containerRect.top + container.scrollTop,
+      width: activeRect.width,
+      height: activeRect.height,
+    };
+
+    setState((prev) => ({ rect: nextRect, animate: prev.rect !== null }));
+  }, [activeElement, containerRef]);
+
+  useEffect(() => {
+    let rafId: number | undefined;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+
+    if (typeof globalThis.requestAnimationFrame === "function") {
+      rafId = globalThis.requestAnimationFrame(() => {
+        rafId = undefined;
+        measure();
+      });
+    } else {
+      timerId = setTimeout(() => {
+        timerId = undefined;
+        measure();
+      }, 0);
+    }
+
+    let observer: ResizeObserver | undefined;
+    const container = containerRef.current;
+    if (typeof ResizeObserver === "function") {
+      observer = new ResizeObserver(() => {
+        measure();
+      });
+      if (isHtmlElement(container)) {
+        observer.observe(container);
+      }
+      if (isHtmlElement(activeElement)) {
+        observer.observe(activeElement);
+      }
+    }
+
+    return () => {
+      if (rafId !== undefined && typeof globalThis.cancelAnimationFrame === "function") {
+        globalThis.cancelAnimationFrame(rafId);
+      }
+      if (timerId !== undefined) {
+        clearTimeout(timerId);
+      }
+      observer?.disconnect();
+    };
+  }, [activeElement, containerRef, measure]);
+
+  const indicatorStyle = useMemo<CSSProperties>(() => {
+    if (state.rect === null) {
+      return { opacity: 0, pointerEvents: "none" };
+    }
+
+    return {
+      transform: `translate3d(${String(state.rect.x)}px, ${String(state.rect.y)}px, 0)`,
+      width: `${String(state.rect.width)}px`,
+      height: `${String(state.rect.height)}px`,
+      transition: state.animate && !effectiveReduced ? MICRO_SPRING_TRANSITION : "none",
+    };
+  }, [effectiveReduced, state.animate, state.rect]);
+
+  return useMemo<SlidingIndicatorResult>(
+    () => ({ ready: state.rect !== null, rect: state.rect, indicatorStyle, measure }),
+    [indicatorStyle, measure, state.rect],
+  );
+}

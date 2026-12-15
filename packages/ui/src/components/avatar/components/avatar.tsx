@@ -1,0 +1,249 @@
+import { useCallback, useMemo, useState } from "react";
+
+import { useReducedMotion } from "@voloux/motion";
+import { Box, MediaPrimitive, TextPrimitive } from "@voloux/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { avatarSizeMap } from "../constants/avatar-size-map.js";
+import { deriveAvatarInitials } from "../utils/derive-avatar-initials.js";
+import { deriveAvatarTone } from "../utils/derive-avatar-tone.js";
+
+import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/primitives";
+
+import type { AvatarPresence } from "../types/avatar-presence.js";
+import type { AvatarProps } from "../types/avatar-props.js";
+
+function resolvePresenceColor(
+  presence: AvatarPresence,
+  ramps: ReturnType<typeof useVolouxTokens>["light"]["ramps"],
+): string {
+  if (presence === "online") {
+    return ramps.success.step9;
+  }
+  if (presence === "busy") {
+    return ramps.danger.step9;
+  }
+  if (presence === "away") {
+    return ramps.warning.step9;
+  }
+  return ramps.neutral.step7;
+}
+
+export function Avatar(props: AvatarProps): ReactElement {
+  const {
+    src,
+    alt,
+    name = "",
+    size = "md",
+    shape = "circle",
+    tone,
+    presence,
+    storyRing = false,
+    decorative = false,
+    ariaLabel,
+    id,
+    testId,
+    style,
+    ref,
+  } = props;
+
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = tokens[scheme];
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [hovered, setHovered] = useState(false);
+
+  const metrics = avatarSizeMap[size];
+  const borderRadius =
+    shape === "circle" ? tokens.radii.full : Math.max(4, Math.round(metrics.dimension * 0.26));
+  const showImage = src !== undefined && src.length > 0 && failedSrc !== src;
+  const isImageLoaded = showImage && loadedSrc === src;
+  const initials = useMemo(() => deriveAvatarInitials(name), [name]);
+  const fallbackTone = useMemo(() => deriveAvatarTone(name), [name]);
+  const resolvedTone = tone ?? fallbackTone;
+  const ramp = schemeTokens.ramps[resolvedTone];
+
+  const handleImageError = useCallback((): void => {
+    if (src !== undefined) {
+      setFailedSrc(src);
+    }
+  }, [src]);
+
+  const handleImageLoad = useCallback((): void => {
+    if (src !== undefined) {
+      setLoadedSrc(src);
+    }
+  }, [src]);
+
+  const outerDimension = storyRing ? metrics.dimension + 6 : metrics.dimension;
+  const outerRadius = shape === "circle" ? tokens.radii.full : borderRadius + 3;
+
+  const rootStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      position: "relative",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      width: outerDimension,
+      height: outerDimension,
+      borderRadius: outerRadius,
+      boxSizing: "border-box",
+      flexShrink: 0,
+      padding: storyRing ? 2 : 0,
+      borderWidth: storyRing ? 2 : 0,
+      borderStyle: storyRing ? "solid" : undefined,
+      borderColor: storyRing ? schemeTokens.ramps.brand.step9 : "transparent",
+      transform:
+        hovered && !reducedMotion && (storyRing || style?.cursor === "pointer")
+          ? "translateY(-1px) scale(1.03)"
+          : undefined,
+      transition: reducedMotion
+        ? undefined
+        : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+    };
+    if (style !== undefined) {
+      return { ...base, ...style };
+    }
+    return base;
+  }, [
+    outerDimension,
+    outerRadius,
+    storyRing,
+    schemeTokens.ramps.brand.step9,
+    hovered,
+    reducedMotion,
+    style,
+  ]);
+
+  let resolvedLabel = "User avatar";
+  if (ariaLabel !== undefined) {
+    resolvedLabel = ariaLabel;
+  } else if (alt !== undefined && alt.length > 0) {
+    resolvedLabel = alt;
+  } else if (name.length > 0) {
+    resolvedLabel = name;
+  }
+
+  const presenceColor =
+    presence !== undefined ? resolvePresenceColor(presence, schemeTokens.ramps) : undefined;
+
+  return (
+    <Box
+      ariaHidden={decorative ? true : undefined}
+      ariaLabel={decorative ? undefined : resolvedLabel}
+      id={id}
+      onPointerEnter={() => {
+        setHovered(true);
+      }}
+      onPointerLeave={() => {
+        setHovered(false);
+      }}
+      ref={ref}
+      role={decorative ? undefined : "img"}
+      style={rootStyle}
+      testId={testId}
+    >
+      <Box
+        style={{
+          position: "relative",
+          width: metrics.dimension,
+          height: metrics.dimension,
+          borderRadius,
+          overflow: "hidden",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: ramp.step3,
+          color: ramp.step11,
+        }}
+        testId={testId !== undefined ? `${testId}-disc` : undefined}
+      >
+        {!showImage || !isImageLoaded ? (
+          <TextPrimitive
+            as="span"
+            style={{
+              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontSize: metrics.fontSize,
+              fontWeight: resolveFontWeight(config.typography.weights.semibold),
+              lineHeight: 1,
+              color: ramp.step11,
+              userSelect: "none",
+            }}
+            testId={!showImage && testId !== undefined ? `${testId}-initials` : undefined}
+          >
+            {initials}
+          </TextPrimitive>
+        ) : null}
+        {showImage ? (
+          <MediaPrimitive
+            alt={alt ?? name}
+            decorative={decorative}
+            height={metrics.dimension}
+            objectFit="cover"
+            onError={handleImageError}
+            onLoad={handleImageLoad}
+            src={src}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              display: "block",
+              opacity: isImageLoaded || reducedMotion ? 1 : 0,
+              transition: reducedMotion
+                ? undefined
+                : "opacity var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
+            }}
+            testId={testId !== undefined ? `${testId}-image` : undefined}
+            width={metrics.dimension}
+          />
+        ) : null}
+      </Box>
+
+      {presence !== undefined && presenceColor !== undefined ? (
+        <Box
+          ariaLabel={`Status: ${presence}`}
+          role="status"
+          style={{
+            position: "absolute",
+            insetInlineEnd: 0,
+            bottom: 0,
+            width: metrics.presenceSize,
+            height: metrics.presenceSize,
+            borderRadius: tokens.radii.full,
+            backgroundColor: presenceColor,
+            borderWidth: 2,
+            borderStyle: "solid",
+            borderColor: schemeTokens.canvas,
+            boxSizing: "border-box",
+          }}
+          testId={testId !== undefined ? `${testId}-presence` : undefined}
+        >
+          {presence === "online" && !reducedMotion ? (
+            <Box
+              ariaHidden
+              style={{
+                position: "absolute",
+                inset: -3,
+                borderRadius: tokens.radii.full,
+                borderWidth: 2,
+                borderStyle: "solid",
+                borderColor: presenceColor,
+                pointerEvents: "none",
+                animation: "vx-pulse-ring 1.8s var(--vx-motion-ease-standard) infinite",
+              }}
+            />
+          ) : null}
+        </Box>
+      ) : null}
+    </Box>
+  );
+}

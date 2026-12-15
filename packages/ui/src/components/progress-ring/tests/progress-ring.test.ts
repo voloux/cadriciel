@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { ProgressRing } from "../../../../dist/components/progress-ring/index.js";
+
+await describe("ProgressRing", async () => {
+  await it("renders VectorCanvas SVG paths with progressbar semantics and centered label", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ProgressRing, {
+          testId: "ring",
+          value: 75,
+          size: 64,
+          strokeWidth: 6,
+          showLabel: true,
+        }),
+      ),
+    );
+
+    try {
+      const ring = view.getByTestId("ring");
+      assert.equal(ring.getAttribute("role"), "progressbar");
+      assert.equal(ring.getAttribute("aria-valuenow"), "75");
+      assert.equal(view.getByTestId("ring-label").textContent, "75%");
+      const svg = view.getByTestId("ring-svg");
+      assert.equal(svg.tagName.toLowerCase(), "svg");
+      assert.equal(svg.querySelectorAll("path").length, 2);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("renders indeterminate mode without aria-valuenow in SSR", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat" } },
+        createElement(ProgressRing, { indeterminate: true }),
+      ),
+    );
+    assert.ok(html.includes('role="progressbar"'));
+    assert.ok(html.includes("<svg"));
+    assert.equal(html.includes("aria-valuenow"), false);
+  });
+});

@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { InlineCode } from "../../../../dist/components/inline-code/index.js";
+
+await describe("InlineCode", async () => {
+  await it("renders recessed monospaced inline code chip", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(InlineCode, { testId: "token-chip", tone: "brand" }, "pnpm build"),
+      ),
+    );
+
+    try {
+      const chip = tree.getByTestId("token-chip");
+      assert.equal(chip.tagName, "SPAN");
+      assert.ok(chip.textContent.includes("pnpm build"));
+      assert.ok(chip.querySelector("code") !== null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders interactive button when copyable is true", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "dark" },
+        createElement(InlineCode, { testId: "copy-chip", copyable: true }, "voloux.config.ts"),
+      ),
+    );
+
+    try {
+      const button = tree.getByTestId("copy-chip");
+      assert.equal(button.tagName, "BUTTON");
+      assert.equal(button.getAttribute("aria-label"), "Copy voloux.config.ts");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("supports SSR rendering", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(InlineCode, null, "npm test"),
+      ),
+    );
+    assert.ok(html.includes("<code"));
+    assert.ok(html.includes("npm test"));
+  });
+});

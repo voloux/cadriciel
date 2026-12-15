@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import {
+  CurrencyInput,
+  parseCurrencyToMinorUnits,
+} from "../../../../dist/components/currency-input/index.js";
+
+await describe("CurrencyInput", async () => {
+  await it("formats minor units, supports inline currency switching, and tints negative amounts", () => {
+    let selectedCurrency = "USD";
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CurrencyInput, {
+          defaultMinorUnits: -12_550,
+          currencies: ["USD", "EUR", "GBP"],
+          testId: "price",
+          onCurrencyChange: (code) => {
+            selectedCurrency = code;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const input = tree.getByTestId("price");
+      assert.equal(input.getAttribute("value"), "-$125.50");
+
+      const eurBtn = tree.getByTestId("price-currency-EUR");
+      assert.equal(eurBtn.getAttribute("aria-pressed"), "false");
+      act(() => {
+        eurBtn.click();
+      });
+      assert.equal(selectedCurrency, "EUR");
+      assert.equal(eurBtn.getAttribute("aria-pressed"), "true");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("parses currency strings to integer minor units and renders SSR cleanly", () => {
+    assert.equal(parseCurrencyToMinorUnits("$19.99", 2, true), 1999);
+    assert.equal(parseCurrencyToMinorUnits("-$42.50", 2, true), -4250);
+    assert.equal(parseCurrencyToMinorUnits("($10.00)", 2, true), -1000);
+    assert.equal(parseCurrencyToMinorUnits("-10.00", 2, false), 1000);
+
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CurrencyInput, { minorUnits: 250_000, currency: "USD", locale: "en-US" }),
+      ),
+    );
+    assert.ok(html.includes("$2,500.00"));
+    assert.ok(html.includes("tabular-nums"));
+  });
+});

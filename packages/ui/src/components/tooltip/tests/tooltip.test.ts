@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Tooltip } from "../../../../dist/components/tooltip/index.js";
+
+await describe("Tooltip", async () => {
+  await it("renders tooltip in tooltip z-layer with role=tooltip on hover and closes on leave/Escape", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Tooltip,
+          { content: "Copy link", placement: "top", delayMs: 0, testId: "copy-tip" },
+          createElement("button", { type: "button" }, "Copy"),
+        ),
+      ),
+    );
+
+    try {
+      const host = tree.getByTestId("copy-tip");
+      assert.equal(tree.container.querySelector('[data-testid="copy-tip-content"]'), null);
+
+      dispatchPointer(host, "pointerover");
+      const content = tree.getByTestId("copy-tip-content");
+      assert.equal(content.getAttribute("role"), "tooltip");
+      assert.ok(content.textContent.includes("Copy link"));
+      assert.equal(host.getAttribute("aria-describedby"), content.id);
+
+      const layer = tree.getByTestId("copy-tip-layer");
+      assert.equal(layer.style.zIndex, "700");
+
+      dispatchKey(host, "Escape");
+      assert.equal(tree.container.querySelector('[data-testid="copy-tip-content"]'), null);
+
+      dispatchPointer(host, "pointerover");
+      tree.getByTestId("copy-tip-content");
+      dispatchPointer(host, "pointerout");
+      assert.equal(tree.container.querySelector('[data-testid="copy-tip-content"]'), null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("supports controlled open state and SSR rendering", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Tooltip,
+          { open: true, content: "Keyboard shortcut", placement: "bottom" },
+          createElement("span", null, "Help"),
+        ),
+      ),
+    );
+    assert.ok(html.includes('role="tooltip"'));
+    assert.ok(html.includes("Keyboard shortcut"));
+  });
+});

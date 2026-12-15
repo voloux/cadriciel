@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { CheckboxGroup } from "../../../../dist/components/checkbox-group/index.js";
+
+const SAMPLE_OPTIONS = [
+  { value: "email", label: "Email" },
+  { value: "sms", label: "SMS" },
+  { value: "push", label: "Push" },
+];
+
+await describe("CheckboxGroup", async () => {
+  await it("orchestrates multi-select and select-all tri-state", () => {
+    const snapshots: Array<readonly string[]> = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CheckboxGroup, {
+          label: "Notifications",
+          selectAllLabel: "All channels",
+          options: SAMPLE_OPTIONS,
+          defaultValue: ["email"],
+          testId: "notify-group",
+          onChange: (next: readonly string[]) => {
+            snapshots.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const selectAll = tree.getByTestId("notify-group-select-all");
+      assert.equal(selectAll.getAttribute("aria-checked"), "mixed");
+
+      act(() => {
+        selectAll.click();
+      });
+      assert.equal(selectAll.getAttribute("aria-checked"), "true");
+
+      act(() => {
+        selectAll.click();
+      });
+      assert.equal(selectAll.getAttribute("aria-checked"), "false");
+      assert.deepEqual(snapshots, [["email", "sms", "push"], []]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("enforces min and max selection bounds", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(CheckboxGroup, {
+          options: SAMPLE_OPTIONS,
+          defaultValue: ["email"],
+          min: 1,
+          max: 2,
+          variant: "card",
+          testId: "bounded-group",
+        }),
+      ),
+    );
+
+    try {
+      const email = tree.getByTestId("bounded-group-option-email");
+      const sms = tree.getByTestId("bounded-group-option-sms");
+      const push = tree.getByTestId("bounded-group-option-push");
+
+      // Cannot deselect below min=1
+      act(() => {
+        email.click();
+      });
+      assert.equal(email.getAttribute("aria-checked"), "true");
+
+      // Can select up to max=2
+      act(() => {
+        sms.click();
+      });
+      assert.equal(sms.getAttribute("aria-checked"), "true");
+
+      // Cannot exceed max=2
+      act(() => {
+        push.click();
+      });
+      assert.equal(push.getAttribute("aria-checked"), "false");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders semantic fieldset and legend in SSR", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "brutalist" } },
+        createElement(CheckboxGroup, {
+          label: "Channels",
+          options: SAMPLE_OPTIONS,
+          value: ["sms"],
+        }),
+      ),
+    );
+    assert.ok(html.includes("<fieldset"));
+    assert.ok(html.includes("<legend"));
+    assert.ok(html.includes("Channels"));
+  });
+});

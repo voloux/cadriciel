@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderWeb } from "@voloux/test-utils";
+
+import { Masonry } from "../../../../dist/components/masonry/index.js";
+
+await describe("Masonry", async () => {
+  await it("distributes children evenly across columns", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(
+          Masonry,
+          { columns: 3, gap: "3", testId: "masonry-grid" },
+          createElement("div", { key: "a" }, "A"),
+          createElement("div", { key: "b" }, "B"),
+          createElement("div", { key: "c" }, "C"),
+          createElement("div", { key: "d" }, "D"),
+        ),
+      ),
+    );
+
+    try {
+      const col1 = view.getByTestId("masonry-grid-masonry-col-1");
+      const col2 = view.getByTestId("masonry-grid-masonry-col-2");
+      const col3 = view.getByTestId("masonry-grid-masonry-col-3");
+      assert.equal(col1.children.length, 2);
+      assert.equal(col2.children.length, 1);
+      assert.equal(col3.children.length, 1);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("balances columns using estimatedHeight when items are provided", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Masonry, {
+          columns: 2,
+          testId: "balanced-masonry",
+          items: [
+            { key: "tall", content: createElement("div", null, "Tall"), estimatedHeight: 300 },
+            { key: "s1", content: createElement("div", null, "Short 1"), estimatedHeight: 100 },
+            { key: "s2", content: createElement("div", null, "Short 2"), estimatedHeight: 100 },
+            { key: "s3", content: createElement("div", null, "Short 3"), estimatedHeight: 100 },
+          ],
+        }),
+      ),
+    );
+
+    try {
+      const col1 = view.getByTestId("balanced-masonry-masonry-col-1");
+      const col2 = view.getByTestId("balanced-masonry-masonry-col-2");
+      assert.equal(col1.children.length, 1);
+      assert.equal(col2.children.length, 3);
+    } finally {
+      view.unmount();
+    }
+  });
+});

@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { AlertDialog } from "../../../../dist/components/alert-dialog/index.js";
+
+await describe("AlertDialog", async () => {
+  await it("renders alertdialog role, bans backdrop-tap dismiss, and fires confirm/cancel actions", () => {
+    let confirmCount = 0;
+    let cancelCount = 0;
+    const openChanges: boolean[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(AlertDialog, {
+          open: true,
+          title: "Delete workspace?",
+          description: "This action cannot be undone.",
+          confirmLabel: "Delete",
+          cancelLabel: "Keep",
+          tone: "danger",
+          testId: "delete-alert",
+          onConfirm: () => {
+            confirmCount += 1;
+          },
+          onCancel: () => {
+            cancelCount += 1;
+          },
+          onOpenChange: (next) => {
+            openChanges.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const dialog = document.querySelector('[data-testid="delete-alert"]');
+      assert.ok(dialog instanceof HTMLElement);
+      assert.equal(dialog.getAttribute("role"), "alertdialog");
+      assert.equal(dialog.getAttribute("aria-modal"), "true");
+      assert.ok(dialog.textContent.includes("Delete workspace?"));
+
+      const backdrop = document.querySelector('[data-testid="delete-alert-backdrop"]');
+      assert.ok(backdrop instanceof HTMLElement);
+      backdrop.click();
+      assert.equal(openChanges.length, 0);
+      assert.equal(cancelCount, 0);
+
+      const confirmBtn = document.querySelector('[data-testid="delete-alert-confirm"]');
+      assert.ok(confirmBtn instanceof HTMLElement);
+      confirmBtn.click();
+      assert.equal(confirmCount, 1);
+      assert.deepEqual(openChanges, [false]);
+
+      const cancelBtn = document.querySelector('[data-testid="delete-alert-cancel"]');
+      assert.ok(cancelBtn instanceof HTMLElement);
+      cancelBtn.click();
+      assert.equal(cancelCount, 1);
+
+      const scope = document.querySelector('[data-testid="delete-alert-focus-scope"]');
+      assert.ok(scope instanceof HTMLElement);
+      dispatchKey(scope, "Escape");
+      assert.equal(cancelCount, 2);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("supports warning and brand tones and renders cleanly in SSR", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(AlertDialog, {
+          open: true,
+          title: "Publish release?",
+          tone: "warning",
+          confirmLabel: "Publish",
+        }),
+      ),
+    );
+    assert.ok(html.includes('role="alertdialog"'));
+    assert.ok(html.includes("Publish release?"));
+    assert.ok(html.includes("Publish"));
+  });
+});

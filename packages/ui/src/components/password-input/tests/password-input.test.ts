@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import {
+  evaluatePasswordStrength,
+  PasswordInput,
+} from "../../../../dist/components/password-input/index.js";
+
+await describe("PasswordInput", async () => {
+  await it("toggles password visibility, displays caps lock pill, and renders strength meter", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(PasswordInput, {
+          defaultValue: "Sup3r!StrongPass",
+          showStrengthMeter: true,
+          capsLockActive: true,
+          testId: "pwd",
+        }),
+      ),
+    );
+
+    try {
+      const input = tree.getByTestId("pwd");
+      assert.equal(input.getAttribute("type"), "password");
+
+      const toggle = tree.getByTestId("pwd-toggle");
+      assert.equal(toggle.getAttribute("aria-pressed"), "false");
+      act(() => {
+        toggle.click();
+      });
+      assert.equal(input.getAttribute("type"), "text");
+      assert.equal(toggle.getAttribute("aria-pressed"), "true");
+
+      const caps = tree.getByTestId("pwd-caps-lock");
+      assert.equal(caps.textContent, "CAPS");
+
+      const meter = tree.getByTestId("pwd-strength");
+      assert.equal(meter.getAttribute("aria-valuenow"), "4");
+      assert.ok(meter.textContent.includes("Strong"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("scores entropy tiers from weak to strong and renders SSR cleanly", () => {
+    assert.equal(evaluatePasswordStrength("abc").level, "weak");
+    assert.equal(evaluatePasswordStrength("abcdefgh").level, "weak");
+    assert.equal(evaluatePasswordStrength("Abcdefgh").level, "fair");
+    assert.equal(evaluatePasswordStrength("Abcdefg1").level, "good");
+    assert.equal(evaluatePasswordStrength("Abcdefgh123!").level, "strong");
+
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(PasswordInput, { label: "Password", showStrengthMeter: true }),
+      ),
+    );
+    assert.ok(html.includes('type="password"'));
+    assert.ok(html.includes('role="meter"'));
+  });
+});

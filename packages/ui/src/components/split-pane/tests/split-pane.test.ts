@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { dispatchKey, dispatchPointer, renderWeb } from "@voloux/test-utils";
+
+import { SplitPane } from "../../../../dist/components/split-pane/index.js";
+
+await describe("SplitPane", async () => {
+  await it("renders two panes separated by an accessible keyboard-resizable separator", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(SplitPane, {
+          initialRatio: 0.5,
+          minRatio: 0.2,
+          maxRatio: 0.8,
+          step: 0.1,
+          primary: createElement("div", null, "Left"),
+          secondary: createElement("div", null, "Right"),
+          testId: "workspace-split",
+        }),
+      ),
+    );
+
+    try {
+      const handle = view.getByRole("separator");
+      assert.equal(handle.getAttribute("aria-valuenow"), "50");
+      assert.equal(handle.getAttribute("aria-valuemin"), "20");
+      assert.equal(handle.getAttribute("aria-valuemax"), "80");
+
+      dispatchKey(handle, "ArrowRight");
+      assert.equal(handle.getAttribute("aria-valuenow"), "60");
+
+      dispatchKey(handle, "ArrowLeft");
+      assert.equal(handle.getAttribute("aria-valuenow"), "50");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("toggles collapse with Enter when collapsible and resets on double click", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(SplitPane, {
+          initialRatio: 0.4,
+          collapsible: true,
+          step: 0.1,
+          primary: createElement("div", null, "Primary"),
+          secondary: createElement("div", null, "Secondary"),
+          testId: "collapsible-split",
+        }),
+      ),
+    );
+
+    try {
+      const handle = view.getByTestId("collapsible-split-handle");
+      assert.equal(handle.getAttribute("aria-valuenow"), "40");
+
+      dispatchKey(handle, "ArrowRight");
+      assert.equal(handle.getAttribute("aria-valuenow"), "50");
+
+      dispatchKey(handle, "Enter");
+      assert.equal(handle.getAttribute("aria-valuenow"), "0");
+
+      dispatchKey(handle, "Enter");
+      assert.equal(handle.getAttribute("aria-valuenow"), "50");
+
+      dispatchPointer(handle, "click");
+      dispatchPointer(handle, "click");
+      assert.equal(handle.getAttribute("aria-valuenow"), "40");
+    } finally {
+      view.unmount();
+    }
+  });
+});

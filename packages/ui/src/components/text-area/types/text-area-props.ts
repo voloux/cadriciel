@@ -1,0 +1,32 @@
+import type { Ref } from "react";
+
+import type { PrimitiveStyle } from "@voloux/primitives";
+import type { SurfaceEmphasis } from "@voloux/surface";
+
+export interface TextAreaProps {
+  readonly value?: string | undefined;
+  readonly defaultValue?: string | undefined;
+  readonly onChange?: ((value: string) => void) | undefined;
+  readonly onSubmitShortcut?: ((value: string) => void) | undefined;
+  readonly onFocus?: (() => void) | undefined;
+  readonly onBlur?: (() => void) | undefined;
+  readonly label?: string | undefined;
+  readonly placeholder?: string | undefined;
+  readonly rows?: number | undefined;
+  readonly maxRows?: number | undefined;
+  readonly autoGrow?: boolean | undefined;
+  readonly maxLength?: number | undefined;
+  readonly countMode?: "characters" | "words" | "both" | undefined;
+  readonly invalid?: boolean | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly readOnly?: boolean | undefined;
+  readonly required?: boolean | undefined;
+  readonly emphasis?: SurfaceEmphasis | undefined;
+  readonly name?: string | undefined;
+  readonly id?: string | undefined;
+  readonly ariaLabel?: string | undefined;
+  readonly ariaDescribedBy?: string | undefined;
+  readonly testId?: string | undefined;
+  readonly style?: PrimitiveStyle | undefined;
+  readonly ref?: Ref<unknown> | undefined;
+}

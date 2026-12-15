@@ -1,0 +1,23 @@
+{
+  "name": "@voloux/config",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "check-types": "tsc --project tsconfig.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
+    "test": "node --test ./tests/config.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@voloux/style": "workspace:*"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "extends": "@voloux/style/tsconfig/universal-react.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
+  "include": [
+    "src",
+    "../../internal/rn-types/types/react-native.d.ts",
+    "../../internal/rn-types/types/optional-peers.d.ts"
+  ]
+}

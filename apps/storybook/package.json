@@ -1,0 +1,36 @@
+{
+  "name": "@voloux/storybook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --project tsconfig.json --noEmit",
+    "build-storybook": "storybook build -o storybook-static",
+    "check-types": "tsc --project tsconfig.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
+    "storybook": "storybook dev -p 6006",
+    "test": "node --test ./tests/storybook-coverage.test.ts"
+  },
+  "dependencies": {
+    "@voloux/config": "workspace:*",
+    "@voloux/core": "workspace:*",
+    "@voloux/motion": "workspace:*",
+    "@voloux/primitives": "workspace:*",
+    "@voloux/surface": "workspace:*",
+    "@voloux/tokens": "workspace:*",
+    "@voloux/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.0.5",
+    "@storybook/addon-docs": "11.0.5",
+    "@storybook/react-vite": "11.0.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@voloux/style": "workspace:*",
+    "storybook": "11.0.5",
+    "vite": "8.4.2"
+  }
+}

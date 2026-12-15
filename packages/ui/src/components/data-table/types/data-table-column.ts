@@ -1,0 +1,13 @@
+import type { ReactNode } from "react";
+
+export interface DataTableColumn<
+  T extends Readonly<Record<string, unknown>> = Readonly<Record<string, unknown>>,
+> {
+  readonly id: string;
+  readonly header: string;
+  readonly sortable?: boolean | undefined;
+  readonly pinned?: "left" | "right" | undefined;
+  readonly widthPx?: number | undefined;
+  readonly minWidthPx?: number | undefined;
+  readonly renderCell?: ((row: T) => ReactNode) | undefined;
+}

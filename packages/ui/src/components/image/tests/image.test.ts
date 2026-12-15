@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Image } from "../../../../dist/components/image/index.js";
+
+await describe("Image", async () => {
+  await it("wraps MediaPrimitive, handles error fallback, and supports onPress", () => {
+    let presses = 0;
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Image, {
+          src: "https://example.com/photo.jpg",
+          alt: "Mountain vista",
+          aspectRatio: "16 / 9",
+          fit: "cover",
+          placeholderColor: "#1f2937",
+          radius: 12,
+          fallback: createElement("span", null, "Custom fallback"),
+          onPress: () => {
+            presses += 1;
+          },
+          testId: "hero-img",
+        }),
+      ),
+    );
+
+    try {
+      const root = view.getByTestId("hero-img");
+      const media = view.getByTestId("hero-img-media");
+      assert.equal(media.getAttribute("alt"), "Mountain vista");
+      assert.equal(media.getAttribute("src"), "https://example.com/photo.jpg");
+
+      act(() => {
+        root.click();
+      });
+      assert.equal(presses, 1);
+
+      act(() => {
+        media.dispatchEvent(new Event("error"));
+      });
+      assert.ok(view.getByTestId("hero-img-fallback").textContent.includes("Custom fallback"));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("renders in SSR with alt attribute", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(Image, {
+          src: "https://example.com/cover.jpg",
+          alt: "Editorial cover",
+          fit: "contain",
+        }),
+      ),
+    );
+    assert.ok(html.includes('alt="Editorial cover"'));
+  });
+});

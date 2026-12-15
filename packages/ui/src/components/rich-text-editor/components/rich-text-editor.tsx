@@ -1,0 +1,646 @@
+import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
+
+import { createUndoRedoHistory, fuzzyFilterItems } from "@voloux/core";
+import { useReducedMotion } from "@voloux/motion";
+import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { defaultSlashCommands } from "../constants/default-slash-commands.js";
+import { applyRichTextFormat } from "../utils/apply-rich-text-format.js";
+
+import type { ReactElement } from "react";
+
+import type { UndoRedoHistory } from "@voloux/core";
+import type { PrimitiveStyle } from "@voloux/primitives";
+import type { SurfaceInteractionState } from "@voloux/surface";
+
+import type { RichTextEditorProps } from "../types/rich-text-editor-props.js";
+import type { RichTextFormat } from "../types/rich-text-format.js";
+import type { SlashCommandItem } from "../types/slash-command-item.js";
+
+interface ToolbarAction {
+  readonly id: RichTextFormat;
+  readonly label: string;
+  readonly shortLabel: string;
+}
+
+interface EditorKeyEvent {
+  readonly key: string;
+  readonly metaKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly preventDefault: () => void;
+}
+
+interface SelectionRangeTarget {
+  readonly selectionStart: number | null;
+  readonly selectionEnd: number | null;
+}
+
+function isSelectionRangeTarget(value: unknown): value is SelectionRangeTarget {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "selectionStart" in value &&
+    "selectionEnd" in value
+  );
+}
+
+function wrapSelectedRichText(
+  content: string,
+  start: number,
+  end: number,
+  format: RichTextFormat,
+): string {
+  const before = content.slice(0, start);
+  const selected = content.slice(start, end);
+  const after = content.slice(end);
+  if (format === "bold") {
+    return `${before}**${selected}**${after}`;
+  }
+  if (format === "italic") {
+    return `${before}*${selected}*${after}`;
+  }
+  if (format === "code") {
+    return `${before}\`${selected}\`${after}`;
+  }
+  if (format === "heading") {
+    return `${before}## ${selected}${after}`;
+  }
+  return `${before}- ${selected}${after}`;
+}
+
+const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
+  { id: "bold", label: "Bold", shortLabel: "B" },
+  { id: "italic", label: "Italic", shortLabel: "I" },
+  { id: "code", label: "Code", shortLabel: "</>" },
+  { id: "heading", label: "Heading", shortLabel: "H2" },
+  { id: "list", label: "List", shortLabel: "• List" },
+];
+
+export function RichTextEditor(props: RichTextEditorProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = tokens[scheme];
+  const formField = useContext(FormFieldContext);
+  const generatedId = useId();
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+
+  const isDisabled = props.disabled === true || formField?.disabled === true;
+  const isReadOnly = props.readOnly === true;
+  const isInvalid = props.invalid === true || formField?.invalid === true;
+  const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
+  const emphasis = config.defaults.input.emphasis;
+  const inputId = props.id ?? formField?.fieldId ?? `vx-rich-text-${generatedId}`;
+  const describedBy = formField?.describedBy;
+
+  const initialContent = props.value ?? props.defaultValue ?? "";
+  const historyRef = useRef<UndoRedoHistory<string> | null>(null);
+  const textareaRef = useRef<unknown>(null);
+
+  const getHistory = useCallback((): UndoRedoHistory<string> => {
+    historyRef.current ??= createUndoRedoHistory<string>({ initial: initialContent });
+    return historyRef.current;
+  }, [initialContent]);
+
+  const [internalValue, setInternalValue] = useState(initialContent);
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const [activeSlashIndex, setActiveSlashIndex] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const [hoveredToolbarId, setHoveredToolbarId] = useState<string | null>(null);
+  const [pressedToolbarId, setPressedToolbarId] = useState<string | null>(null);
+
+  const content = props.value ?? internalValue;
+
+  const slashQuery = useMemo((): string | null => {
+    if (slashDismissed || isDisabled || isReadOnly) {
+      return null;
+    }
+    const match = /(?:^|\s)\/([a-zA-Z]*)$/.exec(content);
+    if (match === null) {
+      return null;
+    }
+    return match[1] ?? "";
+  }, [content, slashDismissed, isDisabled, isReadOnly]);
+
+  const slashCommands = useMemo((): readonly SlashCommandItem[] => {
+    if (slashQuery === null) {
+      return [];
+    }
+    if (slashQuery.length === 0) {
+      return defaultSlashCommands;
+    }
+    const results = fuzzyFilterItems(
+      defaultSlashCommands,
+      slashQuery,
+      (item) => `${item.label} ${item.description}`,
+    );
+    return results.map((entry) => entry.item);
+  }, [slashQuery]);
+
+  const commitContent = useCallback(
+    (nextValue: string): void => {
+      const history = getHistory();
+      if (history.getPresent() !== nextValue) {
+        history.push(nextValue);
+        setCanUndo(history.canUndo());
+        setCanRedo(history.canRedo());
+      }
+      if (props.value === undefined) {
+        setInternalValue(nextValue);
+      }
+      props.onChange?.(nextValue);
+    },
+    [getHistory, props],
+  );
+
+  const handleTextChange = useCallback(
+    (nextText: string): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
+      setSlashDismissed(false);
+      setActiveSlashIndex(0);
+      commitContent(nextText);
+    },
+    [commitContent, isDisabled, isReadOnly],
+  );
+
+  const handleApplyFormat = useCallback(
+    (format: RichTextFormat, fromSlashMenu: boolean): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
+      const node = textareaRef.current;
+      if (
+        !fromSlashMenu &&
+        isSelectionRangeTarget(node) &&
+        typeof node.selectionStart === "number" &&
+        typeof node.selectionEnd === "number" &&
+        node.selectionEnd > node.selectionStart
+      ) {
+        const nextValue = wrapSelectedRichText(
+          content,
+          node.selectionStart,
+          node.selectionEnd,
+          format,
+        );
+        setSlashDismissed(true);
+        commitContent(nextValue);
+        return;
+      }
+      const nextValue = applyRichTextFormat(content, format, fromSlashMenu);
+      setSlashDismissed(true);
+      commitContent(nextValue);
+    },
+    [commitContent, content, isDisabled, isReadOnly],
+  );
+
+  const handleUndo = useCallback((): void => {
+    const history = getHistory();
+    if (isDisabled || isReadOnly || !history.canUndo()) {
+      return;
+    }
+    const previous = history.undo();
+    setCanUndo(history.canUndo());
+    setCanRedo(history.canRedo());
+    if (props.value === undefined) {
+      setInternalValue(previous);
+    }
+    props.onChange?.(previous);
+  }, [getHistory, isDisabled, isReadOnly, props]);
+
+  const handleRedo = useCallback((): void => {
+    const history = getHistory();
+    if (isDisabled || isReadOnly || !history.canRedo()) {
+      return;
+    }
+    const next = history.redo();
+    setCanUndo(history.canUndo());
+    setCanRedo(history.canRedo());
+    if (props.value === undefined) {
+      setInternalValue(next);
+    }
+    props.onChange?.(next);
+  }, [getHistory, isDisabled, isReadOnly, props]);
+
+  const handleKeyDown = useCallback(
+    (event: EditorKeyEvent): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
+      if (slashQuery !== null && slashCommands.length > 0) {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          setActiveSlashIndex((prev) => (prev + 1) % slashCommands.length);
+          return;
+        }
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          setActiveSlashIndex((prev) => (prev <= 0 ? slashCommands.length - 1 : prev - 1));
+          return;
+        }
+        if (event.key === "Enter") {
+          const safeIndex = activeSlashIndex < slashCommands.length ? activeSlashIndex : 0;
+          const chosen = slashCommands[safeIndex];
+          if (chosen !== undefined) {
+            event.preventDefault();
+            handleApplyFormat(chosen.format, true);
+            return;
+          }
+        }
+      }
+      if (event.key === "Escape" && slashQuery !== null) {
+        event.preventDefault();
+        setSlashDismissed(true);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey) {
+        const lower = event.key.toLowerCase();
+        if (lower === "b") {
+          event.preventDefault();
+          handleApplyFormat("bold", false);
+          return;
+        }
+        if (lower === "i") {
+          event.preventDefault();
+          handleApplyFormat("italic", false);
+        }
+      }
+    },
+    [activeSlashIndex, handleApplyFormat, isDisabled, isReadOnly, slashCommands, slashQuery],
+  );
+
+  const rootStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      position: "relative",
+      display: "flex",
+      flexDirection: "column",
+      width: "100%",
+      fontFamily: config.typography.fontFamily.sans.join(", "),
+    };
+    if (props.style !== undefined) {
+      return { ...base, ...props.style };
+    }
+    return base;
+  }, [config.typography.fontFamily.sans, props.style]);
+
+  let surfaceState: SurfaceInteractionState = "rest";
+  if (isDisabled) {
+    surfaceState = "disabled";
+  } else if (focused) {
+    surfaceState = "focus";
+  } else if (isInvalid) {
+    surfaceState = "invalid";
+  }
+
+  return (
+    <Box id={props.id} style={rootStyle} testId={props.testId}>
+      <SurfaceFrame
+        emphasis={emphasis}
+        radius={tokens.radii.md}
+        state={surfaceState}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          borderWidth: 1,
+          borderStyle: "solid",
+          borderColor: isInvalid
+            ? schemeTokens.ramps.danger.step8
+            : schemeTokens.ramps.neutral.step6,
+          animation: shakeAnimation,
+        }}
+        tier="recessed"
+        tone={isInvalid ? "danger" : "neutral"}
+      >
+        <Box
+          ariaLabel="Formatting toolbar"
+          role="toolbar"
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 6,
+            paddingBlock: 6,
+            paddingInline: 8,
+            borderWidth: 0,
+            borderBottomWidth: 1,
+            borderStyle: "solid",
+            borderBottomColor: schemeTokens.ramps.neutral.step5,
+          }}
+        >
+          <Box style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 4 }}>
+            {TOOLBAR_ACTIONS.map((action) => {
+              const btnDisabled = isDisabled || isReadOnly;
+              const isBtnHovered = hoveredToolbarId === action.id && !btnDisabled;
+              const isBtnPressed = pressedToolbarId === action.id && !btnDisabled;
+              return (
+                <PressablePrimitive
+                  ariaLabel={action.label}
+                  disabled={btnDisabled}
+                  key={action.id}
+                  onHoverIn={() => {
+                    if (!btnDisabled) {
+                      setHoveredToolbarId(action.id);
+                    }
+                  }}
+                  onHoverOut={() => {
+                    setHoveredToolbarId((prev) => (prev === action.id ? null : prev));
+                    setPressedToolbarId((prev) => (prev === action.id ? null : prev));
+                  }}
+                  onPress={() => {
+                    handleApplyFormat(action.id, false);
+                  }}
+                  onPressIn={() => {
+                    if (!btnDisabled) {
+                      setPressedToolbarId(action.id);
+                    }
+                  }}
+                  onPressOut={() => {
+                    setPressedToolbarId((prev) => (prev === action.id ? null : prev));
+                  }}
+                  style={{
+                    paddingBlock: 4,
+                    paddingInline: 8,
+                    borderRadius: tokens.radii.sm,
+                    borderWidth: 1,
+                    borderStyle: "solid",
+                    borderColor: schemeTokens.ramps.neutral.step5,
+                    backgroundColor: isBtnHovered
+                      ? schemeTokens.ramps.neutral.step3
+                      : "transparent",
+                    cursor: btnDisabled ? "not-allowed" : "pointer",
+                    transform: isBtnPressed && !reducedMotion ? "scale(0.94)" : undefined,
+                    transition: reducedMotion
+                      ? undefined
+                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                  }}
+                  testId={
+                    props.testId !== undefined ? `${props.testId}-format-${action.id}` : undefined
+                  }
+                  type="button"
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontSize: tokens.typography.xs.fontSize,
+                      fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                      color: schemeTokens.ramps.neutral.step12,
+                    }}
+                  >
+                    {action.shortLabel}
+                  </TextPrimitive>
+                </PressablePrimitive>
+              );
+            })}
+          </Box>
+
+          <Box style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <PressablePrimitive
+              ariaLabel="Undo"
+              disabled={isDisabled || isReadOnly || !canUndo}
+              onHoverIn={() => {
+                if (!isDisabled && !isReadOnly && canUndo) {
+                  setHoveredToolbarId("undo");
+                }
+              }}
+              onHoverOut={() => {
+                setHoveredToolbarId((prev) => (prev === "undo" ? null : prev));
+                setPressedToolbarId((prev) => (prev === "undo" ? null : prev));
+              }}
+              onPress={handleUndo}
+              onPressIn={() => {
+                if (!isDisabled && !isReadOnly && canUndo) {
+                  setPressedToolbarId("undo");
+                }
+              }}
+              onPressOut={() => {
+                setPressedToolbarId((prev) => (prev === "undo" ? null : prev));
+              }}
+              style={{
+                paddingBlock: 4,
+                paddingInline: 8,
+                borderRadius: tokens.radii.sm,
+                borderWidth: 1,
+                borderStyle: "solid",
+                borderColor: schemeTokens.ramps.neutral.step5,
+                backgroundColor:
+                  hoveredToolbarId === "undo" && canUndo
+                    ? schemeTokens.ramps.neutral.step3
+                    : "transparent",
+                opacity: canUndo ? 1 : 0.45,
+                cursor: isDisabled || isReadOnly || !canUndo ? "not-allowed" : "pointer",
+                transform:
+                  pressedToolbarId === "undo" && canUndo && !reducedMotion
+                    ? "scale(0.94)"
+                    : undefined,
+                transition: reducedMotion
+                  ? undefined
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-undo` : undefined}
+              type="button"
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.xs.fontSize,
+                  color: schemeTokens.ramps.neutral.step12,
+                }}
+              >
+                Undo
+              </TextPrimitive>
+            </PressablePrimitive>
+
+            <PressablePrimitive
+              ariaLabel="Redo"
+              disabled={isDisabled || isReadOnly || !canRedo}
+              onHoverIn={() => {
+                if (!isDisabled && !isReadOnly && canRedo) {
+                  setHoveredToolbarId("redo");
+                }
+              }}
+              onHoverOut={() => {
+                setHoveredToolbarId((prev) => (prev === "redo" ? null : prev));
+                setPressedToolbarId((prev) => (prev === "redo" ? null : prev));
+              }}
+              onPress={handleRedo}
+              onPressIn={() => {
+                if (!isDisabled && !isReadOnly && canRedo) {
+                  setPressedToolbarId("redo");
+                }
+              }}
+              onPressOut={() => {
+                setPressedToolbarId((prev) => (prev === "redo" ? null : prev));
+              }}
+              style={{
+                paddingBlock: 4,
+                paddingInline: 8,
+                borderRadius: tokens.radii.sm,
+                borderWidth: 1,
+                borderStyle: "solid",
+                borderColor: schemeTokens.ramps.neutral.step5,
+                backgroundColor:
+                  hoveredToolbarId === "redo" && canRedo
+                    ? schemeTokens.ramps.neutral.step3
+                    : "transparent",
+                opacity: canRedo ? 1 : 0.45,
+                cursor: isDisabled || isReadOnly || !canRedo ? "not-allowed" : "pointer",
+                transform:
+                  pressedToolbarId === "redo" && canRedo && !reducedMotion
+                    ? "scale(0.94)"
+                    : undefined,
+                transition: reducedMotion
+                  ? undefined
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-redo` : undefined}
+              type="button"
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.xs.fontSize,
+                  color: schemeTokens.ramps.neutral.step12,
+                }}
+              >
+                Redo
+              </TextPrimitive>
+            </PressablePrimitive>
+          </Box>
+        </Box>
+
+        <TextInputPrimitive
+          ariaDescribedBy={describedBy}
+          ariaInvalid={isInvalid}
+          ariaLabel={props.ariaLabel ?? "Rich text editor"}
+          ariaRequired={formField?.required === true ? true : undefined}
+          disabled={isDisabled}
+          id={inputId}
+          multiline
+          onBlur={() => {
+            setFocused(false);
+          }}
+          onChangeText={handleTextChange}
+          onFocus={() => {
+            setFocused(true);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={props.placeholder ?? "Write content or type / for commands..."}
+          readOnly={isReadOnly}
+          ref={textareaRef}
+          rows={props.minRows ?? 5}
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            padding: 12,
+            borderWidth: 0,
+            outline: "none",
+            backgroundColor: "transparent",
+            fontSize: tokens.typography.md.fontSize,
+            lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+            color: schemeTokens.ramps.neutral.step12,
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
+          value={content}
+        />
+      </SurfaceFrame>
+
+      {slashQuery !== null && slashCommands.length > 0 ? (
+        <Box
+          role="menu"
+          style={{
+            position: "absolute",
+            top: "100%",
+            left: 0,
+            right: 0,
+            marginTop: 6,
+            zIndex: config.layout.zIndex.dropdown,
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-slash-menu` : undefined}
+        >
+          <SurfaceFrame
+            emphasis="soft"
+            radius={tokens.radii.md}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+              padding: 6,
+              borderWidth: 1,
+              borderStyle: "solid",
+              borderColor: schemeTokens.ramps.neutral.step6,
+              transformOrigin: "top left",
+              animation: reducedMotion
+                ? undefined
+                : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
+            tier="floating"
+          >
+            {slashCommands.map((item, index) => {
+              const isHighlighted =
+                index === (activeSlashIndex < slashCommands.length ? activeSlashIndex : 0);
+              return (
+                <PressablePrimitive
+                  key={item.id}
+                  onHoverIn={() => {
+                    setActiveSlashIndex(index);
+                  }}
+                  onPress={() => {
+                    handleApplyFormat(item.format, true);
+                  }}
+                  role="menuitem"
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingBlock: 6,
+                    paddingInline: 8,
+                    borderRadius: tokens.radii.sm,
+                    borderWidth: 0,
+                    backgroundColor: isHighlighted ? schemeTokens.ramps.brand.step3 : "transparent",
+                    cursor: "pointer",
+                  }}
+                  testId={
+                    props.testId !== undefined ? `${props.testId}-slash-${item.id}` : undefined
+                  }
+                  type="button"
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontWeight: resolveFontWeight(config.typography.weights.medium),
+                      color: schemeTokens.ramps.neutral.step12,
+                    }}
+                  >
+                    {item.label}
+                  </TextPrimitive>
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontSize: tokens.typography.xs.fontSize,
+                      color: schemeTokens.ramps.neutral.step11,
+                    }}
+                  >
+                    {item.description}
+                  </TextPrimitive>
+                </PressablePrimitive>
+              );
+            })}
+          </SurfaceFrame>
+        </Box>
+      ) : null}
+    </Box>
+  );
+}

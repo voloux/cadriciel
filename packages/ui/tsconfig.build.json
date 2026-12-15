@@ -1,0 +1,6 @@
+{
+  "extends": "@voloux/style/tsconfig/universal-react.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
+  "include": ["src"],
+  "exclude": ["src/**/tests/**"]
+}

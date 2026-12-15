@@ -1,0 +1,145 @@
+import type { VolouxPreset } from "@voloux/config";
+
+export interface FlatConfigControls {
+  // 1. Required
+  readonly preset: VolouxPreset;
+  readonly brandColor: string;
+  readonly neutralColor: string;
+  readonly sansFontFamily: string;
+  readonly baseSize: number;
+  readonly spacingUnit: number;
+  readonly radiusBase: number;
+
+  // 2. Color
+  readonly colorScheme: "system" | "light" | "dark";
+  readonly contrastMode: "standard" | "high" | "apca-strict";
+  readonly darkModel: "tonal-lift" | "hairline" | "shadow" | "glass-luminance";
+  readonly chromaScale: number;
+  readonly secondaryColor: string;
+  readonly accentColor: string;
+  readonly successColor: string;
+  readonly warningColor: string;
+  readonly dangerColor: string;
+  readonly infoColor: string;
+  readonly canvasLight: string;
+  readonly canvasDark: string;
+
+  // 3. Surface & Optics
+  readonly material: "matte" | "frosted" | "liquid-glass" | "metallic" | "paper";
+  readonly translucencyOpacity: number;
+  readonly translucencyBlur: number;
+  readonly translucencySaturation: number;
+  readonly translucencyTintStrength: number;
+  readonly refractionIndex: number;
+  readonly specularIntensity: number;
+  readonly fresnelEdge: number;
+  readonly chromaticAberration: number;
+  readonly lightAngleMode: "pointer-reactive" | "gyro-reactive" | "fixed";
+  readonly lightAngleDeg: number;
+  readonly borderWidth: number;
+  readonly borderStyle: "solid" | "hairline" | "inner-glow" | "gradient-rim" | "none";
+  readonly borderOpacity: number;
+  readonly elevationModel:
+    | "none"
+    | "layered-shadow"
+    | "ambient-glow"
+    | "neumorphic-dual"
+    | "hard-offset";
+  readonly elevationIntensity: number;
+  readonly elevationOffsetScale: number;
+  readonly noiseOpacity: number;
+  readonly grainScale: number;
+
+  // 4. Typography Scale
+  readonly displayFontFamily: string;
+  readonly serifFontFamily: string;
+  readonly monoFontFamily: string;
+  readonly scaleRatio: number;
+  readonly weightRegular: number;
+  readonly weightMedium: number;
+  readonly weightSemibold: number;
+  readonly weightBold: number;
+  readonly lineHeightScale: number;
+  readonly letterSpacingOffset: number;
+  readonly tabularNumerals: boolean;
+  readonly opticalSizing: boolean;
+  readonly maxFontScale: number;
+
+  // 5. Geometry Scale
+  readonly density: "compact" | "comfortable" | "spacious";
+  readonly concentricRadius: boolean;
+  readonly touchTargetMin: number;
+  readonly controlHeightRatio: number;
+  readonly borderRadiusCap: number;
+
+  // 6. Motion
+  readonly motionProfile: "snappy" | "fluid" | "playful" | "calm" | "instant";
+  readonly durationScale: number;
+  readonly springMicroStiffness: number;
+  readonly springMicroDamping: number;
+  readonly springMicroMass: number;
+  readonly springStandardStiffness: number;
+  readonly springStandardDamping: number;
+  readonly springStandardMass: number;
+  readonly springExpressiveStiffness: number;
+  readonly springExpressiveDamping: number;
+  readonly springExpressiveMass: number;
+  readonly easingEnter: string;
+  readonly easingExit: string;
+  readonly easingStandard: string;
+  readonly reducedMotion: "system" | "fade" | "instant";
+  readonly layoutTransitions: boolean;
+
+  // 7. Interaction
+  readonly pressScale: number;
+  readonly pressOpacity: number;
+  readonly pressEffect: "ripple" | "tint" | "specular-shift" | "indent" | "none";
+  readonly hoverLift: number;
+  readonly hoverGlow: number;
+  readonly hoverMagnetism: number;
+  readonly focusRingWidth: number;
+  readonly focusRingOffset: number;
+  readonly focusRingStyle: "solid" | "glow" | "double";
+  readonly focusRingVisibility: "keyboard-only" | "always";
+  readonly hapticsEnabled: boolean;
+  readonly hapticsIntensity: "subtle" | "standard" | "crisp";
+  readonly audioEnabled: boolean;
+  readonly audioProfile: "none" | "subtle" | "tactile";
+
+  // 8. Layout
+  readonly breakpointSm: number;
+  readonly breakpointMd: number;
+  readonly breakpointLg: number;
+  readonly breakpointXl: number;
+  readonly breakpointXxl: number;
+  readonly direction: "ltr" | "rtl" | "auto";
+  readonly safeArea: "auto" | "none";
+  readonly zIndexSticky: number;
+  readonly zIndexDropdown: number;
+  readonly zIndexOverlay: number;
+  readonly zIndexModal: number;
+  readonly zIndexPopover: number;
+  readonly zIndexToast: number;
+  readonly zIndexTooltip: number;
+  readonly scrollbar: "native" | "overlay-thin" | "hidden";
+  readonly adaptivePresentation: "auto" | "web-style" | "native-style";
+
+  // 9. Icons
+  readonly iconStrokeWidth: number;
+  readonly iconLineCap: "round" | "square";
+  readonly iconOpticalWeightMatch: boolean;
+  readonly iconDefaultSize: number;
+
+  // 10. Component Defaults
+  readonly defaultButtonEmphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
+  readonly defaultInputEmphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
+  readonly defaultSheetBackdropBlur: boolean;
+  readonly defaultToastPosition:
+    | "top-start"
+    | "top-center"
+    | "top-end"
+    | "bottom-start"
+    | "bottom-center"
+    | "bottom-end";
+  readonly defaultFirstDayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+}

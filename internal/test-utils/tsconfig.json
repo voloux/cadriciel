@@ -1,0 +1,10 @@
+{
+  "extends": "@voloux/style/tsconfig/node.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "jsx": "react-jsx",
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}

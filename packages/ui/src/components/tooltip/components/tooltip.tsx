@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+
+import { createTooltipGroupMachine } from "@voloux/core";
+import { usePresence, useReducedMotion } from "@voloux/motion";
+import { Box, MeasuredView, PortalPrimitive, TextPrimitive } from "@voloux/primitives";
+import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+
+import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
+import { sharedTooltipGroup } from "../constants/shared-tooltip-group.js";
+
+import type { ReactElement } from "react";
+
+import type { BoundingRect } from "@voloux/core";
+import type { PrimitiveStyle } from "@voloux/primitives";
+
+import type { TooltipProps } from "../types/tooltip-props.js";
+
+interface TooltipKeyEvent {
+  readonly key: string;
+}
+
+const DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 80, height: 32 };
+const DEFAULT_FLOATING_RECT: BoundingRect = { x: 0, y: 0, width: 120, height: 28 };
+const WARM_GROUP_WINDOW_MS = 300;
+let lastTooltipCloseAtMs = 0;
+
+function resolveTooltipOrigin(placement: string): string {
+  if (placement.startsWith("top")) {
+    if (placement.endsWith("start")) {
+      return "bottom left";
+    }
+    if (placement.endsWith("end")) {
+      return "bottom right";
+    }
+    return "bottom center";
+  }
+  if (placement.startsWith("bottom")) {
+    if (placement.endsWith("start")) {
+      return "top left";
+    }
+    if (placement.endsWith("end")) {
+      return "top right";
+    }
+    return "top center";
+  }
+  if (placement.startsWith("left")) {
+    return "right center";
+  }
+  return "left center";
+}
+
+export function Tooltip(props: TooltipProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const reducedMotion = useReducedMotion();
+  const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const tooltipId = useId();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ANCHOR_RECT);
+  const [floatingRect, setFloatingRect] = useState<BoundingRect>(DEFAULT_FLOATING_RECT);
+
+  const isControlled = props.open !== undefined;
+  const isDisabled = props.disabled === true;
+  const isOpen = !isDisabled && (props.open ?? uncontrolledOpen);
+  const presence = usePresence(isOpen, { exitDurationMs: 160 });
+  const isExiting = presence.phase === "exiting";
+  const placement = props.placement ?? "top";
+
+  const groupMachine = useMemo(() => {
+    if (props.delayMs !== undefined) {
+      return createTooltipGroupMachine({ warmupDelayMs: props.delayMs });
+    }
+    return sharedTooltipGroup;
+  }, [props.delayMs]);
+
+  const clearPendingTimer = useCallback((): void => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      clearPendingTimer();
+      groupMachine.leave(tooltipId, Date.now());
+    },
+    [clearPendingTimer, groupMachine, tooltipId],
+  );
+
+  const handleEnter = useCallback((): void => {
+    if (isDisabled || isControlled) {
+      return;
+    }
+    clearPendingTimer();
+    const now = Date.now();
+    const isWarmGroup = now - lastTooltipCloseAtMs <= WARM_GROUP_WINDOW_MS;
+    const decision = groupMachine.enter(tooltipId, now);
+    if (isWarmGroup || decision.openImmediately || decision.delayMs <= 0) {
+      groupMachine.commitOpen(tooltipId, now);
+      setUncontrolledOpen(true);
+      return;
+    }
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      const committed = groupMachine.commitOpen(tooltipId, Date.now());
+      if (committed === tooltipId) {
+        setUncontrolledOpen(true);
+      }
+    }, decision.delayMs);
+  }, [isDisabled, isControlled, clearPendingTimer, groupMachine, tooltipId]);
+
+  const handleLeave = useCallback((): void => {
+    clearPendingTimer();
+    const now = Date.now();
+    groupMachine.leave(tooltipId, now);
+    if (isOpen) {
+      lastTooltipCloseAtMs = now;
+    }
+    if (!isControlled) {
+      setUncontrolledOpen(false);
+    }
+  }, [clearPendingTimer, groupMachine, tooltipId, isOpen, isControlled]);
+
+  const handleKeyDown = useCallback(
+    (event: TooltipKeyEvent): void => {
+      if (event.key === "Escape" && isOpen) {
+        handleLeave();
+      }
+    },
+    [isOpen, handleLeave],
+  );
+
+  const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
+    if (rect.width > 0 || rect.height > 0) {
+      setAnchorRect(rect);
+    }
+  }, []);
+
+  const handleFloatingMeasure = useCallback((rect: BoundingRect): void => {
+    if (rect.width > 0 || rect.height > 0) {
+      setFloatingRect(rect);
+    }
+  }, []);
+
+  const floatingPosition = useFloatingPosition({
+    open: isOpen,
+    anchorRect,
+    floatingRect,
+    placement,
+    offset: 6,
+  });
+
+  const isInline = props.portalDisabled ?? true;
+  const tooltipLeft = isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x;
+  const tooltipTop = isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y;
+
+  const wrapperStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      position: "relative",
+      display: "inline-flex",
+      alignItems: "center",
+    };
+    if (props.style !== undefined) {
+      return { ...base, ...props.style };
+    }
+    return base;
+  }, [props.style]);
+
+  let tooltipAnimation: string | undefined;
+  if (!isMotionReduced) {
+    tooltipAnimation = isExiting
+      ? "vx-scale-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
+      : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
+  }
+
+  return (
+    <Box
+      ariaDescribedBy={isOpen ? tooltipId : undefined}
+      id={props.id}
+      onBlur={handleLeave}
+      onFocus={handleEnter}
+      onKeyDown={handleKeyDown}
+      onPointerEnter={handleEnter}
+      onPointerLeave={handleLeave}
+      style={wrapperStyle}
+      testId={props.testId}
+    >
+      <MeasuredView onMeasure={handleAnchorMeasure}>{props.children}</MeasuredView>
+      {presence.isMounted ? (
+        <PortalPrimitive disabled={isInline} visible={presence.isMounted}>
+          <Box
+            style={{
+              position: isInline ? "absolute" : "fixed",
+              left: tooltipLeft,
+              top: tooltipTop,
+              zIndex: config.layout.zIndex.tooltip,
+              pointerEvents: "auto",
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-layer` : undefined}
+          >
+            <MeasuredView onMeasure={handleFloatingMeasure}>
+              <Box
+                id={tooltipId}
+                role="tooltip"
+                style={{
+                  transformOrigin: resolveTooltipOrigin(floatingPosition.placement),
+                  animation: tooltipAnimation,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-content` : undefined}
+              >
+                <SurfaceFrame
+                  emphasis="solid"
+                  padding={tokens.spacing["1.5"] ?? 6}
+                  radius={tokens.radii.sm}
+                  style={{ paddingInline: tokens.spacing["2.5"] ?? 10, whiteSpace: "nowrap" }}
+                  tier="floating"
+                  tone="neutral"
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontSize: tokens.typography.xs.fontSize,
+                      lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                    }}
+                  >
+                    {props.content}
+                  </TextPrimitive>
+                </SurfaceFrame>
+              </Box>
+            </MeasuredView>
+          </Box>
+        </PortalPrimitive>
+      ) : null}
+    </Box>
+  );
+}

@@ -1,0 +1,12 @@
+packages:
+  - "apps/*"
+  - "internal/*"
+  - "packages/*"
+
+blockExoticSubdeps: true
+engineStrict: true
+minimumReleaseAge: 1440
+strictDepBuilds: true
+allowBuilds:
+  esbuild: true
+trustPolicy: no-downgrade

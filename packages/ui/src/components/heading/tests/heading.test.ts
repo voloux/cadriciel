@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Heading } from "../../../../dist/components/heading/index.js";
+
+await describe("Heading", async () => {
+  await it("maps semantic levels 1 through 6 to h1 through h6", () => {
+    const levels = [1, 2, 3, 4, 5, 6] as const;
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        ...levels.map((level) =>
+          createElement(
+            Heading,
+            { key: `heading-${String(level)}`, level, testId: `h-${String(level)}` },
+            `Level ${String(level)}`,
+          ),
+        ),
+      ),
+    );
+
+    try {
+      for (const level of levels) {
+        const element = tree.getByTestId(`h-${String(level)}`);
+        assert.equal(element.tagName, `H${String(level)}`);
+        assert.equal(element.textContent, `Level ${String(level)}`);
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders anchor id and copy-link button when anchorId is provided", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "dark" },
+        createElement(
+          Heading,
+          { level: 2, anchorId: "architecture", testId: "anchored-heading" },
+          "Architecture",
+        ),
+      ),
+    );
+
+    try {
+      const heading = tree.getByTestId("anchored-heading");
+      assert.equal(heading.getAttribute("id"), "architecture");
+
+      const anchorButton = tree.getByTestId("anchored-heading-anchor");
+      assert.equal(anchorButton.tagName, "BUTTON");
+      assert.equal(anchorButton.getAttribute("aria-label"), "Copy section link");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("supports SSR rendering", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(Heading, { level: 1 }, "SSR Title"),
+      ),
+    );
+    assert.ok(html.includes("<h1"));
+    assert.ok(html.includes("SSR Title"));
+  });
+});

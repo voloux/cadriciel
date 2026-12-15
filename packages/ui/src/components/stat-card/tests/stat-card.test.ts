@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { StatCard } from "../../../../dist/components/stat-card/index.js";
+
+await describe("StatCard", async () => {
+  await it("renders KPI metric, delta, baseline, sparkline VectorCanvas, and scrub point preview", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(StatCard, {
+          label: "Monthly Revenue",
+          value: "$48,200",
+          delta: "+12.4%",
+          baseline: "vs $42,880 last month",
+          deltaTone: "success",
+          sparklineData: [32, 36, 41, 39, 48],
+          testId: "rev",
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(tree.getByTestId("rev-label").textContent.includes("Monthly Revenue"));
+      assert.ok(tree.getByTestId("rev-value").textContent.includes("$48,200"));
+      assert.ok(tree.getByTestId("rev-delta").textContent.includes("+12.4%"));
+      assert.ok(tree.getByTestId("rev-baseline").textContent.includes("vs $42,880 last month"));
+
+      const svg = tree.getByTestId("rev-sparkline-svg");
+      assert.equal(svg.tagName.toLowerCase(), "svg");
+      assert.equal(tree.container.querySelector('[data-testid="rev-scrub-value"]'), null);
+
+      // Scrub to point index 2 (value 41)
+      act(() => {
+        tree.getByTestId("rev-point-2").click();
+      });
+      assert.ok(tree.getByTestId("rev-scrub-value").textContent.includes("41"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders cleanly in SSR", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(StatCard, {
+          label: "Active Users",
+          value: 1420,
+          delta: "+4.2%",
+          sparklineData: [10, 20, 30],
+        }),
+      ),
+    );
+    assert.ok(html.includes("Active Users"));
+    assert.ok(html.includes("1420"));
+    assert.ok(html.includes("<svg"));
+  });
+});

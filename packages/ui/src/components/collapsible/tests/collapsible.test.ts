@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Collapsible } from "../../../../dist/components/collapsible/index.js";
+
+await describe("Collapsible", async () => {
+  await it("toggles content visibility in uncontrolled mode and sets ARIA attributes", () => {
+    const changes: boolean[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(
+          Collapsible,
+          {
+            defaultOpen: false,
+            onOpenChange: (nextOpen: boolean) => {
+              changes.push(nextOpen);
+            },
+            trigger: "Release notes",
+            testId: "notes",
+          },
+          "Added spring physics.",
+        ),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("notes-trigger");
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.equal(tree.container.querySelector('[data-testid="notes-content"]'), null);
+
+      act(() => {
+        trigger.click();
+      });
+
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      const content = tree.getByTestId("notes-content");
+      assert.ok(content.textContent.includes("Added spring physics."));
+      assert.equal(trigger.getAttribute("aria-controls"), content.getAttribute("id"));
+      assert.deepEqual(changes, [true]);
+
+      act(() => {
+        trigger.click();
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.equal(tree.container.querySelector('[data-testid="notes-content"]'), null);
+      assert.deepEqual(changes, [true, false]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps content mounted when keepMounted is true and supports SSR", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Collapsible,
+          { open: false, keepMounted: true, trigger: "Details", testId: "mounted" },
+          "Hidden body",
+        ),
+      ),
+    );
+
+    try {
+      const content = tree.getByTestId("mounted-content");
+      assert.equal(content.getAttribute("aria-hidden"), "true");
+      assert.equal(content.style.display, "grid");
+      assert.equal(content.style.gridTemplateRows, "0fr");
+      assert.ok(content.style.transition.includes("grid-template-rows"));
+      assert.ok(content.textContent.includes("Hidden body"));
+    } finally {
+      tree.unmount();
+    }
+
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(Collapsible, { defaultOpen: true, trigger: "Open section" }, "Visible SSR"),
+      ),
+    );
+    assert.ok(html.includes("Open section"));
+    assert.ok(html.includes("Visible SSR"));
+    assert.ok(html.includes('aria-expanded="true"'));
+  });
+});

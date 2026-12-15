@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Link } from "../../../../dist/components/link/index.js";
+
+await describe("Link", async () => {
+  await it("renders anchor with target=_blank, rel=noopener noreferrer, and external icon", () => {
+    let clicked = 0;
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Link,
+          {
+            href: "https://voloux.dev",
+            external: true,
+            underline: "always",
+            testId: "docs-link",
+            onPress: () => {
+              clicked += 1;
+            },
+          },
+          "Documentation",
+        ),
+      ),
+    );
+
+    try {
+      const anchor = tree.getByTestId("docs-link");
+      assert.equal(anchor.tagName.toLowerCase(), "a");
+      assert.equal(anchor.getAttribute("href"), "https://voloux.dev");
+      assert.equal(anchor.getAttribute("target"), "_blank");
+      assert.equal(anchor.getAttribute("rel"), "noopener noreferrer");
+      assert.ok(anchor.querySelector("svg") !== null);
+
+      anchor.click();
+      assert.equal(clicked, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders SSR markup cleanly", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "brutalist" } },
+        createElement(Link, { href: "/pricing", underline: "none" }, "Pricing"),
+      ),
+    );
+    assert.ok(html.includes('href="/pricing"'));
+    assert.ok(html.includes("Pricing"));
+  });
+});

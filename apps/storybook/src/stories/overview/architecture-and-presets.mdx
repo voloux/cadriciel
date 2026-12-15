@@ -1,0 +1,91 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Getting Started/Architecture, Tokens & Presets" />
+
+# Voloux Architecture, Tokens & Presets
+
+Voloux is a configuration-driven, multi-platform design system built for **React Web** and **React Native**. A single declarative `voloux.config.json` file compiles deterministic OKLCH color ramps, contrast-verified foreground pairs, concentric geometry, optical surface recipes, and spring physics uniformly across all 125 UI components.
+
+---
+
+## Declarative Configuration: 5 Required + 10 Optional Axes
+
+Every Voloux workspace starts with five required root keys and can progressively override up to ten optional specialization axes without touching component code.
+
+### 5 Required Root Axes
+
+| Axis         | Purpose                                                                     | Example                                                                |
+| ------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `version`    | Schema compatibility version                                                | `"1.0"`                                                                |
+| `preset`     | Baseline surface, elevation, border, and optics recipe                      | `"elevated"`, `"liquid-glass"`, `"brutalist"`                          |
+| `palette`    | Primary `brand` and `neutral` seed colors compiled into 12-step OKLCH ramps | `{ "brand": "#2563EB", "neutral": "#64748B" }`                         |
+| `typography` | Base sans-serif `fontFamily` stack and root `baseSize` in px                | `{ "fontFamily": { "sans": ["Inter", "system-ui"] }, "baseSize": 16 }` |
+| `geometry`   | Foundational `spacingUnit` (px) and `radiusBase` (px)                       | `{ "spacingUnit": 4, "radiusBase": 12 }`                               |
+
+### 10 Optional Specialization Axes
+
+| Axis              | Controls                                                                                                                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$schema`         | JSON Schema URI for IDE autocomplete and validation (`https://voloux.dev/schemas/config-v1.json`)                                                                                                                                |
+| `color`           | `scheme` (`system`/`light`/`dark`), `contrast` (`standard`/`high`/`apca-strict`), `darkModel`, `chromaScale`, semantic overrides (`secondary`, `accent`, `success`, `warning`, `danger`, `info`), and custom light/dark canvases |
+| `surface`         | Material (`matte`, `frosted`, `liquid-glass`, `metallic`, `paper`), translucency blur/opacity/saturation, optical refraction/specular/Fresnel/chromatic aberration, border model, elevation model, and tactile noise grain       |
+| `typographyScale` | Display/serif/mono stacks, modular `scaleRatio`, font weights, `lineHeightScale`, `letterSpacingOffset`, `tabularNumerals`, `opticalSizing`, and `maxFontScale`                                                                  |
+| `geometryScale`   | `density` (`compact`/`comfortable`/`spacious`), `concentricRadius`, `touchTargetMin`, `controlHeightRatio`, and `borderRadiusCap`                                                                                                |
+| `motion`          | Physics `profile` (`snappy`/`fluid`/`playful`/`calm`/`instant`), `durationScale`, `micro`/`standard`/`expressive` spring stiffness/damping/mass, cubic-bezier easings, `reducedMotion`, and `layoutTransitions`                  |
+| `interaction`     | Press scale/opacity/effect (`ripple`/`tint`/`specular-shift`/`indent`/`none`), hover lift/glow/magnetism, focus ring width/offset/style/visibility, haptics, and audio feedback                                                  |
+| `layout`          | Responsive breakpoints (`sm`–`xxl`), reading `direction` (`ltr`/`rtl`/`auto`), `safeArea`, semantic `zIndex` layers, scrollbar style, and `adaptivePresentation`                                                                 |
+| `icons`           | Structural icon `strokeWidth`, `lineCap`, `opticalWeightMatch`, and `defaultSize`                                                                                                                                                |
+| `defaults`        | Component defaults for button emphasis, input emphasis, sheet backdrop blur, toast position, and calendar first day of week                                                                                                      |
+
+---
+
+## The 8 Design Presets
+
+Switching `preset` swaps surface materials, borders, elevation models, dark-mode treatment, and default emphases while preserving your brand palette, custom semantic colors, typography, and geometry overrides.
+
+| Preset          | Material       | Border Style   | Elevation Model   | Visual Character                                       |
+| --------------- | -------------- | -------------- | ----------------- | ------------------------------------------------------ |
+| `flat`          | `matte`        | `solid`        | `none`            | Crisp, zero-shadow planar hierarchy                    |
+| `elevated`      | `matte`        | `hairline`     | `layered-shadow`  | Balanced multi-layer shadow depth                      |
+| `liquid-glass`  | `liquid-glass` | `gradient-rim` | `ambient-glow`    | Refractive translucent glass with specular Fresnel rim |
+| `outlined`      | `matte`        | `solid`        | `none`            | High-clarity structural borders with minimal fill      |
+| `soft`          | `paper`        | `none`         | `ambient-glow`    | Low-contrast tonal fills with gentle warmth            |
+| `neumorphic`    | `matte`        | `inner-glow`   | `neumorphic-dual` | Extruded dual-light tactile surfaces                   |
+| `brutalist`     | `matte`        | `solid`        | `hard-offset`     | Sharp geometry, thick borders, hard offset shadows     |
+| `high-contrast` | `matte`        | `solid`        | `none`            | Maximum WCAG AAA / APCA legibility for assistive needs |
+
+---
+
+## Concentric Radius Formula
+
+Nested containers never look misaligned when `geometryScale.concentricRadius` is enabled. Voloux propagates outer container radius and padding through `ConcentricRadiusContext` and computes child radii deterministically:
+
+```ts
+innerRadius = Math.max(0, Math.min(borderRadiusCap, outerRadius - containerPadding));
+```
+
+When a `Surface` with `radiusBase = 16` wraps a `Card` inside `padding = 12`, nested controls automatically tighten their corner radii so every arc shares a common geometric center.
+
+---
+
+## Dual React Web + React Native Parity
+
+Every package in the monorepo separates platform-agnostic logic from platform renderers using explicit `.web.tsx` and `.native.tsx` entry points:
+
+- **`@voloux/config`** — Pure TypeScript schema validation, preset resolution, and config merging.
+- **`@voloux/tokens`** — Perceptual OKLCH tonal ramp generator, WCAG 2.2 + APCA `ContrastGuard`, and multi-target emitters (`emitWebCss`, `emitTailwindThemeCss`, `emitNativeTokenModule`).
+- **`@voloux/core`** — Headless state machines, roving focus, typeahead, date math, and ARIA/accessibility state contracts.
+- **`@voloux/motion`** — RK4 spring solver (`computeSpringKeyframes`, `computeSpringDuration`, `solveSpringStep`), CSS `linear()` output on web, and spring-driven hooks on native.
+- **`@voloux/surface`** — Unified `SurfaceFrame`, `InteractiveSurface`, `VolouxProvider`, optical specular recipes, and concentric radius propagation.
+- **`@voloux/ui`** — All 125 components built atop `@voloux/core`, `@voloux/surface`, and `@voloux/primitives` with matching props and behavior on both platforms.
+
+---
+
+## Strict Single-Unit Architecture
+
+Voloux enforces automated structural invariants across every `packages/*/src/` module via `@voloux/style`:
+
+1. **`voloux/single-exported-unit`** — Each source file exports at most one symbol (barrel `index.ts` / `index.web.ts` / `index.native.ts` files are the sole exception).
+2. **`voloux/file-matches-export`** — Every filename in `kebab-case` matches its exported symbol name verbatim.
+3. **`voloux/folder-role-cohesion`** — Files live in dedicated role directories (`components/`, `hooks/`, `utils/`, `types/`, `constants/`, `styles/`, `context/`, `classes/`).
+4. **Strict ESM & Type Safety** — Explicit `.js` import extensions, `exactOptionalPropertyTypes: true`, zero enums, and zero unsafe type assertions.

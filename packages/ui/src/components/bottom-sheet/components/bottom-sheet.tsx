@@ -1,0 +1,474 @@
+import { useCallback, useId, useMemo, useRef, useState } from "react";
+
+import { computeRubberBandOffset, projectSnapVelocity, resolveDetentIndex } from "@voloux/core";
+import { useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import {
+  Box,
+  FocusScopePrimitive,
+  PortalPrimitive,
+  PressablePrimitive,
+  SafeAreaPrimitive,
+  TextPrimitive,
+  useViewport,
+} from "@voloux/primitives";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/surface";
+
+import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
+import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { defaultBottomSheetDetents } from "../constants/default-bottom-sheet-detents.js";
+
+import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/primitives";
+
+import type { BottomSheetProps } from "../types/bottom-sheet-props.js";
+
+interface SheetPointerEvent {
+  readonly clientY: number;
+  readonly pointerId?: number | undefined;
+  readonly currentTarget?:
+    | {
+        readonly setPointerCapture?: (pointerId: number) => void;
+        readonly releasePointerCapture?: (pointerId: number) => void;
+      }
+    | undefined;
+  readonly stopPropagation: () => void;
+}
+
+interface SheetKeyEvent {
+  readonly key: string;
+  readonly preventDefault: () => void;
+}
+
+export function BottomSheet(props: BottomSheetProps): ReactElement | null {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const { reducedTransparency } = useVolouxContext();
+  const reducedMotion = useReducedMotion();
+  const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const schemeTokens = tokens[scheme];
+  const haptics = useHaptics(config.interaction.haptics);
+  const viewport = useViewport();
+
+  useBodyScrollLock(props.open);
+  const presence = usePresence(props.open, { exitDurationMs: 160 });
+  const isExiting = presence.phase === "exiting";
+
+  const titleId = useId();
+  const descriptionId = useId();
+  const pointerDownInsidePanelRef = useRef(false);
+
+  const detents =
+    props.detents !== undefined && props.detents.length > 0
+      ? props.detents
+      : defaultBottomSheetDetents;
+
+  const clampedInitialIndex = Math.max(
+    0,
+    Math.min(detents.length - 1, props.initialDetentIndex ?? 0),
+  );
+
+  const [detentIndex, setDetentIndex] = useState(clampedInitialIndex);
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const dragStartRef = useRef<{ readonly y: number; readonly timestampMs: number } | null>(null);
+
+  const { onOpenChange, onDetentChange } = props;
+  const closeOnBackdrop = props.closeOnBackdrop !== false;
+  const shouldBlurBackdrop = props.backdropBlur ?? config.defaults.sheet.backdropBlur;
+
+  const safeDetentIndex = Math.max(0, Math.min(detents.length - 1, detentIndex));
+  const activeDetent = detents[safeDetentIndex] ?? 0.5;
+  const viewportHeight = viewport.height > 0 ? viewport.height : 800;
+  const sheetHeightPx = Math.round(viewportHeight * activeDetent);
+
+  const handleClose = useCallback((): void => {
+    setDragOffsetY(0);
+    setIsDragging(false);
+    if (onOpenChange !== undefined) {
+      onOpenChange(false);
+    }
+  }, [onOpenChange]);
+
+  const commitDetentIndex = useCallback(
+    (nextIndex: number): void => {
+      const clamped = Math.max(0, Math.min(detents.length - 1, nextIndex));
+      setDetentIndex(clamped);
+      haptics.trigger("selection");
+      if (onDetentChange !== undefined) {
+        onDetentChange(clamped);
+      }
+    },
+    [detents.length, haptics, onDetentChange],
+  );
+
+  const handleCycleDetent = useCallback((): void => {
+    const nextIndex = (safeDetentIndex + 1) % detents.length;
+    commitDetentIndex(nextIndex);
+  }, [safeDetentIndex, detents.length, commitDetentIndex]);
+
+  const handleGrabKeyDown = useCallback(
+    (event: SheetKeyEvent): void => {
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        commitDetentIndex(safeDetentIndex + 1);
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        if (safeDetentIndex === 0) {
+          handleClose();
+          return;
+        }
+        commitDetentIndex(safeDetentIndex - 1);
+        return;
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        commitDetentIndex(0);
+        return;
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        commitDetentIndex(detents.length - 1);
+      }
+    },
+    [safeDetentIndex, detents.length, commitDetentIndex, handleClose],
+  );
+
+  const handlePointerDown = useCallback((event: SheetPointerEvent): void => {
+    dragStartRef.current = { y: event.clientY, timestampMs: Date.now() };
+    setIsDragging(true);
+    if (event.pointerId !== undefined && event.currentTarget?.setPointerCapture !== undefined) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+  }, []);
+
+  const handlePointerMove = useCallback(
+    (event: SheetPointerEvent): void => {
+      const start = dragStartRef.current;
+      if (start === null) {
+        return;
+      }
+      const deltaY = event.clientY - start.y;
+      const minDetent = detents[0] ?? 0.35;
+      const maxDetent = detents.at(-1) ?? 0.9;
+      const candidateFraction = activeDetent - deltaY / viewportHeight;
+
+      if (candidateFraction > maxDetent) {
+        const overscrollPx = (candidateFraction - maxDetent) * viewportHeight;
+        setDragOffsetY(-Math.log1p(Math.abs(overscrollPx)) * 12);
+        return;
+      }
+
+      if (candidateFraction < minDetent) {
+        const overscrollPx = (minDetent - candidateFraction) * viewportHeight;
+        const damped = computeRubberBandOffset({
+          overscrollDistance: overscrollPx,
+          dimension: sheetHeightPx,
+        });
+        setDragOffsetY(damped);
+        return;
+      }
+
+      setDragOffsetY(deltaY);
+    },
+    [detents, activeDetent, viewportHeight, sheetHeightPx],
+  );
+
+  const handlePointerUp = useCallback(
+    (event: SheetPointerEvent): void => {
+      if (
+        event.pointerId !== undefined &&
+        event.currentTarget?.releasePointerCapture !== undefined
+      ) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      const start = dragStartRef.current;
+      dragStartRef.current = null;
+      setIsDragging(false);
+      if (start === null) {
+        return;
+      }
+
+      const deltaY = event.clientY - start.y;
+      const elapsedSec = Math.max(0.016, (Date.now() - start.timestampMs) / 1000);
+      const velocityFractionPerSec = -(deltaY / viewportHeight) / elapsedSec;
+      const currentFraction = activeDetent - deltaY / viewportHeight;
+
+      const projectedFraction = projectSnapVelocity({
+        position: currentFraction,
+        velocity: velocityFractionPerSec,
+      });
+
+      const minDetent = detents[0] ?? 0.35;
+      if (projectedFraction < minDetent * 0.45) {
+        handleClose();
+        return;
+      }
+
+      const resolved = resolveDetentIndex({
+        detents,
+        position: currentFraction,
+        velocity: velocityFractionPerSec,
+      });
+      setDragOffsetY(0);
+      if (resolved >= 0) {
+        commitDetentIndex(resolved);
+      }
+    },
+    [viewportHeight, activeDetent, detents, handleClose, commitDetentIndex],
+  );
+
+  const handlePointerCancel = useCallback((event: SheetPointerEvent): void => {
+    if (event.pointerId !== undefined && event.currentTarget?.releasePointerCapture !== undefined) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    dragStartRef.current = null;
+    setIsDragging(false);
+    setDragOffsetY(0);
+  }, []);
+
+  const handleBackdropPointerDown = useCallback((): void => {
+    pointerDownInsidePanelRef.current = false;
+  }, []);
+
+  const handleBackdropClick = useCallback((): void => {
+    if (pointerDownInsidePanelRef.current) {
+      pointerDownInsidePanelRef.current = false;
+      return;
+    }
+    if (closeOnBackdrop) {
+      handleClose();
+    }
+  }, [closeOnBackdrop, handleClose]);
+
+  const handleSheetPointerDown = useCallback((event: SheetPointerEvent): void => {
+    pointerDownInsidePanelRef.current = true;
+    event.stopPropagation();
+  }, []);
+
+  const handleSheetClick = useCallback((event: SheetPointerEvent): void => {
+    pointerDownInsidePanelRef.current = false;
+    event.stopPropagation();
+  }, []);
+
+  const panelStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      width: "100%",
+      height: `${Math.round(activeDetent * 100)}vh`,
+      maxHeight: "95vh",
+      display: "flex",
+      flexDirection: "column",
+      gap: tokens.spacing["3"] ?? 12,
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+      overflowY: "auto",
+      boxSizing: "border-box",
+      transition:
+        isDragging || isMotionReduced
+          ? "none"
+          : "height var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)",
+    };
+    if (props.style !== undefined) {
+      return { ...base, ...props.style };
+    }
+    return base;
+  }, [activeDetent, isDragging, isMotionReduced, tokens.spacing, props.style]);
+
+  const backdropBlurStyle = useMemo(
+    () =>
+      resolveBackdropBlurStyle({
+        scrim: schemeTokens.scrim,
+        backdropBlur: shouldBlurBackdrop,
+        reducedTransparency,
+      }),
+    [schemeTokens.scrim, shouldBlurBackdrop, reducedTransparency],
+  );
+
+  const safeAreaEdges: ReadonlyArray<"bottom"> =
+    config.layout.safeArea === "none" ? [] : ["bottom"];
+
+  if (!presence.isMounted) {
+    return null;
+  }
+
+  let backdropAnimation: string | undefined;
+  let sheetAnimation: string | undefined;
+  if (!isMotionReduced) {
+    backdropAnimation = isExiting
+      ? "vx-fade-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
+      : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
+    sheetAnimation = isExiting
+      ? "vx-sheet-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
+      : "vx-sheet-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
+  }
+
+  return (
+    <PortalPrimitive
+      disabled={props.portalDisabled}
+      onRequestClose={handleClose}
+      visible={presence.isMounted}
+    >
+      <Box
+        onClick={handleBackdropClick}
+        onPointerDown={handleBackdropPointerDown}
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: config.layout.zIndex.modal,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          ...backdropBlurStyle,
+          animation: backdropAnimation,
+        }}
+        testId={props.testId !== undefined ? `${props.testId}-backdrop` : undefined}
+      >
+        <FocusScopePrimitive
+          autoFocus
+          onEscapeKeyDown={handleClose}
+          restoreFocus
+          style={{ width: "100%", maxWidth: 640, outline: "none" }}
+          testId={props.testId !== undefined ? `${props.testId}-focus-scope` : undefined}
+          trapped
+        >
+          <Box
+            style={{
+              width: "100%",
+              transform: `translate3d(0, ${String(dragOffsetY)}px, 0)`,
+              transition:
+                isDragging || isMotionReduced
+                  ? "none"
+                  : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
+          >
+            <Box
+              ariaDescribedBy={props.description !== undefined ? descriptionId : undefined}
+              ariaLabelledBy={props.title !== undefined ? titleId : undefined}
+              ariaModal
+              id={props.id}
+              onClick={handleSheetClick}
+              onPointerDown={handleSheetPointerDown}
+              role="dialog"
+              style={{ width: "100%", animation: sheetAnimation }}
+              testId={props.testId}
+            >
+              <SurfaceFrame
+                emphasis="soft"
+                padding={tokens.spacing["5"] ?? 20}
+                radius={tokens.radii.xl}
+                style={panelStyle}
+                tier="overlay"
+                tone="neutral"
+              >
+                <Box
+                  onPointerCancel={handlePointerCancel}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  style={{
+                    display: "flex",
+                    justifyContent: "center",
+                    paddingBottom: tokens.spacing["2"] ?? 8,
+                    cursor: "grab",
+                    touchAction: "none",
+                  }}
+                >
+                  <PressablePrimitive
+                    ariaLabel={`Resize sheet (${Math.round(activeDetent * 100)}%)`}
+                    onKeyDown={handleGrabKeyDown}
+                    onPress={handleCycleDetent}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 48,
+                      height: 16,
+                      padding: 0,
+                      borderWidth: 0,
+                      backgroundColor: "transparent",
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-handle` : undefined}
+                    type="button"
+                  >
+                    <Box
+                      ariaHidden
+                      style={{
+                        width: isDragging ? 56 : 40,
+                        height: 4,
+                        borderRadius: tokens.radii.full,
+                        backgroundColor: isDragging
+                          ? schemeTokens.foregroundMuted
+                          : schemeTokens.borderStrong,
+                        transition: !isMotionReduced
+                          ? "width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                          : undefined,
+                      }}
+                    />
+                  </PressablePrimitive>
+                </Box>
+
+                {props.title !== undefined || props.description !== undefined ? (
+                  <Box
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: tokens.spacing["1"] ?? 4,
+                    }}
+                  >
+                    {props.title !== undefined ? (
+                      <TextPrimitive
+                        as="h2"
+                        id={titleId}
+                        style={{
+                          margin: 0,
+                          fontFamily: config.typography.fontFamily.sans.join(", "),
+                          fontSize: tokens.typography.lg.fontSize,
+                          lineHeight: `${tokens.typography.lg.lineHeight}px`,
+                          fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                          color: schemeTokens.foreground,
+                        }}
+                      >
+                        {props.title}
+                      </TextPrimitive>
+                    ) : null}
+                    {props.description !== undefined ? (
+                      <TextPrimitive
+                        as="p"
+                        id={descriptionId}
+                        style={{
+                          margin: 0,
+                          fontFamily: config.typography.fontFamily.sans.join(", "),
+                          fontSize: tokens.typography.sm.fontSize,
+                          lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                          color: schemeTokens.foregroundMuted,
+                        }}
+                      >
+                        {props.description}
+                      </TextPrimitive>
+                    ) : null}
+                  </Box>
+                ) : null}
+
+                <SafeAreaPrimitive edges={safeAreaEdges} style={{ flex: 1 }}>
+                  {props.children}
+                </SafeAreaPrimitive>
+              </SurfaceFrame>
+            </Box>
+          </Box>
+        </FocusScopePrimitive>
+      </Box>
+    </PortalPrimitive>
+  );
+}

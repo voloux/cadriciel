@@ -1,0 +1,98 @@
+{
+  "name": "@voloux/ui",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./layout": {
+      "types": "./dist/domains/layout.d.ts",
+      "default": "./dist/domains/layout.js"
+    },
+    "./typography": {
+      "types": "./dist/domains/typography.d.ts",
+      "default": "./dist/domains/typography.js"
+    },
+    "./actions": {
+      "types": "./dist/domains/actions.d.ts",
+      "default": "./dist/domains/actions.js"
+    },
+    "./forms": {
+      "types": "./dist/domains/forms.d.ts",
+      "default": "./dist/domains/forms.js"
+    },
+    "./selection": {
+      "types": "./dist/domains/selection.d.ts",
+      "default": "./dist/domains/selection.js"
+    },
+    "./temporal": {
+      "types": "./dist/domains/temporal.d.ts",
+      "default": "./dist/domains/temporal.js"
+    },
+    "./navigation": {
+      "types": "./dist/domains/navigation.d.ts",
+      "default": "./dist/domains/navigation.js"
+    },
+    "./overlays": {
+      "types": "./dist/domains/overlays.d.ts",
+      "default": "./dist/domains/overlays.js"
+    },
+    "./feedback": {
+      "types": "./dist/domains/feedback.d.ts",
+      "default": "./dist/domains/feedback.js"
+    },
+    "./collections": {
+      "types": "./dist/domains/collections.d.ts",
+      "default": "./dist/domains/collections.js"
+    },
+    "./media": {
+      "types": "./dist/domains/media.d.ts",
+      "default": "./dist/domains/media.js"
+    },
+    "./surfaces": {
+      "types": "./dist/domains/surfaces.d.ts",
+      "default": "./dist/domains/surfaces.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "check-types": "tsc --project tsconfig.build.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
+    "test": "node --test ./src/components/*/tests/*.test.ts ./tests/*.test.ts"
+  },
+  "dependencies": {
+    "@voloux/config": "workspace:*",
+    "@voloux/core": "workspace:*",
+    "@voloux/motion": "workspace:*",
+    "@voloux/primitives": "workspace:*",
+    "@voloux/surface": "workspace:*",
+    "@voloux/tokens": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@voloux/rn-types": "workspace:*",
+    "@voloux/style": "workspace:*",
+    "@voloux/test-utils": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0",
+    "react-native": ">=0.76.0"
+  },
+  "peerDependenciesMeta": {
+    "react-dom": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,73 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Getting Started/Welcome" />
+
+# Welcome to Voloux Design System
+
+**Voloux** is a configuration-driven, cross-platform design system for **React Web** and **React Native**. A single declarative `voloux.config.json` compiles perceptually uniform OKLCH tonal ramps, contrast-verified foreground pairs, concentric geometry, optical surface recipes, and RK4 spring physics uniformly across all **125 UI components**.
+
+---
+
+## What Is Included
+
+- **125 Cross-Platform Components** — Organized across 12 domains (`Layout`, `Typography`, `Actions`, `Forms`, `Selection`, `Temporal`, `Navigation`, `Overlays`, `Feedback`, `Collections`, `Media`, and `Surfaces`) with shared headless state machines and matching Web + React Native parity.
+- **8 Design Presets** — Switch between `flat`, `elevated`, `liquid-glass`, `outlined`, `soft`, `neumorphic`, `brutalist`, and `high-contrast` without rewriting component code.
+- **5 RK4 Spring Motion Profiles** — `snappy`, `fluid`, `playful`, `calm`, and `instant`, with real physics settling curves emitted as CSS `linear()` on web and spring hooks on native.
+- **WCAG 2.2 & APCA Contrast Guard** — Deterministic 8 × 12 OKLCH ramps validated across `standard`, `high`, and `apca-strict` tiers for both Light and Dark schemes.
+
+---
+
+## Quick Start
+
+Define a `voloux.config.json` at the root of your workspace:
+
+```json
+{
+  "$schema": "https://voloux.dev/schemas/config-v1.json",
+  "version": "1.0",
+  "preset": "elevated",
+  "palette": { "brand": "#2563EB", "neutral": "#64748B" },
+  "typography": { "fontFamily": { "sans": ["Inter", "system-ui", "sans-serif"] }, "baseSize": 16 },
+  "geometry": { "spacingUnit": 4, "radiusBase": 10 },
+  "color": { "scheme": "system", "contrast": "standard" }
+}
+```
+
+Wrap your application with `<VolouxProvider>`:
+
+```tsx
+import { Button, Card, Stack, VolouxProvider } from "@voloux/ui";
+import config from "./voloux.config.json";
+
+export function App() {
+  return (
+    <VolouxProvider config={config}>
+      <Card header="Ready to build">
+        <Stack direction="horizontal" gap="3">
+          <Button emphasis="solid">Get Started</Button>
+          <Button emphasis="soft">Inspect Tokens</Button>
+        </Stack>
+      </Card>
+    </VolouxProvider>
+  );
+}
+```
+
+---
+
+## Exploring This Storybook
+
+### Global Toolbar
+
+Use the top Storybook toolbar to switch **Preset**, **Scheme** (`Light` / `Dark` / `System`), **Contrast** (`Standard` / `High` / `APCA Strict`), **Density**, **Direction** (`LTR` / `RTL` / `Auto`), **Motion** profile, and **Backdrop** (`Auto` automatically enables the ambient mesh when inspecting `liquid-glass`).
+
+### Persistent Voloux Config Studio
+
+Click **Voloux Config Studio** in the bottom-left corner of any story canvas to fine-tune brand colors, surface optics, radii, typography, spring parameters, or import/export `voloux.config.json`. Customizations persist automatically as you navigate across stories and merge cleanly with toolbar changes.
+
+### Design Labs
+
+- **Configuration Playground** — Live controls for every `voloux.config.json` axis, side-by-side 8-preset comparison, and concentric radius showcase.
+- **Design Tokens & Contrast Matrix** — Interactive 8 × 12 OKLCH swatch explorer, live WCAG 2.2 + APCA Lc audit table, and Web CSS / Tailwind v4 / React Native token emitters.
+- **Motion Physics Lab** — RK4 spring curve plotter, 5-profile race, and live demos of presence transitions, sliding indicators, smooth collapsibles, and spring number rolling.
+- **All 125 Components Gallery** — Filterable catalog displaying every component live under your active preset and configuration.

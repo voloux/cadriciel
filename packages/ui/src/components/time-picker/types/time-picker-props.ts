@@ -1,0 +1,21 @@
+import type { PrimitiveStyle } from "@voloux/primitives";
+import type { SemanticTone } from "@voloux/tokens";
+
+import type { TimeHourFormat } from "./time-hour-format.js";
+import type { TimeValue } from "./time-value.js";
+
+export interface TimePickerProps {
+  readonly hours?: number | undefined;
+  readonly minutes?: number | undefined;
+  readonly seconds?: number | undefined;
+  readonly hourFormat?: TimeHourFormat | undefined;
+  readonly minuteStep?: number | undefined;
+  readonly secondStep?: number | undefined;
+  readonly showSeconds?: boolean | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly tone?: SemanticTone | undefined;
+  readonly id?: string | undefined;
+  readonly testId?: string | undefined;
+  readonly style?: PrimitiveStyle | undefined;
+  readonly onChange?: ((value: TimeValue) => void) | undefined;
+}

@@ -1,0 +1,74 @@
+import { useCallback, useMemo } from "react";
+import { Platform, Vibration } from "react-native";
+
+import type { HapticEvent } from "../types/haptic-event.js";
+import type { HapticsController } from "../types/haptics-controller.js";
+import type { HapticsOptions } from "../types/haptics-options.js";
+
+const BASE_PATTERNS: Record<HapticEvent, readonly number[]> = {
+  selection: [8],
+  impactLight: [14],
+  impactMedium: [24],
+  success: [12, 36, 18],
+  warningError: [28, 32, 28, 32, 36],
+};
+
+const INTENSITY_MULTIPLIERS: Record<"subtle" | "standard" | "crisp", number> = {
+  subtle: 0.6,
+  standard: 1,
+  crisp: 1.35,
+};
+
+function scalePattern(
+  pattern: readonly number[],
+  intensity: "subtle" | "standard" | "crisp",
+): number[] {
+  const multiplier = INTENSITY_MULTIPLIERS[intensity];
+  const scaled: number[] = [];
+
+  for (const duration of pattern) {
+    scaled.push(Math.max(1, Math.round(duration * multiplier)));
+  }
+
+  return scaled;
+}
+
+export function useHaptics(options: HapticsOptions = {}): HapticsController {
+  const enabled = options.enabled ?? true;
+  const intensity = options.intensity ?? "standard";
+
+  const trigger = useCallback(
+    (event: HapticEvent): void => {
+      if (!enabled) {
+        return;
+      }
+
+      // On iOS without expo-haptics, Vibration.vibrate() produces a fixed ~400ms buzz.
+      // No-op instead of degrading every tap into a harsh buzzer.
+      if (Platform.OS === "ios") {
+        return;
+      }
+
+      const scaled = scalePattern(BASE_PATTERNS[event], intensity);
+      const firstDuration = scaled[0];
+
+      if (scaled.length === 1 && firstDuration !== undefined) {
+        Vibration.vibrate(firstDuration);
+        return;
+      }
+
+      // Android vibration patterns start with an initial wait duration before vibrating.
+      Vibration.vibrate([0, ...scaled]);
+    },
+    [enabled, intensity],
+  );
+
+  const cancel = useCallback((): void => {
+    if (Platform.OS === "ios") {
+      return;
+    }
+    Vibration.cancel();
+  }, []);
+
+  return useMemo(() => ({ trigger, cancel }), [trigger, cancel]);
+}

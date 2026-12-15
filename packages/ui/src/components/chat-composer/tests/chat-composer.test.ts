@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { ChatComposer } from "../../../../dist/components/chat-composer/index.js";
+
+await describe("ChatComposer", async () => {
+  await it("supports send, streaming stop morph, attachments removal, suggestions, and voice toggle", () => {
+    const sent: string[] = [];
+    const removed: string[] = [];
+    const selected: string[] = [];
+    const recordingStates: boolean[] = [];
+    let stopCount = 0;
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(ChatComposer, {
+          defaultValue: "Hello @al",
+          attachments: [{ id: "att-1", name: "spec.pdf", sizeLabel: "2 MB" }],
+          mentions: [{ id: "u-alice", label: "alice", description: "Design", trigger: "@" }],
+          commands: [{ id: "cmd-sum", label: "summarize", trigger: "/" }],
+          enableVoiceNote: true,
+          onSend: (text) => {
+            sent.push(text);
+          },
+          onRemoveAttachment: (id) => {
+            removed.push(id);
+          },
+          onSelectSuggestion: (suggestion) => {
+            selected.push(suggestion.id);
+          },
+          onRecordingChange: (recording) => {
+            recordingStates.push(recording);
+          },
+          testId: "composer",
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(view.getByTestId("composer-attachment-att-1").textContent.includes("spec.pdf"));
+      assert.ok(view.getByTestId("composer-suggestion-u-alice").textContent.includes("@alice"));
+
+      act(() => {
+        view.getByTestId("composer-suggestion-u-alice").click();
+      });
+      assert.deepEqual(selected, ["u-alice"]);
+
+      act(() => {
+        view.getByTestId("composer-remove-attachment-att-1").click();
+      });
+      assert.deepEqual(removed, ["att-1"]);
+
+      const voiceButton = view.getByTestId("composer-voice");
+      assert.equal(voiceButton.getAttribute("aria-pressed"), "false");
+      act(() => {
+        voiceButton.click();
+      });
+      assert.equal(voiceButton.getAttribute("aria-pressed"), "true");
+      assert.deepEqual(recordingStates, [true]);
+
+      act(() => {
+        view.getByTestId("composer-submit").click();
+      });
+      assert.equal(sent.length, 1);
+      assert.ok((sent[0] ?? "").includes("@alice"));
+    } finally {
+      view.unmount();
+    }
+
+    const streamingView = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "dark" },
+        createElement(ChatComposer, {
+          value: "",
+          streaming: true,
+          onStop: () => {
+            stopCount += 1;
+          },
+          testId: "streaming-composer",
+        }),
+      ),
+    );
+
+    try {
+      const stopButton = streamingView.getByTestId("streaming-composer-submit");
+      assert.equal(stopButton.getAttribute("aria-label"), "Stop generating");
+      act(() => {
+        stopButton.click();
+      });
+      assert.equal(stopCount, 1);
+    } finally {
+      streamingView.unmount();
+    }
+  });
+
+  await it("supports SSR rendering", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(ChatComposer, { placeholder: "Ask anything..." }),
+      ),
+    );
+    assert.ok(html.includes("Ask anything..."));
+  });
+});

@@ -1,0 +1,644 @@
+import { useCallback, useMemo, useState } from "react";
+
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
+import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+
+import { usePressRipple } from "../../../hooks/use-press-ripple.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { buildPinPadDigits } from "../utils/build-pin-pad-digits.js";
+
+import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/primitives";
+import type { SurfaceInteractionState } from "@voloux/surface";
+
+import type { PinPadProps } from "../types/pin-pad-props.js";
+
+function resolveKeyStateChange(
+  prev: string | null,
+  keyId: string,
+  next: string | null,
+): string | null {
+  if (next !== null) {
+    return next;
+  }
+  return prev === keyId ? null : prev;
+}
+
+interface PinDotSlot {
+  readonly id: string;
+  readonly index: number;
+}
+
+interface PinPadDigitButtonProps {
+  readonly digit: string;
+  readonly keyId: string;
+  readonly keySize: number;
+  readonly isDisabled: boolean;
+  readonly isHovered: boolean;
+  readonly isPressed: boolean;
+  readonly isFocused: boolean;
+  readonly surfaceState: SurfaceInteractionState;
+  readonly focusRingShadow: string | undefined;
+  readonly radiusFull: number;
+  readonly fontSize: number;
+  readonly fontWeight: PrimitiveStyle["fontWeight"];
+  readonly textColor: string;
+  readonly rippleColor: string;
+  readonly pressScale: number;
+  readonly pressOpacity: number;
+  readonly durationScale: number;
+  readonly reducedMotionMode: "system" | "fade" | "instant";
+  readonly reducedMotion: boolean;
+  readonly testId: string | undefined;
+  readonly onDigitPress: (digit: string) => void;
+  readonly onHoverChange: (keyId: string | null) => void;
+  readonly onPressChange: (keyId: string | null) => void;
+  readonly onFocusChange: (keyId: string | null) => void;
+}
+
+function PinPadDigitButton(props: PinPadDigitButtonProps): ReactElement {
+  const pressMotion = usePressMotion({
+    pressed: props.isPressed,
+    hovered: props.isHovered,
+    disabled: props.isDisabled,
+    pressScale: props.pressScale,
+    pressOpacity: props.pressOpacity,
+    hoverLift: 0,
+    reducedMotion: props.reducedMotion,
+  });
+  const { ripples, triggerRipple } = usePressRipple(!props.isDisabled, props.reducedMotion);
+
+  return (
+    <MotionView
+      durationScale={props.durationScale}
+      opacity={pressMotion.opacity}
+      reducedMotion={props.reducedMotionMode}
+      scale={pressMotion.scale}
+      style={{ display: "inline-flex" }}
+      tier="micro"
+    >
+      <PressablePrimitive
+        ariaLabel={`Digit ${props.digit}`}
+        disabled={props.isDisabled}
+        onBlur={() => {
+          props.onFocusChange(null);
+          props.onPressChange(null);
+        }}
+        onFocus={() => {
+          props.onFocusChange(props.keyId);
+        }}
+        onHoverIn={() => {
+          if (!props.isDisabled) {
+            props.onHoverChange(props.keyId);
+          }
+        }}
+        onHoverOut={() => {
+          props.onHoverChange(null);
+          props.onPressChange(null);
+        }}
+        onPress={() => {
+          props.onDigitPress(props.digit);
+        }}
+        onPressIn={() => {
+          if (!props.isDisabled) {
+            props.onPressChange(props.keyId);
+            triggerRipple();
+          }
+        }}
+        onPressOut={() => {
+          props.onPressChange(null);
+        }}
+        style={{
+          padding: 0,
+          margin: 0,
+          borderWidth: 0,
+          borderRadius: props.radiusFull,
+          backgroundColor: "transparent",
+          boxShadow: props.isFocused ? props.focusRingShadow : undefined,
+          outline: "none",
+          cursor: props.isDisabled ? "not-allowed" : "pointer",
+        }}
+        testId={props.testId}
+        type="button"
+      >
+        <SurfaceFrame
+          emphasis="soft"
+          radius={props.radiusFull}
+          state={props.surfaceState}
+          style={{
+            position: "relative",
+            overflow: "hidden",
+            width: props.keySize,
+            height: props.keySize,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+          tier="raised"
+        >
+          {ripples.map((ripple) => (
+            <Box
+              ariaHidden
+              key={ripple.id}
+              style={{
+                position: "absolute",
+                left: ripple.centered === true ? "50%" : ripple.x - ripple.size / 2,
+                top: ripple.centered === true ? "50%" : ripple.y - ripple.size / 2,
+                marginLeft: ripple.centered === true ? -ripple.size / 2 : undefined,
+                marginTop: ripple.centered === true ? -ripple.size / 2 : undefined,
+                width: ripple.size,
+                height: ripple.size,
+                borderRadius: 9999,
+                backgroundColor: props.rippleColor,
+                pointerEvents: "none",
+                animation:
+                  "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-exit) forwards",
+              }}
+            />
+          ))}
+          <TextPrimitive
+            as="span"
+            style={{
+              fontSize: props.fontSize,
+              fontWeight: props.fontWeight,
+              color: props.textColor,
+            }}
+          >
+            {props.digit}
+          </TextPrimitive>
+        </SurfaceFrame>
+      </PressablePrimitive>
+    </MotionView>
+  );
+}
+
+export function PinPad(props: PinPadProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = tokens[scheme];
+  const haptics = useHaptics(config.interaction.haptics);
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+
+  const length = Math.max(4, Math.min(8, Math.floor(props.length ?? 4)));
+  const isDisabled = props.disabled === true;
+  const isInvalid = props.invalid === true;
+  const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
+  const isScrambled = props.scrambled === true;
+  const showBiometric = props.showBiometric === true;
+
+  const [internalValue, setInternalValue] = useState(
+    (props.defaultValue ?? "").replaceAll(/\D/g, "").slice(0, length),
+  );
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [pressedKey, setPressedKey] = useState<string | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+
+  const currentValue = (props.value ?? internalValue).replaceAll(/\D/g, "").slice(0, length);
+  const isBackspaceDisabled = isDisabled || currentValue.length === 0;
+
+  const biometricPressMotion = usePressMotion({
+    pressed: pressedKey === "biometric",
+    hovered: hoveredKey === "biometric",
+    disabled: isDisabled,
+    pressScale: config.interaction.press.scale,
+    pressOpacity: config.interaction.press.opacity,
+    hoverLift: 0,
+    reducedMotion,
+  });
+
+  const backspacePressMotion = usePressMotion({
+    pressed: pressedKey === "backspace",
+    hovered: hoveredKey === "backspace",
+    disabled: isBackspaceDisabled,
+    pressScale: config.interaction.press.scale,
+    pressOpacity: config.interaction.press.opacity,
+    hoverLift: 0,
+    reducedMotion,
+  });
+
+  const digits = useMemo(
+    () => buildPinPadDigits(isScrambled, props.scrambleSeed),
+    [isScrambled, props.scrambleSeed],
+  );
+
+  const dotSlots = useMemo((): readonly PinDotSlot[] => {
+    const result: PinDotSlot[] = [];
+    for (let index = 0; index < length; index += 1) {
+      result.push({ id: `pin-dot-${String(index)}`, index });
+    }
+    return result;
+  }, [length]);
+
+  const updateValue = useCallback(
+    (nextValue: string): void => {
+      if (props.value === undefined) {
+        setInternalValue(nextValue);
+      }
+      props.onChange?.(nextValue);
+      if (nextValue.length === length) {
+        haptics.trigger("success");
+        props.onComplete?.(nextValue);
+      }
+    },
+    [props, length, haptics],
+  );
+
+  const handleDigitPress = useCallback(
+    (digit: string): void => {
+      if (isDisabled || currentValue.length >= length) {
+        return;
+      }
+      haptics.trigger("impactLight");
+      updateValue(`${currentValue}${digit}`);
+    },
+    [isDisabled, currentValue, length, haptics, updateValue],
+  );
+
+  const handleBackspace = useCallback((): void => {
+    if (isDisabled || currentValue.length === 0) {
+      return;
+    }
+    haptics.trigger("impactLight");
+    updateValue(currentValue.slice(0, -1));
+  }, [isDisabled, currentValue, haptics, updateValue]);
+
+  const handleClearAll = useCallback((): void => {
+    if (isDisabled || currentValue.length === 0) {
+      return;
+    }
+    haptics.trigger("impactLight");
+    updateValue("");
+  }, [isDisabled, currentValue, haptics, updateValue]);
+
+  const handleBiometricPress = useCallback((): void => {
+    if (isDisabled) {
+      return;
+    }
+    haptics.trigger("impactLight");
+    props.onBiometric?.();
+  }, [isDisabled, haptics, props]);
+
+  const handleRootKeyDown = useCallback(
+    (event: { readonly key: string; readonly preventDefault: () => void }): void => {
+      if (isDisabled) {
+        return;
+      }
+      if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault();
+        handleDigitPress(event.key);
+        return;
+      }
+      if (event.key === "Backspace") {
+        event.preventDefault();
+        handleBackspace();
+      }
+    },
+    [isDisabled, handleDigitPress, handleBackspace],
+  );
+
+  const deriveKeyState = (keyId: string, keyDisabled: boolean): SurfaceInteractionState => {
+    if (keyDisabled) {
+      return "disabled";
+    }
+    if (pressedKey === keyId) {
+      return "press";
+    }
+    if (focusedKey === keyId) {
+      return "focus";
+    }
+    if (hoveredKey === keyId) {
+      return "hover";
+    }
+    return "rest";
+  };
+
+  const rootStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      display: "inline-flex",
+      flexDirection: "column",
+      alignItems: "center",
+      gap: 20,
+      fontFamily: config.typography.fontFamily.sans.join(", "),
+    };
+    if (props.style !== undefined) {
+      return { ...base, ...props.style };
+    }
+    return base;
+  }, [config.typography.fontFamily.sans, props.style]);
+
+  const topDigits = digits.slice(0, 9);
+  const lastDigit = digits[9] ?? "0";
+  const keySize = tokens.controlHeights.xl;
+
+  const dotActiveColor = isInvalid
+    ? schemeTokens.ramps.danger.step9
+    : schemeTokens.ramps.brand.step9;
+
+  return (
+    <Box
+      ariaLabel={props.ariaLabel ?? "PIN keypad"}
+      id={props.id}
+      onKeyDown={handleRootKeyDown}
+      role="group"
+      style={rootStyle}
+      tabIndex={isDisabled ? undefined : 0}
+      testId={props.testId}
+    >
+      <Box
+        ariaLabel={`${String(currentValue.length)} of ${String(length)} digits entered`}
+        ariaLive="polite"
+        role="status"
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          animation: shakeAnimation,
+        }}
+        testId={props.testId !== undefined ? `${props.testId}-dots` : undefined}
+      >
+        {dotSlots.map((slot) => {
+          const filled = slot.index < currentValue.length;
+          return (
+            <MotionView
+              durationScale={config.motion.durationScale}
+              key={slot.id}
+              opacity={filled ? 1 : 0.4}
+              reducedMotion={config.motion.reducedMotion}
+              scale={filled ? 1 : 0.75}
+              spring={config.motion.springs.micro}
+              tier="micro"
+            >
+              <Box
+                style={{
+                  width: 14,
+                  height: 14,
+                  borderRadius: 9999,
+                  backgroundColor: filled ? dotActiveColor : schemeTokens.ramps.neutral.step5,
+                  transition: reducedMotion
+                    ? undefined
+                    : "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
+                }}
+                testId={
+                  props.testId !== undefined
+                    ? `${props.testId}-dot-${String(slot.index)}`
+                    : undefined
+                }
+              />
+            </MotionView>
+          );
+        })}
+      </Box>
+
+      <Box style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
+        {topDigits.map((digit) => {
+          const keyId = `digit-${digit}`;
+          return (
+            <PinPadDigitButton
+              digit={digit}
+              durationScale={config.motion.durationScale}
+              focusRingShadow={resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)}
+              fontSize={tokens.typography.lg.fontSize}
+              fontWeight={resolveFontWeight(config.typography.weights.semibold)}
+              isDisabled={isDisabled}
+              isFocused={focusedKey === keyId}
+              isHovered={hoveredKey === keyId}
+              isPressed={pressedKey === keyId}
+              key={keyId}
+              keyId={keyId}
+              keySize={keySize}
+              onDigitPress={handleDigitPress}
+              onFocusChange={(next) => {
+                setFocusedKey((prev) => resolveKeyStateChange(prev, keyId, next));
+              }}
+              onHoverChange={(next) => {
+                setHoveredKey((prev) => resolveKeyStateChange(prev, keyId, next));
+              }}
+              onPressChange={(next) => {
+                setPressedKey((prev) => resolveKeyStateChange(prev, keyId, next));
+              }}
+              pressOpacity={config.interaction.press.opacity}
+              pressScale={config.interaction.press.scale}
+              radiusFull={tokens.radii.full}
+              reducedMotion={reducedMotion}
+              reducedMotionMode={config.motion.reducedMotion}
+              rippleColor={schemeTokens.ramps.brand.step6}
+              surfaceState={deriveKeyState(keyId, isDisabled)}
+              testId={props.testId !== undefined ? `${props.testId}-key-${digit}` : undefined}
+              textColor={schemeTokens.ramps.neutral.step12}
+            />
+          );
+        })}
+
+        {showBiometric ? (
+          <MotionView
+            durationScale={config.motion.durationScale}
+            opacity={biometricPressMotion.opacity}
+            reducedMotion={config.motion.reducedMotion}
+            scale={biometricPressMotion.scale}
+            style={{ display: "inline-flex" }}
+            tier="micro"
+          >
+            <PressablePrimitive
+              ariaLabel={props.biometricLabel ?? "Use biometrics"}
+              disabled={isDisabled}
+              onBlur={() => {
+                setFocusedKey((prev) => (prev === "biometric" ? null : prev));
+                setPressedKey((prev) => (prev === "biometric" ? null : prev));
+              }}
+              onFocus={() => {
+                setFocusedKey("biometric");
+              }}
+              onHoverIn={() => {
+                if (!isDisabled) {
+                  setHoveredKey("biometric");
+                }
+              }}
+              onHoverOut={() => {
+                setHoveredKey((prev) => (prev === "biometric" ? null : prev));
+                setPressedKey((prev) => (prev === "biometric" ? null : prev));
+              }}
+              onPress={handleBiometricPress}
+              onPressIn={() => {
+                if (!isDisabled) {
+                  setPressedKey("biometric");
+                }
+              }}
+              onPressOut={() => {
+                setPressedKey((prev) => (prev === "biometric" ? null : prev));
+              }}
+              style={{
+                padding: 0,
+                margin: 0,
+                borderWidth: 0,
+                borderRadius: tokens.radii.full,
+                backgroundColor: "transparent",
+                boxShadow:
+                  focusedKey === "biometric"
+                    ? resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)
+                    : undefined,
+                outline: "none",
+                cursor: isDisabled ? "not-allowed" : "pointer",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-biometric` : undefined}
+              type="button"
+            >
+              <SurfaceFrame
+                emphasis="ghost"
+                radius={tokens.radii.full}
+                state={deriveKeyState("biometric", isDisabled)}
+                style={{
+                  position: "relative",
+                  width: keySize,
+                  height: keySize,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+                tier="base"
+              >
+                {!isDisabled && !reducedMotion ? (
+                  <Box
+                    ariaHidden
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      borderRadius: tokens.radii.full,
+                      borderWidth: 2,
+                      borderStyle: "solid",
+                      borderColor: schemeTokens.ramps.brand.step8,
+                      pointerEvents: "none",
+                      animation: "vx-pulse-ring 2s var(--vx-motion-ease-enter) infinite",
+                    }}
+                  />
+                ) : null}
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    color: schemeTokens.ramps.brand.step11,
+                  }}
+                >
+                  {props.biometricLabel ?? "Bio"}
+                </TextPrimitive>
+              </SurfaceFrame>
+            </PressablePrimitive>
+          </MotionView>
+        ) : (
+          <Box ariaHidden style={{ width: keySize, height: keySize }} />
+        )}
+
+        <PinPadDigitButton
+          digit={lastDigit}
+          durationScale={config.motion.durationScale}
+          focusRingShadow={resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)}
+          fontSize={tokens.typography.lg.fontSize}
+          fontWeight={resolveFontWeight(config.typography.weights.semibold)}
+          isDisabled={isDisabled}
+          isFocused={focusedKey === `digit-${lastDigit}`}
+          isHovered={hoveredKey === `digit-${lastDigit}`}
+          isPressed={pressedKey === `digit-${lastDigit}`}
+          keyId={`digit-${lastDigit}`}
+          keySize={keySize}
+          onDigitPress={handleDigitPress}
+          onFocusChange={(next) => {
+            setFocusedKey((prev) => resolveKeyStateChange(prev, `digit-${lastDigit}`, next));
+          }}
+          onHoverChange={(next) => {
+            setHoveredKey((prev) => resolveKeyStateChange(prev, `digit-${lastDigit}`, next));
+          }}
+          onPressChange={(next) => {
+            setPressedKey((prev) => resolveKeyStateChange(prev, `digit-${lastDigit}`, next));
+          }}
+          pressOpacity={config.interaction.press.opacity}
+          pressScale={config.interaction.press.scale}
+          radiusFull={tokens.radii.full}
+          reducedMotion={reducedMotion}
+          reducedMotionMode={config.motion.reducedMotion}
+          rippleColor={schemeTokens.ramps.brand.step6}
+          surfaceState={deriveKeyState(`digit-${lastDigit}`, isDisabled)}
+          testId={props.testId !== undefined ? `${props.testId}-key-${lastDigit}` : undefined}
+          textColor={schemeTokens.ramps.neutral.step12}
+        />
+
+        <MotionView
+          durationScale={config.motion.durationScale}
+          opacity={backspacePressMotion.opacity}
+          reducedMotion={config.motion.reducedMotion}
+          scale={backspacePressMotion.scale}
+          style={{ display: "inline-flex" }}
+          tier="micro"
+        >
+          <PressablePrimitive
+            ariaLabel="Backspace"
+            disabled={isBackspaceDisabled}
+            onBlur={() => {
+              setFocusedKey((prev) => (prev === "backspace" ? null : prev));
+              setPressedKey((prev) => (prev === "backspace" ? null : prev));
+            }}
+            onFocus={() => {
+              setFocusedKey("backspace");
+            }}
+            onHoverIn={() => {
+              if (!isBackspaceDisabled) {
+                setHoveredKey("backspace");
+              }
+            }}
+            onHoverOut={() => {
+              setHoveredKey((prev) => (prev === "backspace" ? null : prev));
+              setPressedKey((prev) => (prev === "backspace" ? null : prev));
+            }}
+            onLongPress={handleClearAll}
+            onPress={handleBackspace}
+            onPressIn={() => {
+              if (!isBackspaceDisabled) {
+                setPressedKey("backspace");
+              }
+            }}
+            onPressOut={() => {
+              setPressedKey((prev) => (prev === "backspace" ? null : prev));
+            }}
+            style={{
+              padding: 0,
+              margin: 0,
+              borderWidth: 0,
+              borderRadius: tokens.radii.full,
+              backgroundColor: "transparent",
+              boxShadow:
+                focusedKey === "backspace"
+                  ? resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)
+                  : undefined,
+              outline: "none",
+              cursor: isBackspaceDisabled ? "not-allowed" : "pointer",
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-backspace` : undefined}
+            type="button"
+          >
+            <SurfaceFrame
+              emphasis="ghost"
+              radius={tokens.radii.full}
+              state={deriveKeyState("backspace", isBackspaceDisabled)}
+              style={{
+                width: keySize,
+                height: keySize,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+              tier="base"
+            >
+              <StructuralIcon name="chevron-left" size={18} />
+            </SurfaceFrame>
+          </PressablePrimitive>
+        </MotionView>
+      </Box>
+    </Box>
+  );
+}

@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { SearchInput } from "../../../../dist/components/search-input/index.js";
+
+await describe("SearchInput", async () => {
+  await it("shows shortcut badge when empty, supports keyboard selection of recentQueries, and clears", () => {
+    let searched = "";
+    let cleared = 0;
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(SearchInput, {
+          recentQueries: ["design tokens", "surface frame", "button"],
+          testId: "global-search",
+          onSearch: (q) => {
+            searched = q;
+          },
+          onClear: () => {
+            cleared += 1;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const shortcut = tree.getByTestId("global-search-shortcut");
+      assert.equal(shortcut.textContent, "/");
+
+      const input = tree.getByTestId("global-search");
+      assert.equal(input.getAttribute("role"), "combobox");
+
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      });
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      });
+      assert.equal(input.getAttribute("aria-expanded"), "true");
+
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+      assert.equal(searched, "surface frame");
+
+      const clearBtn = tree.getByTestId("global-search-clear");
+      act(() => {
+        clearBtn.click();
+      });
+      assert.equal(cleared, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders cleanly on SSR", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(SearchInput, { placeholder: "Find components" }),
+      ),
+    );
+    assert.ok(html.includes('placeholder="Find components"'));
+    assert.ok(html.includes('role="combobox"'));
+  });
+});

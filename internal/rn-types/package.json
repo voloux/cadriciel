@@ -1,0 +1,18 @@
+{
+  "name": "@voloux/rn-types",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "types"
+  ],
+  "type": "module",
+  "exports": {
+    "./react-native": "./types/react-native.d.ts",
+    "./optional-peers": "./types/optional-peers.d.ts"
+  },
+  "scripts": {
+    "build": "node -e \"\"",
+    "check-types": "node -e \"\"",
+    "test": "node -e \"\""
+  }
+}

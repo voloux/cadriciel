@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Blockquote } from "../../../../dist/components/blockquote/index.js";
+
+await describe("Blockquote", async () => {
+  await it("renders semantic blockquote, author, cite, and collapsible toggle", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(
+          Blockquote,
+          {
+            author: "Dieter Rams",
+            cite: "Ten Principles for Good Design",
+            tone: "info",
+            collapsible: true,
+            collapsedLines: 2,
+            testId: "design-quote",
+          },
+          "Good design is as little design as possible.",
+        ),
+      ),
+    );
+
+    try {
+      const quote = tree.getByTestId("design-quote");
+      assert.equal(quote.tagName, "BLOCKQUOTE");
+
+      const author = tree.getByTestId("design-quote-author");
+      assert.ok(author.textContent.includes("Dieter Rams"));
+
+      const cite = tree.getByTestId("design-quote-cite");
+      assert.equal(cite.tagName, "CITE");
+      assert.equal(cite.textContent, "Ten Principles for Good Design");
+
+      const toggle = tree.getByTestId("design-quote-toggle");
+      assert.equal(toggle.getAttribute("aria-expanded"), "false");
+
+      act(() => {
+        toggle.click();
+      });
+      assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("supports SSR rendering", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { scheme: "dark" },
+        createElement(Blockquote, { cite: "Voloux Spec" }, "Precision over decoration."),
+      ),
+    );
+    assert.ok(html.includes("<blockquote"));
+    assert.ok(html.includes("<cite"));
+  });
+});

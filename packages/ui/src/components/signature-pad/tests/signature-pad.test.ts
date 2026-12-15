@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import {
+  SignaturePad,
+  computeStrokeWidth,
+} from "../../../../dist/components/signature-pad/index.js";
+
+function dispatchCanvasPointer(
+  element: HTMLElement,
+  type: "pointerdown" | "pointermove" | "pointerup",
+  clientX: number,
+  clientY: number,
+): void {
+  act(() => {
+    element.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }),
+    );
+  });
+}
+
+await describe("SignaturePad", async () => {
+  await it("records bezier strokes, supports undo/clear, and exports SVG paths", () => {
+    let latestPaths: readonly string[] = [];
+    let exportedPaths: readonly string[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(SignaturePad, {
+          width: 320,
+          height: 160,
+          testId: "sig",
+          onChange: (paths) => {
+            latestPaths = paths;
+          },
+          onExport: (paths) => {
+            exportedPaths = paths;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const canvas = tree.getByTestId("sig-canvas");
+      dispatchCanvasPointer(canvas, "pointerdown", 20, 80);
+      dispatchCanvasPointer(canvas, "pointermove", 80, 60);
+      dispatchCanvasPointer(canvas, "pointermove", 140, 90);
+      dispatchCanvasPointer(canvas, "pointerup", 140, 90);
+
+      assert.equal(latestPaths.length, 1);
+      assert.ok((latestPaths[0] ?? "").startsWith("M 20 80"));
+      assert.ok((latestPaths[0] ?? "").includes("C "));
+
+      act(() => {
+        tree.getByTestId("sig-export").click();
+      });
+      assert.deepEqual(exportedPaths, latestPaths);
+
+      act(() => {
+        tree.getByTestId("sig-undo").click();
+      });
+      assert.equal(latestPaths.length, 0);
+
+      dispatchCanvasPointer(canvas, "pointerdown", 30, 50);
+      dispatchCanvasPointer(canvas, "pointermove", 100, 50);
+      dispatchCanvasPointer(canvas, "pointerup", 100, 50);
+      assert.equal(latestPaths.length, 1);
+
+      act(() => {
+        tree.getByTestId("sig-clear").click();
+      });
+      assert.equal(latestPaths.length, 0);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("computes velocity-sensitive stroke width and renders baseline guide in SSR", () => {
+    const slowWidth = computeStrokeWidth(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      500,
+      1.5,
+      4.5,
+    );
+    const fastWidth = computeStrokeWidth(
+      [
+        { x: 0, y: 0 },
+        { x: 300, y: 0 },
+      ],
+      50,
+      1.5,
+      4.5,
+    );
+    assert.ok(slowWidth > fastWidth);
+
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat" } },
+        createElement(SignaturePad, { width: 300, height: 150, showBaseline: true }),
+      ),
+    );
+    assert.ok(html.includes("<svg"));
+    assert.ok(html.includes("Export SVG"));
+  });
+});

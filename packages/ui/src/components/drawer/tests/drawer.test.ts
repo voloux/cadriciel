@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Drawer } from "../../../../dist/components/drawer/index.js";
+
+await describe("Drawer", async () => {
+  await it("resolves logical start/end sides for LTR and RTL and dismisses on Escape", () => {
+    let closedCount = 0;
+
+    const ltrTree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Drawer,
+          {
+            open: true,
+            side: "start",
+            size: "sm",
+            dir: "ltr",
+            title: "Navigation",
+            testId: "nav-drawer",
+            onOpenChange: (next) => {
+              if (!next) {
+                closedCount += 1;
+              }
+            },
+          },
+          "Drawer links",
+        ),
+      ),
+    );
+
+    try {
+      const backdrop = document.querySelector('[data-testid="nav-drawer-backdrop"]');
+      assert.ok(backdrop instanceof HTMLElement);
+      assert.equal(backdrop.style.justifyContent, "flex-start");
+
+      const dialog = document.querySelector('[data-testid="nav-drawer"]');
+      assert.ok(dialog instanceof HTMLElement);
+      assert.equal(dialog.getAttribute("role"), "dialog");
+      assert.equal(dialog.getAttribute("aria-modal"), "true");
+      assert.ok(dialog.textContent.includes("Navigation"));
+
+      const scope = document.querySelector('[data-testid="nav-drawer-focus-scope"]');
+      assert.ok(scope instanceof HTMLElement);
+      assert.equal(scope.style.width, "280px");
+      dispatchKey(scope, "Escape");
+      assert.equal(closedCount, 1);
+    } finally {
+      ltrTree.unmount();
+    }
+
+    const rtlTree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Drawer,
+          { open: true, side: "start", dir: "rtl", title: "RTL Drawer", testId: "rtl-drawer" },
+          "RTL content",
+        ),
+      ),
+    );
+
+    try {
+      const backdrop = document.querySelector('[data-testid="rtl-drawer-backdrop"]');
+      assert.ok(backdrop instanceof HTMLElement);
+      assert.equal(backdrop.style.justifyContent, "flex-end");
+    } finally {
+      rtlTree.unmount();
+    }
+  });
+
+  await it("supports top/bottom sides and SSR rendering", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Drawer,
+          { open: true, side: "bottom", size: "md", title: "Inspector" },
+          "Details",
+        ),
+      ),
+    );
+    assert.ok(html.includes('role="dialog"'));
+    assert.ok(html.includes("Inspector"));
+  });
+});

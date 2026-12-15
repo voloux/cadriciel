@@ -1,0 +1,34 @@
+import type { PrimitiveStyle } from "@voloux/primitives";
+import type { SemanticTone } from "@voloux/tokens";
+
+import type { CalendarEventMarker } from "./calendar-event-marker.js";
+import type { CalendarView } from "./calendar-view.js";
+
+export interface CalendarProps {
+  readonly value?: string | null | undefined;
+  readonly defaultValue?: string | null | undefined;
+  readonly year?: number | undefined;
+  readonly month?: number | undefined;
+  readonly view?: CalendarView | undefined;
+  readonly defaultView?: CalendarView | undefined;
+  readonly firstDayOfWeek?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined;
+  readonly minDate?: string | undefined;
+  readonly maxDate?: string | undefined;
+  readonly disabledDates?: readonly string[] | undefined;
+  readonly isDateDisabled?: ((isoDate: string) => boolean) | undefined;
+  readonly events?: readonly CalendarEventMarker[] | undefined;
+  readonly rangeStart?: string | null | undefined;
+  readonly rangeEnd?: string | null | undefined;
+  readonly hoverDate?: string | null | undefined;
+  readonly tone?: SemanticTone | undefined;
+  readonly todayDate?: string | undefined;
+  readonly showTodayButton?: boolean | undefined;
+  readonly hideHeader?: boolean | undefined;
+  readonly id?: string | undefined;
+  readonly testId?: string | undefined;
+  readonly style?: PrimitiveStyle | undefined;
+  readonly onSelectDate?: ((isoDate: string) => void) | undefined;
+  readonly onHoverDate?: ((isoDate: string | null) => void) | undefined;
+  readonly onMonthChange?: ((year: number, month: number) => void) | undefined;
+  readonly onViewChange?: ((view: CalendarView) => void) | undefined;
+}

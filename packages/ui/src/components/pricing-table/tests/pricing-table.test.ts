@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { PricingTable } from "../../../../dist/components/pricing-table/index.js";
+
+await describe("PricingTable", async () => {
+  await it("switches billing cycles, formats currency, and fires onSelectTier", () => {
+    const selections: Array<{ readonly id: string; readonly cycle: string }> = [];
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(PricingTable, {
+          tiers: [
+            {
+              id: "starter",
+              name: "Starter",
+              monthlyPrice: 19,
+              annualPrice: 190,
+              features: ["Up to 3 projects", "Community support"],
+              ctaLabel: "Start Free",
+            },
+            {
+              id: "pro",
+              name: "Pro",
+              monthlyPrice: 49,
+              annualPrice: 490,
+              recommended: true,
+              features: ["Unlimited projects", { label: "SSO", included: false }],
+              ctaLabel: "Upgrade to Pro",
+            },
+          ],
+          annualSavingsLabel: "Save 17%",
+          onSelectTier: (tier, cycle) => {
+            selections.push({ id: tier.id, cycle });
+          },
+          testId: "pricing",
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(view.getByTestId("pricing-price-pro").textContent.includes("$49"));
+      assert.ok(view.getByTestId("pricing-price-pro").textContent.includes("/mo"));
+
+      act(() => {
+        view.getByTestId("pricing-cycle-annual").click();
+      });
+
+      assert.ok(view.getByTestId("pricing-price-pro").textContent.includes("$490"));
+      assert.ok(view.getByTestId("pricing-price-pro").textContent.includes("/yr"));
+
+      act(() => {
+        view.getByTestId("pricing-cta-pro").click();
+      });
+
+      assert.deepEqual(selections, [{ id: "pro", cycle: "annual" }]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("supports SSR rendering", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { scheme: "dark" },
+        createElement(PricingTable, {
+          tiers: [
+            {
+              id: "free",
+              name: "Free",
+              monthlyPrice: 0,
+              annualPrice: 0,
+              features: ["Basic access"],
+            },
+          ],
+        }),
+      ),
+    );
+    assert.ok(html.includes("Basic access"));
+  });
+});

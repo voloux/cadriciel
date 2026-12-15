@@ -1,0 +1,94 @@
+import { Fragment, useMemo } from "react";
+
+import { MotionView } from "@voloux/motion";
+import { Box, TextPrimitive, isApplePlatform } from "@voloux/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+
+import { resolveKbdStyle } from "../styles/resolve-kbd-style.js";
+import { formatKbdSequence } from "../utils/format-kbd-sequence.js";
+
+import type { ReactElement } from "react";
+
+import type { KbdProps } from "../types/kbd-props.js";
+
+function resolveIsApple(platform: KbdProps["platform"]): boolean {
+  if (platform === "mac" || platform === "ios") {
+    return true;
+  }
+  if (platform === "windows" || platform === "linux" || platform === "android") {
+    return false;
+  }
+  return isApplePlatform();
+}
+
+export function Kbd(props: KbdProps): ReactElement {
+  const tokens = useVolouxTokens();
+  const config = useVolouxConfig();
+  const scheme = useColorScheme();
+
+  const isApple = resolveIsApple(props.platform);
+  const size = props.size ?? "sm";
+  const pressed = props.pressed === true;
+
+  const sequence = useMemo(() => formatKbdSequence(props.keys, isApple), [props.keys, isApple]);
+
+  const resolvedStyle = useMemo(
+    () => resolveKbdStyle(tokens, config, scheme, { size, pressed }),
+    [tokens, config, scheme, size, pressed],
+  );
+
+  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const accessibleLabel = props.ariaLabel ?? sequence.ariaLabel;
+
+  return (
+    <Box
+      ariaLabel={accessibleLabel}
+      id={props.id}
+      style={{
+        display: "inline-flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: tokens.spacing["1"] ?? 4,
+        ...props.style,
+      }}
+      testId={props.testId}
+    >
+      {sequence.items.map((item, position) => (
+        <Fragment key={item.id}>
+          {position > 0 && props.separator !== undefined && props.separator.length > 0 ? (
+            <TextPrimitive
+              as="span"
+              style={{
+                fontSize: tokens.typography.xs.fontSize,
+                lineHeight: tokens.typography.xs.lineHeight,
+                color: schemeTokens.foregroundMuted,
+              }}
+            >
+              {props.separator}
+            </TextPrimitive>
+          ) : null}
+          <MotionView
+            reducedMotion={config.motion.reducedMotion}
+            scale={pressed ? 0.97 : 1}
+            style={{ display: "inline-flex" }}
+            tier="micro"
+            translateY={pressed ? 2 : 0}
+          >
+            <SurfaceFrame
+              as="span"
+              emphasis="outline"
+              radius={tokens.radii.xs}
+              state={pressed ? "press" : "rest"}
+              style={resolvedStyle.keycapStyle}
+              tier="raised"
+            >
+              <TextPrimitive as="kbd" selectable={false} style={resolvedStyle.textStyle}>
+                {item.label}
+              </TextPrimitive>
+            </SurfaceFrame>
+          </MotionView>
+        </Fragment>
+      ))}
+    </Box>
+  );
+}

@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { VolouxProvider } from "@voloux/surface";
+import { renderSsr, renderWeb } from "@voloux/test-utils";
+
+import { Toast } from "../../../../dist/components/toast/index.js";
+
+await describe("Toast", async () => {
+  await it("renders stacked items, respects maxVisible, and supports dismiss and undo actions", () => {
+    const dismissed: string[] = [];
+    const undone: string[] = [];
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { toast: { position: "top-end" } } } },
+        createElement(Toast, {
+          testId: "toast-stack",
+          maxVisible: 2,
+          items: [
+            {
+              id: "t1",
+              title: "Saved",
+              description: "Draft stored",
+              tone: "success",
+              actionLabel: "Undo",
+              onAction: () => {
+                undone.push("t1");
+              },
+            },
+            { id: "t2", title: "Syncing", tone: "info" },
+            { id: "t3", title: "Queued", tone: "neutral" },
+          ],
+          onDismiss: (id) => {
+            dismissed.push(id);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const stack = document.querySelector('[data-testid="toast-stack"]');
+      assert.ok(stack instanceof HTMLElement);
+      assert.equal(stack.getAttribute("aria-live"), "polite");
+      assert.ok(stack.textContent.includes("Saved"));
+      assert.ok(stack.textContent.includes("Syncing"));
+      assert.equal(stack.textContent.includes("Queued"), false);
+
+      const actionBtn = document.querySelector('[data-testid="toast-stack-action-t1"]');
+      assert.ok(actionBtn instanceof HTMLElement);
+      act(() => {
+        actionBtn.click();
+      });
+      assert.deepEqual(undone, ["t1"]);
+
+      const dismissBtn = document.querySelector('[data-testid="toast-stack-dismiss-t1"]');
+      assert.ok(dismissBtn instanceof HTMLElement);
+      act(() => {
+        dismissBtn.click();
+      });
+      assert.deepEqual(dismissed, ["t1"]);
+      assert.equal(stack.textContent.includes("Saved"), false);
+      assert.ok(stack.textContent.includes("Queued"));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("switches to assertive live region for danger single toast and renders SSR", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat" } },
+        createElement(Toast, {
+          title: "Connection lost",
+          description: "Retrying shortly",
+          tone: "danger",
+        }),
+      ),
+    );
+    assert.ok(html.includes('aria-live="assertive"'));
+    assert.ok(html.includes('role="alert"'));
+    assert.ok(html.includes("Connection lost"));
+  });
+
+  await it("renders countdown progress bar and preserves remaining time across hover pause/resume", async () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Toast, {
+          testId: "timer-toast",
+          portalDisabled: true,
+          items: [{ id: "t1", title: "Uploading", durationMs: 1000, tone: "info" }],
+        }),
+      ),
+    );
+
+    try {
+      const region = view.getByTestId("timer-toast");
+      const progress = view.getByTestId("timer-toast-progress-t1");
+      assert.equal(progress.style.width, "100%");
+
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 260);
+        });
+      });
+
+      const widthBeforePause = Number.parseFloat(progress.style.width);
+      assert.ok(widthBeforePause < 100 && widthBeforePause > 0);
+
+      const invokeRegionProp = (propName: "onPointerEnter" | "onPointerLeave"): void => {
+        const propsKey = Object.keys(region).find((key) => key.startsWith("__reactProps$"));
+        assert.ok(propsKey !== undefined);
+        const reactProps: unknown = Reflect.get(region, propsKey);
+        assert.ok(typeof reactProps === "object" && reactProps !== null && propName in reactProps);
+        const handler: unknown = Reflect.get(reactProps, propName);
+        if (typeof handler !== "function") {
+          throw new TypeError(`Expected ${propName} handler`);
+        }
+        act(() => {
+          Reflect.apply(handler, undefined, []);
+        });
+      };
+
+      invokeRegionProp("onPointerEnter");
+
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 260);
+        });
+      });
+
+      const widthWhilePaused = Number.parseFloat(progress.style.width);
+      assert.equal(widthWhilePaused, widthBeforePause);
+
+      invokeRegionProp("onPointerLeave");
+
+      // Resuming must NOT reset progress back to 100%
+      assert.equal(Number.parseFloat(progress.style.width), widthBeforePause);
+
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 260);
+        });
+      });
+
+      const widthAfterResume = Number.parseFloat(progress.style.width);
+      assert.ok(widthAfterResume < widthBeforePause);
+    } finally {
+      view.unmount();
+    }
+  });
+});

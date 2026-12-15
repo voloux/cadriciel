@@ -1,0 +1,411 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  computeChartScales,
+  computeFloatingPosition,
+  computeLineDiff,
+  computeRubberBandOffset,
+  createCalendarGrid,
+  createDataTableController,
+  createDisclosureMachine,
+  createInteractionMachine,
+  createOtpController,
+  createPaginationWindow,
+  createRangeMachine,
+  createRovingFocusController,
+  createSelectionMachine,
+  createStreamingBuffer,
+  createToastQueueMachine,
+  createTooltipGroupMachine,
+  createTreeController,
+  createTypeaheadController,
+  createUndoRedoHistory,
+  createVirtualWindow,
+  encodeQrMatrix,
+  formatAccessibleDuration,
+  formatCurrencyMinorUnits,
+  fuzzyFilterItems,
+  isPointInSafeTriangle,
+  mapAriaToNativeAccessibility,
+  normalizePhoneE164,
+  partitionScheduleOverlaps,
+  projectSnapVelocity,
+  resolveDetentIndex,
+  resolveLogicalDirection,
+  resolveSwipeCommit,
+  smoothBezierStroke,
+} from "../dist/index.js";
+
+await describe("@voloux/core", async () => {
+  await it("tracks interaction states, 8px drag slop, focus-visible, and hold milestones", () => {
+    const machine = createInteractionMachine({ holdDurationMs: 1000 });
+    assert.equal(machine.getState().visualState, "rest");
+
+    machine.send({ type: "POINTER_ENTER", pointerType: "fine" });
+    assert.equal(machine.getState().visualState, "hover");
+
+    machine.send({ type: "POINTER_ENTER", pointerType: "coarse" });
+    assert.equal(machine.getState().hovered, false);
+
+    machine.send({ type: "POINTER_DOWN", pointerType: "fine", x: 10, y: 10 });
+    assert.equal(machine.getState().visualState, "press");
+
+    machine.send({ type: "HOLD_TICK", elapsedMs: 250 });
+    assert.equal(machine.getState().holdMilestone, 25);
+    machine.send({ type: "HOLD_TICK", elapsedMs: 500 });
+    assert.equal(machine.getState().holdMilestone, 50);
+    machine.send({ type: "HOLD_TICK", elapsedMs: 750 });
+    assert.equal(machine.getState().holdMilestone, 75);
+    machine.send({ type: "HOLD_TICK", elapsedMs: 1000 });
+    assert.equal(machine.getState().holdMilestone, 100);
+    assert.equal(machine.getState().holdConfirmed, true);
+
+    machine.send({ type: "POINTER_DOWN", x: 0, y: 0 });
+    machine.send({ type: "POINTER_MOVE", x: 10, y: 0 });
+    assert.equal(machine.getState().pressed, false);
+    assert.equal(machine.getState().pressCancelledByDrag, true);
+
+    machine.send({ type: "FOCUS", visible: false });
+    assert.equal(machine.getState().focused, true);
+    assert.equal(machine.getState().visualState, "rest");
+
+    machine.send({ type: "FOCUS", visible: true });
+    assert.equal(machine.getState().visualState, "focus");
+
+    machine.send({ type: "SET_DISABLED", value: true });
+    assert.equal(machine.getState().visualState, "disabled");
+  });
+
+  await it("maps ARIA props to React Native accessibility and resolves logical directions", () => {
+    const native = mapAriaToNativeAccessibility({
+      role: "slider",
+      "aria-label": "Volume",
+      "aria-disabled": false,
+      "aria-valuemin": 0,
+      "aria-valuemax": 100,
+      "aria-valuenow": 42,
+    });
+    assert.equal(native.accessibilityRole, "adjustable");
+    assert.equal(native.accessibilityLabel, "Volume");
+    assert.equal(native.accessibilityValue?.now, 42);
+
+    assert.equal(resolveLogicalDirection("start", "ltr"), "left");
+    assert.equal(resolveLogicalDirection("end", "ltr"), "right");
+    assert.equal(resolveLogicalDirection("start", "rtl"), "right");
+    assert.equal(resolveLogicalDirection("end", "rtl"), "left");
+  });
+
+  await it("navigates roving focus in 1D/2D grids skipping disabled indices", () => {
+    const grid = createRovingFocusController({
+      count: 9,
+      orientation: "grid",
+      columns: 3,
+      disabledIndices: [1, 4],
+    });
+    assert.equal(grid.getActiveIndex(), 0);
+    assert.equal(grid.move("ArrowRight"), 2);
+    assert.equal(grid.move("ArrowDown"), 5);
+    assert.equal(grid.move("End"), 8);
+    assert.equal(grid.move("Home"), 0);
+    assert.equal(grid.move("PageDown"), 5);
+  });
+
+  await it("matches typeahead buffers with 500ms timeout and checks safe triangle", () => {
+    const typeahead = createTypeaheadController({
+      items: ["Apple", "Apricot", "Banana", "Blueberry"],
+    });
+    assert.equal(typeahead.pushChar("a", 100), 0);
+    assert.equal(typeahead.pushChar("p", 200), 0);
+    assert.equal(typeahead.pushChar("r", 300), 1);
+    assert.equal(typeahead.pushChar("b", 900), 2);
+
+    const inside = isPointInSafeTriangle(
+      { x: 5, y: 5 },
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 5, y: 10 },
+    );
+    const outside = isPointInSafeTriangle(
+      { x: 20, y: 20 },
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 5, y: 10 },
+    );
+    assert.equal(inside, true);
+    assert.equal(outside, false);
+  });
+
+  await it("handles disclosure modes and nested modal stack recession scale", () => {
+    const stack = createDisclosureMachine({ mode: "stack" });
+    stack.open("m1");
+    stack.open("m2");
+    stack.open("m3");
+    assert.equal(stack.getDepth("m3"), 0);
+    assert.equal(stack.getDepth("m2"), 1);
+    assert.equal(stack.getDepth("m1"), 2);
+    assert.equal(stack.getRecessionScale("m3"), 1);
+    assert.ok(Math.abs(stack.getRecessionScale("m2") - 0.96) < 0.0001);
+    assert.ok(Math.abs(stack.getRecessionScale("m1") - 0.96 ** 2) < 0.0001);
+  });
+
+  await it("handles tri-state selection cascade and min/max bounds", () => {
+    const selection = createSelectionMachine({
+      items: ["group", "a", "b"],
+      childrenByParent: { group: ["a", "b"] },
+      minSelected: 1,
+      maxSelected: 2,
+      initialSelected: ["a"],
+    });
+    assert.equal(selection.getCheckState("group"), "indeterminate");
+    selection.select("b");
+    assert.equal(selection.getCheckState("group"), "checked");
+    selection.deselect("group");
+    assert.equal(selection.getSelectedIds().length, 1);
+  });
+
+  await it("handles dual-thumb range snapping, min-gap, crossover, panning, and tooltip merge", () => {
+    const range = createRangeMachine({
+      min: 0,
+      max: 100,
+      step: 5,
+      minGap: 10,
+      allowCrossover: true,
+      initialValues: [20, 60],
+    });
+    assert.deepEqual(range.setThumbValue(0, 72), [60, 70]);
+    assert.deepEqual(range.panTrack(50), [90, 100]);
+    assert.equal(range.shouldMergeTooltips(200, 30), true);
+  });
+
+  await it("formats currency minor units, normalizes E.164 phones, and manages OTP cells", () => {
+    assert.equal(formatCurrencyMinorUnits({ minorUnits: 1299, currency: "USD" }), "$12.99");
+    const phone = normalizePhoneE164("(415) 555-2671", "1");
+    assert.equal(phone.valid, true);
+    assert.equal(phone.e164, "+14155552671");
+
+    const otp = createOtpController({ length: 6 });
+    otp.paste("12-34 56");
+    assert.equal(otp.getValue(), "123456");
+    assert.equal(otp.isComplete(), true);
+    otp.backspace(5);
+    assert.equal(otp.getValue(), "12345");
+    otp.backspace(5);
+    assert.equal(otp.getValue(), "1234");
+
+    // Single-cell replacement over a filled cell replaces only that cell and advances
+    const otpReplace = createOtpController({ length: 6, initialValue: "123456" });
+    const replaced = otpReplace.setCell(1, "29");
+    assert.equal(replaced.value, "193456");
+    assert.equal(replaced.activeIndex, 2);
+    assert.deepEqual(otpReplace.getCells(), ["1", "9", "3", "4", "5", "6"]);
+
+    // Middle deletion preserves sparse empty slot instead of shifting trailing digits left
+    const midDeleted = otpReplace.backspace(2);
+    assert.equal(midDeleted.value, "19 456");
+    assert.equal(midDeleted.activeIndex, 2);
+    assert.deepEqual(otpReplace.getCells(), ["1", "9", "", "4", "5", "6"]);
+    assert.equal(otpReplace.isComplete(), false);
+
+    // Re-hydrating from sparse value preserves the empty slot
+    const rehydrated = createOtpController({ length: 6, initialValue: midDeleted.value });
+    assert.deepEqual(rehydrated.getCells(), ["1", "9", "", "4", "5", "6"]);
+    assert.equal(rehydrated.getValue(), "19 456");
+    const refilled = rehydrated.setCell(2, "7");
+    assert.equal(refilled.value, "197456");
+    assert.equal(rehydrated.isComplete(), true);
+  });
+
+  await it("computes floating position with flip, shift, and arrow offset", () => {
+    const pos = computeFloatingPosition({
+      anchor: { x: 10, y: 760, width: 80, height: 32 },
+      floating: { width: 200, height: 100 },
+      viewport: { width: 1000, height: 800 },
+      placement: "bottom-start",
+      offset: 8,
+      padding: 8,
+    });
+    assert.equal(pos.flipped, true);
+    assert.equal(pos.placement, "top-start");
+    assert.ok(pos.arrowX !== null && pos.arrowX >= 8);
+  });
+
+  await it("computes gesture physics helpers and tooltip warmup/cooldown", () => {
+    assert.ok(projectSnapVelocity({ position: 0, velocity: 1000 }) > 0);
+    const damped = computeRubberBandOffset({ overscrollDistance: 100, dimension: 400 });
+    assert.ok(damped > 0 && damped < 100);
+    assert.equal(resolveDetentIndex({ detents: [0, 300, 600], position: 260, velocity: 800 }), 2);
+    assert.deepEqual(resolveSwipeCommit({ offset: -90, velocity: -200 }), {
+      committed: true,
+      direction: "negative",
+    });
+
+    const tooltips = createTooltipGroupMachine();
+    const first = tooltips.enter("t1", 0);
+    assert.equal(first.openImmediately, false);
+    assert.equal(first.delayMs, 400);
+    tooltips.commitOpen("t1", 400);
+    tooltips.leave("t1", 500);
+    const handoff = tooltips.enter("t2", 650);
+    assert.equal(handoff.openImmediately, true);
+    assert.equal(handoff.delayMs, 0);
+  });
+
+  await it("builds calendar grids, accessible durations, and schedule overlap layouts", () => {
+    const grid = createCalendarGrid({
+      year: 2026,
+      month: 0,
+      firstDayOfWeek: 1,
+      rangeStart: "2026-01-15",
+      rangeEnd: "2026-01-10",
+    });
+    assert.equal(grid.cells.length, 42);
+    assert.equal(grid.normalizedRange.swapped, true);
+    assert.equal(grid.normalizedRange.start, "2026-01-10");
+
+    assert.equal(formatAccessibleDuration(3661), "1 hour, 1 minute, 1 second");
+
+    const schedule = partitionScheduleOverlaps([
+      { id: "a", startMinutes: 60, endMinutes: 120 },
+      { id: "b", startMinutes: 70, endMinutes: 130 },
+      { id: "c", startMinutes: 180, endMinutes: 240 },
+    ]);
+    assert.equal(schedule.length, 3);
+    const eventA = schedule.find((item) => item.id === "a");
+    const eventB = schedule.find((item) => item.id === "b");
+    assert.equal(eventA?.totalColumns, 2);
+    assert.equal(eventB?.totalColumns, 2);
+  });
+
+  await it("handles virtual window, pagination, fuzzy search, data table, and tree", () => {
+    const win = createVirtualWindow({
+      totalCount: 1000,
+      itemHeight: 40,
+      viewportHeight: 200,
+      scrollTop: 400,
+      overscan: 2,
+    });
+    assert.equal(win.startIndex, 8);
+    assert.equal(win.totalHeight, 40_000);
+
+    const pages = createPaginationWindow({ currentPage: 10, totalPages: 20 });
+    assert.ok(pages.includes("ellipsis"));
+    assert.equal(pages[0], 1);
+    assert.equal(pages.at(-1), 20);
+
+    const fuzzy = fuzzyFilterItems(["Command Palette", "Card", "Calendar"], "cp", (s) => s);
+    const firstFuzzy = fuzzy.at(0);
+    assert.equal(firstFuzzy?.item, "Command Palette");
+    assert.ok(firstFuzzy.spans.length > 0);
+
+    const table = createDataTableController({
+      rows: [
+        { id: "1", name: "Beta", score: 20 },
+        { id: "2", name: "Alpha", score: 20 },
+        { id: "3", name: "Gamma", score: 10 },
+      ],
+      columns: [
+        { id: "name", header: "Name" },
+        { id: "score", header: "Score" },
+      ],
+      getRowId: (row) => row.id,
+    });
+    table.toggleSort("score");
+    table.toggleSort("name", true);
+    assert.equal(table.getRows()[0]?.name, "Gamma");
+    assert.equal(table.getRows()[1]?.name, "Alpha");
+    assert.ok(table.exportCsv().startsWith("Name,Score\n"));
+
+    const tree = createTreeController({
+      nodes: [{ id: "root", children: [{ id: "child-1" }, { id: "child-2" }] }],
+    });
+    assert.equal(tree.getVisibleNodes().length, 1);
+    tree.moveFocus("ArrowRight");
+    assert.equal(tree.getVisibleNodes().length, 3);
+    assert.equal(tree.moveFocus("ArrowDown"), "child-1");
+  });
+
+  await it("handles undo/redo, toast queue, streaming buffer, diff, QR, chart scales, and bezier", async () => {
+    const history = createUndoRedoHistory({ initial: "v1" });
+    history.push("v2");
+    history.push("v3");
+    assert.equal(history.undo(), "v2");
+    assert.equal(history.redo(), "v3");
+
+    const toasts = createToastQueueMachine({ maxVisible: 3, defaultDurationMs: 3000 });
+    toasts.enqueue({ title: "One" });
+    toasts.enqueue({ title: "Two" });
+    toasts.enqueue({ title: "Three" });
+    toasts.enqueue({ title: "Four" });
+    assert.equal(toasts.getVisibleToasts().length, 3);
+    toasts.pause();
+    toasts.advanceTime(5000);
+    assert.equal(toasts.getVisibleToasts().length, 3);
+    toasts.resume();
+    await toasts.trackPromise(Promise.resolve("ok"), {
+      loading: "Saving",
+      success: "Saved",
+      error: "Failed",
+    });
+    assert.equal(toasts.getVisibleToasts()[0]?.tone, "success");
+
+    const stream = createStreamingBuffer({ defaultFlushSize: 5 });
+    stream.append("Hello world");
+    assert.equal(stream.flush(), "Hello");
+    assert.equal(stream.flushAll(), "Hello world");
+
+    const diff = computeLineDiff("a\nb\nc\nd\ne\nf\ng\nh\ni", "a\nb\nc\nd\nX\nf\ng\nh\ni", {
+      contextLines: 1,
+    });
+    assert.equal(diff.additions, 1);
+    assert.equal(diff.deletions, 1);
+    assert.ok(diff.lines.some((line) => line.type === "folded"));
+
+    const qr1 = encodeQrMatrix("https://voloux.dev");
+    const qr2 = encodeQrMatrix("https://voloux.dev");
+    assert.deepEqual(qr1, qr2);
+    assert.equal(qr1.length, qr1[0]?.length);
+    // Default quietZone = 4: outer border is light, top-left finder starts at (4, 4)
+    assert.equal(qr1[0]?.[0], false);
+    assert.equal(qr1[4]?.[4], true);
+    // "https://voloux.dev" is 18 UTF-8 bytes -> V2-M (25x25) + 8 quiet zone = 33x33
+    assert.equal(qr1.length, 33);
+    // Alignment pattern center for V2 (25x25) is at (18, 18) -> (22, 22) with quietZone 4
+    assert.equal(qr1[22]?.[22], true);
+    // Dark module is at (size - 8, 8) -> (17 + 4, 8 + 4) = (21, 12)
+    assert.equal(qr1[21]?.[12], true);
+
+    // Version 1 with quietZone 0 for short payload ("HELLO" = 5 bytes -> 21x21)
+    const qrV1 = encodeQrMatrix("HELLO", { errorCorrection: "L", quietZone: 0 });
+    assert.equal(qrV1.length, 21);
+    assert.equal(qrV1[0]?.[0], true);
+    assert.equal(qrV1[6]?.[6], true);
+    assert.equal(qrV1[7]?.[7], false);
+    // Timing pattern alternates along row 6
+    const timingRow = qrV1[6];
+    assert.equal(timingRow[8], true);
+    assert.equal(timingRow[9], false);
+    assert.equal(timingRow[10], true);
+    // Dark module at (13, 8)
+    assert.equal(qrV1[13]?.[8], true);
+
+    // Higher version auto-selected for longer UTF-8 payload
+    const qrLong = encodeQrMatrix("a".repeat(80), { errorCorrection: "M", quietZone: 0 });
+    assert.equal(qrLong.length, 37); // V5-M holds up to 84 bytes -> 37x37
+    // Different EC levels produce distinct matrices
+    const qrH = encodeQrMatrix("HELLO", { errorCorrection: "H", quietZone: 0 });
+    assert.notDeepEqual(qrV1, qrH);
+
+    const scale = computeChartScales({ values: [12, 87], range: [0, 100], includeZero: true });
+    assert.equal(scale.domain[0], 0);
+    assert.ok(scale.domain[1] >= 87);
+    assert.equal(scale.mapValue(scale.domain[1]), 100);
+
+    const path = smoothBezierStroke([
+      { x: 0, y: 0 },
+      { x: 50, y: 20 },
+      { x: 100, y: 0 },
+    ]);
+    assert.ok(path.startsWith("M 0 0 C "));
+  });
+});

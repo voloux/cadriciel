@@ -1,0 +1,5 @@
+{
+  "extends": "@voloux/style/tsconfig/universal-react.json",
+  "compilerOptions": { "types": ["node"], "noEmit": true },
+  "include": ["src", "tests"]
+}
