@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   FocusScopePrimitive,
   PortalPrimitive,
   PressablePrimitive,
-  StructuralIcon,
+  Icon,
   TextPrimitive,
-} from "@voloux/primitives";
+} from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
 import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
@@ -23,22 +23,22 @@ import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle, StructuralIconName } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { AlertDialogProps } from "../types/alert-dialog-props.js";
 
-function resolveToneIcon(tone: SemanticTone): StructuralIconName {
+function resolveToneIcon(tone: SemanticTone): BootstrapIconName {
   if (tone === "danger") {
-    return "alert-circle";
+    return "exclamation-circle";
   }
   if (tone === "warning") {
-    return "alert-triangle";
+    return "exclamation-triangle";
   }
   if (tone === "success") {
     return "check-circle";
   }
-  return "info";
+  return "info-circle";
 }
 
 export function AlertDialog(props: AlertDialogProps): ReactElement | null {
@@ -51,6 +51,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
   const schemeTokens = tokens[scheme];
   const haptics = useHaptics(config.interaction.haptics);
   const [pressedAction, setPressedAction] = useState<"cancel" | "confirm" | null>(null);
+  const [hoveredAction, setHoveredAction] = useState<"cancel" | "confirm" | null>(null);
+  const [focusedAction, setFocusedAction] = useState<"cancel" | "confirm" | null>(null);
 
   useBodyScrollLock(props.open);
   const presence = usePresence(props.open, { exitDurationMs: 160 });
@@ -193,7 +195,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
               radius={tokens.radii.xl}
               style={panelStyle}
               tier="overlay"
-              tone={tone}
+              tone="neutral"
             >
               <Box
                 style={{
@@ -214,17 +216,9 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     borderRadius: tokens.radii.md,
                     backgroundColor: schemeTokens.ramps[tone].step3,
                     flexShrink: 0,
-                    animation:
-                      tone === "danger" && !isMotionReduced
-                        ? "vx-pulse 2.2s ease-in-out infinite"
-                        : undefined,
                   }}
                 >
-                  <StructuralIcon
-                    color={schemeTokens.ramps[tone].step11}
-                    name={iconName}
-                    size={18}
-                  />
+                  <Icon color={schemeTokens.ramps[tone].step11} name={iconName} size={18} />
                 </Box>
                 <Box
                   style={{
@@ -239,7 +233,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     id={titleId}
                     style={{
                       margin: 0,
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.lg.fontSize,
                       lineHeight: `${tokens.typography.lg.lineHeight}px`,
                       fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -254,7 +249,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                       id={descriptionId}
                       style={{
                         margin: 0,
-                        fontFamily: config.typography.fontFamily.sans.join(", "),
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: tokens.typography.sm.fontSize,
                         lineHeight: `${tokens.typography.sm.lineHeight}px`,
                         color: schemeTokens.foregroundMuted,
@@ -281,6 +277,19 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                 }}
               >
                 <PressablePrimitive
+                  onBlur={() => {
+                    setFocusedAction((prev) => (prev === "cancel" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedAction("cancel");
+                  }}
+                  onHoverIn={() => {
+                    setHoveredAction("cancel");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredAction((prev) => (prev === "cancel" ? null : prev));
+                    setPressedAction((prev) => (prev === "cancel" ? null : prev));
+                  }}
                   onPress={handleCancel}
                   onPressIn={() => {
                     setPressedAction("cancel");
@@ -292,9 +301,17 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     padding: 0,
                     margin: 0,
                     borderWidth: 0,
+                    borderRadius: tokens.radii.md,
                     backgroundColor: "transparent",
+                    outline:
+                      focusedAction === "cancel"
+                        ? `${String(config.interaction.focusRing.width)}px solid ${schemeTokens.focusRing}`
+                        : "none",
+                    outlineOffset: config.interaction.focusRing.offset,
                     transform:
-                      pressedAction === "cancel" && !isMotionReduced ? "scale(0.97)" : "scale(1)",
+                      pressedAction === "cancel" && !isMotionReduced
+                        ? `scale(${String(config.interaction.press.scale)})`
+                        : "scale(1)",
                     transition: !isMotionReduced
                       ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                       : undefined,
@@ -306,13 +323,24 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     as="span"
                     emphasis="outline"
                     radius={tokens.radii.md}
+                    state={(() => {
+                      if (pressedAction === "cancel") {
+                        return "press";
+                      }
+                      if (hoveredAction === "cancel") {
+                        return "hover";
+                      }
+                      return "rest";
+                    })()}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      minHeight: tokens.controlHeights.md,
+                      height: tokens.controlHeights.md,
                       paddingInline: tokens.spacing["4"] ?? 16,
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      boxSizing: "border-box",
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       fontWeight: resolveFontWeight(config.typography.weights.medium),
                     }}
@@ -322,7 +350,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     <TextPrimitive
                       as="span"
                       style={{
-                        fontFamily: config.typography.fontFamily.sans.join(", "),
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: tokens.typography.sm.fontSize,
                         fontWeight: resolveFontWeight(config.typography.weights.medium),
                         color: "inherit",
@@ -334,6 +363,19 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                 </PressablePrimitive>
 
                 <PressablePrimitive
+                  onBlur={() => {
+                    setFocusedAction((prev) => (prev === "confirm" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedAction("confirm");
+                  }}
+                  onHoverIn={() => {
+                    setHoveredAction("confirm");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredAction((prev) => (prev === "confirm" ? null : prev));
+                    setPressedAction((prev) => (prev === "confirm" ? null : prev));
+                  }}
                   onPress={handleConfirm}
                   onPressIn={() => {
                     setPressedAction("confirm");
@@ -345,9 +387,17 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     padding: 0,
                     margin: 0,
                     borderWidth: 0,
+                    borderRadius: tokens.radii.md,
                     backgroundColor: "transparent",
+                    outline:
+                      focusedAction === "confirm"
+                        ? `${String(config.interaction.focusRing.width)}px solid ${schemeTokens.focusRing}`
+                        : "none",
+                    outlineOffset: config.interaction.focusRing.offset,
                     transform:
-                      pressedAction === "confirm" && !isMotionReduced ? "scale(0.97)" : "scale(1)",
+                      pressedAction === "confirm" && !isMotionReduced
+                        ? `scale(${String(config.interaction.press.scale)})`
+                        : "scale(1)",
                     transition: !isMotionReduced
                       ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                       : undefined,
@@ -357,15 +407,26 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                 >
                   <SurfaceFrame
                     as="span"
-                    emphasis="solid"
+                    emphasis={config.defaults.button.emphasis}
                     radius={tokens.radii.md}
+                    state={(() => {
+                      if (pressedAction === "confirm") {
+                        return "press";
+                      }
+                      if (hoveredAction === "confirm") {
+                        return "hover";
+                      }
+                      return "rest";
+                    })()}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      minHeight: tokens.controlHeights.md,
+                      height: tokens.controlHeights.md,
                       paddingInline: tokens.spacing["4"] ?? 16,
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      boxSizing: "border-box",
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       fontWeight: resolveFontWeight(config.typography.weights.semibold),
                     }}
@@ -375,7 +436,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     <TextPrimitive
                       as="span"
                       style={{
-                        fontFamily: config.typography.fontFamily.sans.join(", "),
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: tokens.typography.sm.fontSize,
                         fontWeight: resolveFontWeight(config.typography.weights.semibold),
                         color: "inherit",

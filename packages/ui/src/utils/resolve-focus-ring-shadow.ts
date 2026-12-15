@@ -1,7 +1,7 @@
-import { formatColorWithAlpha, parseColorToOklch } from "@voloux/tokens";
+import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
-import type { ResolvedVolouxConfig } from "@voloux/config";
-import type { SchemeTokenSet } from "@voloux/tokens";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { SchemeTokenSet } from "@voloux/ui/tokens";
 
 export function resolveFocusRingShadow(
   focusRing: ResolvedVolouxConfig["interaction"]["focusRing"],

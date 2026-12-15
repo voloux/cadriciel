@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { Button, CommandPalette, Stack, Surface, Text } from "@voloux/ui";
+import { Button, CommandPalette, Icon, Stack, Surface, Text } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -15,7 +14,7 @@ const defaultItems: ComponentProps<typeof CommandPalette>["items"] = [
     group: "Actions",
     keywords: ["init", "scaffold", "repo"],
     shortcut: "⌘N",
-    icon: <StructuralIcon name="plus" size={16} />,
+    icon: <Icon name="plus-lg" size={16} />,
   },
   {
     id: "deploy-prod",
@@ -24,14 +23,14 @@ const defaultItems: ComponentProps<typeof CommandPalette>["items"] = [
     group: "Actions",
     keywords: ["release", "ship", "publish"],
     shortcut: "⌘⇧D",
-    icon: <StructuralIcon name="arrow-up" size={16} />,
+    icon: <Icon name="arrow-up" size={16} />,
   },
   {
     id: "switch-theme",
     label: "Switch Appearance",
     description: "Choose light, dark, or system color scheme",
     group: "Preferences",
-    icon: <StructuralIcon name="eye" size={16} />,
+    icon: <Icon name="eye" size={16} />,
     children: [
       { id: "theme-light", label: "Light Mode", description: "Bright daylight surface palette" },
       { id: "theme-dark", label: "Dark Mode", description: "Low-glare dark surface palette" },
@@ -48,7 +47,7 @@ const defaultItems: ComponentProps<typeof CommandPalette>["items"] = [
     description: "Jump to REST and GraphQL schema reference",
     group: "Navigation",
     shortcut: "G D",
-    icon: <StructuralIcon name="file" size={16} />,
+    icon: <Icon name="file-earmark" size={16} />,
   },
   {
     id: "delete-org",
@@ -56,7 +55,7 @@ const defaultItems: ComponentProps<typeof CommandPalette>["items"] = [
     description: "Requires owner authorization",
     group: "Danger Zone",
     disabled: true,
-    icon: <StructuralIcon name="trash" size={16} />,
+    icon: <Icon name="trash3" size={16} />,
   },
 ];
 
@@ -175,10 +174,20 @@ export const Playground: Story = {
     await userEvent.click(trigger);
 
     const searchInput = await body.findByRole("combobox");
+    await waitFor(async () => {
+      await expect(searchInput).toBeVisible();
+    });
     await userEvent.type(searchInput, "Deploy");
-    await expect(body.getByText("Deploy to Production")).toBeVisible();
+    await waitFor(
+      async () => {
+        await expect(body.getByRole("option", { name: /Deploy to Production/i })).toBeVisible();
+      },
+      { timeout: 2500 },
+    );
     await userEvent.keyboard("{Escape}");
-    await expect(body.queryByRole("combobox")).toBeNull();
+    await waitFor(async () => {
+      await expect(body.queryByRole("combobox")).toBeNull();
+    });
   },
 };
 

@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ContextMenu } from "../../../../dist/components/context-menu/index.js";
 
@@ -36,7 +36,7 @@ await describe("ContextMenu", async () => {
 
     try {
       const trigger = tree.getByTestId("row-ctx-trigger");
-      assert.equal(tree.query('[data-testid="row-ctx-menu"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="row-ctx-menu"]'), null);
 
       act(() => {
         trigger.dispatchEvent(
@@ -49,19 +49,23 @@ await describe("ContextMenu", async () => {
         );
       });
 
-      const menu = tree.getByTestId("row-ctx-menu");
+      const menu = document.body.querySelector<HTMLElement>('[data-testid="row-ctx-menu"]');
+      assert.ok(menu !== null);
       assert.equal(menu.getAttribute("role"), "menu");
       assert.ok(menu.textContent.includes("Copy"));
       assert.ok(menu.textContent.includes("⌘C"));
 
-      const renameItem = tree.getByTestId("row-ctx-item-rename");
+      const renameItem = document.body.querySelector<HTMLElement>(
+        '[data-testid="row-ctx-item-rename"]',
+      );
+      assert.ok(renameItem !== null);
       assert.equal(renameItem.getAttribute("role"), "menuitem");
 
       act(() => {
         renameItem.click();
       });
       assert.deepEqual(selected, ["rename"]);
-      assert.equal(tree.query('[data-testid="row-ctx-menu"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="row-ctx-menu"]'), null);
 
       // Reopen and dismiss via Escape
       act(() => {
@@ -74,11 +78,12 @@ await describe("ContextMenu", async () => {
           }),
         );
       });
-      const reopened = tree.getByTestId("row-ctx-menu");
+      const reopened = document.body.querySelector<HTMLElement>('[data-testid="row-ctx-menu"]');
+      assert.ok(reopened !== null);
       act(() => {
         reopened.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
-      assert.equal(tree.query('[data-testid="row-ctx-menu"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="row-ctx-menu"]'), null);
     } finally {
       tree.unmount();
     }

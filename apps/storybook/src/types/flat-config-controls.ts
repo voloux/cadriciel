@@ -1,4 +1,4 @@
-import type { VolouxPreset } from "@voloux/config";
+import type { VolouxPreset } from "@voloux/ui/config";
 
 export interface FlatConfigControls {
   // 1. Required
@@ -25,7 +25,14 @@ export interface FlatConfigControls {
   readonly canvasDark: string;
 
   // 3. Surface & Optics
-  readonly material: "matte" | "frosted" | "liquid-glass" | "metallic" | "paper";
+  readonly material:
+    | "matte"
+    | "frosted"
+    | "liquid-glass"
+    | "metallic"
+    | "paper"
+    | "clay"
+    | "crt-matte";
   readonly translucencyOpacity: number;
   readonly translucencyBlur: number;
   readonly translucencySaturation: number;
@@ -37,14 +44,25 @@ export interface FlatConfigControls {
   readonly lightAngleMode: "pointer-reactive" | "gyro-reactive" | "fixed";
   readonly lightAngleDeg: number;
   readonly borderWidth: number;
-  readonly borderStyle: "solid" | "hairline" | "inner-glow" | "gradient-rim" | "none";
+  readonly borderStyle:
+    | "solid"
+    | "hairline"
+    | "inner-glow"
+    | "gradient-rim"
+    | "top-highlight"
+    | "neon-edge"
+    | "bevel"
+    | "none";
   readonly borderOpacity: number;
   readonly elevationModel:
     | "none"
     | "layered-shadow"
     | "ambient-glow"
     | "neumorphic-dual"
-    | "hard-offset";
+    | "hard-offset"
+    | "clay-puff"
+    | "bevel-tactile"
+    | "neon-glow";
   readonly elevationIntensity: number;
   readonly elevationOffsetScale: number;
   readonly noiseOpacity: number;
@@ -105,6 +123,30 @@ export interface FlatConfigControls {
   readonly hapticsIntensity: "subtle" | "standard" | "crisp";
   readonly audioEnabled: boolean;
   readonly audioProfile: "none" | "subtle" | "tactile";
+  readonly gesturesEnabled: boolean;
+  readonly gesturesSwipeThresholdPx: number;
+  readonly gesturesSwipeVelocityPxPerSec: number;
+  readonly gesturesLongPressDelayMs: number;
+  readonly gesturesDoubleTapWindowMs: number;
+  readonly gesturesPinchZoom: boolean;
+  readonly gesturesRubberBand: boolean;
+  readonly gesturesPullToRefresh: boolean;
+  readonly dragAndDropEnabled: boolean;
+  readonly dragAndDropActivationDistancePx: number;
+  readonly dragAndDropTouchLongPressToDrag: boolean;
+  readonly dragAndDropDropPreviewStyle: "line" | "ghost" | "slot";
+  readonly dragAndDropAutoScrollEdgePx: number;
+  readonly resizingEnabled: boolean;
+  readonly resizingHandleHitWidthPx: number;
+  readonly resizingSnapToGridPx: number;
+  readonly resizingDoubleClickReset: boolean;
+  readonly resizingShowDimensionHud: boolean;
+  readonly scrubbingEnabled: boolean;
+  readonly scrubbingSensitivity: number;
+  readonly scrubbingFineMultiplier: number;
+  readonly scrubbingCoarseMultiplier: number;
+  readonly scrubbingHoldRepeatDelayMs: number;
+  readonly scrubbingHoldRepeatIntervalMs: number;
 
   // 8. Layout
   readonly breakpointSm: number;

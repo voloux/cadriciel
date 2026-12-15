@@ -1,24 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { computeChartScales } from "@voloux/core";
-import { usePresence, useReducedMotion } from "@voloux/motion";
+import { computeChartScales } from "@voloux/ui/core";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   MeasuredView,
   PressablePrimitive,
   TextPrimitive,
   VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { buildChartPaths } from "../utils/build-chart-paths.js";
 import { hitTestChartPoint } from "../utils/hit-test-chart-point.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ChartSuiteProps } from "../types/chart-suite-props.js";
 
@@ -30,6 +33,7 @@ interface StagePointerPos {
 interface StagePointerEvent {
   readonly clientX: number;
   readonly clientY: number;
+  readonly pointerId?: number | undefined;
   readonly currentTarget?:
     | {
         readonly getBoundingClientRect?: () => {
@@ -42,10 +46,16 @@ interface StagePointerEvent {
     | undefined;
 }
 
+interface StageKeyEvent {
+  readonly key: string;
+  readonly preventDefault: () => void;
+}
+
 const DEFAULT_STAGE_WIDTH = 360;
 const ESTIMATED_TOOLTIP_WIDTH = 148;
 const TOOLTIP_OFFSET = 12;
 const TOOLTIP_EDGE_PADDING = 4;
+const HAPTIC_THROTTLE_MS = 45;
 
 export function ChartSuite(props: ChartSuiteProps): ReactElement {
   const {
@@ -56,6 +66,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
     title,
     showLegend = type !== "sparkline",
     showDataTableToggle = type !== "sparkline",
+    onBrushChange,
     ariaLabel,
     id,
     testId,
@@ -67,8 +78,11 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
+  const isRtl = config.layout.direction === "rtl";
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const tactile = useTactileFeedback();
+  const scrubbingEnabled = config.interaction.scrubbing.enabled;
 
   const [hiddenIds, setHiddenIds] = useState<readonly string[]>([]);
   const [hoveredSeriesId, setHoveredSeriesId] = useState<string | null>(null);
@@ -78,6 +92,12 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
   const [measuredWidth, setMeasuredWidth] = useState<number>(DEFAULT_STAGE_WIDTH);
   const [showTable, setShowTable] = useState<boolean>(false);
   const [mounted, setMounted] = useState<boolean>(() => reducedMotion);
+  const [brushRange, setBrushRange] = useState<readonly [number, number] | null>(null);
+
+  const dragPointerIdRef = useRef<number | null>(null);
+  const brushAnchorRef = useRef<number | null>(null);
+  const lastHapticIndexRef = useRef<number | null>(null);
+  const lastHapticTimeRef = useRef<number>(0);
 
   useEffect(() => {
     if (mounted) {
@@ -114,10 +134,11 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       schemeTokens.ramps.brand.step9,
       schemeTokens.ramps.secondary.step9,
       schemeTokens.ramps.accent.step9,
-      schemeTokens.ramps.success.step9,
-      schemeTokens.ramps.warning.step9,
-      schemeTokens.ramps.danger.step9,
       schemeTokens.ramps.info.step9,
+      schemeTokens.ramps.brand.step11,
+      schemeTokens.ramps.secondary.step7,
+      schemeTokens.ramps.accent.step11,
+      schemeTokens.ramps.neutral.step9,
     ],
     [schemeTokens.ramps],
   );
@@ -155,6 +176,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
         height,
         gridColor: schemeTokens.borderSubtle,
         crosshairColor: schemeTokens.foregroundMuted,
+        sliceSeparatorColor: schemeTokens.canvas,
         activeIndex: hoveredIndex,
         mounted,
         reducedMotion,
@@ -167,6 +189,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       height,
       schemeTokens.borderSubtle,
       schemeTokens.foregroundMuted,
+      schemeTokens.canvas,
       hoveredIndex,
       mounted,
       reducedMotion,
@@ -187,18 +210,31 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
     return base;
   }, [tokens.spacing, type, explicitWidth, style]);
 
-  const handleStagePointerMove = useCallback(
-    (event: StagePointerEvent): void => {
-      if (type === "sparkline") {
+  const emitThrottledSelectionHaptic = useCallback(
+    (nextIndex: number | null): void => {
+      if (nextIndex === null || nextIndex === lastHapticIndexRef.current) {
         return;
       }
+      const now = Date.now();
+      if (now - lastHapticTimeRef.current >= HAPTIC_THROTTLE_MS) {
+        lastHapticTimeRef.current = now;
+        lastHapticIndexRef.current = nextIndex;
+        tactile.trigger("selection");
+      }
+    },
+    [tactile],
+  );
+
+  const hitTestFromEvent = useCallback(
+    (
+      event: StagePointerEvent,
+    ): { readonly pos: StagePointerPos; readonly hitIdx: number | null } | null => {
       const rect = event.currentTarget?.getBoundingClientRect?.();
       if (rect === undefined || rect.width <= 0 || rect.height <= 0) {
-        return;
+        return null;
       }
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
-      setPointerPos({ x, y });
       const hitIdx = hitTestChartPoint({
         type,
         series: visibleSeries,
@@ -207,17 +243,87 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
         pointerX: x,
         pointerY: y,
       });
-      setHoveredIndex(hitIdx);
-      if (hitIdx !== null) {
-        setLastHoveredIndex(hitIdx);
+      return { pos: { x, y }, hitIdx };
+    },
+    [effectiveWidth, height, type, visibleSeries],
+  );
+
+  const handleStagePointerDown = useCallback(
+    (event: StagePointerEvent): void => {
+      if (type === "sparkline" || !scrubbingEnabled) {
+        return;
+      }
+      const hit = hitTestFromEvent(event);
+      if (hit === null) {
+        return;
+      }
+      dragPointerIdRef.current = event.pointerId ?? 0;
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
+      setPointerPos(hit.pos);
+      setHoveredIndex(hit.hitIdx);
+      if (hit.hitIdx !== null) {
+        setLastHoveredIndex(hit.hitIdx);
+        emitThrottledSelectionHaptic(hit.hitIdx);
+        if (onBrushChange !== undefined) {
+          brushAnchorRef.current = hit.hitIdx;
+          setBrushRange([hit.hitIdx, hit.hitIdx]);
+        }
       }
     },
-    [type, visibleSeries, effectiveWidth, height],
+    [emitThrottledSelectionHaptic, hitTestFromEvent, onBrushChange, scrubbingEnabled, type],
+  );
+
+  const handleStagePointerMove = useCallback(
+    (event: StagePointerEvent): void => {
+      if (type === "sparkline") {
+        return;
+      }
+      const hit = hitTestFromEvent(event);
+      if (hit === null) {
+        return;
+      }
+      setPointerPos(hit.pos);
+      setHoveredIndex(hit.hitIdx);
+      if (hit.hitIdx !== null) {
+        setLastHoveredIndex(hit.hitIdx);
+        if (dragPointerIdRef.current !== null) {
+          emitThrottledSelectionHaptic(hit.hitIdx);
+          if (brushAnchorRef.current !== null) {
+            const start = Math.min(brushAnchorRef.current, hit.hitIdx);
+            const end = Math.max(brushAnchorRef.current, hit.hitIdx);
+            setBrushRange([start, end]);
+          }
+        }
+      }
+    },
+    [emitThrottledSelectionHaptic, hitTestFromEvent, type],
+  );
+
+  const handleStagePointerEnd = useCallback(
+    (event: StagePointerEvent): void => {
+      if (dragPointerIdRef.current === null) {
+        return;
+      }
+      safeReleasePointerCapture(event.currentTarget, event.pointerId);
+      dragPointerIdRef.current = null;
+      const anchor = brushAnchorRef.current;
+      brushAnchorRef.current = null;
+      if (anchor !== null && brushRange !== null && brushRange[0] !== brushRange[1]) {
+        tactile.trigger("snap");
+        onBrushChange?.(brushRange);
+      }
+      setBrushRange(null);
+    },
+    [brushRange, onBrushChange, tactile],
   );
 
   const handleStagePointerLeave = useCallback((): void => {
+    if (dragPointerIdRef.current !== null) {
+      return;
+    }
     setHoveredIndex(null);
     setPointerPos(null);
+    lastHapticIndexRef.current = null;
   }, []);
 
   const activateCategoryByIndex = useCallback(
@@ -229,6 +335,52 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       setPointerPos({ x: anchorX, y: Math.round(height * 0.25) });
     },
     [categories.length, effectiveWidth, height],
+  );
+
+  const handleStageKeyDown = useCallback(
+    (event: StageKeyEvent): void => {
+      if (type === "sparkline" || categories.length === 0) {
+        return;
+      }
+      const nextKey = isRtl ? "ArrowLeft" : "ArrowRight";
+      const prevKey = isRtl ? "ArrowRight" : "ArrowLeft";
+      const lastIdx = categories.length - 1;
+      if (event.key === nextKey) {
+        event.preventDefault();
+        const current = hoveredIndex ?? -1;
+        const next = Math.min(lastIdx, current + 1);
+        tactile.trigger(next === current ? "boundary" : "selection");
+        activateCategoryByIndex(next);
+        return;
+      }
+      if (event.key === prevKey) {
+        event.preventDefault();
+        const current = hoveredIndex ?? categories.length;
+        const next = Math.max(0, current - 1);
+        tactile.trigger(next === current ? "boundary" : "selection");
+        activateCategoryByIndex(next);
+        return;
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        activateCategoryByIndex(0);
+        return;
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        activateCategoryByIndex(lastIdx);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setHoveredIndex(null);
+        setPointerPos(null);
+        setBrushRange(null);
+      }
+    },
+    [activateCategoryByIndex, categories.length, hoveredIndex, isRtl, tactile, type],
   );
 
   const isGeometryHitTest = type === "pie" || type === "donut" || type === "scatter";
@@ -267,7 +419,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
 
   const isCartesian = type === "bar" || type === "line" || type === "area" || type === "scatter";
 
-  const yTicks = useMemo((): readonly number[] => {
+  const yTicks = useMemo((): ReadonlyArray<{ readonly value: number; readonly y: number }> => {
     if (!isCartesian || visibleSeries.length === 0) {
       return [];
     }
@@ -285,7 +437,9 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       range: [height - 16, 16],
       includeZero: type === "bar" || type === "area",
     });
-    return [...scale.ticks].toReversed();
+    return [...scale.ticks]
+      .toReversed()
+      .map((tick) => ({ value: tick, y: Math.round(scale.mapValue(tick)) }));
   }, [isCartesian, visibleSeries, height, type]);
 
   const hoveredLabel = hoveredIndex !== null ? categories[hoveredIndex] : undefined;
@@ -299,9 +453,20 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
 
   const stageContent = (
     <Box
+      onKeyDown={handleStageKeyDown}
+      onLostPointerCapture={handleStagePointerEnd}
+      onPointerCancel={handleStagePointerEnd}
+      onPointerDown={handleStagePointerDown}
       onPointerLeave={handleStagePointerLeave}
       onPointerMove={handleStagePointerMove}
-      style={{ position: "relative", width: effectiveWidth, height }}
+      onPointerUp={handleStagePointerEnd}
+      style={{
+        position: "relative",
+        width: effectiveWidth,
+        height,
+        touchAction: type !== "sparkline" && scrubbingEnabled ? "none" : undefined,
+      }}
+      tabIndex={type !== "sparkline" ? 0 : undefined}
       testId={testId !== undefined ? `${testId}-stage` : undefined}
     >
       <VectorCanvas
@@ -312,6 +477,27 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
         testId={testId !== undefined ? `${testId}-canvas` : undefined}
         width={effectiveWidth}
       />
+
+      {brushRange !== null && categories.length > 0 ? (
+        <Box
+          ariaHidden
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: `${String((brushRange[0] / categories.length) * 100)}%`,
+            width: `${String(((brushRange[1] - brushRange[0] + 1) / categories.length) * 100)}%`,
+            backgroundColor: schemeTokens.ramps.brand.step4,
+            opacity: 0.45,
+            borderInlineStartWidth: 1,
+            borderInlineEndWidth: 1,
+            borderStyle: "solid",
+            borderColor: schemeTokens.ramps.brand.step9,
+            pointerEvents: "none",
+          }}
+          testId={testId !== undefined ? `${testId}-brush` : undefined}
+        />
+      ) : null}
 
       {type !== "sparkline" && categories.length > 0 ? (
         <Box style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "row" }}>
@@ -375,7 +561,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.xs.fontSize,
               fontWeight: resolveFontWeight(config.typography.weights.semibold),
               color: schemeTokens.foreground,
@@ -410,6 +596,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                   style={{
                     fontFamily: config.typography.fontFamily.mono.join(", "),
                     fontSize: tokens.typography.xs.fontSize,
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foregroundMuted,
                   }}
                 >
@@ -446,7 +633,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.sm.fontSize,
                 fontWeight: resolveFontWeight(config.typography.weights.semibold),
                 color: schemeTokens.foreground,
@@ -483,7 +670,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   color: schemeTokens.foreground,
                 }}
@@ -496,22 +683,20 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       ) : null}
 
       {showTable ? (
-        <Box
+        <SurfaceFrame
           ariaLabel={title !== undefined ? `${title} data table` : "Chart data table"}
+          radius={tokens.radii.md}
           role="table"
           style={{
             display: "flex",
             flexDirection: "column",
-            borderWidth: 1,
-            borderStyle: "solid",
-            borderColor: schemeTokens.borderSubtle,
-            borderRadius: tokens.radii.md,
             overflow: "hidden",
             animation: reducedMotion
               ? undefined
               : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
           }}
-          testId={testId !== undefined ? `${testId}-data-table` : undefined}
+          testID={testId !== undefined ? `${testId}-data-table` : undefined}
+          tier="raised"
         >
           <Box
             role="row"
@@ -527,7 +712,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
                   color: schemeTokens.foreground,
@@ -541,7 +726,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: resolveFontWeight(config.typography.weights.semibold),
                     color: schemeTokens.foreground,
@@ -562,6 +747,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                 flexDirection: "row",
                 padding: tokens.spacing["2"] ?? 8,
                 gap: tokens.spacing["3"] ?? 12,
+                borderWidth: 0,
                 borderTopWidth: 1,
                 borderStyle: "solid",
                 borderTopColor: schemeTokens.borderSubtle,
@@ -571,7 +757,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     color: schemeTokens.foreground,
                   }}
@@ -588,6 +774,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                       style={{
                         fontFamily: config.typography.fontFamily.mono.join(", "),
                         fontSize: tokens.typography.xs.fontSize,
+                        fontVariantNumeric: "tabular-nums",
                         color: schemeTokens.foreground,
                       }}
                     >
@@ -598,7 +785,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               })}
             </Box>
           ))}
-        </Box>
+        </SurfaceFrame>
       ) : (
         <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <Box style={{ display: "flex", flexDirection: "row", alignItems: "stretch", gap: 6 }}>
@@ -606,27 +793,31 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               <Box
                 ariaHidden
                 style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                  paddingBlock: 12,
+                  position: "relative",
+                  height,
                   minWidth: 32,
                   textAlign: "right",
+                  flexShrink: 0,
                 }}
                 testId={testId !== undefined ? `${testId}-y-axis` : undefined}
               >
                 {yTicks.map((tick) => (
                   <TextPrimitive
                     as="span"
-                    key={String(tick)}
+                    key={String(tick.value)}
                     style={{
+                      position: "absolute",
+                      right: 0,
+                      top: tick.y,
+                      transform: "translateY(-50%)",
                       fontFamily: config.typography.fontFamily.mono.join(", "),
                       fontSize: 10,
+                      fontVariantNumeric: "tabular-nums",
                       color: schemeTokens.foregroundMuted,
                       lineHeight: 1,
                     }}
                   >
-                    {String(Math.round(tick * 100) / 100)}
+                    {String(Math.round(tick.value * 100) / 100)}
                   </TextPrimitive>
                 ))}
               </Box>
@@ -650,9 +841,9 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               style={{
                 display: "flex",
                 flexDirection: "row",
-                justifyContent: "space-between",
+                justifyContent: type === "bar" ? "space-around" : "space-between",
                 width: effectiveWidth,
-                marginLeft: yTicks.length > 0 ? 38 : 0,
+                marginInlineStart: yTicks.length > 0 ? 38 : 0,
                 paddingInline: 24,
                 boxSizing: "border-box",
               }}
@@ -663,8 +854,10 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                   as="span"
                   key={`${cat}-${String(idx)}`}
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    flex: type === "bar" ? 1 : undefined,
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: 10,
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foregroundMuted,
                     textAlign: "center",
                   }}
@@ -731,6 +924,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                 type="button"
               >
                 <Box
+                  as="span"
                   style={{
                     width: 8,
                     height: 8,
@@ -741,7 +935,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     color: schemeTokens.foreground,
                   }}

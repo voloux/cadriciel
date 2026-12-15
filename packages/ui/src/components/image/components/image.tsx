@@ -1,12 +1,18 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { MotionView, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, MediaPrimitive, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  Icon,
+  MediaPrimitive,
+  PressablePrimitive,
+  TextPrimitive,
+} from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ImageProps } from "../types/image-props.js";
 
@@ -44,6 +50,7 @@ export function Image(props: ImageProps): ReactElement {
   const [erroredSrc, setErroredSrc] = useState<string | null>(null);
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
+  const [focused, setFocused] = useState(false);
 
   const pressMotion = usePressMotion({
     pressed,
@@ -113,6 +120,7 @@ export function Image(props: ImageProps): ReactElement {
 
   const mediaNode = hasError ? (
     <Box
+      as={onPress !== undefined ? "span" : "div"}
       style={{
         width: "100%",
         height: "100%",
@@ -128,17 +136,29 @@ export function Image(props: ImageProps): ReactElement {
       {fallback !== undefined ? (
         fallback
       ) : (
-        <TextPrimitive
+        <Box
           as="span"
           style={{
-            fontFamily: config.typography.fontFamily.sans.join(", "),
-            fontSize: tokens.typography.xs.fontSize,
-            color: schemeTokens.foregroundMuted,
-            textAlign: "center",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: tokens.spacing["1.5"] ?? 6,
           }}
         >
-          {alt.length > 0 ? alt : "Image unavailable"}
-        </TextPrimitive>
+          <Icon color={schemeTokens.foregroundMuted} name="image-alt" size={20} />
+          <TextPrimitive
+            as="span"
+            style={{
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              fontSize: tokens.typography.xs.fontSize,
+              color: schemeTokens.foregroundMuted,
+              textAlign: "center",
+            }}
+          >
+            {alt.length > 0 ? alt : "Image unavailable"}
+          </TextPrimitive>
+        </Box>
       )}
     </Box>
   ) : (
@@ -179,6 +199,12 @@ export function Image(props: ImageProps): ReactElement {
         <PressablePrimitive
           ariaLabel={ariaLabel ?? alt}
           id={id}
+          onBlur={() => {
+            setFocused(false);
+          }}
+          onFocus={() => {
+            setFocused(true);
+          }}
           onHoverIn={() => {
             setHovered(true);
           }}
@@ -194,7 +220,14 @@ export function Image(props: ImageProps): ReactElement {
             setPressed(false);
           }}
           ref={ref}
-          style={{ ...frameStyle, borderWidth: 0, padding: 0, cursor: "pointer" }}
+          style={{
+            ...frameStyle,
+            borderWidth: 0,
+            padding: 0,
+            cursor: "pointer",
+            outline: focused ? `2px solid ${schemeTokens.focusRing}` : "none",
+            outlineOffset: 2,
+          }}
           testId={testId}
           type="button"
         >

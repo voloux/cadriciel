@@ -1,5 +1,5 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { TimeHourFormat } from "./time-hour-format.js";
 import type { TimeValue } from "./time-value.js";

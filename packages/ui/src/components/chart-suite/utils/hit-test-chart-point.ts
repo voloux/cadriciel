@@ -1,4 +1,4 @@
-import { computeChartScales } from "@voloux/core";
+import { computeChartScales } from "@voloux/ui/core";
 
 import type { ChartSeries } from "../types/chart-series.js";
 import type { ChartType } from "../types/chart-type.js";

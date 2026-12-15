@@ -1,23 +1,27 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createDataTableController, createVirtualWindow } from "@voloux/core";
-import { useCollapsible, useHaptics, useReducedMotion } from "@voloux/motion";
+import { createDataTableController, createVirtualWindow, snapToGrid } from "@voloux/ui/core";
+import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
   ScrollViewPrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { Pagination } from "../../pagination/index.js";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { DataTableColumn } from "../types/data-table-column.js";
 import type { DataTableProps } from "../types/data-table-props.js";
@@ -42,6 +46,76 @@ interface ResizeDragState {
   readonly startX: number;
   readonly startWidth: number;
   readonly pointerId: number | undefined;
+  lastSnapTarget: number | null;
+}
+
+interface ColumnReorderDragState {
+  readonly columnId: string;
+  readonly startX: number;
+  readonly startY: number;
+  readonly pointerId: number | undefined;
+  active: boolean;
+}
+
+interface RowReorderDragState {
+  readonly rowId: string;
+  readonly startX: number;
+  readonly startY: number;
+  readonly pointerId: number | undefined;
+  active: boolean;
+}
+
+const DOUBLE_CLICK_RESET_MS = 350;
+
+function hasShiftKey(event: unknown): boolean {
+  return (
+    typeof event === "object" && event !== null && "shiftKey" in event && event.shiftKey === true
+  );
+}
+
+function readElementBounds(
+  node: unknown,
+): {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+} | null {
+  if (typeof node === "object" && node !== null && "getBoundingClientRect" in node) {
+    const fn = node.getBoundingClientRect;
+    if (typeof fn === "function") {
+      const rect: unknown = fn.call(node);
+      if (
+        typeof rect === "object" &&
+        rect !== null &&
+        "left" in rect &&
+        "right" in rect &&
+        "top" in rect &&
+        "bottom" in rect &&
+        typeof rect.left === "number" &&
+        typeof rect.right === "number" &&
+        typeof rect.top === "number" &&
+        typeof rect.bottom === "number"
+      ) {
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      }
+    }
+  }
+  return null;
+}
+
+function reorderStringIds(ids: readonly string[], fromId: string, toId: string): readonly string[] {
+  const fromIdx = ids.indexOf(fromId);
+  const toIdx = ids.indexOf(toId);
+  if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) {
+    return ids;
+  }
+  const next = [...ids];
+  const [moved] = next.splice(fromIdx, 1);
+  if (moved !== undefined) {
+    next.splice(toIdx, 0, moved);
+  }
+  return next;
 }
 
 interface DataTableExpandedRowProps {
@@ -101,14 +175,30 @@ export function DataTable<
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
+  const isRtl = config.layout.direction === "rtl";
+  const dirSign = isRtl ? -1 : 1;
+  const resizingConfig = config.interaction.resizing;
+  const dndConfig = config.interaction.dragAndDrop;
+  const canReorderColumns = props.reorderableColumns === true && dndConfig.enabled;
+  const canReorderRows = props.reorderableRows === true && dndConfig.enabled;
+  const activationDistancePx = Math.max(0, dndConfig.activationDistancePx);
 
   const [filterText, setFilterText] = useState("");
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
+  const [hoveredControlKey, setHoveredControlKey] = useState<string | null>(null);
+  const [focusedControlKey, setFocusedControlKey] = useState<string | null>(null);
   const [resizingColumnId, setResizingColumnId] = useState<string | null>(null);
+  const [columnOrder, setColumnOrder] = useState<readonly string[] | null>(null);
+  const [draggingColumnId, setDraggingColumnId] = useState<string | null>(null);
+  const [columnDropTargetId, setColumnDropTargetId] = useState<string | null>(null);
+  const [rowOrder, setRowOrder] = useState<readonly string[] | null>(null);
+  const [draggingRowId, setDraggingRowId] = useState<string | null>(null);
+  const [rowDropTargetId, setRowDropTargetId] = useState<string | null>(null);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const [scrollTop, setScrollTop] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
   const [maxScrollLeft, setMaxScrollLeft] = useState(0);
@@ -121,7 +211,37 @@ export function DataTable<
   const [columnWidths, setColumnWidths] = useState<Readonly<Record<string, number>>>({});
 
   const shiftKeyRef = useRef(false);
+  const rowShiftKeyRef = useRef(false);
+  const lastSelectedRowIdRef = useRef<string | null>(null);
   const resizeDragRef = useRef<ResizeDragState | null>(null);
+  const lastResizeClickRef = useRef<{ readonly columnId: string; readonly time: number } | null>(
+    null,
+  );
+  const columnDragRef = useRef<ColumnReorderDragState | null>(null);
+  const columnDropTargetRef = useRef<string | null>(null);
+  const headerRefs = useRef<Map<string, unknown>>(new Map());
+  const rowDragRef = useRef<RowReorderDragState | null>(null);
+  const rowDropTargetRef = useRef<string | null>(null);
+  const rowRefs = useRef<Map<string, unknown>>(new Map());
+
+  const orderedColumns = useMemo((): ReadonlyArray<DataTableColumn<T>> => {
+    if (columnOrder === null) {
+      return props.columns;
+    }
+    const byId = new Map(props.columns.map((col) => [col.id, col]));
+    const result: Array<DataTableColumn<T>> = [];
+    for (const colId of columnOrder) {
+      const col = byId.get(colId);
+      if (col !== undefined) {
+        result.push(col);
+        byId.delete(colId);
+      }
+    }
+    for (const remaining of byId.values()) {
+      result.push(remaining);
+    }
+    return result;
+  }, [columnOrder, props.columns]);
 
   const activeFilterText = props.filterValue ?? filterText;
   const isFilterControlled = props.filterValue !== undefined;
@@ -130,7 +250,7 @@ export function DataTable<
   const controller = useMemo(() => {
     const nextController = createDataTableController<T>({
       rows: props.rows,
-      columns: props.columns,
+      columns: orderedColumns,
       getRowId: props.getRowId,
     });
     if (activeFilterText.length > 0) {
@@ -151,7 +271,7 @@ export function DataTable<
     return nextController;
   }, [
     props.rows,
-    props.columns,
+    orderedColumns,
     props.getRowId,
     activeFilterText,
     sortState,
@@ -159,7 +279,16 @@ export function DataTable<
     columnWidths,
   ]);
 
-  const { onSelectionChange, onExportCsv, onFilterChange, onPageChange, getRowId } = props;
+  const {
+    onSelectionChange,
+    onExportCsv,
+    onFilterChange,
+    onPageChange,
+    onColumnOrderChange,
+    onColumnWidthsChange,
+    onRowOrderChange,
+    getRowId,
+  } = props;
 
   const handleFilterChange = useCallback(
     (nextValue: string): void => {
@@ -180,21 +309,43 @@ export function DataTable<
     (columnId: string, multi: boolean): void => {
       controller.toggleSort(columnId, multi);
       setSortState(controller.getSortDescriptors());
-      haptics.trigger("selection");
+      tactile.trigger("selection");
     },
-    [controller, haptics],
+    [controller, tactile],
   );
 
   const handleToggleRowSelection = useCallback(
-    (rowId: string): void => {
-      const nextSelected = controller.toggleRowSelection(rowId);
+    (rowId: string, shiftRange = false): void => {
+      let nextSelected: readonly string[];
+      if (shiftRange && lastSelectedRowIdRef.current !== null) {
+        const allRowIds = controller.getRows().map((row) => getRowId(row));
+        const anchorIdx = allRowIds.indexOf(lastSelectedRowIdRef.current);
+        const targetIdx = allRowIds.indexOf(rowId);
+        if (anchorIdx !== -1 && targetIdx !== -1) {
+          const start = Math.min(anchorIdx, targetIdx);
+          const end = Math.max(anchorIdx, targetIdx);
+          const merged = new Set(controller.getSelectedRowIds());
+          for (let idx = start; idx <= end; idx += 1) {
+            const rangeId = allRowIds[idx];
+            if (rangeId !== undefined) {
+              merged.add(rangeId);
+            }
+          }
+          nextSelected = [...merged];
+        } else {
+          nextSelected = controller.toggleRowSelection(rowId);
+        }
+      } else {
+        nextSelected = controller.toggleRowSelection(rowId);
+      }
+      lastSelectedRowIdRef.current = rowId;
       setSelectedState(nextSelected);
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onSelectionChange !== undefined) {
         onSelectionChange(nextSelected);
       }
     },
-    [controller, haptics, onSelectionChange],
+    [controller, getRowId, tactile, onSelectionChange],
   );
 
   const handleToggleSelectAll = useCallback((): void => {
@@ -219,29 +370,78 @@ export function DataTable<
       }
     }
     setSelectedState(nextSelected);
-    haptics.trigger("selection");
+    tactile.trigger("selection");
     if (onSelectionChange !== undefined) {
       onSelectionChange(nextSelected);
     }
-  }, [controller, getRowId, haptics, onSelectionChange]);
+  }, [controller, getRowId, tactile, onSelectionChange]);
 
   const handleColumnResize = useCallback(
     (columnId: string, widthPx: number): void => {
       controller.setColumnWidth(columnId, widthPx);
       const nextWidth = controller.getColumnWidth(columnId);
-      setColumnWidths((prev) => ({ ...prev, [columnId]: nextWidth }));
+      setColumnWidths((prev) => {
+        const updated = { ...prev, [columnId]: nextWidth };
+        onColumnWidthsChange?.(updated);
+        return updated;
+      });
     },
-    [controller],
+    [controller, onColumnWidthsChange],
   );
+
+  const handleCommitColumnOrder = useCallback(
+    (nextOrder: readonly string[]): void => {
+      setColumnOrder(nextOrder);
+      tactile.trigger("snap");
+      onColumnOrderChange?.(nextOrder);
+    },
+    [onColumnOrderChange, tactile],
+  );
+
+  const handleCommitRowOrder = useCallback(
+    (nextOrder: readonly string[]): void => {
+      setRowOrder(nextOrder);
+      tactile.trigger("snap");
+      onRowOrderChange?.(nextOrder);
+    },
+    [onRowOrderChange, tactile],
+  );
+
+  useEffect(() => {
+    if (
+      (draggingColumnId === null && draggingRowId === null) ||
+      typeof globalThis.addEventListener !== "function"
+    ) {
+      return undefined;
+    }
+    const handleGlobalKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        columnDragRef.current = null;
+        columnDropTargetRef.current = null;
+        setDraggingColumnId(null);
+        setColumnDropTargetId(null);
+        rowDragRef.current = null;
+        rowDropTargetRef.current = null;
+        setDraggingRowId(null);
+        setRowDropTargetId(null);
+        tactile.trigger("selection");
+      }
+    };
+    globalThis.addEventListener("keydown", handleGlobalKeyDown);
+    return (): void => {
+      globalThis.removeEventListener("keydown", handleGlobalKeyDown);
+    };
+  }, [draggingColumnId, draggingRowId, tactile]);
 
   const handleToggleExpand = useCallback(
     (rowId: string): void => {
       setExpandedIds((prev) =>
         prev.includes(rowId) ? prev.filter((id) => id !== rowId) : [...prev, rowId],
       );
-      haptics.trigger("selection");
+      tactile.trigger("selection");
     },
-    [haptics],
+    [tactile],
   );
 
   const handleExportCsv = useCallback((): void => {
@@ -250,7 +450,25 @@ export function DataTable<
     }
   }, [controller, onExportCsv]);
 
-  const visibleRows = controller.getRows();
+  const rawVisibleRows = controller.getRows();
+  const visibleRows = useMemo(() => {
+    if (rowOrder === null) {
+      return rawVisibleRows;
+    }
+    const byId = new Map(rawVisibleRows.map((row) => [getRowId(row), row]));
+    const ordered: T[] = [];
+    for (const id of rowOrder) {
+      const row = byId.get(id);
+      if (row !== undefined) {
+        ordered.push(row);
+        byId.delete(id);
+      }
+    }
+    for (const remaining of byId.values()) {
+      ordered.push(remaining);
+    }
+    return ordered;
+  }, [getRowId, rawVisibleRows, rowOrder]);
   const sortDescriptors = controller.getSortDescriptors();
   const selectedIds = controller.getSelectedRowIds();
 
@@ -301,10 +519,12 @@ export function DataTable<
     const leftOffsets = new Map<string, number>();
     const rightOffsets = new Map<string, number>();
     let leftCursor =
-      (props.selectable === true ? 44 : 0) + (props.renderExpandedRow !== undefined ? 36 : 0);
+      (props.reorderableRows === true ? 28 : 0) +
+      (props.selectable === true ? 44 : 0) +
+      (props.renderExpandedRow !== undefined ? 36 : 0);
     let lastLeftPinnedId: string | undefined;
 
-    for (const col of props.columns) {
+    for (const col of orderedColumns) {
       if (col.pinned === "left") {
         leftOffsets.set(col.id, leftCursor);
         leftCursor += controller.getColumnWidth(col.id);
@@ -314,8 +534,8 @@ export function DataTable<
 
     let rightCursor = 0;
     let firstRightPinnedId: string | undefined;
-    for (let index = props.columns.length - 1; index >= 0; index -= 1) {
-      const col = props.columns[index];
+    for (let index = orderedColumns.length - 1; index >= 0; index -= 1) {
+      const col = orderedColumns[index];
       if (col?.pinned === "right") {
         rightOffsets.set(col.id, rightCursor);
         rightCursor += controller.getColumnWidth(col.id);
@@ -324,7 +544,13 @@ export function DataTable<
     }
 
     return { leftOffsets, rightOffsets, lastLeftPinnedId, firstRightPinnedId };
-  }, [props.columns, props.selectable, props.renderExpandedRow, controller]);
+  }, [
+    orderedColumns,
+    props.reorderableRows,
+    props.selectable,
+    props.renderExpandedRow,
+    controller,
+  ]);
 
   const hasLeftPinned = pinLayout.lastLeftPinnedId !== undefined;
   const showLeftShadow = scrollLeft > 0;
@@ -336,9 +562,11 @@ export function DataTable<
     isHeader: boolean,
     rowBgColor?: string,
   ): PrimitiveStyle => {
-    const bgColor = isHeader
-      ? schemeTokens.ramps.neutral.step2
-      : (rowBgColor ?? schemeTokens.canvas);
+    const resolvedRowBg =
+      rowBgColor === undefined || rowBgColor === "transparent"
+        ? schemeTokens.ramps.neutral.step1
+        : rowBgColor;
+    const bgColor = isHeader ? schemeTokens.ramps.neutral.step2 : resolvedRowBg;
     if (col.pinned === "left") {
       return {
         position: "sticky",
@@ -366,6 +594,16 @@ export function DataTable<
     return {};
   };
 
+  const flexibleColumnId = useMemo((): string | undefined => {
+    for (let index = orderedColumns.length - 1; index >= 0; index -= 1) {
+      const col = orderedColumns[index];
+      if (col !== undefined && col.pinned === undefined) {
+        return col.id;
+      }
+    }
+    return orderedColumns.at(-1)?.id;
+  }, [orderedColumns]);
+
   const containerStyle = useMemo((): PrimitiveStyle => {
     const base: PrimitiveStyle = {
       display: "flex",
@@ -386,12 +624,16 @@ export function DataTable<
     const isSelected = selectedIds.includes(rowId);
     const isExpanded = expandedIds.includes(rowId);
     const isRowHovered = hoveredRowId === rowId;
-    let rowBgColor = schemeTokens.canvas;
+    const isRowDragging = draggingRowId === rowId;
+    const isRowDropTarget = rowDropTargetId === rowId && draggingRowId !== null && !isRowDragging;
+    let rowBgColor = "transparent";
     if (isSelected) {
       rowBgColor = schemeTokens.ramps.brand.step2;
     } else if (isRowHovered) {
       rowBgColor = schemeTokens.ramps.neutral.step2;
     }
+    const pinnedRowBgColor =
+      rowBgColor === "transparent" ? schemeTokens.ramps.neutral.step1 : rowBgColor;
 
     return (
       <Box
@@ -403,15 +645,25 @@ export function DataTable<
         onPointerLeave={() => {
           setHoveredRowId((prev) => (prev === rowId ? null : prev));
         }}
+        ref={(el) => {
+          if (el === null) {
+            rowRefs.current.delete(rowId);
+          } else {
+            rowRefs.current.set(rowId, el);
+          }
+        }}
         role="row"
         style={{
           display: "flex",
           flexDirection: "column",
           borderWidth: 0,
           borderStyle: "solid",
+          borderTopWidth: isRowDropTarget ? 2 : 0,
+          borderTopColor: isRowDropTarget ? schemeTokens.ramps.brand.step9 : undefined,
           borderBottomWidth: 1,
           borderBottomColor: schemeTokens.borderSubtle,
           backgroundColor: rowBgColor,
+          opacity: isRowDragging ? 0.65 : 1,
           transition: reducedMotion
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -426,8 +678,151 @@ export function DataTable<
             minHeight: rowHeight,
           }}
         >
+          {props.reorderableRows === true ? (
+            <Box
+              ariaLabel={`Reorder row ${rowId}`}
+              onKeyDown={(event) => {
+                if (!event.altKey) {
+                  return;
+                }
+                const currentIds = visibleRows.map((entry) => getRowId(entry));
+                const idx = currentIds.indexOf(rowId);
+                if (event.key === "ArrowUp" && idx > 0) {
+                  const targetId = currentIds[idx - 1];
+                  if (targetId !== undefined) {
+                    event.preventDefault();
+                    handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId));
+                  }
+                } else if (event.key === "ArrowDown" && idx !== -1 && idx < currentIds.length - 1) {
+                  const targetId = currentIds[idx + 1];
+                  if (targetId !== undefined) {
+                    event.preventDefault();
+                    handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId));
+                  }
+                }
+              }}
+              onLostPointerCapture={() => {
+                rowDragRef.current = null;
+                rowDropTargetRef.current = null;
+                setDraggingRowId(null);
+                setRowDropTargetId(null);
+              }}
+              onPointerCancel={(event) => {
+                const drag = rowDragRef.current;
+                safeReleasePointerCapture(event.currentTarget, drag?.pointerId);
+                rowDragRef.current = null;
+                rowDropTargetRef.current = null;
+                setDraggingRowId(null);
+                setRowDropTargetId(null);
+              }}
+              onPointerDown={
+                canReorderRows
+                  ? (event) => {
+                      if (event.button !== 0) {
+                        return;
+                      }
+                      event.stopPropagation();
+                      safeSetPointerCapture(event.currentTarget, event.pointerId);
+                      rowDragRef.current = {
+                        rowId,
+                        startX: event.clientX,
+                        startY: event.clientY,
+                        pointerId: event.pointerId,
+                        active: false,
+                      };
+                    }
+                  : undefined
+              }
+              onPointerMove={
+                canReorderRows
+                  ? (event) => {
+                      const drag = rowDragRef.current;
+                      if (drag === null || drag.rowId !== rowId) {
+                        return;
+                      }
+                      if (
+                        !drag.active &&
+                        Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <
+                          activationDistancePx
+                      ) {
+                        return;
+                      }
+                      if (!drag.active) {
+                        drag.active = true;
+                        setDraggingRowId(rowId);
+                        tactile.trigger("dragStart");
+                      }
+                      let nextTarget: string | null = null;
+                      for (const [candidateId, rowEl] of rowRefs.current.entries()) {
+                        if (candidateId === rowId) {
+                          continue;
+                        }
+                        const rect = readElementBounds(rowEl);
+                        if (
+                          rect !== null &&
+                          event.clientY >= rect.top &&
+                          event.clientY <= rect.bottom
+                        ) {
+                          nextTarget = candidateId;
+                          break;
+                        }
+                      }
+                      if (nextTarget !== rowDropTargetRef.current) {
+                        rowDropTargetRef.current = nextTarget;
+                        setRowDropTargetId(nextTarget);
+                        if (nextTarget !== null) {
+                          tactile.trigger("dragMove");
+                        }
+                      }
+                    }
+                  : undefined
+              }
+              onPointerUp={
+                canReorderRows
+                  ? (event) => {
+                      const drag = rowDragRef.current;
+                      const targetId = rowDropTargetRef.current;
+                      safeReleasePointerCapture(event.currentTarget, drag?.pointerId);
+                      rowDragRef.current = null;
+                      rowDropTargetRef.current = null;
+                      setDraggingRowId(null);
+                      setRowDropTargetId(null);
+                      if (drag?.active === true && targetId !== null && targetId !== rowId) {
+                        const currentIds = visibleRows.map((entry) => getRowId(entry));
+                        handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId));
+                      }
+                    }
+                  : undefined
+              }
+              role="gridcell"
+              style={{
+                width: 28,
+                minWidth: 28,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: canReorderRows ? "grab" : undefined,
+                color: schemeTokens.foregroundMuted,
+                touchAction: canReorderRows ? "none" : undefined,
+                ...(hasLeftPinned
+                  ? { position: "sticky", left: 0, zIndex: 2, backgroundColor: pinnedRowBgColor }
+                  : {}),
+              }}
+              tabIndex={0}
+              testId={props.testId !== undefined ? `${props.testId}-row-grip-${rowId}` : undefined}
+            >
+              <Icon name="grip-vertical" size={14} />
+            </Box>
+          ) : null}
+
           {props.selectable === true ? (
             <Box
+              onKeyDown={(event) => {
+                rowShiftKeyRef.current = event.shiftKey;
+              }}
+              onPointerDown={(event: unknown) => {
+                rowShiftKeyRef.current = hasShiftKey(event);
+              }}
               role="gridcell"
               style={{
                 width: 44,
@@ -436,15 +831,28 @@ export function DataTable<
                 alignItems: "center",
                 justifyContent: "center",
                 ...(hasLeftPinned
-                  ? { position: "sticky", left: 0, zIndex: 2, backgroundColor: rowBgColor }
+                  ? {
+                      position: "sticky",
+                      left: props.reorderableRows === true ? 28 : 0,
+                      zIndex: 2,
+                      backgroundColor: pinnedRowBgColor,
+                    }
                   : {}),
               }}
             >
               <PressablePrimitive
                 ariaChecked={isSelected}
                 ariaLabel={`Select row ${rowId}`}
+                onBlur={() => {
+                  setFocusedControlKey((prev) => (prev === `select-${rowId}` ? null : prev));
+                }}
+                onFocus={() => {
+                  setFocusedControlKey(`select-${rowId}`);
+                }}
                 onPress={() => {
-                  handleToggleRowSelection(rowId);
+                  const isShift = rowShiftKeyRef.current;
+                  rowShiftKeyRef.current = false;
+                  handleToggleRowSelection(rowId, isShift);
                 }}
                 role="checkbox"
                 style={{
@@ -457,6 +865,8 @@ export function DataTable<
                     ? schemeTokens.ramps.brand.step9
                     : schemeTokens.borderStrong,
                   backgroundColor: isSelected ? schemeTokens.ramps.brand.step9 : "transparent",
+                  outlineStyle: "none",
+                  boxShadow: focusedControlKey === `select-${rowId}` ? focusRingShadow : undefined,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -466,7 +876,7 @@ export function DataTable<
                 type="button"
               >
                 {isSelected ? (
-                  <StructuralIcon color={schemeTokens.ramps.brand.onSolid} name="check" size={12} />
+                  <Icon color={schemeTokens.ramps.brand.onSolid} name="check-lg" size={12} />
                 ) : null}
               </PressablePrimitive>
             </Box>
@@ -486,7 +896,7 @@ export function DataTable<
                       position: "sticky",
                       left: props.selectable === true ? 44 : 0,
                       zIndex: 2,
-                      backgroundColor: rowBgColor,
+                      backgroundColor: pinnedRowBgColor,
                     }
                   : {}),
               }}
@@ -494,14 +904,32 @@ export function DataTable<
               <PressablePrimitive
                 ariaExpanded={isExpanded}
                 ariaLabel={`Expand row ${rowId}`}
+                onBlur={() => {
+                  setFocusedControlKey((prev) => (prev === `expand-${rowId}` ? null : prev));
+                }}
+                onFocus={() => {
+                  setFocusedControlKey(`expand-${rowId}`);
+                }}
+                onHoverIn={() => {
+                  setHoveredControlKey(`expand-${rowId}`);
+                }}
+                onHoverOut={() => {
+                  setHoveredControlKey((prev) => (prev === `expand-${rowId}` ? null : prev));
+                }}
                 onPress={() => {
                   handleToggleExpand(rowId);
                 }}
                 style={{
                   width: 24,
                   height: 24,
+                  borderRadius: tokens.radii.sm,
                   borderWidth: 0,
-                  backgroundColor: "transparent",
+                  outlineStyle: "none",
+                  backgroundColor:
+                    hoveredControlKey === `expand-${rowId}`
+                      ? schemeTokens.ramps.neutral.step3
+                      : "transparent",
+                  boxShadow: focusedControlKey === `expand-${rowId}` ? focusRingShadow : undefined,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -512,6 +940,7 @@ export function DataTable<
               >
                 <Box
                   ariaHidden
+                  as="span"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -522,8 +951,9 @@ export function DataTable<
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
                 >
-                  <StructuralIcon
+                  <Icon
                     color={schemeTokens.foregroundMuted}
+                    mirrorInRtl
                     name="chevron-right"
                     size={14}
                   />
@@ -532,21 +962,32 @@ export function DataTable<
             </Box>
           ) : null}
 
-          {props.columns.map((col) => {
+          {orderedColumns.map((col) => {
             const width = controller.getColumnWidth(col.id);
             const pinnedStyle = getPinnedStyle(col, false, rowBgColor);
+            const isFlexible = col.id === flexibleColumnId;
+            const colAlign = col.align ?? "start";
+            let textAlign: "left" | "center" | "right" = "left";
+            if (colAlign === "center") {
+              textAlign = "center";
+            } else if (colAlign === "end") {
+              textAlign = "right";
+            }
             return (
               <Box
                 key={col.id}
                 role="gridcell"
                 style={{
                   width,
-                  minWidth: col.minWidthPx ?? 64,
+                  minWidth: isFlexible ? width : (col.minWidthPx ?? 64),
+                  flexGrow: isFlexible ? 1 : 0,
                   flexShrink: 0,
                   paddingInline: tokens.spacing["3"] ?? 12,
                   paddingBlock: tokens.spacing["2"] ?? 8,
                   boxSizing: "border-box",
                   overflow: "hidden",
+                  textAlign,
+                  fontVariantNumeric: "tabular-nums",
                   ...pinnedStyle,
                 }}
                 testId={
@@ -563,7 +1004,10 @@ export function DataTable<
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      textAlign,
+                      fontVariantNumeric: "tabular-nums",
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       lineHeight: `${tokens.typography.sm.lineHeight}px`,
                       color: schemeTokens.foreground,
@@ -596,17 +1040,26 @@ export function DataTable<
 
   const totalTableWidth = useMemo(() => {
     let sum = 0;
+    if (props.reorderableRows === true) {
+      sum += 28;
+    }
     if (props.selectable === true) {
       sum += 44;
     }
     if (props.renderExpandedRow !== undefined) {
       sum += 36;
     }
-    for (const col of props.columns) {
+    for (const col of orderedColumns) {
       sum += controller.getColumnWidth(col.id);
     }
     return sum;
-  }, [props.selectable, props.renderExpandedRow, props.columns, controller]);
+  }, [
+    props.reorderableRows,
+    props.selectable,
+    props.renderExpandedRow,
+    orderedColumns,
+    controller,
+  ]);
 
   const allVisibleSelected =
     visibleRows.length > 0 && visibleRows.every((row) => selectedIds.includes(props.getRowId(row)));
@@ -631,7 +1084,7 @@ export function DataTable<
             alignItems: "center",
             justifyContent: "center",
             padding: tokens.spacing["6"] ?? 24,
-            backgroundColor: schemeTokens.canvas,
+            backgroundColor: "transparent",
           }}
           testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
         >
@@ -639,7 +1092,7 @@ export function DataTable<
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.sm.fontSize,
                 lineHeight: `${tokens.typography.sm.lineHeight}px`,
                 color: schemeTokens.foregroundMuted,
@@ -746,7 +1199,7 @@ export function DataTable<
                   boxSizing: "border-box",
                 }}
               >
-                <StructuralIcon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
                 <TextInputPrimitive
                   ariaLabel="Filter rows"
                   inputType="search"
@@ -760,7 +1213,7 @@ export function DataTable<
                     outline: "none",
                     backgroundColor: "transparent",
                     color: schemeTokens.foreground,
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     boxSizing: "border-box",
                   }}
@@ -770,6 +1223,18 @@ export function DataTable<
                 {activeFilterText.length > 0 ? (
                   <PressablePrimitive
                     ariaLabel="Clear filter"
+                    onBlur={() => {
+                      setFocusedControlKey((prev) => (prev === "filter-clear" ? null : prev));
+                    }}
+                    onFocus={() => {
+                      setFocusedControlKey("filter-clear");
+                    }}
+                    onHoverIn={() => {
+                      setHoveredControlKey("filter-clear");
+                    }}
+                    onHoverOut={() => {
+                      setHoveredControlKey((prev) => (prev === "filter-clear" ? null : prev));
+                    }}
                     onPress={() => {
                       handleFilterChange("");
                     }}
@@ -780,14 +1245,20 @@ export function DataTable<
                       width: 20,
                       height: 20,
                       padding: 0,
+                      borderRadius: tokens.radii.full,
                       borderWidth: 0,
-                      backgroundColor: "transparent",
+                      outlineStyle: "none",
+                      backgroundColor:
+                        hoveredControlKey === "filter-clear"
+                          ? schemeTokens.ramps.neutral.step3
+                          : "transparent",
+                      boxShadow: focusedControlKey === "filter-clear" ? focusRingShadow : undefined,
                       color: schemeTokens.foregroundMuted,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-filter-clear` : undefined}
                     type="button"
                   >
-                    <StructuralIcon name="close" size={12} />
+                    <Icon name="x-lg" size={12} />
                   </PressablePrimitive>
                 ) : null}
               </Box>
@@ -805,9 +1276,10 @@ export function DataTable<
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foregroundMuted,
                     whiteSpace: "nowrap",
                   }}
@@ -823,6 +1295,18 @@ export function DataTable<
           {onExportCsv !== undefined ? (
             <PressablePrimitive
               ariaLabel="Export CSV"
+              onBlur={() => {
+                setFocusedControlKey((prev) => (prev === "export-csv" ? null : prev));
+              }}
+              onFocus={() => {
+                setFocusedControlKey("export-csv");
+              }}
+              onHoverIn={() => {
+                setHoveredControlKey("export-csv");
+              }}
+              onHoverOut={() => {
+                setHoveredControlKey((prev) => (prev === "export-csv" ? null : prev));
+              }}
               onPress={handleExportCsv}
               style={{
                 display: "inline-flex",
@@ -835,8 +1319,16 @@ export function DataTable<
                 borderWidth: 1,
                 borderStyle: "solid",
                 borderColor: schemeTokens.borderStrong,
-                backgroundColor: schemeTokens.canvas,
+                outlineStyle: "none",
+                backgroundColor:
+                  hoveredControlKey === "export-csv"
+                    ? schemeTokens.ramps.neutral.step3
+                    : schemeTokens.canvas,
+                boxShadow: focusedControlKey === "export-csv" ? focusRingShadow : undefined,
                 color: schemeTokens.foreground,
+                transition: reducedMotion
+                  ? undefined
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
               }}
               testId={props.testId !== undefined ? `${props.testId}-export-csv` : undefined}
               type="button"
@@ -844,7 +1336,7 @@ export function DataTable<
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   lineHeight: `${tokens.typography.xs.lineHeight}px`,
                   fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -896,6 +1388,23 @@ export function DataTable<
                 borderBottomColor: schemeTokens.borderSubtle,
               }}
             >
+              {props.reorderableRows === true ? (
+                <Box
+                  role="columnheader"
+                  style={{
+                    width: 28,
+                    minWidth: 28,
+                    ...(hasLeftPinned
+                      ? {
+                          position: "sticky",
+                          left: 0,
+                          zIndex: 3,
+                          backgroundColor: schemeTokens.ramps.neutral.step2,
+                        }
+                      : {}),
+                  }}
+                />
+              ) : null}
               {props.selectable === true ? (
                 <Box
                   role="columnheader"
@@ -943,18 +1452,10 @@ export function DataTable<
                     type="button"
                   >
                     {allVisibleSelected ? (
-                      <StructuralIcon
-                        color={schemeTokens.ramps.brand.onSolid}
-                        name="check"
-                        size={12}
-                      />
+                      <Icon color={schemeTokens.ramps.brand.onSolid} name="check-lg" size={12} />
                     ) : null}
                     {someVisibleSelected ? (
-                      <StructuralIcon
-                        color={schemeTokens.ramps.brand.onSolid}
-                        name="minus"
-                        size={12}
-                      />
+                      <Icon color={schemeTokens.ramps.brand.onSolid} name="dash-lg" size={12} />
                     ) : null}
                   </PressablePrimitive>
                 </Box>
@@ -977,12 +1478,24 @@ export function DataTable<
                 />
               ) : null}
 
-              {props.columns.map((col) => {
+              {orderedColumns.map((col, colIndex) => {
                 const sortIndex = sortDescriptors.findIndex((d) => d.columnId === col.id);
                 const sortDesc = sortIndex !== -1 ? sortDescriptors[sortIndex] : undefined;
                 const isSortable = col.sortable !== false;
                 const width = controller.getColumnWidth(col.id);
+                const defaultColWidth = col.widthPx ?? 160;
                 const pinnedStyle = getPinnedStyle(col, true);
+                const isFlexible = col.id === flexibleColumnId;
+                const isColDragging = draggingColumnId === col.id;
+                const isColDropTarget =
+                  columnDropTargetId === col.id && draggingColumnId !== null && !isColDragging;
+                const colAlign = col.align ?? "start";
+                let justifyContent: "flex-start" | "center" | "flex-end" = "flex-start";
+                if (colAlign === "center") {
+                  justifyContent = "center";
+                } else if (colAlign === "end") {
+                  justifyContent = "flex-end";
+                }
                 let ariaSortValue: "ascending" | "descending" | "none" | undefined;
                 if (isSortable) {
                   if (sortDesc === undefined) {
@@ -998,22 +1511,171 @@ export function DataTable<
                     key={col.id}
                     onKeyDown={(event) => {
                       shiftKeyRef.current = event.shiftKey;
+                      if (props.reorderableColumns === true && event.altKey) {
+                        const currentKeys = orderedColumns.map((c) => c.id);
+                        let delta = 0;
+                        if (event.key === "ArrowLeft") {
+                          delta = isRtl ? 1 : -1;
+                        } else if (event.key === "ArrowRight") {
+                          delta = isRtl ? -1 : 1;
+                        }
+                        const targetIndex = colIndex + delta;
+                        if (delta !== 0 && targetIndex >= 0 && targetIndex < currentKeys.length) {
+                          const targetKey = currentKeys[targetIndex];
+                          if (targetKey !== undefined) {
+                            event.preventDefault();
+                            handleCommitColumnOrder(
+                              reorderStringIds(currentKeys, col.id, targetKey),
+                            );
+                          }
+                        }
+                      }
+                    }}
+                    onLostPointerCapture={() => {
+                      columnDragRef.current = null;
+                      columnDropTargetRef.current = null;
+                      setDraggingColumnId(null);
+                      setColumnDropTargetId(null);
+                    }}
+                    onPointerCancel={(event) => {
+                      const drag = columnDragRef.current;
+                      safeReleasePointerCapture(event.currentTarget, drag?.pointerId);
+                      columnDragRef.current = null;
+                      columnDropTargetRef.current = null;
+                      setDraggingColumnId(null);
+                      setColumnDropTargetId(null);
+                    }}
+                    onPointerDown={
+                      canReorderColumns
+                        ? (event) => {
+                            if (event.button !== 0) {
+                              return;
+                            }
+                            safeSetPointerCapture(event.currentTarget, event.pointerId);
+                            columnDragRef.current = {
+                              columnId: col.id,
+                              startX: event.clientX,
+                              startY: event.clientY,
+                              pointerId: event.pointerId,
+                              active: false,
+                            };
+                          }
+                        : undefined
+                    }
+                    onPointerMove={
+                      canReorderColumns
+                        ? (event) => {
+                            const drag = columnDragRef.current;
+                            if (drag === null || drag.columnId !== col.id) {
+                              return;
+                            }
+                            if (
+                              !drag.active &&
+                              Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <
+                                activationDistancePx
+                            ) {
+                              return;
+                            }
+                            if (!drag.active) {
+                              drag.active = true;
+                              setDraggingColumnId(col.id);
+                              tactile.trigger("dragStart");
+                            }
+                            let nextTarget: string | null = null;
+                            for (const [candidateId, headerEl] of headerRefs.current.entries()) {
+                              if (candidateId === col.id) {
+                                continue;
+                              }
+                              const rect = readElementBounds(headerEl);
+                              if (
+                                rect !== null &&
+                                event.clientX >= rect.left &&
+                                event.clientX <= rect.right
+                              ) {
+                                nextTarget = candidateId;
+                                break;
+                              }
+                            }
+                            if (nextTarget !== columnDropTargetRef.current) {
+                              columnDropTargetRef.current = nextTarget;
+                              setColumnDropTargetId(nextTarget);
+                              if (nextTarget !== null) {
+                                tactile.trigger("dragMove");
+                              }
+                            }
+                          }
+                        : undefined
+                    }
+                    onPointerUp={
+                      canReorderColumns
+                        ? (event) => {
+                            const drag = columnDragRef.current;
+                            const targetId = columnDropTargetRef.current;
+                            safeReleasePointerCapture(event.currentTarget, drag?.pointerId);
+                            columnDragRef.current = null;
+                            columnDropTargetRef.current = null;
+                            setDraggingColumnId(null);
+                            setColumnDropTargetId(null);
+                            if (drag?.active === true && targetId !== null && targetId !== col.id) {
+                              const currentKeys = orderedColumns.map((c) => c.id);
+                              handleCommitColumnOrder(
+                                reorderStringIds(currentKeys, col.id, targetId),
+                              );
+                            }
+                          }
+                        : undefined
+                    }
+                    ref={(el) => {
+                      if (el === null) {
+                        headerRefs.current.delete(col.id);
+                      } else {
+                        headerRefs.current.set(col.id, el);
+                      }
                     }}
                     role="columnheader"
                     style={{
                       position: "relative",
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent,
                       width,
-                      minWidth: col.minWidthPx ?? 64,
+                      minWidth: isFlexible ? width : (col.minWidthPx ?? 64),
+                      flexGrow: isFlexible ? 1 : 0,
                       flexShrink: 0,
                       paddingInline: tokens.spacing["3"] ?? 12,
                       paddingBlock: tokens.spacing["2.5"] ?? 10,
                       boxSizing: "border-box",
+                      opacity: isColDragging ? 0.65 : 1,
+                      ...(isColDropTarget
+                        ? {
+                            borderInlineStartWidth: 2,
+                            borderInlineStartStyle: "solid",
+                            borderInlineStartColor: schemeTokens.ramps.brand.step9,
+                          }
+                        : {}),
                       ...pinnedStyle,
                     }}
+                    tabIndex={props.reorderableColumns === true ? 0 : undefined}
+                    testId={
+                      props.testId !== undefined ? `${props.testId}-header-${col.id}` : undefined
+                    }
                   >
                     {isSortable ? (
                       <PressablePrimitive
                         ariaLabel={`Sort by ${col.header}`}
+                        onBlur={() => {
+                          setFocusedControlKey((prev) => (prev === `sort-${col.id}` ? null : prev));
+                        }}
+                        onFocus={() => {
+                          setFocusedControlKey(`sort-${col.id}`);
+                        }}
+                        onHoverIn={() => {
+                          setHoveredControlKey(`sort-${col.id}`);
+                        }}
+                        onHoverOut={() => {
+                          setHoveredControlKey((prev) => (prev === `sort-${col.id}` ? null : prev));
+                        }}
                         onPress={() => {
                           const multi = shiftKeyRef.current;
                           shiftKeyRef.current = false;
@@ -1024,10 +1686,22 @@ export function DataTable<
                           flexDirection: "row",
                           alignItems: "center",
                           gap: tokens.spacing["1"] ?? 4,
+                          borderRadius: tokens.radii.xs,
                           borderWidth: 0,
-                          backgroundColor: "transparent",
-                          padding: 0,
+                          outlineStyle: "none",
+                          backgroundColor:
+                            hoveredControlKey === `sort-${col.id}`
+                              ? schemeTokens.ramps.neutral.step3
+                              : "transparent",
+                          boxShadow:
+                            focusedControlKey === `sort-${col.id}` ? focusRingShadow : undefined,
+                          paddingInline: 4,
+                          paddingBlock: 2,
+                          marginInline: -4,
                           color: schemeTokens.foregroundMuted,
+                          transition: reducedMotion
+                            ? undefined
+                            : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                         }}
                         testId={
                           props.testId !== undefined ? `${props.testId}-sort-${col.id}` : undefined
@@ -1037,7 +1711,8 @@ export function DataTable<
                         <TextPrimitive
                           as="span"
                           style={{
-                            fontFamily: config.typography.fontFamily.sans.join(", "),
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
                             fontSize: tokens.typography.xs.fontSize,
                             lineHeight: `${tokens.typography.xs.lineHeight}px`,
                             fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -1052,6 +1727,7 @@ export function DataTable<
                         {sortDesc !== undefined ? (
                           <Box
                             ariaHidden
+                            as="span"
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
@@ -1063,19 +1739,37 @@ export function DataTable<
                                 : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                             }}
                           >
-                            <StructuralIcon
+                            <Icon
                               color={schemeTokens.ramps.brand.step9}
                               name="chevron-up"
                               size={12}
                             />
                           </Box>
-                        ) : null}
+                        ) : (
+                          <Box
+                            ariaHidden
+                            as="span"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              opacity: hoveredControlKey === `sort-${col.id}` ? 0.7 : 0.35,
+                            }}
+                          >
+                            <Icon
+                              color={schemeTokens.foregroundMuted}
+                              name="chevron-expand"
+                              size={12}
+                            />
+                          </Box>
+                        )}
                       </PressablePrimitive>
                     ) : (
                       <TextPrimitive
                         as="span"
                         style={{
-                          fontFamily: config.typography.fontFamily.sans.join(", "),
+                          fontFamily:
+                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
                           fontSize: tokens.typography.xs.fontSize,
                           lineHeight: `${tokens.typography.xs.lineHeight}px`,
                           fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -1086,81 +1780,160 @@ export function DataTable<
                       </TextPrimitive>
                     )}
 
-                    <Box
-                      ariaHidden
-                      onClick={(event) => {
-                        event.stopPropagation();
-                      }}
-                      onPointerCancel={(event) => {
-                        const drag = resizeDragRef.current;
-                        if (drag?.pointerId !== undefined) {
-                          event.currentTarget?.releasePointerCapture?.(drag.pointerId);
-                        }
-                        resizeDragRef.current = null;
-                        setResizingColumnId(null);
-                      }}
-                      onPointerDown={(event) => {
-                        event.stopPropagation();
-                        if (event.pointerId !== undefined) {
-                          event.currentTarget?.setPointerCapture?.(event.pointerId);
-                        }
-                        resizeDragRef.current = {
-                          columnId: col.id,
-                          startX: event.clientX,
-                          startWidth: width,
-                          pointerId: event.pointerId,
-                        };
-                        setResizingColumnId(col.id);
-                      }}
-                      onPointerMove={(event) => {
-                        const drag = resizeDragRef.current;
-                        if (drag === null || drag.columnId !== col.id) {
-                          return;
-                        }
-                        const delta = event.clientX - drag.startX;
-                        handleColumnResize(col.id, drag.startWidth + delta);
-                      }}
-                      onPointerUp={(event) => {
-                        const drag = resizeDragRef.current;
-                        if (drag?.pointerId !== undefined) {
-                          event.currentTarget?.releasePointerCapture?.(drag.pointerId);
-                        }
-                        resizeDragRef.current = null;
-                        setResizingColumnId(null);
-                      }}
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        right: 0,
-                        bottom: 0,
-                        width: 6,
-                        cursor: "ew-resize",
-                        touchAction: "none",
-                        display: "flex",
-                        justifyContent: "flex-end",
-                      }}
-                      testId={
-                        props.testId !== undefined ? `${props.testId}-resize-${col.id}` : undefined
-                      }
-                    >
+                    {resizingConfig.enabled ? (
                       <Box
-                        style={{
-                          width: 2,
-                          height: "100%",
-                          backgroundColor:
-                            resizingColumnId === col.id
-                              ? schemeTokens.ramps.brand.step9
-                              : "transparent",
-                          boxShadow:
-                            resizingColumnId === col.id
-                              ? `0 0 8px ${schemeTokens.ramps.brand.step8}`
-                              : undefined,
-                          transition: reducedMotion
-                            ? undefined
-                            : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                        ariaHidden
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (!resizingConfig.doubleClickReset) {
+                            return;
+                          }
+                          const now = Date.now();
+                          const prev = lastResizeClickRef.current;
+                          if (
+                            prev !== null &&
+                            prev.columnId === col.id &&
+                            now - prev.time <= DOUBLE_CLICK_RESET_MS
+                          ) {
+                            lastResizeClickRef.current = null;
+                            tactile.trigger("snap");
+                            handleColumnResize(col.id, defaultColWidth);
+                          } else {
+                            lastResizeClickRef.current = { columnId: col.id, time: now };
+                          }
                         }}
-                      />
-                    </Box>
+                        onLostPointerCapture={() => {
+                          resizeDragRef.current = null;
+                          setResizingColumnId(null);
+                        }}
+                        onPointerCancel={(event) => {
+                          const drag = resizeDragRef.current;
+                          try {
+                            safeReleasePointerCapture(event.currentTarget, drag?.pointerId);
+                          } finally {
+                            resizeDragRef.current = null;
+                            setResizingColumnId(null);
+                          }
+                        }}
+                        onPointerDown={(event) => {
+                          event.stopPropagation();
+                          safeSetPointerCapture(event.currentTarget, event.pointerId);
+                          resizeDragRef.current = {
+                            columnId: col.id,
+                            startX: event.clientX,
+                            startWidth: width,
+                            pointerId: event.pointerId,
+                            lastSnapTarget: null,
+                          };
+                          setResizingColumnId(col.id);
+                          tactile.trigger("dragStart");
+                        }}
+                        onPointerMove={(event) => {
+                          const drag = resizeDragRef.current;
+                          if (drag === null || drag.columnId !== col.id) {
+                            return;
+                          }
+                          const delta = (event.clientX - drag.startX) * dirSign;
+                          const rawNext = drag.startWidth + delta;
+                          const snapped = snapToGrid({
+                            value: rawNext,
+                            snapToGridPx:
+                              resizingConfig.snapToGridPx > 0
+                                ? resizingConfig.snapToGridPx
+                                : undefined,
+                          });
+                          if (
+                            snapped.snapped &&
+                            snapped.snapTarget !== null &&
+                            snapped.snapTarget !== drag.lastSnapTarget
+                          ) {
+                            drag.lastSnapTarget = snapped.snapTarget;
+                            tactile.trigger("snap");
+                          } else if (!snapped.snapped) {
+                            drag.lastSnapTarget = null;
+                          }
+                          handleColumnResize(col.id, snapped.value);
+                        }}
+                        onPointerUp={(event) => {
+                          const drag = resizeDragRef.current;
+                          try {
+                            safeReleasePointerCapture(event.currentTarget, drag?.pointerId);
+                          } finally {
+                            resizeDragRef.current = null;
+                            setResizingColumnId(null);
+                          }
+                        }}
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          insetInlineEnd: 0,
+                          bottom: 0,
+                          width: Math.max(6, resizingConfig.handleHitWidthPx),
+                          cursor: "ew-resize",
+                          touchAction: "none",
+                          display: "flex",
+                          justifyContent: "flex-end",
+                        }}
+                        testId={
+                          props.testId !== undefined
+                            ? `${props.testId}-resize-${col.id}`
+                            : undefined
+                        }
+                      >
+                        <Box
+                          style={{
+                            width: 2,
+                            height: "100%",
+                            backgroundColor:
+                              resizingColumnId === col.id
+                                ? schemeTokens.ramps.brand.step9
+                                : "transparent",
+                            transition: reducedMotion
+                              ? undefined
+                              : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                          }}
+                        />
+                        {resizingColumnId === col.id && resizingConfig.showDimensionHud ? (
+                          <SurfaceFrame
+                            emphasis="solid"
+                            radius={tokens.radii.sm}
+                            style={{
+                              position: "absolute",
+                              top: -24,
+                              insetInlineEnd: 0,
+                              zIndex: config.layout.zIndex.tooltip,
+                              paddingInline: 6,
+                              paddingBlock: 2,
+                              pointerEvents: "none",
+                              whiteSpace: "nowrap",
+                            }}
+                            testID={
+                              props.testId !== undefined
+                                ? `${props.testId}-resize-hud-${col.id}`
+                                : undefined
+                            }
+                            tier="floating"
+                            tone="neutral"
+                          >
+                            <TextPrimitive
+                              as="span"
+                              style={{
+                                fontFamily:
+                                  config.typography.fontFamily[config.typography.roles.ui].join(
+                                    ", ",
+                                  ),
+                                fontSize: tokens.typography.xs.fontSize,
+                                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                                fontVariantNumeric: "tabular-nums",
+                                color: schemeTokens.ramps.neutral.onSolid,
+                              }}
+                            >
+                              {`${String(Math.round(width))}px`}
+                            </TextPrimitive>
+                          </SurfaceFrame>
+                        ) : null}
+                      </Box>
+                    ) : null}
                   </Box>
                 );
               })}
@@ -1193,9 +1966,10 @@ export function DataTable<
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+              fontVariantNumeric: "tabular-nums",
               color: schemeTokens.foregroundMuted,
             }}
             testId={props.testId !== undefined ? `${props.testId}-range-summary` : undefined}

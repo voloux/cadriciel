@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   MediaPrimitive,
   PressablePrimitive,
-  StructuralIcon,
   TextPrimitive,
   VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
-import { formatColorWithAlpha, parseColorToOklch } from "@voloux/tokens";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
+import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { clampCropZoom } from "../utils/clamp-crop-zoom.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ImageCropValue } from "../types/image-crop-value.js";
 import type { ImageCropperProps } from "../types/image-cropper-props.js";
@@ -28,20 +32,41 @@ const ZOOM_STEP = 0.25;
 const STRAIGHTEN_STEP = 5;
 const MIN_STRAIGHTEN = -45;
 const MAX_STRAIGHTEN = 45;
+const CROP_INSET = 12;
+const MIN_CROP_DIM = 64;
+const KEYBOARD_PAN_STEP = 12;
 
-interface CropperPointerEvent {
+type CropCorner = "nw" | "ne" | "sw" | "se";
+
+interface CropInsets {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+interface CornerResizeEvent {
   readonly clientX: number;
   readonly clientY: number;
   readonly pointerId?: number | undefined;
-  readonly currentTarget?:
-    | {
-        readonly setPointerCapture?: (pointerId: number) => void;
-        readonly releasePointerCapture?: (pointerId: number) => void;
-      }
-    | undefined;
+  readonly stopPropagation?: (() => void) | undefined;
+  readonly currentTarget?: unknown;
 }
 
-const CROP_INSET = 12;
+interface CropperKeyEvent {
+  readonly key: string;
+  readonly shiftKey?: boolean | undefined;
+  readonly preventDefault: () => void;
+}
+
+interface CornerResizeSession {
+  readonly corner: CropCorner;
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly startInsets: CropInsets;
+  atBoundary: boolean;
+}
 
 export function ImageCropper(props: ImageCropperProps): ReactElement {
   const {
@@ -68,6 +93,11 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
   const schemeTokens = tokens[scheme];
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const tactile = useTactileFeedback();
+  const resizingEnabled = config.interaction.resizing.enabled;
+  const showDimensionHud = config.interaction.resizing.showDimensionHud;
+  const doubleClickReset = config.interaction.resizing.doubleClickReset;
+  const cornerHitSize = Math.max(20, config.interaction.resizing.handleHitWidthPx);
 
   const [uncontrolledZoom, setUncontrolledZoom] = useState<number>(
     clampCropZoom(controlledZoom ?? 1, minZoom, maxZoom),
@@ -78,18 +108,23 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
   );
   const [offsetX, setOffsetX] = useState<number>(0);
   const [offsetY, setOffsetY] = useState<number>(0);
+  const [cropInsets, setCropInsets] = useState<CropInsets>({
+    top: CROP_INSET,
+    right: CROP_INSET,
+    bottom: CROP_INSET,
+    left: CROP_INSET,
+  });
+  const [isResizingFrame, setIsResizingFrame] = useState<boolean>(false);
   const [isManipulating, setIsManipulating] = useState<boolean>(false);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [hoveredControl, setHoveredControl] = useState<string | null>(null);
+  const [focusedControl, setFocusedControl] = useState<string | null>(null);
 
-  const dragOriginRef = useRef<{
-    readonly x: number;
-    readonly y: number;
-    readonly pointerId: number | undefined;
-  } | null>(null);
+  const cornerSessionRef = useRef<CornerResizeSession | null>(null);
   const manipulateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const safeAspectRatio = Math.max(0.25, aspectRatio);
   const stageWidth = 280;
-  const stageHeight = Math.max(120, Math.round(stageWidth / Math.max(0.25, aspectRatio)));
+  const stageHeight = Math.max(120, Math.round(stageWidth / safeAspectRatio));
 
   const activeZoom =
     controlledZoom !== undefined
@@ -117,7 +152,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     }
     manipulateTimerRef.current = setTimeout(() => {
       manipulateTimerRef.current = null;
-      if (dragOriginRef.current === null) {
+      if (cornerSessionRef.current === null) {
         setIsManipulating(false);
       }
     }, 600);
@@ -142,9 +177,9 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     [onCropChange],
   );
 
-  const handleZoomDelta = useCallback(
-    (delta: number): void => {
-      const nextZoom = clampCropZoom(activeZoom + delta, minZoom, maxZoom);
+  const applyZoom = useCallback(
+    (rawZoom: number): void => {
+      const nextZoom = clampCropZoom(rawZoom, minZoom, maxZoom);
       if (controlledZoom === undefined) {
         setUncontrolledZoom(nextZoom);
       }
@@ -161,18 +196,30 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
       });
     },
     [
-      activeZoom,
       minZoom,
       maxZoom,
       controlledZoom,
       clampOffsets,
+      offsetX,
+      offsetY,
       flashManipulating,
       emitChange,
       activeRotation,
       activeStraighten,
-      offsetX,
-      offsetY,
     ],
+  );
+
+  const handleZoomDelta = useCallback(
+    (delta: number): void => {
+      const target = activeZoom + delta;
+      if (target <= minZoom || target >= maxZoom) {
+        tactile.trigger("boundary");
+      } else {
+        tactile.trigger("selection");
+      }
+      applyZoom(target);
+    },
+    [activeZoom, minZoom, maxZoom, tactile, applyZoom],
   );
 
   const handleRotate90 = useCallback((): void => {
@@ -180,6 +227,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     if (controlledRotation === undefined) {
       setUncontrolledRotation(nextRotation);
     }
+    tactile.trigger("snap");
     flashManipulating();
     emitChange({
       zoom: activeZoom,
@@ -191,6 +239,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
   }, [
     activeRotation,
     controlledRotation,
+    tactile,
     flashManipulating,
     emitChange,
     activeZoom,
@@ -208,6 +257,13 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
       if (controlledStraighten === undefined) {
         setUncontrolledStraighten(nextStraighten);
       }
+      if (nextStraighten === 0) {
+        tactile.trigger("snap");
+      } else if (nextStraighten <= MIN_STRAIGHTEN || nextStraighten >= MAX_STRAIGHTEN) {
+        tactile.trigger("boundary");
+      } else {
+        tactile.trigger("selection");
+      }
       flashManipulating();
       emitChange({
         zoom: activeZoom,
@@ -220,6 +276,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     [
       activeStraighten,
       controlledStraighten,
+      tactile,
       flashManipulating,
       emitChange,
       activeZoom,
@@ -245,37 +302,15 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     }
     setOffsetX(0);
     setOffsetY(0);
+    setCropInsets({ top: CROP_INSET, right: CROP_INSET, bottom: CROP_INSET, left: CROP_INSET });
     setIsManipulating(false);
+    tactile.trigger("snap");
     emitChange({ zoom: minZoom, rotation: 0, straightenAngle: 0, offsetX: 0, offsetY: 0 });
-  }, [controlledZoom, controlledRotation, controlledStraighten, minZoom, emitChange]);
+  }, [controlledZoom, controlledRotation, controlledStraighten, minZoom, tactile, emitChange]);
 
-  const handlePointerDown = useCallback(
-    (event: CropperPointerEvent): void => {
-      if (manipulateTimerRef.current !== null) {
-        clearTimeout(manipulateTimerRef.current);
-        manipulateTimerRef.current = null;
-      }
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
-      }
-      dragOriginRef.current = {
-        x: event.clientX - offsetX,
-        y: event.clientY - offsetY,
-        pointerId: event.pointerId,
-      };
-      setIsDragging(true);
-      setIsManipulating(true);
-    },
-    [offsetX, offsetY],
-  );
-
-  const handlePointerMove = useCallback(
-    (event: CropperPointerEvent): void => {
-      const origin = dragOriginRef.current;
-      if (origin === null) {
-        return;
-      }
-      const clamped = clampOffsets(event.clientX - origin.x, event.clientY - origin.y, activeZoom);
+  const handlePanChange = useCallback(
+    (nextX: number, nextY: number): void => {
+      const clamped = clampOffsets(nextX, nextY, activeZoom);
       setOffsetX(clamped.x);
       setOffsetY(clamped.y);
       emitChange({
@@ -289,15 +324,215 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     [clampOffsets, activeZoom, activeRotation, activeStraighten, emitChange],
   );
 
-  const handlePointerUp = useCallback((event?: CropperPointerEvent): void => {
-    const origin = dragOriginRef.current;
-    if (origin?.pointerId !== undefined) {
-      event?.currentTarget?.releasePointerCapture?.(origin.pointerId);
+  const handleDoubleTapViewport = useCallback((): void => {
+    const shouldReset = activeZoom > minZoom + 0.01;
+    const nextZoom = shouldReset ? minZoom : clampCropZoom(Math.min(maxZoom, 2), minZoom, maxZoom);
+    if (controlledZoom === undefined) {
+      setUncontrolledZoom(nextZoom);
     }
-    dragOriginRef.current = null;
-    setIsDragging(false);
+    const nextX = shouldReset ? 0 : offsetX;
+    const nextY = shouldReset ? 0 : offsetY;
+    const clamped = clampOffsets(nextX, nextY, nextZoom);
+    setOffsetX(clamped.x);
+    setOffsetY(clamped.y);
+    flashManipulating();
+    emitChange({
+      zoom: nextZoom,
+      rotation: activeRotation,
+      straightenAngle: activeStraighten,
+      offsetX: clamped.x,
+      offsetY: clamped.y,
+    });
+  }, [
+    activeZoom,
+    minZoom,
+    maxZoom,
+    controlledZoom,
+    offsetX,
+    offsetY,
+    clampOffsets,
+    flashManipulating,
+    emitChange,
+    activeRotation,
+    activeStraighten,
+  ]);
+
+  const pinchPan = usePinchPanZoom({
+    zoom: activeZoom,
+    minZoom,
+    maxZoom,
+    panX: offsetX,
+    panY: offsetY,
+    onZoomChange: applyZoom,
+    onPanChange: handlePanChange,
+    onDoubleTap: handleDoubleTapViewport,
+  });
+
+  const handleViewportKeyDown = useCallback(
+    (event: CropperKeyEvent): void => {
+      const step = event.shiftKey === true ? KEYBOARD_PAN_STEP * 2 : KEYBOARD_PAN_STEP;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        flashManipulating();
+        handlePanChange(offsetX - step, offsetY);
+        return;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        flashManipulating();
+        handlePanChange(offsetX + step, offsetY);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        flashManipulating();
+        handlePanChange(offsetX, offsetY - step);
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        flashManipulating();
+        handlePanChange(offsetX, offsetY + step);
+        return;
+      }
+      if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        handleZoomDelta(ZOOM_STEP);
+        return;
+      }
+      if (event.key === "-" || event.key === "_") {
+        event.preventDefault();
+        handleZoomDelta(-ZOOM_STEP);
+        return;
+      }
+      if (event.key === "0") {
+        event.preventDefault();
+        handleReset();
+      }
+    },
+    [flashManipulating, handlePanChange, handleReset, handleZoomDelta, offsetX, offsetY, tactile],
+  );
+
+  const handleCornerPointerDown = useCallback(
+    (corner: CropCorner, event: CornerResizeEvent): void => {
+      if (!resizingEnabled) {
+        return;
+      }
+      event.stopPropagation?.();
+      safeSetPointerCapture(event.currentTarget, event.pointerId ?? 0);
+      cornerSessionRef.current = {
+        corner,
+        pointerId: event.pointerId ?? 0,
+        startX: event.clientX,
+        startY: event.clientY,
+        startInsets: cropInsets,
+        atBoundary: false,
+      };
+      setIsResizingFrame(true);
+      setIsManipulating(true);
+      tactile.trigger("dragStart");
+    },
+    [cropInsets, resizingEnabled, tactile],
+  );
+
+  const handleCornerPointerMove = useCallback(
+    (event: CornerResizeEvent): void => {
+      const session = cornerSessionRef.current;
+      if (!resizingEnabled || session === null || session.pointerId !== (event.pointerId ?? 0)) {
+        return;
+      }
+      event.stopPropagation?.();
+      const dx = event.clientX - session.startX;
+      const dy = event.clientY - session.startY;
+      const { corner, startInsets } = session;
+
+      const startW = Math.max(MIN_CROP_DIM, stageWidth - startInsets.left - startInsets.right);
+
+      const widthDelta = corner === "nw" || corner === "sw" ? -dx : dx;
+      const heightDelta = corner === "nw" || corner === "ne" ? -dy : dy;
+      const projectedDelta =
+        Math.abs(widthDelta) >= Math.abs(heightDelta * safeAspectRatio)
+          ? widthDelta
+          : heightDelta * safeAspectRatio;
+
+      const maxAvailableW =
+        corner === "nw" || corner === "sw"
+          ? stageWidth - startInsets.right - CROP_INSET
+          : stageWidth - startInsets.left - CROP_INSET;
+      const maxAvailableH =
+        corner === "nw" || corner === "ne"
+          ? stageHeight - startInsets.bottom - CROP_INSET
+          : stageHeight - startInsets.top - CROP_INSET;
+      const maxW = Math.max(MIN_CROP_DIM, Math.min(maxAvailableW, maxAvailableH * safeAspectRatio));
+
+      const rawW = startW + projectedDelta;
+      const clampedW = Math.max(MIN_CROP_DIM, Math.min(maxW, Math.round(rawW)));
+      const clampedH = Math.max(
+        Math.round(MIN_CROP_DIM / safeAspectRatio),
+        Math.round(clampedW / safeAspectRatio),
+      );
+
+      const hitBoundary = rawW <= MIN_CROP_DIM || rawW >= maxW;
+      if (hitBoundary && !session.atBoundary) {
+        session.atBoundary = true;
+        tactile.trigger("boundary");
+      } else if (!hitBoundary) {
+        session.atBoundary = false;
+      }
+
+      const nextLeft =
+        corner === "nw" || corner === "sw"
+          ? Math.max(CROP_INSET, stageWidth - startInsets.right - clampedW)
+          : startInsets.left;
+      const nextRight =
+        corner === "ne" || corner === "se"
+          ? Math.max(CROP_INSET, stageWidth - startInsets.left - clampedW)
+          : startInsets.right;
+      const nextTop =
+        corner === "nw" || corner === "ne"
+          ? Math.max(CROP_INSET, stageHeight - startInsets.bottom - clampedH)
+          : startInsets.top;
+      const nextBottom =
+        corner === "sw" || corner === "se"
+          ? Math.max(CROP_INSET, stageHeight - startInsets.top - clampedH)
+          : startInsets.bottom;
+
+      setCropInsets({ top: nextTop, right: nextRight, bottom: nextBottom, left: nextLeft });
+    },
+    [resizingEnabled, safeAspectRatio, stageHeight, stageWidth, tactile],
+  );
+
+  const handleCornerPointerEnd = useCallback((event: CornerResizeEvent): void => {
+    const session = cornerSessionRef.current;
+    if (session === null || session.pointerId !== (event.pointerId ?? 0)) {
+      return;
+    }
+    event.stopPropagation?.();
+    safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
+    cornerSessionRef.current = null;
+    setIsResizingFrame(false);
     setIsManipulating(false);
   }, []);
+
+  const handleCornerDoubleClick = useCallback((): void => {
+    if (!resizingEnabled || !doubleClickReset) {
+      return;
+    }
+    setCropInsets({ top: CROP_INSET, right: CROP_INSET, bottom: CROP_INSET, left: CROP_INSET });
+    tactile.trigger("snap");
+  }, [doubleClickReset, resizingEnabled, tactile]);
+
+  const isDragging = pinchPan.isPanning || pinchPan.isPinching;
+  const isActiveManipulation = isManipulating || isDragging || isResizingFrame;
+  const cropWidthPx = Math.max(MIN_CROP_DIM, stageWidth - cropInsets.left - cropInsets.right);
+  const cropHeightPx = Math.max(
+    Math.round(MIN_CROP_DIM / safeAspectRatio),
+    stageHeight - cropInsets.top - cropInsets.bottom,
+  );
 
   const totalAngle = activeRotation + activeStraighten;
 
@@ -319,7 +554,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["3"] ?? 12,
-      width: stageWidth,
+      width: "100%",
       boxSizing: "border-box",
     };
     if (style !== undefined) {
@@ -328,7 +563,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     return base;
   }, [tokens.spacing, style]);
 
-  const controlButtonStyle: PrimitiveStyle = {
+  const getControlButtonStyle = (controlId: string, disabled?: boolean): PrimitiveStyle => ({
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -338,11 +573,25 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     borderRadius: tokens.radii.sm,
     borderWidth: 1,
     borderStyle: "solid",
-    borderColor: schemeTokens.borderSubtle,
-    backgroundColor: schemeTokens.canvas,
+    borderColor:
+      hoveredControl === controlId && disabled !== true
+        ? schemeTokens.borderStrong
+        : schemeTokens.borderSubtle,
+    backgroundColor:
+      hoveredControl === controlId && disabled !== true
+        ? schemeTokens.ramps.neutral.step3
+        : schemeTokens.canvas,
     color: schemeTokens.foreground,
-    cursor: "pointer",
-  };
+    opacity: disabled === true ? 0.45 : 1,
+    cursor: disabled === true ? "not-allowed" : "pointer",
+    outline: focusedControl === controlId ? `2px solid ${schemeTokens.focusRing}` : "none",
+    outlineOffset: 1,
+    transition: reducedMotion
+      ? undefined
+      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+  });
+
+  const handleBracketColor = "#FAFAFA";
 
   return (
     <Box
@@ -353,142 +602,311 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
       style={rootStyle}
       testId={testId}
     >
-      <Box
-        onPointerCancel={handlePointerUp}
-        onPointerDown={handlePointerDown}
-        onPointerLeave={handlePointerUp}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+      <SurfaceFrame
+        radius={tokens.radii.md}
         style={{
           position: "relative",
-          width: stageWidth,
-          height: stageHeight,
+          width: "100%",
+          aspectRatio: String(Math.max(0.25, aspectRatio)),
+          minHeight: 160,
           overflow: "hidden",
-          borderRadius: tokens.radii.md,
-          backgroundColor: schemeTokens.ramps.neutral.step3,
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: schemeTokens.borderStrong,
-          cursor: isManipulating ? "grabbing" : "grab",
-          userSelect: "none",
-          touchAction: "none",
         }}
-        testId={testId !== undefined ? `${testId}-viewport` : undefined}
+        tier="recessed"
       >
         <Box
+          onKeyDown={handleViewportKeyDown}
+          onLostPointerCapture={pinchPan.handlers.onLostPointerCapture}
+          onPointerCancel={pinchPan.handlers.onPointerCancel}
+          onPointerDown={pinchPan.handlers.onPointerDown}
+          onPointerMove={pinchPan.handlers.onPointerMove}
+          onPointerUp={pinchPan.handlers.onPointerUp}
+          onWheel={pinchPan.handlers.onWheel}
           style={{
+            position: "relative",
             width: "100%",
             height: "100%",
-            transform: `translate(${String(offsetX)}px, ${String(offsetY)}px) scale(${String(activeZoom)}) rotate(${String(totalAngle)}deg)`,
-            transformOrigin: "center center",
-            transition:
-              !isDragging && !reducedMotion
-                ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
-                : undefined,
+            cursor: isActiveManipulation ? "grabbing" : "grab",
+            userSelect: "none",
+            touchAction: "none",
           }}
-          testId={testId !== undefined ? `${testId}-transform` : undefined}
+          tabIndex={0}
+          testId={testId !== undefined ? `${testId}-viewport` : undefined}
         >
-          <MediaPrimitive
-            alt={alt}
-            height="100%"
-            objectFit="cover"
-            src={src}
-            style={{ width: "100%", height: "100%", display: "block", pointerEvents: "none" }}
-            testId={testId !== undefined ? `${testId}-image` : undefined}
-            width="100%"
-          />
-        </Box>
+          <Box
+            style={{
+              width: "100%",
+              height: "100%",
+              transform: `translate(${String(offsetX)}px, ${String(offsetY)}px) scale(${String(activeZoom)}) rotate(${String(totalAngle)}deg)`,
+              transformOrigin: "center center",
+              transition:
+                !isDragging && !reducedMotion
+                  ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                  : undefined,
+            }}
+            testId={testId !== undefined ? `${testId}-transform` : undefined}
+          >
+            <MediaPrimitive
+              alt={alt}
+              height="100%"
+              objectFit="cover"
+              src={src}
+              style={{ width: "100%", height: "100%", display: "block", pointerEvents: "none" }}
+              testId={testId !== undefined ? `${testId}-image` : undefined}
+              width="100%"
+            />
+          </Box>
 
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: CROP_INSET,
-            backgroundColor: schemeTokens.scrim,
-            pointerEvents: "none",
-          }}
-        />
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: CROP_INSET,
-            backgroundColor: schemeTokens.scrim,
-            pointerEvents: "none",
-          }}
-        />
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            top: CROP_INSET,
-            bottom: CROP_INSET,
-            left: 0,
-            width: CROP_INSET,
-            backgroundColor: schemeTokens.scrim,
-            pointerEvents: "none",
-          }}
-        />
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            top: CROP_INSET,
-            bottom: CROP_INSET,
-            right: 0,
-            width: CROP_INSET,
-            backgroundColor: schemeTokens.scrim,
-            pointerEvents: "none",
-          }}
-        />
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            inset: CROP_INSET,
-            pointerEvents: "none",
-            borderRadius: circularMask ? tokens.radii.full : tokens.radii.md,
-            borderWidth: 1,
-            borderStyle: "solid",
-            borderColor: schemeTokens.borderStrong,
-            boxSizing: "border-box",
-          }}
-          testId={testId !== undefined ? `${testId}-mask` : undefined}
-        />
-
-        {isManipulating ? (
           <Box
             ariaHidden
             style={{
               position: "absolute",
-              inset: CROP_INSET,
+              top: cropInsets.top,
+              right: cropInsets.right,
+              bottom: cropInsets.bottom,
+              left: cropInsets.left,
               pointerEvents: "none",
-              animation: reducedMotion
-                ? undefined
-                : "vx-fade-in var(--vx-motion-duration-fast) var(--vx-motion-ease-enter)",
-              transition: reducedMotion
-                ? undefined
-                : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              borderRadius: circularMask ? tokens.radii.full : tokens.radii.md,
+              borderWidth: 1,
+              borderStyle: "solid",
+              borderColor: schemeTokens.borderStrong,
+              boxShadow: `0 0 0 9999px ${schemeTokens.scrim}`,
+              boxSizing: "border-box",
             }}
-            testId={testId !== undefined ? `${testId}-grid` : undefined}
+            testId={testId !== undefined ? `${testId}-mask` : undefined}
           >
-            <VectorCanvas
-              ariaHidden
-              height={stageHeight}
-              paths={ruleOfThirdsPaths}
-              style={{ width: "100%", height: "100%", display: "block" }}
-              viewBox="0 0 100 100"
-              width={stageWidth}
-            />
+            {!circularMask ? (
+              <>
+                <Box
+                  ariaLabel="Resize crop top-left corner"
+                  onDoubleClick={handleCornerDoubleClick}
+                  onLostPointerCapture={handleCornerPointerEnd}
+                  onPointerCancel={handleCornerPointerEnd}
+                  onPointerDown={(event) => {
+                    handleCornerPointerDown("nw", event);
+                  }}
+                  onPointerMove={handleCornerPointerMove}
+                  onPointerUp={handleCornerPointerEnd}
+                  role="slider"
+                  style={{
+                    position: "absolute",
+                    top: -4,
+                    left: -4,
+                    width: cornerHitSize,
+                    height: cornerHitSize,
+                    pointerEvents: resizingEnabled ? "auto" : "none",
+                    cursor: resizingEnabled ? "nwse-resize" : "default",
+                    touchAction: "none",
+                  }}
+                  testId={testId !== undefined ? `${testId}-handle-nw` : undefined}
+                >
+                  <Box
+                    ariaHidden
+                    style={{
+                      position: "absolute",
+                      top: 3,
+                      left: 3,
+                      width: 14,
+                      height: 14,
+                      borderTopWidth: 2,
+                      borderLeftWidth: 2,
+                      borderStyle: "solid",
+                      borderColor: handleBracketColor,
+                      borderRightWidth: 0,
+                      borderBottomWidth: 0,
+                      borderTopLeftRadius: tokens.radii.sm,
+                    }}
+                  />
+                </Box>
+                <Box
+                  ariaLabel="Resize crop top-right corner"
+                  onDoubleClick={handleCornerDoubleClick}
+                  onLostPointerCapture={handleCornerPointerEnd}
+                  onPointerCancel={handleCornerPointerEnd}
+                  onPointerDown={(event) => {
+                    handleCornerPointerDown("ne", event);
+                  }}
+                  onPointerMove={handleCornerPointerMove}
+                  onPointerUp={handleCornerPointerEnd}
+                  role="slider"
+                  style={{
+                    position: "absolute",
+                    top: -4,
+                    right: -4,
+                    width: cornerHitSize,
+                    height: cornerHitSize,
+                    pointerEvents: resizingEnabled ? "auto" : "none",
+                    cursor: resizingEnabled ? "nesw-resize" : "default",
+                    touchAction: "none",
+                  }}
+                  testId={testId !== undefined ? `${testId}-handle-ne` : undefined}
+                >
+                  <Box
+                    ariaHidden
+                    style={{
+                      position: "absolute",
+                      top: 3,
+                      right: 3,
+                      width: 14,
+                      height: 14,
+                      borderTopWidth: 2,
+                      borderRightWidth: 2,
+                      borderStyle: "solid",
+                      borderColor: handleBracketColor,
+                      borderLeftWidth: 0,
+                      borderBottomWidth: 0,
+                      borderTopRightRadius: tokens.radii.sm,
+                    }}
+                  />
+                </Box>
+                <Box
+                  ariaLabel="Resize crop bottom-left corner"
+                  onDoubleClick={handleCornerDoubleClick}
+                  onLostPointerCapture={handleCornerPointerEnd}
+                  onPointerCancel={handleCornerPointerEnd}
+                  onPointerDown={(event) => {
+                    handleCornerPointerDown("sw", event);
+                  }}
+                  onPointerMove={handleCornerPointerMove}
+                  onPointerUp={handleCornerPointerEnd}
+                  role="slider"
+                  style={{
+                    position: "absolute",
+                    bottom: -4,
+                    left: -4,
+                    width: cornerHitSize,
+                    height: cornerHitSize,
+                    pointerEvents: resizingEnabled ? "auto" : "none",
+                    cursor: resizingEnabled ? "nesw-resize" : "default",
+                    touchAction: "none",
+                  }}
+                  testId={testId !== undefined ? `${testId}-handle-sw` : undefined}
+                >
+                  <Box
+                    ariaHidden
+                    style={{
+                      position: "absolute",
+                      bottom: 3,
+                      left: 3,
+                      width: 14,
+                      height: 14,
+                      borderBottomWidth: 2,
+                      borderLeftWidth: 2,
+                      borderStyle: "solid",
+                      borderColor: handleBracketColor,
+                      borderTopWidth: 0,
+                      borderRightWidth: 0,
+                      borderBottomLeftRadius: tokens.radii.sm,
+                    }}
+                  />
+                </Box>
+                <Box
+                  ariaLabel="Resize crop bottom-right corner"
+                  onDoubleClick={handleCornerDoubleClick}
+                  onLostPointerCapture={handleCornerPointerEnd}
+                  onPointerCancel={handleCornerPointerEnd}
+                  onPointerDown={(event) => {
+                    handleCornerPointerDown("se", event);
+                  }}
+                  onPointerMove={handleCornerPointerMove}
+                  onPointerUp={handleCornerPointerEnd}
+                  role="slider"
+                  style={{
+                    position: "absolute",
+                    bottom: -4,
+                    right: -4,
+                    width: cornerHitSize,
+                    height: cornerHitSize,
+                    pointerEvents: resizingEnabled ? "auto" : "none",
+                    cursor: resizingEnabled ? "nwse-resize" : "default",
+                    touchAction: "none",
+                  }}
+                  testId={testId !== undefined ? `${testId}-handle-se` : undefined}
+                >
+                  <Box
+                    ariaHidden
+                    style={{
+                      position: "absolute",
+                      bottom: 3,
+                      right: 3,
+                      width: 14,
+                      height: 14,
+                      borderBottomWidth: 2,
+                      borderRightWidth: 2,
+                      borderStyle: "solid",
+                      borderColor: handleBracketColor,
+                      borderTopWidth: 0,
+                      borderLeftWidth: 0,
+                      borderBottomRightRadius: tokens.radii.sm,
+                    }}
+                  />
+                </Box>
+              </>
+            ) : null}
           </Box>
-        ) : null}
-      </Box>
+
+          {isResizingFrame && showDimensionHud ? (
+            <Box
+              ariaLive="polite"
+              role="status"
+              style={{
+                position: "absolute",
+                top: 8,
+                left: "50%",
+                transform: "translateX(-50%)",
+                paddingInline: 8,
+                paddingBlock: 3,
+                borderRadius: tokens.radii.sm,
+                backgroundColor: schemeTokens.scrim,
+                pointerEvents: "none",
+                zIndex: 5,
+              }}
+              testId={testId !== undefined ? `${testId}-dimension-hud` : undefined}
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontFamily: config.typography.fontFamily.mono.join(", "),
+                  fontSize: tokens.typography.xs.fontSize,
+                  fontVariantNumeric: "tabular-nums",
+                  color: handleBracketColor,
+                }}
+              >
+                {`${String(cropWidthPx)} × ${String(cropHeightPx)}`}
+              </TextPrimitive>
+            </Box>
+          ) : null}
+
+          {isActiveManipulation ? (
+            <Box
+              ariaHidden
+              style={{
+                position: "absolute",
+                top: cropInsets.top,
+                right: cropInsets.right,
+                bottom: cropInsets.bottom,
+                left: cropInsets.left,
+                pointerEvents: "none",
+                animation: reducedMotion
+                  ? undefined
+                  : "vx-fade-in var(--vx-motion-duration-fast) var(--vx-motion-ease-enter)",
+                transition: reducedMotion
+                  ? undefined
+                  : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              }}
+              testId={testId !== undefined ? `${testId}-grid` : undefined}
+            >
+              <VectorCanvas
+                ariaHidden
+                height={stageHeight}
+                paths={ruleOfThirdsPaths}
+                style={{ width: "100%", height: "100%", display: "block" }}
+                viewBox="0 0 100 100"
+                width={stageWidth}
+              />
+            </Box>
+          ) : null}
+        </Box>
+      </SurfaceFrame>
 
       <SurfaceFrame
         radius={tokens.radii.md}
@@ -507,14 +925,26 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
           <PressablePrimitive
             ariaLabel="Zoom out"
             disabled={activeZoom <= minZoom}
+            onBlur={() => {
+              setFocusedControl(null);
+            }}
+            onFocus={() => {
+              setFocusedControl("zoom-out");
+            }}
+            onHoverIn={() => {
+              setHoveredControl("zoom-out");
+            }}
+            onHoverOut={() => {
+              setHoveredControl(null);
+            }}
             onPress={() => {
               handleZoomDelta(-ZOOM_STEP);
             }}
-            style={controlButtonStyle}
+            style={getControlButtonStyle("zoom-out", activeZoom <= minZoom)}
             testId={testId !== undefined ? `${testId}-zoom-out` : undefined}
             type="button"
           >
-            <StructuralIcon color={schemeTokens.foreground} name="minus" size={14} />
+            <Icon color={schemeTokens.foreground} name="dash-lg" size={14} />
           </PressablePrimitive>
 
           <TextPrimitive
@@ -523,6 +953,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
               fontFamily: config.typography.fontFamily.mono.join(", "),
               fontSize: tokens.typography.xs.fontSize,
               fontWeight: resolveFontWeight(config.typography.weights.medium),
+              fontVariantNumeric: "tabular-nums",
               color: schemeTokens.foreground,
               minWidth: 40,
               textAlign: "center",
@@ -535,34 +966,70 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
           <PressablePrimitive
             ariaLabel="Zoom in"
             disabled={activeZoom >= maxZoom}
+            onBlur={() => {
+              setFocusedControl(null);
+            }}
+            onFocus={() => {
+              setFocusedControl("zoom-in");
+            }}
+            onHoverIn={() => {
+              setHoveredControl("zoom-in");
+            }}
+            onHoverOut={() => {
+              setHoveredControl(null);
+            }}
             onPress={() => {
               handleZoomDelta(ZOOM_STEP);
             }}
-            style={controlButtonStyle}
+            style={getControlButtonStyle("zoom-in", activeZoom >= maxZoom)}
             testId={testId !== undefined ? `${testId}-zoom-in` : undefined}
             type="button"
           >
-            <StructuralIcon color={schemeTokens.foreground} name="plus" size={14} />
+            <Icon color={schemeTokens.foreground} name="plus-lg" size={14} />
           </PressablePrimitive>
         </Box>
 
         <Box style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 6 }}>
           <PressablePrimitive
             ariaLabel="Rotate 90 degrees"
+            onBlur={() => {
+              setFocusedControl(null);
+            }}
+            onFocus={() => {
+              setFocusedControl("rotate");
+            }}
+            onHoverIn={() => {
+              setHoveredControl("rotate");
+            }}
+            onHoverOut={() => {
+              setHoveredControl(null);
+            }}
             onPress={handleRotate90}
-            style={controlButtonStyle}
+            style={getControlButtonStyle("rotate")}
             testId={testId !== undefined ? `${testId}-rotate` : undefined}
             type="button"
           >
-            <StructuralIcon color={schemeTokens.foreground} name="refresh" size={14} />
+            <Icon color={schemeTokens.foreground} name="arrow-clockwise" size={14} />
           </PressablePrimitive>
 
           <PressablePrimitive
             ariaLabel="Straighten counter-clockwise"
+            onBlur={() => {
+              setFocusedControl(null);
+            }}
+            onFocus={() => {
+              setFocusedControl("straighten-left");
+            }}
+            onHoverIn={() => {
+              setHoveredControl("straighten-left");
+            }}
+            onHoverOut={() => {
+              setHoveredControl(null);
+            }}
             onPress={() => {
               handleStraightenDelta(-STRAIGHTEN_STEP);
             }}
-            style={controlButtonStyle}
+            style={getControlButtonStyle("straighten-left")}
             testId={testId !== undefined ? `${testId}-straighten-left` : undefined}
             type="button"
           >
@@ -571,6 +1038,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
               style={{
                 fontFamily: config.typography.fontFamily.mono.join(", "),
                 fontSize: tokens.typography.xs.fontSize,
+                fontVariantNumeric: "tabular-nums",
                 color: schemeTokens.foreground,
               }}
             >
@@ -580,10 +1048,22 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
 
           <PressablePrimitive
             ariaLabel="Straighten clockwise"
+            onBlur={() => {
+              setFocusedControl(null);
+            }}
+            onFocus={() => {
+              setFocusedControl("straighten-right");
+            }}
+            onHoverIn={() => {
+              setHoveredControl("straighten-right");
+            }}
+            onHoverOut={() => {
+              setHoveredControl(null);
+            }}
             onPress={() => {
               handleStraightenDelta(STRAIGHTEN_STEP);
             }}
-            style={controlButtonStyle}
+            style={getControlButtonStyle("straighten-right")}
             testId={testId !== undefined ? `${testId}-straighten-right` : undefined}
             type="button"
           >
@@ -592,6 +1072,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
               style={{
                 fontFamily: config.typography.fontFamily.mono.join(", "),
                 fontSize: tokens.typography.xs.fontSize,
+                fontVariantNumeric: "tabular-nums",
                 color: schemeTokens.foreground,
               }}
             >
@@ -601,15 +1082,27 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
 
           <PressablePrimitive
             ariaLabel="Reset crop"
+            onBlur={() => {
+              setFocusedControl(null);
+            }}
+            onFocus={() => {
+              setFocusedControl("reset");
+            }}
+            onHoverIn={() => {
+              setHoveredControl("reset");
+            }}
+            onHoverOut={() => {
+              setHoveredControl(null);
+            }}
             onPress={handleReset}
-            style={controlButtonStyle}
+            style={getControlButtonStyle("reset")}
             testId={testId !== undefined ? `${testId}-reset` : undefined}
             type="button"
           >
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.xs.fontSize,
                 color: schemeTokens.foregroundMuted,
               }}

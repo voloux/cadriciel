@@ -1,4 +1,4 @@
-import { useBreakpoint, useVolouxConfig } from "@voloux/surface";
+import { useBreakpoint, useVolouxConfig } from "@voloux/ui/surface";
 
 export function useAdaptivePresentation(): "web-style" | "native-style" {
   const config = useVolouxConfig();

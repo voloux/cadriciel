@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Tooltip } from "../../../../dist/components/tooltip/index.js";
 
@@ -24,24 +24,26 @@ await describe("Tooltip", async () => {
 
     try {
       const host = tree.getByTestId("copy-tip");
-      assert.equal(tree.container.querySelector('[data-testid="copy-tip-content"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="copy-tip-content"]'), null);
 
       dispatchPointer(host, "pointerover");
-      const content = tree.getByTestId("copy-tip-content");
+      const content = document.body.querySelector<HTMLElement>('[data-testid="copy-tip-content"]');
+      assert.ok(content !== null);
       assert.equal(content.getAttribute("role"), "tooltip");
       assert.ok(content.textContent.includes("Copy link"));
       assert.equal(host.getAttribute("aria-describedby"), content.id);
 
-      const layer = tree.getByTestId("copy-tip-layer");
+      const layer = document.body.querySelector<HTMLElement>('[data-testid="copy-tip-layer"]');
+      assert.ok(layer !== null);
       assert.equal(layer.style.zIndex, "700");
 
       dispatchKey(host, "Escape");
-      assert.equal(tree.container.querySelector('[data-testid="copy-tip-content"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="copy-tip-content"]'), null);
 
       dispatchPointer(host, "pointerover");
-      tree.getByTestId("copy-tip-content");
+      assert.ok(document.body.querySelector('[data-testid="copy-tip-content"]') !== null);
       dispatchPointer(host, "pointerout");
-      assert.equal(tree.container.querySelector('[data-testid="copy-tip-content"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="copy-tip-content"]'), null);
     } finally {
       tree.unmount();
     }

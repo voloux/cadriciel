@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 export interface DrawerProps {
   readonly open: boolean;
@@ -13,6 +13,11 @@ export interface DrawerProps {
   readonly closeOnBackdrop?: boolean | undefined;
   readonly closeOnEscape?: boolean | undefined;
   readonly showCloseButton?: boolean | undefined;
+  readonly swipeToDismiss?: boolean | undefined;
+  readonly resizable?: boolean | undefined;
+  readonly minSize?: number | undefined;
+  readonly maxSize?: number | undefined;
+  readonly onSizeChange?: ((size: number) => void) | undefined;
   readonly dir?: "ltr" | "rtl" | undefined;
   readonly portalDisabled?: boolean | undefined;
   readonly id?: string | undefined;

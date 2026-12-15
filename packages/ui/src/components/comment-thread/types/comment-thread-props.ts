@@ -1,4 +1,4 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { CommentNode } from "./comment-node.js";
 

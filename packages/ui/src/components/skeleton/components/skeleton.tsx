@@ -1,14 +1,16 @@
 import { useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SkeletonProps } from "../types/skeleton-props.js";
+
+const NATURAL_LINE_WIDTHS: readonly string[] = ["100%", "92%", "96%", "68%"];
 
 export function Skeleton(props: SkeletonProps): ReactElement {
   const config = useVolouxConfig();
@@ -21,39 +23,43 @@ export function Skeleton(props: SkeletonProps): ReactElement {
   const variant = props.variant ?? "rect";
   const lineCount = Math.max(1, Math.floor(props.lines ?? 1));
   const isLoaded = props.loaded === true;
-  const fillColor = schemeTokens.ramps.neutral.step4;
-  const shimmerHighlight = schemeTokens.ramps.neutral.step3;
+  const isRtl = config.layout.direction === "rtl";
+  const fillColor = schemeTokens.ramps.neutral.step3;
+  const shimmerHighlight =
+    scheme === "dark" ? schemeTokens.ramps.neutral.step5 : schemeTokens.ramps.neutral.step1;
   const shimmerStyle: PrimitiveStyle = useMemo(
     () =>
       isMotionReduced
         ? { backgroundColor: fillColor }
         : {
             backgroundColor: fillColor,
-            backgroundImage: `linear-gradient(90deg, ${fillColor} 25%, ${shimmerHighlight} 50%, ${fillColor} 75%)`,
+            backgroundImage: `linear-gradient(${isRtl ? "270deg" : "90deg"}, ${fillColor} 25%, ${shimmerHighlight} 50%, ${fillColor} 75%)`,
             backgroundSize: "200% 100%",
+            transformOrigin: isRtl ? "right center" : "left center",
             animation: "vx-shimmer 1.5s var(--vx-motion-ease-standard) infinite",
           },
-    [isMotionReduced, fillColor, shimmerHighlight],
+    [isMotionReduced, isRtl, fillColor, shimmerHighlight],
   );
 
   const lineDescriptors = useMemo(() => {
     const rows: Array<{ readonly key: string; readonly width: number | string }> = [];
     for (let index = 0; index < lineCount; index += 1) {
-      const isLast = index === lineCount - 1 && lineCount > 1;
-      rows.push({
-        key: `skeleton-line-${String(index + 1)}`,
-        width: isLast ? "70%" : (props.width ?? "100%"),
-      });
+      let width: number | string;
+      if (lineCount === 1) {
+        width = props.width ?? "100%";
+      } else if (index === lineCount - 1) {
+        width = "68%";
+      } else {
+        width = NATURAL_LINE_WIDTHS[index % 3] ?? "100%";
+      }
+      rows.push({ key: `skeleton-line-${String(index + 1)}`, width });
     }
     return rows;
   }, [lineCount, props.width]);
 
-  const shapeStyle: PrimitiveStyle = useMemo(() => {
-    let borderRadius = tokens.radii.sm;
-    if (variant === "circle") {
-      borderRadius = tokens.radii.full;
-    }
+  const shapeRadius = variant === "circle" ? tokens.radii.full : tokens.radii.sm;
 
+  const shapeStyle: PrimitiveStyle = useMemo(() => {
     const defaultWidth = variant === "circle" ? 40 : "100%";
     const defaultHeight = variant === "circle" ? 40 : 20;
 
@@ -61,7 +67,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
       display: "block",
       width: props.width ?? defaultWidth,
       height: props.height ?? defaultHeight,
-      borderRadius,
+      borderRadius: shapeRadius,
       ...shimmerStyle,
       boxSizing: "border-box",
     };
@@ -69,15 +75,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [
-    variant,
-    tokens.radii.sm,
-    tokens.radii.full,
-    props.width,
-    props.height,
-    shimmerStyle,
-    props.style,
-  ]);
+  }, [variant, props.width, props.height, shapeRadius, shimmerStyle, props.style]);
 
   if (isLoaded) {
     return (
@@ -87,7 +85,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
           ...props.style,
           animation: isMotionReduced
             ? undefined
-            : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            : "vx-fade-in var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
         testId={props.testId}
       >
@@ -116,12 +114,13 @@ export function Skeleton(props: SkeletonProps): ReactElement {
           <Box
             key={row.key}
             style={{
+              display: "block",
               width: row.width,
               height: props.height ?? 14,
               borderRadius: tokens.radii.xs,
               ...shimmerStyle,
               animationDelay:
-                !isMotionReduced && index > 0 ? `${String(index * 120)}ms` : undefined,
+                !isMotionReduced && index > 0 ? `${String(index * 100)}ms` : undefined,
             }}
           />
         ))}

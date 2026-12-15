@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { DropdownMenu } from "../../../../dist/components/dropdown-menu/index.js";
 
@@ -54,20 +54,30 @@ await describe("DropdownMenu", async () => {
       });
       assert.equal(trigger.getAttribute("aria-expanded"), "true");
 
-      const menu = tree.getByTestId("file-menu-menu");
+      const menu = document.body.querySelector<HTMLElement>('[data-testid="file-menu-menu"]');
+      assert.ok(menu !== null);
       assert.equal(menu.getAttribute("role"), "menu");
       assert.ok(menu.textContent.includes("File"));
       assert.ok(menu.textContent.includes("⌘N"));
 
-      const checkboxItem = tree.getByTestId("file-menu-menu-item-autosave");
+      const checkboxItem = document.body.querySelector<HTMLElement>(
+        '[data-testid="file-menu-menu-item-autosave"]',
+      );
+      assert.ok(checkboxItem !== null);
       assert.equal(checkboxItem.getAttribute("role"), "menuitemcheckbox");
       assert.equal(checkboxItem.getAttribute("aria-checked"), "true");
 
-      const radioItem = tree.getByTestId("file-menu-menu-item-theme-dark");
+      const radioItem = document.body.querySelector<HTMLElement>(
+        '[data-testid="file-menu-menu-item-theme-dark"]',
+      );
+      assert.ok(radioItem !== null);
       assert.equal(radioItem.getAttribute("role"), "menuitemradio");
       assert.equal(radioItem.getAttribute("aria-checked"), "true");
 
-      const newItem = tree.getByTestId("file-menu-menu-item-new");
+      const newItem = document.body.querySelector<HTMLElement>(
+        '[data-testid="file-menu-menu-item-new"]',
+      );
+      assert.ok(newItem !== null);
       assert.equal(newItem.getAttribute("role"), "menuitem");
 
       act(() => {
@@ -100,7 +110,8 @@ await describe("DropdownMenu", async () => {
     );
 
     try {
-      const menu = tree.getByTestId("kb-menu-menu");
+      const menu = document.body.querySelector<HTMLElement>('[data-testid="kb-menu-menu"]');
+      assert.ok(menu !== null);
 
       // Jump via typeahead to "Export"
       act(() => {
@@ -110,10 +121,16 @@ await describe("DropdownMenu", async () => {
         menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
       });
 
-      const submenu = tree.getByTestId("kb-menu-menu-submenu-export");
+      const submenu = document.body.querySelector<HTMLElement>(
+        '[data-testid="kb-menu-menu-submenu-export"]',
+      );
+      assert.ok(submenu !== null);
       assert.equal(submenu.getAttribute("role"), "menu");
 
-      const pdfItem = tree.getByTestId("kb-menu-menu-submenu-export-item-export-pdf");
+      const pdfItem = document.body.querySelector<HTMLElement>(
+        '[data-testid="kb-menu-menu-submenu-export-item-export-pdf"]',
+      );
+      assert.ok(pdfItem !== null);
       act(() => {
         pdfItem.click();
       });
@@ -124,7 +141,8 @@ await describe("DropdownMenu", async () => {
       act(() => {
         trigger.click();
       });
-      const reopened = tree.getByTestId("kb-menu-menu");
+      const reopened = document.body.querySelector<HTMLElement>('[data-testid="kb-menu-menu"]');
+      assert.ok(reopened !== null);
       act(() => {
         reopened.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });

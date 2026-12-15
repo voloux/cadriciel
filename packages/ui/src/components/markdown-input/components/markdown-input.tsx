@@ -1,8 +1,14 @@
 import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextInputPrimitive,
+  TextPrimitive,
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -11,8 +17,8 @@ import { MarkdownPreview } from "./markdown-preview.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { MarkdownInputMode } from "../types/markdown-input-mode.js";
 import type { MarkdownInputProps } from "../types/markdown-input-props.js";
@@ -20,7 +26,7 @@ import type { MarkdownInputProps } from "../types/markdown-input-props.js";
 interface ShortcutSpec {
   readonly id: string;
   readonly label: string;
-  readonly shortLabel: string;
+  readonly icon: BootstrapIconName;
   readonly snippet: string;
   readonly blockLevel: boolean;
 }
@@ -78,24 +84,24 @@ const MODE_TABS: readonly ModeTab[] = [
 ];
 
 const SHORTCUTS: readonly ShortcutSpec[] = [
-  { id: "bold", label: "Insert bold", shortLabel: "B", snippet: "**bold**", blockLevel: false },
-  { id: "italic", label: "Insert italic", shortLabel: "I", snippet: "*italic*", blockLevel: false },
-  { id: "code", label: "Insert code", shortLabel: "</>", snippet: "`code`", blockLevel: false },
+  { id: "bold", label: "Insert bold", icon: "type-bold", snippet: "**bold**", blockLevel: false },
+  {
+    id: "italic",
+    label: "Insert italic",
+    icon: "type-italic",
+    snippet: "*italic*",
+    blockLevel: false,
+  },
+  { id: "code", label: "Insert code", icon: "code-slash", snippet: "`code`", blockLevel: false },
   {
     id: "heading",
     label: "Insert heading",
-    shortLabel: "H2",
+    icon: "type-h2",
     snippet: "## Heading",
     blockLevel: true,
   },
-  { id: "quote", label: "Insert quote", shortLabel: "“”", snippet: "> Quote", blockLevel: true },
-  {
-    id: "list",
-    label: "Insert list item",
-    shortLabel: "• List",
-    snippet: "- Item",
-    blockLevel: true,
-  },
+  { id: "quote", label: "Insert quote", icon: "quote", snippet: "> Quote", blockLevel: true },
+  { id: "list", label: "Insert list item", icon: "list-ul", snippet: "- Item", blockLevel: true },
 ];
 
 export function MarkdownInput(props: MarkdownInputProps): ReactElement {
@@ -209,18 +215,22 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
     [handleShortcut, isDisabled, isReadOnly],
   );
 
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const editorFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const editorLineHeight = Math.round(editorFontSize * 1.5);
+
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
       width: "100%",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: uiFontFamily,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily.sans, props.style]);
+  }, [uiFontFamily, props.style]);
 
   const showWrite = activeMode === "write" || activeMode === "split";
   const showPreview = activeMode === "preview" || activeMode === "split";
@@ -243,17 +253,14 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
     <Box id={props.id} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={surfaceState}
         style={{
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: isInvalid
-            ? schemeTokens.ramps.danger.step8
-            : schemeTokens.ramps.neutral.step6,
           animation: shakeAnimation,
         }}
         tier="recessed"
@@ -366,21 +373,26 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                     setPressedShortcutId((prev) => (prev === shortcut.id ? null : prev));
                   }}
                   style={{
-                    paddingBlock: 4,
-                    paddingInline: 7,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: 28,
+                    height: 28,
+                    padding: 0,
                     borderRadius: tokens.radii.sm,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: schemeTokens.ramps.neutral.step5,
+                    borderWidth: 0,
                     backgroundColor: isShortcutHovered
                       ? schemeTokens.ramps.neutral.step3
                       : "transparent",
+                    color: isShortcutHovered
+                      ? schemeTokens.ramps.neutral.step12
+                      : schemeTokens.ramps.neutral.step11,
                     opacity: shortcutDisabled ? 0.45 : 1,
                     cursor: shortcutDisabled ? "not-allowed" : "pointer",
                     transform: isShortcutPressed && !reducedMotion ? "scale(0.94)" : undefined,
                     transition: reducedMotion
                       ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
                   testId={
                     props.testId !== undefined
@@ -389,16 +401,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   }
                   type="button"
                 >
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                      color: schemeTokens.ramps.neutral.step12,
-                    }}
-                  >
-                    {shortcut.shortLabel}
-                  </TextPrimitive>
+                  <Icon name={shortcut.icon} size={15} />
                 </PressablePrimitive>
               );
             })}
@@ -416,9 +419,9 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             <Box
               style={{
                 borderWidth: 0,
-                borderRightWidth: activeMode === "split" ? 1 : 0,
+                borderInlineEndWidth: activeMode === "split" ? 1 : 0,
                 borderStyle: "solid",
-                borderRightColor: schemeTokens.ramps.neutral.step5,
+                borderInlineEndColor: schemeTokens.ramps.neutral.step5,
                 animation: reducedMotion
                   ? undefined
                   : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
@@ -452,10 +455,11 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   padding: 12,
                   borderWidth: 0,
                   outline: "none",
+                  resize: "none",
                   backgroundColor: "transparent",
                   fontFamily: config.typography.fontFamily.mono.join(", "),
-                  fontSize: tokens.typography.sm.fontSize,
-                  lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                  fontSize: editorFontSize,
+                  lineHeight: `${String(editorLineHeight)}px`,
                   color: schemeTokens.ramps.neutral.step12,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
@@ -497,6 +501,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             as="span"
             style={{
               fontSize: tokens.typography.xs.fontSize,
+              fontVariantNumeric: "tabular-nums",
               color: schemeTokens.ramps.neutral.step11,
             }}
             testId={props.testId !== undefined ? `${props.testId}-count` : undefined}

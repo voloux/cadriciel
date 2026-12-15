@@ -1,24 +1,24 @@
 import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
-import { fuzzyFilterItems } from "@voloux/core";
-import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { fuzzyFilterItems } from "@voloux/ui/core";
+import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   PressablePrimitive,
-  StructuralIcon,
+  Icon,
   TextInputPrimitive,
   TextPrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { ComboboxOption } from "../types/combobox-option.js";
 import type { ComboboxProps } from "../types/combobox-props.js";
@@ -337,7 +337,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
   });
   const openUpward = floatingPosition.placement.startsWith("top");
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   let popoverAnimation: string | undefined;
   if (!reducedMotion) {
@@ -362,6 +362,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
         radius={tokens.radii.md}
         state={resolveInputState(isDisabled, isInvalid, focused)}
         style={{
@@ -431,14 +432,14 @@ export function Combobox(props: ComboboxProps): ReactElement {
             style={{ display: "inline-flex", alignItems: "center" }}
             tier="micro"
           >
-            <StructuralIcon name="chevron-down" size={14} />
+            <Icon name="chevron-down" size={14} />
           </MotionView>
         </PressablePrimitive>
       </SurfaceFrame>
 
       {presence.isMounted ? (
         <SurfaceFrame
-          emphasis="outline"
+          emphasis="soft"
           radius={tokens.radii.md}
           style={{
             position: "absolute",
@@ -539,7 +540,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                         color: schemeTokens.foreground,
                         opacity: option.disabled === true ? 0.5 : 1,
                         cursor: option.disabled === true ? "not-allowed" : "pointer",
-                        textAlign: "left",
+                        textAlign: "start",
                         width: "100%",
                         transition: reducedMotion
                           ? undefined
@@ -552,7 +553,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                       }
                       type="button"
                     >
-                      <Box style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                      <Box as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                         <TextPrimitive
                           as="span"
                           style={{
@@ -576,11 +577,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                         ) : null}
                       </Box>
                       {isSelected ? (
-                        <StructuralIcon
-                          color={schemeTokens.ramps.brand.step11}
-                          name="check"
-                          size={14}
-                        />
+                        <Icon color={schemeTokens.ramps.brand.step11} name="check-lg" size={14} />
                       ) : null}
                     </PressablePrimitive>
                   );
@@ -619,7 +616,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-create` : undefined}
                 type="button"
               >
-                <StructuralIcon name="plus" size={14} />
+                <Icon name="plus-lg" size={14} />
                 <TextPrimitive
                   as="span"
                   style={{

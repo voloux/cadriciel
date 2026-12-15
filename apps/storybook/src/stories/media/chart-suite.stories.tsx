@@ -22,7 +22,6 @@ const revenueSeries: readonly ChartSeries[] = [
   {
     id: "arr",
     label: "Recurring Revenue ($k)",
-    color: "#6366f1",
     data: [
       { label: "Jan", value: 42, x: 1 },
       { label: "Feb", value: 48, x: 2 },
@@ -35,7 +34,6 @@ const revenueSeries: readonly ChartSeries[] = [
   {
     id: "net-new",
     label: "Net New ($k)",
-    color: "#14b8a6",
     data: [
       { label: "Jan", value: 14, x: 1 },
       { label: "Feb", value: 18, x: 2 },

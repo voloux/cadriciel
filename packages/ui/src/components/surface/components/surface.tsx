@@ -3,14 +3,14 @@ import {
   SurfaceFrame,
   useConcentricRadius,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { resolveSurfacePadding } from "../utils/resolve-surface-padding.js";
 import { resolveSurfaceRadius } from "../utils/resolve-surface-radius.js";
 
 import type { ReactElement } from "react";
 
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { SurfaceProps } from "../types/surface-props.js";
 

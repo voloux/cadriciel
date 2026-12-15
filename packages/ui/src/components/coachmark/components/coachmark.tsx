@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { usePresence, useReducedMotion } from "@voloux/motion";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   MeasuredView,
   PortalPrimitive,
   PressablePrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { CoachmarkProps } from "../types/coachmark-props.js";
 import type { CoachmarkStep } from "../types/coachmark-step.js";
@@ -108,6 +109,9 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
   const [uncontrolledStep, setUncontrolledStep] = useState(props.defaultStep ?? 0);
   const [targetRect, setTargetRect] = useState<BoundingRect | null>(null);
   const [cardRect, setCardRect] = useState<BoundingRect>(DEFAULT_FLOATING_RECT);
+  const [hoveredBtn, setHoveredBtn] = useState<"skip" | "back" | "next" | null>(null);
+  const [focusedBtn, setFocusedBtn] = useState<"skip" | "back" | "next" | null>(null);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
   const isControlled = props.currentStep !== undefined;
   const maxStepIndex = Math.max(0, props.steps.length - 1);
@@ -291,6 +295,59 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
       : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
   }
 
+  const caretSide = floatingPos.placement.split("-")[0];
+  let caretStyle: PrimitiveStyle | null = null;
+  if (hasSpotlightTarget) {
+    const baseCaret: PrimitiveStyle = {
+      position: "absolute",
+      width: 10,
+      height: 10,
+      backgroundColor: schemeTokens.ramps.neutral.step2,
+      borderColor: schemeTokens.borderSubtle,
+      borderStyle: "solid",
+      borderWidth: 0,
+      transform: "rotate(45deg)",
+      pointerEvents: "none",
+    };
+    if (caretSide === "top") {
+      caretStyle = {
+        ...baseCaret,
+        bottom: -5,
+        left: "50%",
+        marginLeft: -5,
+        borderBottomWidth: 1,
+        borderRightWidth: 1,
+      };
+    } else if (caretSide === "left") {
+      caretStyle = {
+        ...baseCaret,
+        right: -5,
+        top: "50%",
+        marginTop: -5,
+        borderTopWidth: 1,
+        borderRightWidth: 1,
+      };
+    } else if (caretSide === "right") {
+      caretStyle = {
+        ...baseCaret,
+        left: -5,
+        top: "50%",
+        marginTop: -5,
+        borderBottomWidth: 1,
+        borderLeftWidth: 1,
+      };
+    } else {
+      caretStyle = {
+        ...baseCaret,
+        top: -5,
+        left: "50%",
+        marginLeft: -5,
+        borderTopWidth: 1,
+        borderLeftWidth: 1,
+      };
+    }
+  }
+
   const dialogCard = (
     <Box
       ariaLabel={props.ariaLabel ?? current.title}
@@ -320,30 +377,61 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
         as="div"
         emphasis="soft"
         radius={tokens.radii.lg}
-        style={{ ...frameStyle, animation: cardAnimation }}
+        style={{
+          ...frameStyle,
+          position: "relative",
+          overflow: "visible",
+          animation: cardAnimation,
+        }}
         tier="overlay"
-        tone={tone}
+        tone="neutral"
       >
-        {current.targetLabel !== undefined && current.targetLabel.length > 0 ? (
+        {caretStyle !== null ? <Box ariaHidden style={caretStyle} /> : null}
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          {current.targetLabel !== undefined && current.targetLabel.length > 0 ? (
+            <TextPrimitive
+              as="span"
+              style={{
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontSize: tokens.typography.xs.fontSize,
+                fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                color: toneRamp.step11,
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-target` : undefined}
+            >
+              {current.targetLabel}
+            </TextPrimitive>
+          ) : (
+            <Box ariaHidden style={{ flex: 1 }} />
+          )}
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.xs.fontSize,
-              fontWeight: resolveFontWeight(config.typography.weights.semibold),
-              color: toneRamp.step11,
+              fontWeight: resolveFontWeight(config.typography.weights.medium),
+              fontVariantNumeric: "tabular-nums",
+              color: schemeTokens.foregroundMuted,
             }}
-            testId={props.testId !== undefined ? `${props.testId}-target` : undefined}
+            testId={props.testId !== undefined ? `${props.testId}-counter` : undefined}
           >
-            {current.targetLabel}
+            {`${String(activeIndex + 1)} / ${String(props.steps.length)}`}
           </TextPrimitive>
-        ) : null}
+        </Box>
 
         <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.md.fontSize,
               lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
               fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -355,7 +443,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.sm.fontSize,
               lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
               color: schemeTokens.foregroundMuted,
@@ -410,15 +498,34 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
 
           <Box style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <PressablePrimitive
+              onBlur={() => {
+                setFocusedBtn((prev) => (prev === "skip" ? null : prev));
+              }}
+              onFocus={() => {
+                setFocusedBtn("skip");
+              }}
+              onHoverIn={() => {
+                setHoveredBtn("skip");
+              }}
+              onHoverOut={() => {
+                setHoveredBtn((prev) => (prev === "skip" ? null : prev));
+              }}
               onPress={handleSkip}
               style={{
                 paddingInline: 8,
                 paddingBlock: 6,
+                borderRadius: tokens.radii.sm,
                 borderWidth: 0,
-                backgroundColor: "transparent",
+                outlineStyle: "none",
+                backgroundColor:
+                  hoveredBtn === "skip" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                boxShadow: focusedBtn === "skip" ? focusRingShadow : undefined,
                 color: schemeTokens.foregroundMuted,
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: resolveFontWeight(config.typography.weights.medium),
+                transition: !isMotionReduced
+                  ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                  : undefined,
               }}
               testId={props.testId !== undefined ? `${props.testId}-skip` : undefined}
               type="button"
@@ -426,7 +533,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.medium),
                   color: schemeTokens.foregroundMuted,
@@ -437,6 +544,18 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
             </PressablePrimitive>
             {!isFirst ? (
               <PressablePrimitive
+                onBlur={() => {
+                  setFocusedBtn((prev) => (prev === "back" ? null : prev));
+                }}
+                onFocus={() => {
+                  setFocusedBtn("back");
+                }}
+                onHoverIn={() => {
+                  setHoveredBtn("back");
+                }}
+                onHoverOut={() => {
+                  setHoveredBtn((prev) => (prev === "back" ? null : prev));
+                }}
                 onPress={handleBack}
                 style={{
                   paddingInline: 10,
@@ -444,11 +563,17 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                   borderRadius: tokens.radii.sm,
                   borderWidth: 1,
                   borderStyle: "solid",
-                  borderColor: toneRamp.step7,
-                  backgroundColor: "transparent",
+                  borderColor: schemeTokens.borderSubtle,
+                  outlineStyle: "none",
+                  backgroundColor:
+                    hoveredBtn === "back" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                  boxShadow: focusedBtn === "back" ? focusRingShadow : undefined,
                   color: schemeTokens.foreground,
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  transition: !isMotionReduced
+                    ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                    : undefined,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-back` : undefined}
                 type="button"
@@ -456,7 +581,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: resolveFontWeight(config.typography.weights.semibold),
                     color: schemeTokens.foreground,
@@ -467,16 +592,33 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
               </PressablePrimitive>
             ) : null}
             <PressablePrimitive
+              onBlur={() => {
+                setFocusedBtn((prev) => (prev === "next" ? null : prev));
+              }}
+              onFocus={() => {
+                setFocusedBtn("next");
+              }}
+              onHoverIn={() => {
+                setHoveredBtn("next");
+              }}
+              onHoverOut={() => {
+                setHoveredBtn((prev) => (prev === "next" ? null : prev));
+              }}
               onPress={handleNext}
               style={{
                 paddingInline: 12,
                 paddingBlock: 6,
                 borderRadius: tokens.radii.sm,
                 borderWidth: 0,
-                backgroundColor: toneRamp.step9,
+                outlineStyle: "none",
+                backgroundColor: hoveredBtn === "next" ? toneRamp.step10 : toneRamp.step9,
+                boxShadow: focusedBtn === "next" ? focusRingShadow : undefined,
                 color: toneRamp.onSolid,
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                transition: !isMotionReduced
+                  ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                  : undefined,
               }}
               testId={props.testId !== undefined ? `${props.testId}-next` : undefined}
               type="button"
@@ -484,7 +626,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
                   color: toneRamp.onSolid,
@@ -507,8 +649,6 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
   const spotTop = spotlightRect.y;
   const spotWidth = spotlightRect.width;
   const spotHeight = spotlightRect.height;
-  const spotRight = spotLeft + spotWidth;
-  const spotBottom = spotTop + spotHeight;
   const backdropZ = config.layout.zIndex.modal;
   const spotlightTransition = !isMotionReduced
     ? "top var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease), left var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease), width var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease), height var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
@@ -530,54 +670,6 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
         <Box
           style={{
             position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: spotTop,
-            backgroundColor: schemeTokens.scrim,
-            pointerEvents: "auto",
-            transition: spotlightTransition,
-          }}
-        />
-        <Box
-          style={{
-            position: "fixed",
-            top: spotBottom,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: schemeTokens.scrim,
-            pointerEvents: "auto",
-            transition: spotlightTransition,
-          }}
-        />
-        <Box
-          style={{
-            position: "fixed",
-            top: spotTop,
-            left: 0,
-            width: spotLeft,
-            height: spotHeight,
-            backgroundColor: schemeTokens.scrim,
-            pointerEvents: "auto",
-            transition: spotlightTransition,
-          }}
-        />
-        <Box
-          style={{
-            position: "fixed",
-            top: spotTop,
-            left: spotRight,
-            right: 0,
-            height: spotHeight,
-            backgroundColor: schemeTokens.scrim,
-            pointerEvents: "auto",
-            transition: spotlightTransition,
-          }}
-        />
-        <Box
-          style={{
-            position: "fixed",
             left: spotLeft,
             top: spotTop,
             width: spotWidth,
@@ -586,29 +678,14 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
             borderStyle: "solid",
             borderColor: toneRamp.step9,
             borderRadius: tokens.radii.md,
+            boxShadow: `0 0 0 9999px ${schemeTokens.scrim}`,
             boxSizing: "border-box",
             pointerEvents: "none",
             zIndex: backdropZ + 1,
             transition: spotlightTransition,
           }}
           testId={props.testId !== undefined ? `${props.testId}-ring` : undefined}
-        >
-          {!isMotionReduced ? (
-            <Box
-              ariaHidden
-              style={{
-                position: "absolute",
-                inset: -4,
-                borderWidth: 2,
-                borderStyle: "solid",
-                borderColor: toneRamp.step8,
-                borderRadius: tokens.radii.md,
-                pointerEvents: "none",
-                animation: "vx-pulse-ring 2s cubic-bezier(0.22, 1, 0.36, 1) infinite",
-              }}
-            />
-          ) : null}
-        </Box>
+        />
       </Box>
       <MeasuredView onMeasure={handleCardMeasure}>{dialogCard}</MeasuredView>
     </PortalPrimitive>

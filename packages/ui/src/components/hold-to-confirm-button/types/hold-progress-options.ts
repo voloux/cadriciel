@@ -1,4 +1,4 @@
-import type { HapticsController } from "@voloux/motion";
+import type { HapticsController } from "@voloux/ui/motion";
 
 export interface HoldProgressOptions {
   readonly durationMs: number;

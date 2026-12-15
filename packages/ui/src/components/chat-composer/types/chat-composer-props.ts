@@ -1,4 +1,4 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ChatComposerAttachment } from "./chat-composer-attachment.js";
 import type { ChatComposerSuggestion } from "./chat-composer-suggestion.js";
@@ -20,6 +20,8 @@ export interface ChatComposerProps {
   readonly onSend?: ((value: string) => void) | undefined;
   readonly onStop?: (() => void) | undefined;
   readonly onRemoveAttachment?: ((attachmentId: string) => void) | undefined;
+  readonly onFilesAdded?: ((files: readonly File[]) => void) | undefined;
+  readonly onReorderAttachments?: ((ids: readonly string[]) => void) | undefined;
   readonly onSelectSuggestion?: ((suggestion: ChatComposerSuggestion) => void) | undefined;
   readonly onRecordingChange?: ((recording: boolean) => void) | undefined;
   readonly id?: string | undefined;

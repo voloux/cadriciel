@@ -1,4 +1,4 @@
-import type { VolouxConfig } from "@voloux/config";
+import type { VolouxConfig } from "@voloux/ui/config";
 
 export const defaultStorybookConfig: VolouxConfig = {
   $schema: "https://voloux.dev/schemas/config-v1.json",

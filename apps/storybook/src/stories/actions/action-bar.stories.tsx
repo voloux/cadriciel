@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fn } from "storybook/test";
 
-import { ActionBar, Button, Stack, Surface, Text } from "@voloux/ui";
+import { ActionBar, Button, Icon, Stack, Surface, Text } from "@voloux/ui";
 
 import { commonArgTypes } from "../../constants/common-arg-types.js";
 
@@ -9,9 +9,21 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
 
 const defaultActions: ComponentProps<typeof ActionBar>["actions"] = [
-  { id: "archive", label: "Archive", onPress: fn() },
-  { id: "export", label: "Export", tone: "brand", onPress: fn() },
-  { id: "delete", label: "Delete", tone: "danger", onPress: fn() },
+  { id: "archive", label: "Archive", icon: <Icon name="archive" size="sm" />, onPress: fn() },
+  {
+    id: "export",
+    label: "Export",
+    icon: <Icon name="download" size="sm" />,
+    tone: "brand",
+    onPress: fn(),
+  },
+  {
+    id: "delete",
+    label: "Delete",
+    icon: <Icon name="trash" size="sm" />,
+    tone: "danger",
+    onPress: fn(),
+  },
 ];
 
 const meta = {
@@ -117,6 +129,7 @@ export const InteractiveBulkSelection: Story = {
             {
               id: "move",
               label: "Move",
+              icon: <Icon name="folder-symlink" size="sm" />,
               onPress: () => {
                 setStatus(`Moved ${selectedCount} item(s).`);
               },
@@ -124,6 +137,7 @@ export const InteractiveBulkSelection: Story = {
             {
               id: "share",
               label: "Share",
+              icon: <Icon name="share" size="sm" />,
               tone: "brand",
               onPress: () => {
                 setStatus(`Shared ${selectedCount} item(s).`);
@@ -132,6 +146,7 @@ export const InteractiveBulkSelection: Story = {
             {
               id: "delete",
               label: "Delete",
+              icon: <Icon name="trash" size="sm" />,
               tone: "danger",
               onPress: () => {
                 setStatus(`Deleted ${selectedCount} item(s).`);
@@ -164,9 +179,26 @@ export const EmphasesAndDisabledItem: Story = {
         <Text size="sm">Solid Emphasis with Disabled Action</Text>
         <ActionBar
           actions={[
-            { id: "duplicate", label: "Duplicate", onPress: fn() },
-            { id: "locked", label: "Locked Action", disabled: true, onPress: fn() },
-            { id: "remove", label: "Remove", tone: "danger", onPress: fn() },
+            {
+              id: "duplicate",
+              label: "Duplicate",
+              icon: <Icon name="copy" size="sm" />,
+              onPress: fn(),
+            },
+            {
+              id: "locked",
+              label: "Locked Action",
+              icon: <Icon name="lock" size="sm" />,
+              disabled: true,
+              onPress: fn(),
+            },
+            {
+              id: "remove",
+              label: "Remove",
+              icon: <Icon name="trash" size="sm" />,
+              tone: "danger",
+              onPress: fn(),
+            },
           ]}
           emphasis="solid"
           onClear={fn()}

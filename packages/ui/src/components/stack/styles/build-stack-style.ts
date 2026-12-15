@@ -1,28 +1,16 @@
-import { resolveLogicalDirection } from "@voloux/core";
-
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { StackProps } from "../types/stack-props.js";
 
-function mapAlign(
-  align: StackProps["align"],
-  writingDirection: "ltr" | "rtl",
-  isVertical: boolean,
-): PrimitiveStyle["alignItems"] {
+function mapAlign(align: StackProps["align"]): PrimitiveStyle["alignItems"] {
   if (align === undefined) {
     return undefined;
   }
   if (align === "start") {
-    if (isVertical && resolveLogicalDirection("start", writingDirection) === "right") {
-      return "flex-end";
-    }
     return "flex-start";
   }
   if (align === "end") {
-    if (isVertical && resolveLogicalDirection("end", writingDirection) === "left") {
-      return "flex-start";
-    }
     return "flex-end";
   }
   return align;
@@ -74,7 +62,7 @@ function resolveGapValue(
 export function buildStackStyle(
   props: StackProps,
   tokens: CompiledTokenSet,
-  writingDirection: "ltr" | "rtl",
+  _writingDirection?: "ltr" | "rtl",
 ): PrimitiveStyle {
   const isHorizontal = props.direction === "horizontal";
   const reverse = props.reverse === true;
@@ -90,7 +78,7 @@ export function buildStackStyle(
     display: "flex",
     flexDirection,
     gap: resolveGapValue(props.gap, tokens),
-    alignItems: mapAlign(props.align, writingDirection, !isHorizontal),
+    alignItems: mapAlign(props.align),
     justifyContent: mapJustify(props.justify),
     flexWrap: props.wrap === true ? "wrap" : "nowrap",
   };

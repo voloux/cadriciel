@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ActionSheetAction } from "./action-sheet-action.js";
 

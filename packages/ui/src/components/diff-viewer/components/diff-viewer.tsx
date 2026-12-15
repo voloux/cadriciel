@@ -1,16 +1,18 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion, useSlidingIndicator } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { tokenizeCodeLine } from "../../../utils/tokenize-code-line.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { buildDiffRows } from "../utils/build-diff-rows.js";
 
 import type { ReactElement } from "react";
 
-import type { SchemeTokenSet } from "@voloux/tokens";
+import type { SchemeTokenSet } from "@voloux/ui/tokens";
 
 import type { DiffDisplayRow } from "../types/diff-display-row.js";
 import type { DiffViewerMode } from "../types/diff-viewer-mode.js";
@@ -166,14 +168,29 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const sansFont = config.typography.fontFamily.sans.join(", ");
+  const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const monoFont = config.typography.fontFamily.mono.join(", ");
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const tactile = useTactileFeedback();
 
   const [internalMode, setInternalMode] = useState<DiffViewerMode>(props.defaultMode ?? "unified");
   const [expandedFoldIds, setExpandedFoldIds] = useState<ReadonlySet<string>>(() => new Set());
   const [hoveredRowKey, setHoveredRowKey] = useState<string | null>(null);
+  const [focusedCommentRowKey, setFocusedCommentRowKey] = useState<string | null>(null);
+  const [splitPercent, setSplitPercent] = useState<number>(50);
+  const [activeHunkIndex, setActiveHunkIndex] = useState<number | null>(null);
+  const [commentDragRange, setCommentDragRange] = useState<{
+    readonly side: "old" | "new";
+    readonly anchorLine: number;
+    readonly currentLine: number;
+  } | null>(null);
+  const commentDragRef = useRef<{
+    readonly side: "old" | "new";
+    readonly anchorLine: number;
+    currentLine: number;
+    dragged: boolean;
+  } | null>(null);
   const modeGroupRef = useRef<unknown>(null);
   const modeButtonRefs = useRef<Record<DiffViewerMode, unknown>>({ unified: null, split: null });
   const [activeModeElement, setActiveModeElement] = useState<unknown>(null);
@@ -195,24 +212,156 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
 
   const splitDisplayRows = useMemo(() => buildSplitDisplayRows(diffData.rows), [diffData.rows]);
 
+  const hunkKeys = useMemo((): readonly string[] => {
+    const keys: string[] = [];
+    let inHunk = false;
+    for (const row of diffData.rows) {
+      if (row.kind === "line" && row.type !== "equal") {
+        if (!inHunk) {
+          keys.push(row.key);
+          inHunk = true;
+        }
+      } else {
+        inHunk = false;
+      }
+    }
+    return keys;
+  }, [diffData.rows]);
+
+  const activeHunkKey =
+    activeHunkIndex !== null && activeHunkIndex >= 0 && activeHunkIndex < hunkKeys.length
+      ? (hunkKeys[activeHunkIndex] ?? null)
+      : null;
+
+  const splitResize = useResizeHandle({
+    orientation: "horizontal",
+    size: splitPercent * 6,
+    defaultSize: 300,
+    minSize: 150,
+    maxSize: 450,
+    step: 15,
+    enabled: activeMode === "split",
+    formatHud: (px) => {
+      const pct = Math.max(25, Math.min(75, Math.round(px / 6)));
+      return `${String(pct)}% / ${String(100 - pct)}%`;
+    },
+    onSizeChange: (nextPx) => {
+      setSplitPercent(Math.max(25, Math.min(75, Math.round(nextPx / 6))));
+    },
+  });
+
   const handleModeChange = useCallback(
     (nextMode: DiffViewerMode): void => {
+      tactile.trigger("selection");
       if (props.mode === undefined) {
         setInternalMode(nextMode);
       }
       setActiveModeElement(modeButtonRefs.current[nextMode]);
       props.onModeChange?.(nextMode);
     },
-    [props],
+    [props, tactile],
   );
 
-  const handleExpandFold = useCallback((foldId: string): void => {
-    setExpandedFoldIds((previous) => {
-      const next = new Set(previous);
-      next.add(foldId);
-      return next;
-    });
-  }, []);
+  const handleExpandFold = useCallback(
+    (foldId: string): void => {
+      tactile.trigger("selection");
+      setExpandedFoldIds((previous) => {
+        const next = new Set(previous);
+        next.add(foldId);
+        return next;
+      });
+    },
+    [tactile],
+  );
+
+  const handleViewerKeyDown = useCallback(
+    (event: { readonly key: string; readonly preventDefault: () => void }): void => {
+      if (hunkKeys.length === 0) {
+        return;
+      }
+      if (event.key === "n" || event.key === "N") {
+        event.preventDefault();
+        const nextIdx =
+          activeHunkIndex === null ? 0 : Math.min(hunkKeys.length - 1, activeHunkIndex + 1);
+        tactile.trigger(nextIdx === activeHunkIndex ? "boundary" : "selection");
+        setActiveHunkIndex(nextIdx);
+        return;
+      }
+      if (event.key === "p" || event.key === "P") {
+        event.preventDefault();
+        const prevIdx =
+          activeHunkIndex === null ? hunkKeys.length - 1 : Math.max(0, activeHunkIndex - 1);
+        tactile.trigger(prevIdx === activeHunkIndex ? "boundary" : "selection");
+        setActiveHunkIndex(prevIdx);
+      }
+    },
+    [activeHunkIndex, hunkKeys.length, tactile],
+  );
+
+  const startCommentDrag = useCallback(
+    (side: "old" | "new", lineNumber: number): void => {
+      if (props.onAddComment === undefined) {
+        return;
+      }
+      commentDragRef.current = {
+        side,
+        anchorLine: lineNumber,
+        currentLine: lineNumber,
+        dragged: false,
+      };
+      setCommentDragRange({ side, anchorLine: lineNumber, currentLine: lineNumber });
+    },
+    [props.onAddComment],
+  );
+
+  const extendCommentDrag = useCallback(
+    (side: "old" | "new", lineNumber: number): void => {
+      const drag = commentDragRef.current;
+      if (drag === null || drag.side !== side || drag.currentLine === lineNumber) {
+        return;
+      }
+      drag.currentLine = lineNumber;
+      drag.dragged = true;
+      setCommentDragRange({ side, anchorLine: drag.anchorLine, currentLine: lineNumber });
+      tactile.trigger("selection");
+    },
+    [tactile],
+  );
+
+  const finishCommentDrag = useCallback((): void => {
+    const drag = commentDragRef.current;
+    commentDragRef.current = null;
+    setCommentDragRange(null);
+    if (drag === null || !drag.dragged || props.onAddComment === undefined) {
+      return;
+    }
+    const minLine = Math.min(drag.anchorLine, drag.currentLine);
+    const maxLine = Math.max(drag.anchorLine, drag.currentLine);
+    const selectedLines: string[] = [];
+    for (const row of diffData.rows) {
+      if (row.kind !== "line") {
+        continue;
+      }
+      const lineNum = drag.side === "old" ? row.oldLineNumber : row.newLineNumber;
+      if (lineNum !== null && lineNum >= minLine && lineNum <= maxLine) {
+        selectedLines.push(row.content);
+      }
+    }
+    tactile.trigger("snap");
+    props.onAddComment({ side: drag.side, lineNumber: minLine, content: selectedLines.join("\n") });
+  }, [diffData.rows, props, tactile]);
+
+  const isLineInCommentDrag = useCallback(
+    (side: "old" | "new", lineNumber: number | null): boolean => {
+      if (commentDragRange === null || commentDragRange.side !== side || lineNumber === null) {
+        return false;
+      }
+      const minLine = Math.min(commentDragRange.anchorLine, commentDragRange.currentLine);
+      const maxLine = Math.max(commentDragRange.anchorLine, commentDragRange.currentLine);
+      return lineNumber >= minLine && lineNumber <= maxLine;
+    },
+    [commentDragRange],
+  );
 
   return (
     <SurfaceFrame
@@ -232,8 +381,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
     >
       <Box
         ariaLabel={props.ariaLabel ?? "Diff viewer"}
+        onKeyDown={handleViewerKeyDown}
+        onPointerUp={finishCommentDrag}
         role="region"
         style={{ display: "flex", flexDirection: "column", width: "100%" }}
+        tabIndex={0}
       >
         <Box
           style={{
@@ -243,6 +395,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
             justifyContent: "space-between",
             paddingInline: tokens.spacing["3"] ?? 12,
             paddingBlock: tokens.spacing["2"] ?? 8,
+            borderWidth: 0,
             borderBottomWidth: 1,
             borderStyle: "solid",
             borderBottomColor: schemeTokens.borderSubtle,
@@ -285,6 +438,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                   fontFamily: monoFont,
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.ramps.success.step11,
                 }}
               >
@@ -296,6 +450,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                   fontFamily: monoFont,
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.ramps.danger.step11,
                 }}
               >
@@ -305,13 +460,17 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
           </Box>
 
           <Box
+            ariaLabel="Diff view mode"
             ref={modeGroupRef}
             role="radiogroup"
             style={{
               position: "relative",
               display: "inline-flex",
               flexDirection: "row",
-              gap: tokens.spacing["1"] ?? 4,
+              padding: 3,
+              borderRadius: tokens.radii.md,
+              backgroundColor: schemeTokens.ramps.neutral.step3,
+              gap: 2,
             }}
           >
             <Box
@@ -321,10 +480,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                 top: 0,
                 left: 0,
                 borderRadius: tokens.radii.sm,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.ramps.brand.step7,
-                backgroundColor: schemeTokens.ramps.brand.step3,
+                backgroundColor: schemeTokens.canvas,
+                boxShadow:
+                  scheme === "dark"
+                    ? "0 1px 2px rgba(0, 0, 0, 0.32)"
+                    : "0 1px 2px rgba(0, 0, 0, 0.08)",
                 boxSizing: "border-box",
                 pointerEvents: "none",
                 zIndex: 0,
@@ -365,23 +525,20 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                     zIndex: 1,
                     display: "inline-flex",
                     alignItems: "center",
-                    paddingInline: tokens.spacing["2"] ?? 8,
+                    paddingInline: tokens.spacing["2.5"] ?? 10,
                     paddingBlock: tokens.spacing["1"] ?? 4,
                     borderRadius: tokens.radii.sm,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor:
-                      selected && !modeIndicator.ready
-                        ? schemeTokens.ramps.brand.step7
-                        : schemeTokens.borderSubtle,
+                    borderWidth: 0,
                     backgroundColor:
+                      selected && !modeIndicator.ready ? schemeTokens.canvas : "transparent",
+                    boxShadow:
                       selected && !modeIndicator.ready
-                        ? schemeTokens.ramps.brand.step3
-                        : "transparent",
+                        ? "0 1px 2px rgba(0, 0, 0, 0.14)"
+                        : undefined,
                     cursor: "pointer",
                     transition: reducedMotion
                       ? undefined
-                      : "border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                      : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
                   testId={
                     props.testId !== undefined ? `${props.testId}-mode-${modeOption}` : undefined
@@ -398,9 +555,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                           ? config.typography.weights.semibold
                           : config.typography.weights.medium,
                       ),
-                      color: selected
-                        ? schemeTokens.ramps.brand.step11
-                        : schemeTokens.foregroundMuted,
+                      color: selected ? schemeTokens.foreground : schemeTokens.foregroundMuted,
                     }}
                   >
                     {modeOption === "unified" ? "Unified" : "Split"}
@@ -414,6 +569,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
         <Box
           key={activeMode}
           style={{
+            position: "relative",
             display: "flex",
             flexDirection: "column",
             width: "100%",
@@ -426,6 +582,67 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
               : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
           }}
         >
+          {activeMode === "split" ? (
+            <Box
+              ariaLabel="Resize split diff panes"
+              ariaValueMax={75}
+              ariaValueMin={25}
+              ariaValueNow={splitPercent}
+              onDoubleClick={splitResize.handlers.onDoubleClick}
+              onKeyDown={splitResize.handlers.onKeyDown}
+              onLostPointerCapture={splitResize.handlers.onLostPointerCapture}
+              onPointerCancel={splitResize.handlers.onPointerCancel}
+              onPointerDown={splitResize.handlers.onPointerDown}
+              onPointerMove={splitResize.handlers.onPointerMove}
+              onPointerUp={splitResize.handlers.onPointerUp}
+              role="separator"
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                insetInlineStart: `${String(splitPercent)}%`,
+                width: splitResize.hitWidthPx,
+                transform: "translateX(-50%)",
+                cursor: "col-resize",
+                touchAction: "none",
+                zIndex: 3,
+              }}
+              tabIndex={0}
+              testId={props.testId !== undefined ? `${props.testId}-split-divider` : undefined}
+            >
+              {splitResize.showHud ? (
+                <Box
+                  ariaLive="polite"
+                  role="status"
+                  style={{
+                    position: "absolute",
+                    top: 6,
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    paddingInline: 6,
+                    paddingBlock: 2,
+                    borderRadius: tokens.radii.sm,
+                    backgroundColor: schemeTokens.scrim,
+                    pointerEvents: "none",
+                    whiteSpace: "nowrap",
+                  }}
+                  testId={props.testId !== undefined ? `${props.testId}-split-hud` : undefined}
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily: monoFont,
+                      fontSize: 10,
+                      fontVariantNumeric: "tabular-nums",
+                      color: "#FAFAFA",
+                    }}
+                  >
+                    {splitResize.hudLabel}
+                  </TextPrimitive>
+                </Box>
+              ) : null}
+            </Box>
+          ) : null}
           {activeMode === "split"
             ? splitDisplayRows.map((entry) => {
                 if (entry.kind === "folded") {
@@ -439,6 +656,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         justifyContent: "center",
                         paddingBlock: tokens.spacing["1"] ?? 4,
                         backgroundColor: schemeTokens.ramps.neutral.step2,
+                        borderWidth: 0,
                         borderTopWidth: 1,
                         borderBottomWidth: 1,
                         borderStyle: "solid",
@@ -485,20 +703,32 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                 const leftIsRemoved = left?.type === "removed";
                 const rightIsAdded = right?.type === "added";
                 const isSplitHovered = hoveredRowKey === entry.key;
+                const isSplitActiveHunk =
+                  activeHunkKey !== null &&
+                  (left?.key === activeHunkKey || right?.key === activeHunkKey);
 
                 return (
                   <Box
                     key={entry.key}
                     onPointerEnter={() => {
                       setHoveredRowKey(entry.key);
+                      if (left !== null && left.oldLineNumber !== null) {
+                        extendCommentDrag("old", left.oldLineNumber);
+                      }
+                      if (right !== null && right.newLineNumber !== null) {
+                        extendCommentDrag("new", right.newLineNumber);
+                      }
                     }}
                     onPointerLeave={() => {
                       setHoveredRowKey((prev) => (prev === entry.key ? null : prev));
                     }}
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "1fr 1fr",
+                      gridTemplateColumns: `${String(splitPercent)}% ${String(100 - splitPercent)}%`,
                       width: "100%",
+                      outline: isSplitActiveHunk
+                        ? `1px solid ${schemeTokens.ramps.brand.step8}`
+                        : undefined,
                       backgroundColor: isSplitHovered
                         ? schemeTokens.ramps.neutral.step2
                         : "transparent",
@@ -517,9 +747,9 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         backgroundColor: leftIsRemoved
                           ? schemeTokens.ramps.danger.step3
                           : "transparent",
-                        borderRightWidth: 1,
-                        borderStyle: "solid",
-                        borderRightColor: schemeTokens.borderSubtle,
+                        borderInlineEndWidth: 1,
+                        borderInlineEndStyle: "solid",
+                        borderInlineEndColor: schemeTokens.borderSubtle,
                         gap: tokens.spacing["2"] ?? 8,
                       }}
                     >
@@ -529,6 +759,14 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                       leftIsRemoved ? (
                         <PressablePrimitive
                           ariaLabel={`Add comment on removed line ${String(left.oldLineNumber)}`}
+                          onBlur={() => {
+                            setFocusedCommentRowKey((prev) =>
+                              prev === `${entry.key}-old` ? null : prev,
+                            );
+                          }}
+                          onFocus={() => {
+                            setFocusedCommentRowKey(`${entry.key}-old`);
+                          }}
                           onPress={() => {
                             props.onAddComment?.({
                               side: "old",
@@ -547,6 +785,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                             backgroundColor: schemeTokens.ramps.brand.step3,
                             cursor: "pointer",
                             flexShrink: 0,
+                            opacity:
+                              isSplitHovered || focusedCommentRowKey === `${entry.key}-old` ? 1 : 0,
+                            transition: reducedMotion
+                              ? undefined
+                              : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                           }}
                           testId={
                             props.testId !== undefined
@@ -555,21 +798,18 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                           }
                           type="button"
                         >
-                          <StructuralIcon
-                            color={schemeTokens.ramps.brand.step11}
-                            name="plus"
-                            size={10}
-                            strokeWidth={config.icons.strokeWidth}
-                          />
+                          <Icon color={schemeTokens.ramps.brand.step11} name="plus-lg" size={10} />
                         </PressablePrimitive>
                       ) : null}
                       <TextPrimitive
                         as="span"
+                        selectable={false}
                         style={{
                           minWidth: 28,
                           textAlign: "right",
                           color: schemeTokens.foregroundMuted,
                           fontFamily: monoFont,
+                          fontVariantNumeric: "tabular-nums",
                           flexShrink: 0,
                         }}
                       >
@@ -579,12 +819,14 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                       </TextPrimitive>
                       <TextPrimitive
                         as="span"
+                        selectable={false}
                         style={{
                           width: 12,
                           color: leftIsRemoved
                             ? schemeTokens.ramps.danger.step11
                             : schemeTokens.foregroundMuted,
                           fontFamily: monoFont,
+                          fontVariantNumeric: "tabular-nums",
                           flexShrink: 0,
                         }}
                       >
@@ -622,6 +864,14 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                       right.newLineNumber !== null ? (
                         <PressablePrimitive
                           ariaLabel={`Add comment on line ${String(right.newLineNumber)}`}
+                          onBlur={() => {
+                            setFocusedCommentRowKey((prev) =>
+                              prev === `${entry.key}-new` ? null : prev,
+                            );
+                          }}
+                          onFocus={() => {
+                            setFocusedCommentRowKey(`${entry.key}-new`);
+                          }}
                           onPress={() => {
                             props.onAddComment?.({
                               side: "new",
@@ -640,6 +890,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                             backgroundColor: schemeTokens.ramps.brand.step3,
                             cursor: "pointer",
                             flexShrink: 0,
+                            opacity:
+                              isSplitHovered || focusedCommentRowKey === `${entry.key}-new` ? 1 : 0,
+                            transition: reducedMotion
+                              ? undefined
+                              : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                           }}
                           testId={
                             props.testId !== undefined
@@ -648,21 +903,18 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                           }
                           type="button"
                         >
-                          <StructuralIcon
-                            color={schemeTokens.ramps.brand.step11}
-                            name="plus"
-                            size={10}
-                            strokeWidth={config.icons.strokeWidth}
-                          />
+                          <Icon color={schemeTokens.ramps.brand.step11} name="plus-lg" size={10} />
                         </PressablePrimitive>
                       ) : null}
                       <TextPrimitive
                         as="span"
+                        selectable={false}
                         style={{
                           minWidth: 28,
                           textAlign: "right",
                           color: schemeTokens.foregroundMuted,
                           fontFamily: monoFont,
+                          fontVariantNumeric: "tabular-nums",
                           flexShrink: 0,
                         }}
                       >
@@ -672,12 +924,14 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                       </TextPrimitive>
                       <TextPrimitive
                         as="span"
+                        selectable={false}
                         style={{
                           width: 12,
                           color: rightIsAdded
                             ? schemeTokens.ramps.success.step11
                             : schemeTokens.foregroundMuted,
                           fontFamily: monoFont,
+                          fontVariantNumeric: "tabular-nums",
                           flexShrink: 0,
                         }}
                       >
@@ -711,6 +965,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         justifyContent: "center",
                         paddingBlock: tokens.spacing["1"] ?? 4,
                         backgroundColor: schemeTokens.ramps.neutral.step2,
+                        borderWidth: 0,
                         borderTopWidth: 1,
                         borderBottomWidth: 1,
                         borderStyle: "solid",
@@ -770,16 +1025,21 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                 const commentSide: "old" | "new" = row.newLineNumber !== null ? "new" : "old";
                 const commentLineNumber = row.newLineNumber ?? row.oldLineNumber ?? 1;
                 const isUnifiedHovered = hoveredRowKey === row.key;
-                const effectiveRowBg =
-                  rowBackground === "transparent" && isUnifiedHovered
-                    ? schemeTokens.ramps.neutral.step2
-                    : rowBackground;
+                const isUnifiedActiveHunk = activeHunkKey !== null && row.key === activeHunkKey;
+                const isUnifiedDragSelected = isLineInCommentDrag(commentSide, commentLineNumber);
+                let effectiveRowBg = rowBackground;
+                if (isUnifiedDragSelected) {
+                  effectiveRowBg = schemeTokens.ramps.brand.step3;
+                } else if (rowBackground === "transparent" && isUnifiedHovered) {
+                  effectiveRowBg = schemeTokens.ramps.neutral.step2;
+                }
 
                 return (
                   <Box
                     key={row.key}
                     onPointerEnter={() => {
                       setHoveredRowKey(row.key);
+                      extendCommentDrag(commentSide, commentLineNumber);
                     }}
                     onPointerLeave={() => {
                       setHoveredRowKey((prev) => (prev === row.key ? null : prev));
@@ -789,6 +1049,9 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                       flexDirection: "row",
                       alignItems: "center",
                       paddingInline: tokens.spacing["2"] ?? 8,
+                      outline: isUnifiedActiveHunk
+                        ? `1px solid ${schemeTokens.ramps.brand.step8}`
+                        : undefined,
                       backgroundColor: effectiveRowBg,
                       transition: reducedMotion
                         ? undefined
@@ -799,7 +1062,17 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                     {props.onAddComment !== undefined ? (
                       <PressablePrimitive
                         ariaLabel={`Add comment on line ${String(commentLineNumber)}`}
+                        onBlur={() => {
+                          setFocusedCommentRowKey((prev) => (prev === row.key ? null : prev));
+                        }}
+                        onFocus={() => {
+                          setFocusedCommentRowKey(row.key);
+                        }}
+                        onPressIn={() => {
+                          startCommentDrag(commentSide, commentLineNumber);
+                        }}
                         onPress={() => {
+                          tactile.trigger("selection");
                           props.onAddComment?.({
                             side: commentSide,
                             lineNumber: commentLineNumber,
@@ -817,6 +1090,10 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                           backgroundColor: schemeTokens.ramps.brand.step3,
                           cursor: "pointer",
                           flexShrink: 0,
+                          opacity: isUnifiedHovered || focusedCommentRowKey === row.key ? 1 : 0,
+                          transition: reducedMotion
+                            ? undefined
+                            : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                         }}
                         testId={
                           props.testId !== undefined
@@ -825,22 +1102,19 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         }
                         type="button"
                       >
-                        <StructuralIcon
-                          color={schemeTokens.ramps.brand.step11}
-                          name="plus"
-                          size={10}
-                          strokeWidth={config.icons.strokeWidth}
-                        />
+                        <Icon color={schemeTokens.ramps.brand.step11} name="plus-lg" size={10} />
                       </PressablePrimitive>
                     ) : null}
 
                     <TextPrimitive
                       as="span"
+                      selectable={false}
                       style={{
                         minWidth: 28,
                         textAlign: "right",
                         color: schemeTokens.foregroundMuted,
                         fontFamily: monoFont,
+                        fontVariantNumeric: "tabular-nums",
                         flexShrink: 0,
                       }}
                     >
@@ -848,11 +1122,13 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                     </TextPrimitive>
                     <TextPrimitive
                       as="span"
+                      selectable={false}
                       style={{
                         minWidth: 28,
                         textAlign: "right",
                         color: schemeTokens.foregroundMuted,
                         fontFamily: monoFont,
+                        fontVariantNumeric: "tabular-nums",
                         flexShrink: 0,
                       }}
                     >
@@ -860,7 +1136,14 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                     </TextPrimitive>
                     <TextPrimitive
                       as="span"
-                      style={{ width: 12, color: markerColor, fontFamily: monoFont, flexShrink: 0 }}
+                      selectable={false}
+                      style={{
+                        width: 12,
+                        color: markerColor,
+                        fontFamily: monoFont,
+                        fontVariantNumeric: "tabular-nums",
+                        flexShrink: 0,
+                      }}
                     >
                       {marker}
                     </TextPrimitive>

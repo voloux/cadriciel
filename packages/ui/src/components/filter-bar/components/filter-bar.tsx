@@ -1,20 +1,21 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useHaptics, usePresence, useReducedMotion, useSlidingIndicator } from "@voloux/motion";
+import { useHaptics, usePresence, useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ActiveFilter } from "../types/active-filter.js";
 import type { FilterBarProps } from "../types/filter-bar-props.js";
@@ -31,6 +32,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const haptics = useHaptics(config.interaction.haptics);
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = config.layout.direction === "rtl";
 
   const [selectedFacetId, setSelectedFacetId] = useState<string>(props.facets[0]?.id ?? "");
   const [selectedOperator, setSelectedOperator] = useState<FilterOperator>("is");
@@ -38,6 +40,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const [draftValueTo, setDraftValueTo] = useState("");
   const [optionPickerOpen, setOptionPickerOpen] = useState(false);
   const [activeViewElement, setActiveViewElement] = useState<unknown>(null);
+  const [hoveredControlKey, setHoveredControlKey] = useState<string | null>(null);
+  const [focusedControlKey, setFocusedControlKey] = useState<string | null>(null);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const filterIdCounterRef = useRef(0);
   const savedViewsContainerRef = useRef<unknown>(null);
 
@@ -180,7 +185,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               minWidth: 180,
             }}
           >
-            <StructuralIcon color={schemeTokens.foregroundMuted} name="search" size={14} />
+            <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
             <TextInputPrimitive
               ariaLabel="Search filters"
               inputType="search"
@@ -191,7 +196,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 borderWidth: 0,
                 backgroundColor: "transparent",
                 color: schemeTokens.foreground,
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.sm.fontSize,
                 outline: "none",
               }}
@@ -285,7 +290,8 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
                       lineHeight: `${tokens.typography.xs.lineHeight}px`,
                       fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -303,15 +309,33 @@ export function FilterBar(props: FilterBarProps): ReactElement {
         {hasActiveState ? (
           <PressablePrimitive
             ariaLabel="Reset filters"
+            onBlur={() => {
+              setFocusedControlKey((prev) => (prev === "reset" ? null : prev));
+            }}
+            onFocus={() => {
+              setFocusedControlKey("reset");
+            }}
+            onHoverIn={() => {
+              setHoveredControlKey("reset");
+            }}
+            onHoverOut={() => {
+              setHoveredControlKey((prev) => (prev === "reset" ? null : prev));
+            }}
             onPress={handleReset}
             style={{
-              marginLeft: "auto",
+              marginInlineStart: "auto",
               height: tokens.controlHeights.sm,
               paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: tokens.radii.md,
               borderWidth: 0,
-              backgroundColor: "transparent",
+              outlineStyle: "none",
+              backgroundColor:
+                hoveredControlKey === "reset" ? schemeTokens.ramps.danger.step3 : "transparent",
+              boxShadow: focusedControlKey === "reset" ? focusRingShadow : undefined,
               color: schemeTokens.ramps.danger.step11,
+              transition: reducedMotion
+                ? undefined
+                : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
             testId={props.testId !== undefined ? `${props.testId}-reset` : undefined}
             type="button"
@@ -319,7 +343,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.xs.fontSize,
                 lineHeight: `${tokens.typography.xs.lineHeight}px`,
                 fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -340,31 +364,72 @@ export function FilterBar(props: FilterBarProps): ReactElement {
             flexWrap: "wrap",
             alignItems: "center",
             gap: tokens.spacing["2"] ?? 8,
+            paddingTop: tokens.spacing["2"] ?? 8,
+            borderWidth: 0,
+            borderStyle: "solid",
+            borderTopWidth: 1,
+            borderTopColor: schemeTokens.borderSubtle,
           }}
         >
-          <Box style={{ display: "flex", flexDirection: "row", gap: tokens.spacing["1"] ?? 4 }}>
+          <Box
+            style={{
+              display: "inline-flex",
+              flexDirection: "row",
+              gap: 2,
+              padding: 2,
+              borderRadius: tokens.radii.md,
+              backgroundColor: schemeTokens.ramps.neutral.step2,
+            }}
+          >
             {props.facets.map((facet) => {
               const isSelected = facet.id === effectiveFacetId;
+              const controlKey = `facet-${facet.id}`;
+              let facetBg = "transparent";
+              if (isSelected) {
+                facetBg = schemeTokens.canvas;
+              } else if (hoveredControlKey === controlKey) {
+                facetBg = schemeTokens.ramps.neutral.step3;
+              }
+              let facetShadow: string | undefined;
+              if (focusedControlKey === controlKey) {
+                facetShadow = focusRingShadow;
+              } else if (isSelected) {
+                facetShadow =
+                  scheme === "dark"
+                    ? "0 1px 2px rgba(0, 0, 0, 0.35)"
+                    : "0 1px 2px rgba(0, 0, 0, 0.08)";
+              }
               return (
                 <PressablePrimitive
                   ariaPressed={isSelected}
                   key={facet.id}
+                  onBlur={() => {
+                    setFocusedControlKey((prev) => (prev === controlKey ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedControlKey(controlKey);
+                  }}
+                  onHoverIn={() => {
+                    setHoveredControlKey(controlKey);
+                  }}
+                  onHoverOut={() => {
+                    setHoveredControlKey((prev) => (prev === controlKey ? null : prev));
+                  }}
                   onPress={() => {
                     setSelectedFacetId(facet.id);
                     setOptionPickerOpen(false);
                   }}
                   style={{
-                    height: tokens.controlHeights.sm,
+                    height: Math.max(26, tokens.controlHeights.sm - 4),
                     paddingInline: tokens.spacing["2"] ?? 8,
                     borderRadius: tokens.radii.sm,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: isSelected
-                      ? schemeTokens.ramps.brand.step9
-                      : schemeTokens.borderSubtle,
-                    backgroundColor: isSelected
-                      ? schemeTokens.ramps.brand.step3
-                      : schemeTokens.canvas,
+                    borderWidth: 0,
+                    outlineStyle: "none",
+                    backgroundColor: facetBg,
+                    boxShadow: facetShadow,
+                    transition: reducedMotion
+                      ? undefined
+                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
                   testId={
                     props.testId !== undefined ? `${props.testId}-facet-${facet.id}` : undefined
@@ -374,8 +439,14 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
+                      fontWeight: resolveFontWeight(
+                        isSelected
+                          ? config.typography.weights.semibold
+                          : config.typography.weights.medium,
+                      ),
                       color: isSelected
                         ? schemeTokens.ramps.brand.step11
                         : schemeTokens.foregroundMuted,
@@ -390,29 +461,54 @@ export function FilterBar(props: FilterBarProps): ReactElement {
 
           <Box
             role="group"
-            style={{ display: "flex", flexDirection: "row", gap: tokens.spacing["1"] ?? 4 }}
+            style={{
+              display: "inline-flex",
+              flexDirection: "row",
+              gap: 2,
+              padding: 2,
+              borderRadius: tokens.radii.md,
+              backgroundColor: schemeTokens.ramps.neutral.step2,
+            }}
           >
             {OPERATORS.map((op) => {
               const isSelected = op === selectedOperator;
+              const controlKey = `op-${op}`;
+              let opBg = "transparent";
+              if (isSelected) {
+                opBg = schemeTokens.ramps.brand.step9;
+              } else if (hoveredControlKey === controlKey) {
+                opBg = schemeTokens.ramps.neutral.step3;
+              }
               return (
                 <PressablePrimitive
                   ariaPressed={isSelected}
                   key={op}
+                  onBlur={() => {
+                    setFocusedControlKey((prev) => (prev === controlKey ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedControlKey(controlKey);
+                  }}
+                  onHoverIn={() => {
+                    setHoveredControlKey(controlKey);
+                  }}
+                  onHoverOut={() => {
+                    setHoveredControlKey((prev) => (prev === controlKey ? null : prev));
+                  }}
                   onPress={() => {
                     setSelectedOperator(op);
                   }}
                   style={{
-                    height: tokens.controlHeights.sm,
+                    height: Math.max(26, tokens.controlHeights.sm - 4),
                     paddingInline: tokens.spacing["2"] ?? 8,
                     borderRadius: tokens.radii.sm,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: isSelected
-                      ? schemeTokens.ramps.brand.step9
-                      : schemeTokens.borderSubtle,
-                    backgroundColor: isSelected
-                      ? schemeTokens.ramps.brand.step9
-                      : schemeTokens.canvas,
+                    borderWidth: 0,
+                    outlineStyle: "none",
+                    backgroundColor: opBg,
+                    boxShadow: focusedControlKey === controlKey ? focusRingShadow : undefined,
+                    transition: reducedMotion
+                      ? undefined
+                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-op-${op}` : undefined}
                   type="button"
@@ -420,8 +516,10 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
+                      fontWeight: resolveFontWeight(config.typography.weights.medium),
                       color: isSelected
                         ? schemeTokens.ramps.brand.onSolid
                         : schemeTokens.foreground,
@@ -468,7 +566,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     color:
                       draftValue.length > 0
@@ -480,6 +578,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 </TextPrimitive>
                 <Box
                   ariaHidden
+                  as="span"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -490,11 +589,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
                 >
-                  <StructuralIcon
-                    color={schemeTokens.foregroundMuted}
-                    name="chevron-down"
-                    size={12}
-                  />
+                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={12} />
                 </Box>
               </PressablePrimitive>
 
@@ -509,16 +604,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     marginTop: 4,
                     minWidth: "100%",
                     zIndex: 10,
-                    display: "flex",
-                    flexDirection: "column",
-                    borderRadius: tokens.radii.md,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: schemeTokens.borderStrong,
-                    backgroundColor: schemeTokens.canvas,
-                    paddingBlock: tokens.spacing["1"] ?? 4,
-                    boxSizing: "border-box",
-                    transformOrigin: "top left",
+                    transformOrigin: isRtl ? "top right" : "top left",
                     pointerEvents: optionPickerPresence.phase === "exiting" ? "none" : undefined,
                     animation: (() => {
                       if (reducedMotion) {
@@ -532,52 +618,68 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-value-listbox` : undefined}
                 >
-                  {activeFacetOptions.map((option) => {
-                    const isOptionSelected = draftValue === option;
-                    return (
-                      <PressablePrimitive
-                        ariaSelected={isOptionSelected}
-                        key={option}
-                        onPress={() => {
-                          setDraftValue(option);
-                          setOptionPickerOpen(false);
-                        }}
-                        role="option"
-                        style={{
-                          display: "flex",
-                          flexDirection: "row",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          paddingInline: tokens.spacing["2"] ?? 8,
-                          paddingBlock: tokens.spacing["1.5"] ?? 6,
-                          borderWidth: 0,
-                          backgroundColor: isOptionSelected
-                            ? schemeTokens.ramps.brand.step3
-                            : "transparent",
-                          cursor: "pointer",
-                        }}
-                        testId={
-                          props.testId !== undefined
-                            ? `${props.testId}-value-option-${option}`
-                            : undefined
-                        }
-                        type="button"
-                      >
-                        <TextPrimitive
-                          as="span"
-                          style={{
-                            fontFamily: config.typography.fontFamily.sans.join(", "),
-                            fontSize: tokens.typography.sm.fontSize,
-                            color: isOptionSelected
-                              ? schemeTokens.ramps.brand.step11
-                              : schemeTokens.foreground,
+                  <SurfaceFrame
+                    emphasis="outline"
+                    padding={0}
+                    radius={tokens.radii.md}
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      paddingBlock: tokens.spacing["1"] ?? 4,
+                      boxSizing: "border-box",
+                      width: "100%",
+                    }}
+                    tier="overlay"
+                    tone="neutral"
+                  >
+                    {activeFacetOptions.map((option) => {
+                      const isOptionSelected = draftValue === option;
+                      return (
+                        <PressablePrimitive
+                          ariaSelected={isOptionSelected}
+                          key={option}
+                          onPress={() => {
+                            setDraftValue(option);
+                            setOptionPickerOpen(false);
                           }}
+                          role="option"
+                          style={{
+                            display: "flex",
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            paddingInline: tokens.spacing["2"] ?? 8,
+                            paddingBlock: tokens.spacing["1.5"] ?? 6,
+                            borderWidth: 0,
+                            backgroundColor: isOptionSelected
+                              ? schemeTokens.ramps.brand.step3
+                              : "transparent",
+                            cursor: "pointer",
+                          }}
+                          testId={
+                            props.testId !== undefined
+                              ? `${props.testId}-value-option-${option}`
+                              : undefined
+                          }
+                          type="button"
                         >
-                          {option}
-                        </TextPrimitive>
-                      </PressablePrimitive>
-                    );
-                  })}
+                          <TextPrimitive
+                            as="span"
+                            style={{
+                              fontFamily:
+                                config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                              fontSize: tokens.typography.sm.fontSize,
+                              color: isOptionSelected
+                                ? schemeTokens.ramps.brand.step11
+                                : schemeTokens.foreground,
+                            }}
+                          >
+                            {option}
+                          </TextPrimitive>
+                        </PressablePrimitive>
+                      );
+                    })}
+                  </SurfaceFrame>
                 </Box>
               ) : null}
             </Box>
@@ -597,7 +699,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 borderColor: schemeTokens.borderStrong,
                 backgroundColor: schemeTokens.canvas,
                 color: schemeTokens.foreground,
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.sm.fontSize,
                 boxSizing: "border-box",
               }}
@@ -622,7 +724,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 borderColor: schemeTokens.borderStrong,
                 backgroundColor: schemeTokens.canvas,
                 color: schemeTokens.foreground,
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.sm.fontSize,
                 boxSizing: "border-box",
               }}
@@ -633,6 +735,18 @@ export function FilterBar(props: FilterBarProps): ReactElement {
 
           <PressablePrimitive
             ariaLabel="Add filter"
+            onBlur={() => {
+              setFocusedControlKey((prev) => (prev === "add" ? null : prev));
+            }}
+            onFocus={() => {
+              setFocusedControlKey("add");
+            }}
+            onHoverIn={() => {
+              setHoveredControlKey("add");
+            }}
+            onHoverOut={() => {
+              setHoveredControlKey((prev) => (prev === "add" ? null : prev));
+            }}
             onPress={handleAddFilter}
             style={{
               display: "inline-flex",
@@ -643,17 +757,25 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: tokens.radii.md,
               borderWidth: 0,
-              backgroundColor: schemeTokens.ramps.brand.step9,
+              outlineStyle: "none",
+              backgroundColor:
+                hoveredControlKey === "add"
+                  ? schemeTokens.ramps.brand.step10
+                  : schemeTokens.ramps.brand.step9,
+              boxShadow: focusedControlKey === "add" ? focusRingShadow : undefined,
               color: schemeTokens.ramps.brand.onSolid,
+              transition: reducedMotion
+                ? undefined
+                : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
             testId={props.testId !== undefined ? `${props.testId}-add` : undefined}
             type="button"
           >
-            <StructuralIcon color={schemeTokens.ramps.brand.onSolid} name="plus" size={12} />
+            <Icon color={schemeTokens.ramps.brand.onSolid} name="plus-lg" size={12} />
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: resolveFontWeight(config.typography.weights.medium),
                 color: schemeTokens.ramps.brand.onSolid,
@@ -684,8 +806,12 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 : `${label} ${filter.operator} ${filter.value}`;
 
             return (
-              <Box
+              <SurfaceFrame
+                as="span"
+                emphasis="soft"
                 key={filter.id}
+                padding={0}
+                radius={tokens.radii.full}
                 style={{
                   display: "inline-flex",
                   flexDirection: "row",
@@ -693,20 +819,20 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   gap: tokens.spacing["1.5"] ?? 6,
                   paddingInline: tokens.spacing["2.5"] ?? 10,
                   paddingBlock: tokens.spacing["1"] ?? 4,
-                  borderRadius: tokens.radii.full,
-                  backgroundColor: schemeTokens.ramps.brand.step3,
                   animation: reducedMotion
                     ? undefined
                     : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                 }}
-                testId={
+                testID={
                   props.testId !== undefined ? `${props.testId}-chip-${filter.id}` : undefined
                 }
+                tier="base"
+                tone="brand"
               >
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     color: schemeTokens.ramps.brand.step11,
                   }}
@@ -715,6 +841,18 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 </TextPrimitive>
                 <PressablePrimitive
                   ariaLabel={`Remove filter ${summary}`}
+                  onBlur={() => {
+                    setFocusedControlKey((prev) => (prev === `remove-${filter.id}` ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedControlKey(`remove-${filter.id}`);
+                  }}
+                  onHoverIn={() => {
+                    setHoveredControlKey(`remove-${filter.id}`);
+                  }}
+                  onHoverOut={() => {
+                    setHoveredControlKey((prev) => (prev === `remove-${filter.id}` ? null : prev));
+                  }}
                   onPress={() => {
                     handleRemoveFilter(filter.id);
                   }}
@@ -722,8 +860,17 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    width: 18,
+                    height: 18,
+                    borderRadius: tokens.radii.full,
                     borderWidth: 0,
-                    backgroundColor: "transparent",
+                    outlineStyle: "none",
+                    backgroundColor:
+                      hoveredControlKey === `remove-${filter.id}`
+                        ? schemeTokens.ramps.brand.step4
+                        : "transparent",
+                    boxShadow:
+                      focusedControlKey === `remove-${filter.id}` ? focusRingShadow : undefined,
                     padding: 0,
                   }}
                   testId={
@@ -731,9 +878,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   }
                   type="button"
                 >
-                  <StructuralIcon color={schemeTokens.ramps.brand.step11} name="close" size={12} />
+                  <Icon color={schemeTokens.ramps.brand.step11} name="x-lg" size={12} />
                 </PressablePrimitive>
-              </Box>
+              </SurfaceFrame>
             );
           })}
         </Box>

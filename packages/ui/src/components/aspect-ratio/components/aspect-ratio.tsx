@@ -1,17 +1,17 @@
 import { useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box } from "@voloux/primitives";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box } from "@voloux/ui/primitives";
 import {
   ConcentricRadiusContext,
   useConcentricRadius,
   useVolouxConfig,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { AspectRatioProps } from "../types/aspect-ratio-props.js";
 

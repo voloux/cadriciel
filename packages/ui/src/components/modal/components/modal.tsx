@@ -1,35 +1,52 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { MotionView, usePresence, useReducedMotion } from "@voloux/motion";
+import { MotionView, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   FocusScopePrimitive,
+  Icon,
   PortalPrimitive,
-  PressablePrimitive,
-  StructuralIcon,
   TextPrimitive,
-} from "@voloux/primitives";
+} from "@voloux/ui/primitives";
 import {
+  InteractiveSurface,
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { resolveModalMaxWidth } from "../styles/resolve-modal-max-width.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ModalProps } from "../types/modal-props.js";
 
 interface ModalPointerEvent {
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly pointerId?: number | undefined;
+  readonly currentTarget?: unknown;
   readonly stopPropagation: () => void;
+}
+
+interface HeaderDragSession {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly originX: number;
+  readonly originY: number;
 }
 
 export function Modal(props: ModalProps): ReactElement | null {
@@ -50,7 +67,7 @@ export function Modal(props: ModalProps): ReactElement | null {
   const descriptionId = useId();
   const pointerDownInsidePanelRef = useRef(false);
 
-  const { onOpenChange } = props;
+  const { onOpenChange, onSizeChange } = props;
   const closeOnBackdrop = props.closeOnBackdrop !== false;
   const closeOnEscape = props.closeOnEscape !== false;
   const showCloseButton = props.showCloseButton !== false;
@@ -58,12 +75,134 @@ export function Modal(props: ModalProps): ReactElement | null {
   const depth = Math.max(0, props.nestingDepth ?? 0);
   const recessionScale = 0.96 ** depth;
   const recessionTranslateY = depth * -12;
+  const resizable = props.resizable === true && size !== "full";
+  const draggable = props.draggable === true;
+  const swipeToDismiss = props.swipeToDismiss === true;
+
+  const tactile = useTactileFeedback();
+  const prevOpenRef = useRef(props.open);
+  useEffect(() => {
+    if (!prevOpenRef.current && props.open) {
+      tactile.trigger("impactLight");
+    }
+    prevOpenRef.current = props.open;
+  }, [props.open, tactile]);
+
+  const baseMaxWidth = useMemo(() => resolveModalMaxWidth(size), [size]);
+  const defaultWidthPx = typeof baseMaxWidth === "number" ? baseMaxWidth : 540;
+  const minWidth = props.minWidth ?? 320;
+  const maxWidthLimit = props.maxWidth ?? 1200;
+  const [customWidth, setCustomWidth] = useState<number | null>(null);
+  const activeWidthPx = customWidth ?? defaultWidthPx;
+  const maxWidth: number | string = resizable ? activeWidthPx : baseMaxWidth;
+
+  const [dragOffset, setDragOffset] = useState<{ readonly x: number; readonly y: number }>({
+    x: 0,
+    y: 0,
+  });
+  const [isHeaderDragging, setIsHeaderDragging] = useState(false);
+  const headerDragSessionRef = useRef<HeaderDragSession | null>(null);
 
   const handleClose = useCallback((): void => {
+    tactile.trigger("impactLight");
     if (onOpenChange !== undefined) {
       onOpenChange(false);
     }
-  }, [onOpenChange]);
+  }, [onOpenChange, tactile]);
+
+  const handleWidthChange = useCallback(
+    (nextWidth: number): void => {
+      setCustomWidth(nextWidth);
+      onSizeChange?.(nextWidth);
+    },
+    [onSizeChange],
+  );
+
+  const resize = useResizeHandle({
+    orientation: "horizontal",
+    size: activeWidthPx,
+    defaultSize: defaultWidthPx,
+    minSize: minWidth,
+    maxSize: maxWidthLimit,
+    enabled: resizable,
+    onSizeChange: handleWidthChange,
+  });
+
+  const lastResizeClickMsRef = useRef<number>(0);
+  const handleResizeClick = useCallback(
+    (event: ModalPointerEvent): void => {
+      event.stopPropagation();
+      const now = Date.now();
+      if (
+        now - lastResizeClickMsRef.current <=
+        Math.max(300, config.interaction.gestures.doubleTapWindowMs)
+      ) {
+        lastResizeClickMsRef.current = 0;
+        resize.handlers.onDoubleClick();
+        return;
+      }
+      lastResizeClickMsRef.current = now;
+    },
+    [config.interaction.gestures.doubleTapWindowMs, resize.handlers],
+  );
+
+  const swipe = useSwipeGesture({
+    axis: "vertical",
+    enabled: swipeToDismiss && !isHeaderDragging && !resize.isResizing,
+    allowPositive: true,
+    allowNegative: false,
+    onSwipeCommit: () => {
+      handleClose();
+    },
+  });
+
+  const handleHeaderPointerDown = useCallback(
+    (event: ModalPointerEvent): void => {
+      if (!draggable) {
+        return;
+      }
+      const pointerId = event.pointerId ?? 0;
+      headerDragSessionRef.current = {
+        pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        originX: dragOffset.x,
+        originY: dragOffset.y,
+      };
+      safeSetPointerCapture(event.currentTarget, pointerId);
+      setIsHeaderDragging(true);
+      tactile.trigger("dragStart");
+      event.stopPropagation();
+    },
+    [dragOffset.x, dragOffset.y, draggable, tactile],
+  );
+
+  const handleHeaderPointerMove = useCallback((event: ModalPointerEvent): void => {
+    const session = headerDragSessionRef.current;
+    const pointerId = event.pointerId ?? 0;
+    if (session === null || session.pointerId !== pointerId) {
+      return;
+    }
+    setDragOffset({
+      x: session.originX + (event.clientX - session.startX),
+      y: session.originY + (event.clientY - session.startY),
+    });
+  }, []);
+
+  const handleHeaderPointerEnd = useCallback(
+    (event: ModalPointerEvent): void => {
+      const session = headerDragSessionRef.current;
+      const pointerId = event.pointerId ?? 0;
+      if (session === null || session.pointerId !== pointerId) {
+        return;
+      }
+      headerDragSessionRef.current = null;
+      safeReleasePointerCapture(event.currentTarget, pointerId);
+      setIsHeaderDragging(false);
+      tactile.trigger("snap");
+    },
+    [tactile],
+  );
 
   const handleBackdropPointerDown = useCallback((): void => {
     pointerDownInsidePanelRef.current = false;
@@ -85,24 +224,76 @@ export function Modal(props: ModalProps): ReactElement | null {
     }
   }, [closeOnEscape, handleClose]);
 
-  const handlePanelPointerDown = useCallback((event: ModalPointerEvent): void => {
-    pointerDownInsidePanelRef.current = true;
-    event.stopPropagation();
-  }, []);
+  const handlePanelPointerDown = useCallback(
+    (event: ModalPointerEvent): void => {
+      pointerDownInsidePanelRef.current = true;
+      event.stopPropagation();
+      if (swipeToDismiss) {
+        swipe.handlers.onPointerDown({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }
+    },
+    [swipe.handlers, swipeToDismiss],
+  );
+
+  const handlePanelPointerMove = useCallback(
+    (event: ModalPointerEvent): void => {
+      if (swipeToDismiss) {
+        swipe.handlers.onPointerMove({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }
+    },
+    [swipe.handlers, swipeToDismiss],
+  );
+
+  const handlePanelPointerUp = useCallback(
+    (event: ModalPointerEvent): void => {
+      if (swipeToDismiss) {
+        swipe.handlers.onPointerUp({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }
+    },
+    [swipe.handlers, swipeToDismiss],
+  );
+
+  const handlePanelPointerCancel = useCallback(
+    (event: ModalPointerEvent): void => {
+      if (swipeToDismiss) {
+        swipe.handlers.onPointerCancel({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }
+    },
+    [swipe.handlers, swipeToDismiss],
+  );
 
   const handlePanelClick = useCallback((event: ModalPointerEvent): void => {
     pointerDownInsidePanelRef.current = false;
     event.stopPropagation();
   }, []);
 
-  const maxWidth = useMemo(() => resolveModalMaxWidth(size), [size]);
-
   const panelStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
+      position: "relative",
       width: "100%",
       maxWidth,
       maxHeight: "calc(100vh - 48px)",
-      overflowY: "auto",
+      overflow: "hidden",
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["4"] ?? 16,
@@ -191,9 +382,25 @@ export function Modal(props: ModalProps): ReactElement | null {
               ariaModal
               id={props.id}
               onClick={handlePanelClick}
+              onLostPointerCapture={handlePanelPointerCancel}
+              onPointerCancel={handlePanelPointerCancel}
               onPointerDown={handlePanelPointerDown}
+              onPointerMove={handlePanelPointerMove}
+              onPointerUp={handlePanelPointerUp}
               role="dialog"
-              style={{ width: "100%", animation: panelAnimation }}
+              style={{
+                position: "relative",
+                width: "100%",
+                transform:
+                  dragOffset.x !== 0 || dragOffset.y !== 0 || swipe.offsetPx !== 0
+                    ? `translate3d(${String(dragOffset.x)}px, ${String(dragOffset.y + swipe.offsetPx)}px, 0)`
+                    : undefined,
+                transition:
+                  isHeaderDragging || swipe.isSwiping || isMotionReduced
+                    ? "none"
+                    : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                animation: panelAnimation,
+              }}
               testId={props.testId}
             >
               <SurfaceFrame
@@ -206,12 +413,26 @@ export function Modal(props: ModalProps): ReactElement | null {
               >
                 {props.title !== undefined || showCloseButton ? (
                   <Box
+                    onLostPointerCapture={draggable ? handleHeaderPointerEnd : undefined}
+                    onPointerCancel={draggable ? handleHeaderPointerEnd : undefined}
+                    onPointerDown={draggable ? handleHeaderPointerDown : undefined}
+                    onPointerMove={draggable ? handleHeaderPointerMove : undefined}
+                    onPointerUp={draggable ? handleHeaderPointerEnd : undefined}
                     style={{
                       display: "flex",
                       flexDirection: "row",
                       alignItems: "flex-start",
                       justifyContent: "space-between",
                       gap: tokens.spacing["3"] ?? 12,
+                      flexShrink: 0,
+                      cursor: (() => {
+                        if (!draggable) {
+                          return undefined;
+                        }
+                        return isHeaderDragging ? "grabbing" : "grab";
+                      })(),
+                      touchAction: draggable ? "none" : undefined,
+                      userSelect: draggable ? "none" : undefined,
                     }}
                   >
                     <Box
@@ -228,7 +449,8 @@ export function Modal(props: ModalProps): ReactElement | null {
                           id={titleId}
                           style={{
                             margin: 0,
-                            fontFamily: config.typography.fontFamily.sans.join(", "),
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
                             fontSize: tokens.typography.lg.fontSize,
                             lineHeight: `${tokens.typography.lg.lineHeight}px`,
                             fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -244,7 +466,8 @@ export function Modal(props: ModalProps): ReactElement | null {
                           id={descriptionId}
                           style={{
                             margin: 0,
-                            fontFamily: config.typography.fontFamily.sans.join(", "),
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
                             fontSize: tokens.typography.sm.fontSize,
                             lineHeight: `${tokens.typography.sm.lineHeight}px`,
                             color: schemeTokens.foregroundMuted,
@@ -255,38 +478,28 @@ export function Modal(props: ModalProps): ReactElement | null {
                       ) : null}
                     </Box>
                     {showCloseButton ? (
-                      <PressablePrimitive
-                        ariaLabel="Close modal"
-                        onHoverIn={() => {
-                          setCloseHovered(true);
-                        }}
-                        onHoverOut={() => {
-                          setCloseHovered(false);
-                        }}
+                      <InteractiveSurface
+                        accessibilityLabel="Close modal"
+                        accessibilityRole="button"
+                        emphasis="ghost"
+                        onHoverChange={setCloseHovered}
                         onPress={handleClose}
+                        radius={tokens.radii.sm}
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          minWidth: Math.max(32, config.geometry.touchTargetMin),
-                          minHeight: Math.max(32, config.geometry.touchTargetMin),
+                          width: 32,
+                          height: 32,
                           padding: 0,
-                          borderWidth: 0,
-                          borderRadius: tokens.radii.sm,
-                          backgroundColor: closeHovered
-                            ? schemeTokens.ramps.neutral.step3
-                            : "transparent",
-                          color: schemeTokens.foregroundMuted,
-                          cursor: "pointer",
                           flexShrink: 0,
-                          transition: !isMotionReduced
-                            ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                            : undefined,
                         }}
-                        testId={props.testId !== undefined ? `${props.testId}-close` : undefined}
-                        type="button"
+                        testID={props.testId !== undefined ? `${props.testId}-close` : undefined}
+                        tier="base"
+                        tone="neutral"
                       >
-                        <Box
+                        <TextPrimitive
+                          as="span"
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
@@ -298,19 +511,25 @@ export function Modal(props: ModalProps): ReactElement | null {
                               : undefined,
                           }}
                         >
-                          <StructuralIcon
-                            color={schemeTokens.foregroundMuted}
-                            name="close"
-                            size={16}
-                          />
-                        </Box>
-                      </PressablePrimitive>
+                          <Icon color={schemeTokens.foregroundMuted} name="x-lg" size={16} />
+                        </TextPrimitive>
+                      </InteractiveSurface>
                     ) : null}
                   </Box>
                 ) : null}
 
                 {props.children !== undefined ? (
-                  <Box style={{ display: "flex", flexDirection: "column" }}>{props.children}</Box>
+                  <Box
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      flex: 1,
+                      minHeight: 0,
+                      overflowY: "auto",
+                    }}
+                  >
+                    {props.children}
+                  </Box>
                 ) : null}
 
                 {props.footer !== undefined ? (
@@ -321,12 +540,128 @@ export function Modal(props: ModalProps): ReactElement | null {
                       alignItems: "center",
                       justifyContent: "flex-end",
                       gap: tokens.spacing["2"] ?? 8,
+                      flexShrink: 0,
                     }}
                   >
                     {props.footer}
                   </Box>
                 ) : null}
               </SurfaceFrame>
+              {resizable ? (
+                <Box
+                  ariaLabel="Resize modal width"
+                  ariaOrientation="vertical"
+                  ariaValueMax={maxWidthLimit}
+                  ariaValueMin={minWidth}
+                  ariaValueNow={Math.round(activeWidthPx)}
+                  onClick={handleResizeClick}
+                  onKeyDown={resize.handlers.onKeyDown}
+                  onLostPointerCapture={(event) => {
+                    event.stopPropagation();
+                    resize.handlers.onLostPointerCapture({
+                      pointerId: event.pointerId ?? 0,
+                      clientX: event.clientX,
+                      clientY: event.clientY,
+                      currentTarget: event.currentTarget,
+                    });
+                  }}
+                  onPointerCancel={(event) => {
+                    event.stopPropagation();
+                    resize.handlers.onPointerCancel({
+                      pointerId: event.pointerId ?? 0,
+                      clientX: event.clientX,
+                      clientY: event.clientY,
+                      currentTarget: event.currentTarget,
+                    });
+                  }}
+                  onPointerDown={(event) => {
+                    event.stopPropagation();
+                    resize.handlers.onPointerDown({
+                      pointerId: event.pointerId ?? 0,
+                      clientX: event.clientX,
+                      clientY: event.clientY,
+                      currentTarget: event.currentTarget,
+                    });
+                  }}
+                  onPointerMove={(event) => {
+                    event.stopPropagation();
+                    resize.handlers.onPointerMove({
+                      pointerId: event.pointerId ?? 0,
+                      clientX: event.clientX,
+                      clientY: event.clientY,
+                      currentTarget: event.currentTarget,
+                    });
+                  }}
+                  onPointerUp={(event) => {
+                    event.stopPropagation();
+                    resize.handlers.onPointerUp({
+                      pointerId: event.pointerId ?? 0,
+                      clientX: event.clientX,
+                      clientY: event.clientY,
+                      currentTarget: event.currentTarget,
+                    });
+                  }}
+                  role="separator"
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    right: -Math.floor(resize.hitWidthPx / 2),
+                    width: resize.hitWidthPx,
+                    zIndex: 2,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "col-resize",
+                    touchAction: "none",
+                    outline: "none",
+                  }}
+                  tabIndex={0}
+                  testId={props.testId !== undefined ? `${props.testId}-resize-handle` : undefined}
+                >
+                  <Box
+                    style={{
+                      width: 2,
+                      height: 32,
+                      borderRadius: tokens.radii.full,
+                      backgroundColor: resize.isResizing
+                        ? schemeTokens.ramps.brand.step9
+                        : schemeTokens.borderStrong,
+                    }}
+                  />
+                  {resize.showHud ? (
+                    <Box
+                      style={{
+                        position: "absolute",
+                        top: "50%",
+                        right: resize.hitWidthPx + 8,
+                        transform: "translateY(-50%)",
+                        paddingInline: tokens.spacing["2"] ?? 8,
+                        paddingBlock: tokens.spacing["1"] ?? 4,
+                        borderRadius: tokens.radii.sm,
+                        backgroundColor: schemeTokens.foreground,
+                        pointerEvents: "none",
+                        whiteSpace: "nowrap",
+                      }}
+                      testId={props.testId !== undefined ? `${props.testId}-resize-hud` : undefined}
+                    >
+                      <TextPrimitive
+                        as="span"
+                        style={{
+                          fontFamily:
+                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                          fontSize: tokens.typography.xs.fontSize,
+                          lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                          fontVariantNumeric: "tabular-nums",
+                          color: schemeTokens.ramps.neutral.step1,
+                        }}
+                      >
+                        {resize.hudLabel}
+                      </TextPrimitive>
+                    </Box>
+                  ) : null}
+                </Box>
+              ) : null}
             </Box>
           </MotionView>
         </FocusScopePrimitive>

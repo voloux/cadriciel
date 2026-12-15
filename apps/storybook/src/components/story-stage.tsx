@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from "react";
 
-import { resolveConfig } from "@voloux/config";
-import { useColorScheme } from "@voloux/surface";
 import { VolouxProvider } from "@voloux/ui";
+import { resolveConfig } from "@voloux/ui/config";
+import { useColorScheme } from "@voloux/ui/surface";
 
 import { ambientMeshBackground } from "../constants/ambient-mesh-background.js";
 import { defaultStorybookConfig } from "../constants/default-storybook-config.js";
@@ -14,7 +14,7 @@ import { VolouxConfigStudio } from "./voloux-config-studio.js";
 
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
-import type { VolouxConfig } from "@voloux/config";
+import type { VolouxConfig } from "@voloux/ui/config";
 
 import type { FlatConfigControls } from "../types/flat-config-controls.js";
 import type { StoryStageProps } from "../types/story-stage-props.js";
@@ -23,6 +23,7 @@ interface StageCanvasProps {
   readonly effectiveBackdrop: "canvas" | "ambient-mesh";
   readonly direction: "ltr" | "rtl" | "auto";
   readonly viewMode: "story" | "docs";
+  readonly fullWidth: boolean;
   readonly children: ReactNode;
 }
 
@@ -30,6 +31,7 @@ function StageCanvas({
   effectiveBackdrop,
   direction,
   viewMode,
+  fullWidth,
   children,
 }: StageCanvasProps): ReactElement {
   const resolvedScheme = useColorScheme();
@@ -71,21 +73,30 @@ function StageCanvas({
 
   return (
     <main style={stageStyle} dir={dirAttr}>
-      {children}
+      <div
+        style={
+          fullWidth ? { width: "100%" } : { width: "100%", maxWidth: 1120, marginInline: "auto" }
+        }
+      >
+        {children}
+      </div>
     </main>
   );
 }
 
 function buildFallbackToolbarControls(
-  props: Omit<StoryStageProps, "children" | "viewMode">,
+  props: Omit<StoryStageProps, "children" | "viewMode" | "fullWidth">,
 ): FlatConfigControls {
   const baseConfig: VolouxConfig = {
     ...defaultStorybookConfig,
     preset: props.preset,
-    color: { scheme: props.scheme, contrast: props.contrast },
+    color: {
+      scheme: props.scheme,
+      ...(props.contrast === "preset" ? {} : { contrast: props.contrast }),
+    },
     geometryScale: { density: props.density },
     layout: { direction: props.direction },
-    motion: { profile: props.motionProfile },
+    ...(props.motionProfile === "preset" ? {} : { motion: { profile: props.motionProfile } }),
   };
   return volouxConfigToFlatControls(resolveConfig(baseConfig));
 }
@@ -99,6 +110,7 @@ export function StoryStage({
   motionProfile,
   backdrop,
   viewMode = "story",
+  fullWidth = false,
   children,
 }: StoryStageProps): ReactElement {
   const snapshot = useStorybookConfigStore();
@@ -136,9 +148,12 @@ export function StoryStage({
 
   const effectiveBackdrop: "canvas" | "ambient-mesh" = useMemo(() => {
     if (backdropPreference === "auto") {
-      const isGlass =
-        activeConfig.preset === "liquid-glass" || activeConfig.surface?.material === "liquid-glass";
-      return isGlass ? "ambient-mesh" : "canvas";
+      const isTranslucent =
+        activeConfig.preset === "liquid-glass" ||
+        activeConfig.preset === "frosted-acrylic" ||
+        activeConfig.surface?.material === "liquid-glass" ||
+        activeConfig.surface?.material === "frosted";
+      return isTranslucent ? "ambient-mesh" : "canvas";
     }
     return backdropPreference;
   }, [activeConfig.preset, activeConfig.surface?.material, backdropPreference]);
@@ -149,6 +164,7 @@ export function StoryStage({
         effectiveBackdrop={effectiveBackdrop}
         direction={controls.direction}
         viewMode={viewMode}
+        fullWidth={fullWidth}
       >
         {children}
       </StageCanvas>

@@ -1,8 +1,8 @@
 import { useCallback, useContext, useId, useMemo, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover.js";
@@ -13,10 +13,19 @@ import { resolveIconButtonRadius } from "../styles/resolve-icon-button-radius.js
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
+import type { ButtonSize } from "../../button/types/button-size.js";
 import type { IconButtonProps } from "../types/icon-button-props.js";
+
+const ICON_BUTTON_SIZE_BY_SIZE: Record<ButtonSize, number> = {
+  xs: 14,
+  sm: 15,
+  md: 16,
+  lg: 18,
+  xl: 20,
+};
 
 function deriveIconButtonState(
   disabled: boolean,
@@ -73,7 +82,9 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const isFocusableWhenDisabled = props.focusableWhenDisabled === true;
 
   const dimension = tokens.controlHeights[size];
-  const radius = isAttached ? 0 : resolveIconButtonRadius(tokens, dimension, shape);
+  const radius = isAttached
+    ? 0
+    : resolveIconButtonRadius(tokens, dimension, shape, config.geometry.borderRadiusCap);
   const minTouchTarget = config.geometry.touchTargetMin;
   const hitSlop = Math.max(0, Math.ceil((minTouchTarget - dimension) / 2));
 
@@ -137,7 +148,8 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const handleHoverOut = useCallback((): void => {
     setHovered(false);
     setPressed(false);
-  }, []);
+    magnetic.onPointerLeave();
+  }, [magnetic]);
 
   const handleFocus = useCallback((): void => {
     setFocused(true);
@@ -171,21 +183,21 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const showTooltip =
     props.tooltip !== undefined && props.tooltip.length > 0 && (hovered || focused);
 
-  const iconSize = Math.max(14, Math.round(dimension * 0.5));
+  const iconSize = ICON_BUTTON_SIZE_BY_SIZE[size];
   const rawIcon = isActive && props.activeIcon !== undefined ? props.activeIcon : props.icon;
   const renderedIcon = isLoading ? (
-    <Box
-      ariaHidden
+    <TextPrimitive
+      as="span"
       style={{
         display: "inline-flex",
         alignItems: "center",
         animation: reducedMotion ? undefined : "vx-spin 0.9s linear infinite",
       }}
     >
-      <StructuralIcon name="refresh" size={iconSize} strokeWidth={config.icons.strokeWidth} />
-    </Box>
+      <Icon name="arrow-clockwise" size={iconSize} />
+    </TextPrimitive>
   ) : (
-    renderIconSlot(rawIcon, { size: iconSize, strokeWidth: config.icons.strokeWidth })
+    renderIconSlot(rawIcon, { size: iconSize })
   );
 
   const nativeDisabled = isEffectivelyDisabled && !isFocusableWhenDisabled;
@@ -193,49 +205,47 @@ export function IconButton(props: IconButtonProps): ReactElement {
 
   return (
     <Box style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
-      <PressablePrimitive
-        ariaDescribedBy={showTooltip ? tooltipId : undefined}
-        ariaDisabled={ariaDisabled ? true : undefined}
-        ariaLabel={props.ariaLabel}
-        ariaPressed={props.active !== undefined ? isActive : undefined}
-        disabled={nativeDisabled}
-        hitSlop={hitSlop}
-        id={props.id}
-        onBlur={handleBlur}
-        onFocus={handleFocus}
-        onHoverIn={handleHoverIn}
-        onHoverOut={handleHoverOut}
-        onPress={handlePress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        ref={props.ref}
-        style={{
-          display: "inline-flex",
-          padding: 0,
-          margin: 0,
-          borderWidth: 0,
-          backgroundColor: "transparent",
-          minWidth: minTouchTarget,
-          minHeight: minTouchTarget,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        testId={props.testId}
-        type={props.type ?? "button"}
+      <Box
+        onPointerDown={ripple.triggerRipple}
+        onPointerEnter={handleHoverIn}
+        onPointerLeave={handleHoverOut}
+        onPointerMove={magnetic.onPointerMove}
+        style={{ display: "inline-flex" }}
       >
-        <Box
-          onPointerDown={ripple.triggerRipple}
-          onPointerLeave={magnetic.onPointerLeave}
-          onPointerMove={magnetic.onPointerMove}
+        <MotionView
+          opacity={pressMotion.opacity}
+          scale={pressMotion.scale}
           style={{ display: "inline-flex" }}
+          tier="micro"
+          translateX={magnetic.offsetX}
+          translateY={pressMotion.translateY + magnetic.offsetY}
         >
-          <MotionView
-            opacity={pressMotion.opacity}
-            scale={pressMotion.scale}
-            style={{ display: "inline-flex" }}
-            tier="micro"
-            translateX={magnetic.offsetX}
-            translateY={pressMotion.translateY + magnetic.offsetY}
+          <PressablePrimitive
+            ariaDescribedBy={showTooltip ? tooltipId : undefined}
+            ariaDisabled={ariaDisabled ? true : undefined}
+            ariaLabel={props.ariaLabel}
+            ariaPressed={props.active !== undefined ? isActive : undefined}
+            disabled={nativeDisabled}
+            hitSlop={hitSlop}
+            id={props.id}
+            onBlur={handleBlur}
+            onFocus={handleFocus}
+            onPress={handlePress}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
+            ref={props.ref}
+            style={{
+              display: "inline-flex",
+              padding: 0,
+              margin: 0,
+              borderWidth: 0,
+              backgroundColor: "transparent",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            suppressDefaultFocusRing
+            testId={props.testId}
+            type={props.type ?? "button"}
           >
             <SurfaceFrame
               as="span"
@@ -248,8 +258,8 @@ export function IconButton(props: IconButtonProps): ReactElement {
               tone={tone}
             >
               {ripple.ripples.map((wave) => (
-                <Box
-                  ariaHidden
+                <TextPrimitive
+                  as="span"
                   key={wave.id}
                   style={{
                     position: "absolute",
@@ -263,12 +273,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
                     backgroundColor: "currentColor",
                     pointerEvents: "none",
                     animation:
-                      "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-exit) forwards",
+                      "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-standard) forwards",
                   }}
                 />
               ))}
-              <Box
-                ariaHidden
+              <TextPrimitive
+                as="span"
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -280,11 +290,11 @@ export function IconButton(props: IconButtonProps): ReactElement {
                 }}
               >
                 {renderedIcon}
-              </Box>
+              </TextPrimitive>
             </SurfaceFrame>
-          </MotionView>
-        </Box>
-      </PressablePrimitive>
+          </PressablePrimitive>
+        </MotionView>
+      </Box>
       {showTooltip ? (
         <Box
           id={tooltipId}

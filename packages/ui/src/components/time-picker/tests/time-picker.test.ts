@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { TimePicker } from "../../../../dist/components/time-picker/index.js";
 
@@ -36,7 +36,8 @@ await describe("TimePicker", async () => {
       assert.equal(tree.getByTestId("tp-hours").textContent, "09");
       assert.equal(tree.getByTestId("tp-minutes").textContent, "15");
       assert.equal(tree.getByTestId("tp-seconds").textContent, "30");
-      assert.equal(tree.getByTestId("tp-period").textContent, "AM");
+      assert.equal(tree.getByTestId("tp-period-am").getAttribute("aria-pressed"), "true");
+      assert.equal(tree.getByTestId("tp-period-pm").getAttribute("aria-pressed"), "false");
 
       act(() => {
         tree.getByTestId("tp-minutes-inc").click();
@@ -44,7 +45,12 @@ await describe("TimePicker", async () => {
       assert.deepEqual(changes[0], { hours: 9, minutes: 30, seconds: 30 });
 
       act(() => {
-        tree.getByTestId("tp-period").click();
+        tree.getByTestId("tp-period-am").click();
+      });
+      assert.equal(changes.length, 1);
+
+      act(() => {
+        tree.getByTestId("tp-period-pm").click();
       });
       assert.deepEqual(changes[1], { hours: 21, minutes: 15, seconds: 30 });
     } finally {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { useColorScheme, useVolouxTokens } from "@voloux/surface";
 import { SkipLink, Stack, Surface, Text } from "@voloux/ui";
+import { useColorScheme, useVolouxTokens } from "@voloux/ui/surface";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactElement } from "react";

@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { AvatarPresence } from "./avatar-presence.js";
 import type { AvatarShape } from "./avatar-shape.js";
@@ -15,6 +15,7 @@ export interface AvatarProps {
   readonly shape?: AvatarShape | undefined;
   readonly tone?: SemanticTone | undefined;
   readonly presence?: AvatarPresence | undefined;
+  readonly pulse?: boolean | undefined;
   readonly storyRing?: boolean | undefined;
   readonly decorative?: boolean | undefined;
   readonly ariaLabel?: string | undefined;

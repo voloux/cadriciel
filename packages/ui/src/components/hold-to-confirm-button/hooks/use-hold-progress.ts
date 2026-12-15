@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { HapticEvent } from "@voloux/motion";
+import type { HapticEvent } from "@voloux/ui/motion";
 
 import type { HoldProgressOptions } from "../types/hold-progress-options.js";
 import type { HoldProgressState } from "../types/hold-progress-state.js";

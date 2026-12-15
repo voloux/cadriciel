@@ -11,12 +11,6 @@
     "test": "node --test ./tests/storybook-coverage.test.ts"
   },
   "dependencies": {
-    "@voloux/config": "workspace:*",
-    "@voloux/core": "workspace:*",
-    "@voloux/motion": "workspace:*",
-    "@voloux/primitives": "workspace:*",
-    "@voloux/surface": "workspace:*",
-    "@voloux/tokens": "workspace:*",
     "@voloux/ui": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1"

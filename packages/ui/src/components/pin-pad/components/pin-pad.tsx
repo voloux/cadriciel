@@ -1,19 +1,21 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { buildPinPadDigits } from "../utils/build-pin-pad-digits.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { PinPadProps } from "../types/pin-pad-props.js";
 
@@ -26,6 +28,38 @@ function resolveKeyStateChange(
     return next;
   }
   return prev === keyId ? null : prev;
+}
+
+interface PasteTargetLike {
+  readonly addEventListener: (type: string, listener: (event: unknown) => void) => void;
+  readonly removeEventListener: (type: string, listener: (event: unknown) => void) => void;
+}
+
+function isPasteTargetLike(value: unknown): value is PasteTargetLike {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "addEventListener" in value &&
+    typeof value.addEventListener === "function" &&
+    "removeEventListener" in value &&
+    typeof value.removeEventListener === "function"
+  );
+}
+
+function extractPastedText(event: unknown): string {
+  if (typeof event !== "object" || event === null || !("clipboardData" in event)) {
+    return "";
+  }
+  const clipboard: unknown = Reflect.get(event, "clipboardData");
+  if (typeof clipboard !== "object" || clipboard === null) {
+    return "";
+  }
+  const getDataFn: unknown = Reflect.get(clipboard, "getData");
+  if (typeof getDataFn !== "function") {
+    return "";
+  }
+  const text: unknown = Reflect.apply(getDataFn, clipboard, ["text"]);
+  return typeof text === "string" ? text : "";
 }
 
 interface PinDotSlot {
@@ -122,10 +156,12 @@ function PinPadDigitButton(props: PinPadDigitButtonProps): ReactElement {
           outline: "none",
           cursor: props.isDisabled ? "not-allowed" : "pointer",
         }}
+        suppressDefaultFocusRing
         testId={props.testId}
         type="button"
       >
         <SurfaceFrame
+          as="span"
           emphasis="soft"
           radius={props.radiusFull}
           state={props.surfaceState}
@@ -141,8 +177,8 @@ function PinPadDigitButton(props: PinPadDigitButtonProps): ReactElement {
           tier="raised"
         >
           {ripples.map((ripple) => (
-            <Box
-              ariaHidden
+            <TextPrimitive
+              as="span"
               key={ripple.id}
               style={{
                 position: "absolute",
@@ -156,7 +192,7 @@ function PinPadDigitButton(props: PinPadDigitButtonProps): ReactElement {
                 backgroundColor: props.rippleColor,
                 pointerEvents: "none",
                 animation:
-                  "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-exit) forwards",
+                  "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-standard) forwards",
               }}
             />
           ))}
@@ -165,6 +201,7 @@ function PinPadDigitButton(props: PinPadDigitButtonProps): ReactElement {
             style={{
               fontSize: props.fontSize,
               fontWeight: props.fontWeight,
+              fontVariantNumeric: "tabular-nums",
               color: props.textColor,
             }}
           >
@@ -181,7 +218,7 @@ export function PinPad(props: PinPadProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -191,6 +228,15 @@ export function PinPad(props: PinPadProps): ReactElement {
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const isScrambled = props.scrambled === true;
   const showBiometric = props.showBiometric === true;
+  const rootNodeRef = useRef<unknown>(null);
+  const prevInvalidRef = useRef(isInvalid);
+
+  useEffect(() => {
+    if (isInvalid && !prevInvalidRef.current) {
+      tactile.trigger("warningError");
+    }
+    prevInvalidRef.current = isInvalid;
+  }, [isInvalid, tactile]);
 
   const [internalValue, setInternalValue] = useState(
     (props.defaultValue ?? "").replaceAll(/\D/g, "").slice(0, length),
@@ -198,6 +244,7 @@ export function PinPad(props: PinPadProps): ReactElement {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const currentValue = (props.value ?? internalValue).replaceAll(/\D/g, "").slice(0, length);
   const isBackspaceDisabled = isDisabled || currentValue.length === 0;
@@ -242,11 +289,11 @@ export function PinPad(props: PinPadProps): ReactElement {
       }
       props.onChange?.(nextValue);
       if (nextValue.length === length) {
-        haptics.trigger("success");
+        tactile.trigger("success");
         props.onComplete?.(nextValue);
       }
     },
-    [props, length, haptics],
+    [props, length, tactile],
   );
 
   const handleDigitPress = useCallback(
@@ -254,35 +301,63 @@ export function PinPad(props: PinPadProps): ReactElement {
       if (isDisabled || currentValue.length >= length) {
         return;
       }
-      haptics.trigger("impactLight");
+      tactile.trigger("impactLight");
       updateValue(`${currentValue}${digit}`);
     },
-    [isDisabled, currentValue, length, haptics, updateValue],
+    [isDisabled, currentValue, length, tactile, updateValue],
   );
 
   const handleBackspace = useCallback((): void => {
     if (isDisabled || currentValue.length === 0) {
       return;
     }
-    haptics.trigger("impactLight");
+    tactile.trigger("impactLight");
     updateValue(currentValue.slice(0, -1));
-  }, [isDisabled, currentValue, haptics, updateValue]);
+  }, [isDisabled, currentValue, tactile, updateValue]);
 
   const handleClearAll = useCallback((): void => {
     if (isDisabled || currentValue.length === 0) {
       return;
     }
-    haptics.trigger("impactLight");
+    tactile.trigger("impactLight");
     updateValue("");
-  }, [isDisabled, currentValue, haptics, updateValue]);
+  }, [isDisabled, currentValue, tactile, updateValue]);
 
   const handleBiometricPress = useCallback((): void => {
     if (isDisabled) {
       return;
     }
-    haptics.trigger("impactLight");
+    tactile.trigger("impactLight");
     props.onBiometric?.();
-  }, [isDisabled, haptics, props]);
+  }, [isDisabled, tactile, props]);
+
+  useEffect(() => {
+    const node = rootNodeRef.current;
+    if (!isPasteTargetLike(node)) {
+      return undefined;
+    }
+    const onPaste = (event: unknown): void => {
+      if (isDisabled) {
+        return;
+      }
+      const digitsOnly = extractPastedText(event).replaceAll(/\D/g, "").slice(0, length);
+      if (digitsOnly.length === 0) {
+        return;
+      }
+      if (typeof event === "object" && event !== null) {
+        const preventDefaultFn: unknown = Reflect.get(event, "preventDefault");
+        if (typeof preventDefaultFn === "function") {
+          Reflect.apply(preventDefaultFn, event, []);
+        }
+      }
+      tactile.trigger("impactLight");
+      updateValue(digitsOnly);
+    };
+    node.addEventListener("paste", onPaste);
+    return (): void => {
+      node.removeEventListener("paste", onPaste);
+    };
+  }, [isDisabled, length, tactile, updateValue]);
 
   const handleRootKeyDown = useCallback(
     (event: { readonly key: string; readonly preventDefault: () => void }): void => {
@@ -297,9 +372,14 @@ export function PinPad(props: PinPadProps): ReactElement {
       if (event.key === "Backspace") {
         event.preventDefault();
         handleBackspace();
+        return;
+      }
+      if (event.key === "Escape" || event.key === "Delete") {
+        event.preventDefault();
+        handleClearAll();
       }
     },
-    [isDisabled, handleDigitPress, handleBackspace],
+    [isDisabled, handleDigitPress, handleBackspace, handleClearAll],
   );
 
   const deriveKeyState = (keyId: string, keyDisabled: boolean): SurfaceInteractionState => {
@@ -324,13 +404,13 @@ export function PinPad(props: PinPadProps): ReactElement {
       flexDirection: "column",
       alignItems: "center",
       gap: 20,
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily.sans, props.style]);
+  }, [config.typography.fontFamily, config.typography.roles.ui, props.style]);
 
   const topDigits = digits.slice(0, 9);
   const lastDigit = digits[9] ?? "0";
@@ -345,6 +425,7 @@ export function PinPad(props: PinPadProps): ReactElement {
       ariaLabel={props.ariaLabel ?? "PIN keypad"}
       id={props.id}
       onKeyDown={handleRootKeyDown}
+      ref={rootNodeRef}
       role="group"
       style={rootStyle}
       tabIndex={isDisabled ? undefined : 0}
@@ -415,7 +496,13 @@ export function PinPad(props: PinPadProps): ReactElement {
               keySize={keySize}
               onDigitPress={handleDigitPress}
               onFocusChange={(next) => {
-                setFocusedKey((prev) => resolveKeyStateChange(prev, keyId, next));
+                setFocusedKey((prev) =>
+                  resolveKeyStateChange(
+                    prev,
+                    keyId,
+                    next !== null && shouldShowFocusRing() ? next : null,
+                  ),
+                );
               }}
               onHoverChange={(next) => {
                 setHoveredKey((prev) => resolveKeyStateChange(prev, keyId, next));
@@ -453,7 +540,7 @@ export function PinPad(props: PinPadProps): ReactElement {
                 setPressedKey((prev) => (prev === "biometric" ? null : prev));
               }}
               onFocus={() => {
-                setFocusedKey("biometric");
+                setFocusedKey(shouldShowFocusRing() ? "biometric" : null);
               }}
               onHoverIn={() => {
                 if (!isDisabled) {
@@ -486,10 +573,12 @@ export function PinPad(props: PinPadProps): ReactElement {
                 outline: "none",
                 cursor: isDisabled ? "not-allowed" : "pointer",
               }}
+              suppressDefaultFocusRing
               testId={props.testId !== undefined ? `${props.testId}-biometric` : undefined}
               type="button"
             >
               <SurfaceFrame
+                as="span"
                 emphasis="ghost"
                 radius={tokens.radii.full}
                 state={deriveKeyState("biometric", isDisabled)}
@@ -503,31 +592,7 @@ export function PinPad(props: PinPadProps): ReactElement {
                 }}
                 tier="base"
               >
-                {!isDisabled && !reducedMotion ? (
-                  <Box
-                    ariaHidden
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      borderRadius: tokens.radii.full,
-                      borderWidth: 2,
-                      borderStyle: "solid",
-                      borderColor: schemeTokens.ramps.brand.step8,
-                      pointerEvents: "none",
-                      animation: "vx-pulse-ring 2s var(--vx-motion-ease-enter) infinite",
-                    }}
-                  />
-                ) : null}
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.medium),
-                    color: schemeTokens.ramps.brand.step11,
-                  }}
-                >
-                  {props.biometricLabel ?? "Bio"}
-                </TextPrimitive>
+                <Icon color={schemeTokens.ramps.brand.step11} name="fingerprint" size={20} />
               </SurfaceFrame>
             </PressablePrimitive>
           </MotionView>
@@ -549,7 +614,13 @@ export function PinPad(props: PinPadProps): ReactElement {
           keySize={keySize}
           onDigitPress={handleDigitPress}
           onFocusChange={(next) => {
-            setFocusedKey((prev) => resolveKeyStateChange(prev, `digit-${lastDigit}`, next));
+            setFocusedKey((prev) =>
+              resolveKeyStateChange(
+                prev,
+                `digit-${lastDigit}`,
+                next !== null && shouldShowFocusRing() ? next : null,
+              ),
+            );
           }}
           onHoverChange={(next) => {
             setHoveredKey((prev) => resolveKeyStateChange(prev, `digit-${lastDigit}`, next));
@@ -584,7 +655,7 @@ export function PinPad(props: PinPadProps): ReactElement {
               setPressedKey((prev) => (prev === "backspace" ? null : prev));
             }}
             onFocus={() => {
-              setFocusedKey("backspace");
+              setFocusedKey(shouldShowFocusRing() ? "backspace" : null);
             }}
             onHoverIn={() => {
               if (!isBackspaceDisabled) {
@@ -618,10 +689,12 @@ export function PinPad(props: PinPadProps): ReactElement {
               outline: "none",
               cursor: isBackspaceDisabled ? "not-allowed" : "pointer",
             }}
+            suppressDefaultFocusRing
             testId={props.testId !== undefined ? `${props.testId}-backspace` : undefined}
             type="button"
           >
             <SurfaceFrame
+              as="span"
               emphasis="ghost"
               radius={tokens.radii.full}
               state={deriveKeyState("backspace", isBackspaceDisabled)}
@@ -634,7 +707,7 @@ export function PinPad(props: PinPadProps): ReactElement {
               }}
               tier="base"
             >
-              <StructuralIcon name="chevron-left" size={18} />
+              <Icon mirrorInRtl name="backspace" size={20} />
             </SurfaceFrame>
           </PressablePrimitive>
         </MotionView>

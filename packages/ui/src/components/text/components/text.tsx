@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveTextStyle } from "../styles/resolve-text-style.js";
 
@@ -68,17 +68,18 @@ export function Text(props: TextProps): ReactElement {
   );
 
   const expandableTextStyle = useMemo(() => {
+    const withPretty = tag === "p" ? { ...textStyle, textWrap: "pretty" as const } : textStyle;
     if (!canExpand || reducedMotion) {
-      return textStyle;
+      return withPretty;
     }
     return {
-      ...textStyle,
+      ...withPretty,
       transition: "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
       animation: expanded
         ? "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter) both"
         : undefined,
     };
-  }, [canExpand, expanded, reducedMotion, textStyle]);
+  }, [tag, canExpand, expanded, reducedMotion, textStyle]);
 
   const toggleStyle = useMemo(() => {
     const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
@@ -88,8 +89,9 @@ export function Text(props: TextProps): ReactElement {
       backgroundColor: "transparent",
       borderWidth: 0,
       color: schemeTokens.ramps.brand.step11,
+      fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
       fontSize: tokens.typography.sm.fontSize,
-      lineHeight: tokens.typography.sm.lineHeight,
+      lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
       cursor: "pointer" as const,
       display: "inline-flex" as const,
       alignItems: "center" as const,
@@ -97,7 +99,7 @@ export function Text(props: TextProps): ReactElement {
         ? undefined
         : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
     };
-  }, [tokens, scheme, reducedMotion]);
+  }, [tokens, config.typography.fontFamily, config.typography.roles.body, scheme, reducedMotion]);
 
   const handleToggle = useCallback((): void => {
     setExpanded((previous) => !previous);
@@ -146,7 +148,12 @@ export function Text(props: TextProps): ReactElement {
       >
         <TextPrimitive
           as="span"
-          style={{ color: toggleStyle.color, fontSize: toggleStyle.fontSize }}
+          style={{
+            color: toggleStyle.color,
+            fontFamily: toggleStyle.fontFamily,
+            fontSize: toggleStyle.fontSize,
+            lineHeight: toggleStyle.lineHeight,
+          }}
         >
           {expanded ? collapseLabel : expandLabel}
         </TextPrimitive>

@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveHighlightMarkStyle } from "../styles/resolve-highlight-mark-style.js";
 import { segmentHighlightText } from "../utils/segment-highlight-text.js";

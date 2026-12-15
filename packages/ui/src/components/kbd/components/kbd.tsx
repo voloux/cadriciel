@@ -1,8 +1,8 @@
 import { Fragment, useMemo } from "react";
 
-import { MotionView } from "@voloux/motion";
-import { Box, TextPrimitive, isApplePlatform } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView } from "@voloux/ui/motion";
+import { Box, TextPrimitive, isApplePlatform } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveKbdStyle } from "../styles/resolve-kbd-style.js";
 import { formatKbdSequence } from "../utils/format-kbd-sequence.js";
@@ -59,8 +59,9 @@ export function Kbd(props: KbdProps): ReactElement {
             <TextPrimitive
               as="span"
               style={{
+                fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
                 fontSize: tokens.typography.xs.fontSize,
-                lineHeight: tokens.typography.xs.lineHeight,
+                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                 color: schemeTokens.foregroundMuted,
               }}
             >

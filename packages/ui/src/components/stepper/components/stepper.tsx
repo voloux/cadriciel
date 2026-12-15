@@ -1,21 +1,15 @@
 import { useCallback, useMemo } from "react";
 
-import { useHaptics, useReducedMotion } from "@voloux/motion";
-import {
-  Box,
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { resolveStepStatus } from "../utils/resolve-step-status.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { StepperItem } from "../types/stepper-item.js";
 import type { StepperProps } from "../types/stepper-props.js";
@@ -93,10 +87,13 @@ function renderBadgeGraphic(
     );
   }
   if (status === "error") {
-    return <StructuralIcon name="alert-circle" size={14} />;
+    return <Icon name="exclamation-circle" size={14} />;
   }
   return (
-    <TextPrimitive as="span" style={{ fontFamily, fontSize, fontWeight }}>
+    <TextPrimitive
+      as="span"
+      style={{ fontFamily, fontSize, fontWeight, fontVariantNumeric: "tabular-nums" }}
+    >
       {String(index + 1)}
     </TextPrimitive>
   );
@@ -113,8 +110,9 @@ export function Stepper(props: StepperProps): ReactElement {
 
   const orientation = props.orientation ?? "horizontal";
   const isVertical = orientation === "vertical";
+  const isRtl = config.layout.direction === "rtl";
   const isLinear = props.linear === true;
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const { onStepClick } = props;
 
@@ -173,8 +171,16 @@ export function Stepper(props: StepperProps): ReactElement {
           connectorTransform = status === "completed" ? "scaleX(1)" : "scaleX(0)";
         }
 
+        let connectorOrigin: string;
+        if (isVertical) {
+          connectorOrigin = "center top";
+        } else {
+          connectorOrigin = isRtl ? "right center" : "left center";
+        }
+
         const stepContent = (
-          <Box
+          <TextPrimitive
+            as="span"
             style={{
               display: "flex",
               flexDirection: "row",
@@ -182,7 +188,8 @@ export function Stepper(props: StepperProps): ReactElement {
               gap: tokens.spacing["2.5"] ?? 10,
             }}
           >
-            <Box
+            <TextPrimitive
+              as="span"
               style={{
                 position: "relative",
                 display: "inline-flex",
@@ -193,21 +200,6 @@ export function Stepper(props: StepperProps): ReactElement {
                 flexShrink: 0,
               }}
             >
-              {status === "active" && !isMotionReduced ? (
-                <Box
-                  ariaHidden
-                  style={{
-                    position: "absolute",
-                    inset: -2,
-                    borderRadius: tokens.radii.full,
-                    borderWidth: 2,
-                    borderStyle: "solid",
-                    borderColor: schemeTokens.ramps.brand.step8,
-                    pointerEvents: "none",
-                    animation: "vx-pulse-ring 2s var(--vx-motion-ease-standard) infinite",
-                  }}
-                />
-              ) : null}
               <SurfaceFrame
                 as="span"
                 emphasis={badgeEmphasis}
@@ -221,12 +213,14 @@ export function Stepper(props: StepperProps): ReactElement {
                   height: STEP_BADGE_SIZE,
                   flexShrink: 0,
                   boxSizing: "border-box",
+                  boxShadow:
+                    status === "active" ? `0 0 0 3px ${schemeTokens.ramps.brand.step3}` : undefined,
                   animation:
                     (status === "completed" || status === "active") && !isMotionReduced
                       ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                       : undefined,
                   transition: !isMotionReduced
-                    ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
+                    ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
                     : undefined,
                 }}
                 tier="base"
@@ -242,9 +236,9 @@ export function Stepper(props: StepperProps): ReactElement {
                   isMotionReduced,
                 )}
               </SurfaceFrame>
-            </Box>
+            </TextPrimitive>
 
-            <Box style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <TextPrimitive as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <TextPrimitive
                 as="span"
                 style={{
@@ -279,8 +273,8 @@ export function Stepper(props: StepperProps): ReactElement {
                   {step.description}
                 </TextPrimitive>
               ) : null}
-            </Box>
-          </Box>
+            </TextPrimitive>
+          </TextPrimitive>
         );
 
         return (
@@ -309,7 +303,7 @@ export function Stepper(props: StepperProps): ReactElement {
                   margin: 0,
                   borderWidth: 0,
                   backgroundColor: "transparent",
-                  textAlign: "left",
+                  textAlign: "start",
                   opacity: isStepDisabled ? 0.55 : 1,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined}
@@ -336,7 +330,7 @@ export function Stepper(props: StepperProps): ReactElement {
                         position: "relative",
                         width: 2,
                         height: 24,
-                        marginLeft: STEP_BADGE_SIZE / 2 + 3,
+                        marginInlineStart: STEP_BADGE_SIZE / 2 + 3,
                         backgroundColor: schemeTokens.borderSubtle,
                         borderRadius: tokens.radii.full,
                         overflow: "hidden",
@@ -366,7 +360,7 @@ export function Stepper(props: StepperProps): ReactElement {
                     height: "100%",
                     backgroundColor: schemeTokens.ramps.brand.step9,
                     borderRadius: tokens.radii.full,
-                    transformOrigin: isVertical ? "center top" : "left center",
+                    transformOrigin: connectorOrigin,
                     transform: connectorTransform,
                     transition: !isMotionReduced
                       ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"

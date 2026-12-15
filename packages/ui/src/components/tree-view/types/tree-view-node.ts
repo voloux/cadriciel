@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { TreeNodeInput } from "@voloux/core";
+import type { TreeNodeInput } from "@voloux/ui/core";
 
 export interface TreeViewNode extends TreeNodeInput {
   readonly id: string;

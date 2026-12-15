@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { QrCode } from "../../../../dist/components/qr-code/index.js";
 

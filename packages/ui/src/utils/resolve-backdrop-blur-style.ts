@@ -1,4 +1,4 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 export function resolveBackdropBlurStyle(options: {
   readonly scrim: string;

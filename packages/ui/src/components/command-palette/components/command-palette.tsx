@@ -1,25 +1,27 @@
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   FocusScopePrimitive,
   PortalPrimitive,
   PressablePrimitive,
-  StructuralIcon,
+  Icon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
+} from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { Highlight } from "../../highlight/index.js";
@@ -28,7 +30,7 @@ import { orderCommandItems } from "../utils/order-command-items.js";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { CommandPaletteItem } from "../types/command-palette-item.js";
 import type { CommandPaletteProps } from "../types/command-palette-props.js";
@@ -101,6 +103,47 @@ function findNextEnabledIndex(
   return startIndex;
 }
 
+function findBoundaryEnabledIndex(items: readonly OrderedCommandItem[], fromEnd: boolean): number {
+  if (items.length === 0) {
+    return -1;
+  }
+  if (!fromEnd) {
+    for (let i = 0; i < items.length; i += 1) {
+      const entry = items[i];
+      if (entry !== undefined && entry.item.disabled !== true) {
+        return i;
+      }
+    }
+    return 0;
+  }
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    const entry = items[i];
+    if (entry !== undefined && entry.item.disabled !== true) {
+      return i;
+    }
+  }
+  return items.length - 1;
+}
+
+function findPagedEnabledIndex(
+  items: readonly OrderedCommandItem[],
+  startIndex: number,
+  step: number,
+): number {
+  if (items.length === 0) {
+    return -1;
+  }
+  const target = Math.max(0, Math.min(items.length - 1, startIndex + step));
+  const dir: 1 | -1 = step >= 0 ? 1 : -1;
+  for (let i = target; i >= 0 && i < items.length; i += dir) {
+    const entry = items[i];
+    if (entry !== undefined && entry.item.disabled !== true) {
+      return i;
+    }
+  }
+  return findBoundaryEnabledIndex(items, step >= 0);
+}
+
 interface StaggeredPaletteRowProps {
   readonly index: number;
   readonly reducedMotion: boolean;
@@ -139,7 +182,15 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
+
+  const prevOpenRef = useRef(props.open);
+  useEffect(() => {
+    if (!prevOpenRef.current && props.open) {
+      tactile.trigger("impactLight");
+    }
+    prevOpenRef.current = props.open;
+  }, [props.open, tactile]);
 
   useBodyScrollLock(props.open);
 
@@ -152,6 +203,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   const [query, setQuery] = useState("");
   const [pageStack, setPageStack] = useState<readonly CommandPaletteItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [closeHovered, setCloseHovered] = useState(false);
 
   const presence = usePresence(props.open, { exitDurationMs: 140 });
   const isExiting = presence.phase === "exiting";
@@ -209,18 +261,20 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   }, [props.open, activeItemId]);
 
   const handleClose = useCallback((): void => {
+    tactile.trigger("impactLight");
     setQuery("");
     setPageStack([]);
     setActiveIndex(0);
     if (onOpenChange !== undefined) {
       onOpenChange(false);
     }
-  }, [onOpenChange]);
+  }, [onOpenChange, tactile]);
 
   const handlePopPage = useCallback((): void => {
+    tactile.trigger("impactLight");
     setPageStack((prev) => (prev.length > 0 ? prev.slice(0, -1) : prev));
     setActiveIndex(0);
-  }, []);
+  }, [tactile]);
 
   const activateItem = useCallback(
     (item: CommandPaletteItem): void => {
@@ -228,19 +282,19 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
         return;
       }
       if (item.children !== undefined && item.children.length > 0) {
-        haptics.trigger("selection");
+        tactile.trigger("selection");
         setPageStack((prev) => [...prev, item]);
         setQuery("");
         setActiveIndex(0);
         return;
       }
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onSelect !== undefined) {
         onSelect(item);
       }
       handleClose();
     },
-    [haptics, onSelect, handleClose],
+    [tactile, onSelect, handleClose],
   );
 
   const handleChangeText = useCallback((nextText: string): void => {
@@ -254,6 +308,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
         event.preventDefault();
         if (filteredItems.length > 0) {
           setActiveIndex((prev) => findNextEnabledIndex(filteredItems, prev, 1));
+          tactile.trigger("selection");
         }
         return;
       }
@@ -261,6 +316,39 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
         event.preventDefault();
         if (filteredItems.length > 0) {
           setActiveIndex((prev) => findNextEnabledIndex(filteredItems, prev, -1));
+          tactile.trigger("selection");
+        }
+        return;
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        if (filteredItems.length > 0) {
+          setActiveIndex(findBoundaryEnabledIndex(filteredItems, false));
+          tactile.trigger("selection");
+        }
+        return;
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        if (filteredItems.length > 0) {
+          setActiveIndex(findBoundaryEnabledIndex(filteredItems, true));
+          tactile.trigger("selection");
+        }
+        return;
+      }
+      if (event.key === "PageDown") {
+        event.preventDefault();
+        if (filteredItems.length > 0) {
+          setActiveIndex((prev) => findPagedEnabledIndex(filteredItems, prev, 5));
+          tactile.trigger("selection");
+        }
+        return;
+      }
+      if (event.key === "PageUp") {
+        event.preventDefault();
+        if (filteredItems.length > 0) {
+          setActiveIndex((prev) => findPagedEnabledIndex(filteredItems, prev, -5));
+          tactile.trigger("selection");
         }
         return;
       }
@@ -286,10 +374,21 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
       query.length,
       pageStack.length,
       handlePopPage,
+      tactile,
     ],
   );
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const swipe = useSwipeGesture({
+    axis: "vertical",
+    allowPositive: true,
+    allowNegative: false,
+    onSwipeCommit: () => {
+      handleClose();
+    },
+  });
+
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const isRtl = config.layout.direction === "rtl";
 
   const handleScrimPointerDown = useCallback((): void => {
     pointerDownInsidePanelRef.current = false;
@@ -304,11 +403,74 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   }, [handleClose]);
 
   const handleDialogPointerDown = useCallback(
-    (event: { readonly stopPropagation: () => void }): void => {
+    (event: {
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+      readonly stopPropagation: () => void;
+    }): void => {
       pointerDownInsidePanelRef.current = true;
       event.stopPropagation();
+      swipe.handlers.onPointerDown({
+        pointerId: event.pointerId ?? 0,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      });
     },
-    [],
+    [swipe.handlers],
+  );
+
+  const handleDialogPointerMove = useCallback(
+    (event: {
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+    }): void => {
+      swipe.handlers.onPointerMove({
+        pointerId: event.pointerId ?? 0,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      });
+    },
+    [swipe.handlers],
+  );
+
+  const handleDialogPointerUp = useCallback(
+    (event: {
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+    }): void => {
+      swipe.handlers.onPointerUp({
+        pointerId: event.pointerId ?? 0,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      });
+    },
+    [swipe.handlers],
+  );
+
+  const handleDialogPointerCancel = useCallback(
+    (event: {
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+    }): void => {
+      swipe.handlers.onPointerCancel({
+        pointerId: event.pointerId ?? 0,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      });
+    },
+    [swipe.handlers],
   );
 
   const handleDialogClick = useCallback((event: { readonly stopPropagation: () => void }): void => {
@@ -410,14 +572,26 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
             ariaModal
             id={rootId}
             onClick={handleDialogClick}
+            onLostPointerCapture={handleDialogPointerCancel}
+            onPointerCancel={handleDialogPointerCancel}
             onPointerDown={handleDialogPointerDown}
+            onPointerMove={handleDialogPointerMove}
+            onPointerUp={handleDialogPointerUp}
             ref={props.ref}
             role="dialog"
-            style={dialogStyle}
+            style={{
+              ...dialogStyle,
+              transform:
+                swipe.offsetPx !== 0 ? `translate3d(0, ${String(swipe.offsetPx)}px, 0)` : undefined,
+              transition:
+                swipe.isSwiping || isMotionReduced
+                  ? "none"
+                  : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
             testId={props.testId}
           >
             <SurfaceFrame
-              emphasis="outline"
+              emphasis="soft"
               radius={tokens.radii.lg}
               style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
               tier="floating"
@@ -431,12 +605,13 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   gap: tokens.spacing["2"] ?? 8,
                   paddingInline: tokens.spacing["3.5"] ?? 14,
                   paddingBlock: tokens.spacing["2.5"] ?? 10,
+                  borderWidth: 0,
                   borderBottomWidth: 1,
                   borderStyle: "solid",
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <StructuralIcon color={schemeTokens.foregroundMuted} name="search" size={16} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size={16} />
 
                 {activeParent !== undefined ? (
                   <PressablePrimitive
@@ -457,7 +632,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     testId={props.testId !== undefined ? `${props.testId}-back` : undefined}
                     type="button"
                   >
-                    <StructuralIcon name="chevron-left" size={12} />
+                    <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={12} />
                     <TextPrimitive
                       as="span"
                       style={{
@@ -498,22 +673,35 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
 
                 <PressablePrimitive
                   ariaLabel="Close command palette"
+                  onHoverIn={() => {
+                    setCloseHovered(true);
+                  }}
+                  onHoverOut={() => {
+                    setCloseHovered(false);
+                  }}
                   onPress={handleClose}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    minWidth: config.geometry.touchTargetMin,
-                    minHeight: config.geometry.touchTargetMin,
+                    width: 32,
+                    height: 32,
+                    flexShrink: 0,
                     padding: 0,
+                    borderRadius: tokens.radii.sm,
                     borderWidth: 0,
-                    backgroundColor: "transparent",
-                    color: schemeTokens.foregroundMuted,
+                    backgroundColor: closeHovered
+                      ? schemeTokens.ramps.neutral.step3
+                      : "transparent",
+                    color: closeHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted,
+                    transition: !isMotionReduced
+                      ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                      : undefined,
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-close` : undefined}
                   type="button"
                 >
-                  <StructuralIcon name="close" size={14} />
+                  <Icon name="x-lg" size={14} />
                 </PressablePrimitive>
               </Box>
 
@@ -547,7 +735,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
                   >
-                    <StructuralIcon color={schemeTokens.foregroundMuted} name="search" size={20} />
+                    <Icon color={schemeTokens.foregroundMuted} name="search" size={20} />
                     <TextPrimitive
                       as="span"
                       style={{
@@ -574,33 +762,40 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                         }}
                         style={{
                           display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          paddingInline: tokens.spacing["3"] ?? 12,
-                          paddingBlock: tokens.spacing["1.5"] ?? 6,
-                          borderRadius: tokens.radii.sm,
-                          borderWidth: 1,
-                          borderStyle: "solid",
-                          borderColor: schemeTokens.borderStrong,
-                          backgroundColor: schemeTokens.canvas,
-                          color: schemeTokens.foreground,
+                          padding: 0,
+                          borderWidth: 0,
+                          backgroundColor: "transparent",
                         }}
                         testId={
                           props.testId !== undefined ? `${props.testId}-clear-search` : undefined
                         }
                         type="button"
                       >
-                        <TextPrimitive
+                        <SurfaceFrame
                           as="span"
+                          emphasis={config.defaults.button.emphasis}
+                          radius={tokens.radii.sm}
                           style={{
-                            fontFamily,
-                            fontSize: tokens.typography.xs.fontSize,
-                            fontWeight: resolveFontWeight(config.typography.weights.medium),
-                            color: schemeTokens.foreground,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            paddingInline: tokens.spacing["3"] ?? 12,
+                            paddingBlock: tokens.spacing["1.5"] ?? 6,
                           }}
+                          tier="base"
+                          tone="neutral"
                         >
-                          Clear search
-                        </TextPrimitive>
+                          <TextPrimitive
+                            as="span"
+                            style={{
+                              fontFamily,
+                              fontSize: tokens.typography.xs.fontSize,
+                              fontWeight: resolveFontWeight(config.typography.weights.medium),
+                            }}
+                          >
+                            Clear search
+                          </TextPrimitive>
+                        </SurfaceFrame>
                       </PressablePrimitive>
                     ) : null}
                   </Box>
@@ -657,6 +852,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                           reducedMotion={isMotionReduced}
                         >
                           <PressablePrimitive
+                            ariaLabel={item.label}
                             ariaSelected={isActive}
                             disabled={item.disabled === true}
                             id={`${rootId}-item-${item.id}`}
@@ -692,7 +888,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 : "transparent",
                               color: schemeTokens.foreground,
                               opacity: item.disabled === true ? 0.5 : 1,
-                              textAlign: "left",
+                              textAlign: "start",
                               transition: !isMotionReduced
                                 ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                                 : undefined,
@@ -704,7 +900,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                             }
                             type="button"
                           >
-                            <Box
+                            <TextPrimitive
+                              as="span"
                               style={{
                                 display: "flex",
                                 flexDirection: "row",
@@ -715,8 +912,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               }}
                             >
                               {item.icon !== undefined ? (
-                                <Box
-                                  ariaHidden
+                                <TextPrimitive
+                                  as="span"
                                   style={{
                                     display: "inline-flex",
                                     alignItems: "center",
@@ -724,9 +921,10 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                   }}
                                 >
                                   {item.icon}
-                                </Box>
+                                </TextPrimitive>
                               ) : null}
-                              <Box
+                              <TextPrimitive
+                                as="span"
                                 style={{
                                   display: "flex",
                                   flexDirection: "column",
@@ -801,10 +999,11 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                     {item.description}
                                   </TextPrimitive>
                                 ) : null}
-                              </Box>
-                            </Box>
+                              </TextPrimitive>
+                            </TextPrimitive>
 
-                            <Box
+                            <TextPrimitive
+                              as="span"
                               style={{
                                 display: "inline-flex",
                                 flexDirection: "row",
@@ -837,13 +1036,13 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 />
                               ) : null}
                               {hasSubpage ? (
-                                <StructuralIcon
+                                <Icon
                                   color={schemeTokens.foregroundMuted}
-                                  name="chevron-right"
+                                  name={isRtl ? "chevron-left" : "chevron-right"}
                                   size={14}
                                 />
                               ) : null}
-                            </Box>
+                            </TextPrimitive>
                           </PressablePrimitive>
                         </StaggeredPaletteRow>
                       </Fragment>
@@ -863,10 +1062,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   paddingInline: tokens.spacing["3.5"] ?? 14,
                   paddingBlock: tokens.spacing["2"] ?? 8,
                   borderWidth: 0,
-                  borderStyle: "solid",
-                  borderTopWidth: 1,
-                  borderTopColor: schemeTokens.borderSubtle,
-                  backgroundColor: schemeTokens.ramps.neutral.step2,
+                  backgroundColor: "transparent",
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-footer` : undefined}
               >

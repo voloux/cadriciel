@@ -1,19 +1,21 @@
-import { useCallback, useContext, useId, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { formatCurrencyMinorUnits } from "@voloux/core";
-import { useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { formatCurrencyMinorUnits } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useScrubDrag } from "../../../hooks/use-scrub-drag.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 import { parseCurrencyToMinorUnits } from "../utils/parse-currency-to-minor-units.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { CurrencyInputProps } from "../types/currency-input-props.js";
 
@@ -38,6 +40,29 @@ function deriveCurrencyState(
   return "rest";
 }
 
+function toScrubEvent(event: {
+  readonly pointerId?: number | undefined;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly currentTarget?: unknown;
+}): {
+  readonly pointerId: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly shiftKey?: boolean | undefined;
+  readonly altKey?: boolean | undefined;
+  readonly currentTarget?: unknown;
+} {
+  return {
+    pointerId: event.pointerId ?? 1,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    shiftKey: "shiftKey" in event && event.shiftKey === true,
+    altKey: "altKey" in event && event.altKey === true,
+    currentTarget: event.currentTarget,
+  };
+}
+
 export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -58,6 +83,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const [draftText, setDraftText] = useState<string | undefined>(undefined);
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const tactile = useTactileFeedback();
 
   const currentMinorUnits = isControlled
     ? Math.trunc(props.minorUnits ?? 0)
@@ -75,8 +101,9 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const inputId = props.id ?? formField?.fieldId ?? `vx-currency-input-${generatedId}`;
   const describedBy = props.ariaDescribedBy ?? formField?.describedBy;
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
-  const typo = tokens.typography.md;
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const inputLineHeight = Math.round(inputFontSize * 1.4);
 
   const formattedDisplay = useMemo(
     () =>
@@ -90,6 +117,88 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   );
 
   const { onChangeMinorUnits, onCurrencyChange } = props;
+  const majorUnitStep = Math.max(1, 10 ** exponent);
+  const prevInvalidRef = useRef(isInvalid);
+
+  useEffect(() => {
+    if (isInvalid && !prevInvalidRef.current) {
+      tactile.trigger("warningError");
+    }
+    prevInvalidRef.current = isInvalid;
+  }, [isInvalid, tactile]);
+
+  const commitMinorUnits = useCallback(
+    (nextRaw: number): void => {
+      const truncated = Math.trunc(nextRaw);
+      const next = allowNegative ? truncated : Math.max(0, truncated);
+      if (!isControlled) {
+        setUncontrolledMinorUnits(next);
+      }
+      if (focused) {
+        setDraftText((next / majorUnitStep).toFixed(exponent));
+      } else {
+        setDraftText(undefined);
+      }
+      if (onChangeMinorUnits !== undefined) {
+        onChangeMinorUnits(next);
+      }
+    },
+    [allowNegative, exponent, focused, isControlled, majorUnitStep, onChangeMinorUnits],
+  );
+
+  const scrubEnabled =
+    props.scrubbable !== false &&
+    !isDisabled &&
+    !isReadOnly &&
+    config.interaction.scrubbing.enabled;
+
+  const scrub = useScrubDrag({
+    axis: "horizontal",
+    value: currentMinorUnits,
+    min: allowNegative ? undefined : 0,
+    step: majorUnitStep,
+    enabled: props.scrubbable !== false && !isDisabled && !isReadOnly,
+    onValueChange: commitMinorUnits,
+  });
+
+  const handleKeyDown = useCallback(
+    (event: {
+      readonly key: string;
+      readonly shiftKey: boolean;
+      readonly preventDefault: () => void;
+    }): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
+        return;
+      }
+      event.preventDefault();
+      const direction = event.key === "ArrowUp" ? 1 : -1;
+      const multiplier = event.shiftKey ? 10 : 1;
+      const rawNext = currentMinorUnits + direction * majorUnitStep * multiplier;
+      const next = allowNegative ? Math.trunc(rawNext) : Math.max(0, Math.trunc(rawNext));
+      if (next === currentMinorUnits) {
+        tactile.trigger("boundary");
+        return;
+      }
+      if (!allowNegative && next === 0) {
+        tactile.trigger("boundary");
+      } else {
+        tactile.trigger("selection");
+      }
+      commitMinorUnits(next);
+    },
+    [
+      allowNegative,
+      commitMinorUnits,
+      currentMinorUnits,
+      isDisabled,
+      isReadOnly,
+      majorUnitStep,
+      tactile,
+    ],
+  );
 
   const handleChangeText = useCallback(
     (nextText: string): void => {
@@ -137,11 +246,12 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
       if (props.currency === undefined) {
         setUncontrolledCurrency(nextCurrency);
       }
+      tactile.trigger("selection");
       if (onCurrencyChange !== undefined) {
         onCurrencyChange(nextCurrency);
       }
     },
-    [isDisabled, isReadOnly, props.currency, onCurrencyChange],
+    [isDisabled, isReadOnly, props.currency, onCurrencyChange, tactile],
   );
 
   const handlePointerEnter = useCallback((): void => {
@@ -189,6 +299,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={surfaceState}
         style={{
@@ -222,6 +334,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           onBlur={handleBlur}
           onChangeText={handleChangeText}
           onFocus={handleFocus}
+          onKeyDown={handleKeyDown}
           placeholder={props.placeholder}
           readOnly={isReadOnly}
           ref={props.ref}
@@ -234,8 +347,9 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
             backgroundColor: "transparent",
             color: isNegative ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
             fontFamily,
-            fontSize: typo.fontSize,
-            lineHeight: `${String(typo.lineHeight)}px`,
+            fontSize: inputFontSize,
+            lineHeight: `${String(inputLineHeight)}px`,
+            fontVariantNumeric: "tabular-nums",
             padding: 0,
             boxSizing: "border-box",
             transition: reducedMotion
@@ -249,6 +363,41 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         {uniqueCurrencies.length > 0 ? (
           <Box
             ariaLabel="Currency selector"
+            onLostPointerCapture={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onLostPointerCapture(toScrubEvent(event));
+                  }
+                : undefined
+            }
+            onPointerCancel={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onPointerCancel(toScrubEvent(event));
+                  }
+                : undefined
+            }
+            onPointerDown={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onPointerDown(toScrubEvent(event));
+                  }
+                : undefined
+            }
+            onPointerMove={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onPointerMove(toScrubEvent(event));
+                  }
+                : undefined
+            }
+            onPointerUp={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onPointerUp(toScrubEvent(event));
+                  }
+                : undefined
+            }
             role="group"
             style={{
               display: "inline-flex",
@@ -256,7 +405,11 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
               alignItems: "center",
               gap: tokens.spacing["1"] ?? 4,
               flexShrink: 0,
+              cursor: scrubEnabled ? "ew-resize" : undefined,
+              touchAction: scrubEnabled ? "none" : undefined,
+              userSelect: scrubEnabled ? "none" : undefined,
             }}
+            testId={props.testId !== undefined ? `${props.testId}-scrub` : undefined}
           >
             {uniqueCurrencies.map((code) => {
               const isSelected = code === activeCurrency;
@@ -279,6 +432,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
                       : schemeTokens.foregroundMuted,
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
+                    letterSpacing: "0.06em",
                     fontWeight: resolveFontWeight(
                       isSelected
                         ? config.typography.weights.semibold
@@ -300,21 +454,73 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
             })}
           </Box>
         ) : (
-          <TextPrimitive
-            as="span"
+          <Box
+            onLostPointerCapture={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onLostPointerCapture(toScrubEvent(event));
+                  }
+                : undefined
+            }
+            onPointerCancel={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onPointerCancel(toScrubEvent(event));
+                  }
+                : undefined
+            }
+            onPointerDown={
+              scrubEnabled
+                ? (event) => {
+                    event.preventDefault();
+                    scrub.handlers.onPointerDown(toScrubEvent(event));
+                  }
+                : undefined
+            }
+            onPointerMove={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onPointerMove(toScrubEvent(event));
+                  }
+                : undefined
+            }
+            onPointerUp={
+              scrubEnabled
+                ? (event) => {
+                    scrub.handlers.onPointerUp(toScrubEvent(event));
+                  }
+                : undefined
+            }
             style={{
-              fontFamily,
-              fontSize: tokens.typography.xs.fontSize,
-              fontWeight: resolveFontWeight(config.typography.weights.medium),
-              color: focused ? schemeTokens.foreground : schemeTokens.foregroundMuted,
+              display: "inline-flex",
+              alignItems: "center",
               flexShrink: 0,
-              transition: reducedMotion
-                ? undefined
-                : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              cursor: scrubEnabled ? "ew-resize" : undefined,
+              touchAction: scrubEnabled ? "none" : undefined,
+              userSelect: scrubEnabled ? "none" : undefined,
             }}
+            testId={props.testId !== undefined ? `${props.testId}-scrub` : undefined}
           >
-            {activeCurrency}
-          </TextPrimitive>
+            <TextPrimitive
+              as="span"
+              style={{
+                fontFamily,
+                fontSize: tokens.typography.xs.fontSize,
+                letterSpacing: "0.06em",
+                fontWeight: resolveFontWeight(config.typography.weights.medium),
+                color:
+                  focused || scrub.isScrubbing
+                    ? schemeTokens.foreground
+                    : schemeTokens.foregroundMuted,
+                flexShrink: 0,
+                transition: reducedMotion
+                  ? undefined
+                  : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              }}
+            >
+              {activeCurrency}
+            </TextPrimitive>
+          </Box>
         )}
       </SurfaceFrame>
     </Box>

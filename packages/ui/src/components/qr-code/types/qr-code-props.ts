@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { QrErrorCorrection } from "./qr-error-correction.js";
 

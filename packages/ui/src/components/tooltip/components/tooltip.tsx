@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { createTooltipGroupMachine } from "@voloux/core";
-import { usePresence, useReducedMotion } from "@voloux/motion";
-import { Box, MeasuredView, PortalPrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createTooltipGroupMachine } from "@voloux/ui/core";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { Box, MeasuredView, PortalPrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
 import { sharedTooltipGroup } from "../constants/shared-tooltip-group.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { TooltipProps } from "../types/tooltip-props.js";
 
@@ -24,22 +24,24 @@ const DEFAULT_FLOATING_RECT: BoundingRect = { x: 0, y: 0, width: 120, height: 28
 const WARM_GROUP_WINDOW_MS = 300;
 let lastTooltipCloseAtMs = 0;
 
-function resolveTooltipOrigin(placement: string): string {
+function resolveTooltipOrigin(placement: string, isRtl: boolean): string {
+  const startEdge = isRtl ? "right" : "left";
+  const endEdge = isRtl ? "left" : "right";
   if (placement.startsWith("top")) {
     if (placement.endsWith("start")) {
-      return "bottom left";
+      return `bottom ${startEdge}`;
     }
     if (placement.endsWith("end")) {
-      return "bottom right";
+      return `bottom ${endEdge}`;
     }
     return "bottom center";
   }
   if (placement.startsWith("bottom")) {
     if (placement.endsWith("start")) {
-      return "top left";
+      return `top ${startEdge}`;
     }
     if (placement.endsWith("end")) {
-      return "top right";
+      return `top ${endEdge}`;
     }
     return "top center";
   }
@@ -54,6 +56,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
   const tokens = useVolouxTokens();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = config.layout.direction === "rtl";
   const tooltipId = useId();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -153,7 +156,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
     offset: 6,
   });
 
-  const isInline = props.portalDisabled ?? true;
+  const isInline = props.portalDisabled ?? false;
   const tooltipLeft = isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x;
   const tooltipTop = isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y;
 
@@ -197,7 +200,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
               left: tooltipLeft,
               top: tooltipTop,
               zIndex: config.layout.zIndex.tooltip,
-              pointerEvents: "auto",
+              pointerEvents: "none",
             }}
             testId={props.testId !== undefined ? `${props.testId}-layer` : undefined}
           >
@@ -206,7 +209,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
                 id={tooltipId}
                 role="tooltip"
                 style={{
-                  transformOrigin: resolveTooltipOrigin(floatingPosition.placement),
+                  transformOrigin: resolveTooltipOrigin(floatingPosition.placement, isRtl),
                   animation: tooltipAnimation,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-content` : undefined}
@@ -215,14 +218,19 @@ export function Tooltip(props: TooltipProps): ReactElement {
                   emphasis="solid"
                   padding={tokens.spacing["1.5"] ?? 6}
                   radius={tokens.radii.sm}
-                  style={{ paddingInline: tokens.spacing["2.5"] ?? 10, whiteSpace: "nowrap" }}
-                  tier="floating"
+                  style={{
+                    paddingInline: tokens.spacing["2.5"] ?? 10,
+                    maxWidth: 260,
+                    whiteSpace: "normal",
+                  }}
+                  tier="inverted"
                   tone="neutral"
                 >
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
                       lineHeight: `${tokens.typography.xs.lineHeight}px`,
                     }}

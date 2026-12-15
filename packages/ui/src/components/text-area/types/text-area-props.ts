@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis } from "@voloux/ui/surface";
 
 export interface TextAreaProps {
   readonly value?: string | undefined;
@@ -15,6 +15,7 @@ export interface TextAreaProps {
   readonly rows?: number | undefined;
   readonly maxRows?: number | undefined;
   readonly autoGrow?: boolean | undefined;
+  readonly resizable?: "none" | "vertical" | "both" | undefined;
   readonly maxLength?: number | undefined;
   readonly countMode?: "characters" | "words" | "both" | undefined;
   readonly invalid?: boolean | undefined;

@@ -6,7 +6,7 @@ const volouxTheme = create({
   brandTitle: "Voloux Design System",
   brandUrl: "./",
   colorPrimary: "#2563EB",
-  colorSecondary: "#4F46E5",
+  colorSecondary: "#2563EB",
   appBg: "#F8FAFC",
   appContentBg: "#FFFFFF",
   appBorderColor: "#E2E8F0",

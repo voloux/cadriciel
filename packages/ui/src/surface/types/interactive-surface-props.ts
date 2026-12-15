@@ -1,0 +1,38 @@
+import type { CSSProperties, ReactNode, Ref } from "react";
+
+import type { SemanticTone } from "@voloux/ui/tokens";
+
+import type { SurfaceEmphasis } from "./surface-emphasis.js";
+import type { SurfaceTier } from "./surface-tier.js";
+
+export interface InteractiveSurfaceProps {
+  readonly tier?: SurfaceTier | undefined;
+  readonly emphasis?: SurfaceEmphasis | undefined;
+  readonly tone?: SemanticTone | undefined;
+  readonly radius?: number | undefined;
+  readonly padding?: number | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly loading?: boolean | undefined;
+  readonly selected?: boolean | undefined;
+  readonly invalid?: boolean | undefined;
+  readonly onPress?: (() => void) | undefined;
+  readonly onHoverChange?: ((hovered: boolean) => void) | undefined;
+  readonly onFocusChange?: ((focused: boolean) => void) | undefined;
+  readonly accessibilityLabel?: string | undefined;
+  readonly accessibilityRole?:
+    | "button"
+    | "link"
+    | "tab"
+    | "menuitem"
+    | "checkbox"
+    | "radio"
+    | "switch"
+    | "none"
+    | undefined;
+  readonly className?: string | undefined;
+  readonly style?: CSSProperties | Record<string, unknown> | undefined;
+  readonly id?: string | undefined;
+  readonly testID?: string | undefined;
+  readonly ref?: Ref<unknown> | undefined;
+  readonly children?: ReactNode | undefined;
+}

@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, VectorCanvas } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, VectorCanvas } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SpinnerProps } from "../types/spinner-props.js";
 
@@ -49,28 +49,47 @@ export function Spinner(props: SpinnerProps): ReactElement {
     return base;
   }, [props.style]);
 
+  const lineCap = config.icons.lineCap;
+
   const ringPaths = useMemo(() => {
-    const strokeWidth = Math.max(2, Math.round(dimension / 8));
+    const strokeWidth = Math.max(2, Math.round(dimension / 9));
     const r = (dimension - strokeWidth) / 2;
     const c = dimension / 2;
     const topY = c - r;
     const bottomY = c + r;
     const rightX = c + r;
+    const leftX = c - r;
     return [
       {
         d: `M ${c.toFixed(2)} ${topY.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 1 1 ${(c - 0.01).toFixed(2)} ${topY.toFixed(2)}`,
         stroke: ramp.step4,
         strokeWidth,
-        strokeLinecap: "round" as const,
+        strokeLinecap: lineCap,
+        opacity: 0.65,
       },
       {
-        d: `M ${c.toFixed(2)} ${topY.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${rightX.toFixed(2)} ${c.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${c.toFixed(2)} ${bottomY.toFixed(2)}`,
+        d: `M ${leftX.toFixed(2)} ${c.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${c.toFixed(2)} ${topY.toFixed(2)}`,
         stroke: ramp.step9,
         strokeWidth,
-        strokeLinecap: "round" as const,
+        strokeLinecap: lineCap,
+        opacity: 0.32,
+      },
+      {
+        d: `M ${c.toFixed(2)} ${topY.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${rightX.toFixed(2)} ${c.toFixed(2)}`,
+        stroke: ramp.step9,
+        strokeWidth,
+        strokeLinecap: lineCap,
+        opacity: 0.68,
+      },
+      {
+        d: `M ${rightX.toFixed(2)} ${c.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${c.toFixed(2)} ${bottomY.toFixed(2)}`,
+        stroke: ramp.step9,
+        strokeWidth,
+        strokeLinecap: lineCap,
+        opacity: 1,
       },
     ];
-  }, [dimension, ramp.step4, ramp.step9]);
+  }, [dimension, ramp.step4, ramp.step9, lineCap]);
 
   const dotSize = Math.max(4, Math.round(dimension / 4));
   const dotDescriptors: ReadonlyArray<{
@@ -79,8 +98,8 @@ export function Spinner(props: SpinnerProps): ReactElement {
     readonly delayMs: number;
   }> = [
     { key: "dot-leading", opacity: 0.4, delayMs: 0 },
-    { key: "dot-middle", opacity: 0.7, delayMs: 150 },
-    { key: "dot-trailing", opacity: 1, delayMs: 300 },
+    { key: "dot-middle", opacity: 0.7, delayMs: 160 },
+    { key: "dot-trailing", opacity: 1, delayMs: 320 },
   ];
 
   return (
@@ -110,10 +129,10 @@ export function Spinner(props: SpinnerProps): ReactElement {
                 height: dotSize,
                 borderRadius: tokens.radii.full,
                 backgroundColor: ramp.step9,
-                opacity: isMotionReduced ? dot.opacity : 1,
+                opacity: isMotionReduced ? dot.opacity : 0.35,
                 animation: isMotionReduced
                   ? undefined
-                  : `vx-bounce-dot 1.1s var(--vx-motion-ease-standard) ${String(dot.delayMs)}ms infinite`,
+                  : `vx-pulse-soft 1.1s var(--vx-motion-ease-standard) ${String(dot.delayMs)}ms infinite`,
               }}
             />
           ))}

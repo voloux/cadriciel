@@ -3,10 +3,10 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { resolveConfig } from "@voloux/config";
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
-import { compileTokens } from "@voloux/tokens";
+import { resolveConfig } from "@voloux/ui/config";
+import { VolouxProvider } from "@voloux/ui/surface";
+import { compileTokens } from "@voloux/ui/tokens";
 
 import { useAdaptivePresentation } from "../dist/hooks/use-adaptive-presentation.js";
 import { useBodyScrollLock } from "../dist/hooks/use-body-scroll-lock.js";
@@ -22,7 +22,7 @@ import { resolveBackdropBlurStyle } from "../dist/utils/resolve-backdrop-blur-st
 import { resolveFocusRingShadow } from "../dist/utils/resolve-focus-ring-shadow.js";
 import { tokenizeCodeLine } from "../dist/utils/tokenize-code-line.js";
 
-import type { FloatingPositionResult } from "@voloux/core";
+import type { FloatingPositionResult } from "@voloux/ui/core";
 
 import type { PressRippleItem } from "../dist/types/press-ripple-item.js";
 
@@ -245,11 +245,38 @@ await describe("shared @voloux/ui hooks and utilities", async () => {
     assert.equal(disabled.backdropFilter, undefined);
   });
 
-  await it("renderIconSlot renders StructuralIcon for known names, wraps raw strings in TextPrimitive, and passes through elements", () => {
-    const knownHtml = renderSsr(
-      createElement("span", null, renderIconSlot("check", { size: 18, color: "red" })),
+  await it("renderIconSlot renders Bootstrap Icon for direct names and legacy structural aliases, wraps raw strings in TextPrimitive, and passes through elements", () => {
+    const rocketHtml = renderSsr(
+      createElement("span", null, renderIconSlot("rocket-takeoff", { size: 18, color: "blue" })),
     );
-    assert.ok(knownHtml.includes("<svg"));
+    assert.ok(rocketHtml.includes("<svg"));
+    assert.ok(rocketHtml.includes('data-vx-icon="rocket-takeoff"'));
+    assert.ok(rocketHtml.includes('data-vx-icon-set="bootstrap"'));
+
+    const heartHtml = renderSsr(
+      createElement("span", null, renderIconSlot("heart-fill", { size: 16, color: "red" })),
+    );
+    assert.ok(heartHtml.includes('data-vx-icon="heart-fill"'));
+    assert.ok(heartHtml.includes('data-vx-icon-set="bootstrap"'));
+
+    const closeAliasHtml = renderSsr(
+      createElement("span", null, renderIconSlot("close", { size: 18, color: "red" })),
+    );
+    assert.ok(closeAliasHtml.includes("<svg"));
+    assert.ok(closeAliasHtml.includes('data-vx-icon="x-lg"'));
+    assert.ok(closeAliasHtml.includes('data-vx-icon-set="bootstrap"'));
+
+    const alertAliasHtml = renderSsr(
+      createElement("span", null, renderIconSlot("alert-triangle", { size: 18, color: "amber" })),
+    );
+    assert.ok(alertAliasHtml.includes('data-vx-icon="exclamation-triangle"'));
+    assert.ok(alertAliasHtml.includes('data-vx-icon-set="bootstrap"'));
+
+    const checkHtml = renderSsr(
+      createElement("span", null, renderIconSlot("check", { size: 18, color: "green" })),
+    );
+    assert.ok(checkHtml.includes("<svg"));
+    assert.ok(checkHtml.includes('data-vx-icon-set="bootstrap"'));
 
     const unknownHtml = renderSsr(
       createElement("div", null, renderIconSlot("🔥", { size: 20, color: "orange" })),

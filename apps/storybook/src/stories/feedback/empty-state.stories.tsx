@@ -1,4 +1,4 @@
-import { Button, EmptyState, Stack } from "@voloux/ui";
+import { Button, EmptyState, Icon, Stack } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -69,8 +69,9 @@ export const Playground: Story = {
   render: (args) => (
     <EmptyState
       {...args}
+      icon={<Icon name="folder2-open" size={32} tone={args.tone} />}
       primaryAction={
-        <Button emphasis="solid" tone="brand">
+        <Button emphasis="solid" leadingIcon={<Icon name="plus-lg" size="sm" />} tone="brand">
           Create Project
         </Button>
       }
@@ -88,6 +89,7 @@ export const CompactAndStandard: Story = {
     <Stack gap="5">
       <EmptyState
         description="Try adjusting your search query or clearing active filters."
+        icon={<Icon name="search" size={32} tone="info" />}
         primaryAction={
           <Button emphasis="soft" size="sm" tone="brand">
             Reset Filters
@@ -99,6 +101,7 @@ export const CompactAndStandard: Story = {
       <EmptyState
         compact
         description="Invite teammates to collaborate in this channel."
+        icon={<Icon name="inbox" size={28} tone="neutral" />}
         primaryAction={
           <Button emphasis="outline" size="sm">
             Invite Members
@@ -117,18 +120,21 @@ export const SemanticTones: Story = {
       <EmptyState
         compact
         description="Explore curated starter templates highlighted with the accent ramp."
+        icon={<Icon name="stars" size={28} tone="accent" />}
         title="Ready to customize"
         tone="accent"
       />
       <EmptyState
         compact
         description="All incoming alerts have been triaged and resolved."
+        icon={<Icon name="check-circle" size={28} tone="success" />}
         title="Inbox zero"
         tone="success"
       />
       <EmptyState
         compact
         description="Unable to load billing history while the upstream service is unreachable."
+        icon={<Icon name="wifi-off" size={28} tone="danger" />}
         primaryAction={
           <Button emphasis="solid" size="sm" tone="danger">
             Retry Request

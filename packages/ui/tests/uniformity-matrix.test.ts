@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { createElement } from "react";
 
-import { validPresets } from "@voloux/config";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { validPresets } from "@voloux/ui/config";
 
 import {
   Accordion,
@@ -66,6 +66,7 @@ import {
   Highlight,
   HoldToConfirmButton,
   HoverCard,
+  Icon,
   IconButton,
   Image,
   ImageCropper,
@@ -164,6 +165,7 @@ function buildAllComponentSamples(): ReadonlyArray<readonly [string, ReactElemen
     ["Blockquote", createElement(Blockquote, { author: "Voloux" }, "Quote")],
     ["Kbd", createElement(Kbd, { keys: ["mod", "K"] })],
     ["Highlight", createElement(Highlight, { text: "Voloux UI", queries: ["Voloux"] })],
+    ["Icon", createElement(Icon, { name: "star-fill", ariaLabel: "Star" })],
     ["Button", createElement(Button, { onPress: noop }, "Save")],
     ["IconButton", createElement(IconButton, { ariaLabel: "Close", icon: "close", onPress: noop })],
     ["ButtonGroup", createElement(ButtonGroup, null, createElement(Button, null, "A"))],
@@ -465,17 +467,17 @@ function buildAllComponentSamples(): ReadonlyArray<readonly [string, ReactElemen
   ];
 }
 
-await describe("@voloux/ui 125-component cross-preset uniformity matrix", async () => {
-  await it("contains exactly 125 component folders under packages/ui/src/components/", () => {
+await describe("@voloux/ui 126-component cross-preset uniformity matrix", async () => {
+  await it("contains exactly 126 component folders under packages/ui/src/components/", () => {
     const folders = readdirSync(componentsDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);
-    assert.equal(folders.length, 125);
+    assert.equal(folders.length, 126);
   });
 
-  await it("renders all 125 components via SSR across all 8 presets and both light and dark schemes", () => {
+  await it("renders all 126 components via SSR across all 16 presets and both light and dark schemes", () => {
     const samples = buildAllComponentSamples();
-    assert.equal(samples.length, 125);
+    assert.equal(samples.length, 126);
 
     const schemes: ReadonlyArray<"light" | "dark"> = ["light", "dark"];
     for (const preset of validPresets) {
@@ -493,7 +495,7 @@ await describe("@voloux/ui 125-component cross-preset uniformity matrix", async 
     }
   });
 
-  await it("mounts representative components in DOM across all 8 presets without error", () => {
+  await it("mounts representative components in DOM across all 16 presets without error", () => {
     for (const preset of validPresets) {
       const tree = renderWeb(
         createElement(

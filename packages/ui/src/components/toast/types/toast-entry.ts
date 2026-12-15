@@ -1,4 +1,4 @@
-import type { SemanticTone } from "@voloux/tokens";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 export interface ToastEntry {
   readonly id: string;

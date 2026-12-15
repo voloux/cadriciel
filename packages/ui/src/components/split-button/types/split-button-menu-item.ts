@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { SemanticTone } from "@voloux/tokens";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 export interface SplitButtonMenuItem {
   readonly id: string;

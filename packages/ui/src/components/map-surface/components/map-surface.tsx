@@ -1,40 +1,49 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import {
-  Box,
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { projectMapPoint } from "../utils/project-map-point.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
+import type { MapCoordinate } from "../types/map-coordinate.js";
 import type { MapSurfaceProps } from "../types/map-surface-props.js";
 
-interface MapPointerEvent {
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly button: number;
-  readonly pointerId?: number | undefined;
-  readonly currentTarget?:
-    | {
-        readonly setPointerCapture?: (pointerId: number) => void;
-        readonly releasePointerCapture?: (pointerId: number) => void;
-      }
-    | undefined;
+interface MapKeyEvent {
+  readonly key: string;
+  readonly shiftKey?: boolean | undefined;
+  readonly preventDefault: () => void;
 }
 
 const DEFAULT_MIN_ZOOM = 2;
 const DEFAULT_MAX_ZOOM = 18;
 const DEFAULT_ZOOM = 11;
+const KEYBOARD_PAN_FRACTION = 0.12;
+
+interface RectProvider {
+  readonly getBoundingClientRect: () => {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
+function isRectProvider(node: unknown): node is RectProvider {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    "getBoundingClientRect" in node &&
+    typeof node.getBoundingClientRect === "function"
+  );
+}
 
 export function MapSurface(props: MapSurfaceProps): ReactElement {
   const {
@@ -46,7 +55,8 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
     selectedMarkerId: controlledSelectedId,
     onSelectMarker,
     onZoomChange,
-    width = 420,
+    onCenterChange,
+    width: explicitWidth,
     height = 280,
     ariaLabel,
     id,
@@ -61,6 +71,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
   const schemeTokens = tokens[scheme];
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const tactile = useTactileFeedback();
 
   const initialZoom = controlledZoom ?? DEFAULT_ZOOM;
   const isControlledZoom = controlledZoom !== undefined && onZoomChange !== undefined;
@@ -69,23 +80,39 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
   const [uncontrolledSelectedId, setUncontrolledSelectedId] = useState<string | null>(
     controlledSelectedId ?? null,
   );
-  const [viewCenter, setViewCenter] = useState(center);
-  const [isPanning, setIsPanning] = useState(false);
-
-  const panOriginRef = useRef<{
-    readonly x: number;
-    readonly y: number;
-    readonly lat: number;
-    readonly lng: number;
-    readonly pointerId: number | undefined;
+  const [viewCenter, setViewCenter] = useState<MapCoordinate>(center);
+  const [hoveredMarkerId, setHoveredMarkerId] = useState<string | null>(null);
+  const viewportRef = useRef<{
+    readonly getBoundingClientRect?: () => {
+      readonly left: number;
+      readonly top: number;
+      readonly width: number;
+      readonly height: number;
+    };
   } | null>(null);
+  const width = explicitWidth ?? 420;
 
   const activeZoom = isControlledZoom ? controlledZoom : uncontrolledZoom;
   const activeSelectedId = controlledSelectedId ?? uncontrolledSelectedId;
 
+  const commitCenter = useCallback(
+    (next: MapCoordinate): void => {
+      const clamped: MapCoordinate = { lat: Math.max(-85, Math.min(85, next.lat)), lng: next.lng };
+      setViewCenter(clamped);
+      onCenterChange?.(clamped);
+    },
+    [onCenterChange],
+  );
+
   const updateZoom = useCallback(
     (nextZoom: number): void => {
-      const clamped = Math.max(minZoom, Math.min(maxZoom, nextZoom));
+      const rounded = Math.round(nextZoom * 100) / 100;
+      const clamped = Math.max(minZoom, Math.min(maxZoom, rounded));
+      if (rounded <= minZoom || rounded >= maxZoom) {
+        tactile.trigger("boundary");
+      } else {
+        tactile.trigger("selection");
+      }
       if (!isControlledZoom) {
         setUncontrolledZoom(clamped);
       }
@@ -93,7 +120,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
         onZoomChange(clamped);
       }
     },
-    [minZoom, maxZoom, isControlledZoom, onZoomChange],
+    [minZoom, maxZoom, isControlledZoom, onZoomChange, tactile],
   );
 
   const handleSelectMarker = useCallback(
@@ -101,72 +128,147 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
       if (controlledSelectedId === undefined) {
         setUncontrolledSelectedId(markerId);
       }
+      tactile.trigger("selection");
       if (markerId !== null) {
         const found = markers.find((m) => m.id === markerId);
         if (found !== undefined) {
-          setViewCenter({ lat: found.lat, lng: found.lng });
+          commitCenter({ lat: found.lat, lng: found.lng });
         }
       }
       if (onSelectMarker !== undefined) {
         onSelectMarker(markerId);
       }
     },
-    [controlledSelectedId, markers, onSelectMarker],
+    [commitCenter, controlledSelectedId, markers, onSelectMarker, tactile],
   );
 
   const handleRecenter = useCallback((): void => {
-    setViewCenter(center);
-    updateZoom(initialZoom);
-  }, [center, initialZoom, updateZoom]);
-
-  const handlePointerDown = useCallback(
-    (event: MapPointerEvent): void => {
-      if (event.button !== 0) {
-        return;
-      }
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
-      }
-      panOriginRef.current = {
-        x: event.clientX,
-        y: event.clientY,
-        lat: viewCenter.lat,
-        lng: viewCenter.lng,
-        pointerId: event.pointerId,
-      };
-      setIsPanning(true);
-    },
-    [viewCenter.lat, viewCenter.lng],
-  );
-
-  const handlePointerMove = useCallback(
-    (event: MapPointerEvent): void => {
-      const origin = panOriginRef.current;
-      if (origin === null) {
-        return;
-      }
-      const dx = event.clientX - origin.x;
-      const dy = event.clientY - origin.y;
-      const lngSpan = 360 / 2 ** activeZoom;
-      const latSpan = 180 / 2 ** activeZoom;
-      const nextLng = origin.lng - (dx / Math.max(1, width)) * lngSpan;
-      const nextLat = Math.max(
-        -85,
-        Math.min(85, origin.lat + (dy / Math.max(1, height)) * latSpan),
-      );
-      setViewCenter({ lat: nextLat, lng: nextLng });
-    },
-    [activeZoom, width, height],
-  );
-
-  const handlePointerEnd = useCallback((event: MapPointerEvent): void => {
-    const origin = panOriginRef.current;
-    if (origin?.pointerId !== undefined) {
-      event.currentTarget?.releasePointerCapture?.(origin.pointerId);
+    tactile.trigger("snap");
+    commitCenter(center);
+    if (!isControlledZoom) {
+      setUncontrolledZoom(initialZoom);
     }
-    panOriginRef.current = null;
-    setIsPanning(false);
-  }, []);
+    onZoomChange?.(initialZoom);
+  }, [center, commitCenter, initialZoom, isControlledZoom, onZoomChange, tactile]);
+
+  const lngSpan = 360 / 2 ** activeZoom;
+  const latSpan = 180 / 2 ** activeZoom;
+  const currentPanX = ((center.lng - viewCenter.lng) / lngSpan) * width;
+  const currentPanY = ((viewCenter.lat - center.lat) / latSpan) * height;
+  const zoomScaleValue = 2 ** (activeZoom - minZoom);
+  const maxScaleValue = 2 ** (maxZoom - minZoom);
+
+  const handlePinchScaleChange = useCallback(
+    (nextScale: number): void => {
+      const nextZoom = Math.round(minZoom + Math.log2(Math.max(1, nextScale)));
+      const clamped = Math.max(minZoom, Math.min(maxZoom, nextZoom));
+      if (!isControlledZoom) {
+        setUncontrolledZoom(clamped);
+      }
+      onZoomChange?.(clamped);
+    },
+    [isControlledZoom, maxZoom, minZoom, onZoomChange],
+  );
+
+  const handlePinchPanChange = useCallback(
+    (nextPanX: number, nextPanY: number): void => {
+      const nextLng = center.lng - (nextPanX / Math.max(1, width)) * lngSpan;
+      const nextLat = center.lat + (nextPanY / Math.max(1, height)) * latSpan;
+      commitCenter({ lat: nextLat, lng: nextLng });
+    },
+    [center.lat, center.lng, commitCenter, height, latSpan, lngSpan, width],
+  );
+
+  const handleDoubleTapMap = useCallback(
+    (clientX: number, clientY: number): void => {
+      const nextZoom = Math.min(maxZoom, activeZoom + 1);
+      const rect = viewportRef.current?.getBoundingClientRect?.();
+      if (rect !== undefined && rect.width > 0 && rect.height > 0) {
+        const relX = (clientX - rect.left) / rect.width - 0.5;
+        const relY = (clientY - rect.top) / rect.height - 0.5;
+        commitCenter({
+          lat: viewCenter.lat - relY * latSpan * 0.5,
+          lng: viewCenter.lng + relX * lngSpan * 0.5,
+        });
+      }
+      if (!isControlledZoom) {
+        setUncontrolledZoom(nextZoom);
+      }
+      onZoomChange?.(nextZoom);
+    },
+    [
+      activeZoom,
+      commitCenter,
+      isControlledZoom,
+      latSpan,
+      lngSpan,
+      maxZoom,
+      onZoomChange,
+      viewCenter.lat,
+      viewCenter.lng,
+    ],
+  );
+
+  const pinchPan = usePinchPanZoom({
+    zoom: zoomScaleValue,
+    minZoom: 1,
+    maxZoom: maxScaleValue,
+    panX: currentPanX,
+    panY: currentPanY,
+    onZoomChange: handlePinchScaleChange,
+    onPanChange: handlePinchPanChange,
+    onDoubleTap: handleDoubleTapMap,
+  });
+  const isPanning = pinchPan.isPanning || pinchPan.isPinching;
+
+  const handleKeyDown = useCallback(
+    (event: MapKeyEvent): void => {
+      const factor = event.shiftKey === true ? KEYBOARD_PAN_FRACTION * 2 : KEYBOARD_PAN_FRACTION;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        commitCenter({ lat: viewCenter.lat, lng: viewCenter.lng - lngSpan * factor });
+        return;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        commitCenter({ lat: viewCenter.lat, lng: viewCenter.lng + lngSpan * factor });
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        commitCenter({ lat: viewCenter.lat + latSpan * factor, lng: viewCenter.lng });
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        tactile.trigger("selection");
+        commitCenter({ lat: viewCenter.lat - latSpan * factor, lng: viewCenter.lng });
+        return;
+      }
+      if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        updateZoom(activeZoom + 1);
+        return;
+      }
+      if (event.key === "-" || event.key === "_") {
+        event.preventDefault();
+        updateZoom(activeZoom - 1);
+      }
+    },
+    [
+      activeZoom,
+      commitCenter,
+      latSpan,
+      lngSpan,
+      tactile,
+      updateZoom,
+      viewCenter.lat,
+      viewCenter.lng,
+    ],
+  );
 
   const selectedMarker = useMemo(
     () => (activeSelectedId !== null ? markers.find((m) => m.id === activeSelectedId) : undefined),
@@ -174,10 +276,16 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
   );
 
   const mapGridPaths = useMemo(() => {
-    const gridColor = schemeTokens.borderSubtle;
-    const roadColor = schemeTokens.ramps.neutral.step5;
+    const landColor = schemeTokens.ramps.neutral.step2;
+    const blockColor = schemeTokens.ramps.neutral.step3;
+    const parkColor = schemeTokens.ramps.success.step3;
     const waterColor = schemeTokens.ramps.info.step3;
+    const streetColor = schemeTokens.borderSubtle;
+    const arterialColor = schemeTokens.ramps.neutral.step5;
+    const highwayColor = schemeTokens.ramps.neutral.step6;
 
+    const spanW = width * 3;
+    const spanH = height * 3;
     const list: Array<{
       readonly d: string;
       readonly fill?: string | undefined;
@@ -186,46 +294,85 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
       readonly opacity?: number | undefined;
     }> = [
       {
-        d: `M 0 ${String(Math.round(height * 0.72))} Q ${String(Math.round(width * 0.35))} ${String(Math.round(height * 0.62))} ${String(width)} ${String(Math.round(height * 0.78))} L ${String(width)} ${String(height)} L 0 ${String(height)} Z`,
+        d: `M 0 0 L ${String(spanW)} 0 L ${String(spanW)} ${String(spanH)} L 0 ${String(spanH)} Z`,
+        fill: landColor,
+      },
+      {
+        d: `M 0 ${String(Math.round(spanH * 0.68))} Q ${String(Math.round(spanW * 0.28))} ${String(Math.round(spanH * 0.58))} ${String(Math.round(spanW * 0.56))} ${String(Math.round(spanH * 0.7))} T ${String(spanW)} ${String(Math.round(spanH * 0.64))} L ${String(spanW)} ${String(spanH)} L 0 ${String(spanH)} Z`,
         fill: waterColor,
-        opacity: 0.7,
+        opacity: 0.8,
       },
       {
-        d: `M 0 ${String(Math.round(height * 0.36))} Q ${String(Math.round(width * 0.5))} ${String(Math.round(height * 0.24))} ${String(width)} ${String(Math.round(height * 0.44))}`,
-        stroke: roadColor,
-        strokeWidth: 2,
-        opacity: 0.75,
+        d: `M ${String(Math.round(spanW * 0.14))} ${String(Math.round(spanH * 0.22))} L ${String(Math.round(spanW * 0.28))} ${String(Math.round(spanH * 0.2))} L ${String(Math.round(spanW * 0.3))} ${String(Math.round(spanH * 0.34))} L ${String(Math.round(spanW * 0.16))} ${String(Math.round(spanH * 0.36))} Z`,
+        fill: parkColor,
+        opacity: 0.72,
       },
       {
-        d: `M ${String(Math.round(width * 0.28))} 0 Q ${String(Math.round(width * 0.42))} ${String(Math.round(height * 0.5))} ${String(Math.round(width * 0.34))} ${String(height)}`,
-        stroke: roadColor,
-        strokeWidth: 1.5,
-        opacity: 0.65,
+        d: `M ${String(Math.round(spanW * 0.58))} ${String(Math.round(spanH * 0.32))} L ${String(Math.round(spanW * 0.72))} ${String(Math.round(spanH * 0.3))} L ${String(Math.round(spanW * 0.74))} ${String(Math.round(spanH * 0.44))} L ${String(Math.round(spanW * 0.6))} ${String(Math.round(spanH * 0.46))} Z`,
+        fill: parkColor,
+        opacity: 0.72,
       },
     ];
 
+    const blockStepX = 96;
+    const blockStepY = 72;
+    for (let x = 24; x < spanW; x += blockStepX) {
+      for (let y = 20; y < Math.round(spanH * 0.62); y += blockStepY) {
+        list.push({
+          d: `M ${String(x)} ${String(y)} L ${String(x + 56)} ${String(y)} L ${String(x + 56)} ${String(y + 38)} L ${String(x)} ${String(y + 38)} Z`,
+          fill: blockColor,
+          opacity: 0.55,
+        });
+      }
+    }
+
     const step = 48;
-    for (let x = step; x < width; x += step) {
+    for (let x = step; x < spanW; x += step) {
       list.push({
-        d: `M ${String(x)} 0 L ${String(x)} ${String(height)}`,
-        stroke: gridColor,
+        d: `M ${String(x)} 0 L ${String(x)} ${String(spanH)}`,
+        stroke: streetColor,
         strokeWidth: 0.75,
-        opacity: 0.4,
+        opacity: 0.55,
       });
     }
-    for (let y = step; y < height; y += step) {
+    for (let y = step; y < spanH; y += step) {
       list.push({
-        d: `M 0 ${String(y)} L ${String(width)} ${String(y)}`,
-        stroke: gridColor,
+        d: `M 0 ${String(y)} L ${String(spanW)} ${String(y)}`,
+        stroke: streetColor,
         strokeWidth: 0.75,
-        opacity: 0.4,
+        opacity: 0.55,
       });
     }
+
+    list.push(
+      {
+        d: `M 0 ${String(Math.round(spanH * 0.42))} Q ${String(Math.round(spanW * 0.5))} ${String(Math.round(spanH * 0.32))} ${String(spanW)} ${String(Math.round(spanH * 0.48))}`,
+        stroke: highwayColor,
+        strokeWidth: 2.5,
+        opacity: 0.85,
+      },
+      {
+        d: `M ${String(Math.round(spanW * 0.38))} 0 Q ${String(Math.round(spanW * 0.48))} ${String(Math.round(spanH * 0.5))} ${String(Math.round(spanW * 0.42))} ${String(spanH)}`,
+        stroke: arterialColor,
+        strokeWidth: 1.75,
+        opacity: 0.8,
+      },
+      {
+        d: `M ${String(Math.round(spanW * 0.64))} 0 Q ${String(Math.round(spanW * 0.58))} ${String(Math.round(spanH * 0.48))} ${String(Math.round(spanW * 0.68))} ${String(spanH)}`,
+        stroke: arterialColor,
+        strokeWidth: 1.5,
+        opacity: 0.7,
+      },
+    );
 
     return list;
   }, [
     schemeTokens.borderSubtle,
+    schemeTokens.ramps.neutral.step2,
+    schemeTokens.ramps.neutral.step3,
     schemeTokens.ramps.neutral.step5,
+    schemeTokens.ramps.neutral.step6,
+    schemeTokens.ramps.success.step3,
     schemeTokens.ramps.info.step3,
     width,
     height,
@@ -234,34 +381,18 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
-      width,
+      width: explicitWidth ?? "100%",
       height,
       overflow: "hidden",
-      borderRadius: tokens.radii.lg,
-      backgroundColor:
-        scheme === "dark" ? schemeTokens.ramps.neutral.step2 : schemeTokens.ramps.neutral.step1,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: schemeTokens.borderSubtle,
       boxSizing: "border-box",
     };
     if (style !== undefined) {
       return { ...base, ...style };
     }
     return base;
-  }, [
-    width,
-    height,
-    tokens.radii.lg,
-    scheme,
-    schemeTokens.ramps.neutral,
-    schemeTokens.borderSubtle,
-    style,
-  ]);
+  }, [explicitWidth, height, style]);
 
   const backdropTransform = useMemo(() => {
-    const lngSpan = 360 / 2 ** activeZoom;
-    const latSpan = 180 / 2 ** activeZoom;
     const panX = Math.round(((center.lng - viewCenter.lng) / lngSpan) * width);
     const panY = Math.round(((viewCenter.lat - center.lat) / latSpan) * height);
     const zoomScale = Math.max(0.6, Math.min(2.5, 2 ** ((activeZoom - initialZoom) * 0.25)));
@@ -273,23 +404,31 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
     center.lng,
     viewCenter.lat,
     viewCenter.lng,
+    lngSpan,
+    latSpan,
     width,
     height,
   ]);
 
   return (
-    <Box
+    <SurfaceFrame
       ariaLabel={ariaLabel ?? `Interactive map (${scheme} theme)`}
       id={id}
+      radius={tokens.radii.lg}
       ref={ref}
       role="region"
       style={rootStyle}
-      testId={testId}
+      testID={testId}
+      tier="raised"
     >
       <Box
+        onKeyDown={handleKeyDown}
         onWheel={(event) => {
           event.preventDefault();
           updateZoom(event.deltaY < 0 ? activeZoom + 1 : activeZoom - 1);
+        }}
+        ref={(node) => {
+          viewportRef.current = isRectProvider(node) ? node : null;
         }}
         style={{
           position: "relative",
@@ -299,12 +438,14 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
           touchAction: "none",
           userSelect: "none",
         }}
+        tabIndex={0}
       >
         <Box
-          onPointerCancel={handlePointerEnd}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerEnd}
+          onLostPointerCapture={pinchPan.handlers.onLostPointerCapture}
+          onPointerCancel={pinchPan.handlers.onPointerCancel}
+          onPointerDown={pinchPan.handlers.onPointerDown}
+          onPointerMove={pinchPan.handlers.onPointerMove}
+          onPointerUp={pinchPan.handlers.onPointerUp}
           style={{
             position: "absolute",
             inset: 0,
@@ -320,17 +461,18 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
         >
           <VectorCanvas
             ariaHidden
-            height={height}
+            height={height * 3}
             paths={mapGridPaths}
             style={{
               position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
+              left: "-100%",
+              top: "-100%",
+              width: "300%",
+              height: "300%",
               display: "block",
             }}
             testId={testId !== undefined ? `${testId}-canvas` : undefined}
-            width={width}
+            width={width * 3}
           />
         </Box>
 
@@ -341,7 +483,20 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             zoom: activeZoom,
           });
           const isSelected = marker.id === activeSelectedId;
+          const isHovered = marker.id === hoveredMarkerId;
           const isCluster = marker.clusterCount !== undefined && marker.clusterCount > 1;
+          const pinBg = isSelected
+            ? schemeTokens.ramps.secondary.step9
+            : schemeTokens.ramps.brand.step9;
+          const pinFg = isSelected
+            ? schemeTokens.ramps.secondary.onSolid
+            : schemeTokens.ramps.brand.onSolid;
+          let pinZIndex = 2;
+          if (isSelected) {
+            pinZIndex = 4;
+          } else if (isHovered) {
+            pinZIndex = 3;
+          }
 
           return (
             <PressablePrimitive
@@ -352,6 +507,12 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               }
               ariaPressed={isSelected}
               key={marker.id}
+              onHoverIn={() => {
+                setHoveredMarkerId(marker.id);
+              }}
+              onHoverOut={() => {
+                setHoveredMarkerId((prev) => (prev === marker.id ? null : prev));
+              }}
               onPress={() => {
                 handleSelectMarker(marker.id);
               }}
@@ -359,67 +520,45 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
                 position: "absolute",
                 left: `${String(coords.xPercent)}%`,
                 top: `${String(coords.yPercent)}%`,
-                transform: "translate(-50%, -50%)",
-                minWidth: isCluster ? 30 : 24,
-                height: isCluster ? 30 : 24,
+                transform:
+                  isHovered || isSelected
+                    ? "translate(-50%, -100%) translateY(-3px) scale(1.06)"
+                    : "translate(-50%, -100%)",
+                minWidth: isCluster ? 30 : 26,
+                height: isCluster ? 30 : 26,
                 paddingInline: isCluster ? 8 : 6,
-                borderRadius: tokens.radii.full,
+                borderRadius: isCluster ? tokens.radii.full : "50% 50% 50% 4px",
                 borderWidth: 2,
                 borderStyle: "solid",
                 borderColor: schemeTokens.canvas,
-                backgroundColor: isSelected
-                  ? schemeTokens.ramps.secondary.step9
-                  : schemeTokens.ramps.brand.step9,
-                color: schemeTokens.ramps.brand.onSolid,
+                backgroundColor: pinBg,
+                color: pinFg,
+                boxShadow: "0 3px 8px rgba(0, 0, 0, 0.28)",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
                 cursor: "pointer",
-                zIndex: isSelected ? 3 : 2,
+                zIndex: pinZIndex,
+                transition: reducedMotion
+                  ? undefined
+                  : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
               }}
               testId={testId !== undefined ? `${testId}-marker-${marker.id}` : undefined}
               type="button"
             >
-              {isSelected && !reducedMotion ? (
-                <Box
-                  ariaHidden
-                  style={{
-                    position: "absolute",
-                    inset: -5,
-                    borderRadius: tokens.radii.full,
-                    borderWidth: 2,
-                    borderStyle: "solid",
-                    borderColor: schemeTokens.ramps.secondary.step9,
-                    pointerEvents: "none",
-                    animation: "vx-pulse-ring 1.6s var(--vx-motion-ease-standard) infinite",
-                  }}
-                />
-              ) : null}
-              <Box
-                key={isSelected ? "selected" : "idle"}
+              <TextPrimitive
+                as="span"
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  animation:
-                    isSelected && !reducedMotion
-                      ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                      : undefined,
+                  fontFamily: config.typography.fontFamily.mono.join(", "),
+                  fontSize: tokens.typography.xs.fontSize,
+                  fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  fontVariantNumeric: "tabular-nums",
+                  color: pinFg,
+                  lineHeight: 1,
                 }}
               >
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontFamily: config.typography.fontFamily.mono.join(", "),
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                    color: schemeTokens.ramps.brand.onSolid,
-                    lineHeight: 1,
-                  }}
-                >
-                  {isCluster ? String(marker.clusterCount) : marker.label.charAt(0).toUpperCase()}
-                </TextPrimitive>
-              </Box>
+                {isCluster ? String(marker.clusterCount) : marker.label.charAt(0).toUpperCase()}
+              </TextPrimitive>
             </PressablePrimitive>
           );
         })}
@@ -429,7 +568,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
           style={{
             position: "absolute",
             top: tokens.spacing["3"] ?? 12,
-            right: tokens.spacing["3"] ?? 12,
+            insetInlineEnd: tokens.spacing["3"] ?? 12,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -461,7 +600,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             testId={testId !== undefined ? `${testId}-zoom-in` : undefined}
             type="button"
           >
-            <StructuralIcon color={schemeTokens.foreground} name="plus" size={14} />
+            <Icon color={schemeTokens.foreground} name="plus-lg" size={14} />
           </PressablePrimitive>
 
           <TextPrimitive
@@ -469,6 +608,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             style={{
               fontFamily: config.typography.fontFamily.mono.join(", "),
               fontSize: 10,
+              fontVariantNumeric: "tabular-nums",
               color: schemeTokens.foregroundMuted,
             }}
             testId={testId !== undefined ? `${testId}-zoom-level` : undefined}
@@ -497,7 +637,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             testId={testId !== undefined ? `${testId}-zoom-out` : undefined}
             type="button"
           >
-            <StructuralIcon color={schemeTokens.foreground} name="minus" size={14} />
+            <Icon color={schemeTokens.foreground} name="dash-lg" size={14} />
           </PressablePrimitive>
 
           <PressablePrimitive
@@ -518,7 +658,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             testId={testId !== undefined ? `${testId}-recenter` : undefined}
             type="button"
           >
-            <StructuralIcon color={schemeTokens.foreground} name="refresh" size={14} />
+            <Icon color={schemeTokens.foreground} name="arrow-clockwise" size={14} />
           </PressablePrimitive>
         </SurfaceFrame>
 
@@ -527,8 +667,8 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             radius={tokens.radii.md}
             style={{
               position: "absolute",
-              left: tokens.spacing["3"] ?? 12,
-              right: tokens.spacing["3"] ?? 12,
+              insetInlineStart: tokens.spacing["3"] ?? 12,
+              insetInlineEnd: tokens.spacing["3"] ?? 12,
               bottom: tokens.spacing["3"] ?? 12,
               padding: tokens.spacing["3"] ?? 12,
               display: "flex",
@@ -545,7 +685,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.sm.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
                   color: schemeTokens.foreground,
@@ -557,7 +697,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     color: schemeTokens.foregroundMuted,
                   }}
@@ -570,6 +710,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
                 style={{
                   fontFamily: config.typography.fontFamily.mono.join(", "),
                   fontSize: tokens.typography.xs.fontSize,
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.foregroundMuted,
                 }}
               >
@@ -597,11 +738,11 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               testId={testId !== undefined ? `${testId}-detail-close` : undefined}
               type="button"
             >
-              <StructuralIcon color={schemeTokens.foregroundMuted} name="close" size={14} />
+              <Icon color={schemeTokens.foregroundMuted} name="x-lg" size={14} />
             </PressablePrimitive>
           </SurfaceFrame>
         ) : null}
       </Box>
-    </Box>
+    </SurfaceFrame>
   );
 }

@@ -18,6 +18,14 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
       "neumorphic",
       "brutalist",
       "high-contrast",
+      "claymorphic",
+      "neo-brutalist",
+      "bento",
+      "frosted-acrylic",
+      "skeuomorphic",
+      "cyber-neon",
+      "editorial",
+      "terminal",
     ],
     table: { category: "1. Required" },
   },
@@ -121,7 +129,7 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   material: {
     description: "Physical material model applied to surfaces.",
     control: { type: "select" },
-    options: ["matte", "frosted", "liquid-glass", "metallic", "paper"],
+    options: ["matte", "frosted", "liquid-glass", "metallic", "paper", "clay", "crt-matte"],
     table: { category: "3. Surface & Optics" },
   },
   translucencyOpacity: {
@@ -183,7 +191,16 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   borderStyle: {
     description: "Visual border rendering style.",
     control: { type: "select" },
-    options: ["solid", "hairline", "inner-glow", "gradient-rim", "none"],
+    options: [
+      "solid",
+      "hairline",
+      "inner-glow",
+      "gradient-rim",
+      "top-highlight",
+      "neon-edge",
+      "bevel",
+      "none",
+    ],
     table: { category: "3. Surface & Optics" },
   },
   borderOpacity: {
@@ -194,12 +211,21 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   elevationModel: {
     description: "Shadow and depth model for raised surfaces.",
     control: { type: "select" },
-    options: ["none", "layered-shadow", "ambient-glow", "neumorphic-dual", "hard-offset"],
+    options: [
+      "none",
+      "layered-shadow",
+      "ambient-glow",
+      "neumorphic-dual",
+      "hard-offset",
+      "clay-puff",
+      "bevel-tactile",
+      "neon-glow",
+    ],
     table: { category: "3. Surface & Optics" },
   },
   elevationIntensity: {
     description: "Overall shadow strength multiplier.",
-    control: { type: "range", min: 0, max: 1, step: 0.02 },
+    control: { type: "range", min: 0, max: 1.5, step: 0.02 },
     table: { category: "3. Surface & Optics" },
   },
   elevationOffsetScale: {
@@ -471,6 +497,127 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     description: "Sound feedback profile when audioEnabled is true.",
     control: { type: "inline-radio" },
     options: ["none", "subtle", "tactile"],
+    table: { category: "7. Interaction" },
+  },
+  gesturesEnabled: {
+    description: "Enable touch and pointer gesture recognizers globally.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  gesturesSwipeThresholdPx: {
+    description: "Minimum pointer travel in pixels before a swipe commits.",
+    control: { type: "range", min: 16, max: 240, step: 4 },
+    table: { category: "7. Interaction" },
+  },
+  gesturesSwipeVelocityPxPerSec: {
+    description: "Minimum flick velocity in px/s required for a fast swipe.",
+    control: { type: "range", min: 100, max: 2000, step: 20 },
+    table: { category: "7. Interaction" },
+  },
+  gesturesLongPressDelayMs: {
+    description: "Hold duration in milliseconds to trigger a long-press gesture.",
+    control: { type: "range", min: 200, max: 1500, step: 20 },
+    table: { category: "7. Interaction" },
+  },
+  gesturesDoubleTapWindowMs: {
+    description: "Maximum interval in milliseconds between consecutive taps for double-tap.",
+    control: { type: "range", min: 150, max: 600, step: 10 },
+    table: { category: "7. Interaction" },
+  },
+  gesturesPinchZoom: {
+    description: "Enable pinch-to-zoom and wheel zoom gestures on media and map surfaces.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  gesturesRubberBand: {
+    description: "Enable elastic rubber-band resistance beyond scroll and drag bounds.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  gesturesPullToRefresh: {
+    description: "Enable pull-to-refresh gesture on supported feed and notification surfaces.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  dragAndDropEnabled: {
+    description: "Enable drag-and-drop reordering and reparenting globally.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  dragAndDropActivationDistancePx: {
+    description: "Pointer movement threshold in pixels before a drag session begins.",
+    control: { type: "range", min: 0, max: 32, step: 1 },
+    table: { category: "7. Interaction" },
+  },
+  dragAndDropTouchLongPressToDrag: {
+    description: "Require a long-press before initiating drag on touch devices.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  dragAndDropDropPreviewStyle: {
+    description: "Visual indicator rendered at candidate drop targets.",
+    control: { type: "inline-radio" },
+    options: ["line", "ghost", "slot"],
+    table: { category: "7. Interaction" },
+  },
+  dragAndDropAutoScrollEdgePx: {
+    description: "Edge proximity zone in pixels that triggers auto-scroll while dragging.",
+    control: { type: "range", min: 0, max: 160, step: 4 },
+    table: { category: "7. Interaction" },
+  },
+  resizingEnabled: {
+    description: "Enable interactive split, drawer, sidebar, textarea, and column resizing.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  resizingHandleHitWidthPx: {
+    description: "Interactive hit area width in pixels for resize handles.",
+    control: { type: "range", min: 4, max: 24, step: 1 },
+    table: { category: "7. Interaction" },
+  },
+  resizingSnapToGridPx: {
+    description: "Optional pixel grid increment for snapping resize dimensions (0 = free).",
+    control: { type: "range", min: 0, max: 64, step: 2 },
+    table: { category: "7. Interaction" },
+  },
+  resizingDoubleClickReset: {
+    description: "Allow double-clicking a resize handle to reset or auto-fit.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  resizingShowDimensionHud: {
+    description: "Display a live dimension readout HUD while dragging resize handles.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  scrubbingEnabled: {
+    description: "Enable pointer scrubbing on numeric, temporal, rating, and toggle controls.",
+    control: { type: "boolean" },
+    table: { category: "7. Interaction" },
+  },
+  scrubbingSensitivity: {
+    description: "Global pointer scrubbing speed multiplier.",
+    control: { type: "range", min: 0.25, max: 4, step: 0.05 },
+    table: { category: "7. Interaction" },
+  },
+  scrubbingFineMultiplier: {
+    description: "Precision multiplier applied when holding Alt/Option during scrubbing.",
+    control: { type: "range", min: 0.01, max: 1, step: 0.01 },
+    table: { category: "7. Interaction" },
+  },
+  scrubbingCoarseMultiplier: {
+    description: "Accelerated multiplier applied when holding Shift during scrubbing.",
+    control: { type: "range", min: 1, max: 100, step: 1 },
+    table: { category: "7. Interaction" },
+  },
+  scrubbingHoldRepeatDelayMs: {
+    description: "Initial hold delay in milliseconds before stepper repeat begins.",
+    control: { type: "range", min: 150, max: 1000, step: 10 },
+    table: { category: "7. Interaction" },
+  },
+  scrubbingHoldRepeatIntervalMs: {
+    description: "Repeat cadence in milliseconds while holding a stepper button.",
+    control: { type: "range", min: 25, max: 300, step: 5 },
     table: { category: "7. Interaction" },
   },
 

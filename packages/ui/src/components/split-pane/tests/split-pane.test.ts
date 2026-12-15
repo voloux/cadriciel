@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { dispatchKey, dispatchPointer, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { SplitPane } from "../../../../dist/components/split-pane/index.js";
 

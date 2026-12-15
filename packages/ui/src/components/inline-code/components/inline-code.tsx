@@ -1,19 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import {
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  useClipboard,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveInlineCodeStyle } from "../styles/resolve-inline-code-style.js";
 
 import type { ReactElement } from "react";
-
-import type { SurfaceInteractionState } from "@voloux/surface";
 
 import type { InlineCodeProps } from "../types/inline-code-props.js";
 
@@ -44,14 +37,9 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
   const tone = props.tone ?? "neutral";
   const size = props.size ?? "sm";
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  let surfaceState: SurfaceInteractionState | undefined;
-  if (props.copyable === true) {
-    if (pressed) {
-      surfaceState = "press";
-    } else if (hovered) {
-      surfaceState = "hover";
-    }
-  }
+  const ramp = schemeTokens.ramps[tone];
+  const pillBg = hovered && props.copyable === true ? ramp.step4 : ramp.step3;
+  const pillBorder = tone === "neutral" ? schemeTokens.borderSubtle : ramp.step6;
 
   const codeStyle = useMemo(
     () => resolveInlineCodeStyle(tokens, config, scheme, { size, tone, style: props.style }),
@@ -79,53 +67,72 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
   const copiedLabel = props.copiedLabel ?? "Copied";
 
   const chipContent = (
-    <SurfaceFrame
+    <Box
       as="span"
-      emphasis="soft"
       id={props.copyable === true ? undefined : props.id}
-      radius={tokens.radii.xs}
-      state={surfaceState}
       style={{
+        position: "relative",
         display: "inline-flex",
         alignItems: "baseline",
-        gap: padX,
         paddingInline: padX + 2,
         paddingBlock: padY,
+        borderRadius: tokens.radii.xs,
+        borderWidth: 1,
+        borderStyle: "solid",
+        borderColor: pillBorder,
+        backgroundColor: pillBg,
         verticalAlign: "baseline",
+        transition: reducedMotion
+          ? undefined
+          : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
       }}
-      testID={props.copyable === true ? undefined : props.testId}
-      tier="recessed"
-      tone={tone}
+      testId={props.copyable === true ? undefined : props.testId}
     >
       <TextPrimitive as="code" style={codeStyle}>
         {props.children}
       </TextPrimitive>
       {props.copyable === true && copied ? (
-        <TextPrimitive
+        <Box
           as="span"
           style={{
+            position: "absolute",
+            bottom: "calc(100% + 4px)",
+            insetInlineStart: "50%",
+            transform: "translateX(-50%)",
             display: "inline-flex",
             alignItems: "center",
             gap: 2,
-            fontSize: tokens.typography.xs.fontSize,
-            lineHeight: tokens.typography.xs.lineHeight,
-            color: schemeTokens.ramps.success.step11,
+            paddingInline: 6,
+            paddingBlock: 2,
+            borderRadius: tokens.radii.xs,
+            backgroundColor: schemeTokens.ramps.success.step3,
+            borderWidth: 1,
+            borderStyle: "solid",
+            borderColor: schemeTokens.ramps.success.step7,
+            whiteSpace: "nowrap",
+            pointerEvents: "none",
+            zIndex: config.layout.zIndex.tooltip,
             animation: reducedMotion
               ? undefined
-              : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
+              : "vx-fade-in var(--vx-motion-duration-fast) var(--vx-motion-ease-enter) both",
           }}
           testId={props.testId !== undefined ? `${props.testId}-copied` : undefined}
         >
-          <StructuralIcon
-            color={schemeTokens.ramps.success.step11}
-            name="check"
-            size={10}
-            strokeWidth={config.icons.strokeWidth}
-          />
-          {copiedLabel}
-        </TextPrimitive>
+          <Icon color={schemeTokens.ramps.success.step11} name="check-lg" size={10} />
+          <TextPrimitive
+            as="span"
+            style={{
+              fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
+              fontSize: tokens.typography.xs.fontSize,
+              lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+              color: schemeTokens.ramps.success.step11,
+            }}
+          >
+            {copiedLabel}
+          </TextPrimitive>
+        </Box>
       ) : null}
-    </SurfaceFrame>
+    </Box>
   );
 
   if (props.copyable !== true) {

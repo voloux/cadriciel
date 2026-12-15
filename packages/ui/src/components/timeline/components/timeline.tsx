@@ -1,16 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { useHaptics, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useCollapsible, useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { resolveTimelineTone } from "../utils/resolve-timeline-tone.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { TimelineItem } from "../types/timeline-item.js";
 import type { TimelineProps } from "../types/timeline-props.js";
@@ -30,13 +29,18 @@ function resolveNodeEmphasis(status: TimelineStatus): "solid" | "soft" | "outlin
 
 function renderNodeIcon(status: TimelineStatus, dotColor: string): ReactElement | null {
   if (status === "completed") {
-    return <StructuralIcon name="check" size={12} />;
+    return <Icon name="check-lg" size={12} />;
   }
   if (status === "error") {
-    return <StructuralIcon name="alert-circle" size={12} />;
+    return <Icon name="exclamation-circle" size={12} />;
   }
   if (status === "active") {
-    return <Box style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: dotColor }} />;
+    return (
+      <Box
+        as="span"
+        style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: dotColor }}
+      />
+    );
   }
   return null;
 }
@@ -53,7 +57,6 @@ function buildInitialExpandedSet(items: readonly TimelineItem[]): ReadonlySet<st
 
 interface TimelineItemRowProps {
   readonly item: TimelineItem;
-  readonly index: number;
   readonly isLast: boolean;
   readonly isHorizontal: boolean;
   readonly isExpanded: boolean;
@@ -64,25 +67,16 @@ interface TimelineItemRowProps {
 }
 
 function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
-  const {
-    item,
-    index,
-    isLast,
-    isHorizontal,
-    isExpanded,
-    detailsId,
-    reducedMotion,
-    testId,
-    onToggle,
-  } = props;
+  const { item, isLast, isHorizontal, isExpanded, detailsId, reducedMotion, testId, onToggle } =
+    props;
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
-  const staggerDelay = useStaggerDelay(index, {
-    reducedMotion,
-    durationScale: config.motion.durationScale,
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const detailsCollapsible = useCollapsible({
+    open: isExpanded,
+    durationMs: reducedMotion ? 0 : undefined,
   });
 
   const status: TimelineStatus = item.status ?? "upcoming";
@@ -98,16 +92,11 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
       style={{
         display: "flex",
         flexDirection: isHorizontal ? "column" : "row",
-        alignItems: "flex-start",
+        alignItems: isHorizontal ? "flex-start" : "stretch",
         gap: tokens.spacing["3"] ?? 12,
         flex: isHorizontal ? 1 : undefined,
         position: "relative",
-        paddingBottom: !isHorizontal && !isLast ? (tokens.spacing["4"] ?? 16) : 0,
         paddingInlineEnd: isHorizontal && !isLast ? (tokens.spacing["4"] ?? 16) : 0,
-        animation: reducedMotion
-          ? undefined
-          : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-enter) both",
-        animationDelay: staggerDelay,
       }}
       testId={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
     >
@@ -116,26 +105,12 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
           display: "flex",
           flexDirection: isHorizontal ? "row" : "column",
           alignItems: "center",
+          alignSelf: isHorizontal ? undefined : "stretch",
           width: isHorizontal ? "100%" : NODE_SIZE,
           flexShrink: 0,
         }}
       >
         <Box style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
-          {status === "active" && !reducedMotion ? (
-            <Box
-              ariaHidden
-              style={{
-                position: "absolute",
-                inset: -3,
-                borderRadius: tokens.radii.full,
-                borderWidth: 2,
-                borderStyle: "solid",
-                borderColor: schemeTokens.ramps[tone].step9,
-                pointerEvents: "none",
-                animation: "vx-pulse-ring 1.6s var(--vx-motion-ease-standard) infinite",
-              }}
-            />
-          ) : null}
           <SurfaceFrame
             as="span"
             emphasis={emphasis}
@@ -148,6 +123,8 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
               height: NODE_SIZE,
               flexShrink: 0,
               boxSizing: "border-box",
+              boxShadow:
+                status === "active" ? `0 0 0 3px ${schemeTokens.ramps[tone].step4}` : undefined,
             }}
             tier="base"
             tone={tone}
@@ -169,14 +146,7 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                     backgroundColor: connectorColor,
                     borderRadius: tokens.radii.full,
                   }
-                : {
-                    width: 2,
-                    minHeight: 24,
-                    flex: 1,
-                    marginTop: tokens.spacing["1.5"] ?? 6,
-                    backgroundColor: connectorColor,
-                    borderRadius: tokens.radii.full,
-                  }
+                : { width: 2, minHeight: 20, flex: 1, backgroundColor: connectorColor }
             }
           />
         ) : null}
@@ -189,6 +159,7 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
           gap: tokens.spacing["1"] ?? 4,
           flex: 1,
           minWidth: 0,
+          paddingBottom: !isHorizontal && !isLast ? (tokens.spacing["4"] ?? 16) : 0,
         }}
       >
         <Box
@@ -226,6 +197,7 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                 fontFamily,
                 fontSize: tokens.typography.xs.fontSize,
                 lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                fontVariantNumeric: "tabular-nums",
                 color: schemeTokens.foregroundMuted,
               }}
             >
@@ -279,6 +251,7 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
               </TextPrimitive>
               <Box
                 ariaHidden
+                as="span"
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -289,27 +262,35 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                     : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                 }}
               >
-                <StructuralIcon name="chevron-down" size={12} />
+                <Icon name="chevron-down" size={12} />
               </Box>
             </PressablePrimitive>
 
-            {isExpanded ? (
+            {detailsCollapsible.isMounted ? (
               <Box
-                id={detailsId}
                 style={{
-                  padding: tokens.spacing["2.5"] ?? 10,
-                  borderRadius: tokens.radii.md,
-                  backgroundColor: schemeTokens.ramps.neutral.step2,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: schemeTokens.borderSubtle,
-                  animation: reducedMotion
-                    ? undefined
-                    : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
+                  display: "grid",
+                  gridTemplateRows: detailsCollapsible.isExpanded ? "1fr" : "0fr",
+                  opacity: detailsCollapsible.isExpanded ? 1 : 0,
+                  pointerEvents: detailsCollapsible.isExpanded ? undefined : "none",
+                  transition: reducedMotion
+                    ? "none"
+                    : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
                 }}
-                testId={testId !== undefined ? `${testId}-details-${item.id}` : undefined}
               >
-                {item.details}
+                <Box style={{ overflow: "hidden", minHeight: 0 }}>
+                  <SurfaceFrame
+                    emphasis="soft"
+                    id={detailsId}
+                    padding={tokens.spacing["2.5"] ?? 10}
+                    radius={tokens.radii.md}
+                    testID={testId !== undefined ? `${testId}-details-${item.id}` : undefined}
+                    tier="recessed"
+                    tone="neutral"
+                  >
+                    {item.details}
+                  </SurfaceFrame>
+                </Box>
               </Box>
             ) : null}
           </Box>
@@ -335,7 +316,7 @@ export function Timeline(props: TimelineProps): ReactElement {
   );
 
   const isHorizontal = orientation === "horizontal";
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const toggleItem = useCallback(
     (itemId: string): void => {
@@ -383,7 +364,6 @@ export function Timeline(props: TimelineProps): ReactElement {
       {items.map((item, index) => (
         <TimelineItemRow
           detailsId={`${id ?? "voloux-timeline"}-details-${item.id}`}
-          index={index}
           isExpanded={expandedIds.has(item.id)}
           isHorizontal={isHorizontal}
           isLast={index === items.length - 1}

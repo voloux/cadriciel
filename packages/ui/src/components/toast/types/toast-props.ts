@@ -1,5 +1,5 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { ToastEntry } from "./toast-entry.js";
 import type { ToastPosition } from "./toast-position.js";

@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { VolouxProvider } from "@voloux/surface";
 import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { Icon } from "@voloux/ui/primitives";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ActionBar } from "../../../../dist/components/action-bar/index.js";
 
@@ -45,7 +45,7 @@ await describe("ActionBar", async () => {
             {
               id: "archive",
               label: "Archive",
-              icon: createElement(StructuralIcon, { name: "trash" }),
+              icon: createElement(Icon, { name: "trash3" }),
               onPress: () => {
                 archived += 1;
               },

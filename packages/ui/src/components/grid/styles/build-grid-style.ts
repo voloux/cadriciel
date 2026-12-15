@@ -1,5 +1,5 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { GridProps } from "../types/grid-props.js";
 
@@ -26,7 +26,7 @@ function resolveTemplateColumns(
 ): string {
   if (minColumnWidth !== undefined) {
     const minStr = typeof minColumnWidth === "number" ? `${minColumnWidth}px` : minColumnWidth;
-    return `repeat(auto-fit, minmax(${minStr}, 1fr))`;
+    return `repeat(auto-fit, minmax(min(100%, ${minStr}), 1fr))`;
   }
   if (typeof columns === "number") {
     const safeCount = Math.max(1, Math.floor(columns));

@@ -1,6 +1,6 @@
-import type { ResolvedVolouxConfig } from "@voloux/config";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { KbdProps } from "../types/kbd-props.js";
 
@@ -27,6 +27,13 @@ export function resolveKbdStyle(
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const scale = tokens.typography[options.size];
   const { padX, padY, minWidth } = resolveSizeMetrics(options.size);
+  const baseBorderWidth = Math.max(1, config.surface.border.width);
+  const hasElevation = config.surface.elevation.model !== "none";
+
+  const bevelShadow =
+    scheme === "dark"
+      ? `0 1px 0 ${schemeTokens.borderStrong}, inset 0 1px 0 rgba(255, 255, 255, 0.08)`
+      : `0 1px 0 ${schemeTokens.borderStrong}, 0 1px 2px rgba(0, 0, 0, 0.06)`;
 
   const keycapStyle: PrimitiveStyle = {
     display: "inline-flex",
@@ -35,21 +42,16 @@ export function resolveKbdStyle(
     minWidth,
     paddingInline: padX,
     paddingBlock: padY,
-    borderWidth: 1,
-    borderBottomWidth: options.pressed ? 1 : 2,
-    borderStyle: "solid",
-    borderColor: schemeTokens.borderStrong,
-    boxShadow: options.pressed
-      ? "0 0 0 transparent"
-      : `0 2px 0 ${schemeTokens.borderStrong}, 0 3px 4px rgba(0, 0, 0, 0.08)`,
+    borderBottomWidth: baseBorderWidth,
+    boxShadow: !hasElevation || options.pressed ? undefined : bevelShadow,
     transition:
-      "box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-bottom-width var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+      "box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
   };
 
   const textStyle: PrimitiveStyle = {
     fontFamily: config.typography.fontFamily.mono.join(", "),
     fontSize: scale.fontSize,
-    lineHeight: scale.lineHeight,
+    lineHeight: `${String(scale.lineHeight)}px`,
     fontWeight: 500,
     color: schemeTokens.foreground,
     whiteSpace: "nowrap",

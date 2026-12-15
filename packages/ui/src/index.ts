@@ -1,11 +1,44 @@
 export {
+  generateConfigJsonSchema,
+  presetDefinitions,
+  resolveConfig,
+  validPresets,
+  validateConfig,
+} from "@voloux/ui/config";
+export {
+  IconAdapterContext,
+  IconDefaultsContext,
+  VectorRendererAdapterContext,
+  bootstrapIconNames,
+  bootstrapIconPaths,
+  isBootstrapIconName,
+} from "@voloux/ui/primitives";
+export {
   VolouxProvider,
   useBreakpoint,
   useColorScheme,
   useConcentricRadius,
   useVolouxConfig,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
+export {
+  auditTokenContrast,
+  compileTokens,
+  emitNativeTokenModule,
+  emitTailwindThemeCss,
+  emitWebCss,
+} from "@voloux/ui/tokens";
+
+export { Icon } from "./components/icon/index.js";
+
+export { useDoubleTap } from "./hooks/use-double-tap.js";
+export { useLongPress } from "./hooks/use-long-press.js";
+export { usePinchPanZoom } from "./hooks/use-pinch-pan-zoom.js";
+export { usePullToRefresh } from "./hooks/use-pull-to-refresh.js";
+export { useResizeHandle } from "./hooks/use-resize-handle.js";
+export { useScrubDrag } from "./hooks/use-scrub-drag.js";
+export { useSwipeGesture } from "./hooks/use-swipe-gesture.js";
+export { useTactileFeedback } from "./hooks/use-tactile-feedback.js";
 
 export {
   ActionBar,
@@ -158,5 +191,19 @@ export {
   Text,
 } from "./domains/typography.js";
 
-export type { VolouxConfig, VolouxPreset } from "@voloux/config";
-export type { BreakpointName, BreakpointState, VolouxProviderProps } from "@voloux/surface";
+export type {
+  ConfigValidationIssue,
+  ConfigValidationResult,
+  PartialVolouxConfig,
+  ResolvedVolouxConfig,
+  VolouxConfig,
+  VolouxPreset,
+} from "@voloux/ui/config";
+export type { BootstrapIconName, IconProps, IconSize } from "@voloux/ui/primitives";
+export type { BreakpointName, BreakpointState, VolouxProviderProps } from "@voloux/ui/surface";
+export type {
+  CompiledTokenSet,
+  ContrastAuditEntry,
+  SemanticTone,
+  TonalRamp,
+} from "@voloux/ui/tokens";

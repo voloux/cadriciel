@@ -1,6 +1,21 @@
 {
   "extends": "@voloux/style/tsconfig/universal-react.json",
-  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
-  "include": ["src"],
-  "exclude": ["src/**/tests/**"]
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "paths": {
+      "@voloux/ui/config": ["./src/config/index.ts"],
+      "@voloux/ui/tokens": ["./src/tokens/index.ts"],
+      "@voloux/ui/core": ["./src/core/index.ts"],
+      "@voloux/ui/motion": ["./src/motion/index.web.ts"],
+      "@voloux/ui/surface": ["./src/surface/index.web.ts"],
+      "@voloux/ui/primitives": ["./src/primitives/index.web.ts"]
+    }
+  },
+  "include": [
+    "src",
+    "../../internal/rn-types/types/react-native.d.ts",
+    "../../internal/rn-types/types/optional-peers.d.ts"
+  ],
+  "exclude": ["src/cli/**", "src/**/tests/**"]
 }

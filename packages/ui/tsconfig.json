@@ -1,5 +1,22 @@
 {
   "extends": "@voloux/style/tsconfig/universal-react.json",
-  "compilerOptions": { "types": ["node"], "noEmit": true },
-  "include": ["src", "tests"]
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "paths": {
+      "@voloux/ui/config": ["./src/config/index.ts"],
+      "@voloux/ui/tokens": ["./src/tokens/index.ts"],
+      "@voloux/ui/core": ["./src/core/index.ts"],
+      "@voloux/ui/motion": ["./src/motion/index.web.ts"],
+      "@voloux/ui/surface": ["./src/surface/index.web.ts"],
+      "@voloux/ui/primitives": ["./src/primitives/index.web.ts"],
+      "@voloux/ui/cli": ["./src/cli/index.ts"]
+    }
+  },
+  "include": [
+    "src",
+    "tests",
+    "../../internal/rn-types/types/react-native.d.ts",
+    "../../internal/rn-types/types/optional-peers.d.ts"
+  ]
 }

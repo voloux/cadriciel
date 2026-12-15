@@ -1,14 +1,19 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useCollapsible, useHaptics, useReducedMotion, useSlidingIndicator } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import {
+  useCollapsible,
+  useHaptics,
+  useReducedMotion,
+  useSlidingIndicator,
+} from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { TableOfContentsItem } from "../types/table-of-contents-item.js";
 import type { TableOfContentsProps } from "../types/table-of-contents-props.js";
@@ -30,8 +35,9 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
   const collapsible = useCollapsible({ open: isListVisible });
   const listContainerRef = useRef<unknown>(null);
   const [activeItemEl, setActiveItemEl] = useState<unknown>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const titleText = props.title ?? "On this page";
 
   const activeIndex = useMemo(() => {
@@ -102,63 +108,76 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
           onPress={handleToggle}
           style={{
             display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: tokens.spacing["2"] ?? 8,
-            paddingInline: tokens.spacing["3"] ?? 12,
-            paddingBlock: tokens.spacing["2"] ?? 8,
-            borderRadius: tokens.radii.md,
-            borderWidth: 1,
-            borderStyle: "solid",
-            borderColor: schemeTokens.borderSubtle,
-            backgroundColor: schemeTokens.ramps.neutral.step2,
-            color: schemeTokens.foreground,
+            padding: 0,
+            borderWidth: 0,
+            backgroundColor: "transparent",
             width: "100%",
           }}
           testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}
           type="button"
         >
-          <Box style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <SurfaceFrame
+            as="span"
+            emphasis="soft"
+            radius={tokens.radii.md}
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: tokens.spacing["2"] ?? 8,
+              paddingInline: tokens.spacing["3"] ?? 12,
+              paddingBlock: tokens.spacing["2"] ?? 8,
+              width: "100%",
+              boxSizing: "border-box",
+            }}
+            tier="base"
+            tone="neutral"
+          >
             <TextPrimitive
               as="span"
-              style={{
-                fontFamily,
-                fontSize: tokens.typography.xs.fontSize,
-                fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                color: schemeTokens.foregroundMuted,
-              }}
+              style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 6 }}
             >
-              {titleText}
-            </TextPrimitive>
-            {!expanded && activeItem !== undefined ? (
               <TextPrimitive
                 as="span"
                 style={{
                   fontFamily,
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: resolveFontWeight(config.typography.weights.medium),
-                  color: schemeTokens.foreground,
+                  fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  color: schemeTokens.foregroundMuted,
                 }}
               >
-                {activeItem.label}
+                {titleText}
               </TextPrimitive>
-            ) : null}
-          </Box>
-          <Box
-            ariaHidden
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              transform: expanded ? "rotate(180deg)" : "rotate(0deg)",
-              transition: !isMotionReduced
-                ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                : undefined,
-            }}
-          >
-            <StructuralIcon name="chevron-down" size={14} />
-          </Box>
+              {!expanded && activeItem !== undefined ? (
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontFamily,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    color: schemeTokens.foreground,
+                  }}
+                >
+                  {activeItem.label}
+                </TextPrimitive>
+              ) : null}
+            </TextPrimitive>
+            <TextPrimitive
+              as="span"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                transform: expanded ? "rotate(180deg)" : "rotate(0deg)",
+                transition: !isMotionReduced
+                  ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                  : undefined,
+              }}
+            >
+              <Icon name="chevron-down" size={14} />
+            </TextPrimitive>
+          </SurfaceFrame>
         </PressablePrimitive>
       ) : (
         <TextPrimitive
@@ -219,16 +238,24 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
                             borderRadius: tokens.radii.full,
                             backgroundColor: schemeTokens.ramps.brand.step9,
                             transform: `translate3d(0, ${String(indicator.rect.y + 4)}px, 0)`,
-                            transition: indicator.indicatorStyle.transition,
+                            transition:
+                              indicator.indicatorStyle.transition ??
+                              (!isMotionReduced
+                                ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease), height var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                                : undefined),
                           }
                         : {
                             position: "absolute",
-                            top: activeIndex * DEFAULT_ROW_HEIGHT + 4,
+                            top: 0,
                             insetInlineStart: 0,
                             width: 2,
                             height: DEFAULT_ROW_HEIGHT - 8,
                             borderRadius: tokens.radii.full,
                             backgroundColor: schemeTokens.ramps.brand.step9,
+                            transform: `translate3d(0, ${String(activeIndex * DEFAULT_ROW_HEIGHT + 4)}px, 0)`,
+                            transition: !isMotionReduced
+                              ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                              : undefined,
                           }
                     }
                   />
@@ -249,13 +276,27 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
               >
                 {props.items.map((item) => {
                   const isActive = item.id === props.activeId;
+                  const isHovered = hoveredId === item.id;
                   const indentPx = Math.max(0, item.depth - 1) * 12 + 12;
+
+                  let itemColor = schemeTokens.foregroundMuted;
+                  if (isActive) {
+                    itemColor = schemeTokens.ramps.brand.step11;
+                  } else if (isHovered) {
+                    itemColor = schemeTokens.foreground;
+                  }
 
                   return (
                     <Box as="li" key={item.id} style={{ display: "flex" }}>
                       <PressablePrimitive
                         ariaCurrent={isActive ? "location" : undefined}
                         href={item.href}
+                        onHoverIn={() => {
+                          setHoveredId(item.id);
+                        }}
+                        onHoverOut={() => {
+                          setHoveredId((prev) => (prev === item.id ? null : prev));
+                        }}
                         onPress={() => {
                           handleItemPress(item);
                         }}
@@ -293,9 +334,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
                                 ? config.typography.weights.semibold
                                 : config.typography.weights.regular,
                             ),
-                            color: isActive
-                              ? schemeTokens.ramps.brand.step11
-                              : schemeTokens.foregroundMuted,
+                            color: itemColor,
                             transition: !isMotionReduced
                               ? "color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
                               : undefined,

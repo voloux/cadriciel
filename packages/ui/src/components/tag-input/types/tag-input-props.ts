@@ -1,4 +1,4 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 export interface TagInputProps {
   readonly tags?: readonly string[] | undefined;
@@ -7,6 +7,7 @@ export interface TagInputProps {
   readonly maxTags?: number | undefined;
   readonly delimiters?: readonly string[] | undefined;
   readonly allowDuplicates?: boolean | undefined;
+  readonly reorderable?: boolean | undefined;
   readonly placeholder?: string | undefined;
   readonly disabled?: boolean | undefined;
   readonly invalid?: boolean | undefined;

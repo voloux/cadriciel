@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 export interface HeadingProps {
   readonly level?: 1 | 2 | 3 | 4 | 5 | 6 | undefined;

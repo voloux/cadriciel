@@ -1,16 +1,31 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { partitionScheduleOverlaps } from "@voloux/core";
-import { useHaptics, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { partitionScheduleOverlaps } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import {
+  resolveSurfaceRecipe,
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { defaultScheduleDays } from "../constants/default-schedule-days.js";
 import { formatScheduleTime } from "../utils/format-schedule-time.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { ScheduleEvent } from "../types/schedule-event.js";
 import type { ScheduleViewMode } from "../types/schedule-view-mode.js";
@@ -25,13 +40,479 @@ const VIEW_MODES: ReadonlyArray<{ readonly id: ScheduleViewMode; readonly label:
 const SUNDAY_FIRST_DAYS: readonly string[] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const CURRENT_DAY_OF_WEEK = new Date().getDay();
 
-function focusTabNode(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
+interface SchedulePointerEvent {
+  readonly pointerId?: number | undefined;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly stopPropagation?: (() => void) | undefined;
+  readonly currentTarget?:
+    | {
+        readonly getBoundingClientRect?: () => {
+          readonly top: number;
+          readonly width: number;
+          readonly height: number;
+        };
+      }
+    | undefined;
+}
+
+interface ScheduleEventKeyEvent {
+  readonly key: string;
+  readonly shiftKey?: boolean | undefined;
+  readonly preventDefault: () => void;
+}
+
+interface EventMoveSession {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly initialStartMinutes: number;
+  readonly initialDayIndex: number;
+  readonly colWidth: number;
+  moved: boolean;
+  lastStartMinutes: number;
+  lastDayIndex: number;
+}
+
+interface CreateDragState {
+  readonly pointerId: number;
+  readonly dayIndex: number;
+  readonly anchorMinutes: number;
+  readonly currentMinutes: number;
+  readonly gridTop: number;
+  readonly gridHeight: number;
+  dragged: boolean;
+}
+
+function snapMinutes(raw: number, snapInterval: number): number {
+  const safeSnap = Math.max(1, snapInterval);
+  return Math.round(raw / safeSnap) * safeSnap;
+}
+
+interface ScheduleEventBlockProps {
+  readonly event: ScheduleEvent;
+  readonly startMinutes: number;
+  readonly endMinutes: number;
+  readonly totalMinutesSpan: number;
+  readonly gridHeight: number;
+  readonly snapInterval: number;
+  readonly leftPct: number;
+  readonly widthPct: number;
+  readonly eventTone: SemanticTone;
+  readonly isHovered: boolean;
+  readonly isRtl: boolean;
+  readonly isWeekView: boolean;
+  readonly dayCount: number;
+  readonly reducedMotion: boolean;
+  readonly eventHoverShadow: string | undefined;
+  readonly prefix: string | undefined;
+  readonly onHoverIn: () => void;
+  readonly onHoverOut: () => void;
+  readonly onSelect: (event: ScheduleEvent) => void;
+  readonly onMoveEvent:
+    | ((eventId: string, nextStartMinutes: number, nextDayIndex?: number) => void)
+    | undefined;
+  readonly onResizeEvent: ((eventId: string, nextDurationMinutes: number) => void) | undefined;
+}
+
+function ScheduleEventBlock(blockProps: ScheduleEventBlockProps): ReactElement | null {
+  const {
+    event,
+    startMinutes,
+    endMinutes,
+    totalMinutesSpan,
+    gridHeight,
+    snapInterval,
+    leftPct,
+    widthPct,
+    eventTone,
+    isHovered,
+    isRtl,
+    isWeekView,
+    dayCount,
+    reducedMotion,
+    eventHoverShadow,
+    prefix,
+    onHoverIn,
+    onHoverOut,
+    onSelect,
+    onMoveEvent,
+    onResizeEvent,
+  } = blockProps;
+
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = tokens[scheme];
+  const tactile = useTactileFeedback();
+
+  const durationMinutes = Math.max(snapInterval, event.endMinutes - event.startMinutes);
+  const pxPerMinute = gridHeight / Math.max(1, totalMinutesSpan);
+  const minDurationPx = Math.max(16, snapInterval * pxPerMinute);
+  const maxDurationMinutes = Math.max(snapInterval, endMinutes - event.startMinutes);
+  const maxDurationPx = Math.max(minDurationPx, maxDurationMinutes * pxPerMinute);
+
+  const [liveStartMinutes, setLiveStartMinutes] = useState<number | null>(null);
+  const [liveDurationMinutes, setLiveDurationMinutes] = useState<number | null>(null);
+  const [isMoving, setIsMoving] = useState<boolean>(false);
+
+  const moveSessionRef = useRef<EventMoveSession | null>(null);
+  const suppressSelectRef = useRef<boolean>(false);
+
+  const activeStart = liveStartMinutes ?? event.startMinutes;
+  const activeDuration = liveDurationMinutes ?? durationMinutes;
+  const activeEnd = activeStart + activeDuration;
+
+  const resizeHandle = useResizeHandle({
+    orientation: "vertical",
+    size: activeDuration * pxPerMinute,
+    defaultSize: durationMinutes * pxPerMinute,
+    minSize: minDurationPx,
+    maxSize: maxDurationPx,
+    step: Math.max(4, Math.round(snapInterval * pxPerMinute)),
+    enabled: onResizeEvent !== undefined,
+    formatHud: (nextPx) => {
+      const snappedDur = Math.max(
+        snapInterval,
+        Math.min(maxDurationMinutes, snapMinutes(nextPx / pxPerMinute, snapInterval)),
+      );
+      return `${formatScheduleTime(activeStart)}–${formatScheduleTime(activeStart + snappedDur)}`;
+    },
+    onSizeChange: (nextPx) => {
+      const snappedDur = Math.max(
+        snapInterval,
+        Math.min(maxDurationMinutes, snapMinutes(nextPx / pxPerMinute, snapInterval)),
+      );
+      setLiveDurationMinutes(snappedDur);
+    },
+    onResizeEnd: (finalPx) => {
+      const snappedDur = Math.max(
+        snapInterval,
+        Math.min(maxDurationMinutes, snapMinutes(finalPx / pxPerMinute, snapInterval)),
+      );
+      setLiveDurationMinutes(null);
+      onResizeEvent?.(event.id, snappedDur);
+    },
+  });
+
+  const handleMovePointerDown = useCallback(
+    (pointerEvent: SchedulePointerEvent): void => {
+      if (onMoveEvent === undefined || !config.interaction.gestures.enabled) {
+        return;
+      }
+      pointerEvent.stopPropagation?.();
+      safeSetPointerCapture(pointerEvent.currentTarget, pointerEvent.pointerId ?? 0);
+      const rect = pointerEvent.currentTarget?.getBoundingClientRect?.();
+      moveSessionRef.current = {
+        pointerId: pointerEvent.pointerId ?? 0,
+        startX: pointerEvent.clientX,
+        startY: pointerEvent.clientY,
+        initialStartMinutes: event.startMinutes,
+        initialDayIndex: event.dayIndex ?? 0,
+        colWidth: rect !== undefined && rect.width > 0 ? rect.width : 120,
+        moved: false,
+        lastStartMinutes: event.startMinutes,
+        lastDayIndex: event.dayIndex ?? 0,
+      };
+      setIsMoving(true);
+      tactile.trigger("dragStart");
+    },
+    [config.interaction.gestures.enabled, event.dayIndex, event.startMinutes, onMoveEvent, tactile],
+  );
+
+  const handleMovePointerMove = useCallback(
+    (pointerEvent: SchedulePointerEvent): void => {
+      const session = moveSessionRef.current;
+      if (session === null || session.pointerId !== pointerEvent.pointerId) {
+        return;
+      }
+      pointerEvent.stopPropagation?.();
+      const dy = pointerEvent.clientY - session.startY;
+      const dx = pointerEvent.clientX - session.startX;
+      if (!session.moved && Math.hypot(dx, dy) < 4) {
+        return;
+      }
+      session.moved = true;
+
+      const deltaMin = dy / Math.max(0.01, pxPerMinute);
+      const maxStart = Math.max(startMinutes, endMinutes - durationMinutes);
+      const nextStart = Math.max(
+        startMinutes,
+        Math.min(maxStart, snapMinutes(session.initialStartMinutes + deltaMin, snapInterval)),
+      );
+
+      let nextDay = session.initialDayIndex;
+      if (isWeekView && dayCount > 1) {
+        const daySign = isRtl ? -1 : 1;
+        const colDelta = Math.round((dx * daySign) / Math.max(24, session.colWidth));
+        nextDay = Math.max(0, Math.min(dayCount - 1, session.initialDayIndex + colDelta));
+      }
+
+      if (nextStart !== session.lastStartMinutes || nextDay !== session.lastDayIndex) {
+        session.lastStartMinutes = nextStart;
+        session.lastDayIndex = nextDay;
+        setLiveStartMinutes(nextStart);
+        tactile.trigger("snap");
+      }
+    },
+    [
+      dayCount,
+      durationMinutes,
+      endMinutes,
+      isRtl,
+      isWeekView,
+      pxPerMinute,
+      snapInterval,
+      startMinutes,
+      tactile,
+    ],
+  );
+
+  const handleMovePointerEnd = useCallback(
+    (pointerEvent: SchedulePointerEvent): void => {
+      const session = moveSessionRef.current;
+      if (session === null || session.pointerId !== pointerEvent.pointerId) {
+        return;
+      }
+      pointerEvent.stopPropagation?.();
+      safeReleasePointerCapture(pointerEvent.currentTarget, pointerEvent.pointerId);
+      moveSessionRef.current = null;
+      setIsMoving(false);
+      setLiveStartMinutes(null);
+
+      if (session.moved) {
+        suppressSelectRef.current = true;
+        if (
+          session.lastStartMinutes !== session.initialStartMinutes ||
+          session.lastDayIndex !== session.initialDayIndex
+        ) {
+          onMoveEvent?.(
+            event.id,
+            session.lastStartMinutes,
+            isWeekView ? session.lastDayIndex : undefined,
+          );
+        }
+      }
+    },
+    [event.id, isWeekView, onMoveEvent],
+  );
+
+  const handleEventKeyDown = useCallback(
+    (keyEvent: ScheduleEventKeyEvent): void => {
+      if (keyEvent.shiftKey === true && onResizeEvent !== undefined) {
+        if (keyEvent.key === "ArrowDown") {
+          keyEvent.preventDefault();
+          const nextDur = Math.min(maxDurationMinutes, durationMinutes + snapInterval);
+          tactile.trigger(nextDur === durationMinutes ? "boundary" : "snap");
+          onResizeEvent(event.id, nextDur);
+          return;
+        }
+        if (keyEvent.key === "ArrowUp") {
+          keyEvent.preventDefault();
+          const nextDur = Math.max(snapInterval, durationMinutes - snapInterval);
+          tactile.trigger(nextDur === durationMinutes ? "boundary" : "snap");
+          onResizeEvent(event.id, nextDur);
+          return;
+        }
+      }
+      if (onMoveEvent !== undefined) {
+        const maxStart = Math.max(startMinutes, endMinutes - durationMinutes);
+        if (keyEvent.key === "ArrowDown") {
+          keyEvent.preventDefault();
+          const nextStart = Math.min(maxStart, event.startMinutes + snapInterval);
+          tactile.trigger(nextStart === event.startMinutes ? "boundary" : "snap");
+          onMoveEvent(event.id, nextStart, event.dayIndex);
+          return;
+        }
+        if (keyEvent.key === "ArrowUp") {
+          keyEvent.preventDefault();
+          const nextStart = Math.max(startMinutes, event.startMinutes - snapInterval);
+          tactile.trigger(nextStart === event.startMinutes ? "boundary" : "snap");
+          onMoveEvent(event.id, nextStart, event.dayIndex);
+          return;
+        }
+        if (isWeekView && (keyEvent.key === "ArrowLeft" || keyEvent.key === "ArrowRight")) {
+          keyEvent.preventDefault();
+          const delta = (keyEvent.key === "ArrowRight" ? 1 : -1) * (isRtl ? -1 : 1);
+          const currentDay = event.dayIndex ?? 0;
+          const nextDay = Math.max(0, Math.min(dayCount - 1, currentDay + delta));
+          tactile.trigger(nextDay === currentDay ? "boundary" : "snap");
+          onMoveEvent(event.id, event.startMinutes, nextDay);
+        }
+      }
+    },
+    [
+      dayCount,
+      durationMinutes,
+      endMinutes,
+      event.dayIndex,
+      event.id,
+      event.startMinutes,
+      isRtl,
+      isWeekView,
+      maxDurationMinutes,
+      onMoveEvent,
+      onResizeEvent,
+      snapInterval,
+      startMinutes,
+      tactile,
+    ],
+  );
+
+  const clampedStart = Math.max(startMinutes, activeStart);
+  const clampedEnd = Math.min(endMinutes, activeEnd);
+  if (clampedEnd <= clampedStart) {
+    return null;
   }
+
+  const topPx = ((clampedStart - startMinutes) / totalMinutesSpan) * gridHeight;
+  const heightPx = Math.max(20, ((clampedEnd - clampedStart) / totalMinutesSpan) * gridHeight);
+  const showHud = isMoving || resizeHandle.showHud;
+
+  let blockZIndex = 1;
+  if (isMoving || resizeHandle.isResizing) {
+    blockZIndex = 4;
+  } else if (isHovered) {
+    blockZIndex = 2;
+  }
+
+  let blockCursor: PrimitiveStyle["cursor"] = "pointer";
+  if (onMoveEvent !== undefined) {
+    blockCursor = isMoving ? "grabbing" : "grab";
+  }
+
+  return (
+    <Box
+      onLostPointerCapture={onMoveEvent !== undefined ? handleMovePointerEnd : undefined}
+      onPointerCancel={onMoveEvent !== undefined ? handleMovePointerEnd : undefined}
+      onPointerDown={onMoveEvent !== undefined ? handleMovePointerDown : undefined}
+      onPointerMove={onMoveEvent !== undefined ? handleMovePointerMove : undefined}
+      onPointerUp={onMoveEvent !== undefined ? handleMovePointerEnd : undefined}
+      style={{
+        position: "absolute",
+        top: topPx,
+        height: heightPx,
+        insetInlineStart: `${String(leftPct)}%`,
+        width: `${String(widthPct)}%`,
+        zIndex: blockZIndex,
+      }}
+    >
+      <PressablePrimitive
+        onHoverIn={onHoverIn}
+        onHoverOut={onHoverOut}
+        onKeyDown={handleEventKeyDown}
+        onPress={() => {
+          if (suppressSelectRef.current) {
+            suppressSelectRef.current = false;
+            return;
+          }
+          onSelect(event);
+        }}
+        style={{
+          width: "100%",
+          height: "100%",
+          padding: tokens.spacing["1.5"] ?? 6,
+          borderRadius: tokens.radii.sm,
+          borderWidth: 1,
+          borderStyle: "solid",
+          borderColor: schemeTokens.ramps[eventTone].step7,
+          backgroundColor: schemeTokens.ramps[eventTone].step3,
+          color: schemeTokens.ramps[eventTone].step11,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          justifyContent: "flex-start",
+          overflow: "hidden",
+          boxSizing: "border-box",
+          textAlign: "start",
+          cursor: blockCursor,
+          touchAction: onMoveEvent !== undefined ? "none" : undefined,
+          transform:
+            isHovered && !isMoving && !reducedMotion ? "translateY(-1px)" : "translateY(0)",
+          boxShadow: isHovered || isMoving ? eventHoverShadow : undefined,
+          transition:
+            !isMoving && !resizeHandle.isResizing && !reducedMotion
+              ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+              : undefined,
+        }}
+        testId={prefix !== undefined ? `${prefix}event-${event.id}` : undefined}
+        type="button"
+      >
+        <TextPrimitive
+          as="span"
+          style={{ fontSize: tokens.typography.xs.fontSize, fontWeight: 600 }}
+        >
+          {event.title}
+        </TextPrimitive>
+      </PressablePrimitive>
+
+      {onResizeEvent !== undefined ? (
+        <Box
+          ariaLabel={`Resize duration of ${event.title}`}
+          onDoubleClick={resizeHandle.handlers.onDoubleClick}
+          onKeyDown={resizeHandle.handlers.onKeyDown}
+          onLostPointerCapture={resizeHandle.handlers.onLostPointerCapture}
+          onPointerCancel={resizeHandle.handlers.onPointerCancel}
+          onPointerDown={(pointerEvent) => {
+            pointerEvent.stopPropagation();
+            resizeHandle.handlers.onPointerDown(pointerEvent);
+          }}
+          onPointerMove={(pointerEvent) => {
+            pointerEvent.stopPropagation();
+            resizeHandle.handlers.onPointerMove(pointerEvent);
+          }}
+          onPointerUp={(pointerEvent) => {
+            pointerEvent.stopPropagation();
+            resizeHandle.handlers.onPointerUp(pointerEvent);
+          }}
+          role="separator"
+          style={{
+            position: "absolute",
+            left: 4,
+            right: 4,
+            bottom: 0,
+            height: 8,
+            cursor: "ns-resize",
+            touchAction: "none",
+          }}
+          tabIndex={0}
+          testId={prefix !== undefined ? `${prefix}event-resize-${event.id}` : undefined}
+        />
+      ) : null}
+
+      {showHud ? (
+        <Box
+          ariaLive="polite"
+          role="status"
+          style={{
+            position: "absolute",
+            top: -22,
+            insetInlineStart: 0,
+            paddingInline: 6,
+            paddingBlock: 2,
+            borderRadius: tokens.radii.sm,
+            backgroundColor: schemeTokens.scrim,
+            pointerEvents: "none",
+            whiteSpace: "nowrap",
+            zIndex: 6,
+          }}
+          testId={prefix !== undefined ? `${prefix}event-hud-${event.id}` : undefined}
+        >
+          <TextPrimitive
+            as="span"
+            style={{
+              fontFamily: config.typography.fontFamily.mono.join(", "),
+              fontSize: 10,
+              fontVariantNumeric: "tabular-nums",
+              color: "#FAFAFA",
+            }}
+          >
+            {`${formatScheduleTime(activeStart)}–${formatScheduleTime(activeEnd)}`}
+          </TextPrimitive>
+        </Box>
+      ) : null}
+    </Box>
+  );
 }
 
 export function ScheduleView(props: ScheduleViewProps): ReactElement {
@@ -40,14 +521,21 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const isRtl = config.layout.direction === "rtl";
 
   const isViewControlled = props.view !== undefined;
   const [internalView, setInternalView] = useState<ScheduleViewMode>(props.defaultView ?? "day");
   const activeView = isViewControlled ? (props.view ?? "day") : internalView;
+  const [activeDayIndex, setActiveDayIndex] = useState<number>(0);
   const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
+  const [focusedTabIdx, setFocusedTabIdx] = useState<number | null>(null);
+  const [createDrag, setCreateDrag] = useState<CreateDragState | null>(null);
 
   const tabRefs = useRef<unknown[]>([]);
+  const createDragRef = useRef<CreateDragState | null>(null);
+  const suppressSlotClickRef = useRef<boolean>(false);
 
   const startHour = Math.max(0, Math.min(23, Math.floor(props.startHour ?? 8)));
   const endHour = Math.max(startHour + 1, Math.min(24, Math.floor(props.endHour ?? 18)));
@@ -97,20 +585,25 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
       readonly label: string;
       readonly key: string;
     }> = [];
-    const count = activeView === "week" ? dayLabels.length : 1;
-    for (let d = 0; d < count; d += 1) {
-      const label = dayLabels[d] ?? `Day ${String(d + 1)}`;
-      columns.push({ dayIndex: d, label, key: `day-col-${String(d)}` });
+    if (activeView === "week") {
+      for (let d = 0; d < dayLabels.length; d += 1) {
+        const label = dayLabels[d] ?? `Day ${String(d + 1)}`;
+        columns.push({ dayIndex: d, label, key: `day-col-${String(d)}` });
+      }
+      return columns;
     }
+    const clampedDay = Math.max(0, Math.min(Math.max(0, dayLabels.length - 1), activeDayIndex));
+    const label = dayLabels[clampedDay] ?? `Day ${String(clampedDay + 1)}`;
+    columns.push({ dayIndex: clampedDay, label, key: `day-col-${String(clampedDay)}` });
     return columns;
-  }, [activeView, dayLabels]);
+  }, [activeDayIndex, activeView, dayLabels]);
 
   const layoutByDay = useMemo(() => {
     const map = new Map<number, ReturnType<typeof partitionScheduleOverlaps>>();
     for (const col of dayColumns) {
       const dayEvents = props.events.filter((event) => {
         const eventDay = event.dayIndex ?? 0;
-        return activeView === "day" ? eventDay === 0 : eventDay === col.dayIndex;
+        return eventDay === col.dayIndex;
       });
       map.set(
         col.dayIndex,
@@ -118,7 +611,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
       );
     }
     return map;
-  }, [dayColumns, props.events, activeView, snapInterval]);
+  }, [dayColumns, props.events, snapInterval]);
 
   const sortedAgendaEvents = useMemo(
     () =>
@@ -133,11 +626,11 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
     [props.events],
   );
 
-  const { onViewChange, onSelectEvent, onCreateSlot } = props;
+  const { onViewChange, onSelectEvent, onCreateSlot, onMoveEvent, onResizeEvent } = props;
 
   const handleViewSwitch = useCallback(
     (nextView: ScheduleViewMode): void => {
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (!isViewControlled) {
         setInternalView(nextView);
       }
@@ -145,28 +638,45 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
         onViewChange(nextView);
       }
     },
-    [haptics, isViewControlled, onViewChange],
+    [tactile, isViewControlled, onViewChange],
   );
 
   const handleSelectEvent = useCallback(
     (event: ScheduleEvent): void => {
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onSelectEvent !== undefined) {
         onSelectEvent(event);
       }
     },
-    [haptics, onSelectEvent],
+    [tactile, onSelectEvent],
   );
 
   const handleCreateSlot = useCallback(
     (dayIndex: number, hour: number): void => {
-      haptics.trigger("impactLight");
+      if (suppressSlotClickRef.current) {
+        suppressSlotClickRef.current = false;
+        return;
+      }
+      tactile.trigger("impactLight");
       if (onCreateSlot !== undefined) {
         onCreateSlot({ dayIndex, startMinutes: hour * 60, endMinutes: (hour + 1) * 60 });
       }
     },
-    [haptics, onCreateSlot],
+    [tactile, onCreateSlot],
   );
+
+  const gridSwipe = useSwipeGesture({
+    axis: "horizontal",
+    enabled: activeView !== "agenda" && createDrag === null,
+    onSwipeCommit: (dir) => {
+      const delta = dir === -1 ? 1 : -1;
+      if (activeView === "day" && dayLabels.length > 1) {
+        setActiveDayIndex((prev) => (prev + delta + dayLabels.length) % dayLabels.length);
+      } else if (activeView === "week") {
+        handleViewSwitch(delta === 1 ? "agenda" : "day");
+      }
+    },
+  });
 
   const handleTabKeyDown = useCallback(
     (
@@ -177,19 +687,100 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
         return;
       }
       event.preventDefault();
-      const delta = event.key === "ArrowRight" ? 1 : -1;
+      const rightDelta = isRtl ? -1 : 1;
+      const delta = event.key === "ArrowRight" ? rightDelta : -rightDelta;
       const nextIdx = (currentIdx + delta + VIEW_MODES.length) % VIEW_MODES.length;
       const nextMode = VIEW_MODES[nextIdx];
       if (nextMode !== undefined) {
         handleViewSwitch(nextMode.id);
-        focusTabNode(tabRefs.current[nextIdx]);
+        focusDomElement(tabRefs.current[nextIdx]);
       }
     },
-    [handleViewSwitch],
+    [isRtl, handleViewSwitch],
   );
 
   const startMinutes = startHour * 60;
   const endMinutes = endHour * 60;
+
+  const handleColumnPointerDown = useCallback(
+    (dayIndex: number, event: SchedulePointerEvent): void => {
+      if (onCreateSlot === undefined || !config.interaction.gestures.enabled) {
+        return;
+      }
+      const rect = event.currentTarget?.getBoundingClientRect?.();
+      if (rect === undefined || rect.height <= 0) {
+        return;
+      }
+      const relY = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+      const rawMin = startMinutes + (relY / rect.height) * totalMinutesSpan;
+      const snapped = Math.max(
+        startMinutes,
+        Math.min(endMinutes - snapInterval, snapMinutes(rawMin, snapInterval)),
+      );
+      const next: CreateDragState = {
+        pointerId: event.pointerId ?? 0,
+        dayIndex,
+        anchorMinutes: snapped,
+        currentMinutes: snapped,
+        gridTop: rect.top,
+        gridHeight: rect.height,
+        dragged: false,
+      };
+      createDragRef.current = next;
+    },
+    [
+      config.interaction.gestures.enabled,
+      endMinutes,
+      onCreateSlot,
+      snapInterval,
+      startMinutes,
+      totalMinutesSpan,
+    ],
+  );
+
+  const handleColumnPointerMove = useCallback(
+    (event: SchedulePointerEvent): void => {
+      const state = createDragRef.current;
+      if (state === null || state.pointerId !== (event.pointerId ?? 0)) {
+        return;
+      }
+      const relY = Math.max(0, Math.min(state.gridHeight, event.clientY - state.gridTop));
+      const rawMin = startMinutes + (relY / Math.max(1, state.gridHeight)) * totalMinutesSpan;
+      const snapped = Math.max(
+        startMinutes,
+        Math.min(endMinutes - snapInterval, snapMinutes(rawMin, snapInterval)),
+      );
+      if (snapped !== state.currentMinutes) {
+        const updated: CreateDragState = { ...state, currentMinutes: snapped, dragged: true };
+        createDragRef.current = updated;
+        setCreateDrag(updated);
+        tactile.trigger("selection");
+      }
+    },
+    [endMinutes, snapInterval, startMinutes, tactile, totalMinutesSpan],
+  );
+
+  const handleColumnPointerEnd = useCallback(
+    (event: SchedulePointerEvent): void => {
+      const state = createDragRef.current;
+      if (state === null || state.pointerId !== (event.pointerId ?? 0)) {
+        return;
+      }
+      createDragRef.current = null;
+      setCreateDrag(null);
+      if (state.dragged && onCreateSlot !== undefined) {
+        suppressSlotClickRef.current = true;
+        const rangeStart = Math.min(state.anchorMinutes, state.currentMinutes);
+        const rangeEnd = Math.min(
+          endMinutes,
+          Math.max(state.anchorMinutes, state.currentMinutes) + snapInterval,
+        );
+        tactile.trigger("snap");
+        onCreateSlot({ dayIndex: state.dayIndex, startMinutes: rangeStart, endMinutes: rangeEnd });
+      }
+    },
+    [endMinutes, onCreateSlot, snapInterval, tactile],
+  );
   const showCurrentNeedle =
     props.currentTimeMinutes !== undefined &&
     props.currentTimeMinutes >= startMinutes &&
@@ -209,7 +800,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
       flexDirection: "column",
       gap: tokens.spacing["3"] ?? 12,
       width: "100%",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       color: schemeTokens.foreground,
       boxSizing: "border-box",
     };
@@ -217,12 +808,30 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [tokens.spacing, config.typography.fontFamily.sans, schemeTokens.foreground, props.style]);
+  }, [
+    tokens.spacing,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
+    schemeTokens.foreground,
+    props.style,
+  ]);
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
+  const eventHoverShadow = useMemo(
+    () =>
+      resolveSurfaceRecipe(tokens, {
+        scheme,
+        tier: "raised",
+        emphasis: "soft",
+        tone,
+        state: "hover",
+      }).boxShadow,
+    [tokens, scheme, tone],
+  );
 
   return (
     <SurfaceFrame
+      ariaLabel="Schedule"
       emphasis="outline"
       id={props.id}
       padding={tokens.spacing["3"] ?? 12}
@@ -250,6 +859,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
         </TextPrimitive>
 
         <Box
+          ariaLabel="Schedule view mode"
           role="tablist"
           style={{
             display: "inline-flex",
@@ -262,10 +872,17 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
         >
           {VIEW_MODES.map((mode, modeIdx) => {
             const isSelected = activeView === mode.id;
+            const isTabFocused = focusedTabIdx === modeIdx;
             return (
               <PressablePrimitive
                 ariaSelected={isSelected}
                 key={mode.id}
+                onBlur={() => {
+                  setFocusedTabIdx((prev) => (prev === modeIdx ? null : prev));
+                }}
+                onFocus={() => {
+                  setFocusedTabIdx(shouldShowFocusRing() ? modeIdx : null);
+                }}
                 onKeyDown={(event) => {
                   handleTabKeyDown(modeIdx, event);
                 }}
@@ -283,6 +900,10 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                   borderWidth: 0,
                   backgroundColor: isSelected ? schemeTokens.ramps[tone].step9 : "transparent",
                   color: isSelected ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
+                  boxShadow: isTabFocused
+                    ? resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)
+                    : undefined,
+                  outline: "none",
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: isSelected ? 600 : 500,
                   cursor: "pointer",
@@ -356,12 +977,12 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                     borderColor: schemeTokens.ramps[eventTone].step6,
                     backgroundColor: schemeTokens.ramps[eventTone].step3,
                     color: schemeTokens.ramps[eventTone].step11,
-                    textAlign: "left",
+                    textAlign: "start",
                     width: "100%",
                     cursor: "pointer",
                     transform:
                       isEventHovered && !reducedMotion ? "translateY(-1px)" : "translateY(0)",
-                    boxShadow: isEventHovered ? `0 4px 12px ${schemeTokens.scrim}` : undefined,
+                    boxShadow: isEventHovered ? eventHoverShadow : undefined,
                     transition: reducedMotion
                       ? undefined
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -369,7 +990,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                   testId={prefix !== undefined ? `${prefix}event-${event.id}` : undefined}
                   type="button"
                 >
-                  <Box style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <Box as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <TextPrimitive
                       as="span"
                       style={{ fontSize: tokens.typography.sm.fontSize, fontWeight: 600 }}
@@ -393,6 +1014,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                     style={{
                       fontSize: tokens.typography.xs.fontSize,
                       fontFamily: config.typography.fontFamily.mono.join(", "),
+                      fontVariantNumeric: "tabular-nums",
                     }}
                   >
                     {`${dayName} ${formatScheduleTime(event.startMinutes)}–${formatScheduleTime(event.endMinutes)}`}
@@ -405,11 +1027,21 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
       ) : (
         <Box
           key={activeView}
+          onLostPointerCapture={gridSwipe.handlers.onLostPointerCapture}
+          onPointerCancel={gridSwipe.handlers.onPointerCancel}
+          onPointerDown={gridSwipe.handlers.onPointerDown}
+          onPointerMove={gridSwipe.handlers.onPointerMove}
+          onPointerUp={gridSwipe.handlers.onPointerUp}
           style={{
             display: "flex",
             flexDirection: "row",
             width: "100%",
             position: "relative",
+            touchAction: "pan-y",
+            transform:
+              gridSwipe.offsetPx !== 0
+                ? `translate3d(${String(Math.round(gridSwipe.offsetPx * 0.25))}px, 0, 0)`
+                : undefined,
             animation: reducedMotion
               ? undefined
               : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
@@ -433,7 +1065,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                   display: "flex",
                   alignItems: "flex-start",
                   justifyContent: "flex-end",
-                  paddingRight: tokens.spacing["2"] ?? 8,
+                  paddingInlineEnd: tokens.spacing["2"] ?? 8,
                   boxSizing: "border-box",
                 }}
               >
@@ -443,6 +1075,8 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                     fontSize: tokens.typography.xs.fontSize,
                     color: schemeTokens.foregroundMuted,
                     fontFamily: config.typography.fontFamily.mono.join(", "),
+                    fontVariantNumeric: "tabular-nums",
+                    transform: "translateY(-50%)",
                   }}
                 >
                   {formatScheduleTime(hour * 60)}
@@ -490,13 +1124,19 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                   ) : null}
 
                   <Box
+                    onPointerCancel={handleColumnPointerEnd}
+                    onPointerDown={(event) => {
+                      handleColumnPointerDown(col.dayIndex, event);
+                    }}
+                    onPointerMove={handleColumnPointerMove}
+                    onPointerUp={handleColumnPointerEnd}
                     style={{
                       position: "relative",
                       height: gridHeight,
                       borderWidth: 0,
-                      borderLeftWidth: 1,
+                      borderInlineStartWidth: 1,
                       borderStyle: "solid",
-                      borderLeftColor: schemeTokens.borderSubtle,
+                      borderInlineStartColor: schemeTokens.borderSubtle,
                     }}
                   >
                     {hours.map((hour) => (
@@ -527,6 +1167,38 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                       />
                     ))}
 
+                    {createDrag !== null && createDrag.dayIndex === col.dayIndex ? (
+                      <Box
+                        ariaHidden
+                        style={{
+                          position: "absolute",
+                          left: 2,
+                          right: 2,
+                          top:
+                            ((Math.min(createDrag.anchorMinutes, createDrag.currentMinutes) -
+                              startMinutes) /
+                              totalMinutesSpan) *
+                            gridHeight,
+                          height: Math.max(
+                            16,
+                            ((Math.abs(createDrag.currentMinutes - createDrag.anchorMinutes) +
+                              snapInterval) /
+                              totalMinutesSpan) *
+                              gridHeight,
+                          ),
+                          borderRadius: tokens.radii.sm,
+                          borderWidth: 1,
+                          borderStyle: "dashed",
+                          borderColor: schemeTokens.ramps[tone].step9,
+                          backgroundColor: schemeTokens.ramps[tone].step3,
+                          opacity: 0.75,
+                          pointerEvents: "none",
+                          zIndex: 3,
+                        }}
+                        testId={prefix !== undefined ? `${prefix}create-preview` : undefined}
+                      />
+                    ) : null}
+
                     {showCurrentNeedle && col.dayIndex === todayColumnIndex ? (
                       <Box
                         ariaHidden
@@ -543,24 +1215,9 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                         testId={prefix !== undefined ? `${prefix}needle` : undefined}
                       >
                         <Box
-                          ariaHidden
                           style={{
                             position: "absolute",
-                            left: -4,
-                            top: -3,
-                            width: 8,
-                            height: 8,
-                            borderRadius: tokens.radii.full,
-                            backgroundColor: schemeTokens.ramps.danger.step9,
-                            animation: reducedMotion
-                              ? undefined
-                              : "vx-pulse-ring 1.8s var(--vx-motion-ease-standard) infinite",
-                          }}
-                        />
-                        <Box
-                          style={{
-                            position: "absolute",
-                            left: -4,
+                            insetInlineStart: -4,
                             top: -3,
                             width: 8,
                             height: 8,
@@ -576,78 +1233,39 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                       if (original === undefined) {
                         return null;
                       }
-                      const clampedStart = Math.max(startMinutes, layoutItem.startMinutes);
-                      const clampedEnd = Math.min(endMinutes, layoutItem.endMinutes);
-                      if (clampedEnd <= clampedStart) {
-                        return null;
-                      }
-                      const topPx = ((clampedStart - startMinutes) / totalMinutesSpan) * gridHeight;
-                      const heightPx = Math.max(
-                        20,
-                        ((clampedEnd - clampedStart) / totalMinutesSpan) * gridHeight,
-                      );
                       const widthPct = 100 / layoutItem.totalColumns;
                       const leftPct = layoutItem.column * widthPct;
                       const eventTone = original.tone ?? tone;
-                      const isEventHovered = hoveredEventId === original.id;
 
                       return (
-                        <PressablePrimitive
+                        <ScheduleEventBlock
+                          dayCount={dayLabels.length}
+                          endMinutes={endMinutes}
+                          event={original}
+                          eventHoverShadow={eventHoverShadow}
+                          eventTone={eventTone}
+                          gridHeight={gridHeight}
+                          isHovered={hoveredEventId === original.id}
+                          isRtl={isRtl}
+                          isWeekView={activeView === "week"}
                           key={original.id}
+                          leftPct={leftPct}
                           onHoverIn={() => {
                             setHoveredEventId(original.id);
                           }}
                           onHoverOut={() => {
                             setHoveredEventId((prev) => (prev === original.id ? null : prev));
                           }}
-                          onPress={() => {
-                            handleSelectEvent(original);
-                          }}
-                          style={{
-                            position: "absolute",
-                            top: topPx,
-                            height: heightPx,
-                            left: `${String(leftPct)}%`,
-                            width: `${String(widthPct)}%`,
-                            padding: tokens.spacing["1.5"] ?? 6,
-                            borderRadius: tokens.radii.sm,
-                            borderWidth: 1,
-                            borderStyle: "solid",
-                            borderColor: schemeTokens.ramps[eventTone].step7,
-                            backgroundColor: schemeTokens.ramps[eventTone].step3,
-                            color: schemeTokens.ramps[eventTone].step11,
-                            display: "flex",
-                            flexDirection: "column",
-                            alignItems: "flex-start",
-                            justifyContent: "flex-start",
-                            overflow: "hidden",
-                            boxSizing: "border-box",
-                            textAlign: "left",
-                            cursor: "pointer",
-                            zIndex: isEventHovered ? 2 : 1,
-                            transform:
-                              isEventHovered && !reducedMotion
-                                ? "translateY(-1px)"
-                                : "translateY(0)",
-                            boxShadow: isEventHovered
-                              ? `0 4px 12px ${schemeTokens.scrim}`
-                              : undefined,
-                            transition: reducedMotion
-                              ? undefined
-                              : "transform 140ms ease-out, box-shadow 140ms ease-out",
-                          }}
-                          testId={
-                            prefix !== undefined ? `${prefix}event-${original.id}` : undefined
-                          }
-                          type="button"
-                        >
-                          <TextPrimitive
-                            as="span"
-                            style={{ fontSize: tokens.typography.xs.fontSize, fontWeight: 600 }}
-                          >
-                            {original.title}
-                          </TextPrimitive>
-                        </PressablePrimitive>
+                          onMoveEvent={onMoveEvent}
+                          onResizeEvent={onResizeEvent}
+                          onSelect={handleSelectEvent}
+                          prefix={prefix}
+                          reducedMotion={reducedMotion}
+                          snapInterval={snapInterval}
+                          startMinutes={startMinutes}
+                          totalMinutesSpan={totalMinutesSpan}
+                          widthPct={widthPct}
+                        />
                       );
                     })}
                   </Box>

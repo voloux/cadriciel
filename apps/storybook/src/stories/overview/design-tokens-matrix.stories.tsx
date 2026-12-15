@@ -1,15 +1,5 @@
 import { useMemo, useState } from "react";
 
-import { resolveConfig } from "@voloux/config";
-import { useColorScheme, useVolouxConfig } from "@voloux/surface";
-import {
-  auditTokenContrast,
-  compileTokens,
-  emitNativeTokenModule,
-  emitTailwindThemeCss,
-  emitWebCss,
-  parseColorToOklch,
-} from "@voloux/tokens";
 import {
   Badge,
   Button,
@@ -26,11 +16,21 @@ import {
   Tabs,
   Text,
 } from "@voloux/ui";
+import { resolveConfig } from "@voloux/ui/config";
+import { useColorScheme, useVolouxConfig } from "@voloux/ui/surface";
+import {
+  auditTokenContrast,
+  compileTokens,
+  emitNativeTokenModule,
+  emitTailwindThemeCss,
+  emitWebCss,
+  parseColorToOklch,
+} from "@voloux/ui/tokens";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactElement } from "react";
 
-import type { SemanticTone, TonalRamp } from "@voloux/tokens";
+import type { SemanticTone, TonalRamp } from "@voloux/ui/tokens";
 
 const SEMANTIC_TONES: readonly SemanticTone[] = [
   "neutral",

@@ -1,8 +1,5 @@
 import { useMemo, useState } from "react";
 
-import { resolveConfig, validPresets } from "@voloux/config";
-import { useColorScheme } from "@voloux/surface";
-import { auditTokenContrast, compileTokens } from "@voloux/tokens";
 import {
   Alert,
   Avatar,
@@ -26,6 +23,9 @@ import {
   TextField,
   VolouxProvider,
 } from "@voloux/ui";
+import { resolveConfig, validPresets } from "@voloux/ui/config";
+import { useColorScheme } from "@voloux/ui/surface";
+import { auditTokenContrast, compileTokens } from "@voloux/ui/tokens";
 
 import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
 import { defaultFlatConfigControls } from "../../constants/default-flat-config-controls.js";
@@ -145,9 +145,11 @@ function ConfigPlaygroundPreview(controls: FlatConfigControls): ReactElement {
 
           <Grid minColumnWidth={260} gap="4">
             <StatCard
-              label="Active Preset"
-              value={effectiveControls.preset}
-              delta="+100% uniform"
+              label="API Availability"
+              value="99.98%"
+              delta="+0.12%"
+              baseline={`Preset: ${effectiveControls.preset}`}
+              deltaTone="success"
             />
             <StatCard
               label="Contrast Audit"
@@ -227,41 +229,75 @@ function ConfigPlaygroundPreview(controls: FlatConfigControls): ReactElement {
   );
 }
 
-function AllEightPresetsComparisonView(): ReactElement {
+function AllSixteenPresetsComparisonView(): ReactElement {
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
 
   return (
-    <div
-      style={{
-        padding: 24,
-        borderRadius: 20,
-        backgroundImage: isDark ? ambientMeshBackground.dark : ambientMeshBackground.light,
-      }}
-    >
-      <Grid minColumnWidth={260} gap="5">
-        {validPresets.map((preset) => (
-          <VolouxProvider key={preset} config={{ preset }}>
-            <Card header={`Preset: ${preset}`}>
-              <Stack gap="3">
-                <Text>Uniform rendering across controls, typography, borders, and depth.</Text>
-                <Stack direction="horizontal" gap="2" wrap>
-                  <Button emphasis="solid">Primary</Button>
-                  <Button emphasis="soft">Secondary</Button>
-                  <Chip label={preset} />
-                  <Badge count={4} />
+    <Grid minColumnWidth={300} gap="5">
+      {validPresets.map((preset) => {
+        const resolved = resolveConfig({ ...defaultStorybookConfig, preset, color: { scheme } });
+        const usesTranslucentBackdrop = preset === "liquid-glass" || preset === "frosted-acrylic";
+        const footerSummary = `${resolved.surface.material} · ${resolved.surface.border.style} · ${resolved.surface.elevation.model}`;
+
+        return (
+          <VolouxProvider key={preset} config={{ preset, color: { scheme } }}>
+            <div
+              style={{
+                padding: 16,
+                borderRadius: 16,
+                border: "1px solid var(--vx-border-subtle)",
+                color: "var(--vx-fg)",
+                ...(usesTranslucentBackdrop
+                  ? {
+                      backgroundImage: isDark
+                        ? ambientMeshBackground.dark
+                        : ambientMeshBackground.light,
+                    }
+                  : { backgroundColor: "var(--vx-canvas)" }),
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                boxSizing: "border-box",
+              }}
+            >
+              <Card
+                header={
+                  <Stack direction="horizontal" justify="between" align="center" gap="2">
+                    <Heading level={4}>{preset}</Heading>
+                    <Chip label="v2.4.0" />
+                  </Stack>
+                }
+              >
+                <Stack gap="3">
+                  <Text size="xs" muted>
+                    Release candidate · Staging · 2m ago
+                  </Text>
+                  <Stack direction="horizontal" gap="2" align="center" wrap>
+                    <Button emphasis="solid" size="sm">
+                      Deploy
+                    </Button>
+                    <Button emphasis="soft" size="sm">
+                      Inspect
+                    </Button>
+                    <Badge count={4} />
+                    <Switch ariaLabel={`${preset} auto-sync`} defaultChecked size="sm" />
+                  </Stack>
+                  <TextField
+                    ariaLabel={`${preset} notification recipient`}
+                    placeholder="release@voloux.dev"
+                  />
+                  <ProgressBar value={68} ariaLabel={`${preset} rollout progress`} />
                 </Stack>
-                <TextField
-                  ariaLabel={`${preset} input field`}
-                  placeholder={`${preset} input field`}
-                />
-                <ProgressBar value={68} />
-              </Stack>
-            </Card>
+              </Card>
+              <Text size="xs" muted>
+                {footerSummary}
+              </Text>
+            </div>
           </VolouxProvider>
-        ))}
-      </Grid>
-    </div>
+        );
+      })}
+    </Grid>
   );
 }
 
@@ -328,7 +364,9 @@ type Story = StoryObj<typeof meta>;
 
 export const AllConfigInputs: Story = {};
 
-export const AllEightPresetsComparison: Story = { render: () => <AllEightPresetsComparisonView /> };
+export const AllSixteenPresetsComparison: Story = {
+  render: () => <AllSixteenPresetsComparisonView />,
+};
 
 export const ConcentricGeometryShowcase: Story = {
   render: () => <ConcentricGeometryShowcaseView />,

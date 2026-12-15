@@ -1,4 +1,4 @@
-import type { VolouxConfig } from "@voloux/config";
+import type { VolouxConfig } from "@voloux/ui/config";
 
 import type { FlatConfigControls } from "./flat-config-controls.js";
 import type { StorybookBackdropMode } from "./storybook-backdrop-mode.js";

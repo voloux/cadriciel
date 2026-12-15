@@ -1,5 +1,5 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet, SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
 export function resolveHighlightMarkStyle(
   tokens: CompiledTokenSet,
@@ -11,7 +11,9 @@ export function resolveHighlightMarkStyle(
 
   if (options.active) {
     return {
-      display: "inline-block",
+      display: "inline",
+      boxDecorationBreak: "clone",
+      WebkitBoxDecorationBreak: "clone",
       backgroundColor: ramp.step9,
       color: ramp.onSolid,
       borderRadius: tokens.radii.xs,
@@ -24,7 +26,9 @@ export function resolveHighlightMarkStyle(
   }
 
   return {
-    display: "inline-block",
+    display: "inline",
+    boxDecorationBreak: "clone",
+    WebkitBoxDecorationBreak: "clone",
     backgroundColor: ramp.step4,
     color: ramp.step12,
     borderRadius: tokens.radii.xs,

@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive, useOutsidePress } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive, useOutsidePress } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { Avatar } from "../../avatar/components/avatar.js";
 import { avatarSizeMap } from "../../avatar/constants/avatar-size-map.js";
@@ -10,7 +10,7 @@ import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { AvatarGroupProps } from "../types/avatar-group-props.js";
 
@@ -167,13 +167,6 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
             padding: 0,
             cursor: "pointer",
             zIndex: 0,
-            transform:
-              hoveredIndex !== null && !reducedMotion
-                ? `translateX(${String(Math.round(metrics.dimension * 0.22))}px)`
-                : undefined,
-            transition: reducedMotion
-              ? undefined
-              : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
           }}
           testId={testId !== undefined ? `${testId}-overflow` : undefined}
           type="button"
@@ -181,9 +174,10 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: metrics.fontSize,
               fontWeight: resolveFontWeight(config.typography.weights.semibold),
+              fontVariantNumeric: "tabular-nums",
               color: schemeTokens.foreground,
               lineHeight: 1,
             }}
@@ -195,6 +189,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
 
       {popoverOpen && overflowCount > 0 ? (
         <SurfaceFrame
+          ariaLabel={`Members (${String(items.length)})`}
           radius={tokens.radii.md}
           role="dialog"
           style={{
@@ -207,7 +202,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
             display: "flex",
             flexDirection: "column",
             gap: tokens.spacing["2"] ?? 8,
-            transformOrigin: "top left",
+            transformOrigin: config.layout.direction === "rtl" ? "top right" : "top left",
             animation: reducedMotion
               ? undefined
               : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -218,7 +213,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.xs.fontSize,
               fontWeight: resolveFontWeight(config.typography.weights.semibold),
               color: schemeTokens.foregroundMuted,
@@ -248,7 +243,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     color: schemeTokens.foreground,
                   }}
@@ -259,7 +254,8 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
                       color: schemeTokens.foregroundMuted,
                     }}

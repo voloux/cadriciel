@@ -1,24 +1,28 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useDoubleTap } from "../../../hooks/use-double-tap.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 import { splitTagCandidates } from "../utils/split-tag-candidates.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { TagInputProps } from "../types/tag-input-props.js";
 
@@ -26,7 +30,44 @@ const DEFAULT_DELIMITERS: readonly string[] = [",", "Enter"];
 
 interface TagKeyEvent {
   readonly key: string;
+  readonly altKey?: boolean | undefined;
   readonly preventDefault: () => void;
+}
+
+interface MeasurableChipNode {
+  readonly getBoundingClientRect: () => { readonly left: number; readonly width: number };
+}
+
+function isMeasurableChipNode(value: unknown): value is MeasurableChipNode {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "getBoundingClientRect" in value &&
+    typeof value.getBoundingClientRect === "function"
+  );
+}
+
+function reorderTagList(
+  tags: readonly string[],
+  fromIndex: number,
+  toIndex: number,
+): readonly string[] {
+  if (
+    fromIndex < 0 ||
+    fromIndex >= tags.length ||
+    toIndex < 0 ||
+    toIndex >= tags.length ||
+    fromIndex === toIndex
+  ) {
+    return tags;
+  }
+  const next = [...tags];
+  const [moved] = next.splice(fromIndex, 1);
+  if (moved === undefined) {
+    return tags;
+  }
+  next.splice(toIndex, 0, moved);
+  return next;
 }
 
 export function TagInput(props: TagInputProps): ReactElement {
@@ -56,6 +97,21 @@ export function TagInput(props: TagInputProps): ReactElement {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [rejectShaking, setRejectShaking] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState("");
+  const tactile = useTactileFeedback();
+  const chipNodesRef = useRef<Map<number, unknown>>(new Map());
+  const pendingTapIndexRef = useRef<number | null>(null);
+  const dragSessionRef = useRef<{
+    readonly fromIndex: number;
+    readonly pointerId: number;
+    readonly startX: number;
+    readonly startY: number;
+    activated: boolean;
+    lastDropIndex: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!rejectShaking) {
@@ -73,6 +129,24 @@ export function TagInput(props: TagInputProps): ReactElement {
 
   const activeTags = props.tags ?? internalTags;
   const atLimit = props.maxTags !== undefined && activeTags.length >= props.maxTags;
+  const canReorder =
+    props.reorderable !== false &&
+    !isDisabled &&
+    config.interaction.dragAndDrop.enabled &&
+    activeTags.length > 1;
+  const dropPreviewStyle = config.interaction.dragAndDrop.dropPreviewStyle;
+
+  const chipDoubleTap = useDoubleTap({
+    enabled: !isDisabled,
+    onDoubleTap: () => {
+      const idx = pendingTapIndexRef.current;
+      if (idx !== null && idx >= 0 && idx < activeTags.length) {
+        setEditingIndex(idx);
+        setEditingText(activeTags[idx] ?? "");
+        tactile.trigger("selection");
+      }
+    },
+  });
 
   const commitTags = useCallback(
     (nextTags: readonly string[]): void => {
@@ -113,15 +187,19 @@ export function TagInput(props: TagInputProps): ReactElement {
       }
 
       setFeedback(nextFeedback);
-      if (nextFeedback !== null && !reducedMotion) {
-        setRejectShaking(true);
+      if (nextFeedback !== null) {
+        tactile.trigger("warningError");
+        if (!reducedMotion) {
+          setRejectShaking(true);
+        }
       }
       setHighlightedIndex(null);
       if (nextTags.length !== activeTags.length) {
+        tactile.trigger("selection");
         commitTags(nextTags);
       }
     },
-    [activeTags, allowDuplicates, commitTags, props.maxTags, reducedMotion],
+    [activeTags, allowDuplicates, commitTags, props.maxTags, reducedMotion, tactile],
   );
 
   const handleRemoveTagAtIndex = useCallback(
@@ -132,9 +210,93 @@ export function TagInput(props: TagInputProps): ReactElement {
       const nextTags = [...activeTags.slice(0, index), ...activeTags.slice(index + 1)];
       setHighlightedIndex(null);
       setFeedback(null);
+      tactile.trigger("impactLight");
       commitTags(nextTags);
     },
-    [activeTags, commitTags, isDisabled],
+    [activeTags, commitTags, isDisabled, tactile],
+  );
+
+  const handleCommitInlineEdit = useCallback((): void => {
+    if (editingIndex === null) {
+      return;
+    }
+    const trimmed = editingText.trim();
+    const targetIdx = editingIndex;
+    setEditingIndex(null);
+    setEditingText("");
+
+    if (trimmed.length === 0) {
+      handleRemoveTagAtIndex(targetIdx);
+      return;
+    }
+
+    const currentTag = activeTags[targetIdx];
+    if (trimmed === currentTag) {
+      return;
+    }
+
+    const isDuplicate = activeTags.some(
+      (existing, idx) => idx !== targetIdx && existing.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (!allowDuplicates && isDuplicate) {
+      setFeedback(`Duplicate tag "${trimmed}" rejected`);
+      tactile.trigger("warningError");
+      if (!reducedMotion) {
+        setRejectShaking(true);
+      }
+      return;
+    }
+
+    const nextTags = activeTags.map((tag, idx) => (idx === targetIdx ? trimmed : tag));
+    setFeedback(null);
+    tactile.trigger("selection");
+    commitTags(nextTags);
+  }, [
+    activeTags,
+    allowDuplicates,
+    commitTags,
+    editingIndex,
+    editingText,
+    handleRemoveTagAtIndex,
+    reducedMotion,
+    tactile,
+  ]);
+
+  const handleReorderTag = useCallback(
+    (fromIndex: number, toIndex: number): void => {
+      if (!canReorder) {
+        return;
+      }
+      if (toIndex < 0 || toIndex >= activeTags.length) {
+        tactile.trigger("boundary");
+        return;
+      }
+      if (fromIndex === toIndex) {
+        return;
+      }
+      const nextTags = reorderTagList(activeTags, fromIndex, toIndex);
+      tactile.trigger("snap");
+      commitTags(nextTags);
+    },
+    [activeTags, canReorder, commitTags, tactile],
+  );
+
+  const resolveDropIndexFromX = useCallback(
+    (clientX: number, fallbackIndex: number): number => {
+      let target = activeTags.length - 1;
+      for (let i = 0; i < activeTags.length; i += 1) {
+        const node = chipNodesRef.current.get(i);
+        if (isMeasurableChipNode(node)) {
+          const rect = node.getBoundingClientRect();
+          if (clientX < rect.left + rect.width / 2) {
+            target = i;
+            break;
+          }
+        }
+      }
+      return Number.isFinite(target) ? target : fallbackIndex;
+    },
+    [activeTags.length],
   );
 
   const handleTextChange = useCallback(
@@ -172,6 +334,7 @@ export function TagInput(props: TagInputProps): ReactElement {
         event.preventDefault();
         const lastIndex = activeTags.length - 1;
         if (highlightedIndex === lastIndex) {
+          tactile.trigger("impactLight");
           commitTags(activeTags.slice(0, -1));
           setHighlightedIndex(null);
         } else {
@@ -179,8 +342,20 @@ export function TagInput(props: TagInputProps): ReactElement {
         }
       }
     },
-    [activeTags, addCandidates, commitTags, delimiters, draft, highlightedIndex, isDisabled],
+    [
+      activeTags,
+      addCandidates,
+      commitTags,
+      delimiters,
+      draft,
+      highlightedIndex,
+      isDisabled,
+      tactile,
+    ],
   );
+
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -188,13 +363,13 @@ export function TagInput(props: TagInputProps): ReactElement {
       flexDirection: "column",
       gap: 6,
       width: "100%",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily.sans, props.style]);
+  }, [fontFamily, props.style]);
 
   let frameState: SurfaceInteractionState = "rest";
   if (isDisabled) {
@@ -219,6 +394,8 @@ export function TagInput(props: TagInputProps): ReactElement {
     <Box id={props.id} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={frameState}
         style={{
@@ -231,11 +408,6 @@ export function TagInput(props: TagInputProps): ReactElement {
           paddingBlock: 6,
           paddingInline: 8,
           boxSizing: "border-box",
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: isInvalid
-            ? schemeTokens.ramps.danger.step8
-            : schemeTokens.ramps.neutral.step6,
           animation: activeShake,
         }}
         tier="recessed"
@@ -246,16 +418,146 @@ export function TagInput(props: TagInputProps): ReactElement {
           seenTags.set(tag, count + 1);
           const chipKey = count === 0 ? tag : `${tag}#${String(count)}`;
           const isHighlighted = highlightedIndex === tagIndex;
+          const isEditing = editingIndex === tagIndex;
+          const isBeingDragged = draggedIndex === tagIndex;
+          const isDropTarget =
+            dropTargetIndex === tagIndex && draggedIndex !== null && draggedIndex !== tagIndex;
+          const showDropLine = isDropTarget && dropPreviewStyle === "line";
+          const showDropGhost =
+            isDropTarget && (dropPreviewStyle === "ghost" || dropPreviewStyle === "slot");
 
           return (
             <Box
               ariaSelected={isHighlighted}
               key={chipKey}
+              onClick={(event) => {
+                if (isEditing) {
+                  return;
+                }
+                pendingTapIndexRef.current = tagIndex;
+                chipDoubleTap.handleTap({
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                  currentTarget: event.currentTarget,
+                });
+              }}
+              onKeyDown={(event) => {
+                if (isEditing || isDisabled) {
+                  return;
+                }
+                if (event.altKey && event.key === "ArrowLeft") {
+                  event.preventDefault();
+                  handleReorderTag(tagIndex, tagIndex - 1);
+                  return;
+                }
+                if (event.altKey && event.key === "ArrowRight") {
+                  event.preventDefault();
+                  handleReorderTag(tagIndex, tagIndex + 1);
+                  return;
+                }
+                if (event.key === "F2") {
+                  event.preventDefault();
+                  setEditingIndex(tagIndex);
+                  setEditingText(tag);
+                  tactile.trigger("selection");
+                }
+              }}
+              onLostPointerCapture={(event) => {
+                const session = dragSessionRef.current;
+                if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                  return;
+                }
+                dragSessionRef.current = null;
+                setDraggedIndex(null);
+                setDropTargetIndex(null);
+              }}
+              onPointerCancel={(event) => {
+                const session = dragSessionRef.current;
+                if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                  return;
+                }
+                safeReleasePointerCapture(event.currentTarget, session.pointerId);
+                dragSessionRef.current = null;
+                setDraggedIndex(null);
+                setDropTargetIndex(null);
+              }}
+              onPointerDown={(event) => {
+                if (!canReorder || isEditing) {
+                  return;
+                }
+                const pointerId = event.pointerId ?? 1;
+                dragSessionRef.current = {
+                  fromIndex: tagIndex,
+                  pointerId,
+                  startX: event.clientX,
+                  startY: event.clientY,
+                  activated: false,
+                  lastDropIndex: tagIndex,
+                };
+              }}
+              onPointerMove={(event) => {
+                const session = dragSessionRef.current;
+                if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                  return;
+                }
+                if (!session.activated) {
+                  const dist = Math.hypot(
+                    event.clientX - session.startX,
+                    event.clientY - session.startY,
+                  );
+                  if (dist < config.interaction.dragAndDrop.activationDistancePx) {
+                    return;
+                  }
+                  session.activated = true;
+                  safeSetPointerCapture(event.currentTarget, session.pointerId);
+                  setDraggedIndex(session.fromIndex);
+                  tactile.trigger("dragStart");
+                }
+                const nextDrop = resolveDropIndexFromX(event.clientX, session.fromIndex);
+                if (nextDrop !== session.lastDropIndex) {
+                  session.lastDropIndex = nextDrop;
+                  setDropTargetIndex(nextDrop);
+                  tactile.trigger("selection");
+                }
+              }}
+              onPointerUp={(event) => {
+                const session = dragSessionRef.current;
+                if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                  return;
+                }
+                if (session.activated) {
+                  safeReleasePointerCapture(event.currentTarget, session.pointerId);
+                  if (session.lastDropIndex !== session.fromIndex) {
+                    handleReorderTag(session.fromIndex, session.lastDropIndex);
+                  }
+                }
+                dragSessionRef.current = null;
+                setDraggedIndex(null);
+                setDropTargetIndex(null);
+              }}
+              ref={(node) => {
+                if (node !== null) {
+                  chipNodesRef.current.set(tagIndex, node);
+                } else {
+                  chipNodesRef.current.delete(tagIndex);
+                }
+              }}
               style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                opacity: isBeingDragged ? 0.45 : 1,
+                cursor: canReorder && !isEditing ? "grab" : undefined,
+                boxShadow: showDropLine
+                  ? `-2px 0 0 0 ${schemeTokens.ramps.brand.step9}`
+                  : undefined,
+                borderRadius: showDropGhost ? tokens.radii.sm : undefined,
+                backgroundColor: showDropGhost ? schemeTokens.ramps.brand.step3 : undefined,
                 animation: reducedMotion
                   ? undefined
                   : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
               }}
+              tabIndex={isDisabled ? undefined : 0}
               testId={props.testId !== undefined ? `${props.testId}-chip-${tag}` : undefined}
             >
               <SurfaceFrame
@@ -275,15 +577,46 @@ export function TagInput(props: TagInputProps): ReactElement {
                 tier="raised"
                 tone={isHighlighted ? "danger" : "brand"}
               >
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontSize: tokens.typography.sm.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.medium),
-                  }}
-                >
-                  {tag}
-                </TextPrimitive>
+                {isEditing ? (
+                  <TextInputPrimitive
+                    ariaLabel={`Edit tag ${tag}`}
+                    onBlur={handleCommitInlineEdit}
+                    onChangeText={setEditingText}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        handleCommitInlineEdit();
+                      } else if (event.key === "Escape") {
+                        event.preventDefault();
+                        setEditingIndex(null);
+                        setEditingText("");
+                      }
+                    }}
+                    style={{
+                      width: Math.max(48, editingText.length * 8 + 16),
+                      borderWidth: 0,
+                      outline: "none",
+                      backgroundColor: "transparent",
+                      fontFamily,
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontWeight: resolveFontWeight(config.typography.weights.medium),
+                      color: schemeTokens.ramps.neutral.step12,
+                      padding: 0,
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-edit-${tag}` : undefined}
+                    value={editingText}
+                  />
+                ) : (
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    }}
+                  >
+                    {tag}
+                  </TextPrimitive>
+                )}
                 <PressablePrimitive
                   ariaLabel={`Remove ${tag}`}
                   disabled={isDisabled}
@@ -302,7 +635,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                   testId={props.testId !== undefined ? `${props.testId}-remove-${tag}` : undefined}
                   type="button"
                 >
-                  <StructuralIcon name="close" size={12} />
+                  <Icon name="x-lg" size={12} />
                 </PressablePrimitive>
               </SurfaceFrame>
             </Box>
@@ -331,7 +664,8 @@ export function TagInput(props: TagInputProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            fontSize: tokens.typography.md.fontSize,
+            fontFamily,
+            fontSize: inputFontSize,
             color: schemeTokens.ramps.neutral.step12,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}

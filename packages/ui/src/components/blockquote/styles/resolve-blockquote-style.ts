@@ -1,6 +1,6 @@
-import type { ResolvedVolouxConfig } from "@voloux/config";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet, SemanticTone } from "@voloux/tokens";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
 export function resolveBlockquoteStyle(
   tokens: CompiledTokenSet,
@@ -14,18 +14,24 @@ export function resolveBlockquoteStyle(
   readonly accentColor: string;
 } {
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const accentColor = schemeTokens.ramps[options.tone].step9;
-  const padInline = tokens.spacing["4"] ?? 16;
-  const padBlock = tokens.spacing["3"] ?? 12;
+  const accentColor =
+    options.tone === "neutral"
+      ? schemeTokens.ramps.neutral.step7
+      : schemeTokens.ramps[options.tone].step8;
+  const padInlineStart = tokens.spacing["4"] ?? 16;
+  const padBlock = tokens.spacing["1"] ?? 4;
+  const accentBorderWidth = 3;
 
   const baseContainerStyle: PrimitiveStyle = {
     margin: 0,
-    paddingInline: padInline,
+    paddingInlineStart: padInlineStart,
+    paddingInlineEnd: tokens.spacing["2"] ?? 8,
     paddingBlock: padBlock,
     borderWidth: 0,
-    borderInlineStartWidth: 3,
-    borderStyle: "solid",
+    borderInlineStartWidth: accentBorderWidth,
+    borderInlineStartStyle: "solid",
     borderInlineStartColor: accentColor,
+    backgroundColor: "transparent",
     display: "flex",
     flexDirection: "column",
     gap: tokens.spacing["2"] ?? 8,
@@ -38,7 +44,7 @@ export function resolveBlockquoteStyle(
     margin: 0,
     fontFamily: config.typography.fontFamily.serif.join(", "),
     fontSize: tokens.typography.md.fontSize,
-    lineHeight: tokens.typography.md.lineHeight,
+    lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
     fontStyle: "italic",
     color: schemeTokens.foreground,
   };
@@ -49,9 +55,9 @@ export function resolveBlockquoteStyle(
     flexWrap: "wrap",
     alignItems: "center",
     gap: tokens.spacing["1"] ?? 4,
-    fontFamily: config.typography.fontFamily.sans.join(", "),
+    fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
     fontSize: tokens.typography.sm.fontSize,
-    lineHeight: tokens.typography.sm.lineHeight,
+    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
     color: schemeTokens.foregroundMuted,
   };
 

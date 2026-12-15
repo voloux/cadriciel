@@ -1,21 +1,21 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { createPaginationWindow } from "@voloux/core";
-import { useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
+import { createPaginationWindow } from "@voloux/ui/core";
+import { useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { PaginationProps } from "../types/pagination-props.js";
 
@@ -127,12 +127,12 @@ export function Pagination(props: PaginationProps): ReactElement {
     return buildKeyedWindow(raw);
   }, [clampedPage, safeTotalPages, props.siblingCount, props.boundaryCount]);
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const tone = props.tone ?? "brand";
   const isRtl = config.layout.direction === "rtl";
   const prevChevron = isRtl ? "chevron-right" : "chevron-left";
   const nextChevron = isRtl ? "chevron-left" : "chevron-right";
-  const buttonSize = Math.max(tokens.controlHeights.sm, config.geometry.touchTargetMin);
+  const buttonSize = tokens.controlHeights.sm;
   const canGoPrev = !isDisabled && clampedPage > 1;
   const canGoNext = !isDisabled && clampedPage < safeTotalPages;
   const pageSizeOptions = props.pageSizeOptions ?? [];
@@ -254,7 +254,8 @@ export function Pagination(props: PaginationProps): ReactElement {
             tier="base"
             tone="neutral"
           >
-            <Box
+            <TextPrimitive
+              as="span"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -268,8 +269,8 @@ export function Pagination(props: PaginationProps): ReactElement {
                   : undefined,
               }}
             >
-              <StructuralIcon name={prevChevron} size={14} />
-            </Box>
+              <Icon name={prevChevron} size={14} />
+            </TextPrimitive>
           </SurfaceFrame>
         </PressablePrimitive>
 
@@ -281,6 +282,7 @@ export function Pagination(props: PaginationProps): ReactElement {
               fontSize: tokens.typography.sm.fontSize,
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
               fontWeight: resolveFontWeight(config.typography.weights.medium),
+              fontVariantNumeric: "tabular-nums",
               color: schemeTokens.foreground,
               paddingInline: tokens.spacing["2"] ?? 8,
             }}
@@ -305,7 +307,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-${entry.key}` : undefined}
                 >
-                  <StructuralIcon name="more-horizontal" size={14} />
+                  <Icon name="three-dots" size={14} />
                 </Box>
               );
             }
@@ -399,6 +401,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                           ? config.typography.weights.semibold
                           : config.typography.weights.regular,
                       ),
+                      fontVariantNumeric: "tabular-nums",
                     }}
                   >
                     {String(pageNumber)}
@@ -464,7 +467,8 @@ export function Pagination(props: PaginationProps): ReactElement {
             tier="base"
             tone="neutral"
           >
-            <Box
+            <TextPrimitive
+              as="span"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -478,8 +482,8 @@ export function Pagination(props: PaginationProps): ReactElement {
                   : undefined,
               }}
             >
-              <StructuralIcon name={nextChevron} size={14} />
-            </Box>
+              <Icon name={nextChevron} size={14} />
+            </TextPrimitive>
           </SurfaceFrame>
         </PressablePrimitive>
       </Box>
@@ -504,7 +508,7 @@ export function Pagination(props: PaginationProps): ReactElement {
             Go to
           </TextPrimitive>
           <SurfaceFrame
-            emphasis="outline"
+            emphasis={config.defaults.input.emphasis}
             radius={tokens.radii.sm}
             state={isDisabled ? "disabled" : "rest"}
             style={{
@@ -533,6 +537,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 color: schemeTokens.foreground,
                 fontFamily,
                 fontSize: tokens.typography.sm.fontSize,
+                fontVariantNumeric: "tabular-nums",
                 textAlign: "center",
               }}
               testId={props.testId !== undefined ? `${props.testId}-jump-input` : undefined}
@@ -605,6 +610,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                           ? config.typography.weights.semibold
                           : config.typography.weights.regular,
                       ),
+                      fontVariantNumeric: "tabular-nums",
                     }}
                   >
                     {`${String(option)}/page`}

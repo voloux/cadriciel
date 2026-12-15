@@ -1,8 +1,8 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover.js";
@@ -13,8 +13,8 @@ import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { ToggleButtonProps } from "../types/toggle-button-props.js";
 
@@ -89,9 +89,12 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
 
   const size = props.size ?? group?.size ?? "md";
   const tone = props.tone ?? group?.tone ?? "brand";
-  const emphasis = props.emphasis ?? group?.emphasis ?? config.defaults.button.emphasis;
+  const emphasis = props.emphasis ?? group?.emphasis ?? (isPressed ? "soft" : "outline");
 
-  const metrics = useMemo(() => resolveButtonMetrics(tokens, size), [tokens, size]);
+  const metrics = useMemo(
+    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
+    [tokens, size, config.typography.baseSize],
+  );
   const pressMotion = usePressMotion({
     pressed: activePress,
     hovered,
@@ -151,7 +154,8 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
   const handleHoverOut = useCallback((): void => {
     setHovered(false);
     setActivePress(false);
-  }, []);
+    magnetic.onPointerLeave();
+  }, [magnetic]);
 
   const handleFocus = useCallback((): void => {
     setFocused(shouldShowFocusRing());
@@ -174,7 +178,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
       paddingInline: metrics.paddingInline,
       gap: metrics.gap,
       boxSizing: "border-box",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
       lineHeight: `${metrics.lineHeight}px`,
       fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -185,47 +189,55 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [metrics, config.typography.fontFamily.sans, config.typography.weights.medium, props.style]);
+  }, [
+    metrics,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
+    config.typography.weights.medium,
+    props.style,
+  ]);
 
   return (
-    <PressablePrimitive
-      ariaLabel={props.ariaLabel}
-      ariaPressed={props.ariaPressed ?? isPressed}
-      disabled={isDisabled}
-      id={props.id}
-      onBlur={handleBlur}
-      onFocus={handleFocus}
-      onHoverIn={handleHoverIn}
-      onHoverOut={handleHoverOut}
-      onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      ref={assignButtonRef}
+    <Box
+      onPointerDown={ripple.triggerRipple}
+      onPointerEnter={handleHoverIn}
+      onPointerLeave={handleHoverOut}
+      onPointerMove={magnetic.onPointerMove}
       style={{
         position: group !== null ? "relative" : undefined,
         zIndex: group !== null ? 1 : undefined,
         display: "inline-flex",
-        padding: 0,
-        margin: 0,
-        borderWidth: 0,
-        backgroundColor: "transparent",
       }}
-      testId={props.testId}
-      type="button"
     >
-      <Box
-        onPointerDown={ripple.triggerRipple}
-        onPointerLeave={magnetic.onPointerLeave}
-        onPointerMove={magnetic.onPointerMove}
+      <MotionView
+        opacity={pressMotion.opacity}
+        scale={pressMotion.scale}
         style={{ display: "inline-flex" }}
+        tier="micro"
+        translateX={magnetic.offsetX}
+        translateY={pressMotion.translateY + magnetic.offsetY}
       >
-        <MotionView
-          opacity={pressMotion.opacity}
-          scale={pressMotion.scale}
-          style={{ display: "inline-flex" }}
-          tier="micro"
-          translateX={magnetic.offsetX}
-          translateY={pressMotion.translateY + magnetic.offsetY}
+        <PressablePrimitive
+          ariaLabel={props.ariaLabel}
+          ariaPressed={props.ariaPressed ?? isPressed}
+          disabled={isDisabled}
+          id={props.id}
+          onBlur={handleBlur}
+          onFocus={handleFocus}
+          onPress={handlePress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          ref={assignButtonRef}
+          style={{
+            display: "inline-flex",
+            padding: 0,
+            margin: 0,
+            borderWidth: 0,
+            backgroundColor: "transparent",
+          }}
+          suppressDefaultFocusRing
+          testId={props.testId}
+          type="button"
         >
           <SurfaceFrame
             as="span"
@@ -238,8 +250,8 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
             tone={tone}
           >
             {ripple.ripples.map((wave) => (
-              <Box
-                ariaHidden
+              <TextPrimitive
+                as="span"
                 key={wave.id}
                 style={{
                   position: "absolute",
@@ -253,11 +265,12 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
                   backgroundColor: "currentColor",
                   pointerEvents: "none",
                   animation:
-                    "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-exit) forwards",
+                    "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-standard) forwards",
                 }}
               />
             ))}
-            <Box
+            <TextPrimitive
+              as="span"
               style={{
                 display: "inline-flex",
                 flexDirection: "row",
@@ -270,9 +283,9 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
               }}
             >
               {props.leadingIcon !== undefined ? (
-                <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+                <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
                   {props.leadingIcon}
-                </Box>
+                </TextPrimitive>
               ) : null}
               {props.children !== undefined ? (
                 <TextPrimitive
@@ -287,14 +300,14 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
                 </TextPrimitive>
               ) : null}
               {props.trailingIcon !== undefined ? (
-                <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+                <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
                   {props.trailingIcon}
-                </Box>
+                </TextPrimitive>
               ) : null}
-            </Box>
+            </TextPrimitive>
           </SurfaceFrame>
-        </MotionView>
-      </Box>
-    </PressablePrimitive>
+        </PressablePrimitive>
+      </MotionView>
+    </Box>
   );
 }

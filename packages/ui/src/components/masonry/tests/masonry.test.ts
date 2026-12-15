@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Masonry } from "../../../../dist/components/masonry/index.js";
 

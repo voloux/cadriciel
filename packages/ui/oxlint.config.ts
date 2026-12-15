@@ -1,10 +1,11 @@
-import { createLintConfig } from "@voloux/style/oxlint";
+import { createLintConfig, nodeConfig } from "@voloux/style/oxlint";
 
 export default createLintConfig({
   target: "universal-react",
   root: false,
   strictArchitecture: true,
   overrides: [
+    { files: ["src/cli/**/*.ts", "bin/**/*.mjs"], ...nodeConfig },
     {
       files: ["tests/**/*.ts", "src/components/*/tests/*.test.ts"],
       plugins: ["node"],

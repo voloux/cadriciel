@@ -1,8 +1,8 @@
 import { useId, useMemo } from "react";
 
-import { useCollapsible, useReducedMotion } from "@voloux/motion";
-import { Box, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
+import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -10,7 +10,7 @@ import { FormFieldContext } from "../context/form-field-context.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { FormFieldContextValue } from "../types/form-field-context-value.js";
 import type { FormFieldProps } from "../types/form-field-props.js";
@@ -82,7 +82,7 @@ export function FormField(props: FormFieldProps): ReactElement {
     [fieldId, labelId, describedBy, hasError, isRequired, isDisabled],
   );
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = {
@@ -147,10 +147,7 @@ export function FormField(props: FormFieldProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   ariaLabel="required"
-                  style={{
-                    color: schemeTokens.ramps.danger.step11,
-                    marginLeft: tokens.spacing["1"] ?? 4,
-                  }}
+                  style={{ color: schemeTokens.ramps.danger.step11, marginInlineStart: 2 }}
                 >
                   *
                 </TextPrimitive>
@@ -255,6 +252,7 @@ export function FormField(props: FormFieldProps): ReactElement {
                   fontFamily,
                   fontSize: tokens.typography.xs.fontSize,
                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                  fontVariantNumeric: "tabular-nums",
                   color: counterColor,
                   transition: reducedMotion
                     ? undefined

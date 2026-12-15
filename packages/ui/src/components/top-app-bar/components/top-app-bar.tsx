@@ -1,23 +1,23 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { resolveLogicalDirection } from "@voloux/core";
-import { useHaptics, useReducedMotion } from "@voloux/motion";
+import { resolveLogicalDirection } from "@voloux/ui/core";
+import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
   SafeAreaPrimitive,
-  StructuralIcon,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { renderTextSlot } from "../../../utils/render-text-slot.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis, SurfaceTier } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis, SurfaceTier } from "@voloux/ui/surface";
 
 import type { TopAppBarProps } from "../types/top-app-bar-props.js";
 
@@ -73,6 +73,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
       zIndex: isSticky ? config.layout.zIndex.sticky : undefined,
       width: "100%",
       boxSizing: "border-box",
+      borderWidth: 0,
       borderBottomWidth: isScrolled ? 1 : 0,
       borderStyle: isScrolled ? "solid" : undefined,
       borderBottomColor: isScrolled ? schemeTokens.borderSubtle : "transparent",
@@ -108,7 +109,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
           as="p"
           style={{
             margin: 0,
-            fontFamily: config.typography.fontFamily.sans.join(", "),
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
             fontSize,
             lineHeight: `${lineHeight}px`,
             fontWeight: resolveFontWeight(config.typography.weights.regular),
@@ -203,7 +204,8 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
               testId={props.testId !== undefined ? `${props.testId}-back` : undefined}
               type="button"
             >
-              <Box
+              <TextPrimitive
+                as="span"
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -217,8 +219,8 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                     : undefined,
                 }}
               >
-                <StructuralIcon color={schemeTokens.foreground} name={backChevron} size={20} />
-              </Box>
+                <Icon color={schemeTokens.foreground} name={backChevron} size={20} />
+              </TextPrimitive>
             </PressablePrimitive>
           ) : null}
 
@@ -251,7 +253,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                   as="h1"
                   style={{
                     margin: 0,
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.lg.fontSize,
                     lineHeight: `${tokens.typography.lg.lineHeight}px`,
                     fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -314,7 +316,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
               as="h1"
               style={{
                 margin: 0,
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.displaySm.fontSize,
                 lineHeight: `${tokens.typography.displaySm.lineHeight}px`,
                 fontWeight: resolveFontWeight(config.typography.weights.bold),

@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { HoverCard } from "../../../../dist/components/hover-card/index.js";
 
@@ -31,13 +31,16 @@ await describe("HoverCard", async () => {
 
     try {
       const trigger = tree.getByTestId("profile-card-trigger");
-      assert.equal(tree.query('[data-testid="profile-card-content"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="profile-card-content"]'), null);
 
       act(() => {
         trigger.focus();
       });
 
-      const content = tree.getByTestId("profile-card-content");
+      const content = document.body.querySelector<HTMLElement>(
+        '[data-testid="profile-card-content"]',
+      );
+      assert.ok(content !== null);
       assert.equal(content.getAttribute("role"), "region");
       assert.ok(content.textContent.includes("Universal Design System"));
 
@@ -46,13 +49,17 @@ await describe("HoverCard", async () => {
         trigger.dispatchEvent(new MouseEvent("pointerleave", { bubbles: true }));
         content.dispatchEvent(new MouseEvent("pointerenter", { bubbles: true }));
       });
-      assert.ok(tree.getByTestId("profile-card-content").textContent.includes("Universal"));
+      const stillOpen = document.body.querySelector<HTMLElement>(
+        '[data-testid="profile-card-content"]',
+      );
+      assert.ok(stillOpen !== null);
+      assert.ok(stillOpen.textContent.includes("Universal"));
 
       // Dismiss via Escape
       act(() => {
         trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
-      assert.equal(tree.query('[data-testid="profile-card-content"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="profile-card-content"]'), null);
       assert.ok(changes.includes(true));
       assert.ok(changes.includes(false));
     } finally {

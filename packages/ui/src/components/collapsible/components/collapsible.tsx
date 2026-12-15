@@ -1,17 +1,18 @@
 import { useCallback, useId, useMemo, useState } from "react";
 
-import { MotionView, useCollapsible, useHaptics, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, useCollapsible, useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { renderTextSlot } from "../../../utils/render-text-slot.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { CollapsibleProps } from "../types/collapsible-props.js";
 
@@ -52,6 +53,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [focused, setFocused] = useState(false);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
@@ -116,14 +118,14 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
       display: "flex",
       flexDirection: "column",
       width: "100%",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       color: schemeTokens.foreground,
     };
     if (style !== undefined) {
       return { ...base, ...style };
     }
     return base;
-  }, [config.typography.fontFamily.sans, schemeTokens.foreground, style]);
+  }, [config.typography.fontFamily, config.typography.roles.ui, schemeTokens.foreground, style]);
 
   const collapsible = useCollapsible({
     open: isOpen,
@@ -152,12 +154,9 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
           padding: 0,
           margin: 0,
           borderWidth: 0,
+          outlineStyle: "none",
           backgroundColor: "transparent",
-          textAlign: "left",
-          transform: pressed && !reducedMotion ? "scale(0.992)" : undefined,
-          transition: reducedMotion
-            ? undefined
-            : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+          textAlign: "start",
         }}
         testId={testId !== undefined ? `${testId}-trigger` : undefined}
         type="button"
@@ -177,20 +176,23 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
             paddingBlock: tokens.spacing["2.5"] ?? 10,
             gap: tokens.spacing["2"] ?? 8,
             boxSizing: "border-box",
-            fontFamily: config.typography.fontFamily.sans.join(", "),
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
             fontSize: tokens.typography.sm.fontSize,
             lineHeight: `${tokens.typography.sm.lineHeight}px`,
             fontWeight: resolveFontWeight(config.typography.weights.medium),
             color: schemeTokens.foreground,
+            boxShadow: focused ? focusRingShadow : undefined,
           }}
+          suppressTransform
           tier="base"
           tone="neutral"
         >
-          <Box style={{ display: "inline-flex", alignItems: "center", flex: 1 }}>
+          <Box as="span" style={{ display: "inline-flex", alignItems: "center", flex: 1 }}>
             {renderTextSlot(trigger)}
           </Box>
           <Box
             ariaHidden
+            as="span"
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -203,7 +205,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
                 : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
             }}
           >
-            <StructuralIcon name="chevron-down" size={16} />
+            <Icon name="chevron-down" size={16} />
           </Box>
         </SurfaceFrame>
       </PressablePrimitive>
@@ -232,6 +234,10 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
                 paddingInline: tokens.spacing["3"] ?? 12,
                 paddingBottom: tokens.spacing["3"] ?? 12,
                 paddingTop: tokens.spacing["1"] ?? 4,
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontSize: tokens.typography.sm.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                color: schemeTokens.foregroundMuted,
               }}
               tier="micro"
               translateY={!animateLayout || collapsible.isExpanded ? 0 : -4}

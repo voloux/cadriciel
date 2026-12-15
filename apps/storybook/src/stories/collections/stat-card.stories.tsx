@@ -76,7 +76,7 @@ const meta = {
     deltaTone: "success",
     sparklineData: [98, 104, 112, 108, 119, 127, 134, 141, 148],
     sparklineLabel: "MRR 9-month trend",
-    tilt: true,
+    tilt: false,
   },
 } satisfies Meta<typeof StatCard>;
 
@@ -101,7 +101,7 @@ export const MetricGrid: Story = {
       <StatCard
         baseline="target < 25 ms"
         delta="+4.2 ms"
-        deltaTone="warning"
+        deltaTone="neutral"
         label="P95 API Latency"
         sparklineData={[18, 19, 21, 20, 23, 25, 24, 26]}
         sparklineLabel="P95 latency trend"
@@ -121,7 +121,7 @@ export const MetricGrid: Story = {
       <StatCard
         baseline="vs. 1,120 last week"
         delta="+19.6%"
-        deltaTone="accent"
+        deltaTone="brand"
         label="Design Token Syncs"
         sparklineData={[820, 910, 980, 1040, 1120, 1210, 1340]}
         sparklineLabel="Design token syncs trend"

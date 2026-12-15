@@ -6,27 +6,29 @@ import {
   usePresence,
   usePressMotion,
   useReducedMotion,
-} from "@voloux/motion";
-import { Box, PressablePrimitive, SafeAreaPrimitive, TextPrimitive } from "@voloux/primitives";
+} from "@voloux/ui/motion";
+import { Box, PressablePrimitive, SafeAreaPrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
   InteractiveSurface,
   SurfaceFrame,
   useColorScheme,
+  useReducedTransparency,
   useVolouxConfig,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
 import { renderIconSlot } from "../../../utils/render-icon-slot.js";
+import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { resolveFabPositionStyle } from "../styles/resolve-fab-position-style.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { FloatingActionButtonAction } from "../types/floating-action-button-action.js";
 import type { FloatingActionButtonProps } from "../types/floating-action-button-props.js";
@@ -51,7 +53,6 @@ interface FabSpeedDialItemProps {
   readonly fontSize: number;
   readonly lineHeight: number;
   readonly fontWeight: ReturnType<typeof resolveFontWeight>;
-  readonly strokeWidth: number;
   readonly radiusFull: number;
   readonly gap: number;
   readonly paddingInline: number;
@@ -71,7 +72,6 @@ function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
     fontSize,
     lineHeight,
     fontWeight,
-    strokeWidth,
     radiusFull,
     gap,
     paddingInline,
@@ -124,9 +124,9 @@ function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
         tier="floating"
         tone={action.tone ?? "neutral"}
       >
-        <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-          {renderIconSlot(action.icon, { size: 18, strokeWidth })}
-        </Box>
+        <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+          {renderIconSlot(action.icon, { size: 18 })}
+        </TextPrimitive>
         <TextPrimitive
           as="span"
           style={{
@@ -150,6 +150,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
+  const reducedTransparency = useReducedTransparency();
   const haptics = useHaptics(config.interaction.haptics);
 
   const [dialOpen, setDialOpen] = useState(false);
@@ -164,6 +165,8 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
   const isDisabled = props.disabled === true;
   const actions = props.actions ?? [];
   const hasActions = actions.length > 0;
+  const isDefaultPlusIcon = props.icon === "plus" || props.icon === undefined;
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const showLabel =
     props.extended === true &&
     props.collapsed !== true &&
@@ -291,6 +294,12 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
       : "vx-fade-in var(--vx-motion-duration-fast) var(--vx-motion-ease-enter) forwards";
   }
 
+  const scrimStyle = resolveBackdropBlurStyle({
+    scrim: schemeTokens.scrim,
+    backdropBlur: config.defaults.sheet.backdropBlur,
+    reducedTransparency,
+  });
+
   return (
     <>
       {dialPresence.isMounted ? (
@@ -300,7 +309,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
           style={{
             position: "fixed",
             inset: 0,
-            backgroundColor: schemeTokens.scrim,
+            ...scrimStyle,
             zIndex: config.layout.zIndex.overlay - 1,
             pointerEvents: isDialExiting ? "none" : undefined,
             animation: scrimAnimation,
@@ -319,41 +328,42 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
             gap: tokens.spacing["3"] ?? 12,
           }}
         >
-          <PressablePrimitive
-            ariaExpanded={hasActions ? dialOpen : undefined}
-            ariaHasPopup={hasActions ? "menu" : undefined}
-            ariaLabel={props.ariaLabel ?? props.label ?? "Action"}
-            disabled={isDisabled}
-            onBlur={handleBlur}
-            onFocus={handleFocus}
-            onHoverIn={handleHoverIn}
-            onHoverOut={handleHoverOut}
-            onKeyDown={handleKeyDown}
-            onPress={handlePrimaryPress}
-            onPressIn={handlePressIn}
-            onPressOut={handlePressOut}
-            style={{
-              display: "inline-flex",
-              padding: 0,
-              margin: 0,
-              borderWidth: 0,
-              backgroundColor: "transparent",
-            }}
-            testId={props.testId}
-            type="button"
+          <Box
+            onPointerLeave={magnetic.onPointerLeave}
+            onPointerMove={magnetic.onPointerMove}
+            style={{ display: "inline-flex" }}
           >
-            <Box
-              onPointerLeave={magnetic.onPointerLeave}
-              onPointerMove={magnetic.onPointerMove}
+            <MotionView
+              opacity={pressMotion.opacity}
+              scale={pressMotion.scale}
               style={{ display: "inline-flex" }}
+              tier="micro"
+              translateX={magnetic.offsetX}
+              translateY={pressMotion.translateY + magnetic.offsetY}
             >
-              <MotionView
-                opacity={pressMotion.opacity}
-                scale={pressMotion.scale}
-                style={{ display: "inline-flex" }}
-                tier="micro"
-                translateX={magnetic.offsetX}
-                translateY={pressMotion.translateY + magnetic.offsetY}
+              <PressablePrimitive
+                ariaExpanded={hasActions ? dialOpen : undefined}
+                ariaHasPopup={hasActions ? "menu" : undefined}
+                ariaLabel={props.ariaLabel ?? props.label ?? "Action"}
+                disabled={isDisabled}
+                onBlur={handleBlur}
+                onFocus={handleFocus}
+                onHoverIn={handleHoverIn}
+                onHoverOut={handleHoverOut}
+                onKeyDown={handleKeyDown}
+                onPress={handlePrimaryPress}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                style={{
+                  display: "inline-flex",
+                  padding: 0,
+                  margin: 0,
+                  borderWidth: 0,
+                  backgroundColor: "transparent",
+                }}
+                suppressDefaultFocusRing
+                testId={props.testId}
+                type="button"
               >
                 <SurfaceFrame
                   as="span"
@@ -378,27 +388,28 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                   tier="floating"
                   tone={tone}
                 >
-                  <MotionView
-                    rotate={dialOpen && hasActions ? 45 : 0}
+                  <TextPrimitive
+                    as="span"
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
+                      transform:
+                        dialOpen && hasActions && isDefaultPlusIcon
+                          ? "rotate(45deg)"
+                          : "rotate(0deg)",
+                      transition: reducedMotion
+                        ? undefined
+                        : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                     }}
-                    tier="micro"
                   >
-                    <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-                      {renderIconSlot(props.icon, {
-                        size: 20,
-                        strokeWidth: config.icons.strokeWidth,
-                      })}
-                    </Box>
-                  </MotionView>
+                    {renderIconSlot(props.icon, { size: 20 })}
+                  </TextPrimitive>
                   {showLabel ? (
                     <TextPrimitive
                       as="span"
                       style={{
-                        fontFamily: config.typography.fontFamily.sans.join(", "),
+                        fontFamily: uiFontFamily,
                         fontSize: tokens.typography.md.fontSize,
                         lineHeight: `${tokens.typography.md.lineHeight}px`,
                         fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -412,9 +423,9 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                     </TextPrimitive>
                   ) : null}
                 </SurfaceFrame>
-              </MotionView>
-            </Box>
-          </PressablePrimitive>
+              </PressablePrimitive>
+            </MotionView>
+          </Box>
 
           {dialPresence.isMounted && hasActions ? (
             <Box
@@ -432,7 +443,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                   action={action}
                   durationScale={config.motion.durationScale}
                   exiting={isDialExiting}
-                  fontFamily={config.typography.fontFamily.sans.join(", ")}
+                  fontFamily={uiFontFamily}
                   fontSize={tokens.typography.sm.fontSize}
                   fontWeight={resolveFontWeight(config.typography.weights.medium)}
                   gap={tokens.spacing["2"] ?? 8}
@@ -443,7 +454,6 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                   paddingInline={tokens.spacing["3.5"] ?? 14}
                   radiusFull={tokens.radii.full}
                   reducedMotion={reducedMotion}
-                  strokeWidth={config.icons.strokeWidth}
                   testId={
                     props.testId !== undefined ? `${props.testId}-action-${action.id}` : undefined
                   }

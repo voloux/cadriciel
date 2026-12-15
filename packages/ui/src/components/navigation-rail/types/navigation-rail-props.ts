@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { NavigationRailItem } from "./navigation-rail-item.js";
 
@@ -10,6 +10,8 @@ export interface NavigationRailProps {
   readonly activeId: string;
   readonly onSelect: (id: string) => void;
   readonly expanded?: boolean | undefined;
+  readonly defaultExpanded?: boolean | undefined;
+  readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
   readonly headerSlot?: ReactNode | undefined;
   readonly footerSlot?: ReactNode | undefined;
   readonly tone?: SemanticTone | undefined;

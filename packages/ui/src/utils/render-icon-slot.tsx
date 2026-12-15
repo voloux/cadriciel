@@ -1,11 +1,16 @@
-import { StructuralIcon, TextPrimitive, structuralIconPaths } from "@voloux/primitives";
+import {
+  Icon,
+  TextPrimitive,
+  isBootstrapIconName,
+  structuralToBootstrapIconMap,
+} from "@voloux/ui/primitives";
 
 import type { ReactNode } from "react";
 
-import type { StructuralIconName } from "@voloux/primitives";
+import type { StructuralIconName } from "@voloux/ui/primitives";
 
 function isStructuralIconName(value: string): value is StructuralIconName {
-  return Object.hasOwn(structuralIconPaths, value);
+  return Object.hasOwn(structuralToBootstrapIconMap, value);
 }
 
 export function renderIconSlot(
@@ -17,13 +22,15 @@ export function renderIconSlot(
   },
 ): ReactNode {
   if (typeof icon === "string") {
+    if (isBootstrapIconName(icon)) {
+      return <Icon color={options?.color} name={icon} size={options?.size} />;
+    }
     if (isStructuralIconName(icon)) {
       return (
-        <StructuralIcon
+        <Icon
           color={options?.color}
-          name={icon}
+          name={structuralToBootstrapIconMap[icon]}
           size={options?.size}
-          strokeWidth={options?.strokeWidth}
         />
       );
     }

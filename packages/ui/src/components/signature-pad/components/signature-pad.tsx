@@ -1,19 +1,22 @@
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
 
-import { createUndoRedoHistory, smoothBezierStroke } from "@voloux/core";
-import { useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createUndoRedoHistory, smoothBezierStroke } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 import { computeStrokeWidth } from "../utils/compute-stroke-width.js";
 
 import type { ReactElement } from "react";
 
-import type { CartesianPoint, UndoRedoHistory } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { CartesianPoint, UndoRedoHistory } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SignaturePadProps } from "../types/signature-pad-props.js";
 import type { SignatureStroke } from "../types/signature-stroke.js";
@@ -74,13 +77,21 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
   const strokeCounterRef = useRef(0);
   const startTimeRef = useRef(0);
   const originRef = useRef<CartesianPoint | null>(null);
+  const pressureSamplesRef = useRef<number[]>([]);
+  const tactile = useTactileFeedback();
 
   const [strokes, setStrokes] = useState<readonly SignatureStroke[]>([]);
   const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
   const [activePoints, setActivePoints] = useState<readonly CartesianPoint[]>([]);
+  const [activePressure, setActivePressure] = useState<number | null>(null);
   const [drawing, setDrawing] = useState(false);
-  const [hoveredAction, setHoveredAction] = useState<"undo" | "clear" | "export" | null>(null);
-  const [pressedAction, setPressedAction] = useState<"undo" | "clear" | "export" | null>(null);
+  const [hoveredAction, setHoveredAction] = useState<"undo" | "redo" | "clear" | "export" | null>(
+    null,
+  );
+  const [pressedAction, setPressedAction] = useState<"undo" | "redo" | "clear" | "export" | null>(
+    null,
+  );
 
   const clampPoint = useCallback(
     (clientX: number, clientY: number): CartesianPoint => {
@@ -111,9 +122,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         return;
       }
       startTimeRef.current = Date.now();
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
-      }
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
       const rect = event.currentTarget?.getBoundingClientRect?.();
       if (rect === undefined || rect.width <= 0 || rect.height <= 0) {
         const hasDirectCoords =
@@ -126,6 +135,21 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         originRef.current = null;
       }
       const point = resolvePointFromEvent(event);
+      pressureSamplesRef.current = [];
+      const pressure =
+        "pressure" in event &&
+        typeof event.pressure === "number" &&
+        event.pressure > 0 &&
+        event.pressure <= 1
+          ? event.pressure
+          : null;
+      const isPen = "pointerType" in event && event.pointerType === "pen";
+      if (pressure !== null && (isPen || pressure !== 0.5)) {
+        pressureSamplesRef.current.push(pressure);
+        setActivePressure(pressure);
+      } else {
+        setActivePressure(null);
+      }
       setDrawing(true);
       setActivePoints([point]);
     },
@@ -138,6 +162,18 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         return;
       }
       const point = resolvePointFromEvent(event);
+      const pressure =
+        "pressure" in event &&
+        typeof event.pressure === "number" &&
+        event.pressure > 0 &&
+        event.pressure <= 1
+          ? event.pressure
+          : null;
+      const isPen = "pointerType" in event && event.pointerType === "pen";
+      if (pressure !== null && (isPen || pressure !== 0.5)) {
+        pressureSamplesRef.current.push(pressure);
+        setActivePressure(pressure);
+      }
       setActivePoints((prev) => [...prev, point]);
     },
     [drawing, isDisabled, resolvePointFromEvent],
@@ -145,9 +181,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
 
   const finalizeStroke = useCallback(
     (event?: CanvasPointerEvent): void => {
-      if (event?.pointerId !== undefined) {
-        event.currentTarget?.releasePointerCapture?.(event.pointerId);
-      }
+      safeReleasePointerCapture(event?.currentTarget, event?.pointerId);
       if (!drawing) {
         return;
       }
@@ -164,7 +198,24 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       }
 
       const elapsed = Date.now() - startTimeRef.current;
-      const strokeWidth = computeStrokeWidth(activePoints, elapsed, minStrokeWidth, maxStrokeWidth);
+      const baseStrokeWidth = computeStrokeWidth(
+        activePoints,
+        elapsed,
+        minStrokeWidth,
+        maxStrokeWidth,
+      );
+      let strokeWidth = baseStrokeWidth;
+      if (pressureSamplesRef.current.length > 0) {
+        const sum = pressureSamplesRef.current.reduce((acc, value) => acc + value, 0);
+        const avgPressure = sum / pressureSamplesRef.current.length;
+        const pressureWidth = minStrokeWidth + (maxStrokeWidth - minStrokeWidth) * avgPressure;
+        strokeWidth = Math.max(
+          minStrokeWidth,
+          Math.min(maxStrokeWidth, Number(((baseStrokeWidth + pressureWidth) / 2).toFixed(2))),
+        );
+      }
+      pressureSamplesRef.current = [];
+      setActivePressure(null);
       strokeCounterRef.current += 1;
 
       const nextStroke: SignatureStroke = {
@@ -177,6 +228,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       history.push(nextStrokes);
       setStrokes(nextStrokes);
       setCanUndo(history.canUndo());
+      setCanRedo(history.canRedo());
       setActivePoints([]);
       props.onChange?.(nextStrokes.map((item) => item.d));
     },
@@ -191,8 +243,23 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     const previous = history.undo();
     setStrokes(previous);
     setCanUndo(history.canUndo());
+    setCanRedo(history.canRedo());
+    tactile.trigger("selection");
     props.onChange?.(previous.map((item) => item.d));
-  }, [getHistory, isDisabled, props]);
+  }, [getHistory, isDisabled, props, tactile]);
+
+  const handleRedo = useCallback((): void => {
+    const history = getHistory();
+    if (isDisabled || !history.canRedo()) {
+      return;
+    }
+    const restored = history.redo();
+    setStrokes(restored);
+    setCanUndo(history.canUndo());
+    setCanRedo(history.canRedo());
+    tactile.trigger("selection");
+    props.onChange?.(restored.map((item) => item.d));
+  }, [getHistory, isDisabled, props, tactile]);
 
   const handleClear = useCallback((): void => {
     if (isDisabled || strokes.length === 0) {
@@ -202,16 +269,47 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     history.push([]);
     setStrokes([]);
     setCanUndo(history.canUndo());
+    setCanRedo(history.canRedo());
     setActivePoints([]);
+    tactile.trigger("impactLight");
     props.onChange?.([]);
-  }, [getHistory, isDisabled, props, strokes.length]);
+  }, [getHistory, isDisabled, props, strokes.length, tactile]);
 
   const handleExport = useCallback((): void => {
     if (isDisabled) {
       return;
     }
+    tactile.trigger("success");
     props.onExport?.(strokes.map((item) => item.d));
-  }, [isDisabled, props, strokes]);
+  }, [isDisabled, props, strokes, tactile]);
+
+  const handleRootKeyDown = useCallback(
+    (event: {
+      readonly key: string;
+      readonly metaKey: boolean;
+      readonly ctrlKey: boolean;
+      readonly shiftKey: boolean;
+      readonly preventDefault: () => void;
+    }): void => {
+      if (isDisabled) {
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+        return;
+      }
+      if (event.ctrlKey && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        handleRedo();
+      }
+    },
+    [handleRedo, handleUndo, isDisabled],
+  );
 
   const activePath = useMemo(() => {
     if (activePoints.length === 0) {
@@ -247,10 +345,14 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     }
 
     if (activePath.length > 0) {
+      const liveStrokeWidth =
+        activePressure !== null
+          ? minStrokeWidth + (maxStrokeWidth - minStrokeWidth) * activePressure
+          : (minStrokeWidth + maxStrokeWidth) / 2;
       commands.push({
         d: activePath,
         stroke: strokeColor,
-        strokeWidth: (minStrokeWidth + maxStrokeWidth) / 2,
+        strokeWidth: liveStrokeWidth,
         strokeLinecap: "round",
         strokeLinejoin: "round",
       });
@@ -259,6 +361,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     return commands;
   }, [
     activePath,
+    activePressure,
     baselineY,
     drawing,
     maxStrokeWidth,
@@ -277,41 +380,43 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       flexDirection: "column",
       gap: 8,
       width,
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      maxWidth: "100%",
+      boxSizing: "border-box",
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily.sans, props.style, width]);
+  }, [config.typography.fontFamily, config.typography.roles.ui, props.style, width]);
 
-  let canvasBorderColor = schemeTokens.ramps.neutral.step6;
-  if (isInvalid) {
-    canvasBorderColor = schemeTokens.ramps.danger.step8;
-  } else if (drawing && !isDisabled) {
-    canvasBorderColor = schemeTokens.ramps.brand.step8;
-  }
+  const isActiveDrawing = drawing && !isDisabled;
 
-  let canvasSurfaceState: "disabled" | "invalid" | "rest" = "rest";
+  let canvasSurfaceState: "disabled" | "focus" | "invalid" | "rest" = "rest";
   if (isDisabled) {
     canvasSurfaceState = "disabled";
+  } else if (isActiveDrawing) {
+    canvasSurfaceState = "focus";
   } else if (isInvalid) {
     canvasSurfaceState = "invalid";
   }
 
   return (
-    <Box id={props.id} style={rootStyle} testId={props.testId}>
+    <Box
+      id={props.id}
+      onKeyDown={handleRootKeyDown}
+      style={rootStyle}
+      tabIndex={isDisabled ? undefined : 0}
+      testId={props.testId}
+    >
       <SurfaceFrame
-        emphasis="soft"
+        emphasis={config.defaults.input.emphasis}
+        focused={isActiveDrawing}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={canvasSurfaceState}
         style={{
           overflow: "hidden",
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: canvasBorderColor,
-          boxShadow:
-            drawing && !isDisabled ? `0 0 0 3px ${schemeTokens.ramps.brand.step4}` : undefined,
           transition: reducedMotion
             ? undefined
             : "border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
@@ -322,6 +427,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       >
         <Box
           ariaLabel={props.ariaLabel ?? "Signature pad"}
+          onLostPointerCapture={finalizeStroke}
           onPointerCancel={finalizeStroke}
           onPointerDown={handlePointerDown}
           onPointerLeave={finalizeStroke}
@@ -329,14 +435,42 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
           onPointerUp={finalizeStroke}
           role="application"
           style={{
-            width,
+            position: "relative",
+            width: "100%",
+            maxWidth: width,
             height,
             userSelect: "none",
             touchAction: "none",
-            cursor: isDisabled ? "not-allowed" : "pointer",
+            cursor: isDisabled ? "not-allowed" : "crosshair",
           }}
           testId={props.testId !== undefined ? `${props.testId}-canvas` : undefined}
         >
+          {strokes.length === 0 && activePoints.length === 0 ? (
+            <Box
+              ariaHidden
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                paddingBottom: Math.round(height * 0.14),
+                pointerEvents: "none",
+              }}
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.sm.fontSize,
+                  color: schemeTokens.foregroundMuted,
+                  opacity: 0.6,
+                  userSelect: "none",
+                }}
+              >
+                Sign here
+              </TextPrimitive>
+            </Box>
+          ) : null}
           <VectorCanvas
             ariaLabel="Signature strokes"
             height={height}
@@ -410,6 +544,61 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               }}
             >
               Undo
+            </TextPrimitive>
+          </PressablePrimitive>
+
+          <PressablePrimitive
+            ariaLabel="Redo stroke"
+            disabled={isDisabled || !canRedo}
+            onHoverIn={() => {
+              if (!isDisabled && canRedo) {
+                setHoveredAction("redo");
+              }
+            }}
+            onHoverOut={() => {
+              setHoveredAction((prev) => (prev === "redo" ? null : prev));
+              setPressedAction((prev) => (prev === "redo" ? null : prev));
+            }}
+            onPress={handleRedo}
+            onPressIn={() => {
+              if (!isDisabled && canRedo) {
+                setPressedAction("redo");
+              }
+            }}
+            onPressOut={() => {
+              setPressedAction((prev) => (prev === "redo" ? null : prev));
+            }}
+            style={{
+              paddingBlock: 5,
+              paddingInline: 10,
+              borderRadius: tokens.radii.sm,
+              borderWidth: 1,
+              borderStyle: "solid",
+              borderColor: schemeTokens.ramps.neutral.step6,
+              backgroundColor:
+                hoveredAction === "redo" && canRedo
+                  ? schemeTokens.ramps.neutral.step3
+                  : "transparent",
+              opacity: canRedo ? 1 : 0.45,
+              cursor: isDisabled || !canRedo ? "not-allowed" : "pointer",
+              transform:
+                pressedAction === "redo" && canRedo && !reducedMotion ? "scale(0.95)" : undefined,
+              transition: reducedMotion
+                ? undefined
+                : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-redo` : undefined}
+            type="button"
+          >
+            <TextPrimitive
+              as="span"
+              style={{
+                fontSize: tokens.typography.xs.fontSize,
+                fontWeight: resolveFontWeight(config.typography.weights.medium),
+                color: schemeTokens.ramps.neutral.step12,
+              }}
+            >
+              Redo
             </TextPrimitive>
           </PressablePrimitive>
 

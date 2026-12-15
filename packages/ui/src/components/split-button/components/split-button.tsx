@@ -6,16 +6,16 @@ import {
   usePresence,
   usePressMotion,
   useReducedMotion,
-} from "@voloux/motion";
+} from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextPrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
-import { formatColorWithAlpha, parseColorToOklch } from "@voloux/tokens";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
@@ -24,8 +24,8 @@ import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { SplitButtonProps } from "../types/split-button-props.js";
 
@@ -66,7 +66,10 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   const isLoading = props.loading === true;
   const isEffectivelyDisabled = isDisabled || isLoading;
 
-  const metrics = useMemo(() => resolveButtonMetrics(tokens, size), [tokens, size]);
+  const metrics = useMemo(
+    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
+    [tokens, size, config.typography.baseSize],
+  );
   const primaryMotion = usePressMotion({
     pressed: primaryPressed,
     hovered: primaryHovered,
@@ -232,6 +235,8 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           display: "inline-flex",
           flexDirection: "row",
           alignItems: "stretch",
+          height: metrics.height,
+          boxSizing: "border-box",
           overflow: "hidden",
         }}
         suppressTransform
@@ -271,13 +276,13 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             alignItems: "center",
             justifyContent: "center",
             gap: metrics.gap,
-            minHeight: metrics.height,
+            minHeight: "100%",
             paddingInline: metrics.paddingInline,
             borderWidth: 0,
             backgroundColor: primaryBackground,
             color: "inherit",
             outline: "none",
-            fontFamily: config.typography.fontFamily.sans.join(", "),
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
             fontSize: metrics.fontSize,
             lineHeight: `${metrics.lineHeight}px`,
             fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -285,31 +290,35 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
               ? undefined
               : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
           }}
+          suppressDefaultFocusRing
           testId={props.testId !== undefined ? `${props.testId}-primary` : undefined}
           type="button"
         >
-          <MotionView
-            opacity={primaryMotion.opacity}
-            scale={primaryMotion.scale}
+          <TextPrimitive
+            as="span"
             style={{
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
               gap: metrics.gap,
+              opacity: primaryMotion.opacity,
+              transform: `scale(${String(primaryMotion.scale)})`,
+              transition: reducedMotion
+                ? undefined
+                : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
-            tier="micro"
           >
             {isLoading ? (
-              <Box
-                ariaHidden
+              <TextPrimitive
+                as="span"
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
                   animation: reducedMotion ? undefined : "vx-spin 0.9s linear infinite",
                 }}
               >
-                <StructuralIcon name="refresh" size={metrics.iconSize} />
-              </Box>
+                <Icon name="arrow-clockwise" size={metrics.iconSize} />
+              </TextPrimitive>
             ) : null}
             <TextPrimitive
               as="span"
@@ -317,7 +326,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             >
               {props.label}
             </TextPrimitive>
-          </MotionView>
+          </TextPrimitive>
         </PressablePrimitive>
         <Box
           ariaHidden
@@ -359,7 +368,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            minHeight: metrics.height,
+            minHeight: "100%",
             paddingInline: Math.max(8, Math.round(metrics.paddingInline * 0.65)),
             borderWidth: 0,
             backgroundColor: triggerBackground,
@@ -369,18 +378,25 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
               ? undefined
               : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
           }}
+          suppressDefaultFocusRing
           testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
           type="button"
         >
-          <MotionView
-            opacity={triggerMotion.opacity}
-            rotate={menuOpen ? 180 : 0}
-            scale={triggerMotion.scale}
-            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-            tier="micro"
+          <TextPrimitive
+            as="span"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: triggerMotion.opacity,
+              transform: `rotate(${menuOpen ? "180deg" : "0deg"}) scale(${String(triggerMotion.scale)})`,
+              transition: reducedMotion
+                ? undefined
+                : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+            }}
           >
-            <StructuralIcon name="chevron-down" size={metrics.iconSize} />
-          </MotionView>
+            <Icon name="chevron-down" size={metrics.iconSize} />
+          </TextPrimitive>
         </PressablePrimitive>
       </SurfaceFrame>
 
@@ -389,7 +405,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           style={{
             position: "absolute",
             top: "100%",
-            right: 0,
+            insetInlineEnd: 0,
             marginTop: tokens.spacing["1.5"] ?? 6,
             zIndex: config.layout.zIndex.dropdown,
             minWidth: 180,
@@ -476,21 +492,25 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                     outline: "none",
                     color: itemColor,
                     opacity: item.disabled === true ? 0.5 : 1,
-                    textAlign: "left",
+                    textAlign: "start",
                     width: "100%",
                     transition: reducedMotion
                       ? undefined
                       : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
+                  suppressDefaultFocusRing
                   testId={
                     props.testId !== undefined ? `${props.testId}-item-${item.id}` : undefined
                   }
                   type="button"
                 >
                   {item.icon !== undefined ? (
-                    <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+                    <TextPrimitive
+                      as="span"
+                      style={{ display: "inline-flex", alignItems: "center" }}
+                    >
                       {item.icon}
-                    </Box>
+                    </TextPrimitive>
                   ) : null}
                   <TextPrimitive
                     as="span"

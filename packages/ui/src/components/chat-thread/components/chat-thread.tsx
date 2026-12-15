@@ -1,16 +1,234 @@
 import { useMemo, useState } from "react";
 
-import { usePresence, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useDoubleTap } from "../../../hooks/use-double-tap.js";
+import { useLongPress } from "../../../hooks/use-long-press.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { resolveBubbleRadii } from "../styles/resolve-bubble-radii.js";
 
 import type { ReactElement } from "react";
 
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
 import type { ChatMessageStatus } from "../types/chat-message-status.js";
+import type { ChatMessage } from "../types/chat-message.js";
 import type { ChatThreadProps } from "../types/chat-thread-props.js";
+
+interface ChatMessageBubbleProps {
+  readonly message: ChatMessage;
+  readonly isOwn: boolean;
+  readonly bubbleRadii: PrimitiveStyle;
+  readonly bubbleBackground: string;
+  readonly bubbleForeground: string;
+  readonly sansFont: string;
+  readonly reducedMotion: boolean;
+  readonly testId: string | undefined;
+  readonly onReply: ((message: ChatMessage) => void) | undefined;
+  readonly onQuickReact: ((messageId: string) => void) | undefined;
+  readonly onLongPressMessage: ((messageId: string) => void) | undefined;
+}
+
+function ChatMessageBubble(bubbleProps: ChatMessageBubbleProps): ReactElement {
+  const {
+    message,
+    isOwn,
+    bubbleRadii,
+    bubbleBackground,
+    bubbleForeground,
+    sansFont,
+    reducedMotion,
+    testId,
+    onReply,
+    onQuickReact,
+    onLongPressMessage,
+  } = bubbleProps;
+
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const tactile = useTactileFeedback();
+
+  const swipeEnabled = onReply !== undefined;
+  const swipe = useSwipeGesture({
+    axis: "horizontal",
+    enabled: swipeEnabled,
+    allowPositive: true,
+    allowNegative: isOwn,
+    thresholdPx: 44,
+    maxOffsetPx: 64,
+    onSwipeCommit: () => {
+      tactile.trigger("impactLight");
+      onReply?.(message);
+    },
+  });
+
+  const doubleTap = useDoubleTap({
+    enabled: onQuickReact !== undefined,
+    onDoubleTap: () => {
+      tactile.trigger("selection");
+      onQuickReact?.(message.id);
+    },
+  });
+
+  const longPress = useLongPress({
+    enabled: onLongPressMessage !== undefined,
+    onLongPress: () => {
+      onLongPressMessage?.(message.id);
+    },
+  });
+
+  const showReplyReveal = swipeEnabled && Math.abs(swipe.offsetPx) > 10;
+
+  return (
+    <Box
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        flexDirection: "row",
+        alignItems: "center",
+      }}
+    >
+      {showReplyReveal ? (
+        <Box
+          ariaHidden
+          style={{
+            position: "absolute",
+            insetInlineStart: swipe.offsetPx > 0 ? -26 : undefined,
+            insetInlineEnd: swipe.offsetPx < 0 ? -26 : undefined,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 22,
+            height: 22,
+            borderRadius: tokens.radii.full,
+            backgroundColor: schemeTokens.ramps.brand.step3,
+            pointerEvents: "none",
+          }}
+        >
+          <Icon
+            color={schemeTokens.ramps.brand.step11}
+            name={swipe.offsetPx > 0 ? "chevron-right" : "chevron-left"}
+            size={12}
+          />
+        </Box>
+      ) : null}
+      <Box
+        onClick={
+          onQuickReact !== undefined
+            ? (event) => {
+                doubleTap.handleTap(event);
+              }
+            : undefined
+        }
+        onLostPointerCapture={swipeEnabled ? swipe.handlers.onLostPointerCapture : undefined}
+        onPointerCancel={(event) => {
+          if (swipeEnabled) {
+            swipe.handlers.onPointerCancel(event);
+          }
+          longPress.handlers.onPointerCancel(event);
+        }}
+        onPointerDown={(event) => {
+          if (swipeEnabled) {
+            swipe.handlers.onPointerDown(event);
+          }
+          longPress.handlers.onPointerDown(event);
+        }}
+        onPointerLeave={() => {
+          longPress.handlers.onPointerLeave();
+        }}
+        onPointerMove={(event) => {
+          if (swipeEnabled) {
+            swipe.handlers.onPointerMove(event);
+          }
+          longPress.handlers.onPointerMove(event);
+        }}
+        onPointerUp={(event) => {
+          if (swipeEnabled) {
+            swipe.handlers.onPointerUp(event);
+          }
+          longPress.handlers.onPointerUp(event);
+        }}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: tokens.spacing["1"] ?? 4,
+          paddingInline: tokens.spacing["3"] ?? 12,
+          paddingBlock: tokens.spacing["2"] ?? 8,
+          backgroundColor: bubbleBackground,
+          color: bubbleForeground,
+          touchAction: swipeEnabled ? "pan-y" : undefined,
+          transform:
+            swipe.offsetPx !== 0 ? `translate3d(${String(swipe.offsetPx)}px, 0, 0)` : undefined,
+          transition:
+            !swipe.isSwiping && !reducedMotion
+              ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+              : undefined,
+          ...bubbleRadii,
+        }}
+        testId={testId !== undefined ? `${testId}-bubble-${message.id}` : undefined}
+      >
+        {message.replyToPreview !== undefined && message.replyToPreview.length > 0 ? (
+          <Box
+            style={{
+              borderInlineStartWidth: 2,
+              borderInlineStartStyle: "solid",
+              borderInlineStartColor: isOwn
+                ? schemeTokens.ramps.brand.onSolid
+                : schemeTokens.ramps.brand.step8,
+              paddingInlineStart: tokens.spacing["2"] ?? 8,
+              opacity: 0.85,
+            }}
+          >
+            {message.replyToSender !== undefined && message.replyToSender.length > 0 ? (
+              <TextPrimitive
+                as="span"
+                style={{
+                  display: "block",
+                  fontFamily: sansFont,
+                  fontSize: tokens.typography.xs.fontSize,
+                  fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  color: bubbleForeground,
+                }}
+              >
+                {message.replyToSender}
+              </TextPrimitive>
+            ) : null}
+            <TextPrimitive
+              as="span"
+              style={{
+                display: "block",
+                fontFamily: sansFont,
+                fontSize: tokens.typography.xs.fontSize,
+                color: bubbleForeground,
+              }}
+            >
+              {message.replyToPreview}
+            </TextPrimitive>
+          </Box>
+        ) : null}
+
+        <TextPrimitive
+          as="span"
+          style={{
+            fontFamily: sansFont,
+            fontSize: tokens.typography.sm.fontSize,
+            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+            color: bubbleForeground,
+            whiteSpace: "pre-wrap",
+          }}
+        >
+          {message.body}
+        </TextPrimitive>
+      </Box>
+    </Box>
+  );
+}
 
 function formatReceiptLabel(status: ChatMessageStatus): string {
   switch (status) {
@@ -37,7 +255,7 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const sansFont = config.typography.fontFamily.sans.join(", ");
+  const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -46,6 +264,8 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
   const [initialMessageCount, setInitialMessageCount] = useState<number>(
     () => props.messages.length,
   );
+  const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null);
+  const [focusedReplyId, setFocusedReplyId] = useState<string | null>(null);
   if (props.messages.length < initialMessageCount) {
     setInitialMessageCount(props.messages.length);
   }
@@ -198,6 +418,12 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
             ) : null}
 
             <Box
+              onPointerEnter={() => {
+                setHoveredMessageId(message.id);
+              }}
+              onPointerLeave={() => {
+                setHoveredMessageId((prev) => (prev === message.id ? null : prev));
+              }}
               style={{
                 display: "flex",
                 flexDirection: "column",
@@ -233,78 +459,29 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
                   maxWidth: "82%",
                 }}
               >
-                <Box
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: tokens.spacing["1"] ?? 4,
-                    paddingInline: tokens.spacing["3"] ?? 12,
-                    paddingBlock: tokens.spacing["2"] ?? 8,
-                    backgroundColor: bubbleBackground,
-                    color: bubbleForeground,
-                    ...bubbleRadii,
-                  }}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-bubble-${message.id}` : undefined
-                  }
-                >
-                  {message.replyToPreview !== undefined && message.replyToPreview.length > 0 ? (
-                    <Box
-                      style={{
-                        borderLeftWidth: 2,
-                        borderStyle: "solid",
-                        borderLeftColor: isOwn
-                          ? schemeTokens.ramps.brand.onSolid
-                          : schemeTokens.ramps.brand.step8,
-                        paddingLeft: tokens.spacing["2"] ?? 8,
-                        opacity: 0.85,
-                      }}
-                    >
-                      {message.replyToSender !== undefined && message.replyToSender.length > 0 ? (
-                        <TextPrimitive
-                          as="span"
-                          style={{
-                            display: "block",
-                            fontFamily: sansFont,
-                            fontSize: tokens.typography.xs.fontSize,
-                            fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                            color: bubbleForeground,
-                          }}
-                        >
-                          {message.replyToSender}
-                        </TextPrimitive>
-                      ) : null}
-                      <TextPrimitive
-                        as="span"
-                        style={{
-                          display: "block",
-                          fontFamily: sansFont,
-                          fontSize: tokens.typography.xs.fontSize,
-                          color: bubbleForeground,
-                        }}
-                      >
-                        {message.replyToPreview}
-                      </TextPrimitive>
-                    </Box>
-                  ) : null}
-
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontFamily: sansFont,
-                      fontSize: tokens.typography.sm.fontSize,
-                      lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                      color: bubbleForeground,
-                      whiteSpace: "pre-wrap",
-                    }}
-                  >
-                    {message.body}
-                  </TextPrimitive>
-                </Box>
+                <ChatMessageBubble
+                  bubbleBackground={bubbleBackground}
+                  bubbleForeground={bubbleForeground}
+                  bubbleRadii={bubbleRadii}
+                  isOwn={isOwn}
+                  message={message}
+                  onLongPressMessage={props.onLongPressMessage}
+                  onQuickReact={props.onQuickReact}
+                  onReply={props.onReply}
+                  reducedMotion={reducedMotion}
+                  sansFont={sansFont}
+                  testId={props.testId}
+                />
 
                 {props.onReply !== undefined ? (
                   <PressablePrimitive
                     ariaLabel={`Reply to ${message.senderName}`}
+                    onBlur={() => {
+                      setFocusedReplyId((prev) => (prev === message.id ? null : prev));
+                    }}
+                    onFocus={() => {
+                      setFocusedReplyId(message.id);
+                    }}
                     onPress={() => {
                       props.onReply?.(message);
                     }}
@@ -321,6 +498,11 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
                       backgroundColor: "transparent",
                       color: schemeTokens.foregroundMuted,
                       cursor: "pointer",
+                      opacity:
+                        hoveredMessageId === message.id || focusedReplyId === message.id ? 1 : 0,
+                      transition: reducedMotion
+                        ? undefined
+                        : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                     }}
                     testId={
                       props.testId !== undefined ? `${props.testId}-reply-${message.id}` : undefined
@@ -356,6 +538,7 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
                     style={{
                       fontFamily: sansFont,
                       fontSize: tokens.typography.xs.fontSize,
+                      fontVariantNumeric: "tabular-nums",
                       color: schemeTokens.foregroundMuted,
                     }}
                   >
@@ -376,15 +559,14 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
                       }
                     >
                       {message.status === "read" || message.status === "delivered" ? (
-                        <StructuralIcon
+                        <Icon
                           color={
                             message.status === "read"
                               ? schemeTokens.ramps.brand.step11
                               : schemeTokens.foregroundMuted
                           }
-                          name="check"
+                          name="check-lg"
                           size={12}
-                          strokeWidth={config.icons.strokeWidth}
                         />
                       ) : null}
                       <TextPrimitive
@@ -503,18 +685,14 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-jump-latest` : undefined}
             type="button"
           >
-            <StructuralIcon
-              color={schemeTokens.ramps.brand.step11}
-              name="chevron-down"
-              size={14}
-              strokeWidth={config.icons.strokeWidth}
-            />
+            <Icon color={schemeTokens.ramps.brand.step11} name="chevron-down" size={14} />
             <TextPrimitive
               as="span"
               style={{
                 fontFamily: sansFont,
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                fontVariantNumeric: "tabular-nums",
                 color: schemeTokens.ramps.brand.step11,
               }}
             >

@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 
-import { computeFloatingPosition } from "@voloux/core";
-import { useViewport } from "@voloux/primitives";
+import { computeFloatingPosition } from "@voloux/ui/core";
+import { useViewport } from "@voloux/ui/primitives";
 
-import type { BoundingRect, FloatingPlacement, FloatingPositionResult } from "@voloux/core";
+import type { BoundingRect, FloatingPlacement, FloatingPositionResult } from "@voloux/ui/core";
 
 export function useFloatingPosition(options: {
   readonly open: boolean;

@@ -1,16 +1,11 @@
 import { useCallback, useState } from "react";
 
-import { useHaptics, useReducedMotion } from "@voloux/motion";
-import {
-  Box,
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  useClipboard,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { renderTextSlot } from "../../../utils/render-text-slot.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
@@ -41,9 +36,11 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const { copied, copy } = useClipboard(1600);
-  const [hovered, setHovered] = useState(false);
+  const [copyHovered, setCopyHovered] = useState(false);
+  const [copyFocused, setCopyFocused] = useState(false);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const copyText = resolveCopyText(item.value, item.copyValue);
 
   const handleCopy = useCallback((): void => {
@@ -61,23 +58,13 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
 
   return (
     <Box
-      onPointerEnter={() => {
-        setHovered(true);
-      }}
-      onPointerLeave={() => {
-        setHovered(false);
-      }}
       style={{
         display: "flex",
         flexDirection: "column",
         gap: tokens.spacing["1"] ?? 4,
         paddingBlock: tokens.spacing["2.5"] ?? 10,
         paddingInline: tokens.spacing["1.5"] ?? 6,
-        borderRadius: tokens.radii.sm,
-        backgroundColor: hovered ? schemeTokens.ramps.neutral.step2 : "transparent",
-        transition: reducedMotion
-          ? undefined
-          : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+        borderWidth: 0,
         borderBottomWidth: showDivider ? 1 : 0,
         borderStyle: showDivider ? "solid" : undefined,
         borderBottomColor: schemeTokens.borderSubtle,
@@ -113,6 +100,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
           fontSize: tokens.typography.sm.fontSize,
           lineHeight: `${tokens.typography.sm.lineHeight}px`,
           fontWeight: resolveFontWeight(config.typography.weights.medium),
+          fontVariantNumeric: "tabular-nums",
           color: schemeTokens.foreground,
         }}
         testId={testIdPrefix !== undefined ? `${testIdPrefix}-dd-${item.key}` : undefined}
@@ -145,6 +133,18 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
         {item.copyable === true ? (
           <PressablePrimitive
             ariaLabel={copied ? `Copied ${item.label}` : `Copy ${item.label}`}
+            onBlur={() => {
+              setCopyFocused(false);
+            }}
+            onFocus={() => {
+              setCopyFocused(true);
+            }}
+            onHoverIn={() => {
+              setCopyHovered(true);
+            }}
+            onHoverOut={() => {
+              setCopyHovered(false);
+            }}
             onPress={handleCopy}
             style={{
               display: "inline-flex",
@@ -157,18 +157,21 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
               borderRadius: tokens.radii.sm,
               borderWidth: 1,
               borderStyle: "solid",
-              borderColor: schemeTokens.borderSubtle,
-              backgroundColor: "transparent",
+              borderColor: copyHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+              outlineStyle: "none",
+              backgroundColor: copyHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
+              boxShadow: copyFocused ? focusRingShadow : undefined,
               color: copied ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted,
               transition: reducedMotion
                 ? undefined
-                : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
             testId={testIdPrefix !== undefined ? `${testIdPrefix}-copy-${item.key}` : undefined}
             type="button"
           >
             <Box
               ariaHidden
+              as="span"
               key={copied ? "copied" : "copy"}
               style={{
                 display: "inline-flex",
@@ -180,7 +183,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
                     : undefined,
               }}
             >
-              <StructuralIcon name={copied ? "check" : "copy"} size={13} />
+              <Icon name={copied ? "check-lg" : "copy"} size={13} />
             </Box>
           </PressablePrimitive>
         ) : null}

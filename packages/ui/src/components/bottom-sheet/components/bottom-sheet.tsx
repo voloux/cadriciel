@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 
-import { computeRubberBandOffset, projectSnapVelocity, resolveDetentIndex } from "@voloux/core";
-import { useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { computeRubberBandOffset, projectSnapVelocity, resolveDetentIndex } from "@voloux/ui/core";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   FocusScopePrimitive,
@@ -10,23 +10,26 @@ import {
   SafeAreaPrimitive,
   TextPrimitive,
   useViewport,
-} from "@voloux/primitives";
+} from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { defaultBottomSheetDetents } from "../constants/default-bottom-sheet-detents.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { BottomSheetProps } from "../types/bottom-sheet-props.js";
 
@@ -47,6 +50,16 @@ interface SheetKeyEvent {
   readonly preventDefault: () => void;
 }
 
+function isScrollContainerAtTop(node: unknown): boolean {
+  if (typeof node === "object" && node !== null && "scrollTop" in node) {
+    const { scrollTop } = node;
+    if (typeof scrollTop === "number") {
+      return scrollTop <= 0;
+    }
+  }
+  return true;
+}
+
 export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -55,8 +68,9 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const viewport = useViewport();
+  const gesturesConfig = config.interaction.gestures;
 
   useBodyScrollLock(props.open);
   const presence = usePresence(props.open, { exitDurationMs: 160 });
@@ -65,6 +79,8 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   const titleId = useId();
   const descriptionId = useId();
   const pointerDownInsidePanelRef = useRef(false);
+  const contentScrollRef = useRef<unknown>(null);
+  const atBoundaryRef = useRef(false);
 
   const detents =
     props.detents !== undefined && props.detents.length > 0
@@ -80,7 +96,12 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
-  const dragStartRef = useRef<{ readonly y: number; readonly timestampMs: number } | null>(null);
+  const dragStartRef = useRef<{
+    readonly y: number;
+    readonly timestampMs: number;
+    readonly fromContent: boolean;
+  } | null>(null);
+  const didDragRef = useRef(false);
 
   const { onOpenChange, onDetentChange } = props;
   const closeOnBackdrop = props.closeOnBackdrop !== false;
@@ -94,24 +115,33 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   const handleClose = useCallback((): void => {
     setDragOffsetY(0);
     setIsDragging(false);
+    tactile.trigger("impactMedium");
     if (onOpenChange !== undefined) {
       onOpenChange(false);
     }
-  }, [onOpenChange]);
+  }, [onOpenChange, tactile]);
 
   const commitDetentIndex = useCallback(
     (nextIndex: number): void => {
       const clamped = Math.max(0, Math.min(detents.length - 1, nextIndex));
       setDetentIndex(clamped);
-      haptics.trigger("selection");
+      if (clamped === 0 || clamped === detents.length - 1) {
+        tactile.trigger("boundary");
+      } else {
+        tactile.trigger("selection");
+      }
       if (onDetentChange !== undefined) {
         onDetentChange(clamped);
       }
     },
-    [detents.length, haptics, onDetentChange],
+    [detents.length, onDetentChange, tactile],
   );
 
   const handleCycleDetent = useCallback((): void => {
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
+    }
     const nextIndex = (safeDetentIndex + 1) % detents.length;
     commitDetentIndex(nextIndex);
   }, [safeDetentIndex, detents.length, commitDetentIndex]);
@@ -145,13 +175,36 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     [safeDetentIndex, detents.length, commitDetentIndex, handleClose],
   );
 
-  const handlePointerDown = useCallback((event: SheetPointerEvent): void => {
-    dragStartRef.current = { y: event.clientY, timestampMs: Date.now() };
-    setIsDragging(true);
-    if (event.pointerId !== undefined && event.currentTarget?.setPointerCapture !== undefined) {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
-  }, []);
+  const startSheetDrag = useCallback(
+    (event: SheetPointerEvent, fromContent: boolean): void => {
+      if (!gesturesConfig.enabled) {
+        return;
+      }
+      if (fromContent && !isScrollContainerAtTop(contentScrollRef.current)) {
+        return;
+      }
+      didDragRef.current = false;
+      atBoundaryRef.current = false;
+      dragStartRef.current = { y: event.clientY, timestampMs: Date.now(), fromContent };
+      setIsDragging(true);
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
+    },
+    [gesturesConfig.enabled],
+  );
+
+  const handlePointerDown = useCallback(
+    (event: SheetPointerEvent): void => {
+      startSheetDrag(event, false);
+    },
+    [startSheetDrag],
+  );
+
+  const handleContentPointerDown = useCallback(
+    (event: SheetPointerEvent): void => {
+      startSheetDrag(event, true);
+    },
+    [startSheetDrag],
+  );
 
   const handlePointerMove = useCallback(
     (event: SheetPointerEvent): void => {
@@ -160,41 +213,63 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
         return;
       }
       const deltaY = event.clientY - start.y;
+      if (start.fromContent && deltaY < 0 && !isScrollContainerAtTop(contentScrollRef.current)) {
+        dragStartRef.current = null;
+        setIsDragging(false);
+        setDragOffsetY(0);
+        return;
+      }
+      if (Math.abs(deltaY) > 4) {
+        didDragRef.current = true;
+      }
       const minDetent = detents[0] ?? 0.35;
       const maxDetent = detents.at(-1) ?? 0.9;
       const candidateFraction = activeDetent - deltaY / viewportHeight;
 
       if (candidateFraction > maxDetent) {
-        const overscrollPx = (candidateFraction - maxDetent) * viewportHeight;
-        setDragOffsetY(-Math.log1p(Math.abs(overscrollPx)) * 12);
+        if (!atBoundaryRef.current) {
+          atBoundaryRef.current = true;
+          tactile.trigger("boundary");
+        }
+        if (gesturesConfig.rubberBand) {
+          const overscrollPx = (candidateFraction - maxDetent) * viewportHeight;
+          setDragOffsetY(-Math.log1p(Math.abs(overscrollPx)) * 12);
+        } else {
+          setDragOffsetY((activeDetent - maxDetent) * viewportHeight);
+        }
         return;
       }
 
       if (candidateFraction < minDetent) {
-        const overscrollPx = (minDetent - candidateFraction) * viewportHeight;
-        const damped = computeRubberBandOffset({
-          overscrollDistance: overscrollPx,
-          dimension: sheetHeightPx,
-        });
-        setDragOffsetY(damped);
+        if (!atBoundaryRef.current) {
+          atBoundaryRef.current = true;
+          tactile.trigger("boundary");
+        }
+        if (gesturesConfig.rubberBand) {
+          const overscrollPx = (minDetent - candidateFraction) * viewportHeight;
+          const damped = computeRubberBandOffset({
+            overscrollDistance: overscrollPx,
+            dimension: sheetHeightPx,
+          });
+          setDragOffsetY(damped);
+        } else {
+          setDragOffsetY((activeDetent - minDetent) * viewportHeight);
+        }
         return;
       }
 
+      atBoundaryRef.current = false;
       setDragOffsetY(deltaY);
     },
-    [detents, activeDetent, viewportHeight, sheetHeightPx],
+    [detents, activeDetent, viewportHeight, sheetHeightPx, gesturesConfig.rubberBand, tactile],
   );
 
   const handlePointerUp = useCallback(
     (event: SheetPointerEvent): void => {
-      if (
-        event.pointerId !== undefined &&
-        event.currentTarget?.releasePointerCapture !== undefined
-      ) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
+      safeReleasePointerCapture(event.currentTarget, event.pointerId);
       const start = dragStartRef.current;
       dragStartRef.current = null;
+      atBoundaryRef.current = false;
       setIsDragging(false);
       if (start === null) {
         return;
@@ -202,6 +277,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
 
       const deltaY = event.clientY - start.y;
       const elapsedSec = Math.max(0.016, (Date.now() - start.timestampMs) / 1000);
+      const velocityPxPerSec = deltaY / elapsedSec;
       const velocityFractionPerSec = -(deltaY / viewportHeight) / elapsedSec;
       const currentFraction = activeDetent - deltaY / viewportHeight;
 
@@ -211,7 +287,12 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
       });
 
       const minDetent = detents[0] ?? 0.35;
-      if (projectedFraction < minDetent * 0.45) {
+      const meetsSwipeDismiss =
+        safeDetentIndex === 0 &&
+        (deltaY >= gesturesConfig.swipeThresholdPx ||
+          velocityPxPerSec >= gesturesConfig.swipeVelocityPxPerSec);
+
+      if (projectedFraction < minDetent * 0.45 || meetsSwipeDismiss) {
         handleClose();
         return;
       }
@@ -226,13 +307,20 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
         commitDetentIndex(resolved);
       }
     },
-    [viewportHeight, activeDetent, detents, handleClose, commitDetentIndex],
+    [
+      viewportHeight,
+      activeDetent,
+      detents,
+      safeDetentIndex,
+      gesturesConfig.swipeThresholdPx,
+      gesturesConfig.swipeVelocityPxPerSec,
+      handleClose,
+      commitDetentIndex,
+    ],
   );
 
   const handlePointerCancel = useCallback((event: SheetPointerEvent): void => {
-    if (event.pointerId !== undefined && event.currentTarget?.releasePointerCapture !== undefined) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
+    safeReleasePointerCapture(event.currentTarget, event.pointerId);
     dragStartRef.current = null;
     setIsDragging(false);
     setDragOffsetY(0);
@@ -272,7 +360,11 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
       gap: tokens.spacing["3"] ?? 12,
       borderBottomLeftRadius: 0,
       borderBottomRightRadius: 0,
-      overflowY: "auto",
+      borderWidth: 0,
+      borderTopWidth: 1,
+      borderTopStyle: "solid",
+      borderTopColor: schemeTokens.borderSubtle,
+      overflow: "hidden",
       boxSizing: "border-box",
       transition:
         isDragging || isMotionReduced
@@ -283,7 +375,14 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
       return { ...base, ...props.style };
     }
     return base;
-  }, [activeDetent, isDragging, isMotionReduced, tokens.spacing, props.style]);
+  }, [
+    activeDetent,
+    isDragging,
+    isMotionReduced,
+    schemeTokens.borderSubtle,
+    tokens.spacing,
+    props.style,
+  ]);
 
   const backdropBlurStyle = useMemo(
     () =>
@@ -373,6 +472,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                 tone="neutral"
               >
                 <Box
+                  onLostPointerCapture={handlePointerCancel}
                   onPointerCancel={handlePointerCancel}
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
@@ -381,8 +481,9 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                     display: "flex",
                     justifyContent: "center",
                     paddingBottom: tokens.spacing["2"] ?? 8,
-                    cursor: "grab",
+                    cursor: isDragging ? "grabbing" : "grab",
                     touchAction: "none",
+                    flexShrink: 0,
                   }}
                 >
                   <PressablePrimitive
@@ -402,9 +503,10 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                     testId={props.testId !== undefined ? `${props.testId}-handle` : undefined}
                     type="button"
                   >
-                    <Box
-                      ariaHidden
+                    <TextPrimitive
+                      as="span"
                       style={{
+                        display: "inline-block",
                         width: isDragging ? 56 : 40,
                         height: 4,
                         borderRadius: tokens.radii.full,
@@ -421,10 +523,17 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
 
                 {props.title !== undefined || props.description !== undefined ? (
                   <Box
+                    onLostPointerCapture={handlePointerCancel}
+                    onPointerCancel={handlePointerCancel}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
                     style={{
                       display: "flex",
                       flexDirection: "column",
                       gap: tokens.spacing["1"] ?? 4,
+                      flexShrink: 0,
+                      touchAction: gesturesConfig.enabled ? "none" : undefined,
                     }}
                   >
                     {props.title !== undefined ? (
@@ -433,7 +542,8 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                         id={titleId}
                         style={{
                           margin: 0,
-                          fontFamily: config.typography.fontFamily.sans.join(", "),
+                          fontFamily:
+                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
                           fontSize: tokens.typography.lg.fontSize,
                           lineHeight: `${tokens.typography.lg.lineHeight}px`,
                           fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -449,7 +559,8 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                         id={descriptionId}
                         style={{
                           margin: 0,
-                          fontFamily: config.typography.fontFamily.sans.join(", "),
+                          fontFamily:
+                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
                           fontSize: tokens.typography.sm.fontSize,
                           lineHeight: `${tokens.typography.sm.lineHeight}px`,
                           color: schemeTokens.foregroundMuted,
@@ -461,9 +572,17 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                   </Box>
                 ) : null}
 
-                <SafeAreaPrimitive edges={safeAreaEdges} style={{ flex: 1 }}>
-                  {props.children}
-                </SafeAreaPrimitive>
+                <Box
+                  onLostPointerCapture={handlePointerCancel}
+                  onPointerCancel={handlePointerCancel}
+                  onPointerDown={handleContentPointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  ref={contentScrollRef}
+                  style={{ flex: 1, minHeight: 0, overflowY: "auto" }}
+                >
+                  <SafeAreaPrimitive edges={safeAreaEdges}>{props.children}</SafeAreaPrimitive>
+                </Box>
               </SurfaceFrame>
             </Box>
           </Box>

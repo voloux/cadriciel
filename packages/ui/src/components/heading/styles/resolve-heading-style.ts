@@ -1,6 +1,6 @@
-import type { ResolvedVolouxConfig } from "@voloux/config";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet, SemanticTone } from "@voloux/tokens";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
 import type { HeadingProps } from "../types/heading-props.js";
 
@@ -63,10 +63,7 @@ export function resolveHeadingStyle(
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const color =
     options.tone !== undefined ? schemeTokens.ramps[options.tone].step11 : schemeTokens.foreground;
-  const fontFamily =
-    options.level <= 4
-      ? config.typography.fontFamily.display.join(", ")
-      : config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.heading].join(", ");
   const weightValue =
     options.level <= 2 ? config.typography.weights.bold : config.typography.weights.semibold;
 
@@ -74,11 +71,12 @@ export function resolveHeadingStyle(
     margin: 0,
     fontFamily,
     fontSize: scale.fontSize,
-    lineHeight: scale.lineHeight,
+    lineHeight: `${String(scale.lineHeight)}px`,
     letterSpacing: `${String(scale.letterSpacing)}em`,
     fontWeight: toFontWeight(weightValue),
     color,
     textAlign: options.align,
+    textWrap: "balance",
   };
 
   if (options.style === undefined) {

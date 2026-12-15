@@ -1,8 +1,8 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis, SurfaceInteractionState, SurfaceTier } from "@voloux/surface";
-import type { CompiledTokenSet, SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis, SurfaceInteractionState, SurfaceTier } from "@voloux/ui/surface";
+import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
 export interface SurfaceProps {
   readonly tier?: SurfaceTier | undefined;

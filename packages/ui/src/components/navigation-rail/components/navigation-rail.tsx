@@ -1,16 +1,19 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { createRovingFocusController } from "@voloux/core";
-import { useHaptics, useReducedMotion, useSlidingIndicator } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createRovingFocusController } from "@voloux/ui/core";
+import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { renderIconSlot } from "../../../utils/render-icon-slot.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { NavigationRailProps } from "../types/navigation-rail-props.js";
 
@@ -24,15 +27,6 @@ type VerticalKey = "ArrowUp" | "ArrowDown" | "Home" | "End";
 
 function isVerticalKey(key: string): key is VerticalKey {
   return key === "ArrowUp" || key === "ArrowDown" || key === "Home" || key === "End";
-}
-
-function focusNode(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
 }
 
 function formatBadge(badge: number | string | undefined): string | null {
@@ -53,16 +47,18 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
   const [pressedId, setPressedId] = useState<string | null>(null);
+  const [uncontrolledExpanded, setUncontrolledExpanded] = useState(props.defaultExpanded === true);
 
   const itemRefs = useRef<unknown[]>([]);
   const listRef = useRef<unknown>(null);
   const [activePillEl, setActivePillEl] = useState<unknown>(null);
 
-  const isExpanded = props.expanded === true;
+  const isControlledExpanded = props.expanded !== undefined;
+  const isExpanded = props.expanded ?? uncontrolledExpanded;
   const tone = props.tone ?? "brand";
 
   const disabledIndices = useMemo(() => {
@@ -80,6 +76,10 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
     () => props.items.findIndex((item) => item.id === props.activeId),
     [props.items, props.activeId],
   );
+  const firstEnabledIndex = useMemo(
+    () => props.items.findIndex((item) => item.disabled !== true),
+    [props.items],
+  );
 
   const indicator = useSlidingIndicator({
     containerRef: listRef,
@@ -88,17 +88,47 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
     reducedMotion: isMotionReduced,
   });
 
-  const { activeId, items, onSelect } = props;
+  const { activeId, items, onExpandedChange, onSelect } = props;
+
+  const canSwipeExpand = !isControlledExpanded || onExpandedChange !== undefined;
+
+  const setExpandedState = useCallback(
+    (nextExpanded: boolean): void => {
+      if (nextExpanded === isExpanded) {
+        return;
+      }
+      tactile.trigger("snap");
+      if (!isControlledExpanded) {
+        setUncontrolledExpanded(nextExpanded);
+      }
+      onExpandedChange?.(nextExpanded);
+    },
+    [isControlledExpanded, isExpanded, onExpandedChange, tactile],
+  );
+
+  const edgeSwipe = useSwipeGesture({
+    axis: "horizontal",
+    enabled: canSwipeExpand,
+    allowPositive: !isExpanded,
+    allowNegative: isExpanded,
+    onSwipeCommit: (dir) => {
+      if (dir === 1 && !isExpanded) {
+        setExpandedState(true);
+      } else if (dir === -1 && isExpanded) {
+        setExpandedState(false);
+      }
+    },
+  });
 
   const handleSelect = useCallback(
     (itemId: string, disabled: boolean | undefined): void => {
       if (disabled === true) {
         return;
       }
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       onSelect(itemId);
     },
-    [haptics, onSelect],
+    [onSelect, tactile],
   );
 
   const handleKeyDown = useCallback(
@@ -119,7 +149,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
         const nextItem = items[nextIndex];
         if (nextItem !== undefined && nextItem.disabled !== true) {
           handleSelect(nextItem.id, nextItem.disabled);
-          focusNode(itemRefs.current[nextIndex]);
+          focusDomElement(itemRefs.current[nextIndex]);
         }
       }
     },
@@ -148,6 +178,66 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
       ariaLabel={props.ariaLabel ?? "Navigation rail"}
       as="nav"
       id={props.id}
+      onLostPointerCapture={
+        canSwipeExpand
+          ? (event) => {
+              edgeSwipe.handlers.onLostPointerCapture({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }
+          : undefined
+      }
+      onPointerCancel={
+        canSwipeExpand
+          ? (event) => {
+              edgeSwipe.handlers.onPointerCancel({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }
+          : undefined
+      }
+      onPointerDown={
+        canSwipeExpand
+          ? (event) => {
+              edgeSwipe.handlers.onPointerDown({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }
+          : undefined
+      }
+      onPointerMove={
+        canSwipeExpand
+          ? (event) => {
+              edgeSwipe.handlers.onPointerMove({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }
+          : undefined
+      }
+      onPointerUp={
+        canSwipeExpand
+          ? (event) => {
+              edgeSwipe.handlers.onPointerUp({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }
+          : undefined
+      }
       ref={props.ref}
       style={containerStyle}
       testId={props.testId}
@@ -164,6 +254,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
           height: "100%",
           width: "100%",
           gap: tokens.spacing["3"] ?? 12,
+          borderWidth: 0,
           borderInlineEndWidth: 1,
           borderInlineEndStyle: "solid",
           borderInlineEndColor: schemeTokens.borderSubtle,
@@ -211,14 +302,14 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
             }}
           >
             {indicator.ready && indicator.rect !== null && activeIndex >= 0 ? (
-              <Box
-                ariaHidden
+              <SurfaceFrame
+                emphasis="soft"
+                radius={isExpanded ? tokens.radii.lg : tokens.radii.full}
                 style={{
                   position: "absolute",
                   top: 0,
                   left: 0,
-                  borderRadius: isExpanded ? tokens.radii.lg : tokens.radii.full,
-                  backgroundColor: schemeTokens.ramps[tone].step3,
+                  boxSizing: "border-box",
                   pointerEvents: "none",
                   zIndex: 0,
                   transform: indicator.indicatorStyle.transform,
@@ -226,13 +317,16 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                   height: indicator.rect.height,
                   transition: indicator.indicatorStyle.transition,
                 }}
-                testId={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
+                suppressTransform
+                testID={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
+                tier="raised"
+                tone={tone}
               />
             ) : null}
             {items.map((item, idx) => {
               const isActive = item.id === activeId;
               const isDisabled = item.disabled === true;
-              const isTabTarget = activeIndex >= 0 ? isActive : idx === 0;
+              const isTabTarget = activeIndex >= 0 ? isActive : idx === firstEnabledIndex;
               const badgeText = formatBadge(item.badge);
               const iconNode =
                 isActive && item.activeIcon !== undefined ? item.activeIcon : item.icon;
@@ -300,7 +394,9 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       opacity: isDisabled ? 0.5 : 1,
                       boxSizing: "border-box",
                       transform:
-                        pressedId === item.id && !isMotionReduced ? "scale(0.97)" : "scale(1)",
+                        pressedId === item.id && !isMotionReduced
+                          ? `scale(${String(config.interaction.press.scale)})`
+                          : "scale(1)",
                       transition: !isMotionReduced
                         ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                         : undefined,
@@ -311,7 +407,8 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                     }
                     type={item.href === undefined ? "button" : undefined}
                   >
-                    <Box
+                    <TextPrimitive
+                      as="span"
                       ref={(node) => {
                         if (!isExpanded && isActive && node !== null) {
                           setActivePillEl(node);
@@ -340,12 +437,13 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       }
                     >
                       {renderIconSlot(iconNode, { size: 20, color: foreground })}
-                    </Box>
+                    </TextPrimitive>
 
                     <TextPrimitive
                       as="span"
                       style={{
-                        fontFamily: config.typography.fontFamily.sans.join(", "),
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: isExpanded
                           ? tokens.typography.sm.fontSize
                           : tokens.typography.xs.fontSize,
@@ -372,7 +470,8 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                     </TextPrimitive>
 
                     {badgeText !== null ? (
-                      <Box
+                      <TextPrimitive
+                        as="span"
                         style={{
                           minWidth: 18,
                           height: 18,
@@ -393,16 +492,18 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                         <TextPrimitive
                           as="span"
                           style={{
-                            fontFamily: config.typography.fontFamily.sans.join(", "),
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
                             fontSize: 10,
                             lineHeight: "12px",
                             fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                            fontVariantNumeric: "tabular-nums",
                             color: schemeTokens.ramps[tone].onSolid,
                           }}
                         >
                           {badgeText}
                         </TextPrimitive>
-                      </Box>
+                      </TextPrimitive>
                     ) : null}
                   </PressablePrimitive>
                 </Box>

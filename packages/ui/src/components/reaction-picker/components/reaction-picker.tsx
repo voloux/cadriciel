@@ -1,21 +1,57 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { fuzzyFilterItems } from "@voloux/core";
-import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { fuzzyFilterItems } from "@voloux/ui/core";
+import { MotionView, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
+  PortalPrimitive,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+
+import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useLongPress } from "../../../hooks/use-long-press.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 
 import type { ReactElement } from "react";
 
+import type { BoundingRect } from "@voloux/ui/core";
+
 import type { ReactionItem } from "../types/reaction-item.js";
 import type { ReactionPickerProps } from "../types/reaction-picker-props.js";
+
+const DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 200, height: 32 };
+
+function hasBoundingRect(
+  node: unknown,
+): node is {
+  readonly getBoundingClientRect: () => {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+  };
+} {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    "getBoundingClientRect" in node &&
+    typeof node.getBoundingClientRect === "function"
+  );
+}
+
+function readAnchorRect(node: unknown): BoundingRect {
+  if (hasBoundingRect(node)) {
+    const rect = node.getBoundingClientRect();
+    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+  }
+  return DEFAULT_ANCHOR_RECT;
+}
 
 function computeDisplayCount(
   item: ReactionItem,
@@ -41,7 +77,8 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const reducedMotion = useReducedMotion();
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const isDisabled = props.disabled === true;
   const isControlled = props.selectedIds !== undefined;
@@ -53,15 +90,21 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
     [props.defaultSelectedIds],
   );
   const containerRef = useRef<unknown>(null);
+  const panelRef = useRef<unknown>(null);
+  const longPressTargetIdRef = useRef<string | null>(null);
+  const suppressNextToggleRef = useRef(false);
+  const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
 
   const [uncontrolledSelected, setUncontrolledSelected] = useState<readonly string[]>(
     props.defaultSelectedIds ?? [],
   );
   const [expanded, setExpanded] = useState(false);
+  const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ANCHOR_RECT);
   const presence = usePresence(props.expandable === true && expanded, { exitDurationMs: 140 });
   const isExiting = presence.phase === "exiting";
   const [searchQuery, setSearchQuery] = useState("");
   const [activeGridIndex, setActiveGridIndex] = useState(0);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
 
   const selectedSet = useMemo(
     () => new Set(props.selectedIds ?? uncontrolledSelected),
@@ -82,10 +125,25 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
     return matches.map((entry) => entry.item);
   }, [props.reactions, searchQuery]);
 
-  const { onToggleReaction } = props;
+  const { onToggleReaction, onLongPressReaction } = props;
+
+  const reactionLongPress = useLongPress({
+    enabled: !isDisabled && onLongPressReaction !== undefined,
+    onLongPress: () => {
+      const targetId = longPressTargetIdRef.current;
+      if (targetId !== null) {
+        suppressNextToggleRef.current = true;
+        onLongPressReaction?.(targetId);
+      }
+    },
+  });
 
   const handleToggle = useCallback(
     (reactionId: string): void => {
+      if (suppressNextToggleRef.current) {
+        suppressNextToggleRef.current = false;
+        return;
+      }
       if (isDisabled) {
         return;
       }
@@ -98,21 +156,26 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
           return prev.filter((id) => id !== reactionId);
         });
       }
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onToggleReaction !== undefined) {
         onToggleReaction(reactionId, nextSelected);
       }
     },
-    [isDisabled, selectedSet, isControlled, haptics, onToggleReaction],
+    [isDisabled, selectedSet, isControlled, tactile, onToggleReaction],
   );
 
   const closePopover = useCallback((): void => {
-    setExpanded(false);
+    setExpanded((prev) => {
+      if (prev) {
+        tactile.trigger("selection");
+      }
+      return false;
+    });
     setSearchQuery("");
     setActiveGridIndex(0);
-  }, []);
+  }, [tactile]);
 
-  useOutsidePress(containerRef, closePopover, expanded);
+  useOutsidePress(outsidePressRefs, closePopover, expanded);
 
   const { ref: forwardedRef } = props;
 
@@ -133,8 +196,14 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
       return;
     }
     setActiveGridIndex(0);
-    setExpanded((prev) => !prev);
-  }, [isDisabled]);
+    tactile.trigger("selection");
+    setExpanded((prev) => {
+      if (!prev) {
+        setAnchorRect(readAnchorRect(containerRef.current));
+      }
+      return !prev;
+    });
+  }, [isDisabled, tactile]);
 
   const handlePopoverKeyDown = useCallback(
     (event: { readonly key: string; readonly preventDefault: () => void }): void => {
@@ -170,7 +239,15 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
     [expanded, closePopover, filteredGridReactions, activeGridIndex, handleToggle],
   );
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const floatingPosition = useFloatingPosition({
+    open: props.expandable === true && expanded,
+    anchorRect,
+    floatingRect: { x: 0, y: 0, width: 260, height: 220 },
+    placement: "bottom-start",
+    offset: 6,
+  });
+
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   let popoverAnimation: string | undefined;
   if (!reducedMotion) {
@@ -215,70 +292,93 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
           );
 
           return (
-            <PressablePrimitive
-              ariaLabel={`${item.label} (${count})`}
-              ariaPressed={isSelected}
-              disabled={isDisabled}
+            <Box
+              as="span"
               key={item.id}
-              onPress={() => {
-                handleToggle(item.id);
+              onPointerCancel={reactionLongPress.handlers.onPointerCancel}
+              onPointerDown={(event) => {
+                longPressTargetIdRef.current = item.id;
+                reactionLongPress.handlers.onPointerDown(event);
               }}
-              style={{
-                display: "inline-flex",
-                padding: 0,
-                borderWidth: 0,
-                backgroundColor: "transparent",
-                cursor: isDisabled ? "not-allowed" : "pointer",
-              }}
-              testId={props.testId !== undefined ? `${props.testId}-pill-${item.id}` : undefined}
-              type="button"
+              onPointerLeave={reactionLongPress.handlers.onPointerLeave}
+              onPointerMove={reactionLongPress.handlers.onPointerMove}
+              onPointerUp={reactionLongPress.handlers.onPointerUp}
+              style={{ display: "inline-flex" }}
             >
-              <SurfaceFrame
-                as="span"
-                emphasis={isSelected ? "soft" : "outline"}
-                radius={tokens.radii.full}
-                state={isSelected ? "selected" : "rest"}
+              <PressablePrimitive
+                ariaLabel={`${item.label} (${count})`}
+                ariaPressed={isSelected}
+                disabled={isDisabled}
+                onBlur={() => {
+                  setFocusedId((prev) => (prev === item.id ? null : prev));
+                }}
+                onFocus={() => {
+                  setFocusedId(shouldShowFocusRing() ? item.id : null);
+                }}
+                onPress={() => {
+                  handleToggle(item.id);
+                }}
                 style={{
                   display: "inline-flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 4,
-                  paddingBlock: 4,
-                  paddingInline: 9,
-                  transition: reducedMotion
-                    ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                  animation:
-                    isSelected && !reducedMotion
-                      ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                      : undefined,
+                  padding: 0,
+                  borderWidth: 0,
+                  backgroundColor: "transparent",
+                  outline: "none",
+                  cursor: isDisabled ? "not-allowed" : "pointer",
                 }}
-                tier="raised"
-                tone={isSelected ? "brand" : "neutral"}
+                suppressDefaultFocusRing
+                testId={props.testId !== undefined ? `${props.testId}-pill-${item.id}` : undefined}
+                type="button"
               >
-                <TextPrimitive
+                <SurfaceFrame
                   as="span"
+                  emphasis={isSelected ? "soft" : config.defaults.input.emphasis}
+                  focused={focusedId === item.id}
+                  radius={tokens.radii.full}
+                  state={isSelected ? "selected" : "rest"}
                   style={{
-                    fontSize: tokens.typography.sm.fontSize,
-                    lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                    display: "inline-flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    paddingBlock: 4,
+                    paddingInline: 9,
+                    transition: reducedMotion
+                      ? undefined
+                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    animation:
+                      isSelected && !reducedMotion
+                        ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                        : undefined,
                   }}
+                  tier="raised"
+                  tone={isSelected ? "brand" : "neutral"}
                 >
-                  {item.emoji}
-                </TextPrimitive>
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: isSelected ? 600 : 500,
-                    color: isSelected
-                      ? schemeTokens.ramps.brand.step11
-                      : schemeTokens.foregroundMuted,
-                  }}
-                >
-                  {String(count)}
-                </TextPrimitive>
-              </SurfaceFrame>
-            </PressablePrimitive>
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontSize: tokens.typography.sm.fontSize,
+                      lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                    }}
+                  >
+                    {item.emoji}
+                  </TextPrimitive>
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontSize: tokens.typography.xs.fontSize,
+                      fontWeight: isSelected ? 600 : 500,
+                      fontVariantNumeric: "tabular-nums",
+                      color: isSelected
+                        ? schemeTokens.ramps.brand.step11
+                        : schemeTokens.foregroundMuted,
+                    }}
+                  >
+                    {String(count)}
+                  </TextPrimitive>
+                </SurfaceFrame>
+              </PressablePrimitive>
+            </Box>
           );
         })}
 
@@ -287,20 +387,29 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
             ariaExpanded={expanded}
             ariaLabel={expanded ? "Hide all reactions" : "Show all reactions"}
             disabled={isDisabled}
+            onBlur={() => {
+              setFocusedId((prev) => (prev === "__expand__" ? null : prev));
+            }}
+            onFocus={() => {
+              setFocusedId(shouldShowFocusRing() ? "__expand__" : null);
+            }}
             onPress={handleToggleExpand}
             style={{
               display: "inline-flex",
               padding: 0,
               borderWidth: 0,
               backgroundColor: "transparent",
+              outline: "none",
               cursor: isDisabled ? "not-allowed" : "pointer",
             }}
+            suppressDefaultFocusRing
             testId={props.testId !== undefined ? `${props.testId}-expand` : undefined}
             type="button"
           >
             <SurfaceFrame
               as="span"
-              emphasis="outline"
+              emphasis={config.defaults.input.emphasis}
+              focused={focusedId === "__expand__"}
               radius={tokens.radii.full}
               style={{
                 display: "inline-flex",
@@ -317,7 +426,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                 style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                 tier="micro"
               >
-                <StructuralIcon name="plus" size={14} />
+                <Icon name="plus-lg" size={14} />
               </MotionView>
             </SurfaceFrame>
           </PressablePrimitive>
@@ -325,137 +434,163 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
       </Box>
 
       {presence.isMounted ? (
-        <SurfaceFrame
-          emphasis="outline"
-          radius={tokens.radii.lg}
-          style={{
-            position: "absolute",
-            top: "100%",
-            left: 0,
-            marginTop: 6,
-            zIndex: config.layout.zIndex.dropdown,
-            minWidth: 260,
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            padding: 10,
-            transformOrigin: "top left",
-            animation: popoverAnimation,
-          }}
-          tier="floating"
-          tone="neutral"
-        >
+        <PortalPrimitive visible={presence.isMounted}>
           <Box
+            onKeyDown={handlePopoverKeyDown}
+            ref={panelRef}
             style={{
-              display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingInline: 8,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.borderSubtle,
-              backgroundColor: schemeTokens.canvas,
+              position: "fixed",
+              left: floatingPosition.x,
+              top: floatingPosition.y,
+              zIndex: config.layout.zIndex.dropdown,
+              fontFamily,
             }}
           >
-            <StructuralIcon color={schemeTokens.foregroundMuted} name="search" size={14} />
-            <TextInputPrimitive
-              ariaLabel="Search reactions"
-              disabled={isDisabled}
-              onChangeText={(nextText) => {
-                setSearchQuery(nextText);
-                setActiveGridIndex(0);
-              }}
-              onKeyDown={handlePopoverKeyDown}
-              placeholder={props.searchPlaceholder ?? "Search reactions..."}
+            <SurfaceFrame
+              emphasis="soft"
+              radius={tokens.radii.lg}
               style={{
-                flex: 1,
-                borderWidth: 0,
-                outline: "none",
-                backgroundColor: "transparent",
-                color: schemeTokens.foreground,
-                fontFamily,
-                fontSize: tokens.typography.sm.fontSize,
-                paddingBlock: 6,
+                minWidth: 260,
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+                padding: 10,
+                transformOrigin: floatingPosition.placement.startsWith("top")
+                  ? "bottom left"
+                  : "top left",
+                animation: popoverAnimation,
               }}
-              testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
-              value={searchQuery}
-            />
-          </Box>
-
-          <Box
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))",
-              gap: 6,
-            }}
-            testId={props.testId !== undefined ? `${props.testId}-grid` : undefined}
-          >
-            {filteredGridReactions.map((item, idx) => {
-              const isSelected = selectedSet.has(item.id);
-              const isHighlighted = idx === activeGridIndex;
-              let itemBg = "transparent";
-              if (isSelected) {
-                itemBg = schemeTokens.ramps.brand.step3;
-              } else if (isHighlighted) {
-                itemBg = schemeTokens.ramps.neutral.step3;
-              }
-              return (
-                <PressablePrimitive
-                  ariaLabel={item.label}
-                  ariaPressed={isSelected}
+              tier="floating"
+              tone="neutral"
+            >
+              <SurfaceFrame
+                emphasis={config.defaults.input.emphasis}
+                radius={tokens.radii.sm}
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingInline: 8,
+                }}
+                tier="recessed"
+                tone="neutral"
+              >
+                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <TextInputPrimitive
+                  ariaLabel="Search reactions"
                   disabled={isDisabled}
-                  key={`grid-${item.id}`}
-                  onHoverIn={() => {
-                    setActiveGridIndex(idx);
+                  onChangeText={(nextText) => {
+                    setSearchQuery(nextText);
+                    setActiveGridIndex(0);
                   }}
-                  onPress={() => {
-                    handleToggle(item.id);
-                  }}
+                  onKeyDown={handlePopoverKeyDown}
+                  placeholder={props.searchPlaceholder ?? "Search reactions..."}
                   style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 2,
+                    flex: 1,
+                    borderWidth: 0,
+                    outline: "none",
+                    backgroundColor: "transparent",
+                    color: schemeTokens.foreground,
+                    fontFamily,
+                    fontSize: tokens.typography.sm.fontSize,
                     paddingBlock: 6,
-                    paddingInline: 4,
-                    borderRadius: tokens.radii.sm,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor:
-                      isSelected || isHighlighted
-                        ? schemeTokens.ramps.brand.step8
-                        : schemeTokens.borderSubtle,
-                    backgroundColor: itemBg,
-                    cursor: isDisabled ? "not-allowed" : "pointer",
-                    transition: reducedMotion
-                      ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-grid-item-${item.id}` : undefined
+                  testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
+                  value={searchQuery}
+                />
+              </SurfaceFrame>
+
+              <Box
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))",
+                  gap: 6,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-grid` : undefined}
+              >
+                {filteredGridReactions.map((item, idx) => {
+                  const isSelected = selectedSet.has(item.id);
+                  const isHighlighted = idx === activeGridIndex;
+                  let itemBg = "transparent";
+                  if (isSelected) {
+                    itemBg = schemeTokens.ramps.brand.step3;
+                  } else if (isHighlighted) {
+                    itemBg = schemeTokens.ramps.neutral.step3;
                   }
-                  type="button"
-                >
-                  <TextPrimitive as="span" style={{ fontSize: 18 }}>
-                    {item.emoji}
-                  </TextPrimitive>
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontSize: tokens.typography.xs.fontSize,
-                      color: schemeTokens.foregroundMuted,
-                    }}
-                  >
-                    {item.label}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              );
-            })}
+                  return (
+                    <Box
+                      as="span"
+                      key={`grid-${item.id}`}
+                      onPointerCancel={reactionLongPress.handlers.onPointerCancel}
+                      onPointerDown={(event) => {
+                        longPressTargetIdRef.current = item.id;
+                        reactionLongPress.handlers.onPointerDown(event);
+                      }}
+                      onPointerLeave={reactionLongPress.handlers.onPointerLeave}
+                      onPointerMove={reactionLongPress.handlers.onPointerMove}
+                      onPointerUp={reactionLongPress.handlers.onPointerUp}
+                      style={{ display: "flex", width: "100%" }}
+                    >
+                      <PressablePrimitive
+                        ariaLabel={item.label}
+                        ariaPressed={isSelected}
+                        disabled={isDisabled}
+                        onHoverIn={() => {
+                          setActiveGridIndex(idx);
+                        }}
+                        onPress={() => {
+                          handleToggle(item.id);
+                        }}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 2,
+                          width: "100%",
+                          paddingBlock: 6,
+                          paddingInline: 4,
+                          borderRadius: tokens.radii.sm,
+                          borderWidth: 1,
+                          borderStyle: "solid",
+                          borderColor:
+                            isSelected || isHighlighted
+                              ? schemeTokens.ramps.brand.step8
+                              : schemeTokens.borderSubtle,
+                          backgroundColor: itemBg,
+                          cursor: isDisabled ? "not-allowed" : "pointer",
+                          transition: reducedMotion
+                            ? undefined
+                            : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                        }}
+                        testId={
+                          props.testId !== undefined
+                            ? `${props.testId}-grid-item-${item.id}`
+                            : undefined
+                        }
+                        type="button"
+                      >
+                        <TextPrimitive as="span" style={{ fontSize: 18 }}>
+                          {item.emoji}
+                        </TextPrimitive>
+                        <TextPrimitive
+                          as="span"
+                          style={{
+                            fontSize: tokens.typography.xs.fontSize,
+                            color: schemeTokens.foregroundMuted,
+                          }}
+                        >
+                          {item.label}
+                        </TextPrimitive>
+                      </PressablePrimitive>
+                    </Box>
+                  );
+                })}
+              </Box>
+            </SurfaceFrame>
           </Box>
-        </SurfaceFrame>
+        </PortalPrimitive>
       ) : null}
     </Box>
   );

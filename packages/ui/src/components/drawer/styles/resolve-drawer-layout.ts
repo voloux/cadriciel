@@ -1,4 +1,4 @@
-import { resolveLogicalDirection } from "@voloux/core";
+import { resolveLogicalDirection } from "@voloux/ui/core";
 
 function resolveDrawerDimension(size: "sm" | "md" | "lg" | "full"): number | string {
   switch (size) {

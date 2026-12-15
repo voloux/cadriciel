@@ -1,5 +1,0 @@
-{
-  "extends": "@voloux/style/tsconfig/node.json",
-  "compilerOptions": { "rootDir": "src", "outDir": "dist" },
-  "include": ["src"]
-}

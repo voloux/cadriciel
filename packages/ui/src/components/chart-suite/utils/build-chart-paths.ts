@@ -1,4 +1,4 @@
-import { computeChartScales } from "@voloux/core";
+import { computeChartScales } from "@voloux/ui/core";
 
 import type { ChartSeries } from "../types/chart-series.js";
 import type { ChartType } from "../types/chart-type.js";
@@ -24,6 +24,29 @@ function roundCoord(n: number): string {
 
 function buildCirclePath(cx: number, cy: number, r: number): string {
   return `M ${roundCoord(cx - r)} ${roundCoord(cy)} A ${roundCoord(r)} ${roundCoord(r)} 0 1 0 ${roundCoord(cx + r)} ${roundCoord(cy)} A ${roundCoord(r)} ${roundCoord(r)} 0 1 0 ${roundCoord(cx - r)} ${roundCoord(cy)} Z`;
+}
+
+function buildTopRoundedRectPath(
+  x: number,
+  top: number,
+  width: number,
+  bottom: number,
+  radius: number,
+): string {
+  const height = Math.max(0, bottom - top);
+  const r = Math.max(0, Math.min(radius, width / 2, height));
+  if (r <= 0.1) {
+    return `M ${roundCoord(x)} ${roundCoord(top)} L ${roundCoord(x + width)} ${roundCoord(top)} L ${roundCoord(x + width)} ${roundCoord(bottom)} L ${roundCoord(x)} ${roundCoord(bottom)} Z`;
+  }
+  return [
+    `M ${roundCoord(x)} ${roundCoord(bottom)}`,
+    `L ${roundCoord(x)} ${roundCoord(top + r)}`,
+    `Q ${roundCoord(x)} ${roundCoord(top)} ${roundCoord(x + r)} ${roundCoord(top)}`,
+    `L ${roundCoord(x + width - r)} ${roundCoord(top)}`,
+    `Q ${roundCoord(x + width)} ${roundCoord(top)} ${roundCoord(x + width)} ${roundCoord(top + r)}`,
+    `L ${roundCoord(x + width)} ${roundCoord(bottom)}`,
+    "Z",
+  ].join(" ");
 }
 
 function buildPieSlicePath(
@@ -81,6 +104,7 @@ export function buildChartPaths(options: {
   readonly height: number;
   readonly gridColor: string;
   readonly crosshairColor: string;
+  readonly sliceSeparatorColor?: string | undefined;
   readonly activeIndex: number | null;
   readonly mounted?: boolean | undefined;
   readonly reducedMotion?: boolean | undefined;
@@ -93,6 +117,7 @@ export function buildChartPaths(options: {
     height,
     gridColor,
     crosshairColor,
+    sliceSeparatorColor,
     activeIndex,
     mounted = true,
     reducedMotion = false,
@@ -137,8 +162,9 @@ export function buildChartPaths(options: {
             ? buildDonutSlicePath(cx, cy, radius, innerRadius, angle, nextAngle)
             : buildPieSlicePath(cx, cy, radius, angle, nextAngle),
         fill: color,
-        stroke: color,
-        strokeWidth: 0.5,
+        stroke: sliceSeparatorColor ?? color,
+        strokeWidth: sliceSeparatorColor !== undefined ? 1.5 : 0.5,
+        strokeLinejoin: "round",
         strokeDasharray: shouldAnimate ? arcLength : undefined,
         strokeDashoffset: shouldAnimate && !mounted ? arcLength : 0,
         opacity: activeIndex === null || activeIndex === i ? 1 : 0.45,
@@ -226,7 +252,7 @@ export function buildChartPaths(options: {
         const bottom = Math.max(y, baselineY);
         const barDelayMs = (i * series.length + sIdx) * 30;
         paths.push({
-          d: `M ${roundCoord(x)} ${roundCoord(top)} L ${roundCoord(x + barWidth)} ${roundCoord(top)} L ${roundCoord(x + barWidth)} ${roundCoord(bottom)} L ${roundCoord(x)} ${roundCoord(bottom)} Z`,
+          d: buildTopRoundedRectPath(x, top, barWidth, bottom, 4),
           fill: color,
           opacity: activeIndex === null || activeIndex === i ? 0.92 : 0.45,
           transformOrigin: "bottom center",
@@ -318,14 +344,35 @@ export function buildChartPaths(options: {
       const lineD = commands.join(" ");
       const strokeLen = Math.max(1, Math.ceil(lineLength));
       if (type === "area") {
-        paths.push({
-          d: `${lineD} L ${roundCoord(lastX)} ${roundCoord(plotBottom)} L ${roundCoord(firstX)} ${roundCoord(plotBottom)} Z`,
-          fill: color,
-          opacity: !shouldAnimate || mounted ? 0.18 : 0,
-          transition: shouldAnimate
-            ? "opacity var(--vx-motion-duration-base) var(--vx-motion-ease-enter)"
-            : undefined,
-        });
+        const midBandCommands: string[] = [];
+        for (let i = s.data.length - 1; i >= 0; i -= 1) {
+          const pt = s.data[i];
+          if (pt === undefined) {
+            continue;
+          }
+          const x = maxPointCount > 1 ? plotLeft + i * stepX : plotLeft + plotWidth / 2;
+          const y = yScale.mapValue(pt.value);
+          const midY = y + (plotBottom - y) * 0.55;
+          midBandCommands.push(`L ${roundCoord(x)} ${roundCoord(midY)}`);
+        }
+        paths.push(
+          {
+            d: `${lineD} L ${roundCoord(lastX)} ${roundCoord(plotBottom)} L ${roundCoord(firstX)} ${roundCoord(plotBottom)} Z`,
+            fill: color,
+            opacity: !shouldAnimate || mounted ? 0.09 : 0,
+            transition: shouldAnimate
+              ? "opacity var(--vx-motion-duration-base) var(--vx-motion-ease-enter)"
+              : undefined,
+          },
+          {
+            d: `${lineD} ${midBandCommands.join(" ")} Z`,
+            fill: color,
+            opacity: !shouldAnimate || mounted ? 0.16 : 0,
+            transition: shouldAnimate
+              ? "opacity var(--vx-motion-duration-base) var(--vx-motion-ease-enter)"
+              : undefined,
+          },
+        );
       }
 
       paths.push({

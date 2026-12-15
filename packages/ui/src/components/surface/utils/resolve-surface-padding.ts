@@ -1,4 +1,4 @@
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 export function resolveSurfacePadding(
   padding: number | string | undefined,

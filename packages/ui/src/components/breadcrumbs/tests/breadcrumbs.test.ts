@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Breadcrumbs } from "../../../../dist/components/breadcrumbs/index.js";
 
@@ -67,12 +67,14 @@ await describe("Breadcrumbs", async () => {
       });
       assert.equal(ellipsis.getAttribute("aria-expanded"), "true");
 
-      const menu = tree.getByTestId("trail-ellipsis-menu");
+      const menu = document.body.querySelector<HTMLElement>('[data-testid="trail-ellipsis-menu"]');
+      assert.ok(menu !== null);
       assert.equal(menu.getAttribute("role"), "menu");
       assert.ok(menu.textContent.includes("Organization"));
       assert.ok(menu.textContent.includes("Engineering"));
 
-      const orgItem = tree.getByTestId("trail-hidden-org");
+      const orgItem = document.body.querySelector<HTMLElement>('[data-testid="trail-hidden-org"]');
+      assert.ok(orgItem !== null);
       act(() => {
         orgItem.click();
       });

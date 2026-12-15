@@ -1,14 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { useHaptics, useReducedMotion } from "@voloux/motion";
-import {
-  Box,
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  useClipboard,
-} from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveHeadingStyle } from "../styles/resolve-heading-style.js";
 
@@ -162,7 +156,7 @@ export function Heading(props: HeadingProps): ReactElement {
           backgroundColor: "transparent",
           color: anchorColor,
           cursor: "pointer",
-          opacity: anchorVisible ? 1 : 0.35,
+          opacity: anchorVisible ? 1 : 0,
           transform: anchorVisible ? "translateX(0px)" : "translateX(-4px)",
           transition: anchorTransition,
           animation:
@@ -173,18 +167,14 @@ export function Heading(props: HeadingProps): ReactElement {
         testId={props.testId !== undefined ? `${props.testId}-anchor` : undefined}
         type="button"
       >
-        <StructuralIcon
-          color={anchorColor}
-          name={copied ? "check" : "copy"}
-          size={14}
-          strokeWidth={config.icons.strokeWidth}
-        />
+        <Icon color={anchorColor} name={copied ? "check-lg" : "link-45deg"} size={14} />
         {copied ? (
           <TextPrimitive
             as="span"
             style={{
+              fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
               fontSize: tokens.typography.xs.fontSize,
-              lineHeight: tokens.typography.xs.lineHeight,
+              lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
               color: anchorColor,
               animation: !reducedMotion
                 ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both"

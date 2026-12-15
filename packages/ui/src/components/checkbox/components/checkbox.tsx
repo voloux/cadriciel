@@ -1,22 +1,16 @@
 import { useCallback, useId, useMemo, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import {
-  Box,
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, Icon, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { CheckboxProps } from "../types/checkbox-props.js";
 
@@ -31,7 +25,6 @@ const ICON_SIZE_BY_SIZE: Readonly<Record<"sm" | "md" | "lg", number>> = { sm: 11
 function deriveCheckboxSurfaceState(
   disabled: boolean,
   activePress: boolean,
-  focused: boolean,
   selected: boolean,
   hovered: boolean,
 ): SurfaceInteractionState {
@@ -40,9 +33,6 @@ function deriveCheckboxSurfaceState(
   }
   if (activePress) {
     return "press";
-  }
-  if (focused) {
-    return "focus";
   }
   if (selected) {
     return "selected";
@@ -90,13 +80,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
     reducedMotion,
   });
 
-  const surfaceState = deriveCheckboxSurfaceState(
-    isDisabled,
-    activePress,
-    focused,
-    isFilled,
-    hovered,
-  );
+  const surfaceState = deriveCheckboxSurfaceState(isDisabled, activePress, isFilled, hovered);
 
   const { onCheckedChange } = props;
 
@@ -185,6 +169,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
       ref={props.ref}
       role="checkbox"
       style={rootStyle}
+      suppressDefaultFocusRing
       testId={props.testId}
       type="button"
     >
@@ -201,6 +186,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
         <SurfaceFrame
           as="span"
           emphasis={isFilled ? "solid" : "outline"}
+          focused={focused}
           radius={indicatorRadius}
           state={surfaceState}
           style={{
@@ -210,6 +196,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
             width: indicatorSize,
             height: indicatorSize,
             boxSizing: "border-box",
+            borderColor: isFilled ? undefined : schemeTokens.ramps.neutral.step7,
             transition: reducedMotion
               ? undefined
               : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -219,16 +206,11 @@ export function Checkbox(props: CheckboxProps): ReactElement {
                 : undefined,
           }}
           suppressTransform
-          tier="raised"
+          tier={isFilled ? "raised" : "recessed"}
           tone={isFilled ? tone : "neutral"}
         >
           {isIndeterminate ? (
-            <StructuralIcon
-              color={schemeTokens.ramps[tone].onSolid}
-              name="minus"
-              size={iconSize}
-              strokeWidth={2.5}
-            />
+            <Icon color={schemeTokens.ramps[tone].onSolid} name="dash-lg" size={iconSize} />
           ) : null}
           {!isIndeterminate && isChecked ? (
             <VectorCanvas
@@ -239,9 +221,9 @@ export function Checkbox(props: CheckboxProps): ReactElement {
                   d: "M4 12.5 L9.5 18 L20 6.5",
                   fill: "none",
                   stroke: schemeTokens.ramps[tone].onSolid,
-                  strokeWidth: 2.75,
-                  strokeLinecap: "round",
-                  strokeLinejoin: "round",
+                  strokeWidth: config.icons.strokeWidth,
+                  strokeLinecap: config.icons.lineCap,
+                  strokeLinejoin: config.icons.lineCap === "square" ? "miter" : "round",
                   strokeDasharray: 32,
                   strokeDashoffset: reducedMotion ? 0 : undefined,
                   animation: reducedMotion
@@ -257,12 +239,15 @@ export function Checkbox(props: CheckboxProps): ReactElement {
       </MotionView>
 
       {props.label !== undefined || props.description !== undefined ? (
-        <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}>
+        <Box
+          as="span"
+          style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
+        >
           {props.label !== undefined ? (
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: typo.fontSize,
                 lineHeight: `${typo.lineHeight}px`,
                 fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -277,7 +262,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
               as="span"
               id={generatedDescriptionId}
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.sm.fontSize,
                 lineHeight: `${tokens.typography.sm.lineHeight}px`,
                 color: schemeTokens.foregroundMuted,

@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, SafeAreaPrimitive } from "@voloux/primitives";
-import { useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, SafeAreaPrimitive } from "@voloux/ui/primitives";
+import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { buildContainerStyle } from "../styles/build-container-style.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ContainerProps } from "../types/container-props.js";
 

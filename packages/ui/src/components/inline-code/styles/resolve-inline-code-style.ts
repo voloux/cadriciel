@@ -1,6 +1,6 @@
-import type { ResolvedVolouxConfig } from "@voloux/config";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet, SemanticTone } from "@voloux/tokens";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
 import type { InlineCodeProps } from "../types/inline-code-props.js";
 
@@ -22,7 +22,7 @@ export function resolveInlineCodeStyle(
   const baseStyle: PrimitiveStyle = {
     fontFamily: config.typography.fontFamily.mono.join(", "),
     fontSize: scale.fontSize,
-    lineHeight: scale.lineHeight,
+    lineHeight: `${String(scale.lineHeight)}px`,
     color,
     whiteSpace: "nowrap",
   };

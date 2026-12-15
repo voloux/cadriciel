@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ProgressBar } from "../../../../dist/components/progress-bar/index.js";
 
@@ -33,9 +33,8 @@ await describe("ProgressBar", async () => {
       assert.equal(view.getByTestId("upload-progress-label").textContent, "64%");
       const buffer = view.getByTestId("upload-progress-buffer");
       const fill = view.getByTestId("upload-progress-fill");
-      assert.equal(buffer.style.transform, "scaleX(0.82)");
-      assert.equal(fill.style.transform, "scaleX(0.64)");
-      assert.equal(fill.style.transformOrigin, "left center");
+      assert.equal(buffer.style.width, "82%");
+      assert.equal(fill.style.width, "64%");
     } finally {
       view.unmount();
     }

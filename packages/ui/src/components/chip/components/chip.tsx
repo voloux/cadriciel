@@ -1,32 +1,39 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ChipProps } from "../types/chip-props.js";
 
 export function Chip(props: ChipProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [removeHovered, setRemoveHovered] = useState(false);
+  const [removeFocused, setRemoveFocused] = useState(false);
 
   const variant = props.variant ?? "filter";
   const selected = props.selected === true;
   const disabled = props.disabled === true;
   const tone = props.tone ?? (selected ? "brand" : "neutral");
   const emphasis = selected ? "soft" : "outline";
+  const ramp = schemeTokens.ramps[tone];
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
   const pressMotion = usePressMotion({
     pressed,
@@ -71,6 +78,9 @@ export function Chip(props: ChipProps): ReactElement {
     [disabled, onRemove],
   );
 
+  const hasLeading = selected || props.leadingIcon !== undefined;
+  const hasTrailingRemove = onRemove !== undefined;
+
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "inline-flex",
@@ -78,13 +88,15 @@ export function Chip(props: ChipProps): ReactElement {
       alignItems: "center",
       gap: 6,
       height: tokens.controlHeights.sm,
-      paddingInline: 10,
+      paddingInlineStart: hasLeading ? 8 : 10,
+      paddingInlineEnd: hasTrailingRemove ? 6 : 10,
       boxSizing: "border-box",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       fontWeight: resolveFontWeight(config.typography.weights.medium),
       opacity: pressMotion.opacity,
+      boxShadow: focused ? focusRingShadow : undefined,
       transform: !isMotionReduced
         ? `translateY(${String(pressMotion.translateY)}px) scale(${String(pressMotion.scale)})`
         : undefined,
@@ -100,11 +112,16 @@ export function Chip(props: ChipProps): ReactElement {
     tokens.controlHeights.sm,
     tokens.typography.xs.fontSize,
     tokens.typography.xs.lineHeight,
-    config.typography.fontFamily.sans,
+    hasLeading,
+    hasTrailingRemove,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
     config.typography.weights.medium,
     pressMotion.opacity,
     pressMotion.translateY,
     pressMotion.scale,
+    focused,
+    focusRingShadow,
     isMotionReduced,
     props.style,
   ]);
@@ -114,6 +131,7 @@ export function Chip(props: ChipProps): ReactElement {
       return (
         <Box
           ariaHidden
+          as="span"
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -123,13 +141,13 @@ export function Chip(props: ChipProps): ReactElement {
           }}
           testId={props.testId !== undefined ? `${props.testId}-check` : undefined}
         >
-          <StructuralIcon name="check" size={14} />
+          <Icon name="check-lg" size={14} />
         </Box>
       );
     }
     if (props.leadingIcon !== undefined) {
       return (
-        <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+        <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
           {props.leadingIcon}
         </Box>
       );
@@ -150,11 +168,11 @@ export function Chip(props: ChipProps): ReactElement {
         state={disabled ? "disabled" : "rest"}
         style={frameStyle}
         testID={props.testId}
-        tier="raised"
+        tier="base"
         tone={tone}
       >
         {props.leadingIcon !== undefined ? (
-          <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+          <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
             {props.leadingIcon}
           </Box>
         ) : null}
@@ -185,13 +203,21 @@ export function Chip(props: ChipProps): ReactElement {
         state={surfaceState}
         style={frameStyle}
         suppressTransform
-        tier="raised"
+        tier="base"
         tone={tone}
       >
         <PressablePrimitive
           ariaLabel={props.ariaLabel ?? props.label}
           ariaPressed={variant === "filter" || variant === "choice" ? selected : undefined}
           disabled={disabled}
+          onBlur={() => {
+            setFocused(false);
+          }}
+          onFocus={() => {
+            if (!disabled) {
+              setFocused(true);
+            }
+          }}
           onHoverIn={() => {
             if (!disabled) {
               setHovered(true);
@@ -218,6 +244,7 @@ export function Chip(props: ChipProps): ReactElement {
             gap: 6,
             padding: 0,
             borderWidth: 0,
+            outlineStyle: "none",
             backgroundColor: "transparent",
             color: "inherit",
             fontSize: tokens.typography.xs.fontSize,
@@ -233,6 +260,14 @@ export function Chip(props: ChipProps): ReactElement {
           <PressablePrimitive
             ariaLabel={props.removeAriaLabel ?? `Remove ${props.label}`}
             disabled={disabled}
+            onBlur={() => {
+              setRemoveFocused(false);
+            }}
+            onFocus={() => {
+              if (!disabled) {
+                setRemoveFocused(true);
+              }
+            }}
             onHoverIn={() => {
               if (!disabled) {
                 setRemoveHovered(true);
@@ -246,19 +281,24 @@ export function Chip(props: ChipProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              padding: 2,
+              width: 18,
+              height: 18,
+              padding: 0,
+              borderRadius: tokens.radii.full,
               borderWidth: 0,
-              backgroundColor: "transparent",
+              outlineStyle: "none",
+              backgroundColor: removeHovered || removeFocused ? ramp.step4 : "transparent",
+              boxShadow: removeFocused ? focusRingShadow : undefined,
               color: "inherit",
-              transform: removeHovered && !isMotionReduced ? "scale(1.2)" : "scale(1)",
+              transform: removeHovered && !isMotionReduced ? "scale(1.04)" : "scale(1)",
               transition: !isMotionReduced
-                ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                 : undefined,
             }}
             testId={props.testId !== undefined ? `${props.testId}-remove` : undefined}
             type="button"
           >
-            <StructuralIcon name="close" size={12} />
+            <Icon name="x-lg" size={12} />
           </PressablePrimitive>
         ) : null}
       </SurfaceFrame>

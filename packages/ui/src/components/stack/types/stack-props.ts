@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import type { BoxProps, PrimitiveStyle } from "@voloux/primitives";
+import type { BoxProps, PrimitiveStyle } from "@voloux/ui/primitives";
 
 export interface StackProps {
   readonly direction?: "vertical" | "horizontal" | undefined;

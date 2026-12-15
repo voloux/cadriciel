@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 export interface ModalProps {
   readonly open: boolean;
@@ -13,6 +13,12 @@ export interface ModalProps {
   readonly closeOnBackdrop?: boolean | undefined;
   readonly closeOnEscape?: boolean | undefined;
   readonly showCloseButton?: boolean | undefined;
+  readonly resizable?: boolean | undefined;
+  readonly minWidth?: number | undefined;
+  readonly maxWidth?: number | undefined;
+  readonly onSizeChange?: ((width: number) => void) | undefined;
+  readonly draggable?: boolean | undefined;
+  readonly swipeToDismiss?: boolean | undefined;
   readonly portalDisabled?: boolean | undefined;
   readonly ariaLabel?: string | undefined;
   readonly id?: string | undefined;

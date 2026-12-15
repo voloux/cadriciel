@@ -1,17 +1,18 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useHaptics, useReducedMotion } from "@voloux/motion";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   PressablePrimitive,
-  StructuralIcon,
+  Icon,
   TextPrimitive,
   useClipboard,
   VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { tokenizeCodeLine } from "../../../utils/tokenize-code-line.js";
 import { resolveCodeLineStyle } from "../styles/resolve-code-line-style.js";
@@ -19,7 +20,7 @@ import { parseCodeLines } from "../utils/parse-code-lines.js";
 
 import type { ReactElement } from "react";
 
-import type { SchemeTokenSet } from "@voloux/tokens";
+import type { SchemeTokenSet } from "@voloux/ui/tokens";
 
 import type { CodeSyntaxToken } from "../../../types/code-syntax-token.js";
 import type { CodeBlockProps } from "../types/code-block-props.js";
@@ -59,10 +60,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
   const { copied, copy } = useClipboard();
-  const haptics = useHaptics({
-    enabled: config.interaction.haptics.enabled,
-    intensity: config.interaction.haptics.intensity,
-  });
+  const tactile = useTactileFeedback();
 
   const [wrapped, setWrapped] = useState(props.wordWrap === true);
   const [expanded, setExpanded] = useState(props.defaultExpanded === true);
@@ -73,6 +71,11 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
   const [expandHovered, setExpandHovered] = useState(false);
   const [expandFocused, setExpandFocused] = useState(false);
   const [hoveredLineKey, setHoveredLineKey] = useState<string | null>(null);
+  const [selectedRange, setSelectedRange] = useState<{
+    readonly start: number;
+    readonly end: number;
+  } | null>(null);
+  const anchorLineRef = useRef<number | null>(null);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const reducedMotion =
@@ -99,28 +102,60 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
     return lines.slice(0, props.maxLines);
   }, [canCollapse, expanded, lines, props.maxLines]);
 
+  const handleLineNumberClick = useCallback(
+    (lineNumber: number, shiftKey: boolean): void => {
+      if (shiftKey && anchorLineRef.current !== null) {
+        const start = Math.min(anchorLineRef.current, lineNumber);
+        const end = Math.max(anchorLineRef.current, lineNumber);
+        setSelectedRange({ start, end });
+        tactile.trigger("snap");
+        return;
+      }
+      if (selectedRange?.start === lineNumber && selectedRange.end === lineNumber) {
+        anchorLineRef.current = null;
+        setSelectedRange(null);
+        tactile.trigger("selection");
+        return;
+      }
+      anchorLineRef.current = lineNumber;
+      setSelectedRange({ start: lineNumber, end: lineNumber });
+      tactile.trigger("selection");
+    },
+    [selectedRange, tactile],
+  );
+
   const handleCopy = useCallback((): void => {
+    const textToCopy =
+      selectedRange !== null
+        ? lines
+            .filter(
+              (line) => line.number >= selectedRange.start && line.number <= selectedRange.end,
+            )
+            .map((line) => line.text)
+            .join("\n")
+        : props.code;
     const runCopy = async (): Promise<void> => {
-      const didCopy = await copy(props.code);
+      const didCopy = await copy(textToCopy);
       if (didCopy) {
-        haptics.trigger("success");
+        tactile.trigger("success");
       }
     };
     void runCopy();
-  }, [copy, haptics, props.code]);
+  }, [copy, lines, props.code, selectedRange, tactile]);
 
   const handleToggleWrap = useCallback((): void => {
     setWrapped((previous) => !previous);
-    haptics.trigger("selection");
-  }, [haptics]);
+    tactile.trigger("selection");
+  }, [tactile]);
 
   const handleToggleExpand = useCallback((): void => {
     setExpanded((previous) => !previous);
-    haptics.trigger("selection");
-  }, [haptics]);
+    tactile.trigger("selection");
+  }, [tactile]);
 
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const bodyFont = config.typography.fontFamily[config.typography.roles.body].join(", ");
   const monoFont = config.typography.fontFamily.mono.join(", ");
 
   let wrapBorderColor = schemeTokens.borderSubtle;
@@ -153,6 +188,15 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
   const copyable = props.copyable !== false;
   const copyLabel = props.copyLabel ?? "Copy";
   const copiedLabel = props.copiedLabel ?? "Copied";
+  let activeCopyLabel = copyLabel;
+  if (copied) {
+    activeCopyLabel = copiedLabel;
+  } else if (selectedRange !== null) {
+    activeCopyLabel =
+      selectedRange.start === selectedRange.end
+        ? `${copyLabel} L${String(selectedRange.start)}`
+        : `${copyLabel} L${String(selectedRange.start)}–L${String(selectedRange.end)}`;
+  }
   const hasDiffMarkers =
     (props.addedLines !== undefined && props.addedLines.length > 0) ||
     (props.removedLines !== undefined && props.removedLines.length > 0);
@@ -200,9 +244,9 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: bodyFont,
                   fontSize: tokens.typography.xs.fontSize,
-                  lineHeight: tokens.typography.xs.lineHeight,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                   fontWeight: 500,
                   color: schemeTokens.foreground,
                 }}
@@ -216,7 +260,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                 style={{
                   fontFamily: monoFont,
                   fontSize: tokens.typography.xs.fontSize,
-                  lineHeight: tokens.typography.xs.lineHeight,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                   color: schemeTokens.foregroundMuted,
                   textTransform: "lowercase",
                 }}
@@ -272,8 +316,9 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
+                    fontFamily: bodyFont,
                     fontSize: tokens.typography.xs.fontSize,
-                    lineHeight: tokens.typography.xs.lineHeight,
+                    lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                     color: wrapTextColor,
                   }}
                 >
@@ -283,7 +328,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
             ) : null}
             {copyable ? (
               <PressablePrimitive
-                ariaLabel={copied ? copiedLabel : copyLabel}
+                ariaLabel={activeCopyLabel}
                 onBlur={() => {
                   setCopyFocused(false);
                 }}
@@ -346,22 +391,18 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                     width={12}
                   />
                 ) : (
-                  <StructuralIcon
-                    color={copyTextColor}
-                    name="copy"
-                    size={12}
-                    strokeWidth={config.icons.strokeWidth}
-                  />
+                  <Icon color={copyTextColor} name="copy" size={12} />
                 )}
                 <TextPrimitive
                   as="span"
                   style={{
+                    fontFamily: bodyFont,
                     fontSize: tokens.typography.xs.fontSize,
-                    lineHeight: tokens.typography.xs.lineHeight,
+                    lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                     color: copyTextColor,
                   }}
                 >
-                  {copied ? copiedLabel : copyLabel}
+                  {activeCopyLabel}
                 </TextPrimitive>
               </PressablePrimitive>
             ) : null}
@@ -378,7 +419,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
           overflowX: wrapped ? "hidden" : "auto",
           fontFamily: monoFont,
           fontSize: tokens.typography.sm.fontSize,
-          lineHeight: tokens.typography.sm.lineHeight,
+          lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
           color: schemeTokens.foreground,
         }}
       >
@@ -395,10 +436,16 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
           {visibleLines.map((line) => {
             const lineStyle = resolveCodeLineStyle(tokens, scheme, line.kind);
             const isHovered = hoveredLineKey === line.key;
-            const hoverBackground =
-              isHovered && line.kind === "normal"
-                ? schemeTokens.ramps.neutral.step3
-                : lineStyle.rowStyle.backgroundColor;
+            const isSelected =
+              selectedRange !== null &&
+              line.number >= selectedRange.start &&
+              line.number <= selectedRange.end;
+            let rowBackground = lineStyle.rowStyle.backgroundColor;
+            if (isSelected) {
+              rowBackground = schemeTokens.ramps.brand.step3;
+            } else if (isHovered && line.kind === "normal") {
+              rowBackground = schemeTokens.ramps.neutral.step3;
+            }
             return (
               <Box
                 key={line.key}
@@ -410,7 +457,16 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                 }}
                 style={{
                   ...lineStyle.rowStyle,
-                  backgroundColor: hoverBackground,
+                  backgroundColor: rowBackground,
+                  borderInlineStartWidth: isSelected
+                    ? 2
+                    : lineStyle.rowStyle.borderInlineStartWidth,
+                  borderInlineStartStyle: isSelected
+                    ? "solid"
+                    : lineStyle.rowStyle.borderInlineStartStyle,
+                  borderInlineStartColor: isSelected
+                    ? schemeTokens.ramps.brand.step9
+                    : lineStyle.rowStyle.borderInlineStartColor,
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -422,20 +478,38 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                 }
               >
                 {showLineNumbers ? (
-                  <TextPrimitive
+                  <Box
+                    ariaLabel={`Select line ${String(line.number)}`}
                     as="span"
-                    selectable={false}
+                    onClick={(event) => {
+                      const shift =
+                        "shiftKey" in event &&
+                        typeof event.shiftKey === "boolean" &&
+                        event.shiftKey;
+                      handleLineNumberClick(line.number, shift);
+                    }}
+                    role="button"
                     style={{
                       display: "inline-block",
                       minWidth: gutterWidth,
-                      paddingRight: tokens.spacing["3"] ?? 12,
+                      paddingInlineEnd: tokens.spacing["3"] ?? 12,
                       textAlign: "right",
-                      color: schemeTokens.foregroundMuted,
+                      fontVariantNumeric: "tabular-nums",
+                      color: isSelected
+                        ? schemeTokens.ramps.brand.step11
+                        : schemeTokens.foregroundMuted,
+                      cursor: "pointer",
+                      userSelect: "none",
                       flexShrink: 0,
                     }}
+                    testId={
+                      props.testId !== undefined
+                        ? `${props.testId}-line-number-${String(line.number)}`
+                        : undefined
+                    }
                   >
                     {String(line.number)}
-                  </TextPrimitive>
+                  </Box>
                 ) : null}
                 {hasDiffMarkers ? (
                   <TextPrimitive
@@ -536,20 +610,30 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
             <TextPrimitive
               as="span"
               style={{
+                fontFamily: bodyFont,
                 fontSize: tokens.typography.xs.fontSize,
-                lineHeight: tokens.typography.xs.lineHeight,
+                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                 fontWeight: 500,
                 color: schemeTokens.ramps.brand.step11,
               }}
             >
               {expanded ? "Collapse" : `Show all ${String(lines.length)} lines`}
             </TextPrimitive>
-            <StructuralIcon
-              color={schemeTokens.ramps.brand.step11}
-              name={expanded ? "chevron-up" : "chevron-down"}
-              size={12}
-              strokeWidth={config.icons.strokeWidth}
-            />
+            <Box
+              ariaHidden
+              as="span"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                transform: expanded ? "rotate(180deg)" : "rotate(0deg)",
+                transition: reducedMotion
+                  ? undefined
+                  : "transform var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              }}
+            >
+              <Icon color={schemeTokens.ramps.brand.step11} name="chevron-down" size={12} />
+            </Box>
           </PressablePrimitive>
         </Box>
       ) : null}

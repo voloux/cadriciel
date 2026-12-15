@@ -1,4 +1,4 @@
-import type { ResolvedVolouxConfig } from "@voloux/config";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 
 import type { FlatConfigControls } from "../types/flat-config-controls.js";
 
@@ -100,6 +100,30 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     hapticsIntensity: resolved.interaction.haptics.intensity,
     audioEnabled: resolved.interaction.audio.enabled,
     audioProfile: resolved.interaction.audio.profile,
+    gesturesEnabled: resolved.interaction.gestures.enabled,
+    gesturesSwipeThresholdPx: resolved.interaction.gestures.swipeThresholdPx,
+    gesturesSwipeVelocityPxPerSec: resolved.interaction.gestures.swipeVelocityPxPerSec,
+    gesturesLongPressDelayMs: resolved.interaction.gestures.longPressDelayMs,
+    gesturesDoubleTapWindowMs: resolved.interaction.gestures.doubleTapWindowMs,
+    gesturesPinchZoom: resolved.interaction.gestures.pinchZoom,
+    gesturesRubberBand: resolved.interaction.gestures.rubberBand,
+    gesturesPullToRefresh: resolved.interaction.gestures.pullToRefresh,
+    dragAndDropEnabled: resolved.interaction.dragAndDrop.enabled,
+    dragAndDropActivationDistancePx: resolved.interaction.dragAndDrop.activationDistancePx,
+    dragAndDropTouchLongPressToDrag: resolved.interaction.dragAndDrop.touchLongPressToDrag,
+    dragAndDropDropPreviewStyle: resolved.interaction.dragAndDrop.dropPreviewStyle,
+    dragAndDropAutoScrollEdgePx: resolved.interaction.dragAndDrop.autoScrollEdgePx,
+    resizingEnabled: resolved.interaction.resizing.enabled,
+    resizingHandleHitWidthPx: resolved.interaction.resizing.handleHitWidthPx,
+    resizingSnapToGridPx: resolved.interaction.resizing.snapToGridPx,
+    resizingDoubleClickReset: resolved.interaction.resizing.doubleClickReset,
+    resizingShowDimensionHud: resolved.interaction.resizing.showDimensionHud,
+    scrubbingEnabled: resolved.interaction.scrubbing.enabled,
+    scrubbingSensitivity: resolved.interaction.scrubbing.sensitivity,
+    scrubbingFineMultiplier: resolved.interaction.scrubbing.fineMultiplier,
+    scrubbingCoarseMultiplier: resolved.interaction.scrubbing.coarseMultiplier,
+    scrubbingHoldRepeatDelayMs: resolved.interaction.scrubbing.holdRepeatDelayMs,
+    scrubbingHoldRepeatIntervalMs: resolved.interaction.scrubbing.holdRepeatIntervalMs,
 
     breakpointSm: resolved.layout.breakpoints.sm,
     breakpointMd: resolved.layout.breakpoints.md,

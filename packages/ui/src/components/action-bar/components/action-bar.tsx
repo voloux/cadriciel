@@ -1,20 +1,20 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { MotionView, useHaptics, useReducedMotion } from "@voloux/motion";
+import { MotionView, useHaptics, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   PressablePrimitive,
   SafeAreaPrimitive,
-  StructuralIcon,
+  Icon,
   TextPrimitive,
-} from "@voloux/primitives";
+} from "@voloux/ui/primitives";
 import {
   InteractiveSurface,
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
@@ -23,7 +23,7 @@ import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ActionBarItem } from "../types/action-bar-item.js";
 import type { ActionBarProps } from "../types/action-bar-props.js";
@@ -102,9 +102,9 @@ function ActionBarButton(props: ActionBarButtonProps): ReactElement {
         tone={action.tone ?? "neutral"}
       >
         {action.icon !== undefined ? (
-          <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+          <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
             {action.icon}
-          </Box>
+          </TextPrimitive>
         ) : null}
         <TextPrimitive
           as="span"
@@ -239,10 +239,11 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.sm.fontSize,
                   lineHeight: `${tokens.typography.sm.lineHeight}px`,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.foreground,
                   whiteSpace: "nowrap",
                 }}
@@ -269,7 +270,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
                 <ActionBarButton
                   action={action}
                   durationScale={config.motion.durationScale}
-                  fontFamily={config.typography.fontFamily.sans.join(", ")}
+                  fontFamily={config.typography.fontFamily[config.typography.roles.ui].join(", ")}
                   fontSize={tokens.typography.sm.fontSize}
                   fontWeight={resolveFontWeight(config.typography.weights.medium)}
                   gap={tokens.spacing["1.5"] ?? 6}
@@ -316,12 +317,13 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
                 outline: "none",
                 color: clearHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted,
               }}
+              suppressDefaultFocusRing
               testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
               type="button"
             >
-              <StructuralIcon
+              <Icon
                 color={clearHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted}
-                name="close"
+                name="x-lg"
                 size={16}
               />
             </PressablePrimitive>

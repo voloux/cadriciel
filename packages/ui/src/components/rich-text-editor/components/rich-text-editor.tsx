@@ -1,9 +1,15 @@
 import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
-import { createUndoRedoHistory, fuzzyFilterItems } from "@voloux/core";
-import { useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createUndoRedoHistory, fuzzyFilterItems } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextInputPrimitive,
+  TextPrimitive,
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -13,9 +19,9 @@ import { applyRichTextFormat } from "../utils/apply-rich-text-format.js";
 
 import type { ReactElement } from "react";
 
-import type { UndoRedoHistory } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { UndoRedoHistory } from "@voloux/ui/core";
+import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { RichTextEditorProps } from "../types/rich-text-editor-props.js";
 import type { RichTextFormat } from "../types/rich-text-format.js";
@@ -24,7 +30,7 @@ import type { SlashCommandItem } from "../types/slash-command-item.js";
 interface ToolbarAction {
   readonly id: RichTextFormat;
   readonly label: string;
-  readonly shortLabel: string;
+  readonly icon: BootstrapIconName;
 }
 
 interface EditorKeyEvent {
@@ -73,11 +79,11 @@ function wrapSelectedRichText(
 }
 
 const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
-  { id: "bold", label: "Bold", shortLabel: "B" },
-  { id: "italic", label: "Italic", shortLabel: "I" },
-  { id: "code", label: "Code", shortLabel: "</>" },
-  { id: "heading", label: "Heading", shortLabel: "H2" },
-  { id: "list", label: "List", shortLabel: "• List" },
+  { id: "bold", label: "Bold", icon: "type-bold" },
+  { id: "italic", label: "Italic", icon: "type-italic" },
+  { id: "code", label: "Code", icon: "code-slash" },
+  { id: "heading", label: "Heading", icon: "type-h2" },
+  { id: "list", label: "List", icon: "list-ul" },
 ];
 
 export function RichTextEditor(props: RichTextEditorProps): ReactElement {
@@ -277,19 +283,23 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     [activeSlashIndex, handleApplyFormat, isDisabled, isReadOnly, slashCommands, slashQuery],
   );
 
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const inputLineHeight = Math.round(inputFontSize * 1.5);
+
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
       display: "flex",
       flexDirection: "column",
       width: "100%",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: uiFontFamily,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily.sans, props.style]);
+  }, [uiFontFamily, props.style]);
 
   let surfaceState: SurfaceInteractionState = "rest";
   if (isDisabled) {
@@ -304,17 +314,14 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     <Box id={props.id} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={surfaceState}
         style={{
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: isInvalid
-            ? schemeTokens.ramps.danger.step8
-            : schemeTokens.ramps.neutral.step6,
           animation: shakeAnimation,
         }}
         tier="recessed"
@@ -369,36 +376,32 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
                     setPressedToolbarId((prev) => (prev === action.id ? null : prev));
                   }}
                   style={{
-                    paddingBlock: 4,
-                    paddingInline: 8,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: 28,
+                    height: 28,
+                    padding: 0,
                     borderRadius: tokens.radii.sm,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: schemeTokens.ramps.neutral.step5,
+                    borderWidth: 0,
                     backgroundColor: isBtnHovered
                       ? schemeTokens.ramps.neutral.step3
                       : "transparent",
+                    color: isBtnHovered
+                      ? schemeTokens.ramps.neutral.step12
+                      : schemeTokens.ramps.neutral.step11,
                     cursor: btnDisabled ? "not-allowed" : "pointer",
                     transform: isBtnPressed && !reducedMotion ? "scale(0.94)" : undefined,
                     transition: reducedMotion
                       ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
                   testId={
                     props.testId !== undefined ? `${props.testId}-format-${action.id}` : undefined
                   }
                   type="button"
                 >
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                      color: schemeTokens.ramps.neutral.step12,
-                    }}
-                  >
-                    {action.shortLabel}
-                  </TextPrimitive>
+                  <Icon name={action.icon} size={15} />
                 </PressablePrimitive>
               );
             })}
@@ -427,16 +430,22 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
                 setPressedToolbarId((prev) => (prev === "undo" ? null : prev));
               }}
               style={{
-                paddingBlock: 4,
-                paddingInline: 8,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 28,
+                height: 28,
+                padding: 0,
                 borderRadius: tokens.radii.sm,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.ramps.neutral.step5,
+                borderWidth: 0,
                 backgroundColor:
                   hoveredToolbarId === "undo" && canUndo
                     ? schemeTokens.ramps.neutral.step3
                     : "transparent",
+                color:
+                  hoveredToolbarId === "undo" && canUndo
+                    ? schemeTokens.ramps.neutral.step12
+                    : schemeTokens.ramps.neutral.step11,
                 opacity: canUndo ? 1 : 0.45,
                 cursor: isDisabled || isReadOnly || !canUndo ? "not-allowed" : "pointer",
                 transform:
@@ -445,20 +454,12 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
                     : undefined,
                 transition: reducedMotion
                   ? undefined
-                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
               }}
               testId={props.testId !== undefined ? `${props.testId}-undo` : undefined}
               type="button"
             >
-              <TextPrimitive
-                as="span"
-                style={{
-                  fontSize: tokens.typography.xs.fontSize,
-                  color: schemeTokens.ramps.neutral.step12,
-                }}
-              >
-                Undo
-              </TextPrimitive>
+              <Icon name="arrow-counterclockwise" size={15} />
             </PressablePrimitive>
 
             <PressablePrimitive
@@ -483,16 +484,22 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
                 setPressedToolbarId((prev) => (prev === "redo" ? null : prev));
               }}
               style={{
-                paddingBlock: 4,
-                paddingInline: 8,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 28,
+                height: 28,
+                padding: 0,
                 borderRadius: tokens.radii.sm,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.ramps.neutral.step5,
+                borderWidth: 0,
                 backgroundColor:
                   hoveredToolbarId === "redo" && canRedo
                     ? schemeTokens.ramps.neutral.step3
                     : "transparent",
+                color:
+                  hoveredToolbarId === "redo" && canRedo
+                    ? schemeTokens.ramps.neutral.step12
+                    : schemeTokens.ramps.neutral.step11,
                 opacity: canRedo ? 1 : 0.45,
                 cursor: isDisabled || isReadOnly || !canRedo ? "not-allowed" : "pointer",
                 transform:
@@ -501,20 +508,12 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
                     : undefined,
                 transition: reducedMotion
                   ? undefined
-                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
               }}
               testId={props.testId !== undefined ? `${props.testId}-redo` : undefined}
               type="button"
             >
-              <TextPrimitive
-                as="span"
-                style={{
-                  fontSize: tokens.typography.xs.fontSize,
-                  color: schemeTokens.ramps.neutral.step12,
-                }}
-              >
-                Redo
-              </TextPrimitive>
+              <Icon name="arrow-clockwise" size={15} />
             </PressablePrimitive>
           </Box>
         </Box>
@@ -545,9 +544,11 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
             padding: 12,
             borderWidth: 0,
             outline: "none",
+            resize: "none",
             backgroundColor: "transparent",
-            fontSize: tokens.typography.md.fontSize,
-            lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+            fontFamily: uiFontFamily,
+            fontSize: inputFontSize,
+            lineHeight: `${String(inputLineHeight)}px`,
             color: schemeTokens.ramps.neutral.step12,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
@@ -561,8 +562,9 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
           style={{
             position: "absolute",
             top: "100%",
-            left: 0,
-            right: 0,
+            insetInlineStart: 0,
+            width: "100%",
+            maxWidth: 280,
             marginTop: 6,
             zIndex: config.layout.zIndex.dropdown,
           }}
@@ -576,9 +578,6 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
               flexDirection: "column",
               gap: 2,
               padding: 6,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.ramps.neutral.step6,
               transformOrigin: "top left",
               animation: reducedMotion
                 ? undefined

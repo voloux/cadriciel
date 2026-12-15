@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { resolveConfig, validateConfig, validPresets } from "@voloux/config";
+import { resolveConfig, validateConfig, validPresets } from "@voloux/ui/config";
 
 import { defaultStorybookConfig } from "../src/constants/default-storybook-config.ts";
 import { flatControlsToVolouxConfig } from "../src/utils/flat-controls-to-voloux-config.ts";
@@ -49,14 +49,14 @@ const EXPECTED_ROOT_KEYS = [
   "defaults",
 ] as const;
 
-await describe("@voloux/storybook complete 125-component and configuration coverage", async () => {
+await describe("@voloux/storybook complete 126-component and configuration coverage", async () => {
   await it("provides a 1:1 story file for every single component in packages/ui/src/components/", () => {
     const componentSlugs = readdirSync(uiComponentsDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .toSorted();
 
-    assert.equal(componentSlugs.length, 125);
+    assert.equal(componentSlugs.length, 126);
 
     const storyEntries: Array<{ readonly slug: string; readonly fullPath: string }> = [];
     for (const domain of DOMAIN_FOLDERS) {
@@ -126,7 +126,7 @@ await describe("@voloux/storybook complete 125-component and configuration cover
     );
   });
 
-  await it("round-trips every VolouxConfig root key and validates cleanly across all 8 presets", () => {
+  await it("round-trips every VolouxConfig root key and validates cleanly across all 16 presets", () => {
     for (const preset of validPresets) {
       const resolved = resolveConfig({ ...defaultStorybookConfig, preset });
       const flat = volouxConfigToFlatControls(resolved);
@@ -154,7 +154,7 @@ await describe("@voloux/storybook complete 125-component and configuration cover
     }
   });
 
-  await it("builds storybook-static/index.json indexing Overview and all 125 component titles", () => {
+  await it("builds storybook-static/index.json indexing Overview and all 126 component titles", () => {
     assert.ok(
       existsSync(indexJsonPath),
       "Expected apps/storybook/storybook-static/index.json to exist (run pnpm run build-storybook first)",
@@ -183,13 +183,13 @@ await describe("@voloux/storybook complete 125-component and configuration cover
     assert.ok(uniqueTitles.has("Design Labs/Configuration Playground"));
     assert.ok(uniqueTitles.has("Design Labs/Design Tokens & Contrast Matrix"));
     assert.ok(uniqueTitles.has("Design Labs/Motion Physics Lab"));
-    assert.ok(uniqueTitles.has("Design Labs/All 125 Components Gallery"));
+    assert.ok(uniqueTitles.has("Design Labs/All 126 Components Gallery"));
 
     const componentTitles = [...uniqueTitles].filter((title) => title.startsWith("Components/"));
     assert.equal(
       componentTitles.length,
-      125,
-      `Expected 125 indexed component story titles, found ${componentTitles.length}`,
+      126,
+      `Expected 126 indexed component story titles, found ${componentTitles.length}`,
     );
   });
 });

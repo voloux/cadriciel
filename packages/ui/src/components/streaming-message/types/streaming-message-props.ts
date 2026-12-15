@@ -1,4 +1,4 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { StreamingCitation } from "./streaming-citation.js";
 import type { StreamingFeedback } from "./streaming-feedback.js";

@@ -1,5 +1,5 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { ToastPosition } from "../types/toast-position.js";
 

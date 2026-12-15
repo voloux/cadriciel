@@ -1,4 +1,4 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 type FontWeightValue = NonNullable<PrimitiveStyle["fontWeight"]>;
 

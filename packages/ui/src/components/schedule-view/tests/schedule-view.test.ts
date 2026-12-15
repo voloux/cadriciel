@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ScheduleView } from "../../../../dist/components/schedule-view/index.js";
 
@@ -47,8 +47,8 @@ await describe("ScheduleView", async () => {
     try {
       const standup = tree.getByTestId("sched-event-standup");
       const design = tree.getByTestId("sched-event-design");
-      assert.equal(standup.style.width, "50%");
-      assert.equal(design.style.width, "50%");
+      assert.equal(standup.parentElement?.style.width, "50%");
+      assert.equal(design.parentElement?.style.width, "50%");
 
       const needle = tree.getByTestId("sched-needle");
       assert.equal(needle.style.height, "2px");

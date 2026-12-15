@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 export interface HoverCardProps {
   readonly trigger: ReactNode;

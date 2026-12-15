@@ -1,4 +1,4 @@
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { SwitchMetrics } from "../types/switch-metrics.js";
 import type { SwitchSize } from "../types/switch-size.js";
@@ -19,10 +19,18 @@ const DIMENSIONS_BY_SIZE: Readonly<
   lg: { trackWidth: 54, trackHeight: 30, trackPadding: 3, iconSize: 14 },
 };
 
-export function resolveSwitchMetrics(tokens: CompiledTokenSet, size: SwitchSize): SwitchMetrics {
+export function resolveSwitchMetrics(
+  tokens: CompiledTokenSet,
+  size: SwitchSize,
+  borderInset = 0,
+): SwitchMetrics {
   const dims = DIMENSIONS_BY_SIZE[size];
-  const thumbSize = dims.trackHeight - dims.trackPadding * 2;
-  const translateDistance = dims.trackWidth - thumbSize - dims.trackPadding * 2;
+  const inset = Math.max(0, borderInset);
+  const thumbSize = Math.max(8, dims.trackHeight - dims.trackPadding * 2 - inset * 2);
+  const translateDistance = Math.max(
+    0,
+    dims.trackWidth - thumbSize - dims.trackPadding * 2 - inset * 2,
+  );
   const typo = tokens.typography[size];
 
   return {

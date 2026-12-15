@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis } from "@voloux/ui/surface";
 
 export interface SearchInputProps {
   readonly value?: string | undefined;

@@ -1,5 +1,5 @@
-import { Box, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { parseMarkdownBlocks } from "../utils/parse-markdown-blocks.js";
@@ -148,10 +148,11 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
               key={block.id}
               style={{
                 margin: 0,
-                paddingLeft: 12,
-                borderLeftWidth: 3,
+                paddingInlineStart: 12,
+                borderWidth: 0,
+                borderInlineStartWidth: 3,
                 borderStyle: "solid",
-                borderLeftColor: schemeTokens.ramps.brand.step7,
+                borderInlineStartColor: schemeTokens.ramps.brand.step7,
                 color: schemeTokens.ramps.neutral.step11,
               }}
             >
@@ -174,9 +175,19 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
           return (
             <Box
               key={block.id}
-              style={{ display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 6 }}
+              style={{ display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 8 }}
             >
-              <TextPrimitive as="span">•</TextPrimitive>
+              <Box
+                ariaHidden
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: tokens.radii.full,
+                  backgroundColor: schemeTokens.ramps.neutral.step10,
+                  flexShrink: 0,
+                  marginTop: 8,
+                }}
+              />
               <TextPrimitive as="span" style={{ fontSize: tokens.typography.md.fontSize }}>
                 {inlineChildren}
               </TextPrimitive>

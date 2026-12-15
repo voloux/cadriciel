@@ -1,14 +1,13 @@
 import { useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, VectorCanvas } from "@voloux/primitives";
-import { useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { Box, VectorCanvas } from "@voloux/ui/primitives";
+import { SurfaceFrame, useVolouxTokens } from "@voloux/ui/surface";
 
 import { buildQrPaths } from "../utils/build-qr-paths.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { QrCodeProps } from "../types/qr-code-props.js";
 
@@ -33,10 +32,7 @@ export function QrCode(props: QrCodeProps): ReactElement {
     ref,
   } = props;
 
-  const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const systemReducedMotion = useReducedMotion();
-  const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const safeSize = Math.max(64, Math.round(size));
   const hasLogo = logo !== undefined;
 
@@ -72,24 +68,27 @@ export function QrCode(props: QrCodeProps): ReactElement {
       justifyContent: "center",
       width: safeSize,
       height: safeSize,
-      borderRadius: tokens.radii.md,
       overflow: "hidden",
       backgroundColor,
       boxSizing: "border-box",
-      animation: reducedMotion
-        ? undefined
-        : "vx-scale-in var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)",
     };
     if (style !== undefined) {
       return { ...base, ...style };
     }
     return base;
-  }, [safeSize, tokens.radii.md, backgroundColor, reducedMotion, style]);
+  }, [safeSize, backgroundColor, style]);
 
   const logoBoxSize = Math.round(safeSize * 0.24);
 
   return (
-    <Box id={id} ref={ref} style={rootStyle} testId={testId}>
+    <SurfaceFrame
+      id={id}
+      radius={tokens.radii.md}
+      ref={ref}
+      style={rootStyle}
+      testID={testId}
+      tier="raised"
+    >
       <VectorCanvas
         ariaLabel={ariaLabel ?? `QR code for ${value}`}
         height={safeSize}
@@ -118,6 +117,6 @@ export function QrCode(props: QrCodeProps): ReactElement {
           {logo}
         </Box>
       ) : null}
-    </Box>
+    </SurfaceFrame>
   );
 }

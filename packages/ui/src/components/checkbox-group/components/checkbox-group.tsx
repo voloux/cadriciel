@@ -1,18 +1,18 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { createSelectionMachine } from "@voloux/core";
-import { MotionView, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createSelectionMachine } from "@voloux/ui/core";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { Checkbox } from "../../checkbox/components/checkbox.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis, SurfaceInteractionState } from "@voloux/ui/surface";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { CheckboxGroupOption } from "../types/checkbox-group-option.js";
 import type { CheckboxGroupProps } from "../types/checkbox-group-props.js";
@@ -23,6 +23,7 @@ interface CheckboxCardItemProps {
   readonly isItemDisabled: boolean;
   readonly itemTestId: string | undefined;
   readonly tone: SemanticTone;
+  readonly unselectedEmphasis: SurfaceEmphasis;
   readonly padding: number;
   readonly radius: number;
   readonly pressScale: number;
@@ -38,6 +39,7 @@ function CheckboxCardItem(cardProps: CheckboxCardItemProps): ReactElement {
     isItemDisabled,
     itemTestId,
     tone,
+    unselectedEmphasis,
     padding,
     radius,
     pressScale,
@@ -99,8 +101,8 @@ function CheckboxCardItem(cardProps: CheckboxCardItemProps): ReactElement {
         translateY={pressMotion.translateY}
       >
         <SurfaceFrame
-          emphasis={isChecked ? "soft" : "outline"}
-          padding={padding}
+          emphasis={isChecked ? "soft" : unselectedEmphasis}
+          padding={0}
           radius={radius}
           state={cardState}
           style={{
@@ -122,7 +124,7 @@ function CheckboxCardItem(cardProps: CheckboxCardItemProps): ReactElement {
             onCheckedChange={() => {
               onToggle(option.value);
             }}
-            style={{ width: "100%" }}
+            style={{ width: "100%", padding, boxSizing: "border-box" }}
             testId={itemTestId}
             tone={tone}
           />
@@ -253,7 +255,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.sm.fontSize,
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
               fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -270,7 +272,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
           as="p"
           style={{
             margin: 0,
-            fontFamily: config.typography.fontFamily.sans.join(", "),
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
             fontSize: tokens.typography.sm.fontSize,
             lineHeight: `${tokens.typography.sm.lineHeight}px`,
             color: schemeTokens.foregroundMuted,
@@ -331,6 +333,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
                 radius={tokens.radii.md}
                 reducedMotion={reducedMotion}
                 tone={tone}
+                unselectedEmphasis={config.defaults.input.emphasis}
               />
             );
           }

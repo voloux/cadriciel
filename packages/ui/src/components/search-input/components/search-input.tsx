@@ -1,14 +1,14 @@
 import { useCallback, useContext, useId, useMemo, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
@@ -16,8 +16,8 @@ import { FormFieldContext } from "../../form-field/context/form-field-context.js
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { SearchInputProps } from "../types/search-input-props.js";
 
@@ -106,7 +106,7 @@ function SearchSuggestionRow(props: SearchSuggestionRowProps): ReactElement {
           paddingBlock: props.paddingBlock,
           backgroundColor: props.isActive ? props.activeBackground : "transparent",
           color: props.foreground,
-          textAlign: "left",
+          textAlign: "start",
           cursor: "pointer",
           fontFamily: props.fontFamily,
           fontSize: props.fontSize,
@@ -117,7 +117,7 @@ function SearchSuggestionRow(props: SearchSuggestionRowProps): ReactElement {
         testId={props.testId}
         type="button"
       >
-        <StructuralIcon name="clock" size={14} />
+        <Icon name="clock" size={14} />
         <TextPrimitive as="span">{props.query}</TextPrimitive>
       </PressablePrimitive>
     </Box>
@@ -147,9 +147,10 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const inputId = props.id ?? formField?.fieldId ?? `vx-search-input-${generatedId}`;
   const listboxId = `${inputId}-recent-list`;
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const monoFontFamily = config.typography.fontFamily.mono.join(", ");
-  const typo = tokens.typography.md;
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const inputLineHeight = Math.round(inputFontSize * 1.4);
 
   const suggestions = useMemo(() => {
     const source = props.recentQueries ?? [];
@@ -339,6 +340,8 @@ export function SearchInput(props: SearchInputProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={surfaceState}
         style={{
@@ -364,7 +367,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             flexShrink: 0,
           }}
         >
-          <StructuralIcon name="search" size={16} />
+          <Icon name="search" size={16} />
         </Box>
 
         <TextInputPrimitive
@@ -395,8 +398,8 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             backgroundColor: "transparent",
             color: schemeTokens.foreground,
             fontFamily,
-            fontSize: typo.fontSize,
-            lineHeight: `${String(typo.lineHeight)}px`,
+            fontSize: inputFontSize,
+            lineHeight: `${String(inputLineHeight)}px`,
             padding: 0,
             boxSizing: "border-box",
           }}
@@ -447,13 +450,14 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
             type="button"
           >
-            <StructuralIcon name="close" size={14} />
+            <Icon name="x-lg" size={14} />
           </PressablePrimitive>
         ) : null}
       </SurfaceFrame>
 
       {showSuggestions ? (
         <SurfaceFrame
+          ariaLabel={props.ariaLabel ?? "Search suggestions"}
           emphasis="soft"
           id={listboxId}
           radius={tokens.radii.md}
@@ -461,8 +465,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           style={{
             position: "absolute",
             top: "100%",
-            left: 0,
-            right: 0,
+            insetInline: 0,
             marginTop: tokens.spacing["1"] ?? 4,
             padding: tokens.spacing["1"] ?? 4,
             display: "flex",

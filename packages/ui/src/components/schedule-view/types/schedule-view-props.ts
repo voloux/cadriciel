@@ -1,5 +1,5 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { ScheduleEvent } from "./schedule-event.js";
 import type { ScheduleSlotRequest } from "./schedule-slot-request.js";
@@ -22,4 +22,8 @@ export interface ScheduleViewProps {
   readonly onViewChange?: ((view: ScheduleViewMode) => void) | undefined;
   readonly onSelectEvent?: ((event: ScheduleEvent) => void) | undefined;
   readonly onCreateSlot?: ((slot: ScheduleSlotRequest) => void) | undefined;
+  readonly onMoveEvent?:
+    | ((eventId: string, nextStartMinutes: number, nextDayIndex?: number) => void)
+    | undefined;
+  readonly onResizeEvent?: ((eventId: string, nextDurationMinutes: number) => void) | undefined;
 }

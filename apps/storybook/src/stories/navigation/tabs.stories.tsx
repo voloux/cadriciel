@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { Stack, Surface, Tabs, Text, VolouxProvider } from "@voloux/ui";
+import { Icon, Stack, Surface, Tabs, Text, VolouxProvider } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -23,7 +22,7 @@ const defaultItems: ComponentProps<typeof Tabs>["items"] = [
   {
     value: "overview",
     label: "Overview",
-    icon: <StructuralIcon name="grip" size={16} />,
+    icon: <Icon name="grid" size={16} />,
     content: (
       <Surface padding="4" tier="raised">
         <Text size="sm">
@@ -47,7 +46,7 @@ const defaultItems: ComponentProps<typeof Tabs>["items"] = [
   {
     value: "logs",
     label: "Logs",
-    icon: <StructuralIcon name="file" size={16} />,
+    icon: <Icon name="file-earmark-text" size={16} />,
     content: (
       <Surface padding="4" tier="raised">
         <Text size="sm">Streaming structured application logs from production replicas.</Text>
@@ -134,7 +133,17 @@ export const Playground: Story = {
     const deploymentsTab = canvas.getByRole("tab", { name: /Deployments/i });
     await userEvent.click(deploymentsTab);
     await expect(deploymentsTab).toHaveAttribute("aria-selected", "true");
-    await expect(canvas.getByText(/5 deployments completed in the last 24 hours/i)).toBeVisible();
+    await waitFor(
+      async () => {
+        const panel = canvas.getByRole("tabpanel");
+        await expect(panel).toBeVisible();
+        await expect(getComputedStyle(panel).opacity).toBe("1");
+        await expect(
+          canvas.getByText(/5 deployments completed in the last 24 hours/i),
+        ).toBeVisible();
+      },
+      { timeout: 1500 },
+    );
   },
 };
 
@@ -146,7 +155,12 @@ export const AllVariants: Story = {
           <Text size="sm" weight="medium">
             Variant: {variant}
           </Text>
-          <Tabs defaultValue="overview" items={defaultItems.slice(0, 3)} variant={variant} />
+          <Tabs
+            ariaLabel={`Project sections (${variant})`}
+            defaultValue="overview"
+            items={defaultItems.slice(0, 3)}
+            variant={variant}
+          />
         </Stack>
       ))}
     </Stack>
@@ -161,6 +175,7 @@ export const VerticalOrientation: Story = {
       <Stack gap="3">
         <Text size="sm">Selected tab: {activeTab}</Text>
         <Tabs
+          ariaLabel="Vertical project sections"
           items={defaultItems}
           onChange={setActiveTab}
           orientation="vertical"
@@ -180,6 +195,7 @@ export const FullWidthAndTones: Story = {
           Full Width Segmented
         </Text>
         <Tabs
+          ariaLabel="Full width segmented sections"
           defaultValue="deployments"
           fullWidth
           items={defaultItems.slice(0, 3)}
@@ -193,6 +209,7 @@ export const FullWidthAndTones: Story = {
         </Text>
         {(["brand", "secondary", "accent", "success", "warning", "danger"] as const).map((tone) => (
           <Tabs
+            ariaLabel={`${tone} semantic tone tabs`}
             defaultValue="overview"
             items={[
               { value: "overview", label: `${tone} Overview` },
@@ -256,7 +273,13 @@ export const DarkMode: Story = {
   render: () => (
     <VolouxProvider config={{ color: { scheme: "dark" } }}>
       <Surface padding="5" radius="lg" tier="canvas">
-        <Tabs defaultValue="overview" items={defaultItems} tone="accent" variant="pill" />
+        <Tabs
+          ariaLabel="Dark mode project sections"
+          defaultValue="overview"
+          items={defaultItems}
+          tone="accent"
+          variant="pill"
+        />
       </Surface>
     </VolouxProvider>
   ),
@@ -266,7 +289,13 @@ export const HighContrast: Story = {
   render: () => (
     <VolouxProvider config={{ color: { scheme: "dark", contrast: "apca-strict" } }}>
       <Surface padding="5" radius="lg" tier="canvas">
-        <Tabs defaultValue="deployments" items={defaultItems} tone="brand" variant="underline" />
+        <Tabs
+          ariaLabel="High contrast project sections"
+          defaultValue="deployments"
+          items={defaultItems}
+          tone="brand"
+          variant="underline"
+        />
       </Surface>
     </VolouxProvider>
   ),

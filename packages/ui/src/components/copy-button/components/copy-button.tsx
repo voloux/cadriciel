@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import {
-  Box,
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  useClipboard,
-} from "@voloux/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
+import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveButtonMetrics } from "../../button/styles/resolve-button-metrics.js";
@@ -16,9 +10,9 @@ import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle, StructuralIconName } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
-import type { SemanticTone } from "@voloux/tokens";
+import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { CopyButtonProps } from "../types/copy-button-props.js";
 
@@ -53,7 +47,10 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
   const emphasis = props.emphasis ?? config.defaults.button.emphasis;
   const baseTone = props.tone ?? "neutral";
   const isDisabled = props.disabled === true;
-  const metrics = useMemo(() => resolveButtonMetrics(tokens, size), [tokens, size]);
+  const metrics = useMemo(
+    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
+    [tokens, size, config.typography.baseSize],
+  );
 
   const pressMotion = usePressMotion({
     pressed,
@@ -150,11 +147,11 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
     resolvedTone = "danger";
   }
 
-  let iconName: StructuralIconName = "copy";
+  let iconName: BootstrapIconName = "copy";
   if (copied) {
-    iconName = "check";
+    iconName = "check-lg";
   } else if (copyFailed) {
-    iconName = "alert-circle";
+    iconName = "exclamation-circle";
   }
 
   let surfaceState: SurfaceInteractionState = "rest";
@@ -195,7 +192,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
       paddingInline: displayLabel !== undefined ? metrics.paddingInline : 0,
       gap: metrics.gap,
       boxSizing: "border-box",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
       lineHeight: `${metrics.lineHeight}px`,
       fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -209,50 +206,52 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
   }, [
     metrics,
     displayLabel,
-    config.typography.fontFamily.sans,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
     config.typography.weights.medium,
     props.style,
   ]);
 
   return (
     <Box style={{ display: "inline-flex", alignItems: "center", position: "relative" }}>
-      <PressablePrimitive
-        ariaLabel={props.ariaLabel ?? (copied ? "Copied to clipboard" : "Copy to clipboard")}
-        disabled={isDisabled}
-        id={props.id}
-        onBlur={handleBlur}
-        onFocus={handleFocus}
-        onHoverIn={handleHoverIn}
-        onHoverOut={handleHoverOut}
-        onPress={handlePress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        ref={props.ref}
+      <Box
         style={{
           display: "inline-flex",
-          padding: 0,
-          margin: 0,
-          borderWidth: 0,
-          backgroundColor: "transparent",
+          animation:
+            copyFailed && !reducedMotion && config.motion.durationScale > 0
+              ? `vx-shake ${String(Math.max(50, Math.round(320 * config.motion.durationScale)))}ms var(--vx-motion-ease-standard)`
+              : undefined,
         }}
-        testId={props.testId}
-        type="button"
       >
-        <Box
-          style={{
-            display: "inline-flex",
-            animation:
-              copyFailed && !reducedMotion && config.motion.durationScale > 0
-                ? `vx-shake ${String(Math.max(50, Math.round(320 * config.motion.durationScale)))}ms var(--vx-motion-ease-standard)`
-                : undefined,
-          }}
+        <MotionView
+          opacity={pressMotion.opacity}
+          scale={pressMotion.scale}
+          style={{ display: "inline-flex" }}
+          tier="micro"
+          translateY={pressMotion.translateY}
         >
-          <MotionView
-            opacity={pressMotion.opacity}
-            scale={pressMotion.scale}
-            style={{ display: "inline-flex" }}
-            tier="micro"
-            translateY={pressMotion.translateY}
+          <PressablePrimitive
+            ariaLabel={props.ariaLabel ?? (copied ? "Copied to clipboard" : "Copy to clipboard")}
+            disabled={isDisabled}
+            id={props.id}
+            onBlur={handleBlur}
+            onFocus={handleFocus}
+            onHoverIn={handleHoverIn}
+            onHoverOut={handleHoverOut}
+            onPress={handlePress}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
+            ref={props.ref}
+            style={{
+              display: "inline-flex",
+              padding: 0,
+              margin: 0,
+              borderWidth: 0,
+              backgroundColor: "transparent",
+            }}
+            suppressDefaultFocusRing
+            testId={props.testId}
+            type="button"
           >
             <SurfaceFrame
               as="span"
@@ -264,8 +263,8 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
               tier="raised"
               tone={resolvedTone}
             >
-              <Box
-                ariaHidden
+              <TextPrimitive
+                as="span"
                 key={iconName}
                 style={{
                   position: "relative",
@@ -279,8 +278,8 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
                 }}
               >
                 {copied && !reducedMotion ? (
-                  <Box
-                    ariaHidden
+                  <TextPrimitive
+                    as="span"
                     style={{
                       position: "absolute",
                       inset: -3,
@@ -294,8 +293,8 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
                     }}
                   />
                 ) : null}
-                <StructuralIcon name={iconName} size={metrics.iconSize} />
-              </Box>
+                <Icon name={iconName} size={metrics.iconSize} />
+              </TextPrimitive>
               {displayLabel !== undefined ? (
                 <TextPrimitive
                   as="span"
@@ -309,9 +308,9 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
                 </TextPrimitive>
               ) : null}
             </SurfaceFrame>
-          </MotionView>
-        </Box>
-      </PressablePrimitive>
+          </PressablePrimitive>
+        </MotionView>
+      </Box>
       <Box
         ariaLive="polite"
         role="status"

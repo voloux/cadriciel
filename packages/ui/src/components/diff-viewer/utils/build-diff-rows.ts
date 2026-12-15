@@ -1,4 +1,4 @@
-import { computeLineDiff } from "@voloux/core";
+import { computeLineDiff } from "@voloux/ui/core";
 
 import type { DiffDisplayRow } from "../types/diff-display-row.js";
 

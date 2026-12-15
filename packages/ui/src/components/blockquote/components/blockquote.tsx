@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { MotionView, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveBlockquoteStyle } from "../styles/resolve-blockquote-style.js";
 
@@ -81,127 +81,119 @@ export function Blockquote(props: BlockquoteProps): ReactElement {
   const collapseLabel = props.collapseLabel ?? "Show less";
 
   return (
-    <SurfaceFrame
-      as="div"
-      emphasis="soft"
-      radius={tokens.radii.md}
-      style={{ overflow: "hidden" }}
-      tier="base"
-      tone={tone}
+    <Box
+      ariaLabel={props.ariaLabel}
+      as="blockquote"
+      id={props.id}
+      style={resolved.containerStyle}
+      testId={props.testId}
     >
-      <Box
-        ariaLabel={props.ariaLabel}
-        as="blockquote"
-        id={props.id}
-        style={resolved.containerStyle}
-        testId={props.testId}
-      >
-        {isCollapsible ? (
+      {isCollapsible ? (
+        <Box
+          style={{
+            display: "grid",
+            gridTemplateRows: expanded ? "1fr" : "0fr",
+            transition: reducedMotion
+              ? undefined
+              : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
+          }}
+        >
           <Box
             style={{
-              display: "grid",
-              gridTemplateRows: expanded ? "1fr" : "0fr",
-              transition: reducedMotion
-                ? undefined
-                : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
+              overflow: "hidden",
+              minHeight: collapsedLines * tokens.typography.md.lineHeight,
             }}
           >
-            <Box
+            <TextPrimitive
+              as="p"
+              numberOfLines={clamped ? collapsedLines : undefined}
+              style={resolved.bodyStyle}
+            >
+              {props.children}
+            </TextPrimitive>
+          </Box>
+        </Box>
+      ) : (
+        <TextPrimitive as="p" style={resolved.bodyStyle}>
+          {props.children}
+        </TextPrimitive>
+      )}
+      {isCollapsible ? (
+        <PressablePrimitive
+          ariaExpanded={expanded}
+          onHoverIn={() => {
+            setToggleHovered(true);
+          }}
+          onHoverOut={() => {
+            setToggleHovered(false);
+          }}
+          onPress={handleToggle}
+          onPressIn={() => {
+            setTogglePressed(true);
+          }}
+          onPressOut={() => {
+            setTogglePressed(false);
+          }}
+          style={{
+            alignSelf: "flex-start",
+            padding: 0,
+            borderWidth: 0,
+            backgroundColor: "transparent",
+            color: schemeTokens.ramps[tone].step11,
+            cursor: "pointer",
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}
+          type="button"
+        >
+          <MotionView
+            opacity={toggleMotion.opacity}
+            reducedMotion={config.motion.reducedMotion}
+            scale={toggleMotion.scale}
+            style={{ display: "inline-flex" }}
+            tier="micro"
+          >
+            <TextPrimitive
+              as="span"
               style={{
-                overflow: "hidden",
-                minHeight: collapsedLines * tokens.typography.md.lineHeight,
+                fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
+                fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                fontWeight: 500,
+                color: schemeTokens.ramps[tone].step11,
               }}
             >
-              <TextPrimitive
-                as="p"
-                numberOfLines={clamped ? collapsedLines : undefined}
-                style={resolved.bodyStyle}
-              >
-                {props.children}
-              </TextPrimitive>
-            </Box>
-          </Box>
-        ) : (
-          <TextPrimitive as="p" style={resolved.bodyStyle}>
-            {props.children}
-          </TextPrimitive>
-        )}
-        {isCollapsible ? (
-          <PressablePrimitive
-            ariaExpanded={expanded}
-            onHoverIn={() => {
-              setToggleHovered(true);
-            }}
-            onHoverOut={() => {
-              setToggleHovered(false);
-            }}
-            onPress={handleToggle}
-            onPressIn={() => {
-              setTogglePressed(true);
-            }}
-            onPressOut={() => {
-              setTogglePressed(false);
-            }}
-            style={{
-              alignSelf: "flex-start",
-              padding: 0,
-              borderWidth: 0,
-              backgroundColor: "transparent",
-              color: schemeTokens.ramps[tone].step11,
-              cursor: "pointer",
-            }}
-            testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}
-            type="button"
-          >
-            <MotionView
-              opacity={toggleMotion.opacity}
-              reducedMotion={config.motion.reducedMotion}
-              scale={toggleMotion.scale}
-              style={{ display: "inline-flex" }}
-              tier="micro"
+              {expanded ? collapseLabel : expandLabel}
+            </TextPrimitive>
+          </MotionView>
+        </PressablePrimitive>
+      ) : null}
+      {hasAuthor || hasCite ? (
+        <Box as="footer" style={resolved.footerStyle}>
+          {hasAuthor ? (
+            <TextPrimitive
+              as="span"
+              style={{ fontWeight: 500, color: schemeTokens.foreground }}
+              testId={props.testId !== undefined ? `${props.testId}-author` : undefined}
             >
-              <TextPrimitive
-                as="span"
-                style={{
-                  fontSize: tokens.typography.xs.fontSize,
-                  lineHeight: tokens.typography.xs.lineHeight,
-                  fontWeight: 500,
-                  color: schemeTokens.ramps[tone].step11,
-                }}
-              >
-                {expanded ? collapseLabel : expandLabel}
-              </TextPrimitive>
-            </MotionView>
-          </PressablePrimitive>
-        ) : null}
-        {hasAuthor || hasCite ? (
-          <Box as="footer" style={resolved.footerStyle}>
-            {hasAuthor ? (
-              <TextPrimitive
-                as="span"
-                style={{ fontWeight: 500, color: schemeTokens.foreground }}
-                testId={props.testId !== undefined ? `${props.testId}-author` : undefined}
-              >
-                {`— ${props.author ?? ""}`}
-              </TextPrimitive>
-            ) : null}
-            {hasAuthor && hasCite ? (
-              <TextPrimitive as="span" style={{ color: schemeTokens.foregroundMuted }}>
-                ,
-              </TextPrimitive>
-            ) : null}
-            {hasCite ? (
-              <TextPrimitive
-                as="cite"
-                style={{ fontStyle: "italic", color: schemeTokens.foregroundMuted }}
-                testId={props.testId !== undefined ? `${props.testId}-cite` : undefined}
-              >
-                {props.cite}
-              </TextPrimitive>
-            ) : null}
-          </Box>
-        ) : null}
-      </Box>
-    </SurfaceFrame>
+              {`— ${props.author ?? ""}`}
+            </TextPrimitive>
+          ) : null}
+          {hasAuthor && hasCite ? (
+            <TextPrimitive as="span" style={{ color: schemeTokens.foregroundMuted }}>
+              ,
+            </TextPrimitive>
+          ) : null}
+          {hasCite ? (
+            <TextPrimitive
+              as="cite"
+              style={{ fontStyle: "italic", color: schemeTokens.foregroundMuted }}
+              testId={props.testId !== undefined ? `${props.testId}-cite` : undefined}
+            >
+              {props.cite}
+            </TextPrimitive>
+          ) : null}
+        </Box>
+      ) : null}
+    </Box>
   );
 }

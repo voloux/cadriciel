@@ -1,8 +1,8 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis, SurfaceTier } from "@voloux/surface";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis, SurfaceTier } from "@voloux/ui/surface";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 export interface CardProps {
   readonly as?: "div" | "article" | "section" | "aside" | undefined;
@@ -14,6 +14,7 @@ export interface CardProps {
   readonly selected?: boolean | undefined;
   readonly disabled?: boolean | undefined;
   readonly onPress?: (() => void) | undefined;
+  readonly onLongPress?: (() => void) | undefined;
   readonly tone?: SemanticTone | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
   readonly tier?: SurfaceTier | undefined;

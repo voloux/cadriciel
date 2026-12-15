@@ -1,18 +1,20 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 
-import { createRovingFocusController } from "@voloux/core";
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createRovingFocusController } from "@voloux/ui/core";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { RadioGroupOption } from "../types/radio-group-option.js";
 import type { RadioGroupProps } from "../types/radio-group-props.js";
@@ -34,15 +36,6 @@ function isRovingKey(key: string): key is RovingKey {
     key === "Home" ||
     key === "End"
   );
-}
-
-function focusElement(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
 }
 
 interface RadioOptionItemProps {
@@ -113,13 +106,13 @@ function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
     itemSurfaceState = "disabled";
   } else if (isPressed) {
     itemSurfaceState = "press";
-  } else if (isFocused) {
-    itemSurfaceState = "focus";
   } else if (isSelected) {
     itemSurfaceState = "selected";
   } else if (isHovered) {
     itemSurfaceState = "hover";
   }
+
+  const cardPadding = tokens.spacing["3"] ?? 12;
 
   const radioDot = (
     <MotionView
@@ -135,6 +128,7 @@ function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
       <SurfaceFrame
         as="span"
         emphasis={isSelected ? "solid" : "outline"}
+        focused={variant !== "card" && isFocused}
         radius={tokens.radii.full}
         state={itemSurfaceState}
         style={{
@@ -144,12 +138,13 @@ function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           width: 20,
           height: 20,
           boxSizing: "border-box",
+          borderColor: isSelected ? undefined : schemeTokens.ramps.neutral.step7,
           transition: reducedMotion
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
         suppressTransform
-        tier="raised"
+        tier={isSelected ? "raised" : "recessed"}
         tone={isSelected ? tone : "neutral"}
       >
         <MotionView
@@ -168,11 +163,14 @@ function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
   );
 
   const labelContent = (
-    <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}>
+    <Box
+      as="span"
+      style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
+    >
       <TextPrimitive
         as="span"
         style={{
-          fontFamily: config.typography.fontFamily.sans.join(", "),
+          fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
           fontSize: tokens.typography.md.fontSize,
           lineHeight: `${tokens.typography.md.lineHeight}px`,
           fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -185,7 +183,7 @@ function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
         <TextPrimitive
           as="span"
           style={{
-            fontFamily: config.typography.fontFamily.sans.join(", "),
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
             fontSize: tokens.typography.sm.fontSize,
             lineHeight: `${tokens.typography.sm.lineHeight}px`,
             color: schemeTokens.foregroundMuted,
@@ -216,18 +214,20 @@ function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
         flexDirection: "row",
         alignItems: option.description !== undefined ? "flex-start" : "center",
         gap: tokens.spacing["2.5"] ?? 10,
-        padding: 0,
+        padding: variant === "card" ? cardPadding : 0,
         margin: 0,
         borderWidth: 0,
-        borderRadius: tokens.radii.sm,
+        borderRadius: variant === "card" ? tokens.radii.md : tokens.radii.sm,
         backgroundColor: "transparent",
         boxShadow: isFocused && variant !== "card" ? focusRingShadow : undefined,
         outline: "none",
-        textAlign: "left",
+        textAlign: "start",
         cursor: isItemDisabled ? "not-allowed" : "pointer",
         opacity: isItemDisabled ? 0.55 : 1,
         width: variant === "card" ? "100%" : undefined,
+        boxSizing: "border-box",
       }}
+      suppressDefaultFocusRing
       tabIndex={isTabTarget ? 0 : -1}
       testId={itemTestId}
       type="button"
@@ -246,15 +246,15 @@ function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
         translateY={pressMotion.translateY}
       >
         <SurfaceFrame
-          emphasis={isSelected ? "soft" : "outline"}
-          padding={tokens.spacing["3"] ?? 12}
+          emphasis={isSelected ? "soft" : config.defaults.input.emphasis}
+          focused={isFocused}
+          padding={0}
           radius={tokens.radii.md}
           state={itemSurfaceState}
           style={{
             display: "flex",
             flexDirection: "row",
             alignItems: "center",
-            boxShadow: isFocused ? focusRingShadow : undefined,
             transition: reducedMotion
               ? undefined
               : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -278,6 +278,7 @@ export function RadioGroup(props: RadioGroupProps): ReactElement {
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const labelId = useId();
   const itemRefs = useRef<unknown[]>([]);
@@ -361,7 +362,7 @@ export function RadioGroup(props: RadioGroupProps): ReactElement {
         const nextOption = options[nextIndex];
         if (nextOption !== undefined) {
           selectOption(nextOption.value, nextOption.disabled);
-          focusElement(itemRefs.current[nextIndex]);
+          focusDomElement(itemRefs.current[nextIndex]);
         }
       }
     },
@@ -395,7 +396,7 @@ export function RadioGroup(props: RadioGroupProps): ReactElement {
           as="span"
           id={labelId}
           style={{
-            fontFamily: config.typography.fontFamily.sans.join(", "),
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
             fontSize: tokens.typography.sm.fontSize,
             lineHeight: `${tokens.typography.sm.lineHeight}px`,
             fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -440,7 +441,7 @@ export function RadioGroup(props: RadioGroupProps): ReactElement {
                 setPressedIndex((prev) => (prev === idx ? null : prev));
               }}
               onFocus={() => {
-                setFocusedIndex(idx);
+                setFocusedIndex(shouldShowFocusRing() ? idx : null);
               }}
               onHoverIn={() => {
                 if (!isItemDisabled) {

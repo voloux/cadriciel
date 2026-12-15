@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, ScrollViewPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
-import { formatColorWithAlpha, parseColorToOklch } from "@voloux/tokens";
+import { Box, Icon, ScrollViewPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { computeScrollEdgeState } from "../utils/compute-scroll-edge-state.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ScrollAreaProps } from "../types/scroll-area-props.js";
 import type { ScrollEdgeState } from "../types/scroll-edge-state.js";
@@ -22,12 +23,27 @@ const INITIAL_EDGE_STATE: ScrollEdgeState = {
 };
 
 interface ScrollViewportNode {
-  readonly scrollLeft: number;
-  readonly scrollTop: number;
+  scrollLeft: number;
+  scrollTop: number;
   readonly scrollWidth: number;
   readonly scrollHeight: number;
   readonly clientWidth: number;
   readonly clientHeight: number;
+}
+
+interface PanPointerEvent {
+  readonly pointerId?: number | undefined;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly currentTarget?: unknown;
+}
+
+interface PanSession {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly startScrollLeft: number;
+  readonly startScrollTop: number;
 }
 
 function isScrollViewportNode(node: unknown): node is ScrollViewportNode {
@@ -73,25 +89,33 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
   const scheme = useColorScheme();
-  const systemReducedMotion = useReducedMotion();
-  const reducedMotion = config.motion.reducedMotion === "instant" || systemReducedMotion;
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const schemeTokens = tokens[scheme];
+  const isRtl = config.layout.direction === "rtl";
 
   const orientation = props.orientation ?? "vertical";
   const showEdgeFades = props.showEdgeFades !== false;
   const resolvedScrollbar = props.scrollbar ?? config.layout.scrollbar;
   const fadeSize = props.fadeSize ?? tokens.spacing["6"] ?? 24;
-  const fadeTransition = reducedMotion
-    ? undefined
-    : "opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)";
   const showVerticalFades = showEdgeFades && (orientation === "vertical" || orientation === "both");
   const showHorizontalFades =
     showEdgeFades && (orientation === "horizontal" || orientation === "both");
+  const canPullToRefresh =
+    props.onRefresh !== undefined && (orientation === "vertical" || orientation === "both");
+  const canDragToPan = props.dragToPan === true && config.interaction.gestures.enabled;
 
   const [edgeState, setEdgeState] = useState<ScrollEdgeState>(INITIAL_EDGE_STATE);
+  const [isPanning, setIsPanning] = useState(false);
   const viewportElementRef = useRef<ScrollViewportNode | null>(null);
+  const panSessionRef = useRef<PanSession | null>(null);
 
-  const { onScrollOffsetChange, ref } = props;
+  const { onRefresh, onScrollOffsetChange, ref, refreshing } = props;
+
+  const pullToRefresh = usePullToRefresh({
+    enabled: canPullToRefresh,
+    refreshing,
+    isAtTop: () => (viewportElementRef.current?.scrollTop ?? 0) <= 0,
+    onRefresh,
+  });
 
   const assignViewportRef = useCallback(
     (node: unknown): void => {
@@ -183,30 +207,193 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
     [orientation, onScrollOffsetChange],
   );
 
-  const fadeColors = useMemo(() => {
-    const canvasOklch = parseColorToOklch(schemeTokens.canvas);
-    return {
-      solid: formatColorWithAlpha(canvasOklch, 1),
-      transparent: formatColorWithAlpha(canvasOklch, 0),
-    };
-  }, [schemeTokens.canvas]);
+  const handlePointerDown = useCallback(
+    (event: PanPointerEvent): void => {
+      if (canPullToRefresh) {
+        pullToRefresh.handlers.onPointerDown(event);
+      }
+      if (canDragToPan && viewportElementRef.current !== null) {
+        panSessionRef.current = {
+          pointerId: event.pointerId ?? 0,
+          startX: event.clientX,
+          startY: event.clientY,
+          startScrollLeft: viewportElementRef.current.scrollLeft,
+          startScrollTop: viewportElementRef.current.scrollTop,
+        };
+        safeSetPointerCapture(event.currentTarget, event.pointerId ?? 0);
+        setIsPanning(true);
+      }
+    },
+    [canDragToPan, canPullToRefresh, pullToRefresh.handlers],
+  );
+
+  const handlePointerMove = useCallback(
+    (event: PanPointerEvent): void => {
+      if (canPullToRefresh) {
+        pullToRefresh.handlers.onPointerMove(event);
+      }
+      const session = panSessionRef.current;
+      const viewport = viewportElementRef.current;
+      if (session?.pointerId === (event.pointerId ?? 0) && viewport !== null) {
+        if (orientation === "horizontal" || orientation === "both") {
+          viewport.scrollLeft = session.startScrollLeft - (event.clientX - session.startX);
+        }
+        if (orientation === "vertical" || orientation === "both") {
+          viewport.scrollTop = session.startScrollTop - (event.clientY - session.startY);
+        }
+      }
+    },
+    [canPullToRefresh, orientation, pullToRefresh.handlers],
+  );
+
+  const handlePointerUp = useCallback(
+    (event: PanPointerEvent): void => {
+      if (canPullToRefresh) {
+        pullToRefresh.handlers.onPointerUp(event);
+      }
+      const session = panSessionRef.current;
+      if (session?.pointerId === (event.pointerId ?? 0)) {
+        panSessionRef.current = null;
+        safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
+        setIsPanning(false);
+      }
+    },
+    [canPullToRefresh, pullToRefresh.handlers],
+  );
+
+  const handlePointerCancel = useCallback(
+    (event: PanPointerEvent): void => {
+      if (canPullToRefresh) {
+        pullToRefresh.handlers.onPointerCancel(event);
+      }
+      const session = panSessionRef.current;
+      if (session?.pointerId === (event.pointerId ?? 0)) {
+        panSessionRef.current = null;
+        safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
+        setIsPanning(false);
+      }
+    },
+    [canPullToRefresh, pullToRefresh.handlers],
+  );
 
   const wrapperStyle = useMemo((): PrimitiveStyle => {
-    const base: PrimitiveStyle = { position: "relative", overflow: "hidden" };
+    let cursor: PrimitiveStyle["cursor"];
+    if (canDragToPan) {
+      cursor = isPanning ? "grabbing" : "grab";
+    }
+    const base: PrimitiveStyle = {
+      position: "relative",
+      overflow: "hidden",
+      ...(cursor !== undefined ? { cursor } : {}),
+    };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [props.style]);
+  }, [canDragToPan, isPanning, props.style]);
 
   const viewportStyle = useMemo((): PrimitiveStyle => {
     const overflowX = orientation === "horizontal" || orientation === "both" ? "auto" : "hidden";
     const overflowY = orientation === "vertical" || orientation === "both" ? "auto" : "hidden";
-    return { width: "100%", height: "100%", overflowX, overflowY };
-  }, [orientation]);
+    const masks: string[] = [];
+
+    if (showVerticalFades && (edgeState.verticalStart || edgeState.verticalEnd)) {
+      const topStop = edgeState.verticalStart ? "transparent 0px" : "black 0px";
+      const topSolid = edgeState.verticalStart ? `black ${String(fadeSize)}px` : "black 0px";
+      const bottomSolid = edgeState.verticalEnd
+        ? `black calc(100% - ${String(fadeSize)}px)`
+        : "black 100%";
+      const bottomStop = edgeState.verticalEnd ? "transparent 100%" : "black 100%";
+      masks.push(
+        `linear-gradient(to bottom, ${topStop}, ${topSolid}, ${bottomSolid}, ${bottomStop})`,
+      );
+    }
+
+    if (showHorizontalFades && (edgeState.horizontalStart || edgeState.horizontalEnd)) {
+      const direction = isRtl ? "left" : "right";
+      const startStop = edgeState.horizontalStart ? "transparent 0px" : "black 0px";
+      const startSolid = edgeState.horizontalStart ? `black ${String(fadeSize)}px` : "black 0px";
+      const endSolid = edgeState.horizontalEnd
+        ? `black calc(100% - ${String(fadeSize)}px)`
+        : "black 100%";
+      const endStop = edgeState.horizontalEnd ? "transparent 100%" : "black 100%";
+      masks.push(
+        `linear-gradient(to ${direction}, ${startStop}, ${startSolid}, ${endSolid}, ${endStop})`,
+      );
+    }
+
+    if (masks.length === 0) {
+      return { width: "100%", height: "100%", overflowX, overflowY };
+    }
+
+    const maskImage = masks.join(", ");
+    return {
+      width: "100%",
+      height: "100%",
+      overflowX,
+      overflowY,
+      maskImage,
+      WebkitMaskImage: maskImage,
+      maskComposite: masks.length > 1 ? "intersect" : undefined,
+      WebkitMaskComposite: masks.length > 1 ? "source-in" : undefined,
+    };
+  }, [
+    orientation,
+    showVerticalFades,
+    showHorizontalFades,
+    edgeState.verticalStart,
+    edgeState.verticalEnd,
+    edgeState.horizontalStart,
+    edgeState.horizontalEnd,
+    fadeSize,
+    isRtl,
+  ]);
+
+  const showPullHeader =
+    canPullToRefresh && (pullToRefresh.pullDistance > 0 || refreshing === true);
+  const pullHeaderHeight = refreshing === true ? 36 : Math.min(56, pullToRefresh.pullDistance);
 
   return (
-    <Box style={wrapperStyle} testId={props.testId}>
+    <Box
+      onLostPointerCapture={canDragToPan ? handlePointerCancel : undefined}
+      onPointerCancel={canPullToRefresh || canDragToPan ? handlePointerCancel : undefined}
+      onPointerDown={canPullToRefresh || canDragToPan ? handlePointerDown : undefined}
+      onPointerMove={canPullToRefresh || canDragToPan ? handlePointerMove : undefined}
+      onPointerUp={canPullToRefresh || canDragToPan ? handlePointerUp : undefined}
+      style={wrapperStyle}
+      testId={props.testId}
+    >
+      {showPullHeader ? (
+        <Box
+          ariaLive="polite"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            height: pullHeaderHeight,
+            overflow: "hidden",
+            color: schemeTokens.foregroundMuted,
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-pull-indicator` : undefined}
+        >
+          <Box
+            style={{
+              display: "inline-flex",
+              transform: `rotate(${String(Math.round(pullToRefresh.progress * 180))}deg)`,
+            }}
+          >
+            <Icon
+              color={
+                pullToRefresh.isReady || refreshing === true
+                  ? schemeTokens.ramps.brand.step9
+                  : schemeTokens.foregroundMuted
+              }
+              name={refreshing === true ? "arrow-clockwise" : "chevron-down"}
+              size={16}
+            />
+          </Box>
+        </Box>
+      ) : null}
       <ScrollViewPrimitive
         ariaLabel={props.ariaLabel}
         contentStyle={props.contentStyle}
@@ -222,78 +409,6 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
       >
         {props.children}
       </ScrollViewPrimitive>
-
-      {showVerticalFades ? (
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: fadeSize,
-            pointerEvents: "none",
-            opacity: edgeState.verticalStart ? 1 : 0,
-            transition: fadeTransition,
-            backgroundImage: `linear-gradient(to bottom, ${fadeColors.solid}, ${fadeColors.transparent})`,
-          }}
-          testId={props.testId !== undefined ? `${props.testId}-fade-top` : undefined}
-        />
-      ) : null}
-
-      {showVerticalFades ? (
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: fadeSize,
-            pointerEvents: "none",
-            opacity: edgeState.verticalEnd ? 1 : 0,
-            transition: fadeTransition,
-            backgroundImage: `linear-gradient(to top, ${fadeColors.solid}, ${fadeColors.transparent})`,
-          }}
-          testId={props.testId !== undefined ? `${props.testId}-fade-bottom` : undefined}
-        />
-      ) : null}
-
-      {showHorizontalFades ? (
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            left: 0,
-            width: fadeSize,
-            pointerEvents: "none",
-            opacity: edgeState.horizontalStart ? 1 : 0,
-            transition: fadeTransition,
-            backgroundImage: `linear-gradient(to right, ${fadeColors.solid}, ${fadeColors.transparent})`,
-          }}
-          testId={props.testId !== undefined ? `${props.testId}-fade-left` : undefined}
-        />
-      ) : null}
-
-      {showHorizontalFades ? (
-        <Box
-          ariaHidden
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            right: 0,
-            width: fadeSize,
-            pointerEvents: "none",
-            opacity: edgeState.horizontalEnd ? 1 : 0,
-            transition: fadeTransition,
-            backgroundImage: `linear-gradient(to left, ${fadeColors.solid}, ${fadeColors.transparent})`,
-          }}
-          testId={props.testId !== undefined ? `${props.testId}-fade-right` : undefined}
-        />
-      ) : null}
     </Box>
   );
 }

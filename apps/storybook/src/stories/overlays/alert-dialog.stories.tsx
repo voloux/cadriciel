@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { AlertDialog, Badge, Button, Stack, Text } from "@voloux/ui";
 
@@ -153,9 +153,14 @@ export const Playground: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Delete Archive" }));
 
     const dialog = await body.findByRole("alertdialog");
-    await expect(dialog).toBeVisible();
+    await waitFor(async () => {
+      await expect(dialog).toBeVisible();
+    });
     await userEvent.click(within(dialog).getByRole("button", { name: "Keep Archive" }));
-    await expect(canvas.getByText("Status: Cancelled")).toBeVisible();
+    await waitFor(async () => {
+      await expect(body.queryByRole("alertdialog")).toBeNull();
+      await expect(canvas.getByText("Status: Cancelled")).toBeVisible();
+    });
   },
 };
 

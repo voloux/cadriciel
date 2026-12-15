@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { fn } from "storybook/test";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { useColorScheme } from "@voloux/surface";
-import { BottomTabBar, Stack, Surface, Text, VolouxProvider } from "@voloux/ui";
+import { BottomTabBar, Icon, Stack, Surface, Text, VolouxProvider } from "@voloux/ui";
+import { useColorScheme } from "@voloux/ui/surface";
 
 import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
 
@@ -25,18 +24,13 @@ const defaultItems: ComponentProps<typeof BottomTabBar>["items"] = [
   {
     id: "home",
     label: "Home",
-    icon: <StructuralIcon name="star" size={18} />,
-    activeIcon: <StructuralIcon name="check-circle" size={18} />,
+    icon: <Icon name="house" size={18} />,
+    activeIcon: <Icon name="house-fill" size={18} />,
   },
-  { id: "search", label: "Search", icon: <StructuralIcon name="search" size={18} /> },
-  { id: "inbox", label: "Inbox", icon: <StructuralIcon name="send" size={18} />, badge: 6 },
-  {
-    id: "alerts",
-    label: "Alerts",
-    icon: <StructuralIcon name="alert-circle" size={18} />,
-    badge: 120,
-  },
-  { id: "profile", label: "Profile", icon: <StructuralIcon name="info" size={18} /> },
+  { id: "search", label: "Search", icon: <Icon name="search" size={18} /> },
+  { id: "inbox", label: "Inbox", icon: <Icon name="inbox" size={18} />, badge: 6 },
+  { id: "alerts", label: "Alerts", icon: <Icon name="bell" size={18} />, badge: 120 },
+  { id: "profile", label: "Profile", icon: <Icon name="person" size={18} /> },
 ];
 
 const meta = {
@@ -184,19 +178,15 @@ export const ReselectAndDisabledTab: Story = {
     const [eventLog, setEventLog] = useState("Tap a tab, or tap the active tab again to reselect.");
 
     const itemsWithDisabled: ComponentProps<typeof BottomTabBar>["items"] = [
-      { id: "home", label: "Home", icon: <StructuralIcon name="star" size={18} /> },
-      { id: "feed", label: "Feed", icon: <StructuralIcon name="file" size={18} />, badge: "New" },
+      { id: "home", label: "Home", icon: <Icon name="house" size={18} /> },
+      { id: "feed", label: "Feed", icon: <Icon name="newspaper" size={18} />, badge: "New" },
       {
         id: "billing",
         label: "Billing",
-        icon: <StructuralIcon name="info" size={18} />,
+        icon: <Icon name="credit-card" size={18} />,
         disabled: true,
       },
-      {
-        id: "settings",
-        label: "Settings",
-        icon: <StructuralIcon name="more-horizontal" size={18} />,
-      },
+      { id: "settings", label: "Settings", icon: <Icon name="three-dots" size={18} /> },
     ];
 
     return (

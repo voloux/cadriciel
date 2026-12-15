@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, MediaPrimitive, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, MediaPrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { avatarSizeMap } from "../constants/avatar-size-map.js";
@@ -11,7 +11,7 @@ import { deriveAvatarTone } from "../utils/derive-avatar-tone.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { AvatarPresence } from "../types/avatar-presence.js";
 import type { AvatarProps } from "../types/avatar-props.js";
@@ -41,6 +41,7 @@ export function Avatar(props: AvatarProps): ReactElement {
     shape = "circle",
     tone,
     presence,
+    pulse = false,
     storyRing = false,
     decorative = false,
     ariaLabel,
@@ -66,6 +67,7 @@ export function Avatar(props: AvatarProps): ReactElement {
     shape === "circle" ? tokens.radii.full : Math.max(4, Math.round(metrics.dimension * 0.26));
   const showImage = src !== undefined && src.length > 0 && failedSrc !== src;
   const isImageLoaded = showImage && loadedSrc === src;
+  const hasName = name.trim().length > 0;
   const initials = useMemo(() => deriveAvatarInitials(name), [name]);
   const fallbackTone = useMemo(() => deriveAvatarTone(name), [name]);
   const resolvedTone = tone ?? fallbackTone;
@@ -135,6 +137,34 @@ export function Avatar(props: AvatarProps): ReactElement {
   const presenceColor =
     presence !== undefined ? resolvePresenceColor(presence, schemeTokens.ramps) : undefined;
 
+  let fallbackContent: ReactElement | null = null;
+  if (!showImage || !isImageLoaded) {
+    fallbackContent = hasName ? (
+      <TextPrimitive
+        as="span"
+        style={{
+          fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+          fontSize: metrics.fontSize,
+          fontWeight: resolveFontWeight(config.typography.weights.semibold),
+          letterSpacing: "0.02em",
+          lineHeight: 1,
+          color: ramp.step11,
+          userSelect: "none",
+        }}
+        testId={!showImage && testId !== undefined ? `${testId}-initials` : undefined}
+      >
+        {initials}
+      </TextPrimitive>
+    ) : (
+      <Icon
+        color={ramp.step11}
+        name="person-fill"
+        size={Math.round(metrics.dimension * 0.55)}
+        testId={!showImage && testId !== undefined ? `${testId}-fallback-icon` : undefined}
+      />
+    );
+  }
+
   return (
     <Box
       ariaHidden={decorative ? true : undefined}
@@ -163,25 +193,14 @@ export function Avatar(props: AvatarProps): ReactElement {
           justifyContent: "center",
           backgroundColor: ramp.step3,
           color: ramp.step11,
+          borderWidth: 1,
+          borderStyle: "solid",
+          borderColor: ramp.step5,
+          boxSizing: "border-box",
         }}
         testId={testId !== undefined ? `${testId}-disc` : undefined}
       >
-        {!showImage || !isImageLoaded ? (
-          <TextPrimitive
-            as="span"
-            style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
-              fontSize: metrics.fontSize,
-              fontWeight: resolveFontWeight(config.typography.weights.semibold),
-              lineHeight: 1,
-              color: ramp.step11,
-              userSelect: "none",
-            }}
-            testId={!showImage && testId !== undefined ? `${testId}-initials` : undefined}
-          >
-            {initials}
-          </TextPrimitive>
-        ) : null}
+        {fallbackContent}
         {showImage ? (
           <MediaPrimitive
             alt={alt ?? name}
@@ -227,7 +246,7 @@ export function Avatar(props: AvatarProps): ReactElement {
           }}
           testId={testId !== undefined ? `${testId}-presence` : undefined}
         >
-          {presence === "online" && !reducedMotion ? (
+          {presence === "online" && pulse && !reducedMotion ? (
             <Box
               ariaHidden
               style={{

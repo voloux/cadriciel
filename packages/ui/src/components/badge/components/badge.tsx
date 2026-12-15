@@ -1,15 +1,15 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { formatBadgeCount } from "../utils/format-badge-count.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { BadgeProps } from "../types/badge-props.js";
 
@@ -25,6 +25,35 @@ export function Badge(props: BadgeProps): ReactElement | null {
   const emphasis = props.emphasis ?? "solid";
   const max = props.max ?? 99;
   const isDot = props.dot === true;
+  const isPulse = props.pulse === true;
+
+  const isStandaloneTextChild =
+    props.label === undefined &&
+    props.count === undefined &&
+    !isDot &&
+    (typeof props.children === "string" || typeof props.children === "number");
+
+  const [trackedCount, setTrackedCount] = useState<number | undefined>(props.count);
+  const [isBumping, setIsBumping] = useState(false);
+
+  if (props.count !== trackedCount) {
+    setTrackedCount(props.count);
+    if (!isMotionReduced) {
+      setIsBumping(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!isBumping) {
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setIsBumping(false);
+    }, 260);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isBumping]);
 
   const content = useMemo((): string | null => {
     if (isDot) {
@@ -39,10 +68,14 @@ export function Badge(props: BadgeProps): ReactElement | null {
     if (props.label !== undefined && props.label.length > 0) {
       return props.label;
     }
+    if (isStandaloneTextChild) {
+      const text = String(props.children);
+      return text.length > 0 ? text : null;
+    }
     return null;
-  }, [isDot, props.count, props.showZero, max, props.label]);
+  }, [isDot, props.count, props.showZero, max, props.label, isStandaloneTextChild, props.children]);
 
-  const isAnchored = props.children !== undefined;
+  const isAnchored = props.children !== undefined && !isStandaloneTextChild;
 
   const badgeStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = isDot
@@ -64,18 +97,26 @@ export function Badge(props: BadgeProps): ReactElement | null {
           height: 20,
           paddingInline: 6,
           boxSizing: "border-box",
-          fontFamily: config.typography.fontFamily.sans.join(", "),
+          fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
           fontSize: tokens.typography.xs.fontSize,
           lineHeight: "16px",
           fontWeight: resolveFontWeight(config.typography.weights.semibold),
+          fontVariantNumeric: "tabular-nums",
           whiteSpace: "nowrap",
-          animation: !isMotionReduced
-            ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-            : undefined,
+          animation:
+            isBumping && !isMotionReduced
+              ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+              : undefined,
         };
 
     const anchored: PrimitiveStyle = isAnchored
-      ? { ...base, position: "absolute", top: isDot ? -2 : -6, insetInlineEnd: isDot ? -2 : -6 }
+      ? {
+          ...base,
+          position: "absolute",
+          top: isDot ? -2 : -6,
+          insetInlineEnd: isDot ? -2 : -6,
+          boxShadow: `0 0 0 2px ${schemeTokens.canvas}`,
+        }
       : base;
 
     if (props.style !== undefined) {
@@ -85,9 +126,12 @@ export function Badge(props: BadgeProps): ReactElement | null {
   }, [
     isDot,
     isAnchored,
-    config.typography.fontFamily.sans,
+    isBumping,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
     config.typography.weights.semibold,
     tokens.typography.xs.fontSize,
+    schemeTokens.canvas,
     isMotionReduced,
     props.style,
   ]);
@@ -103,16 +147,16 @@ export function Badge(props: BadgeProps): ReactElement | null {
         as="span"
         emphasis={emphasis}
         id={isAnchored ? undefined : props.id}
-        key={isDot ? "dot" : content}
         radius={tokens.radii.full}
         style={badgeStyle}
         testID={indicatorTestId}
-        tier="raised"
+        tier="base"
         tone={tone}
       >
-        {isDot && !isMotionReduced ? (
+        {isDot && isPulse && !isMotionReduced ? (
           <Box
             ariaHidden
+            as="span"
             style={{
               position: "absolute",
               inset: -2,

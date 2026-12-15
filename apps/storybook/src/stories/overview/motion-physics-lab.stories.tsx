@@ -1,8 +1,5 @@
 import { useMemo, useState } from "react";
 
-import { resolveConfig } from "@voloux/config";
-import { computeSpringDuration, computeSpringKeyframes } from "@voloux/motion";
-import { useVolouxConfig } from "@voloux/surface";
 import {
   Accordion,
   AvatarGroup,
@@ -25,6 +22,9 @@ import {
   Text,
   TextField,
 } from "@voloux/ui";
+import { resolveConfig } from "@voloux/ui/config";
+import { computeSpringDuration, computeSpringKeyframes } from "@voloux/ui/motion";
+import { useVolouxConfig } from "@voloux/ui/surface";
 
 import { defaultStorybookConfig } from "../../constants/default-storybook-config.js";
 
@@ -168,9 +168,9 @@ function MotionPhysicsLabView(): ReactElement {
         <Stack gap="4">
           <Heading level={2}>Motion Physics Lab</Heading>
           <Text>
-            Inspect RK4 spring physics computed by @voloux/motion, tune stiffness, damping, and mass
-            in real time, race all five built-in motion profiles side by side, and verify reduced
-            motion behavior.
+            Inspect RK4 spring physics computed by @voloux/ui/motion, tune stiffness, damping, and
+            mass in real time, race all five built-in motion profiles side by side, and verify
+            reduced motion behavior.
           </Text>
           <Stack direction="horizontal" gap="4" align="center" wrap>
             <Switch
@@ -772,7 +772,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Interactive RK4 spring curve plotter, 5-profile motion race, live stiffness/damping/mass sliders, tactile press pad, and reduced-motion simulator powered by @voloux/motion.",
+          "Interactive RK4 spring curve plotter, 5-profile motion race, live stiffness/damping/mass sliders, tactile press pad, and reduced-motion simulator powered by @voloux/ui/motion.",
       },
     },
   },

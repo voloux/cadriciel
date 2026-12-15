@@ -1,29 +1,32 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { useCollapsible, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle, StructuralIconName } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { BannerProps } from "../types/banner-props.js";
 
-function resolveBannerIcon(tone: SemanticTone): StructuralIconName {
+function resolveBannerIcon(tone: SemanticTone): BootstrapIconName {
   if (tone === "success") {
     return "check-circle";
   }
   if (tone === "warning") {
-    return "alert-triangle";
+    return "exclamation-triangle";
   }
   if (tone === "danger") {
-    return "alert-circle";
+    return "exclamation-circle";
   }
-  return "info";
+  return "info-circle";
 }
 
 export function Banner(props: BannerProps): ReactElement | null {
@@ -33,28 +36,43 @@ export function Banner(props: BannerProps): ReactElement | null {
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const tactile = useTactileFeedback();
 
   const [dismissed, setDismissed] = useState(false);
   const [pressedBtn, setPressedBtn] = useState<"action" | "dismiss" | null>(null);
+  const [hoveredBtn, setHoveredBtn] = useState<"action" | "dismiss" | null>(null);
+  const [focusedBtn, setFocusedBtn] = useState<"action" | "dismiss" | null>(null);
   const dismissCollapsible = useCollapsible({ open: !dismissed });
 
   const tone = props.tone ?? "info";
   const emphasis = props.emphasis ?? "soft";
   const ramp = schemeTokens.ramps[tone];
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const { onDismiss, onAction } = props;
 
   const handleDismiss = useCallback((): void => {
+    tactile.trigger("impactLight");
     setDismissed(true);
     if (onDismiss !== undefined) {
       onDismiss();
     }
-  }, [onDismiss]);
+  }, [onDismiss, tactile]);
 
   const handleAction = useCallback((): void => {
+    tactile.trigger("selection");
     if (onAction !== undefined) {
       onAction();
     }
-  }, [onAction]);
+  }, [onAction, tactile]);
+
+  const isDismissible = props.dismissible === true;
+  const swipe = useSwipeGesture({
+    axis: "horizontal",
+    enabled: isDismissible && !dismissed,
+    onSwipeCommit: () => {
+      handleDismiss();
+    },
+  });
 
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -66,16 +84,30 @@ export function Banner(props: BannerProps): ReactElement | null {
       gap: tokens.spacing["3"] ?? 12,
       paddingInline: tokens.spacing["4"] ?? 16,
       paddingBlock: tokens.spacing["3"] ?? 12,
+      borderWidth: 0,
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: emphasis === "solid" ? "transparent" : ramp.step6,
+      boxShadow: "none",
       boxSizing: "border-box",
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [tokens.spacing, props.style]);
+  }, [tokens.spacing, emphasis, ramp.step6, props.style]);
 
   if (!dismissCollapsible.isMounted) {
     return null;
+  }
+
+  let actionBg = "transparent";
+  if (hoveredBtn === "action") {
+    actionBg = emphasis === "solid" ? "rgba(255, 255, 255, 0.14)" : ramp.step4;
+  }
+  let dismissBg = "transparent";
+  if (hoveredBtn === "dismiss" || focusedBtn === "dismiss") {
+    dismissBg = emphasis === "solid" ? "rgba(255, 255, 255, 0.16)" : ramp.step4;
   }
 
   return (
@@ -93,9 +125,23 @@ export function Banner(props: BannerProps): ReactElement | null {
           ariaLabel={props.ariaLabel}
           ariaLive="polite"
           id={props.id}
+          onLostPointerCapture={isDismissible ? swipe.handlers.onLostPointerCapture : undefined}
+          onPointerCancel={isDismissible ? swipe.handlers.onPointerCancel : undefined}
+          onPointerDown={isDismissible ? swipe.handlers.onPointerDown : undefined}
+          onPointerMove={isDismissible ? swipe.handlers.onPointerMove : undefined}
+          onPointerUp={isDismissible ? swipe.handlers.onPointerUp : undefined}
           role="status"
           style={{
             width: "100%",
+            touchAction: isDismissible ? "pan-y" : undefined,
+            transform:
+              swipe.offsetPx !== 0 ? `translate3d(${String(swipe.offsetPx)}px, 0, 0)` : undefined,
+            opacity:
+              swipe.offsetPx !== 0 ? Math.max(0.3, 1 - Math.abs(swipe.offsetPx) / 220) : undefined,
+            transition:
+              !swipe.isSwiping && !isMotionReduced
+                ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                : undefined,
             animation: !isMotionReduced
               ? "vx-slide-down var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
               : undefined,
@@ -107,7 +153,7 @@ export function Banner(props: BannerProps): ReactElement | null {
             emphasis={emphasis}
             radius={0}
             style={frameStyle}
-            tier="raised"
+            tier="base"
             tone={tone}
           >
             <Box
@@ -130,14 +176,14 @@ export function Banner(props: BannerProps): ReactElement | null {
                 {props.icon !== undefined ? (
                   props.icon
                 ) : (
-                  <StructuralIcon name={resolveBannerIcon(tone)} size={18} />
+                  <Icon name={resolveBannerIcon(tone)} size={18} />
                 )}
               </Box>
               <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                     fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -150,7 +196,8 @@ export function Banner(props: BannerProps): ReactElement | null {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
                       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                       color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
@@ -164,6 +211,18 @@ export function Banner(props: BannerProps): ReactElement | null {
             <Box style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
               {props.actionLabel !== undefined && props.actionLabel.length > 0 ? (
                 <PressablePrimitive
+                  onBlur={() => {
+                    setFocusedBtn((prev) => (prev === "action" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedBtn("action");
+                  }}
+                  onHoverIn={() => {
+                    setHoveredBtn("action");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredBtn((prev) => (prev === "action" ? null : prev));
+                  }}
                   onPress={handleAction}
                   onPressIn={() => {
                     setPressedBtn("action");
@@ -175,19 +234,21 @@ export function Banner(props: BannerProps): ReactElement | null {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    minHeight: config.geometry.touchTargetMin,
+                    height: 30,
                     paddingInline: 10,
-                    paddingBlock: 6,
+                    paddingBlock: 4,
                     borderRadius: tokens.radii.sm,
                     borderWidth: 1,
                     borderStyle: "solid",
                     borderColor: emphasis === "solid" ? ramp.onSolid : ramp.step8,
-                    backgroundColor: "transparent",
+                    outlineStyle: "none",
+                    backgroundColor: actionBg,
+                    boxShadow: focusedBtn === "action" ? focusRingShadow : undefined,
                     color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: resolveFontWeight(config.typography.weights.semibold),
                     transform:
-                      pressedBtn === "action" && !isMotionReduced ? "scale(0.96)" : "scale(1)",
+                      pressedBtn === "action" && !isMotionReduced ? "scale(0.97)" : "scale(1)",
                     transition: !isMotionReduced
                       ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                       : undefined,
@@ -198,7 +259,8 @@ export function Banner(props: BannerProps): ReactElement | null {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
                       fontWeight: resolveFontWeight(config.typography.weights.semibold),
                       color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
@@ -211,6 +273,18 @@ export function Banner(props: BannerProps): ReactElement | null {
               {props.dismissible === true ? (
                 <PressablePrimitive
                   ariaLabel={`Dismiss ${props.title}`}
+                  onBlur={() => {
+                    setFocusedBtn((prev) => (prev === "dismiss" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedBtn("dismiss");
+                  }}
+                  onHoverIn={() => {
+                    setHoveredBtn("dismiss");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredBtn((prev) => (prev === "dismiss" ? null : prev));
+                  }}
                   onPress={handleDismiss}
                   onPressIn={() => {
                     setPressedBtn("dismiss");
@@ -222,22 +296,25 @@ export function Banner(props: BannerProps): ReactElement | null {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    minWidth: config.geometry.touchTargetMin,
-                    minHeight: config.geometry.touchTargetMin,
-                    padding: 4,
+                    width: 28,
+                    height: 28,
+                    padding: 0,
+                    borderRadius: tokens.radii.sm,
                     borderWidth: 0,
-                    backgroundColor: "transparent",
+                    outlineStyle: "none",
+                    backgroundColor: dismissBg,
+                    boxShadow: focusedBtn === "dismiss" ? focusRingShadow : undefined,
                     color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
                     transform:
-                      pressedBtn === "dismiss" && !isMotionReduced ? "scale(0.92)" : "scale(1)",
+                      pressedBtn === "dismiss" && !isMotionReduced ? "scale(0.94)" : "scale(1)",
                     transition: !isMotionReduced
-                      ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                      ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                       : undefined,
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-dismiss` : undefined}
                   type="button"
                 >
-                  <StructuralIcon name="close" size={16} />
+                  <Icon name="x-lg" size={16} />
                 </PressablePrimitive>
               ) : null}
             </Box>

@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Stack } from "../../../../dist/components/stack/index.js";
 
@@ -84,7 +84,7 @@ await describe("Stack", async () => {
     try {
       const el = view.getByTestId("rtl-stack");
       assert.equal(el.getAttribute("dir"), "rtl");
-      assert.equal(el.style.alignItems, "flex-end");
+      assert.equal(el.style.alignItems, "flex-start");
     } finally {
       view.unmount();
     }

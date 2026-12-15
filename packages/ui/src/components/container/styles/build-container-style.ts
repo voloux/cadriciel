@@ -1,6 +1,6 @@
-import type { ResolvedVolouxConfig } from "@voloux/config";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { ContainerProps } from "../types/container-props.js";
 

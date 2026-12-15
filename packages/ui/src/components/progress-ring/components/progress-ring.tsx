@@ -1,15 +1,15 @@
 import { useMemo } from "react";
 
-import { useAnimatedNumber, useReducedMotion } from "@voloux/motion";
-import { Box, TextPrimitive, VectorCanvas } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useAnimatedNumber, useReducedMotion } from "@voloux/ui/motion";
+import { Box, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { buildRingArcPath } from "../utils/build-ring-arc-path.js";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { PrimitiveStyle, VectorPathCommand } from "@voloux/primitives";
+import type { PrimitiveStyle, VectorPathCommand } from "@voloux/ui/primitives";
 
 import type { ProgressRingProps } from "../types/progress-ring-props.js";
 
@@ -22,7 +22,7 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
 
   const size = Math.max(16, props.size ?? 56);
-  const strokeWidth = Math.max(1, props.strokeWidth ?? 6);
+  const strokeWidth = Math.max(1, props.strokeWidth ?? Math.max(2, Math.round(size / 14)));
   const tone = props.tone ?? "brand";
   const indeterminate = props.indeterminate === true;
   const clampedValue =
@@ -38,6 +38,8 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
   const animatedValue = useAnimatedNumber(clampedValue, {
     disabled: indeterminate || isMotionReduced,
   });
+
+  const lineCap = config.icons.lineCap;
 
   const paths = useMemo((): readonly VectorPathCommand[] => {
     const trackPath = buildRingArcPath({
@@ -57,19 +59,19 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
         endAngleDeg: 110,
       });
       return [
-        { d: trackPath, stroke: ramp.step4, strokeWidth, strokeLinecap: "round" },
-        { d: indeterminateArc, stroke: ramp.step9, strokeWidth, strokeLinecap: "round" },
+        { d: trackPath, stroke: ramp.step4, strokeWidth, strokeLinecap: lineCap },
+        { d: indeterminateArc, stroke: ramp.step9, strokeWidth, strokeLinecap: lineCap },
       ];
     }
 
     const dashOffset = circumference * (1 - clampedValue / 100);
     return [
-      { d: trackPath, stroke: ramp.step4, strokeWidth, strokeLinecap: "round" },
+      { d: trackPath, stroke: ramp.step4, strokeWidth, strokeLinecap: lineCap },
       {
         d: trackPath,
         stroke: ramp.step9,
         strokeWidth,
-        strokeLinecap: "round",
+        strokeLinecap: lineCap,
         strokeDasharray: circumference,
         strokeDashoffset: dashOffset,
         transition: !isMotionReduced
@@ -86,6 +88,7 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
     ramp.step4,
     ramp.step9,
     strokeWidth,
+    lineCap,
     isMotionReduced,
   ]);
 
@@ -114,9 +117,11 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
         <TextPrimitive
           as="span"
           style={{
-            fontFamily: config.typography.fontFamily.sans.join(", "),
-            fontSize: tokens.typography.xs.fontSize,
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+            fontSize: Math.max(10, Math.round(size * 0.22)),
+            lineHeight: 1,
             fontWeight: resolveFontWeight(config.typography.weights.semibold),
+            fontVariantNumeric: "tabular-nums",
             color: schemeTokens.foreground,
           }}
         >
@@ -129,9 +134,10 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
     props.label,
     props.showLabel,
     indeterminate,
-    config.typography.fontFamily.sans,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
     config.typography.weights.semibold,
-    tokens.typography.xs.fontSize,
+    size,
     schemeTokens.foreground,
     animatedValue,
   ]);

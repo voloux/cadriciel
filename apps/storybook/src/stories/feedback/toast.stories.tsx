@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
-import { useColorScheme } from "@voloux/surface";
 import { Button, Stack, Text, Toast, VolouxProvider } from "@voloux/ui";
+import { useColorScheme } from "@voloux/ui/surface";
 
 import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
 
@@ -127,12 +127,16 @@ export const DismissAndUndoFlow: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const region = canvas.getByRole("region");
-    await expect(region).toBeVisible();
-    await expect(canvas.getByText("Changes saved")).toBeVisible();
+    await waitFor(async () => {
+      await expect(region).toBeVisible();
+      await expect(canvas.getByText("Changes saved")).toBeVisible();
+    });
 
     const dismissButton = canvas.getByRole("button", { name: "Dismiss Changes saved" });
     await userEvent.click(dismissButton);
-    await expect(canvas.queryByText("Changes saved")).toBeNull();
+    await waitFor(async () => {
+      await expect(canvas.queryByText("Changes saved")).toBeNull();
+    });
   },
 };
 

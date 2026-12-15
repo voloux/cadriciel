@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Divider } from "../../../../dist/components/divider/index.js";
 
@@ -49,7 +49,7 @@ await describe("Divider", async () => {
       const vertical = view.getByTestId("v-divider");
       assert.equal(vertical.getAttribute("role"), "separator");
       assert.equal(vertical.getAttribute("aria-label"), "Section break");
-      assert.equal(vertical.style.borderLeftWidth, "1px");
+      assert.equal(vertical.style.borderInlineStartWidth, "1px");
       assert.equal(vertical.style.borderStyle, "dashed");
 
       const labeled = view.getByTestId("labeled-divider");

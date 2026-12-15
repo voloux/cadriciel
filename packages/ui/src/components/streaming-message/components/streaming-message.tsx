@@ -1,15 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { createStreamingBuffer } from "@voloux/core";
-import { useCollapsible, usePresence, useReducedMotion } from "@voloux/motion";
-import {
-  Box,
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  useClipboard,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createStreamingBuffer } from "@voloux/ui/core";
+import { useCollapsible, usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
@@ -38,7 +32,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const sansFont = config.typography.fontFamily.sans.join(", ");
+  const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const monoFont = config.typography.fontFamily.mono.join(", ");
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
@@ -48,6 +42,8 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
     props.defaultReasoningExpanded === true,
   );
   const [selectedFeedback, setSelectedFeedback] = useState<StreamingFeedback | null>(null);
+  const [hoveredAction, setHoveredAction] = useState<string | null>(null);
+  const [focusedAction, setFocusedAction] = useState<string | null>(null);
 
   const streaming = props.streaming === true;
   const citations = props.citations ?? [];
@@ -86,9 +82,23 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
   const reasoningCollapsible = useCollapsible({ open: reasoningExpanded, durationMs: 200 });
   const actionsPresence = usePresence(!streaming, { exitDurationMs: 140, reducedMotion });
 
+  let positiveBg = "transparent";
+  if (selectedFeedback === "positive") {
+    positiveBg = schemeTokens.ramps.success.step3;
+  } else if (hoveredAction === "positive") {
+    positiveBg = schemeTokens.ramps.neutral.step3;
+  }
+
+  let negativeBg = "transparent";
+  if (selectedFeedback === "negative") {
+    negativeBg = schemeTokens.ramps.danger.step3;
+  } else if (hoveredAction === "negative") {
+    negativeBg = schemeTokens.ramps.neutral.step3;
+  }
+
   return (
     <SurfaceFrame
-      emphasis="outline"
+      emphasis="ghost"
       id={props.id}
       radius={tokens.radii.lg}
       style={{
@@ -141,12 +151,21 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
             >
               {streaming ? "Reasoning..." : "Reasoning"}
             </TextPrimitive>
-            <StructuralIcon
-              color={schemeTokens.foregroundMuted}
-              name={reasoningExpanded ? "chevron-up" : "chevron-down"}
-              size={14}
-              strokeWidth={config.icons.strokeWidth}
-            />
+            <Box
+              ariaHidden
+              as="span"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                transform: reasoningExpanded ? "rotate(180deg)" : "rotate(0deg)",
+                transition: reducedMotion
+                  ? undefined
+                  : "transform var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              }}
+            >
+              <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={14} />
+            </Box>
           </PressablePrimitive>
           {reasoningCollapsible.isMounted ? (
             <Box
@@ -224,12 +243,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                       animation: reducedMotion ? undefined : "vx-spin 1s linear infinite",
                     }}
                   >
-                    <StructuralIcon
-                      color={statusColor}
-                      name="refresh"
-                      size={12}
-                      strokeWidth={config.icons.strokeWidth}
-                    />
+                    <Icon color={statusColor} name="arrow-clockwise" size={12} />
                   </Box>
                 ) : (
                   <Box
@@ -244,11 +258,10 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                         : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                     }}
                   >
-                    <StructuralIcon
+                    <Icon
                       color={statusColor}
-                      name={tool.status === "complete" ? "check" : "alert-circle"}
+                      name={tool.status === "complete" ? "check-lg" : "exclamation-circle"}
                       size={12}
-                      strokeWidth={config.icons.strokeWidth}
                     />
                   </Box>
                 )}
@@ -284,11 +297,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
         ariaLabel={props.ariaLabel}
         ariaLive="polite"
         style={{
-          display: "flex",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "baseline",
-          gap: tokens.spacing["1"] ?? 4,
+          display: "block",
           animation: reducedMotion
             ? undefined
             : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
@@ -306,23 +315,26 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
           }}
         >
           {renderedContent}
+          {streaming ? (
+            <Box
+              ariaHidden
+              as="span"
+              style={{
+                display: "inline-block",
+                width: 2,
+                height: "1.05em",
+                verticalAlign: "-0.14em",
+                marginInlineStart: 2,
+                borderRadius: 1,
+                backgroundColor: schemeTokens.ramps.brand.step9,
+                animation: reducedMotion
+                  ? undefined
+                  : "vx-pulse-soft 1.1s var(--vx-motion-ease-standard) infinite",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-cursor` : undefined}
+            />
+          ) : null}
         </TextPrimitive>
-        {streaming ? (
-          <Box
-            ariaHidden
-            style={{
-              display: "inline-block",
-              width: 8,
-              height: 14,
-              borderRadius: 2,
-              backgroundColor: schemeTokens.ramps.brand.step9,
-              animation: reducedMotion
-                ? undefined
-                : "vx-pulse-soft 1.2s var(--vx-motion-ease-standard) infinite",
-            }}
-            testId={props.testId !== undefined ? `${props.testId}-cursor` : undefined}
-          />
-        ) : null}
       </Box>
 
       {citations.length > 0 ? (
@@ -384,6 +396,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
             alignItems: "center",
             gap: tokens.spacing["2"] ?? 8,
             paddingTop: tokens.spacing["2"] ?? 8,
+            borderWidth: 0,
             borderTopWidth: 1,
             borderStyle: "solid",
             borderTopColor: schemeTokens.borderSubtle,
@@ -400,6 +413,18 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
         >
           <PressablePrimitive
             ariaLabel={copied ? "Copied message" : "Copy message"}
+            onBlur={() => {
+              setFocusedAction(null);
+            }}
+            onFocus={() => {
+              setFocusedAction("copy");
+            }}
+            onHoverIn={() => {
+              setHoveredAction("copy");
+            }}
+            onHoverOut={() => {
+              setHoveredAction(null);
+            }}
             onPress={handleCopy}
             style={{
               display: "inline-flex",
@@ -408,20 +433,23 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
               paddingInline: tokens.spacing["2"] ?? 8,
               paddingBlock: tokens.spacing["1"] ?? 4,
               borderRadius: tokens.radii.sm,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.borderSubtle,
-              backgroundColor: "transparent",
+              borderWidth: 0,
+              backgroundColor:
+                hoveredAction === "copy" ? schemeTokens.ramps.neutral.step3 : "transparent",
+              outline: focusedAction === "copy" ? `2px solid ${schemeTokens.focusRing}` : "none",
+              outlineOffset: 1,
               cursor: "pointer",
+              transition: reducedMotion
+                ? undefined
+                : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
             testId={props.testId !== undefined ? `${props.testId}-copy` : undefined}
             type="button"
           >
-            <StructuralIcon
+            <Icon
               color={schemeTokens.foregroundMuted}
-              name={copied ? "check" : "copy"}
+              name={copied ? "check-lg" : "copy"}
               size={12}
-              strokeWidth={config.icons.strokeWidth}
             />
             <TextPrimitive
               as="span"
@@ -438,6 +466,18 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
           {props.onRegenerate !== undefined ? (
             <PressablePrimitive
               ariaLabel="Regenerate response"
+              onBlur={() => {
+                setFocusedAction(null);
+              }}
+              onFocus={() => {
+                setFocusedAction("regenerate");
+              }}
+              onHoverIn={() => {
+                setHoveredAction("regenerate");
+              }}
+              onHoverOut={() => {
+                setHoveredAction(null);
+              }}
               onPress={props.onRegenerate}
               style={{
                 display: "inline-flex",
@@ -446,21 +486,21 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                 paddingInline: tokens.spacing["2"] ?? 8,
                 paddingBlock: tokens.spacing["1"] ?? 4,
                 borderRadius: tokens.radii.sm,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.borderSubtle,
-                backgroundColor: "transparent",
+                borderWidth: 0,
+                backgroundColor:
+                  hoveredAction === "regenerate" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                outline:
+                  focusedAction === "regenerate" ? `2px solid ${schemeTokens.focusRing}` : "none",
+                outlineOffset: 1,
                 cursor: "pointer",
+                transition: reducedMotion
+                  ? undefined
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
               }}
               testId={props.testId !== undefined ? `${props.testId}-regenerate` : undefined}
               type="button"
             >
-              <StructuralIcon
-                color={schemeTokens.foregroundMuted}
-                name="refresh"
-                size={12}
-                strokeWidth={config.icons.strokeWidth}
-              />
+              <Icon color={schemeTokens.foregroundMuted} name="arrow-clockwise" size={12} />
               <TextPrimitive
                 as="span"
                 style={{
@@ -486,32 +526,52 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
               <PressablePrimitive
                 ariaLabel="Helpful response"
                 ariaPressed={selectedFeedback === "positive"}
+                onBlur={() => {
+                  setFocusedAction(null);
+                }}
+                onFocus={() => {
+                  setFocusedAction("positive");
+                }}
+                onHoverIn={() => {
+                  setHoveredAction("positive");
+                }}
+                onHoverOut={() => {
+                  setHoveredAction(null);
+                }}
                 onPress={() => {
                   handleFeedback("positive");
                 }}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
+                  gap: tokens.spacing["1"] ?? 4,
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1"] ?? 4,
                   borderRadius: tokens.radii.sm,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor:
-                    selectedFeedback === "positive"
-                      ? schemeTokens.ramps.success.step7
-                      : schemeTokens.borderSubtle,
-                  backgroundColor:
-                    selectedFeedback === "positive"
-                      ? schemeTokens.ramps.success.step3
-                      : "transparent",
+                  borderWidth: 0,
+                  backgroundColor: positiveBg,
+                  outline:
+                    focusedAction === "positive" ? `2px solid ${schemeTokens.focusRing}` : "none",
+                  outlineOffset: 1,
                   cursor: "pointer",
+                  transition: reducedMotion
+                    ? undefined
+                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                 }}
                 testId={
                   props.testId !== undefined ? `${props.testId}-feedback-positive` : undefined
                 }
                 type="button"
               >
+                <Icon
+                  color={
+                    selectedFeedback === "positive"
+                      ? schemeTokens.ramps.success.step11
+                      : schemeTokens.foregroundMuted
+                  }
+                  name="hand-thumbs-up"
+                  size={12}
+                />
                 <TextPrimitive
                   as="span"
                   style={{
@@ -529,32 +589,52 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
               <PressablePrimitive
                 ariaLabel="Unhelpful response"
                 ariaPressed={selectedFeedback === "negative"}
+                onBlur={() => {
+                  setFocusedAction(null);
+                }}
+                onFocus={() => {
+                  setFocusedAction("negative");
+                }}
+                onHoverIn={() => {
+                  setHoveredAction("negative");
+                }}
+                onHoverOut={() => {
+                  setHoveredAction(null);
+                }}
                 onPress={() => {
                   handleFeedback("negative");
                 }}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
+                  gap: tokens.spacing["1"] ?? 4,
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1"] ?? 4,
                   borderRadius: tokens.radii.sm,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor:
-                    selectedFeedback === "negative"
-                      ? schemeTokens.ramps.danger.step7
-                      : schemeTokens.borderSubtle,
-                  backgroundColor:
-                    selectedFeedback === "negative"
-                      ? schemeTokens.ramps.danger.step3
-                      : "transparent",
+                  borderWidth: 0,
+                  backgroundColor: negativeBg,
+                  outline:
+                    focusedAction === "negative" ? `2px solid ${schemeTokens.focusRing}` : "none",
+                  outlineOffset: 1,
                   cursor: "pointer",
+                  transition: reducedMotion
+                    ? undefined
+                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                 }}
                 testId={
                   props.testId !== undefined ? `${props.testId}-feedback-negative` : undefined
                 }
                 type="button"
               >
+                <Icon
+                  color={
+                    selectedFeedback === "negative"
+                      ? schemeTokens.ramps.danger.step11
+                      : schemeTokens.foregroundMuted
+                  }
+                  name="hand-thumbs-down"
+                  size={12}
+                />
                 <TextPrimitive
                   as="span"
                   style={{

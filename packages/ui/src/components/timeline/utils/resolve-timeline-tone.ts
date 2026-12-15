@@ -1,4 +1,4 @@
-import type { SemanticTone } from "@voloux/tokens";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { TimelineStatus } from "../types/timeline-status.js";
 

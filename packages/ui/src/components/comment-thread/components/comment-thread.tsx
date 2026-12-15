@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
-import { Box } from "@voloux/primitives";
-import { useVolouxTokens } from "@voloux/surface";
+import { Box } from "@voloux/ui/primitives";
+import { useVolouxTokens } from "@voloux/ui/surface";
 
 import { CommentItem } from "./comment-item.js";
 

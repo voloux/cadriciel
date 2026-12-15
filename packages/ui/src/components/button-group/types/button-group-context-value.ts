@@ -1,5 +1,5 @@
-import type { SurfaceEmphasis } from "@voloux/surface";
-import type { SemanticTone } from "@voloux/tokens";
+import type { SurfaceEmphasis } from "@voloux/ui/surface";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { ButtonSize } from "../../button/types/button-size.js";
 

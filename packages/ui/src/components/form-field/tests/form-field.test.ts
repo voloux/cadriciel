@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { TextInputPrimitive } from "@voloux/primitives";
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { TextInputPrimitive } from "@voloux/ui/primitives";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { FormField } from "../../../../dist/components/form-field/index.js";
 

@@ -1,7 +1,7 @@
 import { DocsContainer } from "@storybook/addon-docs/blocks";
 import { themes } from "storybook/theming/create";
 
-import { validPresets } from "@voloux/config";
+import { validPresets } from "@voloux/ui/config";
 
 import { StoryStage } from "../src/components/story-stage.js";
 
@@ -64,6 +64,14 @@ const preview: Preview = {
           { value: "neumorphic", title: "Neumorphic" },
           { value: "brutalist", title: "Brutalist" },
           { value: "high-contrast", title: "High Contrast" },
+          { value: "claymorphic", title: "Claymorphic" },
+          { value: "neo-brutalist", title: "Neo-Brutalist" },
+          { value: "bento", title: "Bento" },
+          { value: "frosted-acrylic", title: "Frosted Acrylic" },
+          { value: "skeuomorphic", title: "Skeuomorphic" },
+          { value: "cyber-neon", title: "Cyber Neon" },
+          { value: "editorial", title: "Editorial" },
+          { value: "terminal", title: "Terminal" },
         ],
       },
     },
@@ -84,11 +92,12 @@ const preview: Preview = {
     contrast: {
       name: "Contrast",
       description: "Contrast enforcement tier",
-      defaultValue: "standard",
+      defaultValue: "preset",
       toolbar: {
         icon: "contrast",
         dynamicTitle: true,
         items: [
+          { value: "preset", title: "Contrast: Preset" },
           { value: "standard", title: "Standard" },
           { value: "high", title: "High" },
           { value: "apca-strict", title: "APCA Strict" },
@@ -126,11 +135,12 @@ const preview: Preview = {
     motionProfile: {
       name: "Motion",
       description: "Motion physics profile",
-      defaultValue: "fluid",
+      defaultValue: "preset",
       toolbar: {
         icon: "play",
         dynamicTitle: true,
         items: [
+          { value: "preset", title: "Motion: Preset" },
           { value: "snappy", title: "Snappy" },
           { value: "fluid", title: "Fluid" },
           { value: "playful", title: "Playful" },
@@ -194,7 +204,7 @@ const preview: Preview = {
             "Configuration Playground",
             "Design Tokens & Contrast Matrix",
             "Motion Physics Lab",
-            "All 125 Components Gallery",
+            "All 126 Components Gallery",
           ],
           "Components",
           [
@@ -224,9 +234,11 @@ const preview: Preview = {
           ? globals["scheme"]
           : "light";
       const contrast =
-        globals["contrast"] === "high" || globals["contrast"] === "apca-strict"
+        globals["contrast"] === "standard" ||
+        globals["contrast"] === "high" ||
+        globals["contrast"] === "apca-strict"
           ? globals["contrast"]
-          : "standard";
+          : "preset";
       const density =
         globals["density"] === "compact" || globals["density"] === "spacious"
           ? globals["density"]
@@ -237,16 +249,19 @@ const preview: Preview = {
           : "ltr";
       const motionProfile =
         globals["motionProfile"] === "snappy" ||
+        globals["motionProfile"] === "fluid" ||
         globals["motionProfile"] === "playful" ||
         globals["motionProfile"] === "calm" ||
         globals["motionProfile"] === "instant"
           ? globals["motionProfile"]
-          : "fluid";
+          : "preset";
       const backdrop: StorybookBackdropMode =
         globals["backdrop"] === "canvas" || globals["backdrop"] === "ambient-mesh"
           ? globals["backdrop"]
           : "auto";
       const viewMode = context.viewMode === "docs" ? "docs" : "story";
+      const fullWidth =
+        context.title.startsWith("Design Labs/") || context.parameters["volouxFullWidth"] === true;
       const StoryComponent = storyFn;
 
       return (
@@ -259,6 +274,7 @@ const preview: Preview = {
           motionProfile={motionProfile}
           backdrop={backdrop}
           viewMode={viewMode}
+          fullWidth={fullWidth}
         >
           <StoryComponent />
         </StoryStage>

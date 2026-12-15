@@ -1,14 +1,14 @@
 import { useState } from "react";
 
-import { useCollapsible, useReducedMotion } from "@voloux/motion";
+import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -24,7 +24,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const sansFont = config.typography.fontFamily.sans.join(", ");
+  const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const staggerDelay = useStaggerDelay(index, {
@@ -63,7 +63,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
         display: "flex",
         flexDirection: "column",
         gap: tokens.spacing["2"] ?? 8,
-        paddingLeft: shouldIndent ? (tokens.spacing["4"] ?? 16) : 0,
+        paddingInlineStart: shouldIndent ? (tokens.spacing["4"] ?? 16) : 0,
         animation: reducedMotion
           ? undefined
           : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) both",
@@ -72,13 +72,13 @@ export function CommentItem(props: CommentItemProps): ReactElement {
       testId={testId !== undefined ? `${testId}-item-${comment.id}` : undefined}
     >
       <SurfaceFrame
-        emphasis="outline"
+        emphasis={depth > 0 ? "ghost" : "outline"}
         radius={tokens.radii.md}
         style={{
           display: "flex",
           flexDirection: "column",
           gap: tokens.spacing["2"] ?? 8,
-          padding: tokens.spacing["3"] ?? 12,
+          padding: depth > 0 ? (tokens.spacing["2"] ?? 8) : (tokens.spacing["3"] ?? 12),
           opacity: resolved ? 0.72 : 1,
         }}
         tier="base"
@@ -116,6 +116,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               style={{
                 fontFamily: sansFont,
                 fontSize: tokens.typography.xs.fontSize,
+                fontVariantNumeric: "tabular-nums",
                 color: schemeTokens.foregroundMuted,
               }}
             >
@@ -162,11 +163,10 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               testId={testId !== undefined ? `${testId}-resolve-${comment.id}` : undefined}
               type="button"
             >
-              <StructuralIcon
+              <Icon
                 color={resolved ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted}
-                name="check"
+                name="check-lg"
                 size={12}
-                strokeWidth={config.icons.strokeWidth}
               />
               <TextPrimitive
                 as="span"
@@ -260,6 +260,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
                   style={{
                     fontFamily: sansFont,
                     fontSize: tokens.typography.xs.fontSize,
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foreground,
                   }}
                 >
@@ -349,6 +350,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
                 borderRadius: tokens.radii.sm,
                 borderWidth: 0,
                 backgroundColor: schemeTokens.ramps.brand.step9,
+                opacity: replyDraft.trim().length > 0 ? 1 : 0.45,
                 cursor: replyDraft.trim().length > 0 ? "pointer" : "not-allowed",
               }}
               testId={testId !== undefined ? `${testId}-reply-submit-${comment.id}` : undefined}
@@ -444,6 +446,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
                     fontFamily: sansFont,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.ramps.brand.step11,
                   }}
                 >

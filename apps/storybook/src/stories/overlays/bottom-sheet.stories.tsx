@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { useColorScheme } from "@voloux/surface";
 import { BottomSheet, Button, Stack, Surface, Text, VolouxProvider } from "@voloux/ui";
+import { useColorScheme } from "@voloux/ui/surface";
 
 import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
 

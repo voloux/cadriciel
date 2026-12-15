@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis } from "@voloux/ui/surface";
 
 import type { TextFieldSize } from "./text-field-size.js";
 

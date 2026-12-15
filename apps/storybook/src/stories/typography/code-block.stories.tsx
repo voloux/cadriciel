@@ -2,7 +2,7 @@ import { CodeBlock, Stack } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-const SAMPLE_SNIPPET = `import type { VolouxConfig } from "@voloux/config";
+const SAMPLE_SNIPPET = `import type { VolouxConfig } from "@voloux/ui/config";
 
 export const config: VolouxConfig = {
   $schema: "https://voloux.dev/schemas/config-v1.json",
@@ -129,8 +129,8 @@ export const CollapsibleLongSnippet: Story = {
           "#!/usr/bin/env bash",
           "set -euo pipefail",
           "pnpm install --frozen-lockfile",
-          "pnpm --filter @voloux/tokens build",
-          "pnpm --filter @voloux/surface build",
+          "pnpm --filter @voloux/ui/tokens build",
+          "pnpm --filter @voloux/ui/surface build",
           "pnpm --filter @voloux/ui build",
           "pnpm --filter @voloux/storybook build",
           "echo 'Build complete'",

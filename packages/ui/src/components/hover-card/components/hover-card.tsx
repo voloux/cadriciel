@@ -1,16 +1,16 @@
 import { isValidElement, useCallback, useId, useMemo, useState } from "react";
 
-import { usePresence, useReducedMotion } from "@voloux/motion";
-import { Box, MeasuredView, PortalPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { Box, MeasuredView, PortalPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
 import { useHoverCardDisclosure } from "../hooks/use-hover-card-disclosure.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { HoverCardProps } from "../types/hover-card-props.js";
 
@@ -25,22 +25,24 @@ const DEFAULT_CLOSE_DELAY_MS = 200;
 const DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 100, height: 32 };
 const DEFAULT_FLOATING_RECT: BoundingRect = { x: 0, y: 0, width: 280, height: 140 };
 
-function resolveHoverCardOrigin(placement: string): string {
+function resolveHoverCardOrigin(placement: string, isRtl: boolean): string {
+  const startEdge = isRtl ? "right" : "left";
+  const endEdge = isRtl ? "left" : "right";
   if (placement.startsWith("top")) {
     if (placement.endsWith("start")) {
-      return "bottom left";
+      return `bottom ${startEdge}`;
     }
     if (placement.endsWith("end")) {
-      return "bottom right";
+      return `bottom ${endEdge}`;
     }
     return "bottom center";
   }
   if (placement.startsWith("bottom")) {
     if (placement.endsWith("start")) {
-      return "top left";
+      return `top ${startEdge}`;
     }
     if (placement.endsWith("end")) {
-      return "top right";
+      return `top ${endEdge}`;
     }
     return "top center";
   }
@@ -73,6 +75,7 @@ export function HoverCard(props: HoverCardProps): ReactElement {
   const tokens = useVolouxTokens();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = config.layout.direction === "rtl";
   const cardId = useId();
   const isDisabled = disabled === true;
 
@@ -103,15 +106,17 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     }
   }, []);
 
+  const cardOffset = tokens.spacing["2"] ?? 8;
+
   const floatingPosition = useFloatingPosition({
     open: disclosure.isOpen,
     anchorRect,
     floatingRect,
     placement,
-    offset: tokens.spacing["2"] ?? 8,
+    offset: cardOffset,
   });
 
-  const isInline = portalDisabled ?? true;
+  const isInline = portalDisabled ?? false;
 
   const handleKeyDown = useCallback(
     (event: HoverCardKeyEvent): void => {
@@ -165,6 +170,20 @@ export function HoverCard(props: HoverCardProps): ReactElement {
       : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
   }
 
+  const hoverBridgeStyle = useMemo((): PrimitiveStyle => {
+    const activePlacement = floatingPosition.placement;
+    if (activePlacement.startsWith("top")) {
+      return { position: "absolute", bottom: -cardOffset, left: 0, right: 0, height: cardOffset };
+    }
+    if (activePlacement.startsWith("bottom")) {
+      return { position: "absolute", top: -cardOffset, left: 0, right: 0, height: cardOffset };
+    }
+    if (activePlacement.startsWith("left")) {
+      return { position: "absolute", right: -cardOffset, top: 0, bottom: 0, width: cardOffset };
+    }
+    return { position: "absolute", left: -cardOffset, top: 0, bottom: 0, width: cardOffset };
+  }, [floatingPosition.placement, cardOffset]);
+
   return (
     <Box id={id} onKeyDown={handleKeyDown} ref={ref} style={containerStyle} testId={testId}>
       <MeasuredView onMeasure={handleAnchorMeasure}>
@@ -192,16 +211,17 @@ export function HoverCard(props: HoverCardProps): ReactElement {
             onPointerLeave={disclosure.handleContentPointerLeave}
             style={bridgeStyle}
           >
+            <Box ariaHidden style={hoverBridgeStyle} />
             <MeasuredView onMeasure={handleFloatingMeasure}>
               <SurfaceFrame
                 emphasis="soft"
                 padding={tokens.spacing["3"] ?? 12}
-                radius={tokens.radii.md}
+                radius={tokens.radii.lg}
                 style={{
                   minWidth: 240,
                   maxWidth: 340,
                   boxSizing: "border-box",
-                  transformOrigin: resolveHoverCardOrigin(floatingPosition.placement),
+                  transformOrigin: resolveHoverCardOrigin(floatingPosition.placement, isRtl),
                   animation: cardAnimation,
                 }}
                 tier="floating"

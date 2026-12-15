@@ -1,13 +1,12 @@
 import { useState } from "react";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { Breadcrumbs, Stack, Surface, Text } from "@voloux/ui";
+import { Breadcrumbs, Icon, Stack, Surface, Text } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
 
 const defaultItems: ComponentProps<typeof Breadcrumbs>["items"] = [
-  { id: "home", label: "Home", href: "#home", icon: <StructuralIcon name="star" size={14} /> },
+  { id: "home", label: "Home", href: "#home", icon: <Icon name="house" size={14} /> },
   { id: "org", label: "Acme Corp", href: "#org" },
   { id: "projects", label: "Projects", href: "#projects" },
   { id: "gateway", label: "API Gateway", href: "#gateway" },

@@ -1,4 +1,4 @@
-import { formatCurrencyMinorUnits } from "@voloux/core";
+import { formatCurrencyMinorUnits } from "@voloux/ui/core";
 
 export function formatTierPrice(amount: number, currency: string, locale: string): string {
   const isWhole = Number.isInteger(amount);

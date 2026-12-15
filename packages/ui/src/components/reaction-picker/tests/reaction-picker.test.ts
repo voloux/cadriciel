@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ReactionPicker } from "../../../../dist/components/reaction-picker/index.js";
 
@@ -54,7 +54,10 @@ await describe("ReactionPicker", async () => {
       });
       assert.equal(expandBtn.getAttribute("aria-expanded"), "true");
 
-      const gridItem = view.getByTestId("msg-reactions-grid-item-rocket");
+      const gridItem = document.body.querySelector<HTMLElement>(
+        '[data-testid="msg-reactions-grid-item-rocket"]',
+      );
+      assert.ok(gridItem !== null);
       act(() => {
         gridItem.click();
       });

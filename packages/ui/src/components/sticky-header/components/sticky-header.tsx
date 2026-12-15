@@ -1,22 +1,29 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { SafeAreaPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, SafeAreaPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
+
+import { useDoubleTap } from "../../../hooks/use-double-tap.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis, SurfaceTier } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis, SurfaceTier } from "@voloux/ui/surface";
 
 import type { StickyHeaderProps } from "../types/sticky-header-props.js";
 
 const STICKY_SAFE_EDGES: ReadonlyArray<"top" | "left" | "right"> = ["top", "left", "right"];
 const DEFAULT_SCROLL_THRESHOLD = 8;
 const MIN_SCROLL_RAMP_PX = 32;
-const MAX_BLUR_PX = 14;
-const COMPACT_PADDING_FACTOR = 0.78;
-const MIN_COMPACT_PADDING_PX = 4;
+const HEADROOM_DELTA_PX = 6;
+
+interface HeadroomState {
+  readonly lastOffset: number;
+  readonly hidden: boolean;
+}
 
 function resolveScrollProgress(
   scrolled: boolean | undefined,
@@ -55,10 +62,68 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const systemReducedMotion = useReducedMotion();
+  const tactile = useTactileFeedback();
 
   const threshold = props.threshold ?? DEFAULT_SCROLL_THRESHOLD;
+  const hideOnScroll = props.hideOnScroll === true;
   const scrollProgress = resolveScrollProgress(props.scrolled, props.scrollOffset, threshold);
   const isPinned = scrollProgress > 0;
+
+  const [controlledHeadroom, setControlledHeadroom] = useState<HeadroomState>({
+    lastOffset: props.scrollOffset ?? 0,
+    hidden: false,
+  });
+  const [windowHidden, setWindowHidden] = useState(false);
+  const lastWindowScrollYRef = useRef(0);
+
+  if (
+    hideOnScroll &&
+    props.scrollOffset !== undefined &&
+    props.scrollOffset !== controlledHeadroom.lastOffset
+  ) {
+    const delta = props.scrollOffset - controlledHeadroom.lastOffset;
+    let nextHidden = controlledHeadroom.hidden;
+    if (props.scrollOffset <= threshold) {
+      nextHidden = false;
+    } else if (delta >= HEADROOM_DELTA_PX) {
+      nextHidden = true;
+    } else if (delta <= -HEADROOM_DELTA_PX) {
+      nextHidden = false;
+    }
+    setControlledHeadroom({ lastOffset: props.scrollOffset, hidden: nextHidden });
+  }
+
+  useEffect(() => {
+    if (!hideOnScroll || props.scrollOffset !== undefined) {
+      return undefined;
+    }
+    if (typeof globalThis.addEventListener !== "function") {
+      return undefined;
+    }
+
+    lastWindowScrollYRef.current = typeof globalThis.scrollY === "number" ? globalThis.scrollY : 0;
+
+    const handleWindowScroll = (): void => {
+      const currentY = typeof globalThis.scrollY === "number" ? globalThis.scrollY : 0;
+      const delta = currentY - lastWindowScrollYRef.current;
+      lastWindowScrollYRef.current = currentY;
+      if (currentY <= threshold) {
+        setWindowHidden(false);
+      } else if (delta >= HEADROOM_DELTA_PX) {
+        setWindowHidden(true);
+      } else if (delta <= -HEADROOM_DELTA_PX) {
+        setWindowHidden(false);
+      }
+    };
+
+    globalThis.addEventListener("scroll", handleWindowScroll, { passive: true });
+    return (): void => {
+      globalThis.removeEventListener("scroll", handleWindowScroll);
+    };
+  }, [hideOnScroll, props.scrollOffset, threshold]);
+
+  const isHidden =
+    hideOnScroll && (props.scrollOffset !== undefined ? controlledHeadroom.hidden : windowHidden);
 
   const defaultPinnedEmphasis: SurfaceEmphasis =
     config.surface.material === "liquid-glass" || config.surface.material === "frosted"
@@ -76,10 +141,16 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
     config.motion.durationScale <= 0;
 
   const resolvedPadding = resolvePadding(props.padding, tokens.spacing);
-  const compactPaddingBlock = isPinned
-    ? Math.max(MIN_COMPACT_PADDING_PX, Math.round(resolvedPadding * COMPACT_PADDING_FACTOR))
-    : resolvedPadding;
   const useSafeArea = props.safeArea ?? config.layout.safeArea === "auto";
+
+  const doubleTap = useDoubleTap({
+    onDoubleTap: () => {
+      tactile.trigger("impactLight");
+      if (typeof globalThis.scrollTo === "function") {
+        globalThis.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      }
+    },
+  });
 
   const headerStyle = useMemo((): PrimitiveStyle => {
     const transitionValue = reducedMotion
@@ -89,15 +160,14 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
           "box-shadow var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
           "backdrop-filter var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
           "border-bottom-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
-          "padding-block var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
+          "transform var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
         ].join(", ");
 
-    const blurPx = Math.round(scrollProgress * MAX_BLUR_PX);
-    const saturatePct = Math.round(100 + scrollProgress * 40);
-    const backdropFilter = blurPx > 0 ? `blur(${blurPx}px) saturate(${saturatePct}%)` : undefined;
-    const elevationShadow =
+    const borderOklch = parseColorToOklch(schemeTokens.borderSubtle);
+    const shadowAlpha = Math.round(scrollProgress * 0.1 * 1000) / 1000;
+    const interpolatedShadow =
       scrollProgress > 0
-        ? `0 ${Math.round(2 + scrollProgress * 6)}px ${Math.round(8 + scrollProgress * 16)}px -4px rgba(0, 0, 0, ${(0.04 + scrollProgress * 0.08).toFixed(3)})`
+        ? `0 ${String(Math.round(scrollProgress * 6))}px ${String(Math.round(scrollProgress * 18))}px rgba(0, 0, 0, ${String(shadowAlpha)})`
         : "none";
 
     const base: PrimitiveStyle = {
@@ -106,14 +176,14 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
       zIndex: config.layout.zIndex.sticky,
       width: "100%",
       boxSizing: "border-box",
-      paddingBlock: compactPaddingBlock,
+      paddingBlock: resolvedPadding,
       paddingInline: resolvedPadding,
-      borderWidth: 0,
       borderBottomWidth: 1,
-      borderStyle: "solid",
-      borderBottomColor: isPinned ? schemeTokens.borderSubtle : "transparent",
-      boxShadow: elevationShadow,
-      backdropFilter,
+      borderBottomStyle: "solid",
+      borderBottomColor:
+        scrollProgress > 0 ? formatColorWithAlpha(borderOklch, scrollProgress) : "transparent",
+      boxShadow: interpolatedShadow,
+      transform: isHidden ? "translate3d(0, -100%, 0)" : "translate3d(0, 0, 0)",
       transition: transitionValue,
     };
     if (props.style !== undefined) {
@@ -121,9 +191,8 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
     }
     return base;
   }, [
-    compactPaddingBlock,
     config.layout.zIndex.sticky,
-    isPinned,
+    isHidden,
     reducedMotion,
     props.style,
     resolvedPadding,
@@ -147,7 +216,6 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
       as={props.as ?? "header"}
       emphasis={resolvedEmphasis}
       id={props.id}
-      padding={resolvedPadding}
       radius={tokens.radii.none}
       ref={props.ref}
       role={props.role}
@@ -155,7 +223,14 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
       testID={props.testId}
       tier={resolvedTier}
     >
-      {innerContent}
+      <Box
+        onClick={(event) => {
+          doubleTap.handleTap(event);
+        }}
+        style={{ width: "100%" }}
+      >
+        {innerContent}
+      </Box>
     </SurfaceFrame>
   );
 }

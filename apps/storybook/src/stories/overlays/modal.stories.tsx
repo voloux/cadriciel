@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
-import { useColorScheme } from "@voloux/surface";
 import { Button, Modal, Stack, Surface, Text, VolouxProvider } from "@voloux/ui";
+import { useColorScheme } from "@voloux/ui/surface";
 
 import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
 
@@ -163,9 +163,13 @@ export const Playground: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Open Modal" }));
 
     const dialog = await body.findByRole("dialog");
-    await expect(dialog).toBeVisible();
+    await waitFor(async () => {
+      await expect(dialog).toBeVisible();
+    });
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    await expect(body.queryByRole("dialog")).toBeNull();
+    await waitFor(async () => {
+      await expect(body.queryByRole("dialog")).toBeNull();
+    });
   },
 };
 

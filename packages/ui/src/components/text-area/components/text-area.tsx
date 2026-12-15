@@ -1,18 +1,21 @@
-import { useCallback, useContext, useId, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, TextInputPrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useDoubleTap } from "../../../hooks/use-double-tap.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 import { countTextWords } from "../utils/count-text-words.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { TextAreaProps } from "../types/text-area-props.js";
 
@@ -71,6 +74,9 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const [uncontrolledValue, setUncontrolledValue] = useState(props.defaultValue ?? "");
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [customHeight, setCustomHeight] = useState<number | null>(null);
+  const [customWidth, setCustomWidth] = useState<number | null>(null);
+  const tactile = useTactileFeedback();
 
   const currentValue = isControlled ? (props.value ?? "") : uncontrolledValue;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
@@ -95,13 +101,69 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const animateAutoGrow =
     props.autoGrow === true && config.motion.layoutTransitions && !reducedMotion;
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
-  const typo = tokens.typography.md;
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const inputLineHeight = Math.round(inputFontSize * 1.45);
 
   const { onChange, onSubmitShortcut, onFocus, onBlur } = props;
+  const prevInvalidRef = useRef(isInvalid);
+
+  useEffect(() => {
+    if (isInvalid && !prevInvalidRef.current) {
+      tactile.trigger("warningError");
+    }
+    prevInvalidRef.current = isInvalid;
+  }, [isInvalid, tactile]);
+
+  const resizable = props.resizable ?? "none";
+  const canResize =
+    props.autoGrow !== true &&
+    resizable !== "none" &&
+    !isDisabled &&
+    config.interaction.resizing.enabled;
+  const defaultHeight = Math.max(48, baseRows * inputLineHeight);
+  const activeHeight = customHeight ?? defaultHeight;
+
+  const verticalResize = useResizeHandle({
+    orientation: "vertical",
+    size: activeHeight,
+    defaultSize: defaultHeight,
+    minSize: Math.max(48, inputLineHeight * 2),
+    maxSize: 640,
+    enabled: canResize,
+    onSizeChange: (nextSize) => {
+      setCustomHeight(nextSize);
+    },
+  });
+
+  const horizontalResize = useResizeHandle({
+    orientation: "horizontal",
+    size: customWidth ?? 320,
+    defaultSize: 320,
+    minSize: 160,
+    maxSize: 960,
+    enabled: canResize && resizable === "both",
+    onSizeChange: (nextSize) => {
+      setCustomWidth(nextSize);
+    },
+  });
+
+  const resizeDoubleTap = useDoubleTap({
+    enabled: canResize && config.interaction.resizing.doubleClickReset,
+    onDoubleTap: () => {
+      verticalResize.handlers.onDoubleClick();
+      setCustomHeight(null);
+      if (resizable === "both") {
+        setCustomWidth(null);
+      }
+    },
+  });
 
   const handleChangeText = useCallback(
     (nextValue: string): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
       if (!isControlled) {
         setUncontrolledValue(nextValue);
       }
@@ -109,7 +171,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
         onChange(nextValue);
       }
     },
-    [isControlled, onChange],
+    [isDisabled, isReadOnly, isControlled, onChange],
   );
 
   const handleKeyDown = useCallback(
@@ -119,17 +181,18 @@ export function TextArea(props: TextAreaProps): ReactElement {
       readonly ctrlKey: boolean;
       readonly preventDefault: () => void;
     }): void => {
-      if (isDisabled) {
+      if (isDisabled || isReadOnly) {
         return;
       }
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         if (onSubmitShortcut !== undefined) {
           event.preventDefault();
+          tactile.trigger("impactLight");
           onSubmitShortcut(currentValue);
         }
       }
     },
-    [isDisabled, onSubmitShortcut, currentValue],
+    [isDisabled, isReadOnly, onSubmitShortcut, currentValue, tactile],
   );
 
   const handleFocus = useCallback((): void => {
@@ -217,13 +280,18 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={surfaceState}
         style={{
+          position: "relative",
           display: "flex",
           flexDirection: "column",
-          padding: tokens.spacing["2.5"] ?? 10,
-          width: "100%",
+          paddingBlock: tokens.spacing["2.5"] ?? 10,
+          paddingInline: 12,
+          width: customWidth !== null && resizable === "both" ? customWidth : "100%",
+          maxWidth: "100%",
           boxSizing: "border-box",
           animation: shakeAnimation,
         }}
@@ -255,9 +323,13 @@ export function TextArea(props: TextAreaProps): ReactElement {
             backgroundColor: "transparent",
             color: schemeTokens.foreground,
             fontFamily,
-            fontSize: typo.fontSize,
-            lineHeight: `${String(typo.lineHeight)}px`,
-            height: props.autoGrow === true ? computedRows * typo.lineHeight : undefined,
+            fontSize: inputFontSize,
+            lineHeight: `${String(inputLineHeight)}px`,
+            height:
+              props.autoGrow === true
+                ? computedRows * inputLineHeight
+                : (customHeight ?? undefined),
+            resize: "none",
             transition: animateAutoGrow
               ? "height var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
               : undefined,
@@ -267,6 +339,153 @@ export function TextArea(props: TextAreaProps): ReactElement {
           testId={props.testId}
           value={currentValue}
         />
+
+        {canResize && (verticalResize.showHud || horizontalResize.showHud) ? (
+          <Box
+            ariaLive="polite"
+            role="status"
+            style={{
+              position: "absolute",
+              right: 8,
+              bottom: 24,
+              paddingBlock: 2,
+              paddingInline: 6,
+              borderRadius: tokens.radii.sm,
+              backgroundColor: schemeTokens.ramps.neutral.step12,
+              color: schemeTokens.ramps.neutral.step1,
+              pointerEvents: "none",
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-resize-hud` : undefined}
+          >
+            <TextPrimitive
+              as="span"
+              style={{
+                fontFamily,
+                fontSize: tokens.typography.xs.fontSize,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {resizable === "both"
+                ? `${String(Math.round(customWidth ?? 320))} × ${String(Math.round(activeHeight))}px`
+                : verticalResize.hudLabel}
+            </TextPrimitive>
+          </Box>
+        ) : null}
+
+        {canResize ? (
+          <Box
+            ariaLabel="Resize text area"
+            ariaOrientation={resizable === "both" ? "vertical" : "horizontal"}
+            onClick={(event) => {
+              resizeDoubleTap.handleTap({
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }}
+            onKeyDown={(event) => {
+              if (
+                resizable === "both" &&
+                (event.key === "ArrowLeft" || event.key === "ArrowRight")
+              ) {
+                horizontalResize.handlers.onKeyDown(event);
+                return;
+              }
+              verticalResize.handlers.onKeyDown(event);
+            }}
+            onLostPointerCapture={(event) => {
+              const payload = {
+                pointerId: event.pointerId ?? 1,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              };
+              verticalResize.handlers.onLostPointerCapture(payload);
+              if (resizable === "both") {
+                horizontalResize.handlers.onLostPointerCapture(payload);
+              }
+            }}
+            onPointerCancel={(event) => {
+              const payload = {
+                pointerId: event.pointerId ?? 1,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              };
+              verticalResize.handlers.onPointerCancel(payload);
+              if (resizable === "both") {
+                horizontalResize.handlers.onPointerCancel(payload);
+              }
+            }}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              const payload = {
+                pointerId: event.pointerId ?? 1,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              };
+              verticalResize.handlers.onPointerDown(payload);
+              if (resizable === "both") {
+                horizontalResize.handlers.onPointerDown(payload);
+              }
+            }}
+            onPointerMove={(event) => {
+              const payload = {
+                pointerId: event.pointerId ?? 1,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              };
+              verticalResize.handlers.onPointerMove(payload);
+              if (resizable === "both") {
+                horizontalResize.handlers.onPointerMove(payload);
+              }
+            }}
+            onPointerUp={(event) => {
+              const payload = {
+                pointerId: event.pointerId ?? 1,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              };
+              verticalResize.handlers.onPointerUp(payload);
+              if (resizable === "both") {
+                horizontalResize.handlers.onPointerUp(payload);
+              }
+            }}
+            role="separator"
+            style={{
+              position: "absolute",
+              right: 4,
+              bottom: 4,
+              width: Math.max(16, verticalResize.hitWidthPx),
+              height: Math.max(16, verticalResize.hitWidthPx),
+              display: "inline-flex",
+              alignItems: "flex-end",
+              justifyContent: "flex-end",
+              cursor: resizable === "both" ? "move" : "ns-resize",
+              touchAction: "none",
+              userSelect: "none",
+            }}
+            tabIndex={0}
+            testId={props.testId !== undefined ? `${props.testId}-resize-handle` : undefined}
+          >
+            <Box
+              ariaHidden
+              style={{
+                width: 10,
+                height: 3,
+                borderRadius: 2,
+                backgroundColor:
+                  verticalResize.isResizing || horizontalResize.isResizing
+                    ? schemeTokens.ramps.brand.step9
+                    : schemeTokens.foregroundMuted,
+                opacity: verticalResize.isResizing || horizontalResize.isResizing ? 1 : 0.55,
+              }}
+            />
+          </Box>
+        ) : null}
       </SurfaceFrame>
 
       {showCounter ? (
@@ -277,6 +496,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
               fontFamily,
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+              fontVariantNumeric: "tabular-nums",
               color: resolveCounterColor(
                 charCount,
                 props.maxLength,

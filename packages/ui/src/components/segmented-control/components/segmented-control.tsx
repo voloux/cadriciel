@@ -1,24 +1,27 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { createRovingFocusController } from "@voloux/core";
+import { createRovingFocusController } from "@voloux/ui/core";
 import {
   MotionView,
-  useHaptics,
   usePressMotion,
   useReducedMotion,
   useSlidingIndicator,
-} from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
-import { computeConcentricRadius } from "@voloux/tokens";
+} from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { computeConcentricRadius } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SegmentedControlOption } from "../types/segmented-control-option.js";
 import type { SegmentedControlProps } from "../types/segmented-control-props.js";
@@ -33,15 +36,6 @@ type SegmentRovingKey = "ArrowRight" | "ArrowLeft" | "Home" | "End";
 
 function isSegmentRovingKey(key: string): key is SegmentRovingKey {
   return key === "ArrowRight" || key === "ArrowLeft" || key === "Home" || key === "End";
-}
-
-function focusElement(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
 }
 
 interface SegmentButtonProps {
@@ -166,14 +160,14 @@ function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
         tier="micro"
       >
         {option.icon !== undefined ? (
-          <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+          <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
             {option.icon}
           </Box>
         ) : null}
         <TextPrimitive
           as="span"
           style={{
-            fontFamily: config.typography.fontFamily.sans.join(", "),
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
             fontSize,
             lineHeight: `${lineHeight}px`,
             fontWeight: resolveFontWeight(
@@ -195,11 +189,18 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
 
   const itemRefs = useRef<unknown[]>([]);
   const trackRef = useRef<unknown>(null);
   const [activeSegmentEl, setActiveSegmentEl] = useState<unknown>(null);
+  const suppressNextPressRef = useRef(false);
+  const scrubSessionRef = useRef<{
+    readonly pointerId: number;
+    readonly startX: number;
+    activated: boolean;
+    lastIndex: number;
+  } | null>(null);
 
   const initialDefault = useMemo(() => {
     if (props.defaultValue !== undefined) {
@@ -250,18 +251,114 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
       if (!isControlled) {
         setUncontrolledValue(optionValue);
       }
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onChange !== undefined) {
         onChange(optionValue);
       }
     },
-    [isGroupDisabled, isControlled, haptics, onChange],
+    [isGroupDisabled, isControlled, tactile, onChange],
+  );
+
+  const isRtl = config.layout.direction === "rtl";
+  const scrubEnabled =
+    !isGroupDisabled && options.length > 1 && config.interaction.scrubbing.enabled;
+
+  const handleTrackPointerDown = useCallback(
+    (event: { readonly pointerId?: number | undefined; readonly clientX: number }): void => {
+      if (!scrubEnabled) {
+        return;
+      }
+      scrubSessionRef.current = {
+        pointerId: event.pointerId ?? 1,
+        startX: event.clientX,
+        activated: false,
+        lastIndex: selectedIndex,
+      };
+    },
+    [scrubEnabled, selectedIndex],
+  );
+
+  const handleTrackPointerMove = useCallback(
+    (event: {
+      readonly pointerId?: number | undefined;
+      readonly clientX: number;
+      readonly currentTarget?:
+        | {
+            readonly getBoundingClientRect?: () => {
+              readonly left: number;
+              readonly width: number;
+            };
+          }
+        | undefined;
+    }): void => {
+      const session = scrubSessionRef.current;
+      if (!scrubEnabled || session === null || session.pointerId !== (event.pointerId ?? 1)) {
+        return;
+      }
+      if (!session.activated) {
+        if (Math.abs(event.clientX - session.startX) < 4) {
+          return;
+        }
+        session.activated = true;
+        safeSetPointerCapture(event.currentTarget, session.pointerId);
+      }
+      const rect = event.currentTarget?.getBoundingClientRect?.();
+      if (rect === undefined || rect.width <= 0 || options.length === 0) {
+        return;
+      }
+      const rawRatio = Math.max(0, Math.min(0.9999, (event.clientX - rect.left) / rect.width));
+      const ratio = isRtl ? 1 - rawRatio : rawRatio;
+      const targetIndex = Math.min(
+        options.length - 1,
+        Math.max(0, Math.floor(ratio * options.length)),
+      );
+      if (targetIndex === session.lastIndex) {
+        return;
+      }
+      const targetOption = options[targetIndex];
+      if (targetOption === undefined || targetOption.disabled === true) {
+        return;
+      }
+      session.lastIndex = targetIndex;
+      const targetNode = itemRefs.current[targetIndex];
+      if (targetNode !== undefined && targetNode !== null) {
+        setActiveSegmentEl(targetNode);
+      }
+      selectOption(targetOption.value, targetOption.disabled);
+    },
+    [isRtl, options, scrubEnabled, selectOption],
+  );
+
+  const handleTrackPointerEnd = useCallback(
+    (event: {
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+    }): void => {
+      const session = scrubSessionRef.current;
+      if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+        return;
+      }
+      if (session.activated) {
+        safeReleasePointerCapture(event.currentTarget, session.pointerId);
+        suppressNextPressRef.current = true;
+      }
+      scrubSessionRef.current = null;
+    },
+    [],
   );
 
   const handleKeyDown = useCallback(
     (currentIndex: number, event: SegmentKeyEvent): void => {
       if (isGroupDisabled || !isSegmentRovingKey(event.key)) {
         return;
+      }
+      let mappedKey: SegmentRovingKey = event.key;
+      if (isRtl) {
+        if (event.key === "ArrowRight") {
+          mappedKey = "ArrowLeft";
+        } else if (event.key === "ArrowLeft") {
+          mappedKey = "ArrowRight";
+        }
       }
       const controller = createRovingFocusController({
         count: options.length,
@@ -270,17 +367,17 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
         initialIndex: currentIndex,
         disabledIndices,
       });
-      const nextIndex = controller.move(event.key);
+      const nextIndex = controller.move(mappedKey);
       if (nextIndex >= 0 && nextIndex !== currentIndex) {
         event.preventDefault();
         const nextOption = options[nextIndex];
         if (nextOption !== undefined) {
           selectOption(nextOption.value, nextOption.disabled);
-          focusElement(itemRefs.current[nextIndex]);
+          focusDomElement(itemRefs.current[nextIndex]);
         }
       }
     },
-    [isGroupDisabled, options, disabledIndices, selectOption],
+    [isGroupDisabled, isRtl, options, disabledIndices, selectOption],
   );
 
   const trackPadding = tokens.spacing["1"] ?? 4;
@@ -308,17 +405,24 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
       display: fullWidth ? "flex" : "inline-flex",
       width: fullWidth ? "100%" : undefined,
       boxSizing: "border-box",
+      touchAction: scrubEnabled ? "none" : undefined,
+      userSelect: scrubEnabled ? "none" : undefined,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [fullWidth, props.style]);
+  }, [fullWidth, props.style, scrubEnabled]);
 
   return (
     <Box
       ariaLabel={props.ariaLabel}
       id={props.id}
+      onLostPointerCapture={handleTrackPointerEnd}
+      onPointerCancel={handleTrackPointerEnd}
+      onPointerDown={handleTrackPointerDown}
+      onPointerMove={handleTrackPointerMove}
+      onPointerUp={handleTrackPointerEnd}
       ref={props.ref}
       role="radiogroup"
       style={containerStyle}
@@ -336,6 +440,7 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
           gridTemplateColumns:
             optionCount > 0 ? `repeat(${String(optionCount)}, minmax(0, 1fr))` : undefined,
           alignItems: "center",
+          minHeight: controlHeight,
           width: fullWidth ? "100%" : undefined,
           boxSizing: "border-box",
         }}
@@ -355,6 +460,7 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
                     top: 0,
                     left: 0,
                     ...indicator.indicatorStyle,
+                    boxSizing: "border-box",
                     pointerEvents: "none",
                     zIndex: 0,
                   }
@@ -364,6 +470,7 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
                     bottom: trackPadding,
                     insetInlineStart: `calc(${String(trackPadding)}px + ((100% - ${String(trackPadding * 2)}px) / ${String(optionCount)}) * ${String(selectedIndex)})`,
                     width: `calc((100% - ${String(trackPadding * 2)}px) / ${String(optionCount)})`,
+                    boxSizing: "border-box",
                     transition: "none",
                     pointerEvents: "none",
                     zIndex: 0,
@@ -434,6 +541,10 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
                 handleKeyDown(idx, event);
               }}
               onPress={() => {
+                if (suppressNextPressRef.current) {
+                  suppressNextPressRef.current = false;
+                  return;
+                }
                 selectOption(option.value, option.disabled);
               }}
               onPressIn={() => {

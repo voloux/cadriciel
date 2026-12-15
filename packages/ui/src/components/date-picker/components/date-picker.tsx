@@ -6,16 +6,16 @@ import {
   usePresence,
   usePressMotion,
   useReducedMotion,
-} from "@voloux/motion";
+} from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
@@ -27,9 +27,9 @@ import { parseIsoDate } from "../../calendar/utils/parse-iso-date.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { DatePickerProps } from "../types/date-picker-props.js";
 
@@ -162,6 +162,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const [draftText, setDraftText] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const initialParsed = parseIsoDate(committedValue);
+  const [viewYear, setViewYear] = useState<number | undefined>(initialParsed?.year);
+  const [viewMonth, setViewMonth] = useState<number | undefined>(initialParsed?.month);
   const popoverPresence = usePresence(open, { reducedMotion });
   const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ANCHOR_RECT);
   const [inputFocused, setInputFocused] = useState(false);
@@ -195,6 +198,11 @@ export function DatePicker(props: DatePickerProps): ReactElement {
       if (!isControlled) {
         setUncontrolledValue(nextValue);
       }
+      const parsedNext = parseIsoDate(nextValue);
+      if (parsedNext !== null) {
+        setViewYear(parsedNext.year);
+        setViewMonth(parsedNext.month);
+      }
       setDraftText(null);
       if (onChange !== undefined) {
         onChange(nextValue);
@@ -224,11 +232,14 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const handleSelectDate = useCallback(
     (isoDate: string): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
       haptics.trigger("selection");
       commitDate(isoDate);
       setOpen(false);
     },
-    [haptics, commitDate],
+    [isDisabled, isReadOnly, haptics, commitDate],
   );
 
   const handleToday = useCallback((): void => {
@@ -282,6 +293,11 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     [isDisabled, isReadOnly, open, closeOverlay],
   );
 
+  const handleCalendarMonthChange = useCallback((nextYear: number, nextMonth: number): void => {
+    setViewYear(nextYear);
+    setViewMonth(nextMonth);
+  }, []);
+
   const floatingPosition = useFloatingPosition({
     open: open && !isNativeSheet,
     anchorRect,
@@ -291,22 +307,23 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   });
   const openUpward = floatingPosition.placement.startsWith("top");
 
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
       display: "inline-flex",
       flexDirection: "column",
       width: 240,
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: uiFontFamily,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily.sans, props.style]);
+  }, [uiFontFamily, props.style]);
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
-  const parsedCurrent = parseIsoDate(committedValue);
 
   let frameState: SurfaceInteractionState = "rest";
   if (isDisabled) {
@@ -343,7 +360,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           gap: tokens.spacing["2"] ?? 8,
           boxSizing: "border-box",
         }}
-        tier="raised"
+        tier="recessed"
         tone="neutral"
       >
         <TextInputPrimitive
@@ -366,7 +383,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             borderWidth: 0,
             backgroundColor: "transparent",
             color: schemeTokens.foreground,
+            fontFamily: uiFontFamily,
             fontSize: tokens.typography.sm.fontSize,
+            fontVariantNumeric: "tabular-nums",
             outline: "none",
             minWidth: 0,
           }}
@@ -396,6 +415,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           }}
           onKeyDown={handleKeyDown}
           onPress={handleToggle}
+          role="combobox"
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -418,7 +438,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           testId={prefix !== undefined ? `${prefix}trigger` : undefined}
           type="button"
         >
-          <StructuralIcon name="calendar" size={16} />
+          <Icon name="calendar3" size={16} />
         </PressablePrimitive>
       </SurfaceFrame>
 
@@ -449,7 +469,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           tier="micro"
         >
           <SurfaceFrame
-            emphasis="outline"
+            ariaLabel={props.ariaLabel ?? "Choose date"}
+            emphasis="soft"
             id={popoverId}
             padding={tokens.spacing["2"] ?? 8}
             radius={tokens.radii.lg}
@@ -527,17 +548,18 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
             <Calendar
               disabledDates={props.disabledDates}
+              embedded
               firstDayOfWeek={props.firstDayOfWeek}
               maxDate={maxDate}
               minDate={minDate}
-              month={parsedCurrent !== null ? parsedCurrent.month : undefined}
+              month={viewMonth}
+              onMonthChange={handleCalendarMonthChange}
               onSelectDate={handleSelectDate}
-              style={{ borderWidth: 0, padding: 0 }}
               testId={prefix !== undefined ? `${prefix}calendar` : undefined}
               todayDate={todayDate}
               tone={tone}
               value={committedValue}
-              year={parsedCurrent !== null ? parsedCurrent.year : undefined}
+              year={viewYear}
             />
 
             <Box

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { useColorScheme } from "@voloux/surface";
 import { Badge, Button, Card, Grid, Image, Stack, Text, VolouxProvider } from "@voloux/ui";
+import { useColorScheme } from "@voloux/ui/surface";
 
 import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
 import { sampleMedia } from "../../constants/sample-media.js";
@@ -123,7 +123,13 @@ const meta = {
     padding: 16,
     radius: 12,
     header: (
-      <Stack align="center" direction="horizontal" justify="between">
+      <Stack
+        align="center"
+        direction="horizontal"
+        gap="3"
+        justify="between"
+        style={{ width: "100%" }}
+      >
         <Text size="md" weight="semibold">
           Production Cluster
         </Text>
@@ -136,7 +142,13 @@ const meta = {
       </Text>
     ),
     footer: (
-      <Stack align="center" direction="horizontal" justify="between">
+      <Stack
+        align="center"
+        direction="horizontal"
+        gap="3"
+        justify="between"
+        style={{ width: "100%" }}
+      >
         <Text size="xs" tone="secondary">
           Updated 2 minutes ago
         </Text>

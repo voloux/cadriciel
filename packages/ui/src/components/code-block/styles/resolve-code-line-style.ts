@@ -1,5 +1,5 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { CodeLineItem } from "../types/code-line-item.js";
 
@@ -20,9 +20,9 @@ export function resolveCodeLineStyle(
         paddingInline: padX,
         backgroundColor: schemeTokens.ramps.success.step3,
         borderWidth: 0,
-        borderLeftWidth: 2,
-        borderLeftColor: schemeTokens.ramps.success.step9,
-        borderStyle: "solid",
+        borderInlineStartWidth: 2,
+        borderInlineStartStyle: "solid",
+        borderInlineStartColor: schemeTokens.ramps.success.step9,
       },
       marker: "+",
       markerColor: schemeTokens.ramps.success.step11,
@@ -38,9 +38,9 @@ export function resolveCodeLineStyle(
         paddingInline: padX,
         backgroundColor: schemeTokens.ramps.danger.step3,
         borderWidth: 0,
-        borderLeftWidth: 2,
-        borderLeftColor: schemeTokens.ramps.danger.step9,
-        borderStyle: "solid",
+        borderInlineStartWidth: 2,
+        borderInlineStartStyle: "solid",
+        borderInlineStartColor: schemeTokens.ramps.danger.step9,
       },
       marker: "-",
       markerColor: schemeTokens.ramps.danger.step11,
@@ -56,9 +56,9 @@ export function resolveCodeLineStyle(
         paddingInline: padX,
         backgroundColor: schemeTokens.ramps.brand.step3,
         borderWidth: 0,
-        borderLeftWidth: 2,
-        borderLeftColor: schemeTokens.ramps.brand.step9,
-        borderStyle: "solid",
+        borderInlineStartWidth: 2,
+        borderInlineStartStyle: "solid",
+        borderInlineStartColor: schemeTokens.ramps.brand.step9,
       },
       marker: " ",
       markerColor: schemeTokens.ramps.brand.step11,
@@ -72,9 +72,9 @@ export function resolveCodeLineStyle(
       alignItems: "flex-start",
       paddingInline: padX,
       borderWidth: 0,
-      borderLeftWidth: 2,
-      borderLeftColor: "transparent",
-      borderStyle: "solid",
+      borderInlineStartWidth: 2,
+      borderInlineStartStyle: "solid",
+      borderInlineStartColor: "transparent",
     },
     marker: " ",
     markerColor: schemeTokens.foregroundMuted,

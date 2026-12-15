@@ -1,33 +1,49 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createToastQueueMachine, resolveSwipeCommit } from "@voloux/core";
-import { supportsCssMotion, usePresence, useReducedMotion } from "@voloux/motion";
+import { createToastQueueMachine } from "@voloux/ui/core";
+import { supportsCssMotion, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PortalPrimitive,
   PressablePrimitive,
-  StructuralIcon,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { Spinner } from "../../spinner/index.js";
 import { resolveToastPositionStyle } from "../styles/resolve-toast-position-style.js";
 
 import type { ReactElement } from "react";
 
-import type { ToastItem } from "@voloux/core";
-import type { PrimitiveStyle, StructuralIconName } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { ToastItem } from "@voloux/ui/core";
+import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { ToastEntry } from "../types/toast-entry.js";
 import type { ToastProps } from "../types/toast-props.js";
 
-interface SwipeDragState {
-  readonly id: string;
-  readonly startX: number;
-  readonly startTime: number;
-  readonly pointerId: number | undefined;
+interface ToastCardProps {
+  readonly item: ToastItem;
+  readonly entry: ToastEntry | undefined;
+  readonly isTopPosition: boolean;
+  readonly isDismissible: boolean;
+  readonly actionLabel: string | undefined;
+  readonly paused: boolean;
+  readonly reducedMotion: boolean;
+  readonly isRtl: boolean;
+  readonly useGpuCountdown: boolean;
+  readonly remainingPercent: number;
+  readonly focusRingShadow: string;
+  readonly toastAnimation: string | undefined;
+  readonly testId: string | undefined;
+  readonly onDismiss: (id: string) => void;
+  readonly onActionPress: (id: string, entry: ToastEntry | undefined) => void;
+  readonly onPauseChange: (holding: boolean) => void;
 }
 
 function mapToastToneToSurfaceTone(tone: ToastItem["tone"]): SemanticTone {
@@ -37,20 +53,348 @@ function mapToastToneToSurfaceTone(tone: ToastItem["tone"]): SemanticTone {
   return tone;
 }
 
-function resolveToastIcon(tone: ToastItem["tone"]): StructuralIconName {
+function resolveToastIcon(tone: ToastItem["tone"]): BootstrapIconName {
   if (tone === "success") {
     return "check-circle";
   }
   if (tone === "warning") {
-    return "alert-triangle";
+    return "exclamation-triangle";
   }
   if (tone === "danger") {
-    return "alert-circle";
+    return "exclamation-circle";
   }
   if (tone === "loading") {
-    return "refresh";
+    return "arrow-clockwise";
   }
-  return "info";
+  return "info-circle";
+}
+
+function ToastCard(props: ToastCardProps): ReactElement {
+  const {
+    item,
+    entry,
+    isTopPosition,
+    isDismissible,
+    actionLabel,
+    paused,
+    reducedMotion,
+    isRtl,
+    useGpuCountdown,
+    remainingPercent,
+    focusRingShadow,
+    toastAnimation,
+    testId,
+    onDismiss,
+    onActionPress,
+    onPauseChange,
+  } = props;
+
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const [hoveredControl, setHoveredControl] = useState<"action" | "dismiss" | null>(null);
+  const [focusedControl, setFocusedControl] = useState<"action" | "dismiss" | null>(null);
+
+  const surfaceTone = mapToastToneToSurfaceTone(item.tone);
+  const isAlert = item.tone === "danger" || item.tone === "warning";
+  const ramp = schemeTokens.ramps[surfaceTone];
+  const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
+
+  const horizontalSwipe = useSwipeGesture({
+    axis: "horizontal",
+    enabled: isDismissible,
+    onSwipeCommit: () => {
+      onDismiss(item.id);
+    },
+  });
+
+  const verticalSwipe = useSwipeGesture({
+    axis: "vertical",
+    enabled: isDismissible,
+    allowNegative: isTopPosition,
+    allowPositive: !isTopPosition,
+    onSwipeCommit: () => {
+      onDismiss(item.id);
+    },
+  });
+
+  const isSwiping = horizontalSwipe.isSwiping || verticalSwipe.isSwiping;
+  const offsetX = horizontalSwipe.offsetPx;
+  const offsetY = verticalSwipe.offsetPx;
+  const dragDistance = Math.max(Math.abs(offsetX), Math.abs(offsetY));
+
+  let cardOpacity = 1;
+  if (dragDistance > 0) {
+    cardOpacity = Math.max(0.25, 1 - dragDistance / 200);
+  } else if (paused) {
+    cardOpacity = 0.98;
+  }
+
+  return (
+    <Box
+      onLostPointerCapture={
+        isDismissible
+          ? (event) => {
+              horizontalSwipe.handlers.onLostPointerCapture(event);
+              verticalSwipe.handlers.onLostPointerCapture(event);
+              onPauseChange(false);
+            }
+          : undefined
+      }
+      onPointerCancel={
+        isDismissible
+          ? (event) => {
+              horizontalSwipe.handlers.onPointerCancel(event);
+              verticalSwipe.handlers.onPointerCancel(event);
+              onPauseChange(false);
+            }
+          : undefined
+      }
+      onPointerDown={
+        isDismissible
+          ? (event) => {
+              onPauseChange(true);
+              horizontalSwipe.handlers.onPointerDown(event);
+              verticalSwipe.handlers.onPointerDown(event);
+            }
+          : () => {
+              onPauseChange(true);
+            }
+      }
+      onPointerMove={
+        isDismissible
+          ? (event) => {
+              horizontalSwipe.handlers.onPointerMove(event);
+              verticalSwipe.handlers.onPointerMove(event);
+            }
+          : undefined
+      }
+      onPointerUp={
+        isDismissible
+          ? (event) => {
+              horizontalSwipe.handlers.onPointerUp(event);
+              verticalSwipe.handlers.onPointerUp(event);
+              onPauseChange(false);
+            }
+          : () => {
+              onPauseChange(false);
+            }
+      }
+      style={{
+        width: "100%",
+        touchAction: isDismissible ? "none" : undefined,
+        transform:
+          offsetX !== 0 || offsetY !== 0
+            ? `translate3d(${String(offsetX)}px, ${String(offsetY)}px, 0)`
+            : undefined,
+        opacity: cardOpacity,
+        transition:
+          !isSwiping && !reducedMotion
+            ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
+            : undefined,
+        animation: toastAnimation,
+      }}
+    >
+      <SurfaceFrame
+        emphasis="soft"
+        radius={tokens.radii.md}
+        role={isAlert ? "alert" : "status"}
+        style={{
+          position: "relative",
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "flex-start",
+          gap: tokens.spacing["3"] ?? 12,
+          padding: tokens.spacing["3"] ?? 12,
+          minWidth: 280,
+          width: "100%",
+          boxSizing: "border-box",
+        }}
+        testID={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
+        tier="overlay"
+        tone={surfaceTone}
+      >
+        <Box
+          ariaHidden
+          style={{
+            display: "inline-flex",
+            marginTop: 2,
+            color: ramp.step11,
+            animation:
+              !reducedMotion && item.tone === "success"
+                ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                : undefined,
+          }}
+        >
+          {item.tone === "loading" ? (
+            <Spinner size={16} tone={surfaceTone} />
+          ) : (
+            <Icon name={resolveToastIcon(item.tone)} size={18} />
+          )}
+        </Box>
+        <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
+          <TextPrimitive
+            as="span"
+            style={{
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              fontSize: tokens.typography.sm.fontSize,
+              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+              fontWeight: resolveFontWeight(config.typography.weights.semibold),
+              color: schemeTokens.foreground,
+            }}
+          >
+            {item.title}
+          </TextPrimitive>
+          {item.description !== undefined && item.description.length > 0 ? (
+            <TextPrimitive
+              as="span"
+              style={{
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                color: schemeTokens.foregroundMuted,
+              }}
+            >
+              {item.description}
+            </TextPrimitive>
+          ) : null}
+        </Box>
+        {actionLabel !== undefined && actionLabel.length > 0 ? (
+          <PressablePrimitive
+            onBlur={() => {
+              setFocusedControl((prev) => (prev === "action" ? null : prev));
+            }}
+            onFocus={() => {
+              setFocusedControl("action");
+            }}
+            onHoverIn={() => {
+              setHoveredControl("action");
+            }}
+            onHoverOut={() => {
+              setHoveredControl((prev) => (prev === "action" ? null : prev));
+            }}
+            onPress={() => {
+              onActionPress(item.id, entry);
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              height: 28,
+              paddingInline: 8,
+              paddingBlock: 4,
+              borderRadius: tokens.radii.sm,
+              borderWidth: 0,
+              outlineStyle: "none",
+              backgroundColor: hoveredControl === "action" ? ramp.step4 : "transparent",
+              boxShadow: focusedControl === "action" ? focusRingShadow : undefined,
+              color: ramp.step11,
+              fontSize: tokens.typography.xs.fontSize,
+              fontWeight: resolveFontWeight(config.typography.weights.semibold),
+              transition: !reducedMotion
+                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                : undefined,
+            }}
+            testId={testId !== undefined ? `${testId}-action-${item.id}` : undefined}
+            type="button"
+          >
+            <TextPrimitive
+              as="span"
+              style={{
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontSize: tokens.typography.xs.fontSize,
+                fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                color: ramp.step11,
+              }}
+            >
+              {actionLabel}
+            </TextPrimitive>
+          </PressablePrimitive>
+        ) : null}
+        {isDismissible ? (
+          <PressablePrimitive
+            ariaLabel={`Dismiss ${item.title}`}
+            onBlur={() => {
+              setFocusedControl((prev) => (prev === "dismiss" ? null : prev));
+            }}
+            onFocus={() => {
+              setFocusedControl("dismiss");
+            }}
+            onHoverIn={() => {
+              setHoveredControl("dismiss");
+            }}
+            onHoverOut={() => {
+              setHoveredControl((prev) => (prev === "dismiss" ? null : prev));
+            }}
+            onPress={() => {
+              onDismiss(item.id);
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 28,
+              height: 28,
+              marginTop: -2,
+              padding: 0,
+              borderRadius: tokens.radii.sm,
+              borderWidth: 0,
+              outlineStyle: "none",
+              backgroundColor:
+                hoveredControl === "dismiss" || focusedControl === "dismiss"
+                  ? schemeTokens.ramps.neutral.step4
+                  : "transparent",
+              boxShadow: focusedControl === "dismiss" ? focusRingShadow : undefined,
+              color: schemeTokens.foregroundMuted,
+              transition: !reducedMotion
+                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                : undefined,
+            }}
+            testId={testId !== undefined ? `${testId}-dismiss-${item.id}` : undefined}
+            type="button"
+          >
+            <Icon name="x-lg" size={14} />
+          </PressablePrimitive>
+        ) : null}
+        {hasFiniteDuration ? (
+          <Box
+            ariaHidden
+            style={{
+              position: "absolute",
+              insetInline: 0,
+              bottom: 0,
+              height: 2,
+              backgroundColor: "transparent",
+            }}
+          >
+            <Box
+              style={
+                useGpuCountdown
+                  ? {
+                      height: "100%",
+                      width: "100%",
+                      transformOrigin: isRtl ? "right center" : "left center",
+                      backgroundColor: ramp.step9,
+                      animation: reducedMotion
+                        ? undefined
+                        : `vx-countdown-x ${String(item.durationMs)}ms linear 0ms 1 normal forwards ${paused ? "paused" : "running"}`,
+                    }
+                  : {
+                      height: "100%",
+                      width: `${String(remainingPercent)}%`,
+                      backgroundColor: ramp.step9,
+                      transition: paused || reducedMotion ? undefined : "width 100ms linear",
+                    }
+              }
+              testId={testId !== undefined ? `${testId}-progress-${item.id}` : undefined}
+            />
+          </Box>
+        ) : null}
+      </SurfaceFrame>
+    </Box>
+  );
 }
 
 export function Toast(props: ToastProps): ReactElement | null {
@@ -60,20 +404,24 @@ export function Toast(props: ToastProps): ReactElement | null {
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = config.layout.direction === "rtl";
+  const tactile = useTactileFeedback();
 
   const position = props.position ?? config.defaults.toast.position;
   const maxVisible = props.maxVisible ?? 3;
   const defaultDurationMs = props.defaultDurationMs ?? 4500;
 
   const [dismissedIds, setDismissedIds] = useState<readonly string[]>([]);
-  const [paused, setPaused] = useState(false);
+  const [pointerHovered, setPointerHovered] = useState(false);
+  const [pointerHolding, setPointerHolding] = useState(false);
+  const [regionFocused, setRegionFocused] = useState(false);
   const [remainingById, setRemainingById] = useState<Readonly<Record<string, number>>>({});
-  const [dragOffsets, setDragOffsets] = useState<Readonly<Record<string, number>>>({});
-  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+
+  const paused = pointerHovered || pointerHolding || regionFocused;
 
   const remainingMapRef = useRef<Map<string, number>>(new Map());
   const timerStartRef = useRef<Map<string, number>>(new Map());
-  const swipeDragRef = useRef<SwipeDragState | null>(null);
   const useGpuCountdown = supportsCssMotion();
 
   const sourceEntries = useMemo((): readonly ToastEntry[] => {
@@ -232,21 +580,42 @@ export function Toast(props: ToastProps): ReactElement | null {
 
   const handleDismiss = useCallback(
     (id: string): void => {
+      tactile.trigger("impactLight");
       remainingMapRef.current.delete(id);
       setDismissedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
       if (onDismiss !== undefined) {
         onDismiss(id);
       }
     },
-    [onDismiss],
+    [onDismiss, tactile],
+  );
+
+  const handleActionPress = useCallback(
+    (id: string, entry: ToastEntry | undefined): void => {
+      tactile.trigger("selection");
+      if (entry?.onAction !== undefined) {
+        entry.onAction();
+      } else if (onAction !== undefined) {
+        onAction(id);
+      }
+    },
+    [onAction, tactile],
   );
 
   const handlePointerEnter = useCallback((): void => {
-    setPaused(true);
+    setPointerHovered(true);
   }, []);
 
   const handlePointerLeave = useCallback((): void => {
-    setPaused(false);
+    setPointerHovered(false);
+  }, []);
+
+  const handleRegionFocus = useCallback((): void => {
+    setRegionFocused(true);
+  }, []);
+
+  const handleRegionBlur = useCallback((): void => {
+    setRegionFocused(false);
   }, []);
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
@@ -288,6 +657,8 @@ export function Toast(props: ToastProps): ReactElement | null {
       ariaLabel={props.ariaLabel ?? "Notifications"}
       ariaLive={hasAssertive ? "assertive" : "polite"}
       id={props.id}
+      onBlur={handleRegionBlur}
+      onFocus={handleRegionFocus}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       role="region"
@@ -296,277 +667,34 @@ export function Toast(props: ToastProps): ReactElement | null {
     >
       {activeQueue.visible.map((item) => {
         const entry = activeQueue.entryMap.get(item.id);
-        const surfaceTone = mapToastToneToSurfaceTone(item.tone);
-        const isAlert = item.tone === "danger" || item.tone === "warning";
         const actionLabel = entry?.actionLabel ?? props.actionLabel;
         const isDismissible = (entry?.dismissible ?? props.dismissible) !== false;
-        const ramp = schemeTokens.ramps[surfaceTone];
         const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
         const currentRemaining = remainingById[item.id] ?? item.durationMs;
         const remainingPercent = hasFiniteDuration
           ? Math.max(0, Math.min(100, (currentRemaining / item.durationMs) * 100))
           : 0;
-        const dragOffset = dragOffsets[item.id] ?? 0;
-
-        let cardOpacity = 1;
-        if (dragOffset !== 0) {
-          cardOpacity = Math.max(0.25, 1 - Math.abs(dragOffset) / 200);
-        } else if (paused) {
-          cardOpacity = 0.98;
-        }
 
         return (
-          <Box
+          <ToastCard
+            actionLabel={actionLabel}
+            entry={entry}
+            focusRingShadow={focusRingShadow}
+            isDismissible={isDismissible}
+            isRtl={isRtl}
+            isTopPosition={isTopPosition}
+            item={item}
             key={item.id}
-            onPointerCancel={
-              isDismissible
-                ? (event) => {
-                    const drag = swipeDragRef.current;
-                    if (drag?.pointerId !== undefined) {
-                      event.currentTarget?.releasePointerCapture?.(drag.pointerId);
-                    }
-                    swipeDragRef.current = null;
-                    setDraggingId((prev) => (prev === item.id ? null : prev));
-                    setDragOffsets((prev) => ({ ...prev, [item.id]: 0 }));
-                  }
-                : undefined
-            }
-            onPointerDown={
-              isDismissible
-                ? (event) => {
-                    if (event.pointerId !== undefined) {
-                      event.currentTarget?.setPointerCapture?.(event.pointerId);
-                    }
-                    swipeDragRef.current = {
-                      id: item.id,
-                      startX: event.clientX,
-                      startTime: Date.now(),
-                      pointerId: event.pointerId,
-                    };
-                    setDraggingId(item.id);
-                  }
-                : undefined
-            }
-            onPointerMove={
-              isDismissible
-                ? (event) => {
-                    const drag = swipeDragRef.current;
-                    if (drag === null || drag.id !== item.id) {
-                      return;
-                    }
-                    const deltaX = event.clientX - drag.startX;
-                    setDragOffsets((prev) => ({ ...prev, [item.id]: deltaX }));
-                  }
-                : undefined
-            }
-            onPointerUp={
-              isDismissible
-                ? (event) => {
-                    const drag = swipeDragRef.current;
-                    if (drag === null || drag.id !== item.id) {
-                      return;
-                    }
-                    if (drag.pointerId !== undefined) {
-                      event.currentTarget?.releasePointerCapture?.(drag.pointerId);
-                    }
-                    const deltaX = event.clientX - drag.startX;
-                    const elapsedSec = Math.max(0.016, (Date.now() - drag.startTime) / 1000);
-                    const velocity = deltaX / elapsedSec;
-                    const commit = resolveSwipeCommit({ offset: deltaX, velocity });
-                    swipeDragRef.current = null;
-                    setDraggingId((prev) => (prev === item.id ? null : prev));
-                    setDragOffsets((prev) => ({ ...prev, [item.id]: 0 }));
-                    if (commit.committed) {
-                      handleDismiss(item.id);
-                    }
-                  }
-                : undefined
-            }
-            style={{
-              width: "100%",
-              touchAction: isDismissible ? "pan-y" : undefined,
-              transform: dragOffset !== 0 ? `translateX(${String(dragOffset)}px)` : undefined,
-              opacity: cardOpacity,
-              transition:
-                draggingId !== item.id && !reducedMotion
-                  ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
-                  : undefined,
-              animation: toastAnimation,
-            }}
-          >
-            <SurfaceFrame
-              emphasis="soft"
-              radius={tokens.radii.md}
-              role={isAlert ? "alert" : "status"}
-              style={{
-                position: "relative",
-                overflow: "hidden",
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "flex-start",
-                gap: tokens.spacing["3"] ?? 12,
-                padding: tokens.spacing["3"] ?? 12,
-                minWidth: 280,
-                width: "100%",
-                boxSizing: "border-box",
-              }}
-              testID={props.testId !== undefined ? `${props.testId}-item-${item.id}` : undefined}
-              tier="overlay"
-              tone={surfaceTone}
-            >
-              <Box
-                ariaHidden
-                style={{
-                  display: "inline-flex",
-                  marginTop: 2,
-                  color: ramp.step11,
-                  animation: (() => {
-                    if (reducedMotion) {
-                      return undefined;
-                    }
-                    if (item.tone === "loading") {
-                      return "vx-spin 0.85s linear infinite";
-                    }
-                    if (item.tone === "success") {
-                      return "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
-                    }
-                    return undefined;
-                  })(),
-                }}
-              >
-                <StructuralIcon name={resolveToastIcon(item.tone)} size={18} />
-              </Box>
-              <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
-                    fontSize: tokens.typography.sm.fontSize,
-                    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                    color: schemeTokens.foreground,
-                  }}
-                >
-                  {item.title}
-                </TextPrimitive>
-                {item.description !== undefined && item.description.length > 0 ? (
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
-                      fontSize: tokens.typography.xs.fontSize,
-                      lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                      color: schemeTokens.foregroundMuted,
-                    }}
-                  >
-                    {item.description}
-                  </TextPrimitive>
-                ) : null}
-              </Box>
-              {actionLabel !== undefined && actionLabel.length > 0 ? (
-                <PressablePrimitive
-                  onPress={() => {
-                    if (entry?.onAction !== undefined) {
-                      entry.onAction();
-                    } else if (onAction !== undefined) {
-                      onAction(item.id);
-                    }
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    minHeight: config.geometry.touchTargetMin,
-                    paddingInline: 8,
-                    paddingBlock: 4,
-                    borderWidth: 0,
-                    backgroundColor: "transparent",
-                    color: ramp.step11,
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                  }}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-action-${item.id}` : undefined
-                  }
-                  type="button"
-                >
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
-                      fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                      color: ramp.step11,
-                    }}
-                  >
-                    {actionLabel}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              ) : null}
-              {isDismissible ? (
-                <PressablePrimitive
-                  ariaLabel={`Dismiss ${item.title}`}
-                  onPress={() => {
-                    handleDismiss(item.id);
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    minWidth: config.geometry.touchTargetMin,
-                    minHeight: config.geometry.touchTargetMin,
-                    padding: 4,
-                    borderWidth: 0,
-                    backgroundColor: "transparent",
-                    color: schemeTokens.foregroundMuted,
-                  }}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-dismiss-${item.id}` : undefined
-                  }
-                  type="button"
-                >
-                  <StructuralIcon name="close" size={14} />
-                </PressablePrimitive>
-              ) : null}
-              {hasFiniteDuration ? (
-                <Box
-                  ariaHidden
-                  style={{
-                    position: "absolute",
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 2,
-                    backgroundColor: "transparent",
-                  }}
-                >
-                  <Box
-                    style={
-                      useGpuCountdown
-                        ? {
-                            height: "100%",
-                            width: "100%",
-                            transformOrigin: "left center",
-                            backgroundColor: ramp.step9,
-                            animation: reducedMotion
-                              ? undefined
-                              : `vx-countdown-x ${String(item.durationMs)}ms linear 0ms 1 normal forwards ${paused ? "paused" : "running"}`,
-                          }
-                        : {
-                            height: "100%",
-                            width: `${String(remainingPercent)}%`,
-                            backgroundColor: ramp.step9,
-                            transition: paused || reducedMotion ? undefined : "width 100ms linear",
-                          }
-                    }
-                    testId={
-                      props.testId !== undefined ? `${props.testId}-progress-${item.id}` : undefined
-                    }
-                  />
-                </Box>
-              ) : null}
-            </SurfaceFrame>
-          </Box>
+            onActionPress={handleActionPress}
+            onDismiss={handleDismiss}
+            onPauseChange={setPointerHolding}
+            paused={paused}
+            reducedMotion={reducedMotion}
+            remainingPercent={remainingPercent}
+            testId={props.testId}
+            toastAnimation={toastAnimation}
+            useGpuCountdown={useGpuCountdown}
+          />
         );
       })}
     </Box>

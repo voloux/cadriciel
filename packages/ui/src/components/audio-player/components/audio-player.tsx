@@ -1,18 +1,22 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { formatAccessibleDuration } from "@voloux/core";
-import { MotionView, usePressMotion, useReducedMotion } from "@voloux/motion";
+import { formatAccessibleDuration } from "@voloux/ui/core";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import {
   AudioPrimitive,
   Box,
   MeasuredView,
   PressablePrimitive,
-  StructuralIcon,
+  Icon,
   TextPrimitive,
   VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useDoubleTap } from "../../../hooks/use-double-tap.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { formatMediaClock } from "../../video-player/utils/format-media-clock.js";
 import { audioPlaybackRates } from "../constants/audio-playback-rates.js";
@@ -20,8 +24,8 @@ import { buildWaveformPaths } from "../utils/build-waveform-paths.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { AudioPlayerProps } from "../types/audio-player-props.js";
 
@@ -44,6 +48,7 @@ interface AudioScrubEvent {
 }
 
 const SEEK_STEP_SEC = 5;
+const DOUBLE_TAP_SKIP_SEC = 10;
 const VOLUME_STEP = 0.1;
 
 const DEFAULT_WAVEFORM: readonly number[] = [
@@ -75,8 +80,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
+  const isRtl = config.layout.direction === "rtl";
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const tactile = useTactileFeedback();
 
   const safeDuration = Math.max(1, durationSec);
   const isScrubbingRef = useRef<boolean>(false);
@@ -97,6 +104,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   });
   const [muteHovered, setMuteHovered] = useState<boolean>(false);
   const [mutePressed, setMutePressed] = useState<boolean>(false);
+  const [volumeFocused, setVolumeFocused] = useState<boolean>(false);
   const muteMotion = usePressMotion({
     pressed: mutePressed,
     hovered: muteHovered,
@@ -125,6 +133,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const [volume, setVolume] = useState<number>(1);
   const [showRemaining, setShowRemaining] = useState<boolean>(false);
   const [measuredWaveWidth, setMeasuredWaveWidth] = useState<number | null>(null);
+  const [hoverPreview, setHoverPreview] = useState<{
+    readonly ratio: number;
+    readonly seconds: number;
+  } | null>(null);
 
   const effectiveVolume = muted ? 0 : volume;
   const isMuted = muted || volume === 0;
@@ -149,6 +161,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   );
 
   const togglePlay = useCallback((): void => {
+    tactile.trigger("impactLight");
     setPlaying((prev) => {
       const next = !prev;
       if (onPlayChange !== undefined) {
@@ -156,9 +169,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       }
       return next;
     });
-  }, [onPlayChange]);
+  }, [onPlayChange, tactile]);
 
   const cycleRate = useCallback((): void => {
+    tactile.trigger("selection");
     setRate((prev) => {
       const currentIdx = audioPlaybackRates.indexOf(prev);
       const nextRate = audioPlaybackRates[(currentIdx + 1) % audioPlaybackRates.length] ?? 1;
@@ -167,7 +181,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       }
       return nextRate;
     });
-  }, [onPlaybackRateChange]);
+  }, [onPlaybackRateChange, tactile]);
 
   const seekFromPointer = useCallback(
     (event: AudioScrubEvent): boolean => {
@@ -182,41 +196,66 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
     [safeDuration, seekTo],
   );
 
+  const waveformDoubleTap = useDoubleTap({
+    onDoubleTap: (zone) => {
+      if (zone === "left") {
+        tactile.trigger("selection");
+        seekTo(activeTime + (isRtl ? DOUBLE_TAP_SKIP_SEC : -DOUBLE_TAP_SKIP_SEC));
+        return;
+      }
+      if (zone === "right") {
+        tactile.trigger("selection");
+        seekTo(activeTime + (isRtl ? -DOUBLE_TAP_SKIP_SEC : DOUBLE_TAP_SKIP_SEC));
+      }
+    },
+  });
+
   const handleWaveformClick = useCallback(
     (event: AudioScrubEvent): void => {
       if (!seekFromPointer(event)) {
         seekTo(Math.min(safeDuration, Math.round(activeTime + safeDuration * 0.1)));
       }
+      waveformDoubleTap.handleTap({
+        clientX: event.clientX,
+        clientY: 0,
+        currentTarget: event.currentTarget,
+      });
     },
-    [seekFromPointer, safeDuration, activeTime, seekTo],
+    [seekFromPointer, safeDuration, activeTime, seekTo, waveformDoubleTap],
   );
 
   const handleWaveformPointerDown = useCallback(
     (event: AudioScrubEvent): void => {
       isScrubbingRef.current = true;
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
-      }
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
+      tactile.trigger("selection");
       seekFromPointer(event);
     },
-    [seekFromPointer],
+    [seekFromPointer, tactile],
   );
 
   const handleWaveformPointerMove = useCallback(
     (event: AudioScrubEvent): void => {
+      const rect = event.currentTarget?.getBoundingClientRect?.();
+      if (rect !== undefined && rect.width > 0) {
+        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        setHoverPreview({ ratio, seconds: Math.round(ratio * safeDuration) });
+      }
       if (!isScrubbingRef.current) {
         return;
       }
       seekFromPointer(event);
     },
-    [seekFromPointer],
+    [safeDuration, seekFromPointer],
   );
+
+  const handleWaveformPointerLeave = useCallback((): void => {
+    setHoverPreview(null);
+  }, []);
 
   const handleWaveformPointerUp = useCallback((event: AudioScrubEvent): void => {
     isScrubbingRef.current = false;
-    if (event.pointerId !== undefined) {
-      event.currentTarget?.releasePointerCapture?.(event.pointerId);
-    }
+    safeReleasePointerCapture(event.currentTarget, event.pointerId);
   }, []);
 
   const commitVolume = useCallback(
@@ -249,9 +288,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const handleVolumePointerDown = useCallback(
     (event: AudioScrubEvent): void => {
       isDraggingVolumeRef.current = true;
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
-      }
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
       updateVolumeFromPointer(event);
     },
     [updateVolumeFromPointer],
@@ -269,20 +306,20 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
 
   const handleVolumePointerUp = useCallback((event: AudioScrubEvent): void => {
     isDraggingVolumeRef.current = false;
-    if (event.pointerId !== undefined) {
-      event.currentTarget?.releasePointerCapture?.(event.pointerId);
-    }
+    safeReleasePointerCapture(event.currentTarget, event.pointerId);
   }, []);
 
   const handleVolumeKeyDown = useCallback(
     (event: AudioKeyEvent): void => {
-      if (event.key === "ArrowUp" || event.key === "ArrowRight") {
+      const incrementKey = isRtl ? "ArrowLeft" : "ArrowRight";
+      const decrementKey = isRtl ? "ArrowRight" : "ArrowLeft";
+      if (event.key === "ArrowUp" || event.key === incrementKey) {
         event.preventDefault();
         event.stopPropagation();
         commitVolume(effectiveVolume + VOLUME_STEP);
         return;
       }
-      if (event.key === "ArrowDown" || event.key === "ArrowLeft") {
+      if (event.key === "ArrowDown" || event.key === decrementKey) {
         event.preventDefault();
         event.stopPropagation();
         commitVolume(effectiveVolume - VOLUME_STEP);
@@ -300,16 +337,34 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
         commitVolume(1);
       }
     },
-    [effectiveVolume, commitVolume],
+    [isRtl, effectiveVolume, commitVolume],
   );
 
   const toggleMute = useCallback((): void => {
+    tactile.trigger("selection");
     const nextMuted = !isMuted;
     setMuted(nextMuted);
     if (!nextMuted && volume === 0) {
       setVolume(lastVolumeRef.current > 0 ? lastVolumeRef.current : 1);
     }
-  }, [isMuted, volume]);
+  }, [isMuted, tactile, volume]);
+
+  const handleRootKeyDown = useCallback(
+    (event: AudioKeyEvent): void => {
+      if (event.key === " " || event.key === "Spacebar") {
+        event.preventDefault();
+        event.stopPropagation();
+        togglePlay();
+        return;
+      }
+      if (event.key === "m" || event.key === "M") {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleMute();
+      }
+    },
+    [toggleMute, togglePlay],
+  );
 
   const toggleRemainingTime = useCallback((): void => {
     setShowRemaining((prev) => !prev);
@@ -323,13 +378,15 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
 
   const handleSliderKeyDown = useCallback(
     (event: AudioKeyEvent): void => {
-      if (event.key === "ArrowRight") {
+      const incrementKey = isRtl ? "ArrowLeft" : "ArrowRight";
+      const decrementKey = isRtl ? "ArrowRight" : "ArrowLeft";
+      if (event.key === incrementKey) {
         event.preventDefault();
         event.stopPropagation();
         seekTo(activeTime + SEEK_STEP_SEC);
         return;
       }
-      if (event.key === "ArrowLeft") {
+      if (event.key === decrementKey) {
         event.preventDefault();
         event.stopPropagation();
         seekTo(activeTime - SEEK_STEP_SEC);
@@ -347,7 +404,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
         seekTo(safeDuration);
       }
     },
-    [activeTime, safeDuration, seekTo],
+    [isRtl, activeTime, safeDuration, seekTo],
   );
 
   const defaultWaveWidth = variant === "compact" ? 160 : 240;
@@ -397,8 +454,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
     <Box
       ariaLabel={ariaLabel ?? `Audio player: ${title}`}
       id={id}
+      onKeyDown={handleRootKeyDown}
       ref={ref}
       role="region"
+      tabIndex={0}
       testId={testId}
     >
       <AudioPrimitive
@@ -469,11 +528,22 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 testId={testId !== undefined ? `${testId}-play-toggle` : undefined}
                 type="button"
               >
-                <StructuralIcon
-                  color={schemeTokens.ramps.brand.onSolid}
-                  name={playing ? "pause" : "play"}
-                  size={14}
-                />
+                <Box
+                  ariaHidden
+                  as="span"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    transform: playing ? undefined : "translateX(1px)",
+                  }}
+                >
+                  <Icon
+                    color={schemeTokens.ramps.brand.onSolid}
+                    name={playing ? "pause-fill" : "play-fill"}
+                    size={14}
+                  />
+                </Box>
               </PressablePrimitive>
             </MotionView>
 
@@ -481,7 +551,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.sm.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
                   color: schemeTokens.foreground,
@@ -494,7 +564,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     color: schemeTokens.foregroundMuted,
                   }}
@@ -535,22 +605,23 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                   width: 28,
                   height: 28,
                   borderRadius: tokens.radii.sm,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: schemeTokens.borderSubtle,
-                  backgroundColor: schemeTokens.canvas,
+                  borderWidth: 0,
+                  backgroundColor: muteHovered ? schemeTokens.ramps.neutral.step4 : "transparent",
                   color: schemeTokens.foreground,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "pointer",
+                  transition: reducedMotion
+                    ? undefined
+                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                 }}
                 testId={testId !== undefined ? `${testId}-mute-toggle` : undefined}
                 type="button"
               >
-                <StructuralIcon
+                <Icon
                   color={schemeTokens.foreground}
-                  name={isMuted ? "volume-off" : "volume"}
+                  name={isMuted ? "volume-mute" : "volume-up"}
                   size={14}
                 />
               </PressablePrimitive>
@@ -562,7 +633,13 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               ariaValueMin={0}
               ariaValueNow={effectiveVolume}
               ariaValueText={`${String(Math.round(effectiveVolume * 100))}%`}
+              onBlur={() => {
+                setVolumeFocused(false);
+              }}
               onClick={updateVolumeFromPointer}
+              onFocus={() => {
+                setVolumeFocused(true);
+              }}
               onKeyDown={handleVolumeKeyDown}
               onPointerCancel={handleVolumePointerUp}
               onPointerDown={handleVolumePointerDown}
@@ -571,11 +648,13 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               role="slider"
               style={{
                 position: "relative",
-                width: 56,
-                height: 6,
+                width: 60,
+                height: 16,
+                display: "flex",
+                alignItems: "center",
                 borderRadius: tokens.radii.full,
-                backgroundColor: schemeTokens.ramps.neutral.step5,
-                overflow: "hidden",
+                outline: volumeFocused ? `2px solid ${schemeTokens.focusRing}` : "none",
+                outlineOffset: 2,
                 cursor: "pointer",
                 touchAction: "none",
               }}
@@ -584,15 +663,38 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
             >
               <Box
                 style={{
+                  position: "relative",
                   width: "100%",
-                  height: "100%",
-                  backgroundColor: schemeTokens.ramps.brand.step9,
+                  height: 4,
                   borderRadius: tokens.radii.full,
-                  transformOrigin: "left center",
-                  transform: `scaleX(${String(effectiveVolume)})`,
-                  transition: reducedMotion
-                    ? undefined
-                    : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                  backgroundColor: schemeTokens.ramps.neutral.step5,
+                  overflow: "hidden",
+                }}
+              >
+                <Box
+                  style={{
+                    width: `${String(Math.round(effectiveVolume * 100))}%`,
+                    height: "100%",
+                    backgroundColor: schemeTokens.ramps.brand.step9,
+                    borderRadius: tokens.radii.full,
+                  }}
+                />
+              </Box>
+              <Box
+                ariaHidden
+                style={{
+                  position: "absolute",
+                  insetInlineStart: `${String(Math.round(effectiveVolume * 100))}%`,
+                  top: "50%",
+                  width: 10,
+                  height: 10,
+                  borderRadius: tokens.radii.full,
+                  backgroundColor: schemeTokens.ramps.brand.step9,
+                  borderWidth: 1.5,
+                  borderStyle: "solid",
+                  borderColor: schemeTokens.canvas,
+                  transform: "translate(-50%, -50%)",
+                  pointerEvents: "none",
                 }}
               />
             </Box>
@@ -624,20 +726,24 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                   paddingInline: tokens.spacing["2"] ?? 8,
                   height: 28,
                   borderRadius: tokens.radii.sm,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: schemeTokens.borderSubtle,
-                  backgroundColor: schemeTokens.canvas,
+                  borderWidth: 0,
+                  backgroundColor: rateHovered
+                    ? schemeTokens.ramps.neutral.step4
+                    : schemeTokens.ramps.neutral.step3,
                   color: schemeTokens.foreground,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "pointer",
+                  transition: reducedMotion
+                    ? undefined
+                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                 }}
                 testId={testId !== undefined ? `${testId}-rate` : undefined}
                 type="button"
               >
                 <Box
+                  as="span"
                   key={String(rate)}
                   style={{
                     display: "inline-flex",
@@ -653,6 +759,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                       fontFamily: config.typography.fontFamily.mono.join(", "),
                       fontSize: tokens.typography.xs.fontSize,
                       fontWeight: resolveFontWeight(config.typography.weights.medium),
+                      fontVariantNumeric: "tabular-nums",
                       color: schemeTokens.foreground,
                     }}
                   >
@@ -687,14 +794,14 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               onKeyDown={handleSliderKeyDown}
               onPointerCancel={handleWaveformPointerUp}
               onPointerDown={handleWaveformPointerDown}
+              onPointerLeave={handleWaveformPointerLeave}
               onPointerMove={handleWaveformPointerMove}
               onPointerUp={handleWaveformPointerUp}
               role="slider"
               style={{
+                position: "relative",
                 display: "flex",
-                flexDirection: "column",
-                alignItems: "stretch",
-                gap: 4,
+                alignItems: "center",
                 cursor: "pointer",
                 width: "100%",
                 touchAction: "none",
@@ -712,27 +819,47 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               <Box
                 ariaHidden
                 style={{
-                  width: "100%",
-                  height: 3,
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  insetInlineStart: `${String(Math.min(100, Math.max(0, progressRatio * 100)))}%`,
+                  width: 1.5,
                   borderRadius: tokens.radii.full,
-                  backgroundColor: schemeTokens.ramps.neutral.step5,
-                  overflow: "hidden",
+                  backgroundColor: schemeTokens.ramps.brand.step10,
+                  pointerEvents: "none",
                 }}
-              >
+              />
+              {hoverPreview !== null ? (
                 <Box
+                  ariaHidden
                   style={{
-                    width: "100%",
-                    height: "100%",
-                    backgroundColor: schemeTokens.ramps.brand.step9,
-                    borderRadius: tokens.radii.full,
-                    transformOrigin: "left center",
-                    transform: `scaleX(${String(Math.min(1, Math.max(0, progressRatio)))})`,
-                    transition: reducedMotion
-                      ? undefined
-                      : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                    position: "absolute",
+                    bottom: "100%",
+                    insetInlineStart: `${String(Math.min(95, Math.max(5, hoverPreview.ratio * 100)))}%`,
+                    transform: "translate(-50%, -4px)",
+                    paddingInline: 6,
+                    paddingBlock: 2,
+                    borderRadius: tokens.radii.sm,
+                    backgroundColor: schemeTokens.scrim,
+                    pointerEvents: "none",
+                    whiteSpace: "nowrap",
+                    zIndex: 3,
                   }}
-                />
-              </Box>
+                  testId={testId !== undefined ? `${testId}-hover-time` : undefined}
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily: config.typography.fontFamily.mono.join(", "),
+                      fontSize: 10,
+                      fontVariantNumeric: "tabular-nums",
+                      color: "#FAFAFA",
+                    }}
+                  >
+                    {formatMediaClock(hoverPreview.seconds)}
+                  </TextPrimitive>
+                </Box>
+              ) : null}
             </Box>
           </MeasuredView>
 
@@ -756,6 +883,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               style={{
                 fontFamily: config.typography.fontFamily.mono.join(", "),
                 fontSize: tokens.typography.xs.fontSize,
+                fontVariantNumeric: "tabular-nums",
                 color: schemeTokens.foregroundMuted,
                 whiteSpace: "nowrap",
               }}

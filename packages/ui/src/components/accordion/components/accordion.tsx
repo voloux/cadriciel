@@ -1,15 +1,17 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 
-import { createDisclosureMachine, createRovingFocusController } from "@voloux/core";
-import { useCollapsible, useHaptics, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createDisclosureMachine, createRovingFocusController } from "@voloux/ui/core";
+import { useCollapsible, useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { AccordionProps } from "../types/accordion-props.js";
 
@@ -25,15 +27,6 @@ function isAccordionNavKey(key: string): key is AccordionNavKey {
   return key === "ArrowUp" || key === "ArrowDown" || key === "Home" || key === "End";
 }
 
-function focusHeader(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
-}
-
 interface AccordionItemPanelProps {
   readonly open: boolean;
   readonly animateLayout: boolean;
@@ -42,6 +35,9 @@ interface AccordionItemPanelProps {
   readonly testId: string | undefined;
   readonly paddingInline: number;
   readonly paddingBottom: number;
+  readonly fontFamily: string;
+  readonly fontSize: number;
+  readonly lineHeight: number;
   readonly color: string;
   readonly children: ReactNode;
 }
@@ -55,6 +51,9 @@ function AccordionItemPanel(props: AccordionItemPanelProps): ReactElement | null
     testId,
     paddingInline,
     paddingBottom,
+    fontFamily,
+    fontSize,
+    lineHeight,
     color,
     children,
   } = props;
@@ -82,7 +81,17 @@ function AccordionItemPanel(props: AccordionItemPanelProps): ReactElement | null
       testId={testId}
     >
       <Box style={{ overflow: "hidden", minHeight: 0 }}>
-        <Box style={{ paddingInline, paddingBottom, color, boxSizing: "border-box" }}>
+        <Box
+          style={{
+            paddingInline,
+            paddingBottom,
+            fontFamily,
+            fontSize,
+            lineHeight: `${String(lineHeight)}px`,
+            color,
+            boxSizing: "border-box",
+          }}
+        >
           {children}
         </Box>
       </Box>
@@ -101,6 +110,8 @@ export function Accordion(props: AccordionProps): ReactElement {
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pressedId, setPressedId] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const generatedId = useId();
   const baseId = props.id ?? generatedId;
 
@@ -169,7 +180,7 @@ export function Accordion(props: AccordionProps): ReactElement {
       const nextIndex = controller.move(event.key);
       if (nextIndex >= 0 && nextIndex !== currentIndex) {
         event.preventDefault();
-        focusHeader(headerRefs.current[nextIndex]);
+        focusDomElement(headerRefs.current[nextIndex]);
       }
     },
     [items.length, disabledIndices],
@@ -234,6 +245,14 @@ export function Accordion(props: AccordionProps): ReactElement {
                 ariaExpanded={isOpen}
                 disabled={isDisabled}
                 id={headerId}
+                onBlur={() => {
+                  setFocusedId((prev) => (prev === item.id ? null : prev));
+                }}
+                onFocus={() => {
+                  if (!isDisabled) {
+                    setFocusedId(item.id);
+                  }
+                }}
                 onHoverIn={() => {
                   if (!isDisabled) {
                     setHoveredId(item.id);
@@ -270,13 +289,14 @@ export function Accordion(props: AccordionProps): ReactElement {
                   paddingInline: tokens.spacing["4"] ?? 16,
                   paddingBlock: tokens.spacing["3"] ?? 12,
                   borderWidth: 0,
+                  outlineStyle: "none",
                   backgroundColor: triggerBg,
-                  textAlign: "left",
+                  boxShadow: focusedId === item.id ? focusRingShadow : undefined,
+                  textAlign: "start",
                   opacity: isDisabled ? 0.5 : 1,
-                  transform: isPressed && !reducedMotion ? "scale(0.992)" : undefined,
                   transition: reducedMotion
                     ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   boxSizing: "border-box",
                 }}
                 testId={
@@ -284,11 +304,15 @@ export function Accordion(props: AccordionProps): ReactElement {
                 }
                 type="button"
               >
-                <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
+                <Box
+                  as="span"
+                  style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}
+                >
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.md.fontSize,
                       lineHeight: `${tokens.typography.md.lineHeight}px`,
                       fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -301,7 +325,8 @@ export function Accordion(props: AccordionProps): ReactElement {
                     <TextPrimitive
                       as="span"
                       style={{
-                        fontFamily: config.typography.fontFamily.sans.join(", "),
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: tokens.typography.xs.fontSize,
                         lineHeight: `${tokens.typography.xs.lineHeight}px`,
                         color: schemeTokens.foregroundMuted,
@@ -314,6 +339,7 @@ export function Accordion(props: AccordionProps): ReactElement {
 
                 <Box
                   ariaHidden
+                  as="span"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -324,18 +350,17 @@ export function Accordion(props: AccordionProps): ReactElement {
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
                 >
-                  <StructuralIcon
-                    color={schemeTokens.foregroundMuted}
-                    name="chevron-down"
-                    size={16}
-                  />
+                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
                 </Box>
               </PressablePrimitive>
 
               <AccordionItemPanel
                 animateLayout={animateLayout}
                 color={schemeTokens.foregroundMuted}
+                fontFamily={config.typography.fontFamily[config.typography.roles.ui].join(", ")}
+                fontSize={tokens.typography.sm.fontSize}
                 headerId={headerId}
+                lineHeight={tokens.typography.sm.lineHeight}
                 open={isOpen}
                 paddingBottom={tokens.spacing["4"] ?? 16}
                 paddingInline={tokens.spacing["4"] ?? 16}

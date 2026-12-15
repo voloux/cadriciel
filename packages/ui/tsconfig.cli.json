@@ -1,0 +1,12 @@
+{
+  "extends": "@voloux/style/tsconfig/node.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "paths": {
+      "@voloux/ui/config": ["./src/config/index.ts"],
+      "@voloux/ui/tokens": ["./src/tokens/index.ts"]
+    }
+  },
+  "include": ["src/cli"]
+}

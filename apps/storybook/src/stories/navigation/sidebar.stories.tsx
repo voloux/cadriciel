@@ -1,7 +1,6 @@
 import { useState } from "react";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { Badge, Sidebar, Stack, Surface, Text } from "@voloux/ui";
+import { Badge, Icon, Sidebar, Stack, Surface, Text } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -24,17 +23,17 @@ const defaultSections: ComponentProps<typeof Sidebar>["sections"] = [
     collapsible: true,
     defaultOpen: true,
     items: [
-      { id: "overview", label: "Overview", icon: <StructuralIcon name="grip" size={16} /> },
+      { id: "overview", label: "Overview", icon: <Icon name="grid" size="md" /> },
       {
         id: "deployments",
         label: "Deployments",
-        icon: <StructuralIcon name="arrow-up" size={16} />,
+        icon: <Icon name="cloud-upload" size="md" />,
         badge: 3,
       },
       {
         id: "services",
         label: "Services",
-        icon: <StructuralIcon name="star" size={16} />,
+        icon: <Icon name="boxes" size="md" />,
         defaultOpen: true,
         children: [
           { id: "api-gateway", label: "API Gateway" },
@@ -50,18 +49,9 @@ const defaultSections: ComponentProps<typeof Sidebar>["sections"] = [
     collapsible: true,
     defaultOpen: true,
     items: [
-      {
-        id: "members",
-        label: "Team Members",
-        icon: <StructuralIcon name="info" size={16} />,
-        badge: 12,
-      },
-      { id: "audit-log", label: "Audit Log", icon: <StructuralIcon name="file" size={16} /> },
-      {
-        id: "billing",
-        label: "Billing & Plans",
-        icon: <StructuralIcon name="more-horizontal" size={16} />,
-      },
+      { id: "members", label: "Team Members", icon: <Icon name="people" size="md" />, badge: 12 },
+      { id: "audit-log", label: "Audit Log", icon: <Icon name="journal-text" size="md" /> },
+      { id: "billing", label: "Billing & Plans", icon: <Icon name="credit-card" size="md" /> },
     ],
   },
 ];
@@ -244,9 +234,9 @@ export const FlatSectionsAndToneVariants: Story = {
       {
         id: "primary",
         items: [
-          { id: "inbox", label: "Inbox", icon: <StructuralIcon name="send" size={16} />, badge: 9 },
-          { id: "starred", label: "Starred", icon: <StructuralIcon name="star" size={16} /> },
-          { id: "archive", label: "Archive", icon: <StructuralIcon name="copy" size={16} /> },
+          { id: "inbox", label: "Inbox", icon: <Icon name="inbox" size="md" />, badge: 9 },
+          { id: "starred", label: "Starred", icon: <Icon name="star" size="md" /> },
+          { id: "archive", label: "Archive", icon: <Icon name="archive" size="md" /> },
         ],
       },
     ];

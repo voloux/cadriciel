@@ -1,0 +1,43 @@
+import type { CSSProperties, ReactNode, Ref } from "react";
+
+import type { SemanticTone } from "@voloux/ui/tokens";
+
+import type { SurfaceEmphasis } from "./surface-emphasis.js";
+import type { SurfaceInteractionState } from "./surface-interaction-state.js";
+import type { SurfaceTier } from "./surface-tier.js";
+
+export interface SurfaceFrameProps {
+  readonly tier?: SurfaceTier | undefined;
+  readonly emphasis?: SurfaceEmphasis | undefined;
+  readonly tone?: SemanticTone | undefined;
+  readonly state?: SurfaceInteractionState | undefined;
+  readonly focused?: boolean | undefined;
+  readonly invalid?: boolean | undefined;
+  readonly selected?: boolean | undefined;
+  readonly radius?: number | undefined;
+  readonly padding?: number | undefined;
+  readonly pointerAngle?: number | undefined;
+  readonly suppressTransform?: boolean | undefined;
+  readonly tilt?: boolean | undefined;
+  readonly sheen?: boolean | undefined;
+  readonly as?:
+    | "div"
+    | "section"
+    | "article"
+    | "header"
+    | "footer"
+    | "nav"
+    | "main"
+    | "aside"
+    | "span"
+    | undefined;
+  readonly className?: string | undefined;
+  readonly style?: CSSProperties | Record<string, unknown> | undefined;
+  readonly role?: string | undefined;
+  readonly ariaLabel?: string | undefined;
+  readonly ariaLabelledBy?: string | undefined;
+  readonly id?: string | undefined;
+  readonly testID?: string | undefined;
+  readonly ref?: Ref<unknown> | undefined;
+  readonly children?: ReactNode | undefined;
+}

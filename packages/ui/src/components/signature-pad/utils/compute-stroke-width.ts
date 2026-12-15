@@ -1,4 +1,4 @@
-import type { CartesianPoint } from "@voloux/core";
+import type { CartesianPoint } from "@voloux/ui/core";
 
 export function computeStrokeWidth(
   points: readonly CartesianPoint[],

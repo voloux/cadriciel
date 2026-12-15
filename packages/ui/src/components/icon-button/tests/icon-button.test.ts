@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { VolouxProvider } from "@voloux/surface";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { Icon } from "@voloux/ui/primitives";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { IconButton } from "../../../../dist/components/icon-button/index.js";
 
@@ -18,8 +18,8 @@ await describe("IconButton", async () => {
         { config: { preset: "elevated" } },
         createElement(IconButton, {
           ariaLabel: "Favorite item",
-          icon: createElement(StructuralIcon, { name: "star", testId: "icon-rest" }),
-          activeIcon: createElement(StructuralIcon, { name: "check", testId: "icon-active" }),
+          icon: createElement(Icon, { name: "star", testId: "icon-rest" }),
+          activeIcon: createElement(Icon, { name: "check-lg", testId: "icon-active" }),
           active: true,
           shape: "circle",
           tooltip: "Saved to favorites",
@@ -35,7 +35,7 @@ await describe("IconButton", async () => {
       const btn = tree.getByTestId("fav-btn");
       assert.equal(btn.getAttribute("aria-label"), "Favorite item");
       assert.equal(btn.getAttribute("aria-pressed"), "true");
-      assert.equal(tree.getByTestId("icon-active").getAttribute("data-vx-icon"), "check");
+      assert.equal(tree.getByTestId("icon-active").getAttribute("data-vx-icon"), "check-lg");
 
       act(() => {
         btn.focus();
@@ -60,7 +60,7 @@ await describe("IconButton", async () => {
         { config: { preset: "liquid-glass" } },
         createElement(IconButton, {
           ariaLabel: "Search",
-          icon: createElement(StructuralIcon, { name: "search" }),
+          icon: createElement(Icon, { name: "search" }),
           shape: "squircle",
           size: "sm",
         }),

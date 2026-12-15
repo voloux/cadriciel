@@ -1,19 +1,24 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, MeasuredView } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { clampSplitRatio } from "../utils/clamp-split-ratio.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SplitPaneProps } from "../types/split-pane-props.js";
 
 const DOUBLE_CLICK_WINDOW_MS = 350;
+const FALLBACK_CONTAINER_SPAN = 1000;
 
 interface MeasurableNode {
   readonly getBoundingClientRect: () => { readonly width: number; readonly height: number };
@@ -46,7 +51,10 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
   const config = useVolouxConfig();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
+  const tactile = useTactileFeedback();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
   const orientation = props.orientation ?? "horizontal";
   const isHorizontal = orientation === "horizontal";
@@ -59,17 +67,10 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
   const [internalRatio, setInternalRatio] = useState<number>(defaultRatio);
   const [focused, setFocused] = useState<boolean>(false);
   const [hovered, setHovered] = useState<boolean>(false);
-  const [dragging, setDragging] = useState<boolean>(false);
+  const [containerSpan, setContainerSpan] = useState<number>(FALLBACK_CONTAINER_SPAN);
   const lastExpandedRatioRef = useRef<number>(defaultRatio);
-  const dragOriginRef = useRef<{ readonly startCoord: number; readonly startRatio: number } | null>(
-    null,
-  );
   const lastClickTimeRef = useRef<number>(0);
   const rootElementRef = useRef<MeasurableNode | null>(null);
-  const containerSizeRef = useRef<{ readonly width: number; readonly height: number }>({
-    width: 0,
-    height: 0,
-  });
 
   const { ref } = props;
   const assignRootRef = useCallback(
@@ -112,46 +113,62 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
     [props.ratio, onRatioChange],
   );
 
-  const handleMeasure = useCallback((rect: BoundingRect): void => {
-    containerSizeRef.current = { width: rect.width, height: rect.height };
-  }, []);
+  const handleMeasure = useCallback(
+    (rect: BoundingRect): void => {
+      const span = isHorizontal ? rect.width : rect.height;
+      if (span > 0) {
+        setContainerSpan(span);
+      }
+    },
+    [isHorizontal],
+  );
+
+  const effectiveSpan = containerSpan > 0 ? containerSpan : FALLBACK_CONTAINER_SPAN;
+  const snapPointsPx = useMemo(
+    () =>
+      props.snapRatios !== undefined
+        ? props.snapRatios.map((ratioVal) => ratioVal * effectiveSpan)
+        : undefined,
+    [effectiveSpan, props.snapRatios],
+  );
+
+  const resizeHandle = useResizeHandle({
+    orientation,
+    size: currentRatio * effectiveSpan,
+    defaultSize: defaultRatio * effectiveSpan,
+    minSize: minRatio * effectiveSpan,
+    maxSize: maxRatio * effectiveSpan,
+    step: step * effectiveSpan,
+    snapPoints: snapPointsPx,
+    formatHud: (sizePx) => `${String(Math.round((sizePx / effectiveSpan) * 100))}%`,
+    onSizeChange: (nextSizePx) => {
+      updateRatio(clampSplitRatio(nextSizePx / effectiveSpan, minRatio, maxRatio));
+    },
+  });
+
+  const dragging = resizeHandle.isResizing;
 
   const handleKeyDown = useCallback(
-    (event: { readonly key: string; readonly preventDefault: () => void }): void => {
-      const decreaseKey = isHorizontal ? "ArrowLeft" : "ArrowUp";
-      const increaseKey = isHorizontal ? "ArrowRight" : "ArrowDown";
-
-      if (event.key === decreaseKey) {
-        event.preventDefault();
-        updateRatio(clampSplitRatio(currentRatio - step, minRatio, maxRatio));
-        return;
-      }
-      if (event.key === increaseKey) {
-        event.preventDefault();
-        updateRatio(clampSplitRatio(currentRatio + step, minRatio, maxRatio));
-        return;
-      }
-      if (event.key === "Home") {
-        event.preventDefault();
-        updateRatio(minRatio);
-        return;
-      }
-      if (event.key === "End") {
-        event.preventDefault();
-        updateRatio(maxRatio);
-        return;
-      }
+    (event: {
+      readonly key: string;
+      readonly shiftKey?: boolean | undefined;
+      readonly altKey?: boolean | undefined;
+      readonly preventDefault: () => void;
+    }): void => {
       if (event.key === "Enter" && collapsible) {
         event.preventDefault();
+        tactile.trigger("snap");
         if (currentRatio === 0) {
           updateRatio(clampSplitRatio(lastExpandedRatioRef.current, minRatio, maxRatio));
         } else {
           lastExpandedRatioRef.current = currentRatio;
           updateRatio(0);
         }
+        return;
       }
+      resizeHandle.handlers.onKeyDown(event);
     },
-    [isHorizontal, currentRatio, step, minRatio, maxRatio, collapsible, updateRatio],
+    [collapsible, currentRatio, maxRatio, minRatio, resizeHandle.handlers, tactile, updateRatio],
   );
 
   const handlePointerDown = useCallback(
@@ -159,83 +176,35 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
       readonly clientX: number;
       readonly clientY: number;
       readonly pointerId?: number | undefined;
-      readonly currentTarget?:
-        | { readonly setPointerCapture?: (pointerId: number) => void }
-        | undefined;
+      readonly currentTarget?: unknown;
       readonly preventDefault: () => void;
     }): void => {
       event.preventDefault();
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
-      }
       if (rootElementRef.current !== null) {
         const rect = rootElementRef.current.getBoundingClientRect();
-        if (rect.width > 0 || rect.height > 0) {
-          containerSizeRef.current = { width: rect.width, height: rect.height };
+        const span = isHorizontal ? rect.width : rect.height;
+        if (span > 0) {
+          setContainerSpan(span);
         }
       }
-      setDragging(true);
-      dragOriginRef.current = {
-        startCoord: isHorizontal ? event.clientX : event.clientY,
-        startRatio: currentRatio,
-      };
+      resizeHandle.handlers.onPointerDown(event);
     },
-    [isHorizontal, currentRatio],
-  );
-
-  const handlePointerMove = useCallback(
-    (event: { readonly clientX: number; readonly clientY: number }): void => {
-      const origin = dragOriginRef.current;
-      if (origin === null) {
-        return;
-      }
-      let totalSize = isHorizontal
-        ? containerSizeRef.current.width
-        : containerSizeRef.current.height;
-      if (totalSize <= 0 && rootElementRef.current !== null) {
-        const rect = rootElementRef.current.getBoundingClientRect();
-        containerSizeRef.current = { width: rect.width, height: rect.height };
-        totalSize = isHorizontal ? rect.width : rect.height;
-      }
-      if (totalSize <= 0) {
-        return;
-      }
-      const currentCoord = isHorizontal ? event.clientX : event.clientY;
-      const deltaRatio = (currentCoord - origin.startCoord) / totalSize;
-      updateRatio(clampSplitRatio(origin.startRatio + deltaRatio, minRatio, maxRatio));
-    },
-    [isHorizontal, minRatio, maxRatio, updateRatio],
-  );
-
-  const handlePointerEnd = useCallback(
-    (event: {
-      readonly pointerId?: number | undefined;
-      readonly currentTarget?:
-        | { readonly releasePointerCapture?: (pointerId: number) => void }
-        | undefined;
-    }): void => {
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.releasePointerCapture?.(event.pointerId);
-      }
-      setDragging(false);
-      dragOriginRef.current = null;
-    },
-    [],
+    [isHorizontal, resizeHandle.handlers],
   );
 
   const handleClick = useCallback((): void => {
     const now = Date.now();
     if (now - lastClickTimeRef.current <= DOUBLE_CLICK_WINDOW_MS) {
       lastClickTimeRef.current = 0;
-      updateRatio(defaultRatio);
+      resizeHandle.handlers.onDoubleClick();
       return;
     }
     lastClickTimeRef.current = now;
-  }, [defaultRatio, updateRatio]);
+  }, [resizeHandle.handlers]);
 
   const handleFocus = useCallback((): void => {
-    setFocused(true);
-  }, []);
+    setFocused(shouldShowFocusRing());
+  }, [shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
     setFocused(false);
@@ -270,7 +239,7 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
 
   const primaryPercent = `${Math.round(currentRatio * 10_000) / 100}%`;
   const secondaryPercent = `${Math.round((1 - currentRatio) * 10_000) / 100}%`;
-  const handleThickness = tokens.spacing["2"] ?? 8;
+  const handleThickness = Math.max(tokens.spacing["2"] ?? 8, resizeHandle.hitWidthPx);
   const paneTransition =
     !dragging && !reducedMotion
       ? "flex-basis var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
@@ -302,13 +271,14 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
     [secondaryPercent, paneTransition],
   );
 
+  const isActive = dragging || focused || hovered;
+
   const handleStyle = useMemo((): PrimitiveStyle => {
-    const isActive = dragging || focused || hovered;
-    const indicatorColor = isActive ? schemeTokens.ramps.brand.step4 : schemeTokens.borderSubtle;
     const transitionValue = reducedMotion
       ? undefined
-      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)";
+      : "box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)";
     return {
+      position: "relative",
       flexGrow: 0,
       flexShrink: 0,
       width: isHorizontal ? handleThickness : "100%",
@@ -316,69 +286,66 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
+      backgroundColor: "transparent",
       cursor: isHorizontal ? "ew-resize" : "ns-resize",
       touchAction: "none",
       userSelect: "none",
-      outline: focused
-        ? `${config.interaction.focusRing.width}px solid ${schemeTokens.focusRing}`
-        : "none",
-      outlineOffset: config.interaction.focusRing.offset,
-      backgroundColor: indicatorColor,
+      outline: "none",
+      boxShadow: focused ? focusRingShadow : undefined,
       transition: transitionValue,
     };
+  }, [focused, focusRingShadow, isHorizontal, handleThickness, reducedMotion]);
+
+  const hairlineStyle = useMemo((): PrimitiveStyle => {
+    const lineThickness = isActive ? 2 : 1;
+    return {
+      position: "absolute",
+      width: isHorizontal ? lineThickness : "100%",
+      height: isHorizontal ? "100%" : lineThickness,
+      backgroundColor: isActive ? schemeTokens.ramps.brand.step8 : schemeTokens.borderSubtle,
+      pointerEvents: "none",
+      transition: reducedMotion
+        ? undefined
+        : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), width var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), height var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+    };
   }, [
-    dragging,
-    focused,
-    hovered,
+    isActive,
     isHorizontal,
-    handleThickness,
     reducedMotion,
-    schemeTokens.focusRing,
-    schemeTokens.ramps.brand.step4,
     schemeTokens.borderSubtle,
-    config.interaction.focusRing.width,
-    config.interaction.focusRing.offset,
+    schemeTokens.ramps.brand.step8,
   ]);
 
   const gripStyle = useMemo((): PrimitiveStyle => {
-    const isActive = dragging || focused || hovered;
-    let gripThickness = 2;
-    let gripLength = 24;
-    if (dragging) {
-      gripThickness = 4;
-      gripLength = 40;
-    } else if (isActive) {
-      gripThickness = 3;
-      gripLength = 32;
-    }
+    const gripThickness = dragging ? 4 : 3;
+    const gripLength = dragging ? 36 : 24;
     const transitionValue = reducedMotion
       ? undefined
       : [
           "width var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
           "height var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
           "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-          "box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
           "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         ].join(", ");
     return {
+      position: "relative",
+      zIndex: 1,
       width: isHorizontal ? gripThickness : gripLength,
       height: isHorizontal ? gripLength : gripThickness,
       borderRadius: tokens.radii.full,
-      backgroundColor: isActive ? schemeTokens.focusRing : schemeTokens.foregroundMuted,
-      boxShadow: isActive ? `0 0 8px ${schemeTokens.focusRing}` : "none",
-      opacity: isActive ? 1 : 0.55,
+      backgroundColor: isActive ? schemeTokens.ramps.brand.step8 : schemeTokens.ramps.neutral.step7,
+      opacity: isActive ? 1 : 0.65,
       pointerEvents: "none",
       transition: transitionValue,
     };
   }, [
     dragging,
-    focused,
-    hovered,
+    isActive,
     isHorizontal,
     reducedMotion,
     tokens.radii.full,
-    schemeTokens.focusRing,
-    schemeTokens.foregroundMuted,
+    schemeTokens.ramps.brand.step8,
+    schemeTokens.ramps.neutral.step7,
   ]);
 
   return (
@@ -405,19 +372,51 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
         onClick={handleClick}
         onFocus={handleFocus}
         onKeyDown={handleKeyDown}
-        onPointerCancel={handlePointerEnd}
+        onLostPointerCapture={resizeHandle.handlers.onLostPointerCapture}
+        onPointerCancel={resizeHandle.handlers.onPointerCancel}
         onPointerDown={handlePointerDown}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerEnd}
+        onPointerMove={resizeHandle.handlers.onPointerMove}
+        onPointerUp={resizeHandle.handlers.onPointerUp}
         ref={assignHandleRef}
         role="separator"
         style={handleStyle}
         tabIndex={0}
         testId={props.testId !== undefined ? `${props.testId}-handle` : undefined}
       >
+        <Box ariaHidden style={hairlineStyle} />
         <Box ariaHidden style={gripStyle} />
+        {resizeHandle.showHud ? (
+          <SurfaceFrame
+            emphasis="solid"
+            radius={tokens.radii.sm}
+            style={{
+              position: "absolute",
+              zIndex: config.layout.zIndex.tooltip,
+              paddingInline: 6,
+              paddingBlock: 2,
+              pointerEvents: "none",
+              whiteSpace: "nowrap",
+            }}
+            testID={props.testId !== undefined ? `${props.testId}-hud` : undefined}
+            tier="floating"
+            tone="neutral"
+          >
+            <TextPrimitive
+              as="span"
+              style={{
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                fontVariantNumeric: "tabular-nums",
+                color: schemeTokens.ramps.neutral.onSolid,
+              }}
+            >
+              {resizeHandle.hudLabel}
+            </TextPrimitive>
+          </SurfaceFrame>
+        ) : null}
       </Box>
 
       <Box

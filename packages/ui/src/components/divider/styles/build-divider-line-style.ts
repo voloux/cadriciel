@@ -1,8 +1,8 @@
-import { formatColorWithAlpha, parseColorToOklch } from "@voloux/tokens";
+import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
-import type { ResolvedVolouxConfig } from "@voloux/config";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 function resolveStrokeColor(
   tokens: CompiledTokenSet,
@@ -33,6 +33,7 @@ export function buildDividerLineStyle(
   const strokeColor = resolveStrokeColor(tokens, config, scheme);
   const borderStyle = variant === "dashed" ? "dashed" : "solid";
   const insetSpace = tokens.spacing["4"] ?? 16;
+  const lineWidth = Math.max(1, config.surface.border.width);
 
   if (orientation === "vertical") {
     return {
@@ -40,18 +41,19 @@ export function buildDividerLineStyle(
       minHeight: tokens.spacing["4"] ?? 16,
       alignSelf: "stretch",
       borderWidth: 0,
-      borderLeftWidth: 1,
+      borderInlineStartWidth: lineWidth,
       borderStyle,
-      borderLeftColor: strokeColor,
+      borderInlineStartColor: strokeColor,
       marginBlock: variant === "inset" ? insetSpace : undefined,
     };
   }
 
   return {
     height: 0,
-    width: "100%",
+    width: variant === "inset" ? "auto" : "100%",
+    alignSelf: variant === "inset" ? "stretch" : undefined,
     borderWidth: 0,
-    borderTopWidth: 1,
+    borderTopWidth: lineWidth,
     borderStyle,
     borderTopColor: strokeColor,
     marginInline: variant === "inset" ? insetSpace : undefined,

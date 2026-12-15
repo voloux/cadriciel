@@ -1,14 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { LinkProps } from "../types/link-props.js";
 
@@ -21,11 +22,13 @@ export function Link(props: LinkProps): ReactElement {
 
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const tone = props.tone ?? "brand";
   const underline = props.underline ?? "hover";
   const isExternal = props.external === true;
   const isDisabled = props.disabled === true;
+  const isRtl = config.layout.direction === "rtl";
 
   const { onPress } = props;
 
@@ -49,8 +52,8 @@ export function Link(props: LinkProps): ReactElement {
   }, []);
 
   const handleFocus = useCallback((): void => {
-    setFocused(true);
-  }, []);
+    setFocused(shouldShowFocusRing());
+  }, [shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
     setFocused(false);
@@ -62,12 +65,9 @@ export function Link(props: LinkProps): ReactElement {
   const computedStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
-      display: "inline-flex",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: tokens.spacing["1"] ?? 4,
+      display: "inline",
       color: linkColor,
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontWeight: resolveFontWeight(config.typography.weights.medium),
       textDecoration: "none",
       opacity: isDisabled ? 0.5 : 1,
@@ -89,10 +89,10 @@ export function Link(props: LinkProps): ReactElement {
     }
     return base;
   }, [
-    tokens.spacing,
     tokens.radii.xs,
     linkColor,
-    config.typography.fontFamily.sans,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
     config.typography.weights.medium,
     config.interaction.focusRing.width,
     config.interaction.focusRing.offset,
@@ -118,6 +118,7 @@ export function Link(props: LinkProps): ReactElement {
       ref={props.ref}
       rel={isExternal ? "noopener noreferrer" : undefined}
       style={computedStyle}
+      suppressDefaultFocusRing
       target={isExternal ? "_blank" : undefined}
       testId={props.testId}
       type={props.href === undefined ? "button" : undefined}
@@ -134,11 +135,13 @@ export function Link(props: LinkProps): ReactElement {
         {props.children}
       </TextPrimitive>
       {isExternal ? (
-        <Box
-          ariaHidden
+        <TextPrimitive
+          as="span"
           style={{
             display: "inline-flex",
             alignItems: "center",
+            verticalAlign: "middle",
+            marginInlineStart: tokens.spacing["1"] ?? 4,
             transform:
               hovered && !isDisabled && !reducedMotion
                 ? "translate(2px, -2px)"
@@ -148,20 +151,19 @@ export function Link(props: LinkProps): ReactElement {
               : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
           }}
         >
-          <StructuralIcon color={linkColor} name="external-link" size={14} />
-        </Box>
+          <Icon color={linkColor} mirrorInRtl name="box-arrow-up-right" size={14} />
+        </TextPrimitive>
       ) : null}
       {underline !== "none" ? (
-        <Box
-          ariaHidden
+        <TextPrimitive
+          as="span"
           style={{
             position: "absolute",
-            left: 0,
-            right: 0,
+            insetInline: 0,
             bottom: 0,
             height: 1.5,
             backgroundColor: linkColor,
-            transformOrigin: "left center",
+            transformOrigin: isRtl ? "right center" : "left center",
             transform: showUnderline ? "scaleX(1)" : "scaleX(0)",
             transition: reducedMotion
               ? undefined

@@ -1,8 +1,8 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis } from "@voloux/surface";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis } from "@voloux/ui/surface";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { ButtonSize } from "../../button/types/button-size.js";
 import type { IconButtonShape } from "./icon-button-shape.js";

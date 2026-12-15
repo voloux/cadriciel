@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SkeletonVariant } from "./skeleton-variant.js";
 

@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 
-import type { FloatingPlacement } from "@voloux/core";
+import type { FloatingPlacement } from "@voloux/ui/core";
 
 export interface CoachmarkStep {
   readonly id?: string | undefined;

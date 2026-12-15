@@ -1,14 +1,14 @@
 import { useCallback, useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { buildDividerLineStyle } from "../styles/build-divider-line-style.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { DividerProps } from "../types/divider-props.js";
 
@@ -80,6 +80,7 @@ export function Divider(props: DividerProps): ReactElement {
 
   const labelTextStyle = useMemo(
     (): PrimitiveStyle => ({
+      fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
       color: schemeTokens.foregroundMuted,
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${tokens.typography.xs.lineHeight}px`,
@@ -93,7 +94,14 @@ export function Divider(props: DividerProps): ReactElement {
           ? "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter) both"
           : undefined,
     }),
-    [schemeTokens.foregroundMuted, tokens.typography.xs, reducedMotion, animated],
+    [
+      config.typography.fontFamily,
+      config.typography.roles.body,
+      schemeTokens.foregroundMuted,
+      tokens.typography.xs,
+      reducedMotion,
+      animated,
+    ],
   );
 
   const standaloneStyle = useMemo((): PrimitiveStyle => {

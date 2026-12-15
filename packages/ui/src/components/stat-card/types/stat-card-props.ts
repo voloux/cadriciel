@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 export interface StatCardProps {
   readonly label: string;
@@ -12,6 +12,7 @@ export interface StatCardProps {
   readonly sparklineData?: readonly number[] | undefined;
   readonly sparklineLabel?: string | undefined;
   readonly tilt?: boolean | undefined;
+  readonly onPress?: (() => void) | undefined;
   readonly ariaLabel?: string | undefined;
   readonly id?: string | undefined;
   readonly testId?: string | undefined;

@@ -1,26 +1,27 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { createSelectionMachine } from "@voloux/core";
-import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { createSelectionMachine } from "@voloux/ui/core";
+import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { MultiSelectOption } from "../types/multi-select-option.js";
 import type { MultiSelectProps } from "../types/multi-select-props.js";
@@ -115,6 +116,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const formField = useContext(FormFieldContext);
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const listboxId = useId();
   const containerRef = useRef<unknown>(null);
@@ -129,6 +131,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ANCHOR_RECT);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [triggerFocused, setTriggerFocused] = useState(false);
 
   const isControlled = props.value !== undefined;
   const currentValues = props.value ?? uncontrolledValues;
@@ -345,7 +348,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   let triggerSurfaceState: SurfaceInteractionState = "rest";
   if (isDisabled) {
     triggerSurfaceState = "disabled";
-  } else if (open) {
+  } else if (open || triggerFocused) {
     triggerSurfaceState = "focus";
   } else if (isInvalid) {
     triggerSurfaceState = "invalid";
@@ -397,6 +400,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        focused={triggerFocused}
         radius={tokens.radii.md}
         ref={props.ref}
         state={triggerSurfaceState}
@@ -432,7 +436,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.md.fontSize,
                 lineHeight: `${tokens.typography.md.lineHeight}px`,
                 color: schemeTokens.foregroundMuted,
@@ -464,13 +468,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 testID={
                   props.testId !== undefined ? `${props.testId}-chip-${opt.value}` : undefined
                 }
-                tier="raised"
+                tier="base"
                 tone={tone}
               >
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     lineHeight: `${tokens.typography.xs.lineHeight}px`,
                     fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -480,6 +484,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   {opt.label}
                 </TextPrimitive>
                 <Box
+                  as="span"
                   onClick={(event) => {
                     event.stopPropagation();
                   }}
@@ -501,6 +506,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       backgroundColor: "transparent",
                       color: schemeTokens.ramps[tone].step11,
                     }}
+                    suppressDefaultFocusRing
                     testId={
                       props.testId !== undefined
                         ? `${props.testId}-chip-remove-${opt.value}`
@@ -508,11 +514,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     }
                     type="button"
                   >
-                    <StructuralIcon
-                      color={schemeTokens.ramps[tone].step11}
-                      name="close"
-                      size={12}
-                    />
+                    <Icon color={schemeTokens.ramps[tone].step11} name="x-lg" size={12} />
                   </PressablePrimitive>
                 </Box>
               </SurfaceFrame>
@@ -531,16 +533,17 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 paddingBlock: tokens.spacing["0.5"] ?? 2,
               }}
               testID={props.testId !== undefined ? `${props.testId}-overflow` : undefined}
-              tier="recessed"
+              tier="base"
               tone="neutral"
             >
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   lineHeight: `${tokens.typography.xs.lineHeight}px`,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.foregroundMuted,
                 }}
               >
@@ -556,6 +559,12 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           ariaHasPopup="listbox"
           ariaLabel={props.ariaLabel ?? "Toggle options"}
           disabled={isDisabled}
+          onBlur={() => {
+            setTriggerFocused(false);
+          }}
+          onFocus={() => {
+            setTriggerFocused(shouldShowFocusRing());
+          }}
           onPress={handleToggleOpen}
           role="combobox"
           style={{
@@ -568,6 +577,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             backgroundColor: "transparent",
             flexShrink: 0,
           }}
+          suppressDefaultFocusRing
           testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
           type="button"
         >
@@ -576,7 +586,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             style={{ display: "inline-flex", alignItems: "center" }}
             tier="micro"
           >
-            <StructuralIcon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
+            <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
           </MotionView>
         </PressablePrimitive>
       </SurfaceFrame>
@@ -625,7 +635,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <StructuralIcon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
                 <TextInputPrimitive
                   ariaLabel={props.searchPlaceholder ?? "Filter options"}
                   onChangeText={(nextText) => {
@@ -644,7 +654,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     backgroundColor: "transparent",
                     outline: "none",
                     color: schemeTokens.foreground,
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
@@ -675,7 +685,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   padding: 0,
                   backgroundColor: "transparent",
                   color: schemeTokens.ramps[tone].step11,
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
                 }}
@@ -692,7 +702,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   padding: 0,
                   backgroundColor: "transparent",
                   color: schemeTokens.foregroundMuted,
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: resolveFontWeight(config.typography.weights.medium),
                 }}
@@ -704,6 +714,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             </Box>
 
             <Box
+              ariaLabel={props.ariaLabel ?? "Options"}
               id={listboxId}
               ref={listboxRef}
               role="listbox"
@@ -716,7 +727,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   style={{
                     paddingInline: tokens.spacing["2.5"] ?? 10,
                     paddingBlock: tokens.spacing["2"] ?? 8,
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     color: schemeTokens.foregroundMuted,
                   }}
@@ -761,7 +772,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                         borderWidth: 0,
                         backgroundColor: optionBg,
                         opacity: isItemDisabled ? 0.5 : 1,
-                        textAlign: "left",
+                        textAlign: "start",
                         width: "100%",
                         transition: reducedMotion
                           ? undefined
@@ -774,11 +785,12 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       }
                       type="button"
                     >
-                      <Box style={{ display: "flex", flexDirection: "column" }}>
+                      <Box as="span" style={{ display: "flex", flexDirection: "column" }}>
                         <TextPrimitive
                           as="span"
                           style={{
-                            fontFamily: config.typography.fontFamily.sans.join(", "),
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
                             fontSize: tokens.typography.sm.fontSize,
                             lineHeight: `${tokens.typography.sm.lineHeight}px`,
                             fontWeight: resolveFontWeight(
@@ -795,7 +807,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                           <TextPrimitive
                             as="span"
                             style={{
-                              fontFamily: config.typography.fontFamily.sans.join(", "),
+                              fontFamily:
+                                config.typography.fontFamily[config.typography.roles.ui].join(", "),
                               fontSize: tokens.typography.xs.fontSize,
                               lineHeight: `${tokens.typography.xs.lineHeight}px`,
                               color: schemeTokens.foregroundMuted,
@@ -806,11 +819,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                         ) : null}
                       </Box>
                       {isSelected ? (
-                        <StructuralIcon
-                          color={schemeTokens.ramps[tone].step11}
-                          name="check"
-                          size={14}
-                        />
+                        <Icon color={schemeTokens.ramps[tone].step11} name="check-lg" size={14} />
                       ) : null}
                     </PressablePrimitive>
                   );

@@ -1,4 +1,4 @@
-import { fuzzyFilterItems } from "@voloux/core";
+import { fuzzyFilterItems } from "@voloux/ui/core";
 
 import type { CommandPaletteItem } from "../types/command-palette-item.js";
 import type { OrderedCommandItem } from "../types/ordered-command-item.js";

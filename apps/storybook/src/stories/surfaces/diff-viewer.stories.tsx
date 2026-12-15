@@ -13,7 +13,7 @@ type DiffCommentTarget = Parameters<
 
 const modes = ["unified", "split"] as const;
 
-const beforeSnippet = `import { createTheme } from "@voloux/tokens";
+const beforeSnippet = `import { createTheme } from "@voloux/ui/tokens";
 
 export const appTheme = createTheme({
   name: "voloux-default",
@@ -26,7 +26,7 @@ export const appTheme = createTheme({
   },
 });`;
 
-const afterSnippet = `import { createTheme } from "@voloux/tokens";
+const afterSnippet = `import { createTheme } from "@voloux/ui/tokens";
 
 export const appTheme = createTheme({
   name: "voloux-default",
@@ -106,7 +106,7 @@ const meta = {
     after: afterSnippet,
     defaultMode: "unified",
     contextLines: 2,
-    title: "packages/tokens/src/app-theme.ts",
+    title: "packages/ui/src/tokens/app-theme.ts",
   },
 } satisfies Meta<typeof DiffViewer>;
 
@@ -135,7 +135,7 @@ export const SplitModeComparison: Story = {
     after: afterSnippet,
     defaultMode: "split",
     contextLines: 3,
-    title: "packages/tokens/src/app-theme.ts (Split View)",
+    title: "packages/ui/src/tokens/app-theme.ts (Split View)",
   },
 };
 
@@ -152,7 +152,7 @@ const InteractiveModeAndLineCommentsDemo = () => {
         mode={mode}
         onAddComment={setLastComment}
         onModeChange={setMode}
-        title="packages/tokens/src/app-theme.ts"
+        title="packages/ui/src/tokens/app-theme.ts"
       />
       <Text size="xs" tone="secondary">
         Mode: {mode} | Last commented line:{" "}
@@ -174,6 +174,6 @@ export const EmptyDiff: Story = {
     after: beforeSnippet,
     defaultMode: "unified",
     contextLines: 2,
-    title: "packages/tokens/src/app-theme.ts (No Changes)",
+    title: "packages/ui/src/tokens/app-theme.ts (No Changes)",
   },
 };

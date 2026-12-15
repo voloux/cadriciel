@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis } from "@voloux/ui/surface";
 
 export interface NumberInputProps {
   readonly value?: number | undefined;
@@ -13,6 +13,7 @@ export interface NumberInputProps {
   readonly max?: number | undefined;
   readonly step?: number | undefined;
   readonly precision?: number | undefined;
+  readonly scrubbable?: boolean | undefined;
   readonly placeholder?: string | undefined;
   readonly invalid?: boolean | undefined;
   readonly disabled?: boolean | undefined;

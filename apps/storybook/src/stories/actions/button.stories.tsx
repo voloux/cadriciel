@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { useColorScheme } from "@voloux/surface";
-import { Button, Stack, Text, VolouxProvider } from "@voloux/ui";
+import { Button, Icon, Stack, Text, VolouxProvider } from "@voloux/ui";
+import { useColorScheme } from "@voloux/ui/surface";
 
 import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
 import { commonArgTypes } from "../../constants/common-arg-types.js";
@@ -178,17 +177,14 @@ export const SizesAndIcons: Story = {
           Leading, Trailing, and Full Width
         </Text>
         <Stack direction="horizontal" gap="3" wrap>
-          <Button leadingIcon={<StructuralIcon name="plus" size={16} />}>New Project</Button>
-          <Button
-            emphasis="outline"
-            trailingIcon={<StructuralIcon name="chevron-right" size={16} />}
-          >
+          <Button leadingIcon={<Icon name="plus-lg" size="md" />}>New Project</Button>
+          <Button emphasis="outline" trailingIcon={<Icon name="chevron-right" size="md" />}>
             Continue
           </Button>
           <Button
             emphasis="soft"
-            leadingIcon={<StructuralIcon name="star" size={16} />}
-            trailingIcon={<StructuralIcon name="chevron-down" size={16} />}
+            leadingIcon={<Icon name="star-fill" size="md" />}
+            trailingIcon={<Icon name="chevron-down" size="md" />}
           >
             Quick Actions
           </Button>

@@ -4,17 +4,19 @@ import {
   createRovingFocusController,
   createTypeaheadController,
   isPointInSafeTriangle,
-} from "@voloux/core";
-import { useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { computeConcentricRadius } from "@voloux/ui/tokens";
 
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { buildFocusableMenuMap } from "../utils/build-focusable-menu-map.js";
 
 import type { ReactElement } from "react";
 
-import type { CartesianPoint } from "@voloux/core";
+import type { CartesianPoint } from "@voloux/ui/core";
 
 import type { DropdownMenuItem } from "../types/dropdown-menu-item.js";
 import type { DropdownMenuPanelProps } from "../types/dropdown-menu-panel-props.js";
@@ -48,15 +50,6 @@ function resolveMenuItemRole(
   return "menuitem";
 }
 
-function focusElementIfPossible(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
-}
-
 export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
   const { items, menuId, level, ariaLabel, testId, onCloseAll, onCloseLevel, onSelectItem } = props;
   const config = useVolouxConfig();
@@ -65,6 +58,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = config.layout.direction === "rtl";
 
   const focusMap = useMemo(() => buildFocusableMenuMap(items), [items]);
 
@@ -88,7 +82,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
   const lastPointerRef = useRef<CartesianPoint | null>(null);
 
   useEffect(() => {
-    focusElementIfPossible(menuRef.current);
+    focusDomElement(menuRef.current);
   }, []);
 
   const typeahead = useMemo(
@@ -170,7 +164,10 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
         return;
       }
 
-      if (event.key === "ArrowLeft" && level > 0) {
+      const closeSubmenuKey = isRtl ? "ArrowRight" : "ArrowLeft";
+      const openSubmenuKey = isRtl ? "ArrowLeft" : "ArrowRight";
+
+      if (event.key === closeSubmenuKey && level > 0) {
         event.preventDefault();
         event.stopPropagation();
         onCloseLevel();
@@ -195,7 +192,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
       const currentItemIndex = focusMap.focusableToItemIndex[activeFocusableIndex];
       const activeItem = currentItemIndex !== undefined ? items[currentItemIndex] : undefined;
 
-      if (event.key === "ArrowRight") {
+      if (event.key === openSubmenuKey) {
         if (
           activeItem !== undefined &&
           activeItem.disabled !== true &&
@@ -236,13 +233,25 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
       items,
       activateItem,
       typeahead,
+      isRtl,
     ],
+  );
+
+  const panelPadding = tokens.spacing["1.5"] ?? 6;
+  const itemRadius = computeConcentricRadius(
+    tokens.radii.md,
+    panelPadding,
+    config.geometry.concentricRadius,
+  );
+  const hasCheckable = useMemo(
+    () => items.some((item) => item.type === "checkbox" || item.type === "radio"),
+    [items],
   );
 
   return (
     <SurfaceFrame
       emphasis="soft"
-      padding={tokens.spacing["1.5"] ?? 6}
+      padding={panelPadding}
       radius={tokens.radii.md}
       style={{
         display: "flex",
@@ -255,13 +264,18 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
       tone="neutral"
     >
       <Box
-        ariaLabel={ariaLabel}
+        ariaLabel={ariaLabel ?? "Menu"}
         id={menuId}
         onKeyDown={handleKeyDown}
         onPointerMove={handlePointerMove}
         ref={menuRef}
         role="menu"
-        style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: tokens.spacing["0.5"] ?? 2,
+          outline: "none",
+        }}
         tabIndex={-1}
         testId={testId}
       >
@@ -291,12 +305,13 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                   paddingInline: tokens.spacing["2.5"] ?? 10,
                   paddingTop: tokens.spacing["1.5"] ?? 6,
                   paddingBottom: tokens.spacing["0.5"] ?? 2,
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   lineHeight: `${tokens.typography.xs.lineHeight}px`,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
                   color: schemeTokens.foregroundMuted,
                   textTransform: "uppercase",
+                  letterSpacing: "0.06em",
                 }}
               >
                 {item.label ?? ""}
@@ -313,6 +328,9 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
           const role = resolveMenuItemRole(itemType);
           const isCheckable = itemType === "checkbox" || itemType === "radio";
           const itemColor = isDanger ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground;
+          const highlightedBg = isDanger
+            ? schemeTokens.ramps.danger.step3
+            : schemeTokens.ramps.neutral.step4;
 
           return (
             <Box
@@ -342,12 +360,12 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                   gap: tokens.spacing["2.5"] ?? 10,
                   paddingInline: tokens.spacing["2.5"] ?? 10,
                   paddingBlock: tokens.spacing["1.5"] ?? 6,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: itemRadius,
                   borderWidth: 0,
-                  backgroundColor: isHighlighted ? schemeTokens.ramps.neutral.step4 : "transparent",
+                  backgroundColor: isHighlighted ? highlightedBg : "transparent",
                   color: itemColor,
                   opacity: isItemDisabled ? 0.5 : 1,
-                  textAlign: "left",
+                  textAlign: "start",
                   width: "100%",
                   boxSizing: "border-box",
                   transition: !isMotionReduced
@@ -358,7 +376,8 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                 testId={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
                 type="button"
               >
-                <Box
+                <TextPrimitive
+                  as="span"
                   style={{
                     display: "flex",
                     flexDirection: "row",
@@ -366,32 +385,47 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                     gap: tokens.spacing["2"] ?? 8,
                   }}
                 >
-                  {isCheckable ? (
-                    <Box
-                      ariaHidden
+                  {hasCheckable ? (
+                    <TextPrimitive
+                      as="span"
                       style={{
-                        width: 14,
-                        height: 14,
+                        width: 16,
+                        height: 16,
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
                         flexShrink: 0,
                       }}
                     >
-                      {item.checked === true ? (
-                        <StructuralIcon color={itemColor} name="check" size={14} />
+                      {itemType === "checkbox" && item.checked === true ? (
+                        <Icon color={itemColor} name="check-lg" size={14} />
                       ) : null}
-                    </Box>
+                      {itemType === "radio" && item.checked === true ? (
+                        <Box
+                          ariaHidden
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: tokens.radii.full,
+                            backgroundColor: itemColor,
+                          }}
+                        />
+                      ) : null}
+                    </TextPrimitive>
                   ) : null}
                   {item.icon !== undefined ? (
-                    <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+                    <TextPrimitive
+                      as="span"
+                      style={{ display: "inline-flex", alignItems: "center" }}
+                    >
                       {item.icon}
-                    </Box>
+                    </TextPrimitive>
                   ) : null}
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       lineHeight: `${tokens.typography.sm.lineHeight}px`,
                       fontWeight: resolveFontWeight(config.typography.weights.regular),
@@ -401,9 +435,10 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                   >
                     {item.label ?? item.id}
                   </TextPrimitive>
-                </Box>
+                </TextPrimitive>
 
-                <Box
+                <TextPrimitive
+                  as="span"
                   style={{
                     display: "flex",
                     flexDirection: "row",
@@ -425,26 +460,29 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                     </TextPrimitive>
                   ) : null}
                   {hasSubmenu ? (
-                    <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-                      <StructuralIcon
+                    <TextPrimitive
+                      as="span"
+                      style={{ display: "inline-flex", alignItems: "center" }}
+                    >
+                      <Icon
                         color={schemeTokens.foregroundMuted}
-                        name="chevron-right"
+                        name={isRtl ? "chevron-left" : "chevron-right"}
                         size={14}
                       />
-                    </Box>
+                    </TextPrimitive>
                   ) : null}
-                </Box>
+                </TextPrimitive>
               </PressablePrimitive>
 
               {isSubmenuOpen ? (
                 <Box
                   style={{
                     position: "absolute",
-                    top: 0,
-                    left: "100%",
-                    marginLeft: tokens.spacing["1"] ?? 4,
+                    top: -panelPadding,
+                    insetInlineStart: "100%",
+                    marginInlineStart: panelPadding + 2,
                     zIndex: config.layout.zIndex.dropdown + level + 1,
-                    transformOrigin: "top left",
+                    transformOrigin: isRtl ? "top right" : "top left",
                     animation: !isMotionReduced
                       ? "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                       : undefined,

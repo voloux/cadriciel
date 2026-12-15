@@ -1,15 +1,20 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-import { createRangeMachine } from "@voloux/core";
-import { useHaptics, useReducedMotion } from "@voloux/motion";
-import { Box, MeasuredView, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createRangeMachine } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { RangeSliderProps } from "../types/range-slider-props.js";
 
@@ -42,7 +47,9 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const reducedMotion = useReducedMotion();
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const isRtl = config.layout.direction === "rtl";
 
   const min = props.min ?? 0;
   const max = props.max ?? 100;
@@ -58,7 +65,18 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const [focusedThumb, setFocusedThumb] = useState<0 | 1 | null>(null);
   const [activeThumb, setActiveThumb] = useState<0 | 1 | null>(null);
   const [hoveredThumb, setHoveredThumb] = useState<0 | 1 | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
   const [trackRect, setTrackRect] = useState<BoundingRect>({ x: 0, y: 0, width: 240, height: 24 });
+  const panSessionRef = useRef<{
+    readonly pointerId: number;
+    readonly startClientX: number;
+    readonly startLow: number;
+    readonly startHigh: number;
+    readonly trackWidth: number;
+    lastLow: number;
+    lastHigh: number;
+    atBoundary: boolean;
+  } | null>(null);
 
   const rawLow = props.value !== undefined ? props.value[0] : uncontrolledValue[0];
   const rawHigh = props.value !== undefined ? props.value[1] : uncontrolledValue[1];
@@ -77,6 +95,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const mergedTooltips = machine.shouldMergeTooltips(trackRect.width, 48);
 
   const { onChange, formatValue } = props;
+  const defaultLow = props.defaultValue?.[0] ?? min;
+  const defaultHigh = props.defaultValue?.[1] ?? max;
 
   const commitThumb = useCallback(
     (thumbIndex: 0 | 1, rawNext: number): void => {
@@ -93,19 +113,175 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
       const updated = nextMachine.setThumbValue(thumbIndex, rawNext);
       const nextLow = updated[0];
       const nextHigh = updated.length === 2 ? updated[1] : updated[0];
+      const hitBoundary =
+        nextLow <= min ||
+        nextHigh >= max ||
+        (minGap > 0 && nextHigh - nextLow <= minGap) ||
+        rawNext < min ||
+        rawNext > max ||
+        (thumbIndex === 0 && rawNext > high - minGap) ||
+        (thumbIndex === 1 && rawNext < low + minGap);
       if (nextLow === low && nextHigh === high) {
+        if (hitBoundary) {
+          tactile.trigger("boundary");
+        }
         return;
       }
       const nextTuple: readonly [number, number] = [nextLow, nextHigh];
       if (!isControlled) {
         setUncontrolledValue(nextTuple);
       }
-      haptics.trigger("selection");
+      tactile.trigger(hitBoundary ? "boundary" : "selection");
       if (onChange !== undefined) {
         onChange(nextTuple);
       }
     },
-    [isDisabled, min, max, step, minGap, low, high, isControlled, haptics, onChange],
+    [isDisabled, min, max, step, minGap, low, high, isControlled, tactile, onChange],
+  );
+
+  const startThumbDoubleTap = useDoubleTap({
+    enabled: !isDisabled,
+    onDoubleTap: () => {
+      const nextMachine = createRangeMachine({
+        min,
+        max,
+        step,
+        minGap,
+        initialValues: [low, high],
+      });
+      const updated = nextMachine.setThumbValue(0, defaultLow);
+      const nextTuple: readonly [number, number] = [
+        updated[0],
+        updated.length === 2 ? updated[1] : updated[0],
+      ];
+      if (!isControlled) {
+        setUncontrolledValue(nextTuple);
+      }
+      tactile.trigger("snap");
+      if (onChange !== undefined && (nextTuple[0] !== low || nextTuple[1] !== high)) {
+        onChange(nextTuple);
+      }
+    },
+  });
+
+  const endThumbDoubleTap = useDoubleTap({
+    enabled: !isDisabled,
+    onDoubleTap: () => {
+      const nextMachine = createRangeMachine({
+        min,
+        max,
+        step,
+        minGap,
+        initialValues: [low, high],
+      });
+      const updated = nextMachine.setThumbValue(1, defaultHigh);
+      const nextTuple: readonly [number, number] = [
+        updated[0],
+        updated.length === 2 ? updated[1] : updated[0],
+      ];
+      if (!isControlled) {
+        setUncontrolledValue(nextTuple);
+      }
+      tactile.trigger("snap");
+      if (onChange !== undefined && (nextTuple[0] !== low || nextTuple[1] !== high)) {
+        onChange(nextTuple);
+      }
+    },
+  });
+
+  const handleRangeBarPointerDown = useCallback(
+    (event: {
+      readonly clientX: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+      readonly preventDefault: () => void;
+      readonly stopPropagation: () => void;
+    }): void => {
+      if (isDisabled) {
+        return;
+      }
+      event.stopPropagation();
+      event.preventDefault();
+      const pointerId = event.pointerId ?? 1;
+      safeSetPointerCapture(event.currentTarget, pointerId);
+      panSessionRef.current = {
+        pointerId,
+        startClientX: event.clientX,
+        startLow: low,
+        startHigh: high,
+        trackWidth: Math.max(1, trackRect.width),
+        lastLow: low,
+        lastHigh: high,
+        atBoundary: low <= min || high >= max,
+      };
+      setIsPanning(true);
+      tactile.trigger("dragStart");
+    },
+    [high, isDisabled, low, max, min, tactile, trackRect.width],
+  );
+
+  const handleRangeBarPointerMove = useCallback(
+    (event: {
+      readonly clientX: number;
+      readonly pointerId?: number | undefined;
+      readonly stopPropagation: () => void;
+    }): void => {
+      const session = panSessionRef.current;
+      if (session === null || session.pointerId !== (event.pointerId ?? 1) || isDisabled) {
+        return;
+      }
+      event.stopPropagation();
+      const deltaPx = (event.clientX - session.startClientX) * (isRtl ? -1 : 1);
+      const rawValueDelta = (deltaPx / session.trackWidth) * (max - min);
+      const snappedDelta = Math.round(rawValueDelta / step) * step;
+      const span = session.startHigh - session.startLow;
+      const candidateLow = session.startLow + snappedDelta;
+      const clampedLow = Math.max(min, Math.min(max - span, candidateLow));
+      const nextLow = Number(clampedLow.toFixed(10));
+      const nextHigh = Number((nextLow + span).toFixed(10));
+      const hitBoundary = nextLow <= min || nextHigh >= max;
+
+      if (hitBoundary && !session.atBoundary) {
+        session.atBoundary = true;
+        tactile.trigger("boundary");
+      } else if (!hitBoundary) {
+        session.atBoundary = false;
+      }
+
+      if (nextLow !== session.lastLow || nextHigh !== session.lastHigh) {
+        session.lastLow = nextLow;
+        session.lastHigh = nextHigh;
+        const nextTuple: readonly [number, number] = [nextLow, nextHigh];
+        if (!isControlled) {
+          setUncontrolledValue(nextTuple);
+        }
+        if (!hitBoundary) {
+          tactile.trigger("selection");
+        }
+        if (onChange !== undefined) {
+          onChange(nextTuple);
+        }
+      }
+    },
+    [isControlled, isDisabled, isRtl, max, min, onChange, step, tactile],
+  );
+
+  const handleRangeBarPointerEnd = useCallback(
+    (event: {
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+      readonly stopPropagation: () => void;
+    }): void => {
+      const session = panSessionRef.current;
+      if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+        return;
+      }
+      event.stopPropagation();
+      safeReleasePointerCapture(event.currentTarget, session.pointerId);
+      panSessionRef.current = null;
+      setIsPanning(false);
+    },
+    [],
   );
 
   const handleThumbKeyDown = useCallback(
@@ -115,12 +291,23 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
       }
       const current = thumbIndex === 0 ? low : high;
       const pageStep = step * 10;
-      if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      const horizontalDelta = isRtl ? -step : step;
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        commitThumb(thumbIndex, current + horizontalDelta);
+        return;
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        commitThumb(thumbIndex, current - horizontalDelta);
+        return;
+      }
+      if (event.key === "ArrowUp") {
         event.preventDefault();
         commitThumb(thumbIndex, current + step);
         return;
       }
-      if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      if (event.key === "ArrowDown") {
         event.preventDefault();
         commitThumb(thumbIndex, current - step);
         return;
@@ -145,7 +332,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
         commitThumb(thumbIndex, max);
       }
     },
-    [isDisabled, low, high, step, min, max, commitThumb],
+    [isDisabled, low, high, step, isRtl, min, max, commitThumb],
   );
 
   const valueFromPointerEvent = useCallback(
@@ -156,10 +343,11 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
       if (width <= 0) {
         return min;
       }
-      const ratio = Math.max(0, Math.min(1, (event.clientX - left) / width));
+      const rawRatio = Math.max(0, Math.min(1, (event.clientX - left) / width));
+      const ratio = isRtl ? 1 - rawRatio : rawRatio;
       return min + ratio * (max - min);
     },
-    [trackRect.x, trackRect.width, min, max],
+    [trackRect.x, trackRect.width, isRtl, min, max],
   );
 
   const handleTrackPointerDown = useCallback(
@@ -167,9 +355,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
       if (isDisabled) {
         return;
       }
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
-      }
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
       const targetValue = valueFromPointerEvent(event);
       const distLow = Math.abs(targetValue - low);
       const distHigh = Math.abs(targetValue - high);
@@ -191,9 +377,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   );
 
   const handleTrackPointerUp = useCallback((event: RangePointerEvent): void => {
-    if (event.pointerId !== undefined) {
-      event.currentTarget?.releasePointerCapture?.(event.pointerId);
-    }
+    safeReleasePointerCapture(event.currentTarget, event.pointerId);
     setActiveThumb(null);
   }, []);
 
@@ -204,12 +388,12 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const formattedLow = formatValue !== undefined ? formatValue(low) : String(low);
   const formattedHigh = formatValue !== undefined ? formatValue(high) : String(high);
   const ramp = schemeTokens.ramps[tone];
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const showTooltips = props.showValueTooltip !== false;
-  const isDragging = activeThumb !== null;
+  const isDragging = activeThumb !== null || isPanning;
   const trackTransition =
     !isDragging && !reducedMotion
-      ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+      ? "inset-inline-start var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
       : "none";
   const tooltipTransition =
     !isDragging && !reducedMotion
@@ -228,18 +412,50 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
       : "left var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)";
   }
 
-  let startShadow: string | undefined;
-  if (focusedThumb === 0) {
-    startShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
-  } else if (startActive) {
-    startShadow = `0 0 0 4px ${ramp.step4}`;
+  const visualLowPercent = isRtl ? 100 - lowPercent : lowPercent;
+  const visualHighPercent = isRtl ? 100 - highPercent : highPercent;
+
+  let startSurfaceState: SurfaceInteractionState = "rest";
+  if (isDisabled) {
+    startSurfaceState = "disabled";
+  } else if (activeThumb === 0) {
+    startSurfaceState = "press";
+  } else if (focusedThumb === 0) {
+    startSurfaceState = "focus";
+  } else if (hoveredThumb === 0) {
+    startSurfaceState = "hover";
   }
 
-  let endShadow: string | undefined;
-  if (focusedThumb === 1) {
-    endShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
-  } else if (endActive) {
-    endShadow = `0 0 0 4px ${ramp.step4}`;
+  let endSurfaceState: SurfaceInteractionState = "rest";
+  if (isDisabled) {
+    endSurfaceState = "disabled";
+  } else if (activeThumb === 1) {
+    endSurfaceState = "press";
+  } else if (focusedThumb === 1) {
+    endSurfaceState = "focus";
+  } else if (hoveredThumb === 1) {
+    endSurfaceState = "hover";
+  }
+
+  let startThumbCursor: "grab" | "grabbing" | "not-allowed" = "grab";
+  if (isDisabled) {
+    startThumbCursor = "not-allowed";
+  } else if (activeThumb === 0) {
+    startThumbCursor = "grabbing";
+  }
+
+  let endThumbCursor: "grab" | "grabbing" | "not-allowed" = "grab";
+  if (isDisabled) {
+    endThumbCursor = "not-allowed";
+  } else if (activeThumb === 1) {
+    endThumbCursor = "grabbing";
+  }
+
+  let rangeBarCursor: "grab" | "grabbing" | "not-allowed" = "grab";
+  if (isDisabled) {
+    rangeBarCursor = "not-allowed";
+  } else if (isPanning) {
+    rangeBarCursor = "grabbing";
   }
 
   return (
@@ -278,42 +494,54 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
           }}
           testId={props.testId !== undefined ? `${props.testId}-track` : undefined}
         >
-          <Box
+          <SurfaceFrame
+            emphasis="soft"
+            radius={tokens.radii.full}
             style={{
               position: "relative",
               width: "100%",
               height: 6,
-              borderRadius: tokens.radii.full,
-              backgroundColor: schemeTokens.ramps.neutral.step4,
               overflow: "hidden",
+              boxSizing: "border-box",
+              borderWidth: 0,
+              backgroundColor: schemeTokens.ramps.neutral.step4,
             }}
+            suppressTransform
+            tier="recessed"
+            tone="neutral"
           >
             <Box
+              onLostPointerCapture={handleRangeBarPointerEnd}
+              onPointerCancel={handleRangeBarPointerEnd}
+              onPointerDown={handleRangeBarPointerDown}
+              onPointerMove={handleRangeBarPointerMove}
+              onPointerUp={handleRangeBarPointerEnd}
               style={{
                 position: "absolute",
                 top: 0,
                 bottom: 0,
-                left: 0,
-                width: "100%",
-                transformOrigin: "left center",
-                transform: `translateX(${String(lowPercent)}%) scaleX(${String(Math.max(0, highPercent - lowPercent) / 100)})`,
+                insetInlineStart: `${lowPercent}%`,
+                width: `${Math.max(0, highPercent - lowPercent)}%`,
                 borderRadius: tokens.radii.full,
                 backgroundColor: ramp.step9,
+                cursor: rangeBarCursor,
+                touchAction: "none",
                 transition: trackTransition,
               }}
+              testId={props.testId !== undefined ? `${props.testId}-range-bar` : undefined}
             />
-          </Box>
+          </SurfaceFrame>
 
           {showTooltips && mergedTooltips ? (
             <Box
               style={{
                 position: "absolute",
-                left: `${(lowPercent + highPercent) / 2}%`,
+                left: `${(visualLowPercent + visualHighPercent) / 2}%`,
                 bottom: 24,
                 transform: "translateX(-50%)",
                 paddingBlock: 2,
                 paddingInline: 8,
-                borderRadius: tokens.radii.full,
+                borderRadius: tokens.radii.sm,
                 backgroundColor: schemeTokens.foreground,
                 color: schemeTokens.canvas,
                 pointerEvents: "none",
@@ -327,6 +555,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 style={{
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: 600,
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.canvas,
                   whiteSpace: "nowrap",
                 }}
@@ -341,7 +570,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
               <Box
                 style={{
                   position: "absolute",
-                  left: `${lowPercent}%`,
+                  left: `${visualLowPercent}%`,
                   bottom: 24,
                   transform: "translateX(-50%)",
                   paddingBlock: 2,
@@ -360,6 +589,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                   style={{
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: 600,
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.canvas,
                     whiteSpace: "nowrap",
                   }}
@@ -370,7 +600,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
               <Box
                 style={{
                   position: "absolute",
-                  left: `${highPercent}%`,
+                  left: `${visualHighPercent}%`,
                   bottom: 24,
                   transform: "translateX(-50%)",
                   paddingBlock: 2,
@@ -389,6 +619,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                   style={{
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: 600,
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.canvas,
                     whiteSpace: "nowrap",
                   }}
@@ -409,8 +640,16 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             onBlur={() => {
               setFocusedThumb(null);
             }}
+            onClick={(event) => {
+              event.stopPropagation();
+              startThumbDoubleTap.handleTap({
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }}
             onFocus={() => {
-              setFocusedThumb(0);
+              setFocusedThumb(shouldShowFocusRing() ? 0 : null);
             }}
             onKeyDown={(event) => {
               handleThumbKeyDown(0, event);
@@ -426,7 +665,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             role="slider"
             style={{
               position: "absolute",
-              left: `${lowPercent}%`,
+              left: `${visualLowPercent}%`,
               top: "50%",
               width: 18,
               height: 18,
@@ -434,20 +673,32 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 startActive && !reducedMotion
                   ? "translate(-50%, -50%) scale(1.18)"
                   : "translate(-50%, -50%)",
-              borderRadius: tokens.radii.full,
-              backgroundColor: schemeTokens.canvas,
-              borderWidth: 2,
-              borderStyle: "solid",
-              borderColor: ramp.step9,
-              boxShadow: startShadow,
               outline: "none",
-              cursor: isDisabled ? "not-allowed" : "grab",
+              cursor: startThumbCursor,
               boxSizing: "border-box",
               transition: thumbTransition,
             }}
             tabIndex={isDisabled ? -1 : 0}
             testId={props.testId !== undefined ? `${props.testId}-thumb-start` : undefined}
-          />
+          >
+            <SurfaceFrame
+              as="span"
+              emphasis="outline"
+              focused={focusedThumb === 0}
+              radius={tokens.radii.full}
+              state={startSurfaceState}
+              style={{
+                display: "block",
+                width: "100%",
+                height: "100%",
+                boxSizing: "border-box",
+                pointerEvents: "none",
+              }}
+              suppressTransform
+              tier="raised"
+              tone={tone}
+            />
+          </Box>
 
           <Box
             ariaDisabled={isDisabled}
@@ -459,8 +710,16 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             onBlur={() => {
               setFocusedThumb(null);
             }}
+            onClick={(event) => {
+              event.stopPropagation();
+              endThumbDoubleTap.handleTap({
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }}
             onFocus={() => {
-              setFocusedThumb(1);
+              setFocusedThumb(shouldShowFocusRing() ? 1 : null);
             }}
             onKeyDown={(event) => {
               handleThumbKeyDown(1, event);
@@ -476,7 +735,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             role="slider"
             style={{
               position: "absolute",
-              left: `${highPercent}%`,
+              left: `${visualHighPercent}%`,
               top: "50%",
               width: 18,
               height: 18,
@@ -484,20 +743,32 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 endActive && !reducedMotion
                   ? "translate(-50%, -50%) scale(1.18)"
                   : "translate(-50%, -50%)",
-              borderRadius: tokens.radii.full,
-              backgroundColor: schemeTokens.canvas,
-              borderWidth: 2,
-              borderStyle: "solid",
-              borderColor: ramp.step9,
-              boxShadow: endShadow,
               outline: "none",
-              cursor: isDisabled ? "not-allowed" : "grab",
+              cursor: endThumbCursor,
               boxSizing: "border-box",
               transition: thumbTransition,
             }}
             tabIndex={isDisabled ? -1 : 0}
             testId={props.testId !== undefined ? `${props.testId}-thumb-end` : undefined}
-          />
+          >
+            <SurfaceFrame
+              as="span"
+              emphasis="outline"
+              focused={focusedThumb === 1}
+              radius={tokens.radii.full}
+              state={endSurfaceState}
+              style={{
+                display: "block",
+                width: "100%",
+                height: "100%",
+                boxSizing: "border-box",
+                pointerEvents: "none",
+              }}
+              suppressTransform
+              tier="raised"
+              tone={tone}
+            />
+          </Box>
         </Box>
       </MeasuredView>
     </Box>

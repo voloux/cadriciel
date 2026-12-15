@@ -1,4 +1,4 @@
-import { encodeQrMatrix } from "@voloux/core";
+import { encodeQrMatrix } from "@voloux/ui/core";
 
 import type { QrErrorCorrection } from "../types/qr-error-correction.js";
 

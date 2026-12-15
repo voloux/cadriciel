@@ -1,16 +1,16 @@
 import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
-import { fuzzyFilterItems, normalizePhoneE164 } from "@voloux/core";
-import { MotionView, useReducedMotion } from "@voloux/motion";
+import { fuzzyFilterItems, normalizePhoneE164 } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -20,8 +20,8 @@ import { formatPhoneDisplay } from "../utils/format-phone-display.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { PhoneCountry } from "../types/phone-country.js";
 import type { PhoneInputProps } from "../types/phone-input-props.js";
@@ -136,6 +136,9 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
   const handleSelectCountry = useCallback(
     (country: PhoneCountry): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
       if (props.countryCode === undefined) {
         setInternalCountryCode(country.code);
       }
@@ -145,12 +148,12 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       props.onCountryChange?.(country);
       emitChange(activeValue, country);
     },
-    [props, emitChange, activeValue],
+    [isDisabled, isReadOnly, props, emitChange, activeValue],
   );
 
   const handlePickerKeyDown = useCallback(
     (event: { readonly key: string; readonly preventDefault: () => void }): void => {
-      if (!pickerOpen) {
+      if (isDisabled || isReadOnly || !pickerOpen) {
         return;
       }
       if (event.key === "Escape") {
@@ -180,7 +183,15 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
         }
       }
     },
-    [pickerOpen, closePicker, filteredCountries, activeOptionIndex, handleSelectCountry],
+    [
+      isDisabled,
+      isReadOnly,
+      pickerOpen,
+      closePicker,
+      filteredCountries,
+      activeOptionIndex,
+      handleSelectCountry,
+    ],
   );
 
   const { ref: forwardedRef } = props;
@@ -214,6 +225,9 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
     surfaceState = "invalid";
   }
 
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const monoFontFamily = config.typography.fontFamily.mono.join(", ");
+
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
@@ -221,17 +235,17 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       flexDirection: "column",
       gap: 6,
       width: "100%",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily.sans, props.style]);
+  }, [fontFamily, props.style]);
 
   const controlHeight = tokens.controlHeights.md;
-  const fontSize = tokens.typography.md.fontSize;
-  const lineHeight = `${String(tokens.typography.md.lineHeight)}px`;
+  const fontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const lineHeight = `${String(Math.round(fontSize * 1.4))}px`;
 
   return (
     <Box
@@ -243,6 +257,8 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={surfaceState}
         style={{
@@ -253,11 +269,6 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
           paddingInline: 8,
           gap: 8,
           boxSizing: "border-box",
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: isInvalid
-            ? schemeTokens.ramps.danger.step8
-            : schemeTokens.ramps.neutral.step6,
           animation: shakeAnimation,
         }}
         tier="recessed"
@@ -287,23 +298,49 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
           <TextPrimitive
             as="span"
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: schemeTokens.ramps.neutral.step3,
+              color: schemeTokens.ramps.neutral.step11,
+              fontFamily: monoFontFamily,
+              fontSize: 10,
+              fontWeight: 600,
+              letterSpacing: "0.04em",
+              paddingBlock: 2,
+              paddingInline: 5,
+              borderRadius: tokens.radii.xs,
+              lineHeight: "12px",
+            }}
+          >
+            {selectedCountry.flag ?? selectedCountry.code}
+          </TextPrimitive>
+          <TextPrimitive
+            as="span"
+            style={{
+              fontFamily,
               fontSize,
               lineHeight,
+              fontVariantNumeric: "tabular-nums",
               fontWeight: resolveFontWeight(config.typography.weights.medium),
               color: schemeTokens.ramps.neutral.step12,
             }}
           >
-            {`${selectedCountry.flag ?? selectedCountry.code} ${selectedCountry.dialCode}`}
+            {selectedCountry.dialCode}
           </TextPrimitive>
-          <MotionView
-            durationScale={config.motion.durationScale}
-            reducedMotion={config.motion.reducedMotion}
-            rotate={pickerOpen ? 180 : 0}
-            style={{ display: "inline-flex", alignItems: "center" }}
-            tier="micro"
+          <TextPrimitive
+            as="span"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              transform: pickerOpen ? "rotate(180deg)" : "rotate(0deg)",
+              transition: reducedMotion
+                ? undefined
+                : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
           >
-            <StructuralIcon name="chevron-down" size={14} />
-          </MotionView>
+            <Icon name="chevron-down" size={14} />
+          </TextPrimitive>
         </PressablePrimitive>
 
         <Box
@@ -332,8 +369,10 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
+            fontFamily,
             fontSize,
             lineHeight,
+            fontVariantNumeric: "tabular-nums",
             color: schemeTokens.ramps.neutral.step12,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
@@ -348,17 +387,13 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
           style={{
             position: "absolute",
             top: "100%",
-            left: 0,
-            right: 0,
+            insetInline: 0,
             marginTop: 4,
             zIndex: config.layout.zIndex.dropdown,
             display: "flex",
             flexDirection: "column",
             gap: 6,
             padding: 8,
-            borderWidth: 1,
-            borderStyle: "solid",
-            borderColor: schemeTokens.ramps.neutral.step6,
             transformOrigin: "top center",
             animation: reducedMotion
               ? undefined
@@ -367,33 +402,60 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
           testID={props.testId !== undefined ? `${props.testId}-country-list` : undefined}
           tier="floating"
         >
-          <TextInputPrimitive
-            ariaLabel="Search country"
-            inputType="search"
-            onChangeText={(nextQuery) => {
-              setSearchQuery(nextQuery);
-              setActiveOptionIndex(0);
-            }}
-            onKeyDown={handlePickerKeyDown}
-            placeholder={props.searchPlaceholder ?? "Search country or dial code..."}
+          <Box
             style={{
-              width: "100%",
-              boxSizing: "border-box",
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
               paddingBlock: 6,
-              paddingInline: 8,
-              borderWidth: 1,
+              paddingInline: 6,
+              borderWidth: 0,
+              borderBottomWidth: 1,
               borderStyle: "solid",
-              borderColor: schemeTokens.ramps.neutral.step6,
-              borderRadius: tokens.radii.sm,
-              fontSize: tokens.typography.sm.fontSize,
-              backgroundColor: "transparent",
-              color: schemeTokens.ramps.neutral.step12,
+              borderColor: schemeTokens.borderSubtle,
             }}
-            testId={props.testId !== undefined ? `${props.testId}-country-search` : undefined}
-            value={searchQuery}
-          />
+          >
+            <Box
+              ariaHidden
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                color: schemeTokens.foregroundMuted,
+                flexShrink: 0,
+              }}
+            >
+              <Icon name="search" size={14} />
+            </Box>
+            <TextInputPrimitive
+              ariaLabel="Search country"
+              inputType="search"
+              onChangeText={(nextQuery) => {
+                setSearchQuery(nextQuery);
+                setActiveOptionIndex(0);
+              }}
+              onKeyDown={handlePickerKeyDown}
+              placeholder={props.searchPlaceholder ?? "Search country or dial code..."}
+              style={{
+                flex: 1,
+                width: "100%",
+                minWidth: 0,
+                boxSizing: "border-box",
+                padding: 0,
+                borderWidth: 0,
+                outline: "none",
+                fontFamily,
+                fontSize: tokens.typography.sm.fontSize,
+                backgroundColor: "transparent",
+                color: schemeTokens.ramps.neutral.step12,
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-country-search` : undefined}
+              value={searchQuery}
+            />
+          </Box>
 
           <Box
+            ariaLabel="Countries"
             role="listbox"
             style={{
               display: "flex",
@@ -437,19 +499,51 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                   }
                   type="button"
                 >
-                  <TextPrimitive
-                    as="span"
+                  <Box
                     style={{
-                      fontSize: tokens.typography.sm.fontSize,
-                      color: schemeTokens.ramps.neutral.step12,
+                      display: "inline-flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
                     }}
                   >
-                    {`${country.flag ?? country.code} ${country.name}`}
-                  </TextPrimitive>
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: schemeTokens.ramps.neutral.step3,
+                        color: schemeTokens.ramps.neutral.step11,
+                        fontFamily: monoFontFamily,
+                        fontSize: 10,
+                        fontWeight: 600,
+                        letterSpacing: "0.04em",
+                        paddingBlock: 2,
+                        paddingInline: 5,
+                        borderRadius: tokens.radii.xs,
+                        lineHeight: "12px",
+                      }}
+                    >
+                      {country.flag ?? country.code}
+                    </TextPrimitive>
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.sm.fontSize,
+                        color: schemeTokens.ramps.neutral.step12,
+                      }}
+                    >
+                      {country.name}
+                    </TextPrimitive>
+                  </Box>
                   <TextPrimitive
                     as="span"
                     style={{
+                      fontFamily,
                       fontSize: tokens.typography.sm.fontSize,
+                      fontVariantNumeric: "tabular-nums",
                       color: schemeTokens.ramps.neutral.step11,
                     }}
                   >

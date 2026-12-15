@@ -39,7 +39,7 @@ const initialComments: readonly CommentNode[] = [
     timestamp: "1h ago",
     resolved: true,
     body: "Verified that keyboard navigation reaches the resolve and collapse controls in tab order.",
-    reactions: [{ emoji: "🎉", count: 4, reacted: true }],
+    reactions: [{ emoji: "✅", count: 4, reacted: true }],
   },
 ];
 

@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ActiveFilter } from "./active-filter.js";
 import type { FilterFacet } from "./filter-facet.js";

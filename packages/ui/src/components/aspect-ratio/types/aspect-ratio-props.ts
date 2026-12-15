@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 
-import type { BoxProps, PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet } from "@voloux/tokens";
+import type { BoxProps, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 export interface AspectRatioProps {
   readonly ratio?: number | undefined;

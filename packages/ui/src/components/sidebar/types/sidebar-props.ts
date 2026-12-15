@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { SidebarSection } from "./sidebar-section.js";
 
@@ -14,6 +14,10 @@ export interface SidebarProps {
   readonly onCollapsedChange?: ((collapsed: boolean) => void) | undefined;
   readonly width?: number | undefined;
   readonly collapsedWidth?: number | undefined;
+  readonly resizable?: boolean | undefined;
+  readonly minWidth?: number | undefined;
+  readonly maxWidth?: number | undefined;
+  readonly onWidthChange?: ((width: number) => void) | undefined;
   readonly header?: ReactNode | undefined;
   readonly footer?: ReactNode | undefined;
   readonly showCollapseToggle?: boolean | undefined;

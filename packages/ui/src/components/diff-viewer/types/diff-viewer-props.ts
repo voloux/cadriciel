@@ -1,4 +1,4 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { DiffCommentTarget } from "./diff-comment-target.js";
 import type { DiffViewerMode } from "./diff-viewer-mode.js";

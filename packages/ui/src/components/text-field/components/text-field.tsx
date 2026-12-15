@@ -1,15 +1,16 @@
 import { useCallback, useContext, useId, useMemo, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { renderTextSlot } from "../../../utils/render-text-slot.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
@@ -19,8 +20,8 @@ import { resolveTextFieldMetrics } from "../styles/resolve-text-field-metrics.js
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { TextFieldProps } from "../types/text-field-props.js";
 
@@ -81,6 +82,7 @@ export function TextField(props: TextFieldProps): ReactElement {
   const [hovered, setHovered] = useState(false);
   const [clearHovered, setClearHovered] = useState(false);
   const [clearFocused, setClearFocused] = useState(false);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const currentValue = isControlled ? (props.value ?? "") : uncontrolledValue;
   const size = props.size ?? "md";
@@ -99,18 +101,24 @@ export function TextField(props: TextFieldProps): ReactElement {
     currentValue.length > 0 ||
     (props.placeholder !== undefined && props.placeholder.length > 0);
 
-  const metrics = useMemo(() => resolveTextFieldMetrics(tokens, size), [tokens, size]);
+  const metrics = useMemo(
+    () => resolveTextFieldMetrics(tokens, size, config.typography.baseSize),
+    [tokens, size, config.typography.baseSize],
+  );
   const surfaceState = deriveInputState(isDisabled, isInvalid, focused, hovered);
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const floatingLabelTransition = reducedMotion
     ? undefined
     : "top var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), font-size var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)";
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const { onChange, onClear, onFocus, onBlur, onSubmit } = props;
 
   const handleChangeText = useCallback(
     (nextValue: string): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
       if (!isControlled) {
         setUncontrolledValue(nextValue);
       }
@@ -118,7 +126,7 @@ export function TextField(props: TextFieldProps): ReactElement {
         onChange(nextValue);
       }
     },
-    [isControlled, onChange],
+    [isDisabled, isReadOnly, isControlled, onChange],
   );
 
   const handleClear = useCallback((): void => {
@@ -191,20 +199,12 @@ export function TextField(props: TextFieldProps): ReactElement {
       fontFamily,
       fontSize: metrics.fontSize,
       lineHeight: `${String(metrics.lineHeight)}px`,
-      paddingTop: isFloating ? (tokens.spacing["3"] ?? 12) : 0,
-      paddingBottom: isFloating ? (tokens.spacing["0.5"] ?? 2) : 0,
-      paddingLeft: 0,
-      paddingRight: 0,
+      paddingTop: isFloating ? 16 : 0,
+      paddingBottom: isFloating ? 4 : 0,
+      paddingInline: 0,
       boxSizing: "border-box",
     }),
-    [
-      schemeTokens.foreground,
-      fontFamily,
-      metrics.fontSize,
-      metrics.lineHeight,
-      isFloating,
-      tokens.spacing,
-    ],
+    [schemeTokens.foreground, fontFamily, metrics.fontSize, metrics.lineHeight, isFloating],
   );
 
   return (
@@ -232,6 +232,8 @@ export function TextField(props: TextFieldProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={metrics.radius}
         state={surfaceState}
         style={{
@@ -239,7 +241,7 @@ export function TextField(props: TextFieldProps): ReactElement {
           flexDirection: "row",
           alignItems: "center",
           position: "relative",
-          minHeight: isFloating ? metrics.height + (tokens.spacing["2.5"] ?? 10) : metrics.height,
+          minHeight: isFloating ? Math.max(48, metrics.height + 8) : metrics.height,
           paddingInline: metrics.paddingInline,
           gap: metrics.gap,
           width: "100%",
@@ -277,7 +279,7 @@ export function TextField(props: TextFieldProps): ReactElement {
               htmlFor={inputId}
               style={{
                 position: "absolute",
-                left: 0,
+                insetInlineStart: 0,
                 top: isFloated ? 2 : "50%",
                 transform: isFloated ? "translateY(0)" : "translateY(-50%)",
                 fontFamily,
@@ -325,7 +327,7 @@ export function TextField(props: TextFieldProps): ReactElement {
               setClearFocused(false);
             }}
             onFocus={() => {
-              setClearFocused(true);
+              setClearFocused(shouldShowFocusRing());
             }}
             onHoverIn={() => {
               setClearHovered(true);
@@ -338,8 +340,11 @@ export function TextField(props: TextFieldProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
+              width: 22,
+              height: 22,
+              flexShrink: 0,
               borderWidth: 0,
-              borderRadius: tokens.radii.sm,
+              borderRadius: tokens.radii.full,
               backgroundColor: clearHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
               color:
                 clearHovered || clearFocused
@@ -350,7 +355,7 @@ export function TextField(props: TextFieldProps): ReactElement {
                 : undefined,
               outline: "none",
               cursor: "pointer",
-              padding: tokens.spacing["0.5"] ?? 2,
+              padding: 0,
               animation: reducedMotion
                 ? undefined
                 : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -358,10 +363,11 @@ export function TextField(props: TextFieldProps): ReactElement {
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
+            suppressDefaultFocusRing
             testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
             type="button"
           >
-            <StructuralIcon name="close" size={metrics.iconSize} />
+            <Icon name="x-lg" size={12} />
           </PressablePrimitive>
         ) : null}
 
@@ -387,6 +393,7 @@ export function TextField(props: TextFieldProps): ReactElement {
               fontFamily,
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+              fontVariantNumeric: "tabular-nums",
               color: resolveCounterToneColor(
                 currentValue.length,
                 maxLength,

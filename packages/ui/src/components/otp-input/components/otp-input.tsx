@@ -1,9 +1,9 @@
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
 
-import { createOtpController } from "@voloux/core";
-import { useReducedMotion } from "@voloux/motion";
-import { Box, TextInputPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createOtpController } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, TextInputPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -12,8 +12,8 @@ import { focusOtpCell } from "../utils/focus-otp-cell.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { OtpInputProps } from "../types/otp-input-props.js";
 
@@ -132,20 +132,23 @@ export function OtpInput(props: OtpInputProps): ReactElement {
     [activeValue, isAlphanumeric, isDisabled, length, syncFromResult],
   );
 
+  const monoFontFamily = config.typography.fontFamily.mono.join(", ");
+  const cellFontSize = Math.round(18 * (config.typography.baseSize / 16) * 100) / 100;
+
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      fontFamily: config.typography.fontFamily.mono.join(", "),
+      fontFamily: monoFontFamily,
       animation: shakeAnimation,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily.mono, props.style, shakeAnimation]);
+  }, [monoFontFamily, props.style, shakeAnimation]);
 
   const cellSize = tokens.controlHeights.lg;
 
@@ -169,16 +172,11 @@ export function OtpInput(props: OtpInputProps): ReactElement {
           state = "invalid";
         }
 
-        let borderColor = schemeTokens.ramps.neutral.step6;
-        if (isInvalid) {
-          borderColor = schemeTokens.ramps.danger.step8;
-        } else if (isFocused) {
-          borderColor = schemeTokens.ramps.brand.step8;
-        }
-
         return (
           <SurfaceFrame
             emphasis={emphasis}
+            focused={isFocused}
+            invalid={isInvalid}
             key={slot.id}
             radius={tokens.radii.md}
             state={state}
@@ -189,10 +187,6 @@ export function OtpInput(props: OtpInputProps): ReactElement {
               alignItems: "center",
               justifyContent: "center",
               boxSizing: "border-box",
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor,
-              boxShadow: isFocused ? `inset 0 0 0 1px ${borderColor}` : undefined,
               transition: reducedMotion
                 ? undefined
                 : "border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -235,7 +229,9 @@ export function OtpInput(props: OtpInputProps): ReactElement {
                 borderWidth: 0,
                 outline: "none",
                 backgroundColor: "transparent",
-                fontSize: tokens.typography.lg.fontSize,
+                fontFamily: monoFontFamily,
+                fontSize: cellFontSize,
+                fontVariantNumeric: "tabular-nums",
                 fontWeight: resolveFontWeight(config.typography.weights.semibold),
                 color: schemeTokens.ramps.neutral.step12,
                 animation:

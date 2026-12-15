@@ -1,15 +1,18 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { resolveSwipeCommit } from "@voloux/core";
-import { useHaptics, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { computeRubberBandOffset, resolveAxisLock, resolveSwipeCommit } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SwipeAction } from "../types/swipe-action.js";
 import type { SwipeableRowProps } from "../types/swipeable-row-props.js";
@@ -29,13 +32,18 @@ interface SwipePointerEvent {
   readonly stopPropagation: () => void;
 }
 
+interface SwipeKeyEvent {
+  readonly key: string;
+  readonly preventDefault: () => void;
+}
+
 interface SwipeDragState {
   readonly x: number;
   readonly y: number;
   readonly time: number;
   readonly startOffset: number;
   readonly pointerId: number | undefined;
-  axis: "pending" | "horizontal" | "vertical";
+  axis: "none" | "horizontal" | "vertical";
 }
 
 const MAX_SWIPE_OFFSET = 160;
@@ -58,9 +66,12 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = config.layout.direction === "rtl";
+  const dirSign = isRtl ? -1 : 1;
+  const gesturesConfig = config.interaction.gestures;
 
   const [offsetX, setOffsetX] = useState(0);
   const [hovered, setHovered] = useState(false);
@@ -72,18 +83,20 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
   const contentRef = useRef<unknown>(null);
 
   const isDisabled = props.disabled === true;
+  const gesturesEnabled = gesturesConfig.enabled && !isDisabled;
   const leadingActions = props.leadingActions ?? EMPTY_SWIPE_ACTIONS;
   const trailingActions = props.trailingActions ?? EMPTY_SWIPE_ACTIONS;
   const hasLeading = leadingActions.length > 0;
   const hasTrailing = trailingActions.length > 0;
-  const thresholdPx = props.thresholdPx ?? 80;
-  const velocityThreshold = props.velocityThreshold ?? 500;
+  const thresholdPx = props.thresholdPx ?? gesturesConfig.swipeThresholdPx;
+  const velocityThreshold = props.velocityThreshold ?? gesturesConfig.swipeVelocityPxPerSec;
+  const rubberBand = gesturesConfig.rubberBand;
 
   const { onSwipeCommit } = props;
 
   const handlePointerDown = useCallback(
     (event: SwipePointerEvent): void => {
-      if (isDisabled) {
+      if (!gesturesEnabled) {
         return;
       }
       dragStartRef.current = {
@@ -92,36 +105,32 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
         time: Date.now(),
         startOffset: latestOffsetRef.current,
         pointerId: event.pointerId,
-        axis: "pending",
+        axis: "none",
       };
       crossedThresholdRef.current = "none";
       setDragging(true);
     },
-    [isDisabled],
+    [gesturesEnabled],
   );
 
   const handlePointerMove = useCallback(
     (event: SwipePointerEvent): void => {
       const start = dragStartRef.current;
-      if (isDisabled || start === null) {
+      if (!gesturesEnabled || start === null) {
         return;
       }
       const dx = event.clientX - start.x;
       const dy = event.clientY - start.y;
-      if (start.axis === "pending" && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-        if (Math.abs(dy) > Math.abs(dx)) {
-          start.axis = "vertical";
-          return;
-        }
-        start.axis = "horizontal";
-        if (start.pointerId !== undefined) {
-          event.currentTarget?.setPointerCapture?.(start.pointerId);
-        }
+      const prevAxis = start.axis;
+      const nextAxis = resolveAxisLock({ dx, dy, currentLock: prevAxis });
+      start.axis = nextAxis;
+      if (prevAxis === "none" && nextAxis === "horizontal") {
+        safeSetPointerCapture(event.currentTarget, start.pointerId);
       }
-      if (start.axis === "vertical") {
+      if (nextAxis === "vertical") {
         return;
       }
-      const rawDelta = start.startOffset + dx;
+      const rawDelta = start.startOffset + dx * dirSign;
       let clamped = rawDelta;
       if (clamped > 0 && !hasLeading) {
         clamped = 0;
@@ -132,15 +141,22 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
       const absDelta = Math.abs(clamped);
       if (absDelta > thresholdPx) {
         const excess = absDelta - thresholdPx;
-        const damped = thresholdPx + Math.log1p(excess / 24) * 28;
+        const damped = rubberBand
+          ? thresholdPx +
+            computeRubberBandOffset({
+              overscrollDistance: excess,
+              dimension: Math.max(1, MAX_SWIPE_OFFSET - thresholdPx),
+            })
+          : Math.min(MAX_SWIPE_OFFSET, absDelta);
         clamped = Math.sign(clamped) * Math.min(MAX_SWIPE_OFFSET, damped);
       } else {
         clamped = Math.max(-MAX_SWIPE_OFFSET, Math.min(MAX_SWIPE_OFFSET, clamped));
       }
       latestOffsetRef.current = clamped;
+      const visualOffset = clamped * dirSign;
       applySwipeTransform(
         contentRef.current,
-        clamped !== 0 ? `translate3d(${String(clamped)}px, 0, 0)` : "",
+        visualOffset !== 0 ? `translate3d(${String(visualOffset)}px, 0, 0)` : "",
         "none",
       );
 
@@ -151,31 +167,32 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
         nextCrossed = "negative";
       }
       if (nextCrossed !== "none" && nextCrossed !== crossedThresholdRef.current) {
-        haptics.trigger("selection");
+        tactile.trigger("selection");
       }
       crossedThresholdRef.current = nextCrossed;
 
       setOffsetX(clamped);
     },
-    [isDisabled, hasLeading, hasTrailing, thresholdPx, haptics],
+    [dirSign, gesturesEnabled, hasLeading, hasTrailing, rubberBand, tactile, thresholdPx],
   );
 
   const handlePointerCancel = useCallback(
     (event: SwipePointerEvent): void => {
       const start = dragStartRef.current;
-      if (start?.pointerId !== undefined) {
-        event.currentTarget?.releasePointerCapture?.(start.pointerId);
+      try {
+        safeReleasePointerCapture(event.currentTarget, start?.pointerId);
+      } finally {
+        dragStartRef.current = null;
+        crossedThresholdRef.current = "none";
+        latestOffsetRef.current = 0;
+        applySwipeTransform(
+          contentRef.current,
+          "",
+          reducedMotion ? "none" : SWIPE_REBOUND_TRANSITION,
+        );
+        setOffsetX(0);
+        setDragging(false);
       }
-      dragStartRef.current = null;
-      crossedThresholdRef.current = "none";
-      latestOffsetRef.current = 0;
-      applySwipeTransform(
-        contentRef.current,
-        "",
-        reducedMotion ? "none" : SWIPE_REBOUND_TRANSITION,
-      );
-      setOffsetX(0);
-      setDragging(false);
     },
     [reducedMotion],
   );
@@ -186,12 +203,13 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
       if (start === null) {
         return;
       }
-      if (start.pointerId !== undefined) {
-        event?.currentTarget?.releasePointerCapture?.(start.pointerId);
+      try {
+        safeReleasePointerCapture(event?.currentTarget, start.pointerId);
+      } finally {
+        dragStartRef.current = null;
+        crossedThresholdRef.current = "none";
+        setDragging(false);
       }
-      dragStartRef.current = null;
-      crossedThresholdRef.current = "none";
-      setDragging(false);
 
       if (start.axis === "vertical") {
         return;
@@ -211,7 +229,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
       if (result.committed && result.direction !== "none") {
         setOffsetX(0);
         latestOffsetRef.current = 0;
-        haptics.trigger("impactMedium");
+        tactile.trigger("impactMedium");
         if (result.direction === "positive") {
           const primaryLeading = leadingActions[0];
           if (primaryLeading !== undefined) {
@@ -249,12 +267,67 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
     [
       thresholdPx,
       velocityThreshold,
-      haptics,
+      tactile,
       hasLeading,
       hasTrailing,
       leadingActions,
       trailingActions,
       onSwipeCommit,
+    ],
+  );
+
+  const handleKeyDown = useCallback(
+    (event: SwipeKeyEvent): void => {
+      if (isDisabled) {
+        return;
+      }
+      if (event.key === "Escape") {
+        if (latestOffsetRef.current !== 0) {
+          event.preventDefault();
+          latestOffsetRef.current = 0;
+          setOffsetX(0);
+          tactile.trigger("selection");
+        }
+        return;
+      }
+      const revealLeadingKey = isRtl ? "ArrowLeft" : "ArrowRight";
+      const revealTrailingKey = isRtl ? "ArrowRight" : "ArrowLeft";
+      if (event.key === revealLeadingKey) {
+        event.preventDefault();
+        if (latestOffsetRef.current < 0) {
+          latestOffsetRef.current = 0;
+          setOffsetX(0);
+          tactile.trigger("selection");
+        } else if (hasLeading) {
+          const trayWidth = Math.min(MAX_SWIPE_OFFSET, Math.max(72, leadingActions.length * 76));
+          latestOffsetRef.current = trayWidth;
+          setOffsetX(trayWidth);
+          tactile.trigger("selection");
+        }
+        return;
+      }
+      if (event.key === revealTrailingKey) {
+        event.preventDefault();
+        if (latestOffsetRef.current > 0) {
+          latestOffsetRef.current = 0;
+          setOffsetX(0);
+          tactile.trigger("selection");
+        } else if (hasTrailing) {
+          const trayWidth = Math.min(MAX_SWIPE_OFFSET, Math.max(72, trailingActions.length * 76));
+          latestOffsetRef.current = -trayWidth;
+          setOffsetX(-trayWidth);
+          tactile.trigger("selection");
+        }
+      }
+    },
+    [
+      hasLeading,
+      hasTrailing,
+      isDisabled,
+      isRtl,
+      leadingActions.length,
+      tactile,
+      trailingActions.length,
     ],
   );
 
@@ -295,7 +368,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
         disabled={isDisabled}
         key={action.id}
         onPress={() => {
-          haptics.trigger("impactMedium");
+          tactile.trigger("impactMedium");
           latestOffsetRef.current = 0;
           setOffsetX(0);
           action.onAction();
@@ -321,6 +394,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
         {action.icon !== undefined ? (
           <Box
             ariaHidden
+            as="span"
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -341,7 +415,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
         <TextPrimitive
           as="span"
           style={{
-            fontFamily: config.typography.fontFamily.sans.join(", "),
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
             fontSize: tokens.typography.xs.fontSize,
             lineHeight: `${tokens.typography.xs.lineHeight}px`,
             fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -356,9 +430,13 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
 
   const showHoverTray = hovered && !isDisabled && (hasLeading || hasTrailing);
 
+  const visualOffsetX = offsetX * dirSign;
+
   return (
     <Box
       id={props.id}
+      onKeyDown={handleKeyDown}
+      onLostPointerCapture={handlePointerCancel}
       onPointerCancel={handlePointerCancel}
       onPointerDown={handlePointerDown}
       onPointerEnter={() => {
@@ -372,6 +450,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
       onPointerUp={handlePointerEnd}
       ref={props.ref}
       style={containerStyle}
+      tabIndex={isDisabled ? -1 : 0}
       testId={props.testId}
     >
       {hasLeading && offsetX > 0 ? (
@@ -380,7 +459,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
             position: "absolute",
             top: 0,
             bottom: 0,
-            left: 0,
+            insetInlineStart: 0,
             display: "flex",
             flexDirection: "row",
             alignItems: "center",
@@ -402,7 +481,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
             position: "absolute",
             top: 0,
             bottom: 0,
-            right: 0,
+            insetInlineEnd: 0,
             display: "flex",
             flexDirection: "row",
             alignItems: "center",
@@ -423,13 +502,15 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
           contentRef.current = el;
         }}
         style={{
+          position: "relative",
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
           width: "100%",
-          backgroundColor: schemeTokens.canvas,
-          transform: offsetX !== 0 ? `translate3d(${String(offsetX)}px, 0, 0)` : undefined,
+          backgroundColor: "transparent",
+          transform:
+            visualOffsetX !== 0 ? `translate3d(${String(visualOffsetX)}px, 0, 0)` : undefined,
           transition: !dragging && !reducedMotion ? SWIPE_REBOUND_TRANSITION : "none",
           boxSizing: "border-box",
         }}
@@ -440,11 +521,17 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
         {showHoverTray ? (
           <Box
             style={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              insetInlineEnd: 0,
               display: "flex",
               flexDirection: "row",
               alignItems: "center",
               gap: tokens.spacing["1.5"] ?? 6,
-              paddingInline: tokens.spacing["2"] ?? 8,
+              paddingInlineStart: 28,
+              paddingInlineEnd: tokens.spacing["2"] ?? 8,
+              backgroundImage: `linear-gradient(to ${isRtl ? "left" : "right"}, transparent 0%, ${schemeTokens.canvas} 32%)`,
             }}
             testId={props.testId !== undefined ? `${props.testId}-hover-tray` : undefined}
           >

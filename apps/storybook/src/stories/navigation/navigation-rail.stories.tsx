@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { fn } from "storybook/test";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { Badge, Button, NavigationRail, Stack, Surface, Text } from "@voloux/ui";
+import { Badge, Button, Icon, NavigationRail, Stack, Surface, Text } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -19,16 +18,11 @@ const tones = [
 ] as const;
 
 const railItems: ComponentProps<typeof NavigationRail>["items"] = [
-  { id: "dashboard", label: "Dashboard", icon: <StructuralIcon name="grip" size={18} /> },
-  { id: "projects", label: "Projects", icon: <StructuralIcon name="file" size={18} />, badge: 4 },
-  { id: "messages", label: "Messages", icon: <StructuralIcon name="send" size={18} />, badge: 18 },
-  { id: "analytics", label: "Analytics", icon: <StructuralIcon name="info" size={18} /> },
-  {
-    id: "billing",
-    label: "Billing",
-    icon: <StructuralIcon name="star" size={18} />,
-    disabled: true,
-  },
+  { id: "dashboard", label: "Dashboard", icon: <Icon name="grid" size={18} /> },
+  { id: "projects", label: "Projects", icon: <Icon name="folder" size={18} />, badge: 4 },
+  { id: "messages", label: "Messages", icon: <Icon name="chat-dots" size={18} />, badge: 18 },
+  { id: "analytics", label: "Analytics", icon: <Icon name="bar-chart" size={18} /> },
+  { id: "billing", label: "Billing", icon: <Icon name="gear" size={18} />, disabled: true },
 ];
 
 const meta = {

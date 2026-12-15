@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { SplitButton, Stack, Text } from "@voloux/ui";
 
@@ -88,10 +88,14 @@ export const Playground: Story = {
     const trigger = canvas.getByRole("button", { name: "More merge options" });
     await userEvent.click(trigger);
     const menu = await canvas.findByRole("menu");
-    await expect(menu).toBeVisible();
+    await waitFor(async () => {
+      await expect(menu).toBeVisible();
+    });
     const option = within(menu).getByRole("menuitem", { name: "Squash and merge" });
     await userEvent.click(option);
-    await expect(canvas.queryByRole("menu")).toBeNull();
+    await waitFor(async () => {
+      await expect(canvas.queryByRole("menu")).toBeNull();
+    });
   },
 };
 

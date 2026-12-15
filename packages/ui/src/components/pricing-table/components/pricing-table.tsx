@@ -6,9 +6,9 @@ import {
   usePressMotion,
   useReducedMotion,
   useSlidingIndicator,
-} from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { formatTierPrice } from "../utils/format-tier-price.js";
@@ -44,11 +44,12 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const sansFont = config.typography.fontFamily.sans.join(", ");
+  const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const recommended = tier.recommended === true;
   const [ctaHovered, setCtaHovered] = useState<boolean>(false);
   const [ctaPressed, setCtaPressed] = useState<boolean>(false);
+  const [ctaFocused, setCtaFocused] = useState<boolean>(false);
   const ctaMotion = usePressMotion({
     pressed: ctaPressed,
     hovered: ctaHovered,
@@ -69,11 +70,22 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
   const isMorphingPrice = roundedAnimatedPrice !== activePrice;
   const periodSuffix = activeCycle === "annual" ? "/yr" : "/mo";
 
+  let ctaBorderColor = schemeTokens.borderSubtle;
+  let ctaBackgroundColor = "transparent";
+  if (recommended) {
+    ctaBorderColor = schemeTokens.ramps.brand.step9;
+    ctaBackgroundColor = ctaHovered
+      ? schemeTokens.ramps.brand.step10
+      : schemeTokens.ramps.brand.step9;
+  } else if (ctaHovered) {
+    ctaBorderColor = schemeTokens.borderStrong;
+    ctaBackgroundColor = schemeTokens.ramps.neutral.step3;
+  }
+
   return (
     <SurfaceFrame
       emphasis="outline"
       radius={tokens.radii.lg}
-      sheen={recommended}
       style={{
         display: "flex",
         flexDirection: "column",
@@ -84,7 +96,6 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
       }}
       testID={testId !== undefined ? `${testId}-tier-${tier.id}` : undefined}
       tier={recommended ? "raised" : "base"}
-      tilt={recommended}
       tone={recommended ? "brand" : "neutral"}
     >
       <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["3"] ?? 12 }}>
@@ -164,7 +175,9 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
               as="span"
               style={{
                 fontFamily: sansFont,
-                fontSize: tokens.typography.xl.fontSize,
+                fontSize: tokens.typography.displayMd.fontSize,
+                lineHeight: `${String(tokens.typography.displayMd.lineHeight)}px`,
+                letterSpacing: "-0.03em",
                 fontWeight: resolveFontWeight(config.typography.weights.bold),
                 color: schemeTokens.foreground,
                 fontVariantNumeric: "tabular-nums",
@@ -200,6 +213,11 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
         </Box>
 
         <Box
+          ariaHidden
+          style={{ height: 1, width: "100%", backgroundColor: schemeTokens.borderSubtle }}
+        />
+
+        <Box
           as="ul"
           style={{
             listStyle: "none",
@@ -213,6 +231,9 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
           {tier.features.map((feature) => {
             const label = typeof feature === "string" ? feature : feature.label;
             const included = typeof feature === "string" ? true : feature.included !== false;
+            const includedCheckColor = recommended
+              ? schemeTokens.ramps.brand.step11
+              : schemeTokens.foreground;
 
             return (
               <Box
@@ -223,15 +244,13 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
                   flexDirection: "row",
                   alignItems: "center",
                   gap: tokens.spacing["2"] ?? 8,
+                  opacity: included ? 1 : 0.55,
                 }}
               >
-                <StructuralIcon
-                  color={
-                    included ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted
-                  }
-                  name={included ? "check" : "minus"}
+                <Icon
+                  color={included ? includedCheckColor : schemeTokens.foregroundMuted}
+                  name={included ? "check-lg" : "dash-lg"}
                   size={14}
-                  strokeWidth={config.icons.strokeWidth}
                 />
                 <TextPrimitive
                   as="span"
@@ -257,6 +276,12 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
         translateY={ctaMotion.translateY}
       >
         <PressablePrimitive
+          onBlur={() => {
+            setCtaFocused(false);
+          }}
+          onFocus={() => {
+            setCtaFocused(true);
+          }}
           onHoverIn={() => {
             setCtaHovered(true);
           }}
@@ -276,16 +301,21 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
           style={{
             display: "flex",
             width: "100%",
+            height: tokens.controlHeights.md,
             alignItems: "center",
             justifyContent: "center",
             paddingInline: tokens.spacing["4"] ?? 16,
-            paddingBlock: tokens.spacing["2"] ?? 8,
             borderRadius: tokens.radii.md,
             borderWidth: 1,
             borderStyle: "solid",
-            borderColor: recommended ? schemeTokens.ramps.brand.step9 : schemeTokens.borderSubtle,
-            backgroundColor: recommended ? schemeTokens.ramps.brand.step9 : "transparent",
+            borderColor: ctaBorderColor,
+            backgroundColor: ctaBackgroundColor,
+            outline: ctaFocused ? `2px solid ${schemeTokens.focusRing}` : "none",
+            outlineOffset: 2,
             cursor: "pointer",
+            transition: reducedMotion
+              ? undefined
+              : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
           }}
           testId={testId !== undefined ? `${testId}-cta-${tier.id}` : undefined}
           type="button"
@@ -312,7 +342,7 @@ export function PricingTable(props: PricingTableProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const sansFont = config.typography.fontFamily.sans.join(", ");
+  const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -367,6 +397,7 @@ export function PricingTable(props: PricingTableProps): ReactElement {
         }}
       >
         <Box
+          ariaLabel="Billing cycle"
           ref={cycleGroupRef}
           role="radiogroup"
           style={{

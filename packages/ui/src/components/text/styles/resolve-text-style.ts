@@ -1,6 +1,6 @@
-import type { ResolvedVolouxConfig } from "@voloux/config";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { CompiledTokenSet, SemanticTone } from "@voloux/tokens";
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
 import type { TextProps } from "../types/text-props.js";
 
@@ -91,13 +91,13 @@ export function resolveTextStyle(
   const useTabular = options.tabularNumerals ?? config.typography.tabularNumerals;
   const letterSpacing =
     options.variant === "overline" ? scale.letterSpacing + 0.08 : scale.letterSpacing;
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.body].join(", ");
 
   const baseStyle: PrimitiveStyle = {
     margin: 0,
     fontFamily,
     fontSize: scale.fontSize,
-    lineHeight: scale.lineHeight,
+    lineHeight: `${String(scale.lineHeight)}px`,
     letterSpacing: `${String(letterSpacing)}em`,
     fontWeight: toFontWeight(config.typography.weights[resolvedWeight]),
     fontVariantNumeric: useTabular ? "tabular-nums" : undefined,

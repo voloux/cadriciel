@@ -1,29 +1,30 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { useCollapsible, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle, StructuralIconName } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { AlertProps } from "../types/alert-props.js";
 
-function resolveAlertIcon(tone: SemanticTone): StructuralIconName {
+function resolveAlertIcon(tone: SemanticTone): BootstrapIconName {
   if (tone === "success") {
     return "check-circle";
   }
   if (tone === "warning") {
-    return "alert-triangle";
+    return "exclamation-triangle";
   }
   if (tone === "danger") {
-    return "alert-circle";
+    return "exclamation-circle";
   }
-  return "info";
+  return "info-circle";
 }
 
 export function Alert(props: AlertProps): ReactElement | null {
@@ -36,6 +37,9 @@ export function Alert(props: AlertProps): ReactElement | null {
 
   const [detailsOpen, setDetailsOpen] = useState(props.defaultDetailsOpen === true);
   const [dismissed, setDismissed] = useState(false);
+  const [dismissHovered, setDismissHovered] = useState(false);
+  const [dismissFocused, setDismissFocused] = useState(false);
+  const [detailsFocused, setDetailsFocused] = useState(false);
 
   const detailsCollapsible = useCollapsible({ open: detailsOpen });
   const dismissCollapsible = useCollapsible({ open: !dismissed });
@@ -44,6 +48,7 @@ export function Alert(props: AlertProps): ReactElement | null {
   const emphasis = props.emphasis ?? "soft";
   const resolvedRole = props.role ?? (tone === "danger" || tone === "warning" ? "alert" : "status");
   const ramp = schemeTokens.ramps[tone];
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const { onDismiss } = props;
 
   const handleToggleDetails = useCallback((): void => {
@@ -74,6 +79,11 @@ export function Alert(props: AlertProps): ReactElement | null {
 
   if (!dismissCollapsible.isMounted) {
     return null;
+  }
+
+  let dismissBg = "transparent";
+  if (dismissHovered || dismissFocused) {
+    dismissBg = emphasis === "solid" ? "rgba(255, 255, 255, 0.16)" : ramp.step4;
   }
 
   return (
@@ -124,14 +134,14 @@ export function Alert(props: AlertProps): ReactElement | null {
                 {props.icon !== undefined ? (
                   props.icon
                 ) : (
-                  <StructuralIcon name={resolveAlertIcon(tone)} size={18} />
+                  <Icon name={resolveAlertIcon(tone)} size={18} />
                 )}
               </Box>
               <Box style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                     fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -144,10 +154,12 @@ export function Alert(props: AlertProps): ReactElement | null {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                       color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
+                      opacity: emphasis === "solid" ? 0.88 : undefined,
                     }}
                   >
                     {props.description}
@@ -160,39 +172,71 @@ export function Alert(props: AlertProps): ReactElement | null {
               {props.dismissible === true ? (
                 <PressablePrimitive
                   ariaLabel={`Dismiss ${props.title}`}
+                  onBlur={() => {
+                    setDismissFocused(false);
+                  }}
+                  onFocus={() => {
+                    setDismissFocused(true);
+                  }}
+                  onHoverIn={() => {
+                    setDismissHovered(true);
+                  }}
+                  onHoverOut={() => {
+                    setDismissHovered(false);
+                  }}
                   onPress={handleDismiss}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    minWidth: config.geometry.touchTargetMin,
-                    minHeight: config.geometry.touchTargetMin,
-                    padding: 4,
+                    width: 28,
+                    height: 28,
+                    marginTop: -2,
+                    padding: 0,
+                    borderRadius: tokens.radii.sm,
                     borderWidth: 0,
-                    backgroundColor: "transparent",
+                    outlineStyle: "none",
+                    backgroundColor: dismissBg,
+                    boxShadow: dismissFocused ? focusRingShadow : undefined,
                     color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
+                    transition: !isMotionReduced
+                      ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                      : undefined,
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-dismiss` : undefined}
                   type="button"
                 >
-                  <StructuralIcon name="close" size={16} />
+                  <Icon name="x-lg" size={16} />
                 </PressablePrimitive>
               ) : null}
             </Box>
 
             {props.details !== undefined ? (
-              <Box style={{ display: "flex", flexDirection: "column", gap: 8, paddingLeft: 30 }}>
+              <Box
+                style={{ display: "flex", flexDirection: "column", gap: 8, paddingInlineStart: 30 }}
+              >
                 <PressablePrimitive
                   ariaExpanded={detailsOpen}
+                  onBlur={() => {
+                    setDetailsFocused(false);
+                  }}
+                  onFocus={() => {
+                    setDetailsFocused(true);
+                  }}
                   onPress={handleToggleDetails}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 6,
                     alignSelf: "flex-start",
-                    padding: 0,
+                    paddingInline: 4,
+                    paddingBlock: 2,
+                    marginInlineStart: -4,
+                    borderRadius: tokens.radii.xs,
                     borderWidth: 0,
+                    outlineStyle: "none",
                     backgroundColor: "transparent",
+                    boxShadow: detailsFocused ? focusRingShadow : undefined,
                     color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -202,6 +246,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                 >
                   <Box
                     ariaHidden
+                    as="span"
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -212,7 +257,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                         : undefined,
                     }}
                   >
-                    <StructuralIcon name="chevron-down" size={14} />
+                    <Icon name="chevron-down" size={14} />
                   </Box>
                   <TextPrimitive as="span">
                     {props.detailsLabel ?? (detailsOpen ? "Hide details" : "Show details")}

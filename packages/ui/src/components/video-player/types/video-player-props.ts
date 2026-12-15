@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 export interface VideoPlayerProps {
   readonly src: string;
@@ -9,6 +9,7 @@ export interface VideoPlayerProps {
   readonly durationSec?: number | undefined;
   readonly initialTimeSec?: number | undefined;
   readonly captionsEnabled?: boolean | undefined;
+  readonly captionText?: string | undefined;
   readonly playbackRate?: number | undefined;
   readonly muted?: boolean | undefined;
   readonly onPlayChange?: ((playing: boolean) => void) | undefined;

@@ -1,4 +1,4 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 export function resolveBubbleRadii(options: {
   readonly isOwn: boolean;
@@ -11,17 +11,17 @@ export function resolveBubbleRadii(options: {
 
   if (isOwn) {
     return {
-      borderTopLeftRadius: fullRadius,
-      borderBottomLeftRadius: fullRadius,
-      borderTopRightRadius: isFirstInGroup ? fullRadius : tightRadius,
-      borderBottomRightRadius: isLastInGroup ? fullRadius : tightRadius,
+      borderStartStartRadius: fullRadius,
+      borderEndStartRadius: fullRadius,
+      borderStartEndRadius: isFirstInGroup ? fullRadius : tightRadius,
+      borderEndEndRadius: isLastInGroup ? fullRadius : tightRadius,
     };
   }
 
   return {
-    borderTopRightRadius: fullRadius,
-    borderBottomRightRadius: fullRadius,
-    borderTopLeftRadius: isFirstInGroup ? fullRadius : tightRadius,
-    borderBottomLeftRadius: isLastInGroup ? fullRadius : tightRadius,
+    borderStartEndRadius: fullRadius,
+    borderEndEndRadius: fullRadius,
+    borderStartStartRadius: isFirstInGroup ? fullRadius : tightRadius,
+    borderEndStartRadius: isLastInGroup ? fullRadius : tightRadius,
   };
 }

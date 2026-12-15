@@ -1,4 +1,4 @@
-import { computeChartScales } from "@voloux/core";
+import { computeChartScales } from "@voloux/ui/core";
 
 import type { SparklineGeometry } from "../types/sparkline-geometry.js";
 

@@ -1,5 +1,0 @@
-{
-  "extends": "@voloux/style/tsconfig/node.json",
-  "compilerOptions": { "noEmit": true },
-  "include": ["./**/*.ts"]
-}

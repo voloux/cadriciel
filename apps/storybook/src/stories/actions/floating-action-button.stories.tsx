@@ -1,7 +1,6 @@
 import { useState } from "react";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { FloatingActionButton, Stack, Surface, Text } from "@voloux/ui";
+import { FloatingActionButton, Icon, Stack, Surface, Text } from "@voloux/ui";
 
 import { commonArgTypes } from "../../constants/common-arg-types.js";
 
@@ -57,7 +56,7 @@ const meta = {
     style: { table: { disable: true } },
   },
   args: {
-    icon: <StructuralIcon name="plus" size={18} />,
+    icon: <Icon name="plus-lg" size={18} />,
     label: "New Note",
     extended: false,
     collapsed: false,
@@ -99,7 +98,7 @@ export const ExtendedAndCollapsed: Story = {
         <FloatingActionButton
           ariaLabel="Compose message"
           extended
-          icon={<StructuralIcon name="plus" size={18} />}
+          icon={<Icon name="pencil-square" size={18} />}
           label="Compose"
           position="bottom-end"
           style={{ position: "absolute" }}
@@ -117,7 +116,7 @@ export const ExtendedAndCollapsed: Story = {
           ariaLabel="Compose message"
           collapsed
           extended
-          icon={<StructuralIcon name="plus" size={18} />}
+          icon={<Icon name="pencil-square" size={18} />}
           label="Compose"
           position="bottom-end"
           style={{ position: "absolute" }}
@@ -144,7 +143,7 @@ export const SpeedDialActions: Story = {
             {
               id: "doc",
               label: "New Document",
-              icon: <StructuralIcon name="copy" size={16} />,
+              icon: <Icon name="file-earmark-plus" size="md" />,
               onPress: () => {
                 setLastAction("Selected: New Document");
               },
@@ -152,7 +151,7 @@ export const SpeedDialActions: Story = {
             {
               id: "upload",
               label: "Upload File",
-              icon: <StructuralIcon name="upload" size={16} />,
+              icon: <Icon name="cloud-arrow-up" size="md" />,
               onPress: () => {
                 setLastAction("Selected: Upload File");
               },
@@ -161,7 +160,7 @@ export const SpeedDialActions: Story = {
             {
               id: "delete",
               label: "Clear Drafts",
-              icon: <StructuralIcon name="trash" size={16} />,
+              icon: <Icon name="trash" size="md" />,
               onPress: () => {
                 setLastAction("Selected: Clear Drafts");
               },
@@ -169,7 +168,7 @@ export const SpeedDialActions: Story = {
             },
           ]}
           ariaLabel="Quick create menu"
-          icon={<StructuralIcon name="plus" size={18} />}
+          icon={<Icon name="plus-lg" size={18} />}
           position="bottom-end"
           style={{ position: "absolute" }}
           tone="brand"

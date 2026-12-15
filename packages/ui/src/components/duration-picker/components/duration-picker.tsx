@@ -1,10 +1,14 @@
-import { useCallback, useContext, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { formatAccessibleDuration } from "@voloux/core";
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { formatAccessibleDuration } from "@voloux/ui/core";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useScrubDrag } from "../../../hooks/use-scrub-drag.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 import { formatTimeSegment } from "../../time-picker/utils/format-time-segment.js";
@@ -13,21 +17,12 @@ import { decomposeDuration } from "../utils/decompose-duration.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { DurationPickerProps } from "../types/duration-picker-props.js";
 
 type DurationSegment = "hours" | "minutes" | "seconds";
-
-function focusSegmentNode(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
-}
 
 interface DurationKeyEvent {
   readonly key: string;
@@ -39,12 +34,16 @@ interface DurationStepButtonProps {
   readonly ariaLabel: string;
   readonly disabled: boolean;
   readonly iconName: "chevron-up" | "chevron-down";
+  readonly hoverBackgroundColor: string;
+  readonly hoverColor: string;
   readonly style: PrimitiveStyle;
   readonly testId?: string | undefined;
   readonly pressScale: number;
   readonly pressOpacity: number;
   readonly reducedMotion: boolean;
   readonly onPress: () => void;
+  readonly onHoldStart?: (() => void) | undefined;
+  readonly onHoldEnd?: (() => void) | undefined;
 }
 
 function DurationStepButton(btnProps: DurationStepButtonProps): ReactElement {
@@ -52,15 +51,20 @@ function DurationStepButton(btnProps: DurationStepButtonProps): ReactElement {
     ariaLabel,
     disabled,
     iconName,
+    hoverBackgroundColor,
+    hoverColor,
     style,
     testId,
     pressScale,
     pressOpacity,
     reducedMotion,
     onPress,
+    onHoldStart,
+    onHoldEnd,
   } = btnProps;
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
+  const heldRef = useRef(false);
 
   const pressMotion = usePressMotion({
     pressed,
@@ -90,27 +94,44 @@ function DurationStepButton(btnProps: DurationStepButtonProps): ReactElement {
         onHoverOut={() => {
           setHovered(false);
           setPressed(false);
+          if (heldRef.current) {
+            onHoldEnd?.();
+          }
         }}
-        onPress={onPress}
+        onPress={() => {
+          if (heldRef.current) {
+            heldRef.current = false;
+            return;
+          }
+          onPress();
+        }}
         onPressIn={() => {
           if (!disabled) {
             setPressed(true);
+            if (onHoldStart !== undefined) {
+              heldRef.current = true;
+              onHoldStart();
+            }
           }
         }}
         onPressOut={() => {
           setPressed(false);
+          onHoldEnd?.();
         }}
         style={{
           ...style,
+          backgroundColor: hovered && !disabled ? hoverBackgroundColor : style.backgroundColor,
+          color: hovered && !disabled ? hoverColor : style.color,
           cursor: disabled ? "not-allowed" : "pointer",
           transition: reducedMotion
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
+        suppressDefaultFocusRing
         testId={testId}
         type="button"
       >
-        <StructuralIcon name={iconName} size={14} />
+        <Icon name={iconName} size={14} />
       </PressablePrimitive>
     </MotionView>
   );
@@ -188,6 +209,7 @@ function DurationPresetButton(btnProps: DurationPresetButtonProps): ReactElement
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
+        suppressDefaultFocusRing
         testId={testId}
         type="button"
       >
@@ -204,13 +226,18 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
   const schemeTokens = tokens[scheme];
   const formField = useContext(FormFieldContext);
   const reducedMotion = useReducedMotion();
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const isRtl = config.layout.direction === "rtl";
+  const scrubbingEnabled =
+    config.interaction.scrubbing.enabled && props.disabled !== true && formField?.disabled !== true;
 
   const isControlled = props.totalSeconds !== undefined;
   const [uncontrolledSeconds, setUncontrolledSeconds] = useState<number>(
     Math.max(0, props.defaultTotalSeconds ?? 0),
   );
   const [focusedSegment, setFocusedSegment] = useState<DurationSegment | null>(null);
+  const [focusVisible, setFocusVisible] = useState(false);
   const [rollDirection, setRollDirection] = useState<"up" | "down" | null>(null);
   const segmentRefs = useRef<Partial<Record<DurationSegment, unknown>>>({});
   const digitBufferRef = useRef<{
@@ -242,7 +269,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
       if (maxSeconds !== undefined) {
         clamped = Math.min(maxSeconds, clamped);
       }
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (!isControlled) {
         setUncontrolledSeconds(clamped);
       }
@@ -250,7 +277,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
         onChange(clamped);
       }
     },
-    [isDisabled, minSeconds, maxSeconds, haptics, isControlled, onChange],
+    [isDisabled, minSeconds, maxSeconds, tactile, isControlled, onChange],
   );
 
   const stepBy = useCallback(
@@ -260,6 +287,53 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
     },
     [commitSeconds, currentTotalSeconds],
   );
+
+  const stepByRef = useRef(stepBy);
+  useEffect(() => {
+    stepByRef.current = stepBy;
+  }, [stepBy]);
+
+  const hoursScrub = useScrubDrag({
+    axis: "vertical",
+    value: currentTotalSeconds,
+    min: minSeconds,
+    max: maxSeconds,
+    step: 3600,
+    pixelsPerStep: 10,
+    enabled: !isDisabled,
+    onValueChange: (nextTotal) => {
+      setRollDirection(nextTotal >= currentTotalSeconds ? "up" : "down");
+      commitSeconds(nextTotal);
+    },
+  });
+
+  const minutesScrub = useScrubDrag({
+    axis: "vertical",
+    value: currentTotalSeconds,
+    min: minSeconds,
+    max: maxSeconds,
+    step: 60,
+    pixelsPerStep: 10,
+    enabled: !isDisabled,
+    onValueChange: (nextTotal) => {
+      setRollDirection(nextTotal >= currentTotalSeconds ? "up" : "down");
+      commitSeconds(nextTotal);
+    },
+  });
+
+  const secondsScrub = useScrubDrag({
+    axis: "vertical",
+    value: currentTotalSeconds,
+    min: minSeconds,
+    max: maxSeconds,
+    step: 1,
+    pixelsPerStep: 10,
+    enabled: !isDisabled,
+    onValueChange: (nextTotal) => {
+      setRollDirection(nextTotal >= currentTotalSeconds ? "up" : "down");
+      commitSeconds(nextTotal);
+    },
+  });
 
   const parts = useMemo(() => decomposeDuration(currentTotalSeconds), [currentTotalSeconds]);
   const orderedSegments = useMemo<readonly DurationSegment[]>(
@@ -275,12 +349,13 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         const currentIdx = orderedSegments.indexOf(segment);
         if (currentIdx !== -1) {
-          const delta = event.key === "ArrowRight" ? 1 : -1;
+          const rightDelta = isRtl ? -1 : 1;
+          const delta = event.key === "ArrowRight" ? rightDelta : -rightDelta;
           const nextIdx = (currentIdx + delta + orderedSegments.length) % orderedSegments.length;
           const nextSegment = orderedSegments[nextIdx];
           if (nextSegment !== undefined) {
             event.preventDefault();
-            focusSegmentNode(segmentRefs.current[nextSegment]);
+            focusDomElement(segmentRefs.current[nextSegment]);
           }
         }
         return;
@@ -313,10 +388,14 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
       } else if (event.key === "Home") {
         event.preventDefault();
         commitSeconds(minSeconds);
+      } else if (event.key === "End" && maxSeconds !== undefined) {
+        event.preventDefault();
+        commitSeconds(maxSeconds);
       }
     },
     [
       isDisabled,
+      isRtl,
       orderedSegments,
       parts.hours,
       parts.minutes,
@@ -324,6 +403,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
       stepBy,
       commitSeconds,
       minSeconds,
+      maxSeconds,
     ],
   );
 
@@ -337,7 +417,8 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
       display: "inline-flex",
       flexDirection: "column",
       gap: tokens.spacing["2.5"] ?? 10,
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+      fontVariantNumeric: "tabular-nums",
       color: schemeTokens.foreground,
       opacity: isDisabled ? 0.5 : 1,
       boxSizing: "border-box",
@@ -348,7 +429,8 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
     return base;
   }, [
     tokens.spacing,
-    config.typography.fontFamily.sans,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
     schemeTokens.foreground,
     isDisabled,
     props.style,
@@ -360,11 +442,18 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
     alignItems: "center",
     justifyContent: "center",
     width: 32,
-    height: 22,
+    height: 24,
     borderRadius: tokens.radii.sm,
     borderWidth: 0,
     backgroundColor: "transparent",
     color: schemeTokens.foregroundMuted,
+  };
+  const stepHoverBg = schemeTokens.ramps.neutral.step3;
+  const stepHoverColor = schemeTokens.foreground;
+  const unitSuffixStyle: PrimitiveStyle = {
+    color: schemeTokens.foregroundMuted,
+    fontWeight: 400,
+    marginInlineStart: 2,
   };
 
   let frameState: SurfaceInteractionState = "rest";
@@ -378,7 +467,9 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
 
   return (
     <SurfaceFrame
+      ariaLabel="Duration picker"
       emphasis={emphasis}
+      focused={focusedSegment !== null && focusVisible}
       id={props.id ?? formField?.fieldId}
       padding={tokens.spacing["3"] ?? 12}
       radius={tokens.radii.lg}
@@ -402,7 +493,15 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
           <DurationStepButton
             ariaLabel="Add 1 hour"
             disabled={isDisabled}
+            hoverBackgroundColor={stepHoverBg}
+            hoverColor={stepHoverColor}
             iconName="chevron-up"
+            onHoldEnd={hoursScrub.stopHoldRepeat}
+            onHoldStart={() => {
+              hoursScrub.startHoldRepeat(() => {
+                stepByRef.current(3600);
+              });
+            }}
             onPress={() => {
               stepBy(3600);
             }}
@@ -419,12 +518,26 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
             ariaValueText={accessibleSummary}
             onBlur={() => {
               setFocusedSegment((prev) => (prev === "hours" ? null : prev));
+              setFocusVisible(false);
             }}
             onFocus={() => {
               setFocusedSegment("hours");
+              setFocusVisible(shouldShowFocusRing());
             }}
             onKeyDown={(event) => {
               handleSegmentKeyDown("hours", 3600, event);
+            }}
+            onLostPointerCapture={hoursScrub.handlers.onLostPointerCapture}
+            onPointerCancel={hoursScrub.handlers.onPointerCancel}
+            onPointerDown={hoursScrub.handlers.onPointerDown}
+            onPointerMove={hoursScrub.handlers.onPointerMove}
+            onPointerUp={hoursScrub.handlers.onPointerUp}
+            onWheel={(event) => {
+              if (!scrubbingEnabled) {
+                return;
+              }
+              event.preventDefault();
+              stepBy(event.deltaY < 0 ? 3600 : -3600);
             }}
             ref={(node) => {
               segmentRefs.current.hours = node;
@@ -442,13 +555,17 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                   ? schemeTokens.ramps[tone].step3
                   : schemeTokens.ramps.neutral.step3,
               boxShadow:
-                focusedSegment === "hours"
+                focusedSegment === "hours" && focusVisible
                   ? resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)
                   : undefined,
               outline: "none",
               overflow: "hidden",
               fontSize: tokens.typography.md.fontSize,
+              fontVariantNumeric: "tabular-nums",
               fontWeight: 600,
+              cursor: scrubbingEnabled ? "ns-resize" : undefined,
+              touchAction: scrubbingEnabled ? "none" : undefined,
+              userSelect: "none",
               transition: reducedMotion
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -470,13 +587,24 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                 })(),
               }}
             >
-              <TextPrimitive as="span">{`${formatTimeSegment(parts.hours)}h`}</TextPrimitive>
+              <TextPrimitive as="span">{formatTimeSegment(parts.hours)}</TextPrimitive>
+              <TextPrimitive as="span" style={unitSuffixStyle}>
+                h
+              </TextPrimitive>
             </Box>
           </Box>
           <DurationStepButton
             ariaLabel="Subtract 1 hour"
             disabled={isDisabled}
+            hoverBackgroundColor={stepHoverBg}
+            hoverColor={stepHoverColor}
             iconName="chevron-down"
+            onHoldEnd={hoursScrub.stopHoldRepeat}
+            onHoldStart={() => {
+              hoursScrub.startHoldRepeat(() => {
+                stepByRef.current(-3600);
+              });
+            }}
             onPress={() => {
               stepBy(-3600);
             }}
@@ -492,7 +620,15 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
           <DurationStepButton
             ariaLabel="Add 1 minute"
             disabled={isDisabled}
+            hoverBackgroundColor={stepHoverBg}
+            hoverColor={stepHoverColor}
             iconName="chevron-up"
+            onHoldEnd={minutesScrub.stopHoldRepeat}
+            onHoldStart={() => {
+              minutesScrub.startHoldRepeat(() => {
+                stepByRef.current(60);
+              });
+            }}
             onPress={() => {
               stepBy(60);
             }}
@@ -510,12 +646,26 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
             ariaValueText={accessibleSummary}
             onBlur={() => {
               setFocusedSegment((prev) => (prev === "minutes" ? null : prev));
+              setFocusVisible(false);
             }}
             onFocus={() => {
               setFocusedSegment("minutes");
+              setFocusVisible(shouldShowFocusRing());
             }}
             onKeyDown={(event) => {
               handleSegmentKeyDown("minutes", 60, event);
+            }}
+            onLostPointerCapture={minutesScrub.handlers.onLostPointerCapture}
+            onPointerCancel={minutesScrub.handlers.onPointerCancel}
+            onPointerDown={minutesScrub.handlers.onPointerDown}
+            onPointerMove={minutesScrub.handlers.onPointerMove}
+            onPointerUp={minutesScrub.handlers.onPointerUp}
+            onWheel={(event) => {
+              if (!scrubbingEnabled) {
+                return;
+              }
+              event.preventDefault();
+              stepBy(event.deltaY < 0 ? 60 : -60);
             }}
             ref={(node) => {
               segmentRefs.current.minutes = node;
@@ -533,13 +683,17 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                   ? schemeTokens.ramps[tone].step3
                   : schemeTokens.ramps.neutral.step3,
               boxShadow:
-                focusedSegment === "minutes"
+                focusedSegment === "minutes" && focusVisible
                   ? resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)
                   : undefined,
               outline: "none",
               overflow: "hidden",
               fontSize: tokens.typography.md.fontSize,
+              fontVariantNumeric: "tabular-nums",
               fontWeight: 600,
+              cursor: scrubbingEnabled ? "ns-resize" : undefined,
+              touchAction: scrubbingEnabled ? "none" : undefined,
+              userSelect: "none",
               transition: reducedMotion
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -561,13 +715,24 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                 })(),
               }}
             >
-              <TextPrimitive as="span">{`${formatTimeSegment(parts.minutes)}m`}</TextPrimitive>
+              <TextPrimitive as="span">{formatTimeSegment(parts.minutes)}</TextPrimitive>
+              <TextPrimitive as="span" style={unitSuffixStyle}>
+                m
+              </TextPrimitive>
             </Box>
           </Box>
           <DurationStepButton
             ariaLabel="Subtract 1 minute"
             disabled={isDisabled}
+            hoverBackgroundColor={stepHoverBg}
+            hoverColor={stepHoverColor}
             iconName="chevron-down"
+            onHoldEnd={minutesScrub.stopHoldRepeat}
+            onHoldStart={() => {
+              minutesScrub.startHoldRepeat(() => {
+                stepByRef.current(-60);
+              });
+            }}
             onPress={() => {
               stepBy(-60);
             }}
@@ -584,7 +749,15 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
             <DurationStepButton
               ariaLabel="Add 1 second"
               disabled={isDisabled}
+              hoverBackgroundColor={stepHoverBg}
+              hoverColor={stepHoverColor}
               iconName="chevron-up"
+              onHoldEnd={secondsScrub.stopHoldRepeat}
+              onHoldStart={() => {
+                secondsScrub.startHoldRepeat(() => {
+                  stepByRef.current(1);
+                });
+              }}
               onPress={() => {
                 stepBy(1);
               }}
@@ -602,12 +775,26 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
               ariaValueText={accessibleSummary}
               onBlur={() => {
                 setFocusedSegment((prev) => (prev === "seconds" ? null : prev));
+                setFocusVisible(false);
               }}
               onFocus={() => {
                 setFocusedSegment("seconds");
+                setFocusVisible(shouldShowFocusRing());
               }}
               onKeyDown={(event) => {
                 handleSegmentKeyDown("seconds", 1, event);
+              }}
+              onLostPointerCapture={secondsScrub.handlers.onLostPointerCapture}
+              onPointerCancel={secondsScrub.handlers.onPointerCancel}
+              onPointerDown={secondsScrub.handlers.onPointerDown}
+              onPointerMove={secondsScrub.handlers.onPointerMove}
+              onPointerUp={secondsScrub.handlers.onPointerUp}
+              onWheel={(event) => {
+                if (!scrubbingEnabled) {
+                  return;
+                }
+                event.preventDefault();
+                stepBy(event.deltaY < 0 ? 1 : -1);
               }}
               ref={(node) => {
                 segmentRefs.current.seconds = node;
@@ -625,13 +812,16 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                     ? schemeTokens.ramps[tone].step3
                     : schemeTokens.ramps.neutral.step3,
                 boxShadow:
-                  focusedSegment === "seconds"
+                  focusedSegment === "seconds" && focusVisible
                     ? resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)
                     : undefined,
                 outline: "none",
                 overflow: "hidden",
                 fontSize: tokens.typography.md.fontSize,
                 fontWeight: 600,
+                cursor: scrubbingEnabled ? "ns-resize" : undefined,
+                touchAction: scrubbingEnabled ? "none" : undefined,
+                userSelect: "none",
                 transition: reducedMotion
                   ? undefined
                   : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -653,13 +843,24 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                   })(),
                 }}
               >
-                <TextPrimitive as="span">{`${formatTimeSegment(parts.seconds)}s`}</TextPrimitive>
+                <TextPrimitive as="span">{formatTimeSegment(parts.seconds)}</TextPrimitive>
+                <TextPrimitive as="span" style={unitSuffixStyle}>
+                  s
+                </TextPrimitive>
               </Box>
             </Box>
             <DurationStepButton
               ariaLabel="Subtract 1 second"
               disabled={isDisabled}
+              hoverBackgroundColor={stepHoverBg}
+              hoverColor={stepHoverColor}
               iconName="chevron-down"
+              onHoldEnd={secondsScrub.stopHoldRepeat}
+              onHoldStart={() => {
+                secondsScrub.startHoldRepeat(() => {
+                  stepByRef.current(-1);
+                });
+              }}
               onPress={() => {
                 stepBy(-1);
               }}

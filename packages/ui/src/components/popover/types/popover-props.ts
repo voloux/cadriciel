@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import type { FloatingPlacement } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { FloatingPlacement } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 export interface PopoverProps {
   readonly open?: boolean | undefined;

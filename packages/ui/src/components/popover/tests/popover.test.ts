@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Popover } from "../../../../dist/components/popover/index.js";
 
@@ -40,27 +40,30 @@ await describe("Popover", async () => {
     try {
       const trigger = tree.getByTestId("info-popover-trigger");
       assert.equal(trigger.getAttribute("aria-expanded"), "false");
-      assert.equal(tree.container.querySelector('[data-testid="info-popover-content"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="info-popover-content"]'), null);
 
       act(() => {
         trigger.click();
       });
       assert.equal(trigger.getAttribute("aria-expanded"), "true");
-      const content = tree.getByTestId("info-popover-content");
+      const content = document.body.querySelector<HTMLElement>(
+        '[data-testid="info-popover-content"]',
+      );
+      assert.ok(content !== null);
       assert.equal(content.getAttribute("role"), "dialog");
       assert.ok(content.textContent.includes("Popover details"));
-      tree.getByTestId("info-popover-arrow");
+      assert.ok(document.body.querySelector('[data-testid="info-popover-arrow"]') !== null);
 
       const outsideBtn = tree.getByTestId("outside-btn");
       dispatchPointer(outsideBtn, "pointerdown");
-      assert.equal(tree.container.querySelector('[data-testid="info-popover-content"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="info-popover-content"]'), null);
 
       act(() => {
         trigger.click();
       });
-      tree.getByTestId("info-popover-content");
+      assert.ok(document.body.querySelector('[data-testid="info-popover-content"]') !== null);
       dispatchKey(trigger, "Escape");
-      assert.equal(tree.container.querySelector('[data-testid="info-popover-content"]'), null);
+      assert.equal(document.body.querySelector('[data-testid="info-popover-content"]'), null);
       assert.deepEqual(openChanges, [true, false, true, false]);
     } finally {
       tree.unmount();

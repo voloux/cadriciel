@@ -1,15 +1,15 @@
 import { useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { clampProgressValue } from "../utils/clamp-progress-value.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ProgressBarProps } from "../types/progress-bar-props.js";
 
@@ -34,6 +34,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
   const tone = props.tone ?? "brand";
   const size = props.size ?? "md";
   const indeterminate = props.indeterminate === true;
+  const isAnimated = props.animated === true;
   const clampedValue = clampProgressValue(props.value);
   const clampedBuffer =
     props.bufferValue !== undefined ? clampProgressValue(props.bufferValue) : undefined;
@@ -71,8 +72,23 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
     return base;
   }, [props.style]);
 
-  const labelText =
-    props.label ?? (indeterminate ? "Loading" : `${String(Math.round(clampedValue))}%`);
+  const percentText = `${String(Math.round(clampedValue))}%`;
+  const hasExplicitLabel = props.label !== undefined && props.label.length > 0;
+  const showHeader = props.showLabel === true || hasExplicitLabel;
+  let primaryLabelText = percentText;
+  if (hasExplicitLabel) {
+    primaryLabelText = props.label ?? percentText;
+  } else if (indeterminate) {
+    primaryLabelText = "Loading";
+  }
+
+  const labelFontStyle: PrimitiveStyle = {
+    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+    fontSize: tokens.typography.xs.fontSize,
+    lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+    color: schemeTokens.foregroundMuted,
+    fontWeight: resolveFontWeight(config.typography.weights.medium),
+  };
 
   return (
     <Box
@@ -86,85 +102,90 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
       style={wrapperStyle}
       testId={props.testId}
     >
-      {props.showLabel === true ? (
-        <Box style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      {showHeader ? (
+        <Box
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: tokens.spacing["2"],
+          }}
+        >
           <TextPrimitive
             as="span"
-            style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
-              fontSize: tokens.typography.xs.fontSize,
-              lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-              color: schemeTokens.foregroundMuted,
-              fontWeight: resolveFontWeight(config.typography.weights.medium),
-            }}
+            style={
+              hasExplicitLabel
+                ? labelFontStyle
+                : { ...labelFontStyle, fontVariantNumeric: "tabular-nums" }
+            }
             testId={props.testId !== undefined ? `${props.testId}-label` : undefined}
           >
-            {labelText}
+            {primaryLabelText}
           </TextPrimitive>
+          {hasExplicitLabel && props.showLabel === true && !indeterminate ? (
+            <TextPrimitive
+              as="span"
+              style={{ ...labelFontStyle, fontVariantNumeric: "tabular-nums" }}
+              testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
+            >
+              {percentText}
+            </TextPrimitive>
+          ) : null}
         </Box>
       ) : null}
 
       {segmentCount > 1 ? (
         <Box style={{ display: "flex", flexDirection: "row", gap: 4, width: "100%" }}>
           {segmentDescriptors.map((segment) => (
-            <Box
+            <SurfaceFrame
+              emphasis="soft"
               key={segment.key}
-              style={{
-                flex: 1,
-                height: trackHeight,
-                borderRadius: tokens.radii.full,
-                backgroundColor: ramp.step4,
-                overflow: "hidden",
-              }}
+              padding={0}
+              radius={tokens.radii.full}
+              style={{ flex: 1, height: trackHeight, overflow: "hidden" }}
+              tier="recessed"
+              tone={tone}
             >
               <Box
                 style={{
-                  width: indeterminate ? "40%" : "100%",
+                  width: indeterminate ? "40%" : `${String(segment.fillPercent)}%`,
                   height: "100%",
                   borderRadius: tokens.radii.full,
                   backgroundColor: ramp.step9,
-                  transformOrigin: "left center",
-                  transform: indeterminate
-                    ? undefined
-                    : `scaleX(${String(segment.fillPercent / 100)})`,
                   animation:
                     indeterminate && !isMotionReduced
                       ? "vx-indeterminate 1.4s ease-in-out infinite"
                       : undefined,
                   transition:
                     !indeterminate && !isMotionReduced
-                      ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                      ? "width var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
                       : undefined,
                 }}
               />
-            </Box>
+            </SurfaceFrame>
           ))}
         </Box>
       ) : (
-        <Box
-          style={{
-            position: "relative",
-            width: "100%",
-            height: trackHeight,
-            borderRadius: tokens.radii.full,
-            backgroundColor: ramp.step4,
-            overflow: "hidden",
-          }}
+        <SurfaceFrame
+          emphasis="soft"
+          padding={0}
+          radius={tokens.radii.full}
+          style={{ position: "relative", width: "100%", height: trackHeight, overflow: "hidden" }}
+          tier="recessed"
+          tone={tone}
         >
           {clampedBuffer !== undefined && !indeterminate ? (
             <Box
               style={{
                 position: "absolute",
                 top: 0,
-                left: 0,
+                insetInlineStart: 0,
                 bottom: 0,
-                width: "100%",
-                transformOrigin: "left center",
-                transform: `scaleX(${String(clampedBuffer / 100)})`,
+                width: `${String(clampedBuffer)}%`,
                 borderRadius: tokens.radii.full,
                 backgroundColor: ramp.step6,
                 transition: !isMotionReduced
-                  ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                  ? "width var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
                   : undefined,
               }}
               testId={props.testId !== undefined ? `${props.testId}-buffer` : undefined}
@@ -174,24 +195,26 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
             style={{
               position: "relative",
               overflow: "hidden",
-              width: indeterminate ? "35%" : "100%",
+              width: indeterminate ? "35%" : `${String(clampedValue)}%`,
               height: "100%",
               borderRadius: tokens.radii.full,
               backgroundColor: ramp.step9,
-              transformOrigin: "left center",
-              transform: indeterminate ? undefined : `scaleX(${String(clampedValue / 100)})`,
               animation:
                 indeterminate && !isMotionReduced
                   ? "vx-indeterminate 1.4s ease-in-out infinite"
                   : undefined,
               transition:
                 !indeterminate && !isMotionReduced
-                  ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
+                  ? "width var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
                   : undefined,
             }}
             testId={props.testId !== undefined ? `${props.testId}-fill` : undefined}
           >
-            {!indeterminate && clampedValue > 0 && clampedValue < 100 && !isMotionReduced ? (
+            {isAnimated &&
+            !indeterminate &&
+            clampedValue > 0 &&
+            clampedValue < 100 &&
+            !isMotionReduced ? (
               <Box
                 ariaHidden
                 style={{
@@ -219,7 +242,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
               />
             ) : null}
           </Box>
-        </Box>
+        </SurfaceFrame>
       )}
     </Box>
   );

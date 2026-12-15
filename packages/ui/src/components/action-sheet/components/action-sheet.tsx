@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 
-import { useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   FocusScopePrimitive,
@@ -8,23 +8,26 @@ import {
   PressablePrimitive,
   SafeAreaPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
+} from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ActionSheetAction } from "../types/action-sheet-action.js";
 import type { ActionSheetProps } from "../types/action-sheet-props.js";
@@ -84,8 +87,10 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const [pressedId, setPressedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
 
   useBodyScrollLock(open);
   const presence = usePresence(open, { exitDurationMs: 160 });
@@ -94,6 +99,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
   const titleId = useId();
   const messageId = useId();
   const pointerDownInsidePanelRef = useRef(false);
+  const rowRefs = useRef<Map<string, unknown>>(new Map());
 
   const standardActions = useMemo(
     () => actions.filter((action) => action.tone !== "destructive"),
@@ -103,27 +109,84 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     () => actions.filter((action) => action.tone === "destructive"),
     [actions],
   );
+  const focusableRowIds = useMemo(
+    () => [
+      ...standardActions.filter((action) => action.disabled !== true).map((action) => action.id),
+      ...destructiveActions.filter((action) => action.disabled !== true).map((action) => action.id),
+      "__cancel__",
+    ],
+    [destructiveActions, standardActions],
+  );
+
+  const registerRowRef = useCallback((rowId: string, node: unknown): void => {
+    if (node === null) {
+      rowRefs.current.delete(rowId);
+    } else {
+      rowRefs.current.set(rowId, node);
+    }
+  }, []);
 
   const handleDismiss = useCallback((): void => {
-    haptics.trigger("selection");
+    tactile.trigger("selection");
     if (onCancel !== undefined) {
       onCancel();
     }
     onOpenChange(false);
-  }, [haptics, onCancel, onOpenChange]);
+  }, [onCancel, onOpenChange, tactile]);
 
   const handleActionPress = useCallback(
     (action: ActionSheetAction): void => {
       if (action.disabled === true) {
         return;
       }
-      haptics.trigger(action.tone === "destructive" ? "warningError" : "selection");
+      tactile.trigger(action.tone === "destructive" ? "warningError" : "selection");
       if (action.onPress !== undefined) {
         action.onPress();
       }
       onOpenChange(false);
     },
-    [haptics, onOpenChange],
+    [onOpenChange, tactile],
+  );
+
+  const swipe = useSwipeGesture({
+    axis: "vertical",
+    allowPositive: true,
+    allowNegative: false,
+    onSwipeCommit: () => {
+      handleDismiss();
+    },
+  });
+
+  const handleDialogKeyDown = useCallback(
+    (event: { readonly key: string; readonly preventDefault: () => void }): void => {
+      if (focusableRowIds.length === 0) {
+        return;
+      }
+      const currentIdx = focusedId !== null ? focusableRowIds.indexOf(focusedId) : -1;
+      let nextIdx: number | null = null;
+      if (event.key === "ArrowDown") {
+        nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % focusableRowIds.length;
+      } else if (event.key === "ArrowUp") {
+        nextIdx =
+          currentIdx <= 0 ? focusableRowIds.length - 1 : (currentIdx - 1) % focusableRowIds.length;
+      } else if (event.key === "Home") {
+        nextIdx = 0;
+      } else if (event.key === "End") {
+        nextIdx = focusableRowIds.length - 1;
+      }
+
+      if (nextIdx === null) {
+        return;
+      }
+      event.preventDefault();
+      const targetId = focusableRowIds[nextIdx];
+      if (targetId !== undefined) {
+        setFocusedId(targetId);
+        focusDomElement(rowRefs.current.get(targetId));
+        tactile.trigger("selection");
+      }
+    },
+    [focusedId, focusableRowIds, tactile],
   );
 
   const sheetContainerStyle: PrimitiveStyle = useMemo(() => {
@@ -159,11 +222,74 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
   }, [closeOnBackdropPress, handleDismiss]);
 
   const handleDialogPointerDown = useCallback(
-    (event: { readonly stopPropagation: () => void }): void => {
+    (event: {
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+      readonly stopPropagation: () => void;
+    }): void => {
       pointerDownInsidePanelRef.current = true;
       event.stopPropagation();
+      swipe.handlers.onPointerDown({
+        pointerId: event.pointerId ?? 0,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      });
     },
-    [],
+    [swipe.handlers],
+  );
+
+  const handleDialogPointerMove = useCallback(
+    (event: {
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+    }): void => {
+      swipe.handlers.onPointerMove({
+        pointerId: event.pointerId ?? 0,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      });
+    },
+    [swipe.handlers],
+  );
+
+  const handleDialogPointerUp = useCallback(
+    (event: {
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+    }): void => {
+      swipe.handlers.onPointerUp({
+        pointerId: event.pointerId ?? 0,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      });
+    },
+    [swipe.handlers],
+  );
+
+  const handleDialogPointerCancel = useCallback(
+    (event: {
+      readonly clientX: number;
+      readonly clientY: number;
+      readonly pointerId?: number | undefined;
+      readonly currentTarget?: unknown;
+    }): void => {
+      swipe.handlers.onPointerCancel({
+        pointerId: event.pointerId ?? 0,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        currentTarget: event.currentTarget,
+      });
+    },
+    [swipe.handlers],
   );
 
   const handleDialogClick = useCallback((event: { readonly stopPropagation: () => void }): void => {
@@ -181,6 +307,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     [schemeTokens.scrim, config.defaults.sheet.backdropBlur, reducedTransparency],
   );
 
+  const dividerWidth = Math.max(1, config.surface.border.width);
   const safeAreaEdges: ReadonlyArray<"bottom"> =
     config.layout.safeArea === "none" ? [] : ["bottom"];
 
@@ -246,27 +373,40 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
               ariaLabelledBy={title !== undefined ? titleId : undefined}
               ariaModal
               onClick={handleDialogClick}
+              onKeyDown={handleDialogKeyDown}
+              onLostPointerCapture={handleDialogPointerCancel}
+              onPointerCancel={handleDialogPointerCancel}
               onPointerDown={handleDialogPointerDown}
+              onPointerMove={handleDialogPointerMove}
+              onPointerUp={handleDialogPointerUp}
               role="dialog"
               style={{
                 display: "flex",
                 flexDirection: "column",
                 gap: tokens.spacing["2"] ?? 8,
                 width: "100%",
+                transform:
+                  swipe.offsetPx !== 0
+                    ? `translate3d(0, ${String(swipe.offsetPx)}px, 0)`
+                    : undefined,
+                transition:
+                  swipe.isSwiping || isMotionReduced
+                    ? "none"
+                    : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                 animation: sheetAnimation,
               }}
               testId={testId !== undefined ? `${testId}-dialog` : undefined}
             >
               <SurfaceFrame
                 emphasis="soft"
-                radius={tokens.radii.lg}
+                radius={tokens.radii.xl}
                 style={{
                   display: "flex",
                   flexDirection: "column",
                   overflow: "hidden",
                   width: "100%",
                 }}
-                tier="floating"
+                tier="overlay"
                 tone="neutral"
               >
                 {title !== undefined || message !== undefined ? (
@@ -279,7 +419,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                       gap: tokens.spacing["1"] ?? 4,
                       paddingInline: tokens.spacing["4"] ?? 16,
                       paddingBlock: tokens.spacing["3"] ?? 12,
-                      borderBottomWidth: 1,
+                      borderWidth: 0,
+                      borderBottomWidth: dividerWidth,
                       borderStyle: "solid",
                       borderBottomColor: schemeTokens.borderSubtle,
                     }}
@@ -289,7 +430,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                         as="span"
                         id={titleId}
                         style={{
-                          fontFamily: config.typography.fontFamily.sans.join(", "),
+                          fontFamily:
+                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
                           fontSize: tokens.typography.sm.fontSize,
                           lineHeight: `${tokens.typography.sm.lineHeight}px`,
                           fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -304,7 +446,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                         as="span"
                         id={messageId}
                         style={{
-                          fontFamily: config.typography.fontFamily.sans.join(", "),
+                          fontFamily:
+                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
                           fontSize: tokens.typography.xs.fontSize,
                           lineHeight: `${tokens.typography.xs.lineHeight}px`,
                           color: schemeTokens.foregroundMuted,
@@ -331,6 +474,24 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                       >
                         <PressablePrimitive
                           disabled={action.disabled === true}
+                          ref={(node) => {
+                            registerRowRef(action.id, node);
+                          }}
+                          onBlur={() => {
+                            setFocusedId((prev) => (prev === action.id ? null : prev));
+                          }}
+                          onFocus={() => {
+                            setFocusedId(action.id);
+                          }}
+                          onHoverIn={() => {
+                            if (action.disabled !== true) {
+                              setHoveredId(action.id);
+                            }
+                          }}
+                          onHoverOut={() => {
+                            setHoveredId((prev) => (prev === action.id ? null : prev));
+                            setPressedId((prev) => (prev === action.id ? null : prev));
+                          }}
                           onPress={() => {
                             handleActionPress(action);
                           }}
@@ -352,14 +513,24 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             paddingInline: tokens.spacing["4"] ?? 16,
                             paddingBlock: tokens.spacing["3"] ?? 12,
                             borderWidth: 0,
-                            borderTopWidth: index > 0 ? 1 : 0,
+                            borderTopWidth: index > 0 ? dividerWidth : 0,
                             borderStyle: "solid",
                             borderTopColor: schemeTokens.borderSubtle,
-                            backgroundColor:
-                              pressedId === action.id
-                                ? schemeTokens.ramps.neutral.step4
-                                : "transparent",
-                            color: schemeTokens.foreground,
+                            backgroundColor: (() => {
+                              if (pressedId === action.id) {
+                                return schemeTokens.ramps.neutral.step4;
+                              }
+                              if (hoveredId === action.id) {
+                                return schemeTokens.ramps.neutral.step3;
+                              }
+                              return "transparent";
+                            })(),
+                            color: schemeTokens.ramps.brand.step11,
+                            outline: "none",
+                            boxShadow:
+                              focusedId === action.id
+                                ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
+                                : undefined,
                             opacity: action.disabled === true ? 0.5 : 1,
                             width: "100%",
                             boxSizing: "border-box",
@@ -373,17 +544,18 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                           type="button"
                         >
                           {action.icon !== undefined ? (
-                            <Box
-                              ariaHidden
+                            <TextPrimitive
+                              as="span"
                               style={{ display: "inline-flex", alignItems: "center" }}
                             >
                               {action.icon}
-                            </Box>
+                            </TextPrimitive>
                           ) : null}
                           <TextPrimitive
                             as="span"
                             style={{
-                              fontFamily: config.typography.fontFamily.sans.join(", "),
+                              fontFamily:
+                                config.typography.fontFamily[config.typography.roles.ui].join(", "),
                               fontSize: tokens.typography.md.fontSize,
                               lineHeight: `${tokens.typography.md.lineHeight}px`,
                               fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -404,7 +576,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                     style={{
                       display: "flex",
                       flexDirection: "column",
-                      borderTopWidth: standardActions.length > 0 ? 1 : 0,
+                      borderWidth: 0,
+                      borderTopWidth: standardActions.length > 0 ? dividerWidth : 0,
                       borderStyle: "solid",
                       borderTopColor: schemeTokens.borderStrong,
                     }}
@@ -419,6 +592,24 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                       >
                         <PressablePrimitive
                           disabled={action.disabled === true}
+                          ref={(node) => {
+                            registerRowRef(action.id, node);
+                          }}
+                          onBlur={() => {
+                            setFocusedId((prev) => (prev === action.id ? null : prev));
+                          }}
+                          onFocus={() => {
+                            setFocusedId(action.id);
+                          }}
+                          onHoverIn={() => {
+                            if (action.disabled !== true) {
+                              setHoveredId(action.id);
+                            }
+                          }}
+                          onHoverOut={() => {
+                            setHoveredId((prev) => (prev === action.id ? null : prev));
+                            setPressedId((prev) => (prev === action.id ? null : prev));
+                          }}
                           onPress={() => {
                             handleActionPress(action);
                           }}
@@ -440,14 +631,24 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             paddingInline: tokens.spacing["4"] ?? 16,
                             paddingBlock: tokens.spacing["3"] ?? 12,
                             borderWidth: 0,
-                            borderTopWidth: index > 0 ? 1 : 0,
+                            borderTopWidth: index > 0 ? dividerWidth : 0,
                             borderStyle: "solid",
                             borderTopColor: schemeTokens.borderSubtle,
-                            backgroundColor:
-                              pressedId === action.id
-                                ? schemeTokens.ramps.danger.step3
-                                : "transparent",
+                            backgroundColor: (() => {
+                              if (pressedId === action.id) {
+                                return schemeTokens.ramps.danger.step4;
+                              }
+                              if (hoveredId === action.id) {
+                                return schemeTokens.ramps.danger.step3;
+                              }
+                              return "transparent";
+                            })(),
                             color: schemeTokens.ramps.danger.step11,
+                            outline: "none",
+                            boxShadow:
+                              focusedId === action.id
+                                ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
+                                : undefined,
                             opacity: action.disabled === true ? 0.5 : 1,
                             width: "100%",
                             boxSizing: "border-box",
@@ -461,17 +662,18 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                           type="button"
                         >
                           {action.icon !== undefined ? (
-                            <Box
-                              ariaHidden
+                            <TextPrimitive
+                              as="span"
                               style={{ display: "inline-flex", alignItems: "center" }}
                             >
                               {action.icon}
-                            </Box>
+                            </TextPrimitive>
                           ) : null}
                           <TextPrimitive
                             as="span"
                             style={{
-                              fontFamily: config.typography.fontFamily.sans.join(", "),
+                              fontFamily:
+                                config.typography.fontFamily[config.typography.roles.ui].join(", "),
                               fontSize: tokens.typography.md.fontSize,
                               lineHeight: `${tokens.typography.md.lineHeight}px`,
                               fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -489,12 +691,28 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
 
               <SurfaceFrame
                 emphasis="soft"
-                radius={tokens.radii.full}
+                radius={tokens.radii.xl}
                 style={{ display: "flex", overflow: "hidden", width: "100%" }}
-                tier="floating"
+                tier="overlay"
                 tone="neutral"
               >
                 <PressablePrimitive
+                  ref={(node) => {
+                    registerRowRef("__cancel__", node);
+                  }}
+                  onBlur={() => {
+                    setFocusedId((prev) => (prev === "__cancel__" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedId("__cancel__");
+                  }}
+                  onHoverIn={() => {
+                    setHoveredId("__cancel__");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredId((prev) => (prev === "__cancel__" ? null : prev));
+                    setPressedId((prev) => (prev === "__cancel__" ? null : prev));
+                  }}
                   onPress={handleDismiss}
                   onPressIn={() => {
                     setPressedId("__cancel__");
@@ -510,8 +728,20 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                     paddingInline: tokens.spacing["4"] ?? 16,
                     paddingBlock: tokens.spacing["3"] ?? 12,
                     borderWidth: 0,
-                    backgroundColor:
-                      pressedId === "__cancel__" ? schemeTokens.ramps.neutral.step4 : "transparent",
+                    backgroundColor: (() => {
+                      if (pressedId === "__cancel__") {
+                        return schemeTokens.ramps.neutral.step4;
+                      }
+                      if (hoveredId === "__cancel__") {
+                        return schemeTokens.ramps.neutral.step3;
+                      }
+                      return "transparent";
+                    })(),
+                    outline: "none",
+                    boxShadow:
+                      focusedId === "__cancel__"
+                        ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
+                        : undefined,
                     width: "100%",
                     boxSizing: "border-box",
                     transition: !isMotionReduced
@@ -524,7 +754,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily: config.typography.fontFamily.sans.join(", "),
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.md.fontSize,
                       lineHeight: `${tokens.typography.md.lineHeight}px`,
                       fontWeight: resolveFontWeight(config.typography.weights.semibold),

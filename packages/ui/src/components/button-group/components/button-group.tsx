@@ -1,14 +1,15 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useReducedMotion, useSlidingIndicator } from "@voloux/motion";
-import { Box } from "@voloux/primitives";
-import { useColorScheme, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { Box } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxTokens } from "@voloux/ui/surface";
 
 import { ButtonGroupContext } from "../context/button-group-context.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { ButtonGroupContextValue } from "../types/button-group-context-value.js";
 import type { ButtonGroupProps } from "../types/button-group-props.js";
@@ -73,13 +74,17 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
 
   const isElevated = attached && disabled !== true && (hovered || focused);
 
-  const containerStyle: PrimitiveStyle = useMemo(() => {
-    const gapValue = attached ? 0 : (tokens.spacing["2"] ?? 8);
-    let resolvedBorderColor: string | undefined;
-    if (attached) {
-      resolvedBorderColor = isElevated ? schemeTokens.borderStrong : schemeTokens.borderSubtle;
-    }
+  let surfaceState: SurfaceInteractionState = "rest";
+  if (disabled === true) {
+    surfaceState = "disabled";
+  } else if (focused) {
+    surfaceState = "focus";
+  } else if (hovered) {
+    surfaceState = "hover";
+  }
 
+  const layoutStyle: PrimitiveStyle = useMemo(() => {
+    const gapValue = attached ? 0 : (tokens.spacing["2"] ?? 8);
     const baseStyle: PrimitiveStyle = {
       position: attached || activeElement !== null ? "relative" : undefined,
       zIndex: isElevated ? 1 : 0,
@@ -87,76 +92,89 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
       flexDirection: orientation === "vertical" ? "column" : "row",
       alignItems: orientation === "vertical" ? "stretch" : "center",
       gap: gapValue,
-      borderRadius: attached ? tokens.radii.md : undefined,
-      borderWidth: attached ? 1 : undefined,
-      borderStyle: attached ? "solid" : undefined,
-      borderColor: resolvedBorderColor,
-      transition:
-        attached && !reducedMotion
-          ? "border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
-          : undefined,
+      overflow: attached ? "hidden" : undefined,
     };
 
     if (style !== undefined) {
       return { ...baseStyle, ...style };
     }
     return baseStyle;
-  }, [
-    activeElement,
-    attached,
-    isElevated,
-    orientation,
-    reducedMotion,
-    tokens.spacing,
-    tokens.radii.md,
-    schemeTokens.borderStrong,
-    schemeTokens.borderSubtle,
-    style,
-  ]);
+  }, [activeElement, attached, isElevated, orientation, tokens.spacing, style]);
 
   const indicatorColor = schemeTokens.ramps[tone ?? "brand"].step3;
 
+  const indicatorNode =
+    indicator.ready && indicator.rect !== null ? (
+      <Box
+        ariaHidden
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          transform:
+            typeof indicator.indicatorStyle.transform === "string"
+              ? indicator.indicatorStyle.transform
+              : undefined,
+          width: indicator.rect.width,
+          height: indicator.rect.height,
+          transition:
+            typeof indicator.indicatorStyle.transition === "string"
+              ? indicator.indicatorStyle.transition
+              : undefined,
+          borderRadius: attached ? tokens.radii.sm : tokens.radii.md,
+          backgroundColor: indicatorColor,
+          pointerEvents: "none",
+          zIndex: 0,
+        }}
+        testId={testId !== undefined ? `${testId}-indicator` : undefined}
+      />
+    ) : null;
+
   return (
     <ButtonGroupContext value={contextValue}>
-      <Box
-        ariaLabel={ariaLabel}
-        id={id}
-        onBlur={handleBlur}
-        onFocus={handleFocus}
-        onPointerEnter={handlePointerEnter}
-        onPointerLeave={handlePointerLeave}
-        ref={containerRef}
-        role="group"
-        style={containerStyle}
-        testId={testId}
-      >
-        {indicator.ready && indicator.rect !== null ? (
-          <Box
-            ariaHidden
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              transform:
-                typeof indicator.indicatorStyle.transform === "string"
-                  ? indicator.indicatorStyle.transform
-                  : undefined,
-              width: indicator.rect.width,
-              height: indicator.rect.height,
-              transition:
-                typeof indicator.indicatorStyle.transition === "string"
-                  ? indicator.indicatorStyle.transition
-                  : undefined,
-              borderRadius: attached ? tokens.radii.sm : tokens.radii.md,
-              backgroundColor: indicatorColor,
-              pointerEvents: "none",
-              zIndex: 0,
-            }}
-            testId={testId !== undefined ? `${testId}-indicator` : undefined}
-          />
-        ) : null}
-        {children}
-      </Box>
+      {attached ? (
+        <Box
+          onBlur={handleBlur}
+          onFocus={handleFocus}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
+          style={{ display: "inline-flex" }}
+        >
+          <SurfaceFrame
+            ariaLabel={ariaLabel}
+            emphasis={emphasis === "outline" ? "ghost" : "outline"}
+            id={id}
+            radius={tokens.radii.md}
+            ref={containerRef}
+            role="group"
+            state={surfaceState}
+            style={layoutStyle}
+            suppressTransform
+            testID={testId}
+            tier="base"
+            tone={tone ?? "neutral"}
+          >
+            {indicatorNode}
+            {children}
+          </SurfaceFrame>
+        </Box>
+      ) : (
+        <Box
+          ariaLabel={ariaLabel}
+          id={id}
+          onBlur={handleBlur}
+          onFocus={handleFocus}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
+          ref={containerRef}
+          role="group"
+          style={layoutStyle}
+          testId={testId}
+        >
+          {indicatorNode}
+          {children}
+        </Box>
+      )}
     </ButtonGroupContext>
   );
 }

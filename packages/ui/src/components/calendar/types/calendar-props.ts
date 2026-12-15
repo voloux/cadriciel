@@ -1,5 +1,5 @@
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { CalendarEventMarker } from "./calendar-event-marker.js";
 import type { CalendarView } from "./calendar-view.js";
@@ -24,11 +24,16 @@ export interface CalendarProps {
   readonly todayDate?: string | undefined;
   readonly showTodayButton?: boolean | undefined;
   readonly hideHeader?: boolean | undefined;
+  readonly embedded?: boolean | undefined;
+  readonly disableSwipe?: boolean | undefined;
   readonly id?: string | undefined;
   readonly testId?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;
   readonly onSelectDate?: ((isoDate: string) => void) | undefined;
   readonly onHoverDate?: ((isoDate: string | null) => void) | undefined;
+  readonly onDayPointerDown?: ((isoDate: string) => void) | undefined;
+  readonly onDayPointerEnter?: ((isoDate: string) => void) | undefined;
+  readonly onDayPointerUp?: ((isoDate: string) => void) | undefined;
   readonly onMonthChange?: ((year: number, month: number) => void) | undefined;
   readonly onViewChange?: ((view: CalendarView) => void) | undefined;
 }

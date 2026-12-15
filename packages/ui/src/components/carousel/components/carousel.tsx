@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { projectSnapVelocity } from "@voloux/core";
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { computeRubberBandOffset, projectSnapVelocity, resolveAxisLock } from "@voloux/ui/core";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveCarouselIndex } from "../utils/resolve-carousel-index.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { CarouselProps } from "../types/carousel-props.js";
 
@@ -21,6 +26,7 @@ interface CarouselKeyEvent {
 
 interface CarouselPointerEvent {
   readonly clientX: number;
+  readonly clientY?: number | undefined;
   readonly button: number;
   readonly pointerId?: number | undefined;
   readonly currentTarget?:
@@ -31,13 +37,26 @@ interface CarouselPointerEvent {
     | undefined;
 }
 
+interface CarouselWheelEvent {
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly preventDefault?: (() => void) | undefined;
+}
+
 interface CarouselDragState {
   readonly x: number;
+  readonly y: number;
   readonly pointerId: number | undefined;
+  axisLock: "none" | "horizontal" | "vertical";
+  captured: boolean;
+  hitBoundary: boolean;
   lastX: number;
   lastTime: number;
   velocityPxPerSec: number;
 }
+
+const WHEEL_NAV_COOLDOWN_MS = 280;
+const WHEEL_NAV_MIN_DELTA_X = 24;
 
 const CAROUSEL_SNAP_TRANSITION =
   "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
@@ -75,7 +94,11 @@ export function Carousel(props: CarouselProps): ReactElement {
   const schemeTokens = tokens[scheme];
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
-  const haptics = useHaptics(config.interaction.haptics);
+  const isRtl = config.layout.direction === "rtl";
+  const dirSign = isRtl ? -1 : 1;
+  const gesturesConfig = config.interaction.gestures;
+  const gesturesEnabled = gesturesConfig.enabled;
+  const tactile = useTactileFeedback();
 
   const clampedInitial = resolveCarouselIndex(initialIndex, slides.length, false);
   const [uncontrolledIndex, setUncontrolledIndex] = useState<number>(clampedInitial);
@@ -83,15 +106,24 @@ export function Carousel(props: CarouselProps): ReactElement {
   const [focused, setFocused] = useState(false);
   const [prevHovered, setPrevHovered] = useState(false);
   const [prevPressed, setPrevPressed] = useState(false);
+  const [prevFocused, setPrevFocused] = useState(false);
   const [nextHovered, setNextHovered] = useState(false);
   const [nextPressed, setNextPressed] = useState(false);
+  const [nextFocused, setNextFocused] = useState(false);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const controlRestBg = formatColorWithAlpha(parseColorToOklch(schemeTokens.canvas), 0.82);
+  const controlHoverBg = schemeTokens.canvas;
+  const controlShadow =
+    scheme === "dark" ? "0 2px 8px rgba(0, 0, 0, 0.4)" : "0 2px 8px rgba(0, 0, 0, 0.12)";
   const trackRef = useRef<unknown>(null);
   const dragStartRef = useRef<CarouselDragState | null>(null);
+  const lastWheelNavMsRef = useRef<number>(0);
 
   const isControlled = controlledIndex !== undefined;
   const rawIndex = isControlled ? controlledIndex : uncontrolledIndex;
   const activeIndex = resolveCarouselIndex(rawIndex, slides.length, false);
   const isPaused = hovered || focused;
+  const baseTranslatePct = (isRtl ? 1 : -1) * activeIndex * 100;
 
   const goToIndex = useCallback(
     (targetIndex: number, useLoop: boolean): void => {
@@ -100,17 +132,20 @@ export function Carousel(props: CarouselProps): ReactElement {
       }
       const nextIndex = resolveCarouselIndex(targetIndex, slides.length, useLoop);
       if (nextIndex === activeIndex) {
+        if (!useLoop && targetIndex !== activeIndex) {
+          tactile.trigger("boundary");
+        }
         return;
       }
       if (!isControlled) {
         setUncontrolledIndex(nextIndex);
       }
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onIndexChange !== undefined) {
         onIndexChange(nextIndex);
       }
     },
-    [slides.length, activeIndex, isControlled, haptics, onIndexChange],
+    [slides.length, activeIndex, isControlled, tactile, onIndexChange],
   );
 
   const handleNext = useCallback((): void => {
@@ -141,72 +176,105 @@ export function Carousel(props: CarouselProps): ReactElement {
 
   const handleTrackPointerDown = useCallback(
     (event: CarouselPointerEvent): void => {
-      if (slides.length <= 1 || event.button !== 0) {
+      if (!gesturesEnabled || slides.length <= 1 || event.button !== 0) {
         return;
-      }
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
       }
       const now = Date.now();
       dragStartRef.current = {
         x: event.clientX,
+        y: event.clientY ?? 0,
         pointerId: event.pointerId,
+        axisLock: "none",
+        captured: false,
+        hitBoundary: false,
         lastX: event.clientX,
         lastTime: now,
         velocityPxPerSec: 0,
       };
-      applyTrackStyle(
-        trackRef.current,
-        `translate3d(-${String(activeIndex * 100)}%, 0, 0)`,
-        "none",
-      );
     },
-    [activeIndex, slides.length],
+    [gesturesEnabled, slides.length],
   );
 
   const handleTrackPointerMove = useCallback(
     (event: CarouselPointerEvent): void => {
       const start = dragStartRef.current;
-      if (start === null) {
+      if (!gesturesEnabled || start === null) {
         return;
       }
+
+      const rawDx = event.clientX - start.x;
+      const rawDy = (event.clientY ?? start.y) - start.y;
+      const nextLock = resolveAxisLock({ dx: rawDx, dy: rawDy, currentLock: start.axisLock });
+      start.axisLock = nextLock;
+
+      if (nextLock !== "horizontal") {
+        return;
+      }
+
+      if (!start.captured) {
+        start.captured = true;
+        safeSetPointerCapture(event.currentTarget, start.pointerId);
+      }
+
       const now = Date.now();
       const dtSec = Math.max(0.008, (now - start.lastTime) / 1000);
       start.velocityPxPerSec = (event.clientX - start.lastX) / dtSec;
       start.lastX = event.clientX;
       start.lastTime = now;
 
-      const rawDelta = event.clientX - start.x;
-      const isOverDraggingStart = !loop && activeIndex === 0 && rawDelta > 0;
-      const isOverDraggingEnd = !loop && activeIndex === slides.length - 1 && rawDelta < 0;
-      const effectiveOffset =
-        isOverDraggingStart || isOverDraggingEnd
-          ? Math.sign(rawDelta) * Math.log1p(Math.abs(rawDelta) / 28) * 32
-          : rawDelta;
+      const logicalDelta = rawDx * dirSign;
+      const isOverDraggingStart = !loop && activeIndex === 0 && logicalDelta > 0;
+      const isOverDraggingEnd = !loop && activeIndex === slides.length - 1 && logicalDelta < 0;
 
+      let effectiveLogicalOffset = logicalDelta;
+      if (isOverDraggingStart || isOverDraggingEnd) {
+        if (!start.hitBoundary) {
+          start.hitBoundary = true;
+          tactile.trigger("boundary");
+        }
+        effectiveLogicalOffset = gesturesConfig.rubberBand
+          ? computeRubberBandOffset({ overscrollDistance: logicalDelta, dimension: 160 })
+          : 0;
+      } else {
+        start.hitBoundary = false;
+      }
+
+      const visualOffset = effectiveLogicalOffset * dirSign;
       applyTrackStyle(
         trackRef.current,
-        `translate3d(calc(-${String(activeIndex * 100)}% + ${String(effectiveOffset)}px), 0, 0)`,
+        `translate3d(calc(${String(baseTranslatePct)}% + ${String(visualOffset)}px), 0, 0)`,
         "none",
       );
     },
-    [loop, activeIndex, slides.length],
+    [
+      activeIndex,
+      baseTranslatePct,
+      dirSign,
+      gesturesConfig.rubberBand,
+      gesturesEnabled,
+      loop,
+      slides.length,
+      tactile,
+    ],
   );
 
   const handleTrackPointerCancel = useCallback(
     (event: CarouselPointerEvent): void => {
       const start = dragStartRef.current;
-      if (start?.pointerId !== undefined) {
-        event.currentTarget?.releasePointerCapture?.(start.pointerId);
+      try {
+        if (start?.captured === true) {
+          safeReleasePointerCapture(event.currentTarget, start.pointerId);
+        }
+      } finally {
+        dragStartRef.current = null;
+        applyTrackStyle(
+          trackRef.current,
+          `translate3d(${String(baseTranslatePct)}%, 0, 0)`,
+          reducedMotion ? "none" : CAROUSEL_SNAP_TRANSITION,
+        );
       }
-      dragStartRef.current = null;
-      applyTrackStyle(
-        trackRef.current,
-        `translate3d(-${String(activeIndex * 100)}%, 0, 0)`,
-        reducedMotion ? "none" : CAROUSEL_SNAP_TRANSITION,
-      );
     },
-    [activeIndex, reducedMotion],
+    [baseTranslatePct, reducedMotion],
   );
 
   const handleTrackPointerUp = useCallback(
@@ -215,28 +283,73 @@ export function Carousel(props: CarouselProps): ReactElement {
       if (start === null) {
         return;
       }
-      if (start.pointerId !== undefined) {
-        event.currentTarget?.releasePointerCapture?.(start.pointerId);
+      const wasHorizontal = start.axisLock === "horizontal";
+      let projected = 0;
+      try {
+        if (wasHorizontal) {
+          const logicalDelta = (event.clientX - start.x) * dirSign;
+          projected = projectSnapVelocity({
+            position: logicalDelta,
+            velocity: start.velocityPxPerSec * dirSign,
+            decelerationRate: 0.992,
+          });
+        }
+      } finally {
+        if (start.captured) {
+          safeReleasePointerCapture(event.currentTarget, start.pointerId);
+        }
+        dragStartRef.current = null;
+        applyTrackStyle(
+          trackRef.current,
+          `translate3d(${String(baseTranslatePct)}%, 0, 0)`,
+          reducedMotion ? "none" : CAROUSEL_SNAP_TRANSITION,
+        );
       }
-      const delta = event.clientX - start.x;
-      const projected = projectSnapVelocity({
-        position: delta,
-        velocity: start.velocityPxPerSec,
-        decelerationRate: 0.992,
-      });
-      dragStartRef.current = null;
-      applyTrackStyle(
-        trackRef.current,
-        `translate3d(-${String(activeIndex * 100)}%, 0, 0)`,
-        reducedMotion ? "none" : CAROUSEL_SNAP_TRANSITION,
-      );
-      if (projected <= -40) {
+      if (!wasHorizontal) {
+        return;
+      }
+      const commitThreshold = Math.min(40, gesturesConfig.swipeThresholdPx);
+      if (projected <= -commitThreshold) {
         handleNext();
-      } else if (projected >= 40) {
+      } else if (projected >= commitThreshold) {
         handlePrev();
       }
     },
-    [activeIndex, handleNext, handlePrev, reducedMotion],
+    [
+      baseTranslatePct,
+      dirSign,
+      gesturesConfig.swipeThresholdPx,
+      handleNext,
+      handlePrev,
+      reducedMotion,
+    ],
+  );
+
+  const handleTrackWheel = useCallback(
+    (event: CarouselWheelEvent): void => {
+      if (!gesturesEnabled || slides.length <= 1) {
+        return;
+      }
+      if (
+        Math.abs(event.deltaX) <= Math.abs(event.deltaY) ||
+        Math.abs(event.deltaX) < WHEEL_NAV_MIN_DELTA_X
+      ) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastWheelNavMsRef.current < WHEEL_NAV_COOLDOWN_MS) {
+        return;
+      }
+      lastWheelNavMsRef.current = now;
+      event.preventDefault?.();
+      const logicalWheel = event.deltaX * dirSign;
+      if (logicalWheel > 0) {
+        handleNext();
+      } else {
+        handlePrev();
+      }
+    },
+    [dirSign, gesturesEnabled, handleNext, handlePrev, slides.length],
   );
 
   const handlePointerEnter = useCallback((): void => {
@@ -260,13 +373,21 @@ export function Carousel(props: CarouselProps): ReactElement {
       if (event.key === "ArrowRight") {
         event.preventDefault();
         event.stopPropagation();
-        handleNext();
+        if (isRtl) {
+          handlePrev();
+        } else {
+          handleNext();
+        }
         return;
       }
       if (event.key === "ArrowLeft") {
         event.preventDefault();
         event.stopPropagation();
-        handlePrev();
+        if (isRtl) {
+          handleNext();
+        } else {
+          handlePrev();
+        }
         return;
       }
       if (event.key === "Home") {
@@ -281,7 +402,7 @@ export function Carousel(props: CarouselProps): ReactElement {
         goToIndex(slides.length - 1, false);
       }
     },
-    [handleNext, handlePrev, goToIndex, slides.length],
+    [isRtl, handleNext, handlePrev, goToIndex, slides.length],
   );
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
@@ -359,7 +480,7 @@ export function Carousel(props: CarouselProps): ReactElement {
             scale={prevMotion.scale}
             style={{
               position: "absolute",
-              left: tokens.spacing["3"] ?? 12,
+              insetInlineStart: tokens.spacing["3"] ?? 12,
               zIndex: 2,
               display: "inline-flex",
             }}
@@ -369,6 +490,14 @@ export function Carousel(props: CarouselProps): ReactElement {
             <PressablePrimitive
               ariaLabel="Previous slide"
               disabled={!canGoPrev}
+              onBlur={() => {
+                setPrevFocused(false);
+              }}
+              onFocus={() => {
+                if (canGoPrev) {
+                  setPrevFocused(true);
+                }
+              }}
               onHoverIn={() => {
                 if (canGoPrev) {
                   setPrevHovered(true);
@@ -396,25 +525,34 @@ export function Carousel(props: CarouselProps): ReactElement {
                 borderRadius: tokens.radii.full,
                 borderWidth: 1,
                 borderStyle: "solid",
-                borderColor: schemeTokens.borderSubtle,
-                backgroundColor: schemeTokens.canvas,
+                borderColor: prevHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+                outlineStyle: "none",
+                backgroundColor: prevHovered ? controlHoverBg : controlRestBg,
+                backdropFilter: "blur(8px)",
+                WebkitBackdropFilter: "blur(8px)",
+                boxShadow: prevFocused ? focusRingShadow : controlShadow,
                 color: schemeTokens.foreground,
-                opacity: canGoPrev ? 1 : 0.4,
+                opacity: canGoPrev ? 0.94 : 0.35,
+                transition: reducedMotion
+                  ? undefined
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
               }}
               testId={testId !== undefined ? `${testId}-prev` : undefined}
               type="button"
             >
-              <StructuralIcon name="chevron-left" size={18} />
+              <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={18} />
             </PressablePrimitive>
           </MotionView>
         ) : null}
 
         {slides.length > 0 ? (
           <Box
+            onLostPointerCapture={handleTrackPointerCancel}
             onPointerCancel={handleTrackPointerCancel}
             onPointerDown={handleTrackPointerDown}
             onPointerMove={handleTrackPointerMove}
             onPointerUp={handleTrackPointerUp}
+            onWheel={handleTrackWheel}
             style={{ width: "100%", overflow: "hidden", touchAction: "pan-y", userSelect: "none" }}
           >
             <Box
@@ -425,7 +563,7 @@ export function Carousel(props: CarouselProps): ReactElement {
                 display: "flex",
                 flexDirection: "row",
                 width: "100%",
-                transform: `translate3d(-${String(activeIndex * 100)}%, 0, 0)`,
+                transform: `translate3d(${String(baseTranslatePct)}%, 0, 0)`,
                 transition: reducedMotion ? "none" : CAROUSEL_SNAP_TRANSITION,
               }}
               testId={testId !== undefined ? `${testId}-track` : undefined}
@@ -469,7 +607,7 @@ export function Carousel(props: CarouselProps): ReactElement {
             scale={nextMotion.scale}
             style={{
               position: "absolute",
-              right: tokens.spacing["3"] ?? 12,
+              insetInlineEnd: tokens.spacing["3"] ?? 12,
               zIndex: 2,
               display: "inline-flex",
             }}
@@ -479,6 +617,14 @@ export function Carousel(props: CarouselProps): ReactElement {
             <PressablePrimitive
               ariaLabel="Next slide"
               disabled={!canGoNext}
+              onBlur={() => {
+                setNextFocused(false);
+              }}
+              onFocus={() => {
+                if (canGoNext) {
+                  setNextFocused(true);
+                }
+              }}
               onHoverIn={() => {
                 if (canGoNext) {
                   setNextHovered(true);
@@ -506,15 +652,22 @@ export function Carousel(props: CarouselProps): ReactElement {
                 borderRadius: tokens.radii.full,
                 borderWidth: 1,
                 borderStyle: "solid",
-                borderColor: schemeTokens.borderSubtle,
-                backgroundColor: schemeTokens.canvas,
+                borderColor: nextHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+                outlineStyle: "none",
+                backgroundColor: nextHovered ? controlHoverBg : controlRestBg,
+                backdropFilter: "blur(8px)",
+                WebkitBackdropFilter: "blur(8px)",
+                boxShadow: nextFocused ? focusRingShadow : controlShadow,
                 color: schemeTokens.foreground,
-                opacity: canGoNext ? 1 : 0.4,
+                opacity: canGoNext ? 0.94 : 0.35,
+                transition: reducedMotion
+                  ? undefined
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
               }}
               testId={testId !== undefined ? `${testId}-next` : undefined}
               type="button"
             >
-              <StructuralIcon name="chevron-right" size={18} />
+              <Icon name={isRtl ? "chevron-left" : "chevron-right"} size={18} />
             </PressablePrimitive>
           </MotionView>
         ) : null}
@@ -547,18 +700,16 @@ export function Carousel(props: CarouselProps): ReactElement {
                 style={{
                   padding: 0,
                   margin: 0,
-                  marginInline: isActive ? 6 : 0,
-                  width: 8,
+                  width: isActive ? 20 : 8,
                   height: 8,
                   borderRadius: tokens.radii.full,
                   borderWidth: 0,
                   backgroundColor: isActive
                     ? schemeTokens.ramps.brand.step9
                     : schemeTokens.borderStrong,
-                  transform: isActive ? "scaleX(2.5)" : "scaleX(1)",
                   transition: reducedMotion
                     ? "none"
-                    : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    : "width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                 }}
                 testId={testId !== undefined ? `${testId}-dot-${String(idx)}` : undefined}
                 type="button"

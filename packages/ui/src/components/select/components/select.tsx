@@ -1,19 +1,20 @@
 import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
-import { createTypeaheadController } from "@voloux/core";
-import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { createTypeaheadController } from "@voloux/ui/core";
+import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
@@ -21,9 +22,9 @@ import { flattenSelectOptions } from "../utils/flatten-select-options.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect, TypeaheadController } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { BoundingRect, TypeaheadController } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { SelectProps } from "../types/select-props.js";
 
@@ -110,6 +111,7 @@ export function Select(props: SelectProps): ReactElement {
   const formField = useContext(FormFieldContext);
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const presentation = useAdaptivePresentation();
   const isNativeSheet = presentation === "native-style";
 
@@ -363,6 +365,19 @@ export function Select(props: SelectProps): ReactElement {
 
   const controlHeight = tokens.controlHeights[size];
   const typo = tokens.typography[size];
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const triggerPaddingBySize: Readonly<Record<"sm" | "md" | "lg", number>> = {
+    sm: tokens.spacing["2.5"] ?? 10,
+    md: tokens.spacing["3"] ?? 12,
+    lg: tokens.spacing["3.5"] ?? 14,
+  };
+  const triggerRadiusBySize: Readonly<Record<"sm" | "md" | "lg", number>> = {
+    sm: tokens.radii.sm,
+    md: tokens.radii.md,
+    lg: tokens.radii.lg,
+  };
+  const triggerPaddingInline = triggerPaddingBySize[size];
+  const triggerRadius = triggerRadiusBySize[size];
 
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -421,7 +436,7 @@ export function Select(props: SelectProps): ReactElement {
           setTriggerFocused(false);
         }}
         onFocus={() => {
-          setTriggerFocused(true);
+          setTriggerFocused(shouldShowFocusRing());
         }}
         onHoverIn={() => {
           if (!isDisabled) {
@@ -440,7 +455,7 @@ export function Select(props: SelectProps): ReactElement {
           padding: 0,
           margin: 0,
           borderWidth: 0,
-          borderRadius: tokens.radii.md,
+          borderRadius: triggerRadius,
           backgroundColor: "transparent",
           boxShadow: triggerFocused
             ? resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)
@@ -449,13 +464,14 @@ export function Select(props: SelectProps): ReactElement {
           cursor: isDisabled ? "not-allowed" : "pointer",
           width: "100%",
         }}
+        suppressDefaultFocusRing
         testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
         type="button"
       >
         <SurfaceFrame
           as="span"
           emphasis={emphasis}
-          radius={tokens.radii.md}
+          radius={triggerRadius}
           state={triggerSurfaceState}
           style={{
             display: "flex",
@@ -465,16 +481,16 @@ export function Select(props: SelectProps): ReactElement {
             gap: tokens.spacing["2"] ?? 8,
             minHeight: controlHeight,
             width: "100%",
-            paddingInline: tokens.spacing["3"] ?? 12,
+            paddingInline: triggerPaddingInline,
             boxSizing: "border-box",
           }}
-          tier="raised"
+          tier="recessed"
           tone={triggerTone}
         >
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: uiFontFamily,
               fontSize: typo.fontSize,
               lineHeight: `${typo.lineHeight}px`,
               color:
@@ -482,6 +498,7 @@ export function Select(props: SelectProps): ReactElement {
                   ? schemeTokens.foreground
                   : schemeTokens.foregroundMuted,
               overflow: "hidden",
+              textOverflow: "ellipsis",
               whiteSpace: "nowrap",
             }}
           >
@@ -494,8 +511,8 @@ export function Select(props: SelectProps): ReactElement {
             style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}
             tier="micro"
           >
-            <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-              <StructuralIcon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
+            <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+              <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
             </Box>
           </MotionView>
         </SurfaceFrame>
@@ -557,7 +574,7 @@ export function Select(props: SelectProps): ReactElement {
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <StructuralIcon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
                 <TextInputPrimitive
                   ariaLabel={props.searchPlaceholder ?? "Search options"}
                   onChangeText={handleSearchChange}
@@ -569,7 +586,7 @@ export function Select(props: SelectProps): ReactElement {
                     backgroundColor: "transparent",
                     outline: "none",
                     color: schemeTokens.foreground,
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: uiFontFamily,
                     fontSize: tokens.typography.sm.fontSize,
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
@@ -579,6 +596,7 @@ export function Select(props: SelectProps): ReactElement {
             ) : null}
 
             <Box
+              ariaLabel={props.ariaLabel ?? "Options"}
               id={listboxId}
               role="listbox"
               style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
@@ -590,7 +608,7 @@ export function Select(props: SelectProps): ReactElement {
                   style={{
                     paddingInline: tokens.spacing["2.5"] ?? 10,
                     paddingBlock: tokens.spacing["2"] ?? 8,
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: uiFontFamily,
                     fontSize: tokens.typography.sm.fontSize,
                     color: schemeTokens.foregroundMuted,
                   }}
@@ -615,9 +633,10 @@ export function Select(props: SelectProps): ReactElement {
                             paddingInline: tokens.spacing["2.5"] ?? 10,
                             paddingTop: tokens.spacing["1.5"] ?? 6,
                             paddingBottom: tokens.spacing["0.5"] ?? 2,
-                            fontFamily: config.typography.fontFamily.sans.join(", "),
+                            fontFamily: uiFontFamily,
                             fontSize: tokens.typography.xs.fontSize,
                             fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                            letterSpacing: "0.06em",
                             color: schemeTokens.foregroundMuted,
                             textTransform: "uppercase",
                           }}
@@ -653,7 +672,7 @@ export function Select(props: SelectProps): ReactElement {
                             : "transparent",
                           color: schemeTokens.foreground,
                           opacity: isItemDisabled ? 0.5 : 1,
-                          textAlign: "left",
+                          textAlign: "start",
                           width: "100%",
                           transition: reducedMotion
                             ? undefined
@@ -666,11 +685,11 @@ export function Select(props: SelectProps): ReactElement {
                         }
                         type="button"
                       >
-                        <Box style={{ display: "flex", flexDirection: "column" }}>
+                        <Box as="span" style={{ display: "flex", flexDirection: "column" }}>
                           <TextPrimitive
                             as="span"
                             style={{
-                              fontFamily: config.typography.fontFamily.sans.join(", "),
+                              fontFamily: uiFontFamily,
                               fontSize: tokens.typography.sm.fontSize,
                               lineHeight: `${tokens.typography.sm.lineHeight}px`,
                               fontWeight: resolveFontWeight(
@@ -687,7 +706,7 @@ export function Select(props: SelectProps): ReactElement {
                             <TextPrimitive
                               as="span"
                               style={{
-                                fontFamily: config.typography.fontFamily.sans.join(", "),
+                                fontFamily: uiFontFamily,
                                 fontSize: tokens.typography.xs.fontSize,
                                 lineHeight: `${tokens.typography.xs.lineHeight}px`,
                                 color: schemeTokens.foregroundMuted,
@@ -698,11 +717,7 @@ export function Select(props: SelectProps): ReactElement {
                           ) : null}
                         </Box>
                         {isSelected ? (
-                          <StructuralIcon
-                            color={schemeTokens.ramps[tone].step11}
-                            name="check"
-                            size={14}
-                          />
+                          <Icon color={schemeTokens.ramps[tone].step11} name="check-lg" size={14} />
                         ) : null}
                       </PressablePrimitive>
                     </Box>

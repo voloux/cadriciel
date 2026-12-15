@@ -1,18 +1,21 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { MotionView, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextInputPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextInputPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useScrubDrag } from "../../../hooks/use-scrub-drag.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 import { clampNumericValue } from "../utils/clamp-numeric-value.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { NumberInputProps } from "../types/number-input-props.js";
 
@@ -60,6 +63,29 @@ function formatNumberDisplay(value: number, precision: number | undefined): stri
   return String(value);
 }
 
+function toScrubEvent(event: {
+  readonly pointerId?: number | undefined;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly currentTarget?: unknown;
+}): {
+  readonly pointerId: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly shiftKey?: boolean | undefined;
+  readonly altKey?: boolean | undefined;
+  readonly currentTarget?: unknown;
+} {
+  return {
+    pointerId: event.pointerId ?? 1,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    shiftKey: "shiftKey" in event && event.shiftKey === true,
+    altKey: "altKey" in event && event.altKey === true,
+    currentTarget: event.currentTarget,
+  };
+}
+
 export function NumberInput(props: NumberInputProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -80,6 +106,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const [uncontrolledValue, setUncontrolledValue] = useState(initialNumber);
   const [draftText, setDraftText] = useState<string | undefined>(undefined);
   const [focused, setFocused] = useState(false);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const [hovered, setHovered] = useState(false);
   const [decHovered, setDecHovered] = useState(false);
   const [decFocused, setDecFocused] = useState(false);
@@ -90,6 +117,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const [boundaryShaking, setBoundaryShaking] = useState(false);
   const [rollDirection, setRollDirection] = useState<"up" | "down" | null>(null);
   const inputNodeRef = useRef<unknown>(null);
+  const holdStartedRef = useRef(false);
+  const tactile = useTactileFeedback();
 
   const currentNumber = isControlled ? (props.value ?? 0) : uncontrolledValue;
   const step = props.step ?? 1;
@@ -101,8 +130,9 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const inputId = props.id ?? formField?.fieldId ?? `vx-number-input-${generatedId}`;
   const describedBy = props.ariaDescribedBy ?? formField?.describedBy;
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
-  const typo = tokens.typography.md;
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const inputLineHeight = Math.round(inputFontSize * 1.4);
   const stepperButtonSize = Math.round((tokens.spacing["3.5"] ?? 14) * 2);
 
   const { min, max, precision, onChange, onFocus, onBlur, ref: forwardedRef } = props;
@@ -186,9 +216,17 @@ export function NumberInput(props: NumberInputProps): ReactElement {
       }
       const nextRaw = currentNumber + direction * step * multiplier;
       const clamped = clampNumericValue(nextRaw, min, max, precision);
-      if (clamped === currentNumber && !reducedMotion) {
-        setBoundaryShaking(true);
+      if (clamped === currentNumber) {
+        tactile.trigger("boundary");
+        if (!reducedMotion) {
+          setBoundaryShaking(true);
+        }
         return;
+      }
+      if ((min !== undefined && clamped <= min) || (max !== undefined && clamped >= max)) {
+        tactile.trigger("boundary");
+      } else {
+        tactile.trigger("selection");
       }
       if (!reducedMotion && config.motion.durationScale > 0) {
         setRollDirection(direction === 1 ? "up" : "down");
@@ -206,7 +244,44 @@ export function NumberInput(props: NumberInputProps): ReactElement {
       precision,
       reducedMotion,
       config.motion.durationScale,
+      tactile,
     ],
+  );
+
+  const handleStepRef = useRef(handleStep);
+  useEffect(() => {
+    handleStepRef.current = handleStep;
+  }, [handleStep]);
+
+  const scrubEnabled =
+    props.scrubbable !== false &&
+    !isDisabled &&
+    !isReadOnly &&
+    config.interaction.scrubbing.enabled;
+
+  const scrub = useScrubDrag({
+    axis: "horizontal",
+    value: currentNumber,
+    min,
+    max,
+    step,
+    enabled: props.scrubbable !== false && !isDisabled && !isReadOnly,
+    onValueChange: commitValue,
+  });
+
+  const handleWheel = useCallback(
+    (event: {
+      readonly deltaY: number;
+      readonly shiftKey: boolean;
+      readonly preventDefault: () => void;
+    }): void => {
+      if (!focused || isDisabled || isReadOnly || event.deltaY === 0) {
+        return;
+      }
+      event.preventDefault();
+      handleStep(event.deltaY < 0 ? 1 : -1, event.shiftKey ? 10 : 1);
+    },
+    [focused, handleStep, isDisabled, isReadOnly],
   );
 
   const handleChangeText = useCallback(
@@ -242,9 +317,21 @@ export function NumberInput(props: NumberInputProps): ReactElement {
       if (event.key === "ArrowDown") {
         event.preventDefault();
         handleStep(-1, event.shiftKey ? 10 : 1);
+        return;
+      }
+      if (event.key === "Home" && min !== undefined) {
+        event.preventDefault();
+        tactile.trigger("boundary");
+        commitValue(min);
+        return;
+      }
+      if (event.key === "End" && max !== undefined) {
+        event.preventDefault();
+        tactile.trigger("boundary");
+        commitValue(max);
       }
     },
-    [isDisabled, isReadOnly, handleStep],
+    [commitValue, handleStep, isDisabled, isReadOnly, max, min, tactile],
   );
 
   const handleFocus = useCallback((): void => {
@@ -336,11 +423,14 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     <Box
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
+      onWheel={handleWheel}
       style={rootStyle}
       testId={props.testId !== undefined ? `${props.testId}-root` : undefined}
     >
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={surfaceState}
         style={{
@@ -372,9 +462,10 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             onBlur={() => {
               setDecFocused(false);
               setDecPressed(false);
+              scrub.stopHoldRepeat();
             }}
             onFocus={() => {
-              setDecFocused(true);
+              setDecFocused(shouldShowFocusRing());
             }}
             onHoverIn={() => {
               if (canDecrement) {
@@ -384,17 +475,29 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             onHoverOut={() => {
               setDecHovered(false);
               setDecPressed(false);
+              scrub.stopHoldRepeat();
             }}
             onPress={() => {
+              if (holdStartedRef.current) {
+                holdStartedRef.current = false;
+                return;
+              }
               handleStep(-1, 1);
             }}
             onPressIn={() => {
               if (canDecrement) {
                 setDecPressed(true);
+                if (scrubEnabled) {
+                  holdStartedRef.current = true;
+                  scrub.startHoldRepeat(() => {
+                    handleStepRef.current(-1, 1);
+                  });
+                }
               }
             }}
             onPressOut={() => {
               setDecPressed(false);
+              scrub.stopHoldRepeat();
             }}
             style={{
               display: "inline-flex",
@@ -418,12 +521,70 @@ export function NumberInput(props: NumberInputProps): ReactElement {
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
+            suppressDefaultFocusRing
             testId={props.testId !== undefined ? `${props.testId}-decrement` : undefined}
             type="button"
           >
-            <StructuralIcon name="minus" size={14} />
+            <Icon name="dash-lg" size={14} />
           </PressablePrimitive>
         </MotionView>
+
+        {scrubEnabled ? (
+          <Box
+            ariaHidden
+            onLostPointerCapture={(event) => {
+              scrub.handlers.onLostPointerCapture(toScrubEvent(event));
+            }}
+            onPointerCancel={(event) => {
+              scrub.handlers.onPointerCancel(toScrubEvent(event));
+            }}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              scrub.handlers.onPointerDown(toScrubEvent(event));
+            }}
+            onPointerMove={(event) => {
+              scrub.handlers.onPointerMove(toScrubEvent(event));
+            }}
+            onPointerUp={(event) => {
+              scrub.handlers.onPointerUp(toScrubEvent(event));
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 2,
+              paddingInline: 4,
+              height: stepperButtonSize,
+              cursor: "ew-resize",
+              touchAction: "none",
+              userSelect: "none",
+              flexShrink: 0,
+              opacity: scrub.isScrubbing ? 1 : 0.55,
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-scrub` : undefined}
+          >
+            <Box
+              style={{
+                width: 2,
+                height: 10,
+                borderRadius: 1,
+                backgroundColor: scrub.isScrubbing
+                  ? schemeTokens.ramps.brand.step9
+                  : schemeTokens.foregroundMuted,
+              }}
+            />
+            <Box
+              style={{
+                width: 2,
+                height: 10,
+                borderRadius: 1,
+                backgroundColor: scrub.isScrubbing
+                  ? schemeTokens.ramps.brand.step9
+                  : schemeTokens.foregroundMuted,
+              }}
+            />
+          </Box>
+        ) : null}
 
         <Box style={{ flexGrow: 1, minWidth: 0, overflow: "hidden" }}>
           <TextInputPrimitive
@@ -452,8 +613,9 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               backgroundColor: "transparent",
               color: schemeTokens.foreground,
               fontFamily,
-              fontSize: typo.fontSize,
-              lineHeight: `${String(typo.lineHeight)}px`,
+              fontSize: inputFontSize,
+              lineHeight: `${String(inputLineHeight)}px`,
+              fontVariantNumeric: "tabular-nums",
               textAlign: "center",
               padding: 0,
               boxSizing: "border-box",
@@ -478,9 +640,10 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             onBlur={() => {
               setIncFocused(false);
               setIncPressed(false);
+              scrub.stopHoldRepeat();
             }}
             onFocus={() => {
-              setIncFocused(true);
+              setIncFocused(shouldShowFocusRing());
             }}
             onHoverIn={() => {
               if (canIncrement) {
@@ -490,17 +653,29 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             onHoverOut={() => {
               setIncHovered(false);
               setIncPressed(false);
+              scrub.stopHoldRepeat();
             }}
             onPress={() => {
+              if (holdStartedRef.current) {
+                holdStartedRef.current = false;
+                return;
+              }
               handleStep(1, 1);
             }}
             onPressIn={() => {
               if (canIncrement) {
                 setIncPressed(true);
+                if (scrubEnabled) {
+                  holdStartedRef.current = true;
+                  scrub.startHoldRepeat(() => {
+                    handleStepRef.current(1, 1);
+                  });
+                }
               }
             }}
             onPressOut={() => {
               setIncPressed(false);
+              scrub.stopHoldRepeat();
             }}
             style={{
               display: "inline-flex",
@@ -524,10 +699,11 @@ export function NumberInput(props: NumberInputProps): ReactElement {
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
+            suppressDefaultFocusRing
             testId={props.testId !== undefined ? `${props.testId}-increment` : undefined}
             type="button"
           >
-            <StructuralIcon name="plus" size={14} />
+            <Icon name="plus-lg" size={14} />
           </PressablePrimitive>
         </MotionView>
       </SurfaceFrame>

@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 
-import { Box } from "@voloux/primitives";
-import { useVolouxTokens } from "@voloux/surface";
+import { Box } from "@voloux/ui/primitives";
+import { useVolouxTokens } from "@voloux/ui/surface";
 
 import { KeyValueRow } from "./key-value-row.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { KeyValueListProps } from "../types/key-value-list-props.js";
 

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
-import { useColorScheme } from "@voloux/surface";
 import { Button, Popover, Stack, Text, VolouxProvider } from "@voloux/ui";
+import { useColorScheme } from "@voloux/ui/surface";
 
 import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
 
@@ -117,9 +117,13 @@ export const Playground: Story = {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole("button", { name: "Open Popover" });
     await userEvent.click(trigger);
-    await expect(canvas.getByText("Sync Status")).toBeVisible();
+    await waitFor(async () => {
+      await expect(canvas.getByText("Sync Status")).toBeVisible();
+    });
     await userEvent.click(trigger);
-    await expect(canvas.queryByText("Sync Status")).toBeNull();
+    await waitFor(async () => {
+      await expect(canvas.queryByText("Sync Status")).toBeNull();
+    });
   },
 };
 

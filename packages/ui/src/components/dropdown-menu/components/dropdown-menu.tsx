@@ -1,22 +1,22 @@
 import { isValidElement, useCallback, useId, useMemo, useRef, useState } from "react";
 
-import { useHaptics, usePresence, useReducedMotion } from "@voloux/motion";
+import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   MeasuredView,
   PortalPrimitive,
   PressablePrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
 import { DropdownMenuPanel } from "./dropdown-menu-panel.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { DropdownMenuItem } from "../types/dropdown-menu-item.js";
 import type { DropdownMenuProps } from "../types/dropdown-menu-props.js";
@@ -37,9 +37,15 @@ function isInteractiveTrigger(node: unknown): boolean {
   return typeof node.type !== "string" || node.type === "button" || node.type === "a";
 }
 
-function resolveDropdownOrigin(placement: string): string {
+function resolveDropdownOrigin(placement: string, isRtl: boolean): string {
   const vertical = placement.startsWith("top") ? "bottom" : "top";
-  const horizontal = placement.endsWith("end") ? "right" : "left";
+  const isEnd = placement.endsWith("end");
+  let horizontal: "left" | "right";
+  if (isRtl) {
+    horizontal = isEnd ? "left" : "right";
+  } else {
+    horizontal = isEnd ? "right" : "left";
+  }
   return `${vertical} ${horizontal}`;
 }
 
@@ -66,6 +72,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   const haptics = useHaptics(config.interaction.haptics);
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = config.layout.direction === "rtl";
 
   const menuId = useId();
   const containerRef = useRef<unknown>(null);
@@ -173,7 +180,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
     offset: tokens.spacing["1.5"] ?? 6,
   });
 
-  const isInline = portalDisabled ?? true;
+  const isInline = portalDisabled ?? false;
 
   const panelWrapperStyle: PrimitiveStyle = useMemo(() => {
     let animation: string | undefined;
@@ -187,7 +194,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
       left: isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x,
       top: isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y,
       zIndex: config.layout.zIndex.dropdown,
-      transformOrigin: resolveDropdownOrigin(floatingPosition.placement),
+      transformOrigin: resolveDropdownOrigin(floatingPosition.placement, isRtl),
       animation,
     };
   }, [
@@ -200,6 +207,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
     config.layout.zIndex.dropdown,
     isMotionReduced,
     isExiting,
+    isRtl,
   ]);
 
   return (

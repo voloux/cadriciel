@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { VolouxProvider } from "@voloux/surface";
 import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { Icon } from "@voloux/ui/primitives";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { FloatingActionButton } from "../../../../dist/components/floating-action-button/index.js";
 
@@ -17,7 +17,7 @@ await describe("FloatingActionButton", async () => {
         VolouxProvider,
         { config: { preset: "elevated" } },
         createElement(FloatingActionButton, {
-          icon: createElement(StructuralIcon, { name: "plus" }),
+          icon: createElement(Icon, { name: "plus-lg" }),
           label: "Create",
           extended: true,
           testId: "main-fab",
@@ -25,7 +25,7 @@ await describe("FloatingActionButton", async () => {
             {
               id: "note",
               label: "New note",
-              icon: createElement(StructuralIcon, { name: "star" }),
+              icon: createElement(Icon, { name: "star" }),
               onPress: () => {
                 createdNote += 1;
               },
@@ -70,7 +70,7 @@ await describe("FloatingActionButton", async () => {
         VolouxProvider,
         { config: { preset: "liquid-glass" } },
         createElement(FloatingActionButton, {
-          icon: createElement(StructuralIcon, { name: "plus" }),
+          icon: createElement(Icon, { name: "plus-lg" }),
           label: "Compose",
           extended: true,
           collapsed: true,

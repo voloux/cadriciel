@@ -1,14 +1,14 @@
 import { Children, Fragment, isValidElement, useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box } from "@voloux/primitives";
-import { useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box } from "@voloux/ui/primitives";
+import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { buildStackStyle } from "../styles/build-stack-style.js";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { StackProps } from "../types/stack-props.js";
 

@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { SELECT_STORY } from "storybook/internal/core-events";
 import { addons } from "storybook/preview-api";
 
-import { StructuralIcon } from "@voloux/primitives";
 import {
   Accordion,
   ActionBar,
@@ -60,6 +59,7 @@ import {
   Highlight,
   HoldToConfirmButton,
   HoverCard,
+  Icon,
   IconButton,
   Image,
   ImageCropper,
@@ -139,6 +139,7 @@ import type { ComponentProps, ReactElement } from "react";
 interface GalleryItem {
   readonly name: string;
   readonly domain: string;
+  readonly span?: 1 | 2 | "full" | undefined;
   readonly render: () => ReactElement;
 }
 
@@ -195,7 +196,7 @@ function InteractiveIconAction(): ReactElement {
     <IconButton
       ariaLabel={starred ? "Remove bookmark" : "Bookmark item"}
       emphasis={starred ? "solid" : "soft"}
-      icon={<StructuralIcon name="star" size={16} />}
+      icon={<Icon name={starred ? "star-fill" : "star"} size={16} />}
       onPress={() => {
         setStarred((prev) => !prev);
       }}
@@ -283,9 +284,9 @@ function InteractiveBottomTabBarDemo(): ReactElement {
   return (
     <BottomTabBar
       items={[
-        { id: "home", label: "Home", icon: <StructuralIcon name="star" size={16} /> },
-        { id: "search", label: "Search", icon: <StructuralIcon name="search" size={16} /> },
-        { id: "settings", label: "Settings", icon: <StructuralIcon name="info" size={16} /> },
+        { id: "home", label: "Home", icon: <Icon name="house" size={16} /> },
+        { id: "search", label: "Search", icon: <Icon name="search" size={16} /> },
+        { id: "settings", label: "Settings", icon: <Icon name="gear" size={16} /> },
       ]}
       activeId={activeId}
       onSelect={setActiveId}
@@ -298,9 +299,9 @@ function InteractiveNavigationRailDemo(): ReactElement {
   return (
     <NavigationRail
       items={[
-        { id: "home", label: "Home", icon: <StructuralIcon name="star" size={16} /> },
-        { id: "search", label: "Search", icon: <StructuralIcon name="search" size={16} /> },
-        { id: "alerts", label: "Alerts", icon: <StructuralIcon name="info" size={16} /> },
+        { id: "home", label: "Home", icon: <Icon name="house" size={16} /> },
+        { id: "search", label: "Search", icon: <Icon name="search" size={16} /> },
+        { id: "alerts", label: "Alerts", icon: <Icon name="bell" size={16} /> },
       ]}
       activeId={activeId}
       onSelect={setActiveId}
@@ -456,6 +457,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "SplitPane",
     domain: "Layout",
+    span: 2,
     render: () => (
       <SplitPane
         primary={<Surface padding="3">Left Pane</Surface>}
@@ -529,7 +531,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
       <div style={{ position: "relative", minHeight: 64 }}>
         <FloatingActionButton
           ariaLabel="Create"
-          icon={<StructuralIcon name="plus" size={18} />}
+          icon={<Icon name="plus-lg" size={18} />}
           style={{ position: "absolute", right: 8, bottom: 8 }}
         />
       </div>
@@ -735,8 +737,8 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
       <ReactionPicker
         reactions={[
           { id: "up", emoji: "👍", label: "Like", count: 4 },
-          { id: "spark", emoji: "✨", label: "Sparkle", count: 7 },
-          { id: "rocket", emoji: "🚀", label: "Ship", count: 2 },
+          { id: "check", emoji: "✅", label: "Approved", count: 7 },
+          { id: "eyes", emoji: "👀", label: "Reviewing", count: 2 },
         ]}
       />
     ),
@@ -763,6 +765,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "ScheduleView",
     domain: "Temporal",
+    span: 2,
     render: () => (
       <ScheduleView
         defaultView="agenda"
@@ -1155,6 +1158,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "DataTable",
     domain: "Collections",
+    span: 2,
     render: () => (
       <DataTable
         columns={[
@@ -1162,14 +1166,14 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
           { id: "role", header: "Role" },
         ]}
         rows={[
-          { id: "1", name: "@voloux/tokens", role: "OKLCH & Contrast" },
-          { id: "2", name: "@voloux/ui", role: "125 Components" },
+          { id: "1", name: "@voloux/ui/tokens", role: "OKLCH & Contrast" },
+          { id: "2", name: "@voloux/ui", role: "126 Components" },
         ]}
         getRowId={(row) => row.id}
       />
     ),
   },
-  { name: "FilterBar", domain: "Collections", render: () => <InteractiveFilterBarDemo /> },
+  { name: "FilterBar", domain: "Collections", span: 2, render: () => <InteractiveFilterBarDemo /> },
   {
     name: "TreeView",
     domain: "Collections",
@@ -1237,7 +1241,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
       <KeyValueList
         items={[
           { key: "version", label: "Version", value: "1.0" },
-          { key: "components", label: "Components", value: "125" },
+          { key: "components", label: "Components", value: "126" },
         ]}
       />
     ),
@@ -1245,11 +1249,12 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "StatCard",
     domain: "Collections",
-    render: () => <StatCard label="Components" value="125" delta="Web + Native" />,
+    render: () => <StatCard label="Components" value="126" delta="Web + Native" />,
   },
   {
     name: "KanbanBoard",
     domain: "Collections",
+    span: "full",
     render: () => (
       <KanbanBoard
         columns={[
@@ -1261,7 +1266,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   },
   { name: "SortableList", domain: "Collections", render: () => <InteractiveSortableListDemo /> },
 
-  // 11. Media (9)
+  // 11. Media (10)
   { name: "Avatar", domain: "Media", render: () => <Avatar name="Ada Lovelace" /> },
   {
     name: "AvatarGroup",
@@ -1273,6 +1278,19 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
           { id: "2", name: "Grace", src: sampleMedia.avatarGrace },
         ]}
       />
+    ),
+  },
+  {
+    name: "Icon",
+    domain: "Media",
+    render: () => (
+      <Stack align="center" direction="horizontal" gap="3" wrap>
+        <Icon name="rocket-takeoff" size="xl" tone="accent" />
+        <Icon name="shield-check" size="xl" tone="success" />
+        <Icon name="lightning-charge-fill" size="xl" tone="warning" />
+        <Icon name="bell-fill" size="xl" tone="info" />
+        <Icon name="heart-fill" size="xl" tone="danger" />
+      </Stack>
     ),
   },
   {
@@ -1288,6 +1306,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "VideoPlayer",
     domain: "Media",
+    span: 2,
     render: () => (
       <VideoPlayer
         src={sampleMedia.sampleVideo}
@@ -1304,6 +1323,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "ChartSuite",
     domain: "Media",
+    span: 2,
     render: () => (
       <ChartSuite
         type="line"
@@ -1325,6 +1345,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "MapSurface",
     domain: "Media",
+    span: 2,
     render: () => (
       <MapSurface
         center={{ lat: 37.7749, lng: -122.4194 }}
@@ -1396,6 +1417,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "NotificationCenter",
     domain: "Surfaces",
+    span: 2,
     render: () => (
       <NotificationCenter
         items={[
@@ -1424,6 +1446,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "PricingTable",
     domain: "Surfaces",
+    span: "full",
     render: () => (
       <PricingTable
         tiers={[
@@ -1439,7 +1462,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
             name: "Pro",
             monthlyPrice: 49,
             annualPrice: 39,
-            features: [{ label: "All 125 components" }, { label: "Web + Native parity" }],
+            features: [{ label: "All 126 components" }, { label: "Web + Native parity" }],
           },
         ]}
       />
@@ -1448,6 +1471,7 @@ const GALLERY_ITEMS: readonly GalleryItem[] = [
   {
     name: "DiffViewer",
     domain: "Surfaces",
+    span: 2,
     render: () => <DiffViewer before="preset: flat" after="preset: liquid-glass" />,
   },
 ];
@@ -1472,14 +1496,14 @@ function AllComponentsGalleryView(): ReactElement {
     <Stack gap="5">
       <Surface padding="5" tier="raised">
         <Stack gap="3">
-          <Heading level={2}>All 125 Voloux Components ({filtered.length} shown)</Heading>
+          <Heading level={2}>All 126 Voloux Components ({filtered.length} shown)</Heading>
           <Text>
             Filter by domain or search by component name. Use the toolbar or Voloux Config Studio to
             test every component simultaneously under any preset or JSON configuration.
           </Text>
           <SearchInput
-            ariaLabel="Filter 125 components"
-            placeholder="Filter 125 components..."
+            ariaLabel="Filter 126 components"
+            placeholder="Filter 126 components..."
             value={query}
             onChange={setQuery}
           />
@@ -1517,16 +1541,36 @@ function AllComponentsGalleryView(): ReactElement {
           }
         />
       ) : (
-        <Grid minColumnWidth={280} gap="4">
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(280px, 100%), 1fr))",
+            gap: 16,
+            alignItems: "start",
+          }}
+        >
           {filtered.map((item) => {
             const storyId = toStoryId(item.domain, item.name);
+            let gridColumn: string | undefined;
+            if (item.span === "full") {
+              gridColumn = "1 / -1";
+            } else if (item.span === 2) {
+              gridColumn = "span 2";
+            }
             return (
               <Surface
                 key={item.name}
                 padding="4"
                 radius="lg"
                 tier="raised"
-                style={{ overflow: "visible", display: "flex", flexDirection: "column", gap: 12 }}
+                style={{
+                  gridColumn,
+                  minWidth: 0,
+                  overflow: "hidden",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 12,
+                }}
               >
                 <div
                   style={{
@@ -1559,18 +1603,20 @@ function AllComponentsGalleryView(): ReactElement {
                     Open story →
                   </a>
                 </div>
-                <div style={{ overflow: "visible" }}>{item.render()}</div>
+                <div style={{ minWidth: 0, overflowX: "auto", overflowY: "visible" }}>
+                  {item.render()}
+                </div>
               </Surface>
             );
           })}
-        </Grid>
+        </div>
       )}
     </Stack>
   );
 }
 
 const meta = {
-  title: "Design Labs/All 125 Components Gallery",
+  title: "Design Labs/All 126 Components Gallery",
   component: AllComponentsGalleryView,
 } satisfies Meta<typeof AllComponentsGalleryView>;
 

@@ -1,15 +1,18 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { createDisclosureMachine } from "@voloux/core";
-import { useCollapsible, useHaptics, useReducedMotion, useSlidingIndicator } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createDisclosureMachine } from "@voloux/ui/core";
+import { useCollapsible, useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SidebarItem } from "../types/sidebar-item.js";
 import type { SidebarProps } from "../types/sidebar-props.js";
@@ -84,7 +87,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const navRef = useRef<unknown>(null);
@@ -109,11 +112,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
 
   const openIdSet = useMemo(() => new Set(openIds), [openIds]);
 
-  const { onCollapsedChange, onSelect } = props;
+  const { onCollapsedChange, onSelect, onWidthChange } = props;
 
   const toggleGroup = useCallback(
     (groupKey: string): void => {
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       setOpenIds((prev) => {
         const machine = createDisclosureMachine({
           mode: "multiple",
@@ -123,47 +126,136 @@ export function Sidebar(props: SidebarProps): ReactElement {
         return machine.toggle(groupKey);
       });
     },
-    [haptics],
+    [tactile],
+  );
+
+  const setCollapsedState = useCallback(
+    (nextCollapsed: boolean): void => {
+      if (nextCollapsed === isCollapsed) {
+        return;
+      }
+      tactile.trigger("selection");
+      if (!isControlledCollapsed) {
+        setUncontrolledCollapsed(nextCollapsed);
+      }
+      if (onCollapsedChange !== undefined) {
+        onCollapsedChange(nextCollapsed);
+      }
+    },
+    [isCollapsed, isControlledCollapsed, onCollapsedChange, tactile],
   );
 
   const handleToggleCollapsed = useCallback((): void => {
-    const nextCollapsed = !isCollapsed;
-    haptics.trigger("selection");
-    if (!isControlledCollapsed) {
-      setUncontrolledCollapsed(nextCollapsed);
-    }
-    if (onCollapsedChange !== undefined) {
-      onCollapsedChange(nextCollapsed);
-    }
-  }, [isCollapsed, isControlledCollapsed, haptics, onCollapsedChange]);
+    setCollapsedState(!isCollapsed);
+  }, [isCollapsed, setCollapsedState]);
 
   const handleSelectItem = useCallback(
     (itemId: string, disabled: boolean | undefined): void => {
       if (disabled === true) {
         return;
       }
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onSelect !== undefined) {
         onSelect(itemId);
       }
     },
-    [haptics, onSelect],
+    [onSelect, tactile],
   );
 
   const tone = props.tone ?? "brand";
+  const isRtl = config.layout.direction === "rtl";
+  let collapseIconName: "chevron-left" | "chevron-right";
+  if (isCollapsed) {
+    collapseIconName = isRtl ? "chevron-left" : "chevron-right";
+  } else {
+    collapseIconName = isRtl ? "chevron-right" : "chevron-left";
+  }
   const expandedWidth = props.width ?? DEFAULT_SIDEBAR_WIDTH;
   const collapsedWidth = props.collapsedWidth ?? DEFAULT_COLLAPSED_WIDTH;
+  const minWidth = props.minWidth ?? 180;
+  const maxWidth = props.maxWidth ?? 480;
+  const collapseThreshold = Math.max(collapsedWidth + 24, Math.round(minWidth * 0.7));
+  const resizable = props.resizable === true;
+  const [customWidth, setCustomWidth] = useState<number | null>(null);
+  const currentExpandedWidth = customWidth ?? expandedWidth;
   const showCollapseButton = props.showCollapseToggle ?? onCollapsedChange !== undefined;
+
+  const handleResizeChange = useCallback(
+    (nextWidth: number): void => {
+      setCustomWidth(nextWidth);
+      if (nextWidth > collapseThreshold) {
+        onWidthChange?.(nextWidth);
+      }
+    },
+    [collapseThreshold, onWidthChange],
+  );
+
+  const handleResizeEnd = useCallback(
+    (finalWidth: number): void => {
+      if (finalWidth <= collapseThreshold) {
+        setCustomWidth(null);
+        setCollapsedState(true);
+        tactile.trigger("snap");
+        return;
+      }
+      if (finalWidth < minWidth) {
+        setCustomWidth(minWidth);
+        onWidthChange?.(minWidth);
+        tactile.trigger("snap");
+      }
+    },
+    [collapseThreshold, minWidth, onWidthChange, setCollapsedState, tactile],
+  );
+
+  const resize = useResizeHandle({
+    orientation: "horizontal",
+    size: isCollapsed ? collapsedWidth : currentExpandedWidth,
+    defaultSize: expandedWidth,
+    minSize: collapsedWidth,
+    maxSize: maxWidth,
+    enabled: resizable && !isCollapsed,
+    onSizeChange: handleResizeChange,
+    onResizeEnd: handleResizeEnd,
+  });
+
+  const lastResizeClickMsRef = useRef<number>(0);
+  const handleResizeClick = useCallback((): void => {
+    const now = Date.now();
+    if (
+      now - lastResizeClickMsRef.current <=
+      Math.max(300, config.interaction.gestures.doubleTapWindowMs)
+    ) {
+      lastResizeClickMsRef.current = 0;
+      resize.handlers.onDoubleClick();
+      return;
+    }
+    lastResizeClickMsRef.current = now;
+  }, [config.interaction.gestures.doubleTapWindowMs, resize.handlers]);
+
+  const edgeSwipe = useSwipeGesture({
+    axis: "horizontal",
+    enabled: !resize.isResizing,
+    allowPositive: isCollapsed,
+    allowNegative: !isCollapsed,
+    onSwipeCommit: (dir) => {
+      if (dir === -1 && !isCollapsed) {
+        setCollapsedState(true);
+      } else if (dir === 1 && isCollapsed) {
+        setCollapsedState(false);
+      }
+    },
+  });
 
   const asideStyle = useMemo((): PrimitiveStyle => {
     const base: PrimitiveStyle = {
-      width: isCollapsed ? collapsedWidth : expandedWidth,
+      position: "relative",
+      width: isCollapsed ? collapsedWidth : currentExpandedWidth,
       height: "100%",
       display: "flex",
       flexDirection: "column",
       boxSizing: "border-box",
       transition:
-        config.motion.layoutTransitions && !reducedMotion
+        config.motion.layoutTransitions && !reducedMotion && !resize.isResizing
           ? "width var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
           : undefined,
     };
@@ -174,9 +266,10 @@ export function Sidebar(props: SidebarProps): ReactElement {
   }, [
     isCollapsed,
     collapsedWidth,
-    expandedWidth,
+    currentExpandedWidth,
     config.motion.layoutTransitions,
     reducedMotion,
+    resize.isResizing,
     props.style,
   ]);
 
@@ -252,8 +345,8 @@ export function Sidebar(props: SidebarProps): ReactElement {
               type={hasChildren || item.href === undefined ? "button" : undefined}
             >
               {item.icon !== undefined ? (
-                <Box
-                  ariaHidden
+                <TextPrimitive
+                  as="span"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -262,14 +355,14 @@ export function Sidebar(props: SidebarProps): ReactElement {
                   }}
                 >
                   {item.icon}
-                </Box>
+                </TextPrimitive>
               ) : null}
 
               {!isCollapsed ? (
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${tokens.typography.sm.lineHeight}px`,
                     fontWeight: resolveFontWeight(
@@ -293,10 +386,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily.sans.join(", "),
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     lineHeight: `${tokens.typography.xs.lineHeight}px`,
                     fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foregroundMuted,
                     paddingInline: tokens.spacing["1.5"] ?? 6,
                     borderRadius: tokens.radii.full,
@@ -308,24 +402,24 @@ export function Sidebar(props: SidebarProps): ReactElement {
               ) : null}
 
               {!isCollapsed && hasChildren ? (
-                <Box
-                  ariaHidden
+                <TextPrimitive
+                  as="span"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    transform: isGroupOpen ? "rotate(90deg)" : "rotate(0deg)",
+                    transform: isGroupOpen ? `rotate(${isRtl ? -90 : 90}deg)` : "rotate(0deg)",
                     transition: !isMotionReduced
                       ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                       : undefined,
                   }}
                 >
-                  <StructuralIcon
+                  <Icon
                     color={schemeTokens.foregroundMuted}
-                    name="chevron-right"
+                    name={isRtl ? "chevron-left" : "chevron-right"}
                     size={14}
                   />
-                </Box>
+                </TextPrimitive>
               ) : null}
             </PressablePrimitive>
 
@@ -348,7 +442,53 @@ export function Sidebar(props: SidebarProps): ReactElement {
   );
 
   return (
-    <Box as="aside" id={props.id} ref={props.ref} style={asideStyle} testId={props.testId}>
+    <Box
+      as="aside"
+      id={props.id}
+      onLostPointerCapture={(event) => {
+        edgeSwipe.handlers.onLostPointerCapture({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }}
+      onPointerCancel={(event) => {
+        edgeSwipe.handlers.onPointerCancel({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }}
+      onPointerDown={(event) => {
+        edgeSwipe.handlers.onPointerDown({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }}
+      onPointerMove={(event) => {
+        edgeSwipe.handlers.onPointerMove({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }}
+      onPointerUp={(event) => {
+        edgeSwipe.handlers.onPointerUp({
+          pointerId: event.pointerId ?? 0,
+          clientX: event.clientX,
+          clientY: event.clientY,
+          currentTarget: event.currentTarget,
+        });
+      }}
+      ref={props.ref}
+      style={asideStyle}
+      testId={props.testId}
+    >
       <SurfaceFrame
         emphasis="soft"
         padding={tokens.spacing["3"] ?? 12}
@@ -360,6 +500,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
           height: "100%",
           width: "100%",
           gap: tokens.spacing["3"] ?? 12,
+          borderWidth: 0,
           borderInlineEndWidth: 1,
           borderInlineEndStyle: "solid",
           borderInlineEndColor: schemeTokens.borderSubtle,
@@ -418,11 +559,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                   }
                   type="button"
                 >
-                  <StructuralIcon
-                    color={schemeTokens.foregroundMuted}
-                    name={isCollapsed ? "chevron-right" : "chevron-left"}
-                    size={16}
-                  />
+                  <Icon color={schemeTokens.foregroundMuted} name={collapseIconName} size={16} />
                 </PressablePrimitive>
               ) : null}
             </Box>
@@ -443,14 +580,14 @@ export function Sidebar(props: SidebarProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-nav` : undefined}
           >
             {indicator.ready && indicator.rect !== null && props.activeId !== undefined ? (
-              <Box
-                ariaHidden
+              <SurfaceFrame
+                emphasis="soft"
+                radius={tokens.radii.md}
                 style={{
                   position: "absolute",
                   top: 0,
                   left: 0,
-                  borderRadius: tokens.radii.md,
-                  backgroundColor: schemeTokens.ramps[tone].step3,
+                  boxSizing: "border-box",
                   pointerEvents: "none",
                   zIndex: 0,
                   transform: indicator.indicatorStyle.transform,
@@ -458,7 +595,10 @@ export function Sidebar(props: SidebarProps): ReactElement {
                   height: indicator.rect.height,
                   transition: indicator.indicatorStyle.transition,
                 }}
-                testId={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
+                suppressTransform
+                testID={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
+                tier="raised"
+                tone={tone}
               />
             ) : null}
             {props.sections.map((section) => {
@@ -496,7 +636,8 @@ export function Sidebar(props: SidebarProps): ReactElement {
                       <TextPrimitive
                         as="span"
                         style={{
-                          fontFamily: config.typography.fontFamily.sans.join(", "),
+                          fontFamily:
+                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
                           fontSize: tokens.typography.xs.fontSize,
                           lineHeight: `${tokens.typography.xs.lineHeight}px`,
                           fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -506,24 +647,26 @@ export function Sidebar(props: SidebarProps): ReactElement {
                       >
                         {section.title}
                       </TextPrimitive>
-                      <Box
-                        ariaHidden
+                      <TextPrimitive
+                        as="span"
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          transform: isSectionOpen ? "rotate(90deg)" : "rotate(0deg)",
+                          transform: isSectionOpen
+                            ? `rotate(${isRtl ? -90 : 90}deg)`
+                            : "rotate(0deg)",
                           transition: !isMotionReduced
                             ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                             : undefined,
                         }}
                       >
-                        <StructuralIcon
+                        <Icon
                           color={schemeTokens.foregroundMuted}
-                          name="chevron-right"
+                          name={isRtl ? "chevron-left" : "chevron-right"}
                           size={12}
                         />
-                      </Box>
+                      </TextPrimitive>
                     </PressablePrimitive>
                   );
                 } else {
@@ -531,7 +674,8 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     <TextPrimitive
                       as="span"
                       style={{
-                        fontFamily: config.typography.fontFamily.sans.join(", "),
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: tokens.typography.xs.fontSize,
                         lineHeight: `${tokens.typography.xs.lineHeight}px`,
                         fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -578,6 +722,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
           <Box
             style={{
               paddingTop: tokens.spacing["2"] ?? 8,
+              borderWidth: 0,
               borderTopWidth: 1,
               borderStyle: "solid",
               borderTopColor: schemeTokens.borderSubtle,
@@ -588,6 +733,120 @@ export function Sidebar(props: SidebarProps): ReactElement {
           </Box>
         ) : null}
       </SurfaceFrame>
+      {resizable && !isCollapsed ? (
+        <Box
+          ariaLabel="Resize sidebar"
+          ariaOrientation="vertical"
+          ariaValueMax={maxWidth}
+          ariaValueMin={minWidth}
+          ariaValueNow={Math.round(currentExpandedWidth)}
+          onClick={handleResizeClick}
+          onKeyDown={resize.handlers.onKeyDown}
+          onLostPointerCapture={(event) => {
+            event.stopPropagation();
+            resize.handlers.onLostPointerCapture({
+              pointerId: event.pointerId ?? 0,
+              clientX: event.clientX,
+              clientY: event.clientY,
+              currentTarget: event.currentTarget,
+            });
+          }}
+          onPointerCancel={(event) => {
+            event.stopPropagation();
+            resize.handlers.onPointerCancel({
+              pointerId: event.pointerId ?? 0,
+              clientX: event.clientX,
+              clientY: event.clientY,
+              currentTarget: event.currentTarget,
+            });
+          }}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            resize.handlers.onPointerDown({
+              pointerId: event.pointerId ?? 0,
+              clientX: event.clientX,
+              clientY: event.clientY,
+              currentTarget: event.currentTarget,
+            });
+          }}
+          onPointerMove={(event) => {
+            event.stopPropagation();
+            resize.handlers.onPointerMove({
+              pointerId: event.pointerId ?? 0,
+              clientX: event.clientX,
+              clientY: event.clientY,
+              currentTarget: event.currentTarget,
+            });
+          }}
+          onPointerUp={(event) => {
+            event.stopPropagation();
+            resize.handlers.onPointerUp({
+              pointerId: event.pointerId ?? 0,
+              clientX: event.clientX,
+              clientY: event.clientY,
+              currentTarget: event.currentTarget,
+            });
+          }}
+          role="separator"
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            insetInlineEnd: -Math.floor(resize.hitWidthPx / 2),
+            width: resize.hitWidthPx,
+            zIndex: 2,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "col-resize",
+            touchAction: "none",
+            outline: "none",
+          }}
+          tabIndex={0}
+          testId={props.testId !== undefined ? `${props.testId}-resize-handle` : undefined}
+        >
+          <Box
+            style={{
+              width: 2,
+              height: 32,
+              borderRadius: tokens.radii.full,
+              backgroundColor: resize.isResizing
+                ? schemeTokens.ramps[tone].step9
+                : schemeTokens.borderStrong,
+            }}
+          />
+          {resize.showHud ? (
+            <Box
+              style={{
+                position: "absolute",
+                top: "50%",
+                insetInlineStart: resize.hitWidthPx + 8,
+                transform: "translateY(-50%)",
+                paddingInline: tokens.spacing["2"] ?? 8,
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                borderRadius: tokens.radii.sm,
+                backgroundColor: schemeTokens.foreground,
+                pointerEvents: "none",
+                whiteSpace: "nowrap",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-resize-hud` : undefined}
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                  fontVariantNumeric: "tabular-nums",
+                  color: schemeTokens.ramps.neutral.step1,
+                }}
+              >
+                {resize.hudLabel}
+              </TextPrimitive>
+            </Box>
+          ) : null}
+        </Box>
+      ) : null}
     </Box>
   );
 }

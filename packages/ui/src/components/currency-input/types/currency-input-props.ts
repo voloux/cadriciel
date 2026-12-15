@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceEmphasis } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceEmphasis } from "@voloux/ui/surface";
 
 export interface CurrencyInputProps {
   readonly minorUnits?: number | undefined;
@@ -13,6 +13,7 @@ export interface CurrencyInputProps {
   readonly locale?: string | undefined;
   readonly minorUnitExponent?: number | undefined;
   readonly allowNegative?: boolean | undefined;
+  readonly scrubbable?: boolean | undefined;
   readonly placeholder?: string | undefined;
   readonly invalid?: boolean | undefined;
   readonly disabled?: boolean | undefined;

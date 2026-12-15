@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box } from "@voloux/primitives";
+import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box } from "@voloux/ui/primitives";
 import {
   ConcentricRadiusContext,
   SurfaceFrame,
@@ -9,16 +9,18 @@ import {
   useConcentricRadius,
   useVolouxConfig,
   useVolouxTokens,
-} from "@voloux/surface";
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useLongPress } from "../../../hooks/use-long-press.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { isNestedInteractiveEvent } from "../utils/is-nested-interactive-event.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { CardProps } from "../types/card-props.js";
 
@@ -33,15 +35,17 @@ export function Card(props: CardProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const reducedMotion = useReducedMotion();
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [focused, setFocused] = useState(false);
+  const longPressFiredRef = useRef(false);
 
-  const isInteractive = props.interactive === true || props.onPress !== undefined;
+  const isInteractive =
+    props.interactive === true || props.onPress !== undefined || props.onLongPress !== undefined;
   const isDisabled = props.disabled === true;
   const pressMotion = usePressMotion({
     pressed: isInteractive && pressed,
@@ -61,12 +65,12 @@ export function Card(props: CardProps): ReactElement {
   const emphasis = props.emphasis ?? "soft";
   const tier = props.tier ?? "raised";
   const resolvedPadding = props.padding ?? tokens.spacing["4"] ?? 16;
-  const concentricRadius = useConcentricRadius(resolvedPadding);
+  const concentricRadius = useConcentricRadius(0);
   const resolvedRadius =
     props.radius ??
     (config.geometry.concentricRadius ? concentricRadius : undefined) ??
     tokens.radii.lg;
-  const innerRadius = Math.max(0, resolvedRadius - resolvedPadding);
+  const innerRadius = resolvedRadius > 0 ? Math.max(4, resolvedRadius - resolvedPadding) : 0;
 
   let interactionState: SurfaceInteractionState = "rest";
   if (isDisabled) {
@@ -81,20 +85,33 @@ export function Card(props: CardProps): ReactElement {
     interactionState = "selected";
   }
 
-  const { onPress } = props;
+  const { onLongPress, onPress } = props;
+
+  const longPress = useLongPress({
+    enabled: !isDisabled && onLongPress !== undefined,
+    onLongPress: () => {
+      longPressFiredRef.current = true;
+      setPressed(false);
+      onLongPress?.();
+    },
+  });
 
   const triggerPress = useCallback((): void => {
     if (!isInteractive || isDisabled) {
       return;
     }
-    haptics.trigger("selection");
+    tactile.trigger("selection");
     if (onPress !== undefined) {
       onPress();
     }
-  }, [isInteractive, isDisabled, haptics, onPress]);
+  }, [isInteractive, isDisabled, tactile, onPress]);
 
   const handleClick = useCallback(
     (event: unknown): void => {
+      if (longPressFiredRef.current) {
+        longPressFiredRef.current = false;
+        return;
+      }
       if (!isInteractive || isDisabled) {
         return;
       }
@@ -131,15 +148,12 @@ export function Card(props: CardProps): ReactElement {
       boxSizing: "border-box",
       outline: "none",
       ...(isInteractive && !isDisabled ? { cursor: "pointer" } : {}),
-      ...(isSelected
-        ? { borderColor: schemeTokens.ramps[tone].step9, borderWidth: 2, borderStyle: "solid" }
-        : {}),
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [isInteractive, isDisabled, isSelected, schemeTokens.ramps, tone, props.style]);
+  }, [isInteractive, isDisabled, props.style]);
 
   const bodyContent = (
     <ConcentricRadiusContext value={innerRadius}>
@@ -148,8 +162,8 @@ export function Card(props: CardProps): ReactElement {
           style={{
             width: "100%",
             overflow: "hidden",
-            borderTopLeftRadius: resolvedRadius,
-            borderTopRightRadius: resolvedRadius,
+            borderStartStartRadius: resolvedRadius,
+            borderStartEndRadius: resolvedRadius,
           }}
           testId={props.testId !== undefined ? `${props.testId}-media` : undefined}
         >
@@ -199,7 +213,7 @@ export function Card(props: CardProps): ReactElement {
               alignItems: "center",
               justifyContent: "space-between",
               gap: tokens.spacing["2"] ?? 8,
-              paddingTop: tokens.spacing["2"] ?? 8,
+              paddingTop: tokens.spacing["3"] ?? 12,
               borderStyle: "solid",
               borderWidth: 0,
               borderTopWidth: 1,
@@ -225,7 +239,7 @@ export function Card(props: CardProps): ReactElement {
       sheen={props.sheen}
       state={interactionState}
       style={surfaceStyle}
-      suppressTransform={isInteractive && props.tilt !== true}
+      suppressTransform={isInteractive}
       testID={props.testId}
       tier={tier}
       tilt={props.tilt}
@@ -253,7 +267,7 @@ export function Card(props: CardProps): ReactElement {
         <Box
           ariaDisabled={isDisabled ? true : undefined}
           ariaLabel={props.ariaLabel}
-          ariaSelected={props.selected}
+          ariaPressed={props.selected}
           onBlur={() => {
             setFocused(false);
             setPressed(false);
@@ -263,10 +277,18 @@ export function Card(props: CardProps): ReactElement {
             setFocused(focusModality.shouldShowFocusRing());
           }}
           onKeyDown={handleKeyDown}
+          onPointerCancel={(event) => {
+            setPressed(false);
+            longPress.handlers.onPointerCancel(event);
+          }}
           onPointerDown={(event) => {
             if (!isDisabled) {
+              longPressFiredRef.current = false;
               setPressed(true);
               ripple.triggerRipple(event);
+              if (!isNestedInteractiveEvent(event)) {
+                longPress.handlers.onPointerDown(event);
+              }
             }
           }}
           onPointerEnter={() => {
@@ -275,9 +297,14 @@ export function Card(props: CardProps): ReactElement {
           onPointerLeave={() => {
             setHovered(false);
             setPressed(false);
+            longPress.handlers.onPointerLeave();
           }}
-          onPointerUp={() => {
+          onPointerMove={(event) => {
+            longPress.handlers.onPointerMove(event);
+          }}
+          onPointerUp={(event) => {
             setPressed(false);
+            longPress.handlers.onPointerUp(event);
           }}
           role="button"
           style={{

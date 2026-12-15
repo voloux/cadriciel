@@ -1,15 +1,16 @@
 import { useCallback, useContext, useId, useMemo, useState } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
-  StructuralIcon,
   TextInputPrimitive,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -18,8 +19,8 @@ import { evaluatePasswordStrength } from "../utils/evaluate-password-strength.js
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { PasswordInputProps } from "../types/password-input-props.js";
 
@@ -65,6 +66,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
   const [uncontrolledValue, setUncontrolledValue] = useState(props.defaultValue ?? "");
   const [revealed, setRevealed] = useState(false);
   const [focused, setFocused] = useState(false);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const [hovered, setHovered] = useState(false);
   const [detectedCapsLock, setDetectedCapsLock] = useState(false);
   const [toggleHovered, setToggleHovered] = useState(false);
@@ -80,8 +82,9 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
   const inputId = props.id ?? formField?.fieldId ?? `vx-password-input-${generatedId}`;
   const describedBy = props.ariaDescribedBy ?? formField?.describedBy;
 
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
-  const typo = tokens.typography.md;
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const inputLineHeight = Math.round(inputFontSize * 1.4);
 
   const strength = useMemo(() => evaluatePasswordStrength(currentValue), [currentValue]);
   const surfaceState = derivePasswordState(isDisabled, isInvalid, focused, hovered);
@@ -192,6 +195,8 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
         radius={tokens.radii.md}
         state={surfaceState}
         style={{
@@ -236,8 +241,8 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             backgroundColor: "transparent",
             color: schemeTokens.foreground,
             fontFamily,
-            fontSize: typo.fontSize,
-            lineHeight: `${String(typo.lineHeight)}px`,
+            fontSize: inputFontSize,
+            lineHeight: `${String(inputLineHeight)}px`,
             padding: 0,
             boxSizing: "border-box",
           }}
@@ -254,6 +259,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
               fontWeight: resolveFontWeight(config.typography.weights.semibold),
+              letterSpacing: "0.06em",
               color: schemeTokens.ramps.warning.step11,
               backgroundColor: schemeTokens.ramps.warning.step3,
               borderRadius: tokens.radii.full,
@@ -279,7 +285,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             setTogglePressed(false);
           }}
           onFocus={() => {
-            setToggleFocused(true);
+            setToggleFocused(shouldShowFocusRing());
           }}
           onHoverIn={() => {
             if (!isDisabled) {
@@ -322,10 +328,11 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
               ? undefined
               : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
           }}
+          suppressDefaultFocusRing
           testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}
           type="button"
         >
-          <StructuralIcon name={revealed ? "eye-off" : "eye"} size={16} />
+          <Icon name={revealed ? "eye-slash" : "eye"} size={16} />
         </PressablePrimitive>
       </SurfaceFrame>
 

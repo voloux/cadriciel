@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import type { BoxProps, PrimitiveStyle } from "@voloux/primitives";
+import type { BoxProps, PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { MasonryItem } from "./masonry-item.js";
 

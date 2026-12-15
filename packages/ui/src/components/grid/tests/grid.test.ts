@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Grid } from "../../../../dist/components/grid/index.js";
 
@@ -51,7 +51,7 @@ await describe("Grid", async () => {
 
     try {
       const el = view.getByTestId("auto-grid");
-      assert.equal(el.style.gridTemplateColumns, "repeat(auto-fit, minmax(240px, 1fr))");
+      assert.equal(el.style.gridTemplateColumns, "repeat(auto-fit, minmax(min(100%, 240px), 1fr))");
       assert.ok(el.style.rowGap.length > 0);
       assert.ok(el.style.columnGap.length > 0);
     } finally {

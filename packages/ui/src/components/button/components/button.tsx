@@ -1,8 +1,8 @@
 import { useCallback, useContext, useMemo, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover.js";
@@ -13,8 +13,8 @@ import { resolveFontWeight } from "../styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { ButtonProps } from "../types/button-props.js";
 
@@ -56,7 +56,10 @@ export function Button(props: ButtonProps): ReactElement {
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const emphasis = props.emphasis ?? group?.emphasis ?? config.defaults.button.emphasis;
-  const resolvedTone = props.success === true ? "success" : (props.tone ?? group?.tone ?? "brand");
+  const defaultTone =
+    emphasis === "soft" || emphasis === "outline" || emphasis === "ghost" ? "neutral" : "brand";
+  const resolvedTone =
+    props.success === true ? "success" : (props.tone ?? group?.tone ?? defaultTone);
   const size = props.size ?? group?.size ?? "md";
   const isDisabled = props.disabled === true || group?.disabled === true;
   const isLoading = props.loading === true;
@@ -64,7 +67,10 @@ export function Button(props: ButtonProps): ReactElement {
   const isEffectivelyDisabled = isDisabled || isLoading;
   const isAttached = group?.attached === true;
 
-  const metrics = useMemo(() => resolveButtonMetrics(tokens, size), [tokens, size]);
+  const metrics = useMemo(
+    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
+    [tokens, size, config.typography.baseSize],
+  );
   const pressMotion = usePressMotion({
     pressed,
     hovered,
@@ -118,7 +124,8 @@ export function Button(props: ButtonProps): ReactElement {
   const handleHoverOut = useCallback((): void => {
     setHovered(false);
     setPressed(false);
-  }, []);
+    magnetic.onPointerLeave();
+  }, [magnetic]);
 
   const handleFocus = useCallback((): void => {
     setFocused(shouldShowFocusRing());
@@ -129,16 +136,10 @@ export function Button(props: ButtonProps): ReactElement {
     setPressed(false);
   }, []);
 
-  const buttonWrapperStyle: PrimitiveStyle = useMemo(() => {
+  const outerWrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: props.fullWidth === true ? "flex" : "inline-flex",
       width: props.fullWidth === true ? "100%" : undefined,
-      padding: 0,
-      margin: 0,
-      borderWidth: 0,
-      backgroundColor: "transparent",
-      textDecoration: "none",
-      boxSizing: "border-box",
     };
 
     if (group?.attached === true) {
@@ -155,6 +156,20 @@ export function Button(props: ButtonProps): ReactElement {
     return base;
   }, [props.fullWidth, group, hovered, focused, pressed]);
 
+  const buttonWrapperStyle: PrimitiveStyle = useMemo(
+    () => ({
+      display: props.fullWidth === true || isAttached ? "flex" : "inline-flex",
+      width: props.fullWidth === true || isAttached ? "100%" : undefined,
+      padding: 0,
+      margin: 0,
+      borderWidth: 0,
+      backgroundColor: "transparent",
+      textDecoration: "none",
+      boxSizing: "border-box",
+    }),
+    [props.fullWidth, isAttached],
+  );
+
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
@@ -168,7 +183,7 @@ export function Button(props: ButtonProps): ReactElement {
       paddingInline: metrics.paddingInline,
       gap: metrics.gap,
       boxSizing: "border-box",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
       lineHeight: `${metrics.lineHeight}px`,
       letterSpacing: `${metrics.letterSpacing}em`,
@@ -184,7 +199,8 @@ export function Button(props: ButtonProps): ReactElement {
     props.fullWidth,
     isAttached,
     metrics,
-    config.typography.fontFamily.sans,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
     config.typography.weights.medium,
     props.style,
   ]);
@@ -192,22 +208,22 @@ export function Button(props: ButtonProps): ReactElement {
   const leadingSlot = useMemo(() => {
     if (isLoading) {
       return (
-        <Box
-          ariaHidden
+        <TextPrimitive
+          as="span"
           style={{
             display: "inline-flex",
             alignItems: "center",
             animation: reducedMotion ? undefined : "vx-spin 0.9s linear infinite",
           }}
         >
-          <StructuralIcon name="refresh" size={metrics.iconSize} />
-        </Box>
+          <Icon name="arrow-clockwise" size={metrics.iconSize} />
+        </TextPrimitive>
       );
     }
     if (props.success === true) {
       return (
-        <Box
-          ariaHidden
+        <TextPrimitive
+          as="span"
           style={{
             position: "relative",
             display: "inline-flex",
@@ -219,8 +235,8 @@ export function Button(props: ButtonProps): ReactElement {
           }}
         >
           {!reducedMotion ? (
-            <Box
-              ariaHidden
+            <TextPrimitive
+              as="span"
               style={{
                 position: "absolute",
                 inset: -3,
@@ -234,15 +250,15 @@ export function Button(props: ButtonProps): ReactElement {
               }}
             />
           ) : null}
-          <StructuralIcon name="check" size={metrics.iconSize} />
-        </Box>
+          <Icon name="check-lg" size={metrics.iconSize} />
+        </TextPrimitive>
       );
     }
     if (props.leadingIcon !== undefined) {
       return (
-        <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+        <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
           {props.leadingIcon}
-        </Box>
+        </TextPrimitive>
       );
     }
     return null;
@@ -259,47 +275,50 @@ export function Button(props: ButtonProps): ReactElement {
   const ariaDisabled = isEffectivelyDisabled && isFocusableWhenDisabled;
 
   return (
-    <PressablePrimitive
-      ariaControls={props.ariaControls}
-      ariaDescribedBy={props.ariaDescribedBy}
-      ariaDisabled={ariaDisabled ? true : undefined}
-      ariaExpanded={props.ariaExpanded}
-      ariaHasPopup={props.ariaHasPopup}
-      ariaLabel={props.ariaLabel}
-      ariaPressed={props.ariaPressed}
-      disabled={nativeDisabled}
-      id={props.id}
-      onBlur={handleBlur}
-      onFocus={handleFocus}
-      onHoverIn={handleHoverIn}
-      onHoverOut={handleHoverOut}
-      onPress={handlePress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      ref={props.ref}
-      style={buttonWrapperStyle}
-      testId={props.testId}
-      type={props.type ?? "button"}
+    <Box
+      onPointerDown={ripple.triggerRipple}
+      onPointerEnter={handleHoverIn}
+      onPointerLeave={handleHoverOut}
+      onPointerMove={magnetic.onPointerMove}
+      style={outerWrapperStyle}
     >
-      <Box
-        onPointerDown={ripple.triggerRipple}
-        onPointerLeave={magnetic.onPointerLeave}
-        onPointerMove={magnetic.onPointerMove}
-        style={{ display: "inline-flex", width: "100%" }}
+      <MotionView
+        opacity={pressMotion.opacity}
+        scale={pressMotion.scale}
+        style={{
+          display: props.fullWidth === true || isAttached ? "flex" : "inline-flex",
+          width: props.fullWidth === true || isAttached ? "100%" : undefined,
+        }}
+        tier="micro"
+        translateX={magnetic.offsetX}
+        translateY={pressMotion.translateY + magnetic.offsetY}
       >
-        <MotionView
-          opacity={pressMotion.opacity}
-          scale={pressMotion.scale}
-          style={{ display: "inline-flex", width: "100%" }}
-          tier="micro"
-          translateX={magnetic.offsetX}
-          translateY={pressMotion.translateY + magnetic.offsetY}
+        <PressablePrimitive
+          ariaControls={props.ariaControls}
+          ariaDescribedBy={props.ariaDescribedBy}
+          ariaDisabled={ariaDisabled ? true : undefined}
+          ariaExpanded={props.ariaExpanded}
+          ariaHasPopup={props.ariaHasPopup}
+          ariaLabel={props.ariaLabel}
+          ariaPressed={props.ariaPressed}
+          disabled={nativeDisabled}
+          id={props.id}
+          onBlur={handleBlur}
+          onFocus={handleFocus}
+          onPress={handlePress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          ref={props.ref}
+          style={buttonWrapperStyle}
+          suppressDefaultFocusRing
+          testId={props.testId}
+          type={props.type ?? "button"}
         >
           <SurfaceFrame
             as="span"
             emphasis={emphasis}
             radius={isAttached ? 0 : metrics.radius}
-            sheen={emphasis === "solid" && !isEffectivelyDisabled}
+            sheen={props.sheen === true && !isEffectivelyDisabled}
             state={surfaceState}
             style={surfaceStyle}
             suppressTransform
@@ -307,8 +326,8 @@ export function Button(props: ButtonProps): ReactElement {
             tone={resolvedTone}
           >
             {ripple.ripples.map((wave) => (
-              <Box
-                ariaHidden
+              <TextPrimitive
+                as="span"
                 key={wave.id}
                 style={{
                   position: "absolute",
@@ -322,7 +341,7 @@ export function Button(props: ButtonProps): ReactElement {
                   backgroundColor: "currentColor",
                   pointerEvents: "none",
                   animation:
-                    "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-exit) forwards",
+                    "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-standard) forwards",
                 }}
               />
             ))}
@@ -340,13 +359,13 @@ export function Button(props: ButtonProps): ReactElement {
               </TextPrimitive>
             ) : null}
             {props.trailingIcon !== undefined ? (
-              <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
+              <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
                 {props.trailingIcon}
-              </Box>
+              </TextPrimitive>
             ) : null}
           </SurfaceFrame>
-        </MotionView>
-      </Box>
-    </PressablePrimitive>
+        </PressablePrimitive>
+      </MotionView>
+    </Box>
   );
 }

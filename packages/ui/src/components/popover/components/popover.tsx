@@ -1,21 +1,29 @@
 import { isValidElement, useCallback, useId, useMemo, useRef, useState } from "react";
 
-import { usePresence, useReducedMotion } from "@voloux/motion";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   MeasuredView,
   PortalPrimitive,
   PressablePrimitive,
   useOutsidePress,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  resolveSurfaceRecipe,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/core";
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { PopoverProps } from "../types/popover-props.js";
 
@@ -34,22 +42,24 @@ function isInteractiveTrigger(node: unknown): boolean {
   return typeof node.type !== "string" || node.type === "button" || node.type === "a";
 }
 
-function resolvePopoverOrigin(placement: string): string {
+function resolvePopoverOrigin(placement: string, isRtl: boolean): string {
+  const startEdge = isRtl ? "right" : "left";
+  const endEdge = isRtl ? "left" : "right";
   if (placement.startsWith("top")) {
     if (placement.endsWith("start")) {
-      return "bottom left";
+      return `bottom ${startEdge}`;
     }
     if (placement.endsWith("end")) {
-      return "bottom right";
+      return `bottom ${endEdge}`;
     }
     return "bottom center";
   }
   if (placement.startsWith("bottom")) {
     if (placement.endsWith("start")) {
-      return "top left";
+      return `top ${startEdge}`;
     }
     if (placement.endsWith("end")) {
-      return "top right";
+      return `top ${endEdge}`;
     }
     return "top center";
   }
@@ -63,9 +73,24 @@ export function Popover(props: PopoverProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const schemeTokens = tokens[scheme];
+  const { reducedTransparency } = useVolouxContext();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = config.layout.direction === "rtl";
+  const tactile = useTactileFeedback();
+
+  const arrowRecipe = useMemo(
+    () =>
+      resolveSurfaceRecipe(tokens, {
+        scheme,
+        tier: "floating",
+        emphasis: "soft",
+        tone: "neutral",
+        state: "rest",
+        reducedTransparency,
+      }),
+    [tokens, scheme, reducedTransparency],
+  );
 
   const panelId = useId();
   const triggerRef = useRef<unknown>(null);
@@ -90,6 +115,9 @@ export function Popover(props: PopoverProps): ReactElement {
 
   const setOpenState = useCallback(
     (nextOpen: boolean): void => {
+      if (nextOpen !== isOpen) {
+        tactile.trigger("impactLight");
+      }
       if (!isControlled) {
         setUncontrolledOpen(nextOpen);
       }
@@ -97,7 +125,7 @@ export function Popover(props: PopoverProps): ReactElement {
         onOpenChange(nextOpen);
       }
     },
-    [isControlled, onOpenChange],
+    [isControlled, isOpen, onOpenChange, tactile],
   );
 
   const handleClose = useCallback((): void => {
@@ -140,28 +168,55 @@ export function Popover(props: PopoverProps): ReactElement {
     offset,
   });
 
-  const isInline = props.portalDisabled ?? true;
+  const isInline = props.portalDisabled ?? false;
   const panelLeft = isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x;
   const panelTop = isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y;
 
   const activePlacement = floatingPosition.placement;
+  const panelRadius = tokens.radii.lg;
+  const arrowBorderWidth = arrowRecipe.borderWidth;
   let arrowLeft: number | undefined = undefined;
   let arrowRight: number | undefined = undefined;
   let arrowTop: number | undefined = undefined;
   let arrowBottom: number | undefined = undefined;
+  let arrowBorderStyle: PrimitiveStyle;
 
   if (activePlacement.startsWith("top")) {
     arrowBottom = -4;
-    arrowLeft = floatingPosition.arrowX !== null ? floatingPosition.arrowX - 4 : undefined;
+    if (floatingPosition.arrowX !== null) {
+      const minX = panelRadius + 6;
+      const maxX = Math.max(minX, floatingRect.width - panelRadius - 6);
+      const clampedX = Math.max(minX, Math.min(maxX, floatingPosition.arrowX));
+      arrowLeft = clampedX - 4;
+    }
+    arrowBorderStyle = { borderBottomWidth: arrowBorderWidth, borderRightWidth: arrowBorderWidth };
   } else if (activePlacement.startsWith("bottom")) {
     arrowTop = -4;
-    arrowLeft = floatingPosition.arrowX !== null ? floatingPosition.arrowX - 4 : undefined;
+    if (floatingPosition.arrowX !== null) {
+      const minX = panelRadius + 6;
+      const maxX = Math.max(minX, floatingRect.width - panelRadius - 6);
+      const clampedX = Math.max(minX, Math.min(maxX, floatingPosition.arrowX));
+      arrowLeft = clampedX - 4;
+    }
+    arrowBorderStyle = { borderTopWidth: arrowBorderWidth, borderLeftWidth: arrowBorderWidth };
   } else if (activePlacement.startsWith("left")) {
     arrowRight = -4;
-    arrowTop = floatingPosition.arrowY !== null ? floatingPosition.arrowY - 4 : undefined;
+    if (floatingPosition.arrowY !== null) {
+      const minY = panelRadius + 6;
+      const maxY = Math.max(minY, floatingRect.height - panelRadius - 6);
+      const clampedY = Math.max(minY, Math.min(maxY, floatingPosition.arrowY));
+      arrowTop = clampedY - 4;
+    }
+    arrowBorderStyle = { borderTopWidth: arrowBorderWidth, borderRightWidth: arrowBorderWidth };
   } else {
     arrowLeft = -4;
-    arrowTop = floatingPosition.arrowY !== null ? floatingPosition.arrowY - 4 : undefined;
+    if (floatingPosition.arrowY !== null) {
+      const minY = panelRadius + 6;
+      const maxY = Math.max(minY, floatingRect.height - panelRadius - 6);
+      const clampedY = Math.max(minY, Math.min(maxY, floatingPosition.arrowY));
+      arrowTop = clampedY - 4;
+    }
+    arrowBorderStyle = { borderBottomWidth: arrowBorderWidth, borderLeftWidth: arrowBorderWidth };
   }
 
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
@@ -237,7 +292,7 @@ export function Popover(props: PopoverProps): ReactElement {
                 role="dialog"
                 style={{
                   position: "relative",
-                  transformOrigin: resolvePopoverOrigin(activePlacement),
+                  transformOrigin: resolvePopoverOrigin(activePlacement, isRtl),
                   animation: panelAnimation,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-content` : undefined}
@@ -261,11 +316,13 @@ export function Popover(props: PopoverProps): ReactElement {
                         position: "absolute",
                         width: 8,
                         height: 8,
+                        boxSizing: "border-box",
                         transform: "rotate(45deg)",
-                        backgroundColor: schemeTokens.canvas,
-                        borderWidth: 1,
-                        borderStyle: "solid",
-                        borderColor: schemeTokens.borderSubtle,
+                        backgroundColor: arrowRecipe.backgroundColor,
+                        borderWidth: 0,
+                        ...arrowBorderStyle,
+                        borderStyle: arrowBorderWidth > 0 ? "solid" : "none",
+                        borderColor: arrowRecipe.borderColor,
                         left: arrowLeft,
                         right: arrowRight,
                         top: arrowTop,

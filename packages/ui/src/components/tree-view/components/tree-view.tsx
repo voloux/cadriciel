@@ -1,25 +1,107 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createTreeController } from "@voloux/core";
-import { useCollapsible, useHaptics, useReducedMotion } from "@voloux/motion";
-import { Box, PressablePrimitive, StructuralIcon, TextPrimitive } from "@voloux/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { createTreeController } from "@voloux/ui/core";
+import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
+import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement, ReactNode } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { TreeViewNode } from "../types/tree-view-node.js";
 import type { TreeViewProps } from "../types/tree-view-props.js";
 
 type TreeMoveKey = "ArrowDown" | "ArrowUp" | "ArrowRight" | "ArrowLeft" | "Home" | "End";
+type TreeDropPosition = "before" | "inside" | "after";
 
 interface TreeKeyEvent {
   readonly key: string;
+  readonly altKey?: boolean | undefined;
+  readonly shiftKey?: boolean | undefined;
   readonly preventDefault: () => void;
   readonly stopPropagation: () => void;
+}
+
+interface TreePointerEvent {
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly button: number;
+  readonly pointerId?: number | undefined;
+  readonly pointerType?: string | undefined;
+  readonly currentTarget?:
+    | {
+        readonly setPointerCapture?: (pointerId: number) => void;
+        readonly releasePointerCapture?: (pointerId: number) => void;
+      }
+    | undefined;
+}
+
+interface TreeClickEvent {
+  readonly shiftKey?: boolean | undefined;
+}
+
+interface TreeDragState {
+  readonly nodeId: string;
+  readonly startX: number;
+  readonly startY: number;
+  readonly pointerId: number | undefined;
+  readonly target: TreePointerEvent["currentTarget"];
+  readonly isTouchPending: boolean;
+  touchReady: boolean;
+  active: boolean;
+}
+
+interface TreeDropTarget {
+  readonly targetId: string;
+  readonly position: TreeDropPosition;
+}
+
+const HOVER_EXPAND_DELAY_MS = 500;
+
+function readTreeItemRect(
+  node: unknown,
+): { readonly top: number; readonly bottom: number; readonly height: number } | null {
+  if (typeof node === "object" && node !== null && "getBoundingClientRect" in node) {
+    const fn = node.getBoundingClientRect;
+    if (typeof fn === "function") {
+      const rect: unknown = fn.call(node);
+      if (
+        typeof rect === "object" &&
+        rect !== null &&
+        "top" in rect &&
+        "bottom" in rect &&
+        typeof rect.top === "number" &&
+        typeof rect.bottom === "number"
+      ) {
+        return { top: rect.top, bottom: rect.bottom, height: rect.bottom - rect.top };
+      }
+    }
+  }
+  return null;
+}
+
+function isDescendantNode(
+  ancestorId: string,
+  candidateId: string,
+  metaMap: ReadonlyMap<string, IndexedTreeNodeMeta>,
+): boolean {
+  let cursor = metaMap.get(candidateId)?.parentId ?? null;
+  while (cursor !== null) {
+    if (cursor === ancestorId) {
+      return true;
+    }
+    cursor = metaMap.get(cursor)?.parentId ?? null;
+  }
+  return false;
 }
 
 function isTreeMoveKey(key: string): key is TreeMoveKey {
@@ -33,17 +115,11 @@ function isTreeMoveKey(key: string): key is TreeMoveKey {
   );
 }
 
-function focusElement(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
-}
-
 interface IndexedTreeNodeMeta {
   readonly node: TreeViewNode;
+  readonly parentId: string | null;
+  readonly siblingIds: readonly string[];
+  readonly siblingIndex: number;
   readonly setSize: number;
   readonly posInSet: number;
 }
@@ -51,16 +127,25 @@ interface IndexedTreeNodeMeta {
 function indexTreeNodes(
   nodes: readonly TreeViewNode[],
   map: Map<string, IndexedTreeNodeMeta>,
+  parentId: string | null = null,
 ): void {
   const setSize = nodes.length;
+  const siblingIds = nodes.map((entry) => entry.id);
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
     if (node === undefined) {
       continue;
     }
-    map.set(node.id, { node, setSize, posInSet: index + 1 });
+    map.set(node.id, {
+      node,
+      parentId,
+      siblingIds,
+      siblingIndex: index,
+      setSize,
+      posInSet: index + 1,
+    });
     if (node.children !== undefined && node.children.length > 0) {
-      indexTreeNodes(node.children, map);
+      indexTreeNodes(node.children, map, node.id);
     }
   }
 }
@@ -93,7 +178,7 @@ function TreeBranchChildren(props: TreeBranchChildrenProps): ReactElement | null
       }}
     >
       <Box style={{ overflow: "hidden", minHeight: 0 }}>
-        <Box style={{ display: "flex", flexDirection: "column", gap: 2 }}>{children}</Box>
+        <Box style={{ display: "flex", flexDirection: "column" }}>{children}</Box>
       </Box>
     </Box>
   );
@@ -104,18 +189,52 @@ export function TreeView(props: TreeViewProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
+  const isRtl = config.layout.direction === "rtl";
+  const dndConfig = config.interaction.dragAndDrop;
+  const isDraggable = props.draggable === true && dndConfig.enabled;
+  const activationDistancePx = Math.max(0, dndConfig.activationDistancePx);
+  const touchLongPressToDrag = dndConfig.touchLongPressToDrag;
+  const longPressDelayMs = config.interaction.gestures.longPressDelayMs;
 
   const [stateTick, setStateTick] = useState(0);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<TreeDropTarget | null>(null);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const [uncontrolledSelected, setUncontrolledSelected] = useState<readonly string[]>([]);
   const [expandedIds, setExpandedIds] = useState<readonly string[]>(
     () => props.defaultExpandedIds ?? [],
   );
   const itemRefs = useRef<Map<string, unknown>>(new Map());
+  const dragRef = useRef<TreeDragState | null>(null);
+  const dropTargetRef = useRef<TreeDropTarget | null>(null);
+  const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverExpandTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSelectedIdRef = useRef<string | null>(null);
+
+  const clearDragTimers = useCallback((): void => {
+    if (touchTimerRef.current !== null) {
+      clearTimeout(touchTimerRef.current);
+      touchTimerRef.current = null;
+    }
+    if (hoverExpandTimerRef.current !== null) {
+      clearTimeout(hoverExpandTimerRef.current);
+      hoverExpandTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(
+    () => (): void => {
+      clearDragTimers();
+    },
+    [clearDragTimers],
+  );
 
   const controller = useMemo(
     () => createTreeController({ nodes: props.nodes, initialExpandedIds: expandedIds }),
@@ -134,10 +253,10 @@ export function TreeView(props: TreeViewProps): ReactElement {
   const isMultiple = props.multiple === true;
   const showIndentGuides = props.showIndentGuides !== false;
 
-  const { onSelect } = props;
+  const { onMoveNode, onSelect } = props;
 
   const selectNode = useCallback(
-    (nodeId: string): void => {
+    (nodeId: string, shiftKey = false): void => {
       if (!isSelectable) {
         return;
       }
@@ -146,7 +265,27 @@ export function TreeView(props: TreeViewProps): ReactElement {
         return;
       }
       let nextSelected: readonly string[];
-      if (isMultiple) {
+      if (isMultiple && shiftKey && lastSelectedIdRef.current !== null) {
+        const visibleIds = controller.getVisibleNodes().map((entry) => entry.id);
+        const anchorIdx = visibleIds.indexOf(lastSelectedIdRef.current);
+        const targetIdx = visibleIds.indexOf(nodeId);
+        if (anchorIdx !== -1 && targetIdx !== -1) {
+          const start = Math.min(anchorIdx, targetIdx);
+          const end = Math.max(anchorIdx, targetIdx);
+          const merged = new Set(selectedIds);
+          for (let idx = start; idx <= end; idx += 1) {
+            const rangeId = visibleIds[idx];
+            if (rangeId !== undefined && nodeMetaById.get(rangeId)?.node.disabled !== true) {
+              merged.add(rangeId);
+            }
+          }
+          nextSelected = [...merged];
+        } else {
+          nextSelected = selectedIds.includes(nodeId)
+            ? selectedIds.filter((id) => id !== nodeId)
+            : [...selectedIds, nodeId];
+        }
+      } else if (isMultiple) {
         nextSelected = selectedIds.includes(nodeId)
           ? selectedIds.filter((id) => id !== nodeId)
           : [...selectedIds, nodeId];
@@ -154,15 +293,25 @@ export function TreeView(props: TreeViewProps): ReactElement {
         nextSelected = [nodeId];
       }
 
+      lastSelectedIdRef.current = nodeId;
       if (!isControlledSelection) {
         setUncontrolledSelected(nextSelected);
       }
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onSelect !== undefined) {
         onSelect(nextSelected, nodeId);
       }
     },
-    [isSelectable, nodeMetaById, isMultiple, selectedIds, isControlledSelection, haptics, onSelect],
+    [
+      controller,
+      isSelectable,
+      nodeMetaById,
+      isMultiple,
+      selectedIds,
+      isControlledSelection,
+      tactile,
+      onSelect,
+    ],
   );
 
   const syncExpandedIds = useCallback((): void => {
@@ -183,33 +332,290 @@ export function TreeView(props: TreeViewProps): ReactElement {
 
   const toggleNode = useCallback(
     (nodeId: string): void => {
+      const target = nodeMetaById.get(nodeId)?.node;
+      if (target?.disabled === true) {
+        return;
+      }
       controller.toggle(nodeId);
       syncExpandedIds();
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       setStateTick((tick) => tick + 1);
     },
-    [controller, syncExpandedIds, haptics],
+    [nodeMetaById, controller, syncExpandedIds, tactile],
+  );
+
+  const clearDrag = useCallback(
+    (event?: TreePointerEvent): void => {
+      clearDragTimers();
+      const drag = dragRef.current;
+      try {
+        safeReleasePointerCapture(event?.currentTarget ?? drag?.target, drag?.pointerId);
+      } finally {
+        dragRef.current = null;
+        dropTargetRef.current = null;
+        setDraggingNodeId(null);
+        setDropTarget(null);
+      }
+    },
+    [clearDragTimers],
+  );
+
+  useEffect(() => {
+    if (draggingNodeId === null || typeof globalThis.addEventListener !== "function") {
+      return undefined;
+    }
+    const handleGlobalKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        clearDrag();
+        tactile.trigger("selection");
+      }
+    };
+    globalThis.addEventListener("keydown", handleGlobalKeyDown);
+    return (): void => {
+      globalThis.removeEventListener("keydown", handleGlobalKeyDown);
+    };
+  }, [clearDrag, draggingNodeId, tactile]);
+
+  const resolveTreeDropTarget = useCallback(
+    (clientY: number, draggedId: string): TreeDropTarget | null => {
+      for (const [candidateId, nodeEl] of itemRefs.current.entries()) {
+        if (candidateId === draggedId || isDescendantNode(draggedId, candidateId, nodeMetaById)) {
+          continue;
+        }
+        const rect = readTreeItemRect(nodeEl);
+        if (rect === null || rect.height <= 0) {
+          continue;
+        }
+        if (clientY >= rect.top && clientY <= rect.bottom) {
+          const relativeY = (clientY - rect.top) / rect.height;
+          let position: TreeDropPosition = "inside";
+          if (relativeY < 0.25) {
+            position = "before";
+          } else if (relativeY > 0.75) {
+            position = "after";
+          }
+          return { targetId: candidateId, position };
+        }
+      }
+      return null;
+    },
+    [nodeMetaById],
+  );
+
+  const handleNodePointerDown = useCallback(
+    (event: TreePointerEvent, nodeId: string, isDisabled: boolean): void => {
+      if (!isDraggable || isDisabled || event.button !== 0) {
+        return;
+      }
+      clearDragTimers();
+      const isTouchPending = event.pointerType === "touch" && touchLongPressToDrag;
+      if (!isTouchPending) {
+        safeSetPointerCapture(event.currentTarget, event.pointerId);
+      }
+      const nextDrag: TreeDragState = {
+        nodeId,
+        startX: event.clientX,
+        startY: event.clientY,
+        pointerId: event.pointerId,
+        target: event.currentTarget,
+        isTouchPending,
+        touchReady: !isTouchPending,
+        active: false,
+      };
+      dragRef.current = nextDrag;
+
+      if (isTouchPending) {
+        touchTimerRef.current = setTimeout(() => {
+          touchTimerRef.current = null;
+          if (dragRef.current === nextDrag) {
+            nextDrag.touchReady = true;
+            nextDrag.active = true;
+            safeSetPointerCapture(nextDrag.target, nextDrag.pointerId);
+            setDraggingNodeId(nextDrag.nodeId);
+            tactile.trigger("dragStart");
+          }
+        }, longPressDelayMs);
+      }
+    },
+    [clearDragTimers, isDraggable, longPressDelayMs, tactile, touchLongPressToDrag],
+  );
+
+  const handleNodePointerMove = useCallback(
+    (event: TreePointerEvent): void => {
+      const drag = dragRef.current;
+      if (drag === null) {
+        return;
+      }
+      const dist = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+      if (drag.isTouchPending && !drag.touchReady) {
+        if (dist >= Math.max(4, activationDistancePx)) {
+          clearDragTimers();
+          dragRef.current = null;
+        }
+        return;
+      }
+      if (!drag.active && dist < activationDistancePx) {
+        return;
+      }
+      if (!drag.active) {
+        drag.active = true;
+        setDraggingNodeId(drag.nodeId);
+        tactile.trigger("dragStart");
+      }
+
+      const nextDrop = resolveTreeDropTarget(event.clientY, drag.nodeId);
+      const prevDrop = dropTargetRef.current;
+      if (prevDrop?.targetId !== nextDrop?.targetId || prevDrop?.position !== nextDrop?.position) {
+        if (hoverExpandTimerRef.current !== null) {
+          clearTimeout(hoverExpandTimerRef.current);
+          hoverExpandTimerRef.current = null;
+        }
+        dropTargetRef.current = nextDrop;
+        setDropTarget(nextDrop);
+        if (nextDrop !== null) {
+          tactile.trigger("dragMove");
+          if (nextDrop.position === "inside") {
+            const targetNode = nodeMetaById.get(nextDrop.targetId)?.node;
+            const hasChildren =
+              targetNode?.children !== undefined && targetNode.children.length > 0;
+            if (hasChildren && !expandedIds.includes(nextDrop.targetId)) {
+              const expandTargetId = nextDrop.targetId;
+              hoverExpandTimerRef.current = setTimeout(() => {
+                hoverExpandTimerRef.current = null;
+                setExpandedIds((prev) =>
+                  prev.includes(expandTargetId) ? prev : [...prev, expandTargetId],
+                );
+              }, HOVER_EXPAND_DELAY_MS);
+            }
+          }
+        }
+      }
+    },
+    [
+      activationDistancePx,
+      clearDragTimers,
+      expandedIds,
+      nodeMetaById,
+      resolveTreeDropTarget,
+      tactile,
+    ],
+  );
+
+  const handleNodePointerUp = useCallback(
+    (event: TreePointerEvent): void => {
+      const drag = dragRef.current;
+      if (drag === null) {
+        return;
+      }
+      const finalDrop = drag.active ? dropTargetRef.current : null;
+      clearDrag(event);
+      if (finalDrop !== null) {
+        tactile.trigger("snap");
+        onMoveNode?.({
+          nodeId: drag.nodeId,
+          targetId: finalDrop.targetId,
+          position: finalDrop.position,
+        });
+      }
+    },
+    [clearDrag, onMoveNode, tactile],
   );
 
   const handleKeyDown = useCallback(
     (nodeId: string, event: TreeKeyEvent): void => {
-      if (isTreeMoveKey(event.key)) {
+      if (event.key === "Escape" && dragRef.current !== null) {
         event.preventDefault();
-        const nextActiveId = controller.moveFocus(event.key);
+        event.stopPropagation();
+        clearDrag();
+        tactile.trigger("selection");
+        return;
+      }
+
+      const meta = nodeMetaById.get(nodeId);
+      const target = meta?.node;
+      const isNodeDisabled = target?.disabled === true;
+
+      if (
+        props.draggable === true &&
+        onMoveNode !== undefined &&
+        !isNodeDisabled &&
+        event.altKey === true &&
+        meta !== undefined
+      ) {
+        const indentKey = isRtl ? "ArrowLeft" : "ArrowRight";
+        const outdentKey = isRtl ? "ArrowRight" : "ArrowLeft";
+        if (event.key === "ArrowUp" && meta.siblingIndex > 0) {
+          const prevSiblingId = meta.siblingIds[meta.siblingIndex - 1];
+          if (prevSiblingId !== undefined) {
+            event.preventDefault();
+            tactile.trigger("snap");
+            onMoveNode({ nodeId, targetId: prevSiblingId, position: "before" });
+            return;
+          }
+        } else if (event.key === "ArrowDown" && meta.siblingIndex < meta.siblingIds.length - 1) {
+          const nextSiblingId = meta.siblingIds[meta.siblingIndex + 1];
+          if (nextSiblingId !== undefined) {
+            event.preventDefault();
+            tactile.trigger("snap");
+            onMoveNode({ nodeId, targetId: nextSiblingId, position: "after" });
+            return;
+          }
+        } else if (event.key === indentKey && meta.siblingIndex > 0) {
+          const prevSiblingId = meta.siblingIds[meta.siblingIndex - 1];
+          if (prevSiblingId !== undefined) {
+            event.preventDefault();
+            tactile.trigger("snap");
+            onMoveNode({ nodeId, targetId: prevSiblingId, position: "inside" });
+            return;
+          }
+        } else if (event.key === outdentKey && meta.parentId !== null) {
+          event.preventDefault();
+          tactile.trigger("snap");
+          onMoveNode({ nodeId, targetId: meta.parentId, position: "after" });
+          return;
+        }
+      }
+
+      if (isTreeMoveKey(event.key)) {
+        let mappedKey: TreeMoveKey = event.key;
+        if (isRtl && event.key === "ArrowRight") {
+          mappedKey = "ArrowLeft";
+        } else if (isRtl && event.key === "ArrowLeft") {
+          mappedKey = "ArrowRight";
+        }
+        if (isNodeDisabled && (mappedKey === "ArrowRight" || mappedKey === "ArrowLeft")) {
+          event.preventDefault();
+          return;
+        }
+        event.preventDefault();
+        const nextActiveId = controller.moveFocus(mappedKey);
         syncExpandedIds();
         setStateTick((tick) => tick + 1);
         if (nextActiveId !== null) {
-          focusElement(itemRefs.current.get(nextActiveId));
+          focusDomElement(itemRefs.current.get(nextActiveId));
         }
         return;
       }
 
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        selectNode(nodeId);
+        if (!isNodeDisabled) {
+          selectNode(nodeId, event.shiftKey === true);
+        }
       }
     },
-    [controller, syncExpandedIds, selectNode],
+    [
+      clearDrag,
+      controller,
+      isRtl,
+      nodeMetaById,
+      onMoveNode,
+      props.draggable,
+      selectNode,
+      syncExpandedIds,
+      tactile,
+    ],
   );
 
   const activeId = stateTick >= 0 ? controller.getActiveId() : null;
@@ -219,7 +625,6 @@ export function TreeView(props: TreeViewProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
-      gap: 2,
       width: "100%",
       boxSizing: "border-box",
     };
@@ -239,6 +644,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
       const isSelected = selectedIds.includes(node.id);
       const isActive = activeId === node.id;
       const isHovered = hoveredId === node.id && node.disabled !== true;
+      const isFocused = focusedId === node.id && node.disabled !== true;
       const isDisabled = node.disabled === true;
       const indentGuides: ReactElement[] = [];
 
@@ -250,8 +656,8 @@ export function TreeView(props: TreeViewProps): ReactElement {
               key={`${node.id}-guide-${level}`}
               style={{
                 width: 16,
-                height: "100%",
-                minHeight: 28,
+                alignSelf: "stretch",
+                minHeight: tokens.controlHeights.sm,
                 borderWidth: 0,
                 borderStyle: "solid",
                 borderInlineStartWidth: 1,
@@ -277,8 +683,39 @@ export function TreeView(props: TreeViewProps): ReactElement {
         rowBg = schemeTokens.ramps.neutral.step2;
       }
 
+      const isDraggingNode = draggingNodeId === node.id;
+      const nodeDropPosition =
+        dropTarget !== null && dropTarget.targetId === node.id ? dropTarget.position : null;
+
+      let dropIndicatorStyle: PrimitiveStyle = {};
+      if (nodeDropPosition === "before") {
+        dropIndicatorStyle = {
+          borderTopWidth: 2,
+          borderTopStyle: "solid",
+          borderTopColor: schemeTokens.ramps.brand.step9,
+        };
+      } else if (nodeDropPosition === "after") {
+        dropIndicatorStyle = {
+          borderBottomWidth: 2,
+          borderBottomStyle: "solid",
+          borderBottomColor: schemeTokens.ramps.brand.step9,
+        };
+      } else if (nodeDropPosition === "inside") {
+        dropIndicatorStyle = {
+          backgroundColor: schemeTokens.ramps.brand.step3,
+          boxShadow: `inset 0 0 0 1.5px ${schemeTokens.ramps.brand.step9}`,
+        };
+      }
+
+      let rowCursor: PrimitiveStyle["cursor"] = "pointer";
+      if (isDisabled) {
+        rowCursor = "not-allowed";
+      } else if (isDraggingNode) {
+        rowCursor = "grabbing";
+      }
+
       return (
-        <Box key={node.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <Box key={node.id} style={{ display: "flex", flexDirection: "column" }}>
           <Box
             ariaDisabled={isDisabled ? true : undefined}
             ariaExpanded={hasChildren ? isExpanded : undefined}
@@ -286,14 +723,31 @@ export function TreeView(props: TreeViewProps): ReactElement {
             ariaPosInSet={posInSet}
             ariaSelected={isSelectable ? isSelected : undefined}
             ariaSetSize={setSize}
-            onClick={() => {
+            onBlur={() => {
+              setFocusedId((prev) => (prev === node.id ? null : prev));
+            }}
+            onClick={(event: TreeClickEvent) => {
               if (!isDisabled) {
-                selectNode(node.id);
+                selectNode(node.id, event.shiftKey === true);
+              }
+            }}
+            onFocus={() => {
+              if (!isDisabled && focusModality.shouldShowFocusRing()) {
+                setFocusedId(node.id);
               }
             }}
             onKeyDown={(event) => {
               handleKeyDown(node.id, event);
             }}
+            onLostPointerCapture={isDraggable ? clearDrag : undefined}
+            onPointerCancel={isDraggable ? clearDrag : undefined}
+            onPointerDown={
+              isDraggable
+                ? (event) => {
+                    handleNodePointerDown(event, node.id, isDisabled);
+                  }
+                : undefined
+            }
             onPointerEnter={() => {
               if (!isDisabled) {
                 setHoveredId(node.id);
@@ -302,6 +756,8 @@ export function TreeView(props: TreeViewProps): ReactElement {
             onPointerLeave={() => {
               setHoveredId((prev) => (prev === node.id ? null : prev));
             }}
+            onPointerMove={isDraggable ? handleNodePointerMove : undefined}
+            onPointerUp={isDraggable ? handleNodePointerUp : undefined}
             ref={(el) => {
               if (el === null) {
                 itemRefs.current.delete(node.id);
@@ -320,14 +776,16 @@ export function TreeView(props: TreeViewProps): ReactElement {
               paddingInlineEnd: tokens.spacing["2.5"] ?? 10,
               borderRadius: tokens.radii.md,
               backgroundColor: rowBg,
+              boxShadow: isFocused ? focusRingShadow : undefined,
               color: isSelected ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
-              opacity: isDisabled ? 0.5 : 1,
-              cursor: isDisabled ? "not-allowed" : "pointer",
+              opacity: isDisabled || isDraggingNode ? 0.5 : 1,
+              cursor: rowCursor,
               outline: "none",
               transition: reducedMotion
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
               boxSizing: "border-box",
+              ...dropIndicatorStyle,
             }}
             tabIndex={isActive ? 0 : -1}
             testId={props.testId !== undefined ? `${props.testId}-item-${node.id}` : undefined}
@@ -336,50 +794,50 @@ export function TreeView(props: TreeViewProps): ReactElement {
 
             {hasChildren ? (
               <Box
+                ariaHidden
+                as="span"
                 onClick={(event) => {
                   event.stopPropagation();
-                }}
-                style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-              >
-                <PressablePrimitive
-                  ariaLabel={isExpanded ? `Collapse ${node.label}` : `Expand ${node.label}`}
-                  onPress={() => {
+                  if (!isDisabled) {
                     toggleNode(node.id);
-                  }}
+                  }
+                }}
+                style={{
+                  width: 20,
+                  height: 20,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: isDisabled ? "not-allowed" : "pointer",
+                }}
+                testId={
+                  props.testId !== undefined ? `${props.testId}-toggle-${node.id}` : undefined
+                }
+              >
+                <Box
+                  ariaHidden
+                  as="span"
                   style={{
-                    width: 20,
-                    height: 20,
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    borderWidth: 0,
-                    backgroundColor: "transparent",
-                    padding: 0,
+                    transform: (() => {
+                      if (!isExpanded) {
+                        return "rotate(0deg)";
+                      }
+                      return isRtl ? "rotate(-90deg)" : "rotate(90deg)";
+                    })(),
+                    transition: reducedMotion
+                      ? undefined
+                      : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-toggle-${node.id}` : undefined
-                  }
-                  type="button"
                 >
-                  <Box
-                    ariaHidden
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)",
-                      transition: reducedMotion
-                        ? undefined
-                        : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-                    }}
-                  >
-                    <StructuralIcon
-                      color={schemeTokens.foregroundMuted}
-                      name="chevron-right"
-                      size={14}
-                    />
-                  </Box>
-                </PressablePrimitive>
+                  <Icon
+                    color={schemeTokens.foregroundMuted}
+                    name={isRtl ? "chevron-left" : "chevron-right"}
+                    size={14}
+                  />
+                </Box>
               </Box>
             ) : (
               <Box ariaHidden style={{ width: 20, height: 20 }} />
@@ -394,7 +852,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily.sans.join(", "),
+                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.sm.fontSize,
                 lineHeight: `${tokens.typography.sm.lineHeight}px`,
                 fontWeight: resolveFontWeight(

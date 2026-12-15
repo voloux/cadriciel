@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 
-import { useReducedMotion } from "@voloux/motion";
-import { Box } from "@voloux/primitives";
-import { useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { useReducedMotion } from "@voloux/ui/motion";
+import { Box } from "@voloux/ui/primitives";
+import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { buildGridStyle } from "../styles/build-grid-style.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { GridProps } from "../types/grid-props.js";
 

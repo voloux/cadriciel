@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SemanticTone } from "@voloux/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SemanticTone } from "@voloux/ui/tokens";
 
 import type { BottomTabItem } from "./bottom-tab-item.js";
 
@@ -10,6 +10,7 @@ export interface BottomTabBarProps {
   readonly activeId: string;
   readonly onSelect: (id: string) => void;
   readonly onReselect?: ((id: string) => void) | undefined;
+  readonly onLongPress?: ((id: string) => void) | undefined;
   readonly floating?: boolean | undefined;
   readonly safeArea?: boolean | undefined;
   readonly showLabels?: boolean | undefined;

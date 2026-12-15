@@ -1,20 +1,20 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import {
-  Box,
   PressablePrimitive,
   SafeAreaPrimitive,
-  StructuralIcon,
+  Icon,
+  TextPrimitive,
   VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { buildProgressRingPath } from "../utils/build-progress-ring-path.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle, VectorPathCommand } from "@voloux/primitives";
+import type { PrimitiveStyle, VectorPathCommand } from "@voloux/ui/primitives";
 
 import type { BackToTopProps } from "../types/back-to-top-props.js";
 
@@ -128,11 +128,13 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
     return null;
   }
 
-  let surfaceState: "disabled" | "press" | "rest" = "rest";
+  let surfaceState: "disabled" | "hover" | "press" | "rest" = "rest";
   if (isDisabled) {
     surfaceState = "disabled";
   } else if (pressed) {
     surfaceState = "press";
+  } else if (hovered) {
+    surfaceState = "hover";
   }
 
   const safeAreaEdges: ReadonlyArray<"bottom"> =
@@ -173,7 +175,7 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
         >
           <SurfaceFrame
             as="span"
-            emphasis="outline"
+            emphasis="soft"
             radius={tokens.radii.full}
             state={surfaceState}
             style={{
@@ -190,8 +192,8 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
             tone="neutral"
           >
             {ringPaths.length > 0 ? (
-              <Box
-                ariaHidden
+              <TextPrimitive
+                as="span"
                 style={{
                   position: "absolute",
                   inset: 0,
@@ -208,9 +210,10 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
                   testId={props.testId !== undefined ? `${props.testId}-progress` : undefined}
                   width={BUTTON_SIZE_PX}
                 />
-              </Box>
+              </TextPrimitive>
             ) : null}
-            <Box
+            <TextPrimitive
+              as="span"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -221,8 +224,8 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
                   : undefined,
               }}
             >
-              <StructuralIcon name="arrow-up" size={18} />
-            </Box>
+              <Icon name="arrow-up" size={18} />
+            </TextPrimitive>
           </SurfaceFrame>
         </MotionView>
       </PressablePrimitive>

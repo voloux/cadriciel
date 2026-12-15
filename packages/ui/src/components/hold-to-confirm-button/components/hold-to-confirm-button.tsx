@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/motion";
-import {
-  Box,
-  PressablePrimitive,
-  StructuralIcon,
-  TextPrimitive,
-  VectorCanvas,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveButtonMetrics } from "../../button/styles/resolve-button-metrics.js";
@@ -18,8 +12,8 @@ import { buildRadialArcPath } from "../utils/build-radial-arc-path.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
-import type { SurfaceInteractionState } from "@voloux/surface";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { HoldToConfirmButtonProps } from "../types/hold-to-confirm-button-props.js";
 
@@ -66,8 +60,12 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
   const emphasis = props.emphasis ?? config.defaults.button.emphasis;
   const size = props.size ?? "md";
   const isDisabled = props.disabled === true;
+  const isRtl = config.layout.direction === "rtl";
 
-  const metrics = useMemo(() => resolveButtonMetrics(tokens, size), [tokens, size]);
+  const metrics = useMemo(
+    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
+    [tokens, size, config.typography.baseSize],
+  );
 
   const holdState = useHoldProgress({
     durationMs,
@@ -231,7 +229,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       gap: metrics.gap,
       overflow: "hidden",
       boxSizing: "border-box",
-      fontFamily: config.typography.fontFamily.sans.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
       lineHeight: `${metrics.lineHeight}px`,
       fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -242,7 +240,13 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       return { ...base, ...props.style };
     }
     return base;
-  }, [metrics, config.typography.fontFamily.sans, config.typography.weights.medium, props.style]);
+  }, [
+    metrics,
+    config.typography.fontFamily,
+    config.typography.roles.ui,
+    config.typography.weights.medium,
+    props.style,
+  ]);
 
   const displayContent =
     holdState.confirmed && props.confirmedLabel !== undefined
@@ -250,34 +254,35 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       : props.children;
 
   return (
-    <PressablePrimitive
-      ariaLabel={props.ariaLabel}
-      disabled={isDisabled}
-      id={props.id}
-      onBlur={handleBlur}
-      onFocus={handleFocus}
-      onHoverIn={handleHoverIn}
-      onHoverOut={handleHoverOut}
-      onKeyDown={handleKeyDown}
-      onPressIn={holdState.startHold}
-      onPressOut={holdState.cancelHold}
-      ref={assignButtonRef}
-      style={{
-        display: "inline-flex",
-        padding: 0,
-        margin: 0,
-        borderWidth: 0,
-        backgroundColor: "transparent",
-      }}
-      testId={props.testId}
-      type="button"
+    <MotionView
+      opacity={pressMotion.opacity}
+      scale={effectiveScale}
+      style={{ display: "inline-flex" }}
+      tier="micro"
+      translateY={pressMotion.translateY}
     >
-      <MotionView
-        opacity={pressMotion.opacity}
-        scale={effectiveScale}
-        style={{ display: "inline-flex" }}
-        tier="micro"
-        translateY={pressMotion.translateY}
+      <PressablePrimitive
+        ariaLabel={props.ariaLabel}
+        disabled={isDisabled}
+        id={props.id}
+        onBlur={handleBlur}
+        onFocus={handleFocus}
+        onHoverIn={handleHoverIn}
+        onHoverOut={handleHoverOut}
+        onKeyDown={handleKeyDown}
+        onPressIn={holdState.startHold}
+        onPressOut={holdState.cancelHold}
+        ref={assignButtonRef}
+        style={{
+          display: "inline-flex",
+          padding: 0,
+          margin: 0,
+          borderWidth: 0,
+          backgroundColor: "transparent",
+        }}
+        suppressDefaultFocusRing
+        testId={props.testId}
+        type="button"
       >
         <SurfaceFrame
           as="span"
@@ -290,19 +295,21 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
           tone={resolvedTone}
         >
           {progressStyle === "linear" ? (
-            <Box
-              ariaHidden
+            <TextPrimitive
+              as="span"
               style={{
                 position: "absolute",
-                inset: 0,
-                transform: `scaleX(${String(clampedProgress)})`,
-                transformOrigin: "left center",
+                top: 0,
+                bottom: 0,
+                insetInlineStart: 0,
+                width: `${String(Math.round(clampedProgress * 10_000) / 100)}%`,
+                transformOrigin: isRtl ? "right center" : "left center",
                 pointerEvents: "none",
               }}
               testId={props.testId !== undefined ? `${props.testId}-progress` : undefined}
             >
-              <Box
-                ariaHidden
+              <TextPrimitive
+                as="span"
                 style={{
                   position: "absolute",
                   inset: 0,
@@ -311,12 +318,12 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
                 }}
               />
               {clampedProgress > 0 && !holdState.confirmed ? (
-                <Box
-                  ariaHidden
+                <TextPrimitive
+                  as="span"
                   style={{
                     position: "absolute",
                     top: 0,
-                    right: 0,
+                    insetInlineEnd: 0,
                     bottom: 0,
                     width: 2,
                     backgroundColor: fillColor,
@@ -325,12 +332,12 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
                   }}
                 />
               ) : null}
-            </Box>
+            </TextPrimitive>
           ) : null}
 
           {progressStyle === "radial" ? (
-            <Box
-              ariaHidden
+            <TextPrimitive
+              as="span"
               style={{ display: "inline-flex", alignItems: "center" }}
               testId={props.testId !== undefined ? `${props.testId}-progress` : undefined}
             >
@@ -341,12 +348,12 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
                 viewBox={`0 0 ${radialSize} ${radialSize}`}
                 width={radialSize}
               />
-            </Box>
+            </TextPrimitive>
           ) : null}
 
           {holdState.confirmed ? (
-            <Box
-              ariaHidden
+            <TextPrimitive
+              as="span"
               style={{
                 position: "relative",
                 display: "inline-flex",
@@ -358,8 +365,8 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
               }}
             >
               {!reducedMotion ? (
-                <Box
-                  ariaHidden
+                <TextPrimitive
+                  as="span"
                   style={{
                     position: "absolute",
                     inset: -4,
@@ -373,8 +380,8 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
                   }}
                 />
               ) : null}
-              <StructuralIcon name="check" size={metrics.iconSize} />
-            </Box>
+              <Icon name="check-lg" size={metrics.iconSize} />
+            </TextPrimitive>
           ) : null}
 
           <TextPrimitive
@@ -389,7 +396,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
             {displayContent}
           </TextPrimitive>
         </SurfaceFrame>
-      </MotionView>
-    </PressablePrimitive>
+      </PressablePrimitive>
+    </MotionView>
   );
 }

@@ -1,0 +1,17 @@
+export type VolouxPreset =
+  | "flat"
+  | "elevated"
+  | "liquid-glass"
+  | "outlined"
+  | "soft"
+  | "neumorphic"
+  | "brutalist"
+  | "high-contrast"
+  | "claymorphic"
+  | "neo-brutalist"
+  | "bento"
+  | "frosted-acrylic"
+  | "skeuomorphic"
+  | "cyber-neon"
+  | "editorial"
+  | "terminal";

@@ -1,21 +1,23 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { createVirtualWindow } from "@voloux/core";
-import { useReducedMotion } from "@voloux/motion";
+import { createVirtualWindow } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   PressablePrimitive,
   ScrollViewPrimitive,
-  StructuralIcon,
   TextPrimitive,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
+import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ListProps } from "../types/list-props.js";
 
@@ -37,8 +39,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
   const [scrollOffset, setScrollOffset] = useState(0);
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [pressedKey, setPressedKey] = useState<string | null>(null);
+  const scrollOffsetRef = useRef(0);
   const endReachedFiredRef = useRef(false);
 
   const items = props.items ?? [];
@@ -62,11 +63,20 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     [items.length, itemHeight, viewportHeight, scrollOffset, overscan],
   );
 
-  const { onEndReached } = props;
+  const { onEndReached, onRefresh } = props;
+
+  const canPullToRefresh = onRefresh !== undefined && !isHorizontal;
+  const pullToRefresh = usePullToRefresh({
+    enabled: canPullToRefresh,
+    refreshing: props.refreshing,
+    isAtTop: () => scrollOffsetRef.current <= 0,
+    onRefresh,
+  });
 
   const handleScroll = useCallback(
     (metrics: ListScrollMetrics): void => {
       const nextOffset = isHorizontal ? metrics.offsetX : metrics.offsetY;
+      scrollOffsetRef.current = nextOffset;
       setScrollOffset(nextOffset);
 
       if (onEndReached !== undefined) {
@@ -142,6 +152,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
         >
           <Box
             ariaHidden
+            as="span"
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -152,12 +163,12 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                   : undefined,
             }}
           >
-            <StructuralIcon color={schemeTokens.foregroundMuted} name="refresh" size={14} />
+            <Icon color={schemeTokens.foregroundMuted} name="arrow-clockwise" size={14} />
           </Box>
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily.sans.join(", "),
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${tokens.typography.xs.lineHeight}px`,
               fontWeight: resolveFontWeight(config.typography.weights.medium),
@@ -203,7 +214,12 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                 zIndex: 1,
                 paddingInline: tokens.spacing["4"] ?? 16,
                 paddingBlock: tokens.spacing["2"] ?? 8,
-                backgroundColor: schemeTokens.ramps.neutral.step2,
+                backgroundColor: formatColorWithAlpha(
+                  parseColorToOklch(schemeTokens.ramps.neutral.step2),
+                  0.85,
+                ),
+                backdropFilter: "blur(8px)",
+                WebkitBackdropFilter: "blur(8px)",
                 borderWidth: 0,
                 borderStyle: "solid",
                 borderBottomWidth: 1,
@@ -216,7 +232,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily.sans.join(", "),
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
                   lineHeight: `${tokens.typography.xs.lineHeight}px`,
                   fontWeight: resolveFontWeight(config.typography.weights.semibold),
@@ -233,40 +249,15 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                 props.getItemKey !== undefined
                   ? props.getItemKey(item, idx)
                   : `${section.id}-${String(idx)}`;
-              const isRowHovered = hoveredKey === itemKey;
-              const isRowPressed = pressedKey === itemKey;
-              let rowBg: string | undefined;
-              if (isRowPressed) {
-                rowBg = schemeTokens.ramps.neutral.step3;
-              } else if (isRowHovered) {
-                rowBg = schemeTokens.ramps.neutral.step2;
-              }
               return (
                 <Box
                   key={itemKey}
-                  onPointerDown={() => {
-                    setPressedKey(itemKey);
-                  }}
-                  onPointerEnter={() => {
-                    setHoveredKey(itemKey);
-                  }}
-                  onPointerLeave={() => {
-                    setHoveredKey((prev) => (prev === itemKey ? null : prev));
-                    setPressedKey((prev) => (prev === itemKey ? null : prev));
-                  }}
-                  onPointerUp={() => {
-                    setPressedKey((prev) => (prev === itemKey ? null : prev));
-                  }}
                   role="listitem"
                   style={{
                     minHeight: itemHeight,
                     display: "flex",
                     flexDirection: "row",
                     alignItems: "center",
-                    backgroundColor: rowBg,
-                    transition: reducedMotion
-                      ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                     borderWidth: 0,
                     borderStyle: "solid",
                     borderBottomWidth: idx < section.items.length - 1 ? 1 : 0,
@@ -291,55 +282,25 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
       }
       const itemKey =
         props.getItemKey !== undefined ? props.getItemKey(item, slot.index) : `item-${slot.index}`;
-      const isRowHovered = hoveredKey === itemKey;
-      const isRowPressed = pressedKey === itemKey;
-      let rowBg: string | undefined;
-      if (isRowPressed) {
-        rowBg = schemeTokens.ramps.neutral.step3;
-      } else if (isRowHovered) {
-        rowBg = schemeTokens.ramps.neutral.step2;
-      }
       renderedItems.push(
         <Box
           key={itemKey}
-          onPointerDown={() => {
-            setPressedKey(itemKey);
-          }}
-          onPointerEnter={() => {
-            setHoveredKey(itemKey);
-          }}
-          onPointerLeave={() => {
-            setHoveredKey((prev) => (prev === itemKey ? null : prev));
-            setPressedKey((prev) => (prev === itemKey ? null : prev));
-          }}
-          onPointerUp={() => {
-            setPressedKey((prev) => (prev === itemKey ? null : prev));
-          }}
           role="listitem"
           style={
             isHorizontal
               ? {
                   position: "absolute",
                   top: 0,
-                  left: slot.offsetTop,
+                  insetInlineStart: slot.offsetTop,
                   width: slot.size,
                   height: "100%",
-                  backgroundColor: rowBg,
-                  transition: reducedMotion
-                    ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   boxSizing: "border-box",
                 }
               : {
                   position: "absolute",
                   top: slot.offsetTop,
-                  left: 0,
-                  right: 0,
+                  insetInline: 0,
                   height: slot.size,
-                  backgroundColor: rowBg,
-                  transition: reducedMotion
-                    ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   borderWidth: 0,
                   borderStyle: "solid",
                   borderBottomWidth: slot.index < items.length - 1 ? 1 : 0,
@@ -370,6 +331,53 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     );
   }
 
+  const pullHeader =
+    canPullToRefresh && pullToRefresh.pullDistance > 0 ? (
+      <Box
+        ariaLive="polite"
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: tokens.spacing["1.5"] ?? 6,
+          height: Math.min(56, pullToRefresh.pullDistance),
+          overflow: "hidden",
+        }}
+        testId={props.testId !== undefined ? `${props.testId}-pull-indicator` : undefined}
+      >
+        <Box
+          ariaHidden
+          as="span"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            transform: `rotate(${String(Math.round(pullToRefresh.progress * 180))}deg)`,
+          }}
+        >
+          <Icon
+            color={
+              pullToRefresh.isReady ? schemeTokens.ramps.brand.step9 : schemeTokens.foregroundMuted
+            }
+            name={pullToRefresh.isReady ? "arrow-clockwise" : "chevron-down"}
+            size={14}
+          />
+        </Box>
+        <TextPrimitive
+          as="span"
+          style={{
+            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+            fontSize: tokens.typography.xs.fontSize,
+            lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+            color: schemeTokens.foregroundMuted,
+          }}
+        >
+          {pullToRefresh.isReady ? "Release to refresh" : "Pull to refresh"}
+        </TextPrimitive>
+      </Box>
+    ) : null;
+
   const scrollContainer = (
     <ScrollViewPrimitive
       horizontal={isHorizontal}
@@ -379,8 +387,17 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
       style={scrollStyle}
       testId={isInset ? undefined : props.testId}
     >
-      {refreshBar}
-      {listContent}
+      <Box
+        onPointerCancel={canPullToRefresh ? pullToRefresh.handlers.onPointerCancel : undefined}
+        onPointerDown={canPullToRefresh ? pullToRefresh.handlers.onPointerDown : undefined}
+        onPointerMove={canPullToRefresh ? pullToRefresh.handlers.onPointerMove : undefined}
+        onPointerUp={canPullToRefresh ? pullToRefresh.handlers.onPointerUp : undefined}
+        style={{ width: "100%" }}
+      >
+        {pullHeader}
+        {refreshBar}
+        {listContent}
+      </Box>
     </ScrollViewPrimitive>
   );
 

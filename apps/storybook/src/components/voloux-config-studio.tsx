@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { resolveConfig, validateConfig } from "@voloux/config";
-import { useColorScheme } from "@voloux/surface";
-import { auditTokenContrast, compileTokens, emitWebCss } from "@voloux/tokens";
+import { resolveConfig, validateConfig } from "@voloux/ui/config";
+import { useColorScheme } from "@voloux/ui/surface";
+import { auditTokenContrast, compileTokens, emitWebCss } from "@voloux/ui/tokens";
 
 import { flatControlsToVolouxConfig } from "../utils/flat-controls-to-voloux-config.js";
 import { volouxConfigToFlatControls } from "../utils/voloux-config-to-flat-controls.js";
 
 import type { ChangeEvent, CSSProperties, ReactElement } from "react";
 
-import type { VolouxPreset } from "@voloux/config";
-import type { SemanticTone, TonalRamp } from "@voloux/tokens";
+import type { VolouxPreset } from "@voloux/ui/config";
+import type { SemanticTone, TonalRamp } from "@voloux/ui/tokens";
 
 import type { FlatConfigControls } from "../types/flat-config-controls.js";
 import type { VolouxConfigStudioProps } from "../types/voloux-config-studio-props.js";
@@ -46,6 +46,14 @@ const PRESETS: readonly VolouxPreset[] = [
   "neumorphic",
   "brutalist",
   "high-contrast",
+  "claymorphic",
+  "neo-brutalist",
+  "bento",
+  "frosted-acrylic",
+  "skeuomorphic",
+  "cyber-neon",
+  "editorial",
+  "terminal",
 ];
 
 const PRESET_SHORT_LABELS: Readonly<Record<VolouxPreset, string>> = {
@@ -57,6 +65,14 @@ const PRESET_SHORT_LABELS: Readonly<Record<VolouxPreset, string>> = {
   neumorphic: "Neumorph",
   brutalist: "Brutalist",
   "high-contrast": "Hi-Con",
+  claymorphic: "Clay",
+  "neo-brutalist": "Neo-Brut",
+  bento: "Bento",
+  "frosted-acrylic": "Acrylic",
+  skeuomorphic: "Skeuo",
+  "cyber-neon": "Cyber",
+  editorial: "Editorial",
+  terminal: "Terminal",
 };
 
 const SEMANTIC_TONES: readonly SemanticTone[] = [
@@ -125,7 +141,7 @@ export function VolouxConfigStudio({
 }: VolouxConfigStudioProps): ReactElement {
   const resolvedScheme = useColorScheme();
   const [open, setOpen] = useState(false);
-  const [dockCorner, setDockCorner] = useState<DockCorner>("left");
+  const [dockCorner, setDockCorner] = useState<DockCorner>("right");
   const [activeTab, setActiveTab] = useState<StudioTab>("core");
   const [auditFilter, setAuditFilter] = useState<AuditFilter>("all");
   const [jsonDraft, setJsonDraft] = useState<string>("");
@@ -487,7 +503,7 @@ export function VolouxConfigStudio({
 
   if (!open) {
     return (
-      <div style={panelPositionStyle}>
+      <aside aria-label="Voloux Config Studio" style={panelPositionStyle}>
         <button
           type="button"
           onClick={() => {
@@ -523,7 +539,7 @@ export function VolouxConfigStudio({
             {controls.preset}
           </span>
         </button>
-      </div>
+      </aside>
     );
   }
 
@@ -821,6 +837,8 @@ export function VolouxConfigStudio({
               "liquid-glass",
               "metallic",
               "paper",
+              "clay",
+              "crt-matte",
             ])}
             {renderRange("Translucency Opacity", "translucencyOpacity", 0, 1, 0.02)}
             {renderRange("Translucency Blur", "translucencyBlur", 0, 80, 1)}
@@ -842,6 +860,9 @@ export function VolouxConfigStudio({
               "hairline",
               "inner-glow",
               "gradient-rim",
+              "top-highlight",
+              "neon-edge",
+              "bevel",
               "none",
             ])}
             {renderRange("Border Opacity", "borderOpacity", 0, 1, 0.02)}
@@ -851,8 +872,11 @@ export function VolouxConfigStudio({
               "ambient-glow",
               "neumorphic-dual",
               "hard-offset",
+              "clay-puff",
+              "bevel-tactile",
+              "neon-glow",
             ])}
-            {renderRange("Elevation Intensity", "elevationIntensity", 0, 1, 0.02)}
+            {renderRange("Elevation Intensity", "elevationIntensity", 0, 1.5, 0.02)}
             {renderRange("Elevation Offset Scale", "elevationOffsetScale", 0, 2, 0.05)}
             {renderRange("Noise Opacity", "noiseOpacity", 0, 0.15, 0.005)}
             {renderRange("Grain Scale", "grainScale", 0.25, 3, 0.05)}
@@ -930,6 +954,98 @@ export function VolouxConfigStudio({
             {renderSelect("Haptics Intensity", "hapticsIntensity", ["subtle", "standard", "crisp"])}
             {renderBool("Audio Enabled", "audioEnabled")}
             {renderSelect("Audio Profile", "audioProfile", ["none", "subtle", "tactile"])}
+
+            <div
+              style={{
+                fontWeight: 600,
+                fontSize: 11,
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                color: "var(--vx-fg-muted)",
+                marginTop: 12,
+                marginBottom: 6,
+                paddingTop: 8,
+                borderTop: "1px solid var(--vx-border-subtle)",
+              }}
+            >
+              Gestures
+            </div>
+            {renderBool("Gestures Enabled", "gesturesEnabled")}
+            {renderRange("Swipe Threshold (px)", "gesturesSwipeThresholdPx", 16, 240, 4)}
+            {renderRange("Swipe Velocity (px/s)", "gesturesSwipeVelocityPxPerSec", 100, 2000, 20)}
+            {renderRange("Long Press Delay (ms)", "gesturesLongPressDelayMs", 200, 1500, 20)}
+            {renderRange("Double-Tap Window (ms)", "gesturesDoubleTapWindowMs", 150, 600, 10)}
+            {renderBool("Pinch Zoom", "gesturesPinchZoom")}
+            {renderBool("Rubber Band", "gesturesRubberBand")}
+            {renderBool("Pull To Refresh", "gesturesPullToRefresh")}
+
+            <div
+              style={{
+                fontWeight: 600,
+                fontSize: 11,
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                color: "var(--vx-fg-muted)",
+                marginTop: 12,
+                marginBottom: 6,
+                paddingTop: 8,
+                borderTop: "1px solid var(--vx-border-subtle)",
+              }}
+            >
+              Drag & Drop
+            </div>
+            {renderBool("Drag & Drop Enabled", "dragAndDropEnabled")}
+            {renderRange("Activation Distance (px)", "dragAndDropActivationDistancePx", 0, 32, 1)}
+            {renderBool("Touch Long-Press To Drag", "dragAndDropTouchLongPressToDrag")}
+            {renderSelect("Drop Preview Style", "dragAndDropDropPreviewStyle", [
+              "line",
+              "ghost",
+              "slot",
+            ])}
+            {renderRange("Auto-Scroll Edge (px)", "dragAndDropAutoScrollEdgePx", 0, 160, 4)}
+
+            <div
+              style={{
+                fontWeight: 600,
+                fontSize: 11,
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                color: "var(--vx-fg-muted)",
+                marginTop: 12,
+                marginBottom: 6,
+                paddingTop: 8,
+                borderTop: "1px solid var(--vx-border-subtle)",
+              }}
+            >
+              Resizing
+            </div>
+            {renderBool("Resizing Enabled", "resizingEnabled")}
+            {renderRange("Handle Hit Width (px)", "resizingHandleHitWidthPx", 4, 24, 1)}
+            {renderRange("Snap To Grid (px)", "resizingSnapToGridPx", 0, 64, 2)}
+            {renderBool("Double-Click Reset", "resizingDoubleClickReset")}
+            {renderBool("Show Dimension HUD", "resizingShowDimensionHud")}
+
+            <div
+              style={{
+                fontWeight: 600,
+                fontSize: 11,
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                color: "var(--vx-fg-muted)",
+                marginTop: 12,
+                marginBottom: 6,
+                paddingTop: 8,
+                borderTop: "1px solid var(--vx-border-subtle)",
+              }}
+            >
+              Scrubbing
+            </div>
+            {renderBool("Scrubbing Enabled", "scrubbingEnabled")}
+            {renderRange("Sensitivity", "scrubbingSensitivity", 0.25, 4, 0.05)}
+            {renderRange("Fine Multiplier (Alt)", "scrubbingFineMultiplier", 0.01, 1, 0.01)}
+            {renderRange("Coarse Multiplier (Shift)", "scrubbingCoarseMultiplier", 1, 100, 1)}
+            {renderRange("Hold-Repeat Delay (ms)", "scrubbingHoldRepeatDelayMs", 150, 1000, 10)}
+            {renderRange("Hold-Repeat Interval (ms)", "scrubbingHoldRepeatIntervalMs", 25, 300, 5)}
           </div>
         ) : undefined}
 
@@ -1227,7 +1343,14 @@ export function VolouxConfigStudio({
                 borderRadius: 6,
               }}
             >
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  fontSize: 11,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
                 <thead>
                   <tr style={{ backgroundColor: "var(--vx-neutral-2)", textAlign: "left" }}>
                     <th scope="col" style={{ padding: 4 }}>

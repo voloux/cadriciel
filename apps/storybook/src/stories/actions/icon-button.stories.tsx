@@ -1,7 +1,6 @@
 import { useState } from "react";
 
-import { StructuralIcon } from "@voloux/primitives";
-import { IconButton, Stack, Text } from "@voloux/ui";
+import { Icon, IconButton, Stack, Text } from "@voloux/ui";
 
 import { commonArgTypes } from "../../constants/common-arg-types.js";
 
@@ -87,7 +86,7 @@ const meta = {
   },
   args: {
     ariaLabel: "Create item",
-    icon: <StructuralIcon name="plus" size={16} />,
+    icon: <Icon name="plus-lg" size="md" />,
     emphasis: "soft",
     tone: "brand",
     size: "md",
@@ -116,7 +115,7 @@ export const ShapesAndEmphases: Story = {
             <IconButton
               ariaLabel={`Shape ${shape}`}
               emphasis="solid"
-              icon={<StructuralIcon name="plus" size={16} />}
+              icon={<Icon name="plus-lg" size="md" />}
               key={shape}
               shape={shape}
               tone="brand"
@@ -134,7 +133,7 @@ export const ShapesAndEmphases: Story = {
             <IconButton
               ariaLabel={`Emphasis ${emphasis}`}
               emphasis={emphasis}
-              icon={<StructuralIcon name="star" size={16} />}
+              icon={<Icon name="star" size="md" />}
               key={emphasis}
               tone="brand"
             />
@@ -157,7 +156,7 @@ export const SizesAndTones: Story = {
             <IconButton
               ariaLabel={`Size ${size}`}
               emphasis="outline"
-              icon={<StructuralIcon name="search" size={16} />}
+              icon={<Icon name="search" size="md" />}
               key={size}
               size={size}
             />
@@ -174,7 +173,7 @@ export const SizesAndTones: Story = {
             <IconButton
               ariaLabel={`Tone ${tone}`}
               emphasis="soft"
-              icon={<StructuralIcon name="info" size={16} />}
+              icon={<Icon name="info-circle" size="md" />}
               key={tone}
               tone={tone}
             />
@@ -194,10 +193,10 @@ export const InteractiveActiveAndStates: Story = {
         <Stack align="center" direction="horizontal" gap="3">
           <IconButton
             active={bookmarked}
-            activeIcon={<StructuralIcon name="check" size={16} />}
+            activeIcon={<Icon name="star-fill" size="md" />}
             ariaLabel={bookmarked ? "Remove bookmark" : "Add bookmark"}
             emphasis={bookmarked ? "solid" : "outline"}
-            icon={<StructuralIcon name="star" size={16} />}
+            icon={<Icon name="star" size="md" />}
             onPress={() => {
               setBookmarked((prev) => !prev);
             }}
@@ -212,14 +211,14 @@ export const InteractiveActiveAndStates: Story = {
           <IconButton
             ariaLabel="Loading action"
             emphasis="solid"
-            icon={<StructuralIcon name="plus" size={16} />}
+            icon={<Icon name="plus-lg" size="md" />}
             loading
           />
           <IconButton
             ariaLabel="Disabled action"
             disabled
             emphasis="outline"
-            icon={<StructuralIcon name="close" size={16} />}
+            icon={<Icon name="x-lg" size="md" />}
           />
         </Stack>
       </Stack>

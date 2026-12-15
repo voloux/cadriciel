@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { DataTableColumn } from "./data-table-column.js";
 
@@ -23,6 +23,11 @@ export interface DataTableProps<
   readonly onPageChange?: ((page: number) => void) | undefined;
   readonly renderExpandedRow?: ((row: T) => ReactNode) | undefined;
   readonly onExportCsv?: ((csv: string) => void) | undefined;
+  readonly reorderableColumns?: boolean | undefined;
+  readonly onColumnOrderChange?: ((columnKeys: readonly string[]) => void) | undefined;
+  readonly onColumnWidthsChange?: ((widths: Readonly<Record<string, number>>) => void) | undefined;
+  readonly reorderableRows?: boolean | undefined;
+  readonly onRowOrderChange?: ((rowIds: readonly string[]) => void) | undefined;
   readonly rowHeight?: number | undefined;
   readonly viewportHeight?: number | undefined;
   readonly ariaLabel?: string | undefined;

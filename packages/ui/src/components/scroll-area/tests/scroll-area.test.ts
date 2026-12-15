@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { VolouxProvider } from "@voloux/surface";
 import { renderWeb } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ScrollArea } from "../../../../dist/components/scroll-area/index.js";
 
@@ -58,8 +58,7 @@ await describe("ScrollArea", async () => {
       });
 
       assert.deepEqual(lastOffset, { x: 0, y: 40 });
-      assert.ok(view.query("[data-testid='scroll-v-fade-top']") !== null);
-      assert.ok(view.query("[data-testid='scroll-v-fade-bottom']") !== null);
+      assert.ok(viewport.style.maskImage.includes("linear-gradient"));
     } finally {
       view.unmount();
     }

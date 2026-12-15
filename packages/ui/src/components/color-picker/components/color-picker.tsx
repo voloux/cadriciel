@@ -1,31 +1,50 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
-import { useHaptics, useReducedMotion } from "@voloux/motion";
+import { createRovingFocusController } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   PressablePrimitive,
-  StructuralIcon,
+  Icon,
   TextInputPrimitive,
   TextPrimitive,
   useClipboard,
-} from "@voloux/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/surface";
-import { ContrastGuard, oklchToSrgbHex, parseColorToOklch } from "@voloux/tokens";
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { ContrastGuard, oklchToSrgbHex, parseColorToOklch } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
+import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { defaultColorSwatches } from "../constants/default-color-swatches.js";
 import { isValidHexColor } from "../utils/is-valid-hex-color.js";
 
 import type { ReactElement } from "react";
 
-import type { OklchColor } from "@voloux/tokens";
+import type { OklchColor } from "@voloux/ui/tokens";
 
 import type { ColorPickerProps } from "../types/color-picker-props.js";
 
 interface ChannelKeyEvent {
   readonly key: string;
+  readonly shiftKey?: boolean | undefined;
   readonly preventDefault: () => void;
+}
+
+type SwatchRovingKey = "ArrowRight" | "ArrowLeft" | "ArrowUp" | "ArrowDown" | "Home" | "End";
+
+function isSwatchRovingKey(key: string): key is SwatchRovingKey {
+  return (
+    key === "ArrowRight" ||
+    key === "ArrowLeft" ||
+    key === "ArrowUp" ||
+    key === "ArrowDown" ||
+    key === "Home" ||
+    key === "End"
+  );
 }
 
 interface ColorPointerEvent {
@@ -52,6 +71,87 @@ type FocusableControl = DragChannel | "copy" | "eyedropper";
 
 const CHECKERBOARD_IMAGE =
   "repeating-conic-gradient(rgba(128, 128, 128, 0.25) 0% 25%, transparent 0% 50%)";
+
+interface HsvColor {
+  readonly h: number;
+  readonly s: number;
+  readonly v: number;
+}
+
+function parseHexToHsv(hex: string): HsvColor {
+  const clean = hex.trim().replace(/^#/, "");
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (clean.length === 3 || clean.length === 4) {
+    r = Number.parseInt((clean[0] ?? "0").repeat(2), 16) / 255;
+    g = Number.parseInt((clean[1] ?? "0").repeat(2), 16) / 255;
+    b = Number.parseInt((clean[2] ?? "0").repeat(2), 16) / 255;
+  } else if (clean.length >= 6) {
+    r = Number.parseInt(clean.slice(0, 2), 16) / 255;
+    g = Number.parseInt(clean.slice(2, 4), 16) / 255;
+    b = Number.parseInt(clean.slice(4, 6), 16) / 255;
+  }
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  let h = 0;
+  if (delta > 0) {
+    if (max === r) {
+      h = 60 * (((g - b) / delta) % 6);
+    } else if (max === g) {
+      h = 60 * ((b - r) / delta + 2);
+    } else {
+      h = 60 * ((r - g) / delta + 4);
+    }
+  }
+  if (h < 0) {
+    h += 360;
+  }
+  const s = max === 0 ? 0 : delta / max;
+  return { h, s, v: max };
+}
+
+function channelToHexByte(value: number): string {
+  const clamped = Math.max(0, Math.min(255, Math.round(value * 255)));
+  return clamped.toString(16).padStart(2, "0");
+}
+
+function hsvToHex(h: number, s: number, v: number, alpha?: number): string {
+  const normalizedH = ((h % 360) + 360) % 360;
+  const clampedS = Math.max(0, Math.min(1, s));
+  const clampedV = Math.max(0, Math.min(1, v));
+  const c = clampedV * clampedS;
+  const x = c * (1 - Math.abs(((normalizedH / 60) % 2) - 1));
+  const m = clampedV - c;
+  let rPrime = 0;
+  let gPrime = 0;
+  let bPrime = 0;
+  if (normalizedH < 60) {
+    rPrime = c;
+    gPrime = x;
+  } else if (normalizedH < 120) {
+    rPrime = x;
+    gPrime = c;
+  } else if (normalizedH < 180) {
+    gPrime = c;
+    bPrime = x;
+  } else if (normalizedH < 240) {
+    gPrime = x;
+    bPrime = c;
+  } else if (normalizedH < 300) {
+    rPrime = x;
+    bPrime = c;
+  } else {
+    rPrime = c;
+    bPrime = x;
+  }
+  const baseHex = `#${channelToHexByte(rPrime + m)}${channelToHexByte(gPrime + m)}${channelToHexByte(bPrime + m)}`;
+  if (alpha !== undefined && alpha < 1) {
+    return `${baseHex}${channelToHexByte(alpha)}`;
+  }
+  return baseHex;
+}
 
 function hasEyeDropperSupport(): boolean {
   return "EyeDropper" in globalThis && typeof Reflect.get(globalThis, "EyeDropper") === "function";
@@ -144,7 +244,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const reducedMotion = useReducedMotion();
-  const haptics = useHaptics(config.interaction.haptics);
+  const tactile = useTactileFeedback();
 
   const isDisabled = props.disabled === true;
   const showAlpha = props.showAlpha === true;
@@ -155,13 +255,18 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const currentHex = isControlled ? (props.value ?? initialHex) : uncontrolledHex;
   const [hexDraft, setHexDraft] = useState<string>(currentHex);
   const [hexFocused, setHexFocused] = useState(false);
+  const [hexFocusVisible, setHexFocusVisible] = useState(false);
   const [draggingChannel, setDraggingChannel] = useState<DragChannel | null>(null);
   const [focusedControl, setFocusedControl] = useState<FocusableControl | null>(null);
+  const [focusedSwatchIndex, setFocusedSwatchIndex] = useState<number | null>(null);
+  const swatchRefs = useRef<unknown[]>([]);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const { copied, copy } = useClipboard();
   const supportsEyeDropper = hasEyeDropperSupport();
 
   const oklch = useMemo<OklchColor>(() => parseColorToOklch(currentHex), [currentHex]);
+  const hsv = useMemo<HsvColor>(() => parseHexToHsv(currentHex), [currentHex]);
+  const planeHue = hsv.s > 0.001 && hsv.v > 0.001 ? hsv.h : oklch.h;
   const swatches = props.swatches ?? defaultColorSwatches;
   const contrastBackground = props.contrastBackground ?? schemeTokens.canvas;
 
@@ -185,12 +290,12 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
         setUncontrolledHex(normalized);
       }
       setHexDraft(normalized);
-      haptics.trigger("selection");
+      tactile.trigger("selection");
       if (onChange !== undefined) {
         onChange(normalized);
       }
     },
-    [isDisabled, isControlled, haptics, onChange],
+    [isDisabled, isControlled, tactile, onChange],
   );
 
   const commitOklch = useCallback(
@@ -209,11 +314,11 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     const run = async (): Promise<void> => {
       const ok = await copy(currentHex);
       if (ok) {
-        haptics.trigger("success");
+        tactile.trigger("success");
       }
     };
     void run();
-  }, [isDisabled, copy, currentHex, haptics]);
+  }, [isDisabled, copy, currentHex, tactile]);
 
   const handleEyeDropper = useCallback((): void => {
     if (isDisabled) {
@@ -234,27 +339,39 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
       if (isDisabled) {
         return;
       }
+      const alphaChannel = showAlpha ? oklch.alpha : undefined;
+      const stepDelta = event.shiftKey === true ? 0.01 : 0.04;
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        commitOklch({ ...oklch, c: Math.min(0.4, oklch.c + 0.02) });
+        commitHex(hsvToHex(planeHue, Math.min(1, hsv.s + stepDelta), hsv.v, alphaChannel));
         return;
       }
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        commitOklch({ ...oklch, c: Math.max(0, oklch.c - 0.02) });
+        commitHex(hsvToHex(planeHue, Math.max(0, hsv.s - stepDelta), hsv.v, alphaChannel));
         return;
       }
       if (event.key === "ArrowUp") {
         event.preventDefault();
-        commitOklch({ ...oklch, l: Math.min(1, oklch.l + 0.04) });
+        commitHex(hsvToHex(planeHue, hsv.s, Math.min(1, hsv.v + stepDelta), alphaChannel));
         return;
       }
       if (event.key === "ArrowDown") {
         event.preventDefault();
-        commitOklch({ ...oklch, l: Math.max(0, oklch.l - 0.04) });
+        commitHex(hsvToHex(planeHue, hsv.s, Math.max(0, hsv.v - stepDelta), alphaChannel));
+        return;
+      }
+      if (event.key === "Home") {
+        event.preventDefault();
+        commitHex(hsvToHex(planeHue, 0, 0, alphaChannel));
+        return;
+      }
+      if (event.key === "End") {
+        event.preventDefault();
+        commitHex(hsvToHex(planeHue, 1, 1, alphaChannel));
       }
     },
-    [isDisabled, oklch, commitOklch],
+    [isDisabled, showAlpha, oklch.alpha, planeHue, hsv.s, hsv.v, commitHex],
   );
 
   const handleAlphaKeyDown = useCallback(
@@ -263,7 +380,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
         return;
       }
       const currentPercent = Math.round(oklch.alpha * 100);
-      const nextPercent = stepChannelValue(event.key, currentPercent, 0, 100, 5);
+      const stepSize = event.shiftKey === true ? 1 : 5;
+      const nextPercent = stepChannelValue(event.key, currentPercent, 0, 100, stepSize);
       if (nextPercent !== null) {
         event.preventDefault();
         commitOklch({ ...oklch, alpha: nextPercent / 100 });
@@ -289,7 +407,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
       if (isDisabled) {
         return;
       }
-      const nextHue = stepChannelValue(event.key, Math.round(oklch.h), 0, 360, 5);
+      const stepSize = event.shiftKey === true ? 1 : 5;
+      const nextHue = stepChannelValue(event.key, Math.round(oklch.h), 0, 360, stepSize);
       if (nextHue !== null) {
         event.preventDefault();
         commitOklch({ ...oklch, h: nextHue });
@@ -304,7 +423,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
         return;
       }
       const currentPercent = Math.round(oklch.l * 100);
-      const nextPercent = stepChannelValue(event.key, currentPercent, 0, 100, 2);
+      const stepSize = event.shiftKey === true ? 1 : 2;
+      const nextPercent = stepChannelValue(event.key, currentPercent, 0, 100, stepSize);
       if (nextPercent !== null) {
         event.preventDefault();
         commitOklch({ ...oklch, l: nextPercent / 100 });
@@ -318,8 +438,9 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
       if (isDisabled) {
         return;
       }
-      const currentScaled = Math.round(oklch.c * 100);
-      const nextScaled = stepChannelValue(event.key, currentScaled, 0, 40, 1);
+      const currentScaled = Number((oklch.c * 100).toFixed(2));
+      const stepSize = event.shiftKey === true ? 0.25 : 1;
+      const nextScaled = stepChannelValue(event.key, currentScaled, 0, 40, stepSize);
       if (nextScaled !== null) {
         event.preventDefault();
         commitOklch({ ...oklch, c: nextScaled / 100 });
@@ -328,13 +449,36 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     [isDisabled, oklch, commitOklch],
   );
 
+  const handleSwatchKeyDown = useCallback(
+    (currentIndex: number, event: ChannelKeyEvent): void => {
+      if (isDisabled || swatches.length === 0 || !isSwatchRovingKey(event.key)) {
+        return;
+      }
+      const controller = createRovingFocusController({
+        count: swatches.length,
+        orientation: "grid",
+        wrap: true,
+        initialIndex: currentIndex,
+      });
+      const nextIndex = controller.move(event.key);
+      if (nextIndex >= 0 && nextIndex !== currentIndex) {
+        event.preventDefault();
+        setFocusedSwatchIndex(nextIndex);
+        focusDomElement(swatchRefs.current[nextIndex]);
+      }
+    },
+    [isDisabled, swatches.length],
+  );
+
   const handleHexFocus = useCallback((): void => {
     setHexFocused(true);
+    setHexFocusVisible(shouldShowFocusRing());
     setHexDraft(currentHex);
-  }, [currentHex]);
+  }, [currentHex, shouldShowFocusRing]);
 
   const handleHexBlur = useCallback((): void => {
     setHexFocused(false);
+    setHexFocusVisible(false);
     const trimmed = hexDraft.trim();
     if (isValidHexColor(trimmed)) {
       const parsed = parseColorToOklch(trimmed);
@@ -352,7 +496,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
       if (channel === "plane") {
         const ratios = resolvePlaneRatios(event);
         if (ratios !== null) {
-          commitOklch({ ...oklch, c: ratios.x * 0.4, l: 1 - ratios.y });
+          const alphaChannel = showAlpha ? oklch.alpha : undefined;
+          commitHex(hsvToHex(planeHue, ratios.x, 1 - ratios.y, alphaChannel));
         }
         return;
       }
@@ -374,7 +519,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
       }
       commitOklch({ ...oklch, c: ratio * 0.4 });
     },
-    [isDisabled, oklch, commitOklch],
+    [isDisabled, showAlpha, oklch, planeHue, commitHex, commitOklch],
   );
 
   const handleChannelPointerDown = useCallback(
@@ -382,9 +527,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
       if (isDisabled) {
         return;
       }
-      if (event.pointerId !== undefined) {
-        event.currentTarget?.setPointerCapture?.(event.pointerId);
-      }
+      safeSetPointerCapture(event.currentTarget, event.pointerId);
       setDraggingChannel(channel);
       applyChannelPointer(channel, event);
     },
@@ -402,23 +545,20 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   );
 
   const handleChannelPointerEnd = useCallback((event: ColorPointerEvent): void => {
-    if (event.pointerId !== undefined) {
-      event.currentTarget?.releasePointerCapture?.(event.pointerId);
-    }
+    safeReleasePointerCapture(event.currentTarget, event.pointerId);
     setDraggingChannel(null);
   }, []);
 
-  const pureHueHex = useMemo(
-    () => oklchToSrgbHex({ l: 0.65, c: 0.25, h: oklch.h, alpha: 1 }),
-    [oklch.h],
-  );
+  const pureHueHex = useMemo(() => hsvToHex(planeHue, 1, 1), [planeHue]);
   const opaqueCurrentHex = useMemo(() => oklchToSrgbHex({ ...oklch, alpha: 1 }), [oklch]);
 
+  const planeXPercent = Math.max(0, Math.min(100, hsv.s * 100));
+  const planeYPercent = Math.max(0, Math.min(100, (1 - hsv.v) * 100));
   const huePercent = Math.max(0, Math.min(100, (oklch.h / 360) * 100));
   const lightnessPercent = Math.max(0, Math.min(100, oklch.l * 100));
   const chromaPercent = Math.max(0, Math.min(100, (oklch.c / 0.4) * 100));
   const alphaPercent = Math.max(0, Math.min(100, oklch.alpha * 100));
-  const fontFamily = config.typography.fontFamily.sans.join(", ");
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const monoFontFamily = config.typography.fontFamily.mono.join(", ");
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
@@ -427,6 +567,13 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     contrastRamp = schemeTokens.ramps.success;
   } else if (contrastStats.wcagRatio >= 3) {
     contrastRamp = schemeTokens.ramps.warning;
+  }
+
+  let hexInputState: "disabled" | "focus" | "rest" = "rest";
+  if (isDisabled) {
+    hexInputState = "disabled";
+  } else if (hexFocused) {
+    hexInputState = "focus";
   }
 
   return (
@@ -485,30 +632,43 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 style={{ position: "absolute", inset: 0, backgroundColor: currentHex }}
               />
             </Box>
-            <TextInputPrimitive
-              ariaLabel="Hex color value"
-              disabled={isDisabled}
-              maxLength={showAlpha ? 9 : 7}
-              onBlur={handleHexBlur}
-              onChangeText={handleHexChange}
-              onFocus={handleHexFocus}
-              placeholder={showAlpha ? "#3b82f6ff" : "#3b82f6"}
+            <SurfaceFrame
+              emphasis={config.defaults.input.emphasis}
+              focused={hexFocusVisible}
+              radius={tokens.radii.sm}
+              state={hexInputState}
               style={{
+                display: "inline-flex",
+                alignItems: "center",
                 width: showAlpha ? 108 : 96,
-                paddingBlock: 6,
-                paddingInline: 8,
-                borderRadius: tokens.radii.sm,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.borderSubtle,
-                backgroundColor: schemeTokens.canvas,
-                color: schemeTokens.foreground,
-                fontFamily: monoFontFamily,
-                fontSize: tokens.typography.sm.fontSize,
+                boxSizing: "border-box",
               }}
-              testId={props.testId !== undefined ? `${props.testId}-hex-input` : undefined}
-              value={hexFocused ? hexDraft : currentHex}
-            />
+              tier="recessed"
+              tone="neutral"
+            >
+              <TextInputPrimitive
+                ariaLabel="Hex color value"
+                disabled={isDisabled}
+                maxLength={showAlpha ? 9 : 7}
+                onBlur={handleHexBlur}
+                onChangeText={handleHexChange}
+                onFocus={handleHexFocus}
+                placeholder={showAlpha ? "#3b82f6ff" : "#3b82f6"}
+                style={{
+                  width: "100%",
+                  paddingBlock: 6,
+                  paddingInline: 8,
+                  borderWidth: 0,
+                  outline: "none",
+                  backgroundColor: "transparent",
+                  color: schemeTokens.foreground,
+                  fontFamily: monoFontFamily,
+                  fontSize: tokens.typography.sm.fontSize,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-hex-input` : undefined}
+                value={hexFocused ? hexDraft : currentHex}
+              />
+            </SurfaceFrame>
             <PressablePrimitive
               ariaLabel={copied ? "Hex color copied" : "Copy hex color"}
               disabled={isDisabled}
@@ -543,6 +703,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             >
               <Box
                 ariaHidden
+                as="span"
                 key={copied ? "copied" : "copy"}
                 style={{
                   display: "inline-flex",
@@ -554,7 +715,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                       : undefined,
                 }}
               >
-                <StructuralIcon name={copied ? "check" : "copy"} size={14} />
+                <Icon name={copied ? "check-lg" : "copy"} size={14} />
               </Box>
             </PressablePrimitive>
             {supportsEyeDropper ? (
@@ -590,7 +751,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-eyedropper` : undefined}
                 type="button"
               >
-                <StructuralIcon name="pipette" size={14} />
+                <Icon name="eyedropper" size={14} />
               </PressablePrimitive>
             ) : null}
           </Box>
@@ -613,6 +774,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
               style={{
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: 600,
+                fontVariantNumeric: "tabular-nums",
                 color: contrastRamp.step11,
                 whiteSpace: "nowrap",
               }}
@@ -625,6 +787,10 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
         <Box
           ariaDisabled={isDisabled}
           ariaLabel="Saturation and lightness plane"
+          ariaValueMax={100}
+          ariaValueMin={0}
+          ariaValueNow={Math.round(lightnessPercent)}
+          ariaValueText={`Lightness ${Math.round(lightnessPercent)}%, Chroma ${oklch.c.toFixed(2)}`}
           onBlur={() => {
             setFocusedControl((prev) => (prev === "plane" ? null : prev));
           }}
@@ -648,7 +814,6 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             width: "100%",
             height: 120,
             borderRadius: tokens.radii.md,
-            backgroundImage: `linear-gradient(to top, #000000, transparent), linear-gradient(to right, #ffffff, ${pureHueHex})`,
             borderWidth: 1,
             borderStyle: "solid",
             borderColor: schemeTokens.borderSubtle,
@@ -656,16 +821,27 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             outline: "none",
             touchAction: "none",
             cursor: isDisabled ? "not-allowed" : "pointer",
-            overflow: "hidden",
+            boxSizing: "border-box",
           }}
           tabIndex={isDisabled ? -1 : 0}
           testId={props.testId !== undefined ? `${props.testId}-plane` : undefined}
         >
           <Box
+            ariaHidden
             style={{
               position: "absolute",
-              left: `${chromaPercent}%`,
-              top: `${100 - lightnessPercent}%`,
+              inset: 0,
+              borderRadius: Math.max(0, tokens.radii.md - 1),
+              backgroundImage: `linear-gradient(to top, #000000, transparent), linear-gradient(to right, #ffffff, ${pureHueHex})`,
+              overflow: "hidden",
+              pointerEvents: "none",
+            }}
+          />
+          <Box
+            style={{
+              position: "absolute",
+              left: `${planeXPercent}%`,
+              top: `${planeYPercent}%`,
               width: 14,
               height: 14,
               transform:
@@ -703,6 +879,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 style={{
                   fontSize: tokens.typography.xs.fontSize,
                   fontFamily: monoFontFamily,
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.foreground,
                 }}
               >
@@ -737,6 +914,10 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 position: "relative",
                 height: 12,
                 borderRadius: tokens.radii.full,
+                borderWidth: 1,
+                borderStyle: "solid",
+                borderColor: schemeTokens.borderSubtle,
+                boxSizing: "border-box",
                 backgroundImage:
                   "linear-gradient(to right, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)",
                 boxShadow: focusedControl === "hue" ? focusRingShadow : undefined,
@@ -788,6 +969,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 style={{
                   fontSize: tokens.typography.xs.fontSize,
                   fontFamily: monoFontFamily,
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.foreground,
                 }}
               >
@@ -822,6 +1004,10 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 position: "relative",
                 height: 12,
                 borderRadius: tokens.radii.full,
+                borderWidth: 1,
+                borderStyle: "solid",
+                borderColor: schemeTokens.borderSubtle,
+                boxSizing: "border-box",
                 backgroundImage: "linear-gradient(to right, #000000, #ffffff)",
                 boxShadow: focusedControl === "lightness" ? focusRingShadow : undefined,
                 outline: "none",
@@ -872,6 +1058,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 style={{
                   fontSize: tokens.typography.xs.fontSize,
                   fontFamily: monoFontFamily,
+                  fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.foreground,
                 }}
               >
@@ -906,6 +1093,10 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 position: "relative",
                 height: 12,
                 borderRadius: tokens.radii.full,
+                borderWidth: 1,
+                borderStyle: "solid",
+                borderColor: schemeTokens.borderSubtle,
+                boxSizing: "border-box",
                 backgroundImage: `linear-gradient(to right, #808080, ${opaqueCurrentHex})`,
                 boxShadow: focusedControl === "chroma" ? focusRingShadow : undefined,
                 outline: "none",
@@ -959,6 +1150,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   style={{
                     fontSize: tokens.typography.xs.fontSize,
                     fontFamily: monoFontFamily,
+                    fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foreground,
                   }}
                 >
@@ -993,6 +1185,10 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   position: "relative",
                   height: 12,
                   borderRadius: tokens.radii.full,
+                  borderWidth: 1,
+                  borderStyle: "solid",
+                  borderColor: schemeTokens.borderSubtle,
+                  boxSizing: "border-box",
                   backgroundImage: `linear-gradient(to right, transparent, ${opaqueCurrentHex}), ${CHECKERBOARD_IMAGE}`,
                   backgroundSize: "100% 100%, 8px 8px",
                   boxShadow: focusedControl === "alpha" ? focusRingShadow : undefined,
@@ -1032,19 +1228,39 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
 
         {swatches.length > 0 ? (
           <Box
+            ariaLabel="Color swatches"
+            role="group"
             style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 6 }}
             testId={props.testId !== undefined ? `${props.testId}-swatches` : undefined}
           >
-            {swatches.map((swatchHex) => {
+            {swatches.map((swatchHex, swatchIdx) => {
               const isSelected = swatchHex.toLowerCase() === currentHex.toLowerCase();
+              const selectedSwatchIndex = swatches.findIndex(
+                (hex) => hex.toLowerCase() === currentHex.toLowerCase(),
+              );
+              const activeTabIndex = focusedSwatchIndex ?? Math.max(selectedSwatchIndex, 0);
+              const isTabTarget = swatchIdx === activeTabIndex;
+              const swatchTabIndex = !isDisabled && isTabTarget ? 0 : -1;
               return (
                 <PressablePrimitive
                   ariaLabel={`Select color ${swatchHex}`}
                   ariaPressed={isSelected}
                   disabled={isDisabled}
                   key={swatchHex}
+                  onBlur={() => {
+                    setFocusedSwatchIndex((prev) => (prev === swatchIdx ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedSwatchIndex(swatchIdx);
+                  }}
+                  onKeyDown={(event) => {
+                    handleSwatchKeyDown(swatchIdx, event);
+                  }}
                   onPress={() => {
                     commitHex(swatchHex);
+                  }}
+                  ref={(node) => {
+                    swatchRefs.current[swatchIdx] = node;
                   }}
                   style={{
                     width: 24,
@@ -1052,10 +1268,12 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                     padding: 0,
                     borderRadius: tokens.radii.sm,
                     backgroundColor: swatchHex,
-                    borderWidth: isSelected ? 2 : 1,
+                    borderWidth: 1,
                     borderStyle: "solid",
-                    borderColor: isSelected ? schemeTokens.focusRing : schemeTokens.borderStrong,
-                    boxShadow: isSelected ? `0 0 0 2px ${schemeTokens.focusRing}` : undefined,
+                    borderColor: schemeTokens.borderStrong,
+                    boxShadow: isSelected
+                      ? `0 0 0 2px ${schemeTokens.canvas}, 0 0 0 4px ${schemeTokens.ramps.brand.step9}`
+                      : undefined,
                     cursor: isDisabled ? "not-allowed" : "pointer",
                     animation:
                       isSelected && !reducedMotion
@@ -1065,6 +1283,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                       ? undefined
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
+                  tabIndex={swatchTabIndex}
                   testId={
                     props.testId !== undefined
                       ? `${props.testId}-swatch-${swatchHex.replace("#", "")}`

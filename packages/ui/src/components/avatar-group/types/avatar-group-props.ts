@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import type { PrimitiveStyle } from "@voloux/primitives";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { AvatarShape } from "../../avatar/types/avatar-shape.js";
 import type { AvatarSize } from "../../avatar/types/avatar-size.js";

@@ -1,6 +1,6 @@
-import { isValidColorInput } from "@voloux/config";
+import { isValidColorInput } from "@voloux/ui/config";
 
-import type { VolouxConfig } from "@voloux/config";
+import type { VolouxConfig } from "@voloux/ui/config";
 
 import type { FlatConfigControls } from "../types/flat-config-controls.js";
 
@@ -185,6 +185,38 @@ export function flatControlsToVolouxConfig(controls: FlatConfigControls): Voloux
       },
       haptics: { enabled: controls.hapticsEnabled, intensity: controls.hapticsIntensity },
       audio: { enabled: controls.audioEnabled, profile: controls.audioProfile },
+      gestures: {
+        enabled: controls.gesturesEnabled,
+        swipeThresholdPx: controls.gesturesSwipeThresholdPx,
+        swipeVelocityPxPerSec: controls.gesturesSwipeVelocityPxPerSec,
+        longPressDelayMs: controls.gesturesLongPressDelayMs,
+        doubleTapWindowMs: controls.gesturesDoubleTapWindowMs,
+        pinchZoom: controls.gesturesPinchZoom,
+        rubberBand: controls.gesturesRubberBand,
+        pullToRefresh: controls.gesturesPullToRefresh,
+      },
+      dragAndDrop: {
+        enabled: controls.dragAndDropEnabled,
+        activationDistancePx: controls.dragAndDropActivationDistancePx,
+        touchLongPressToDrag: controls.dragAndDropTouchLongPressToDrag,
+        dropPreviewStyle: controls.dragAndDropDropPreviewStyle,
+        autoScrollEdgePx: controls.dragAndDropAutoScrollEdgePx,
+      },
+      resizing: {
+        enabled: controls.resizingEnabled,
+        handleHitWidthPx: controls.resizingHandleHitWidthPx,
+        snapToGridPx: controls.resizingSnapToGridPx,
+        doubleClickReset: controls.resizingDoubleClickReset,
+        showDimensionHud: controls.resizingShowDimensionHud,
+      },
+      scrubbing: {
+        enabled: controls.scrubbingEnabled,
+        sensitivity: controls.scrubbingSensitivity,
+        fineMultiplier: controls.scrubbingFineMultiplier,
+        coarseMultiplier: controls.scrubbingCoarseMultiplier,
+        holdRepeatDelayMs: controls.scrubbingHoldRepeatDelayMs,
+        holdRepeatIntervalMs: controls.scrubbingHoldRepeatIntervalMs,
+      },
     },
     layout: {
       breakpoints: {
