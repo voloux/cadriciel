@@ -1,6 +1,126 @@
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link
   href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
   rel="stylesheet"
 />
+<style>
+  .sbdocs-wrapper {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    padding: 2.5rem 2rem 4rem;
+  }
+
+  .sbdocs-content {
+    max-width: 1160px;
+  }
+
+  .sbdocs h1:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *),
+  .sbdocs h2:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *),
+  .sbdocs h3:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *) {
+    letter-spacing: -0.025em;
+    font-weight: 700;
+  }
+
+  .sbdocs h1:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *) {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin-bottom: 0.75rem;
+  }
+
+  .sbdocs h2:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *) {
+    font-size: 1.35rem;
+    line-height: 1.3;
+    margin-top: 2.25rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+  }
+
+  .sbdocs h3:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *) {
+    font-size: 1.075rem;
+    line-height: 1.35;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .sbdocs p:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *),
+  .sbdocs li:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *) {
+    line-height: 1.65;
+  }
+
+  .sbdocs table:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *, .docblock-argstable) {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 1.25rem 0 1.75rem;
+    font-size: 0.9rem;
+  }
+
+  .sbdocs table:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *, .docblock-argstable) th {
+    background: rgba(148, 163, 184, 0.1);
+    font-weight: 600;
+    text-align: left;
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.26);
+    border-left: none;
+    border-right: none;
+    border-top: none;
+  }
+
+  .sbdocs table:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *, .docblock-argstable) td {
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    vertical-align: top;
+  }
+
+  .sbdocs
+    table:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *, .docblock-argstable)
+    tr:last-child
+    td {
+    border-bottom: none;
+  }
+
+  .sbdocs :not(pre) > code:not(.sb-unstyled *, .docs-story *, [data-vx-preset] *) {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.84em;
+    padding: 0.15em 0.42em;
+    border-radius: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(148, 163, 184, 0.12);
+  }
+
+  .sbdocs .docblock-source {
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    overflow: hidden;
+  }
+
+  .sbdocs .docblock-argstable {
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    overflow: hidden;
+  }
+
+  .toc-list-item a {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .sbdocs-wrapper:has([data-vx-welcome-page="true"]) > :not(.sbdocs-content) {
+    display: none !important;
+  }
+
+  .sbdocs-wrapper:has([data-vx-welcome-page="true"]) > .sbdocs-content {
+    max-width: 1240px;
+  }
+</style>

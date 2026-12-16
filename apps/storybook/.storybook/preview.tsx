@@ -1,9 +1,11 @@
 import { DocsContainer } from "@storybook/addon-docs/blocks";
-import { themes } from "storybook/theming/create";
 
 import { validPresets } from "@voloux/ui/config";
 
 import { StoryStage } from "../src/components/story-stage.js";
+import { VolouxDocsPage } from "../src/components/voloux-docs-page.js";
+import { volouxDarkTheme } from "../src/constants/voloux-dark-theme.js";
+import { volouxLightTheme } from "../src/constants/voloux-light-theme.js";
 
 import type { DocsContainerProps } from "@storybook/addon-docs/blocks";
 import type { Preview } from "@storybook/react-vite";
@@ -43,7 +45,7 @@ function VolouxDocsContainer(props: DocsContainerProps): ReactElement {
     globalThis.matchMedia("(prefers-color-scheme: dark)").matches;
   const isDark = scheme === "dark" || systemDark;
 
-  return <DocsContainer {...props} theme={isDark ? themes.dark : themes.light} />;
+  return <DocsContainer {...props} theme={isDark ? volouxDarkTheme : volouxLightTheme} />;
 }
 
 const preview: Preview = {
@@ -168,7 +170,11 @@ const preview: Preview = {
     layout: "fullscreen",
     a11y: { test: "todo" },
     controls: { expanded: true, matchers: { color: /(background|color)$/i, date: /Date$/i } },
-    docs: { container: VolouxDocsContainer },
+    docs: {
+      container: VolouxDocsContainer,
+      page: VolouxDocsPage,
+      toc: { headingSelector: "h2, h3", title: "On this page" },
+    },
     viewport: {
       options: {
         mobile375: {
@@ -198,13 +204,20 @@ const preview: Preview = {
       storySort: {
         order: [
           "Getting Started",
-          ["Welcome", "Architecture, Tokens & Presets"],
+          [
+            "Welcome",
+            "Configuration & CLI",
+            "Architecture, Tokens & Presets",
+            "Accessibility & Contrast",
+          ],
           "Design Labs",
           [
+            "Product Showcases",
             "Configuration Playground",
             "Brand Fidelity Benchmark",
             "Design Tokens & Contrast Matrix",
             "Motion Physics Lab",
+            "Advanced Interactions Lab",
             "All 126 Components Gallery",
           ],
           "Components",

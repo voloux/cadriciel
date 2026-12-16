@@ -58,7 +58,12 @@ function StageCanvas({
         ...surfaceBackground,
       };
     }
-    return { minHeight: "100vh", padding: 24, boxSizing: "border-box", ...surfaceBackground };
+    return {
+      minHeight: "100vh",
+      padding: "24px 24px 80px 24px",
+      boxSizing: "border-box",
+      ...surfaceBackground,
+    };
   }, [surfaceBackground, viewMode]);
 
   const dirAttr = direction === "auto" ? undefined : direction;

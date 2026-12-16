@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Icon } from "@voloux/ui";
 import { resolveConfig, validateConfig } from "@voloux/ui/config";
 import { useColorScheme } from "@voloux/ui/surface";
 import { auditTokenContrast, compileTokens, emitWebCss } from "@voloux/ui/tokens";
 
+import { studioBrandThemes } from "../constants/studio-brand-themes.js";
 import { flatControlsToVolouxConfig } from "../utils/flat-controls-to-voloux-config.js";
 import { volouxConfigToFlatControls } from "../utils/voloux-config-to-flat-controls.js";
 
@@ -130,6 +132,16 @@ const SECONDARY_BUTTON_STYLE: CSSProperties = {
   fontSize: 11,
 };
 
+const STUDIO_FOCUS_CSS = `
+[data-vx-config-studio] button:focus-visible,
+[data-vx-config-studio] select:focus-visible,
+[data-vx-config-studio] input:focus-visible,
+[data-vx-config-studio] textarea:focus-visible {
+  outline: 2px solid var(--vx-brand-9);
+  outline-offset: 2px;
+}
+`;
+
 export function VolouxConfigStudio({
   controls,
   config,
@@ -143,6 +155,7 @@ export function VolouxConfigStudio({
   const [open, setOpen] = useState(false);
   const [dockCorner, setDockCorner] = useState<DockCorner>("right");
   const [activeTab, setActiveTab] = useState<StudioTab>("core");
+  const [activeBrandId, setActiveBrandId] = useState<string | undefined>(undefined);
   const [auditFilter, setAuditFilter] = useState<AuditFilter>("all");
   const [jsonDraft, setJsonDraft] = useState<string>("");
   const [jsonDirty, setJsonDirty] = useState(false);
@@ -175,20 +188,14 @@ export function VolouxConfigStudio({
     [config, needsJson],
   );
 
-  const compiledTokens = useMemo(
-    () => (open ? compileTokens(resolveConfig(config)) : undefined),
-    [config, open],
-  );
+  const compiledTokens = useMemo(() => compileTokens(resolveConfig(config)), [config]);
 
   const compiledCss = useMemo(
-    () => (needsCss && compiledTokens !== undefined ? emitWebCss(compiledTokens) : ""),
+    () => (needsCss ? emitWebCss(compiledTokens) : ""),
     [compiledTokens, needsCss],
   );
 
-  const auditEntries = useMemo(
-    () => (compiledTokens !== undefined ? auditTokenContrast(compiledTokens) : []),
-    [compiledTokens],
-  );
+  const auditEntries = useMemo(() => auditTokenContrast(compiledTokens), [compiledTokens]);
 
   const failedAuditCount = useMemo(
     () => auditEntries.filter((entry) => !entry.passed).length,
@@ -205,17 +212,12 @@ export function VolouxConfigStudio({
     return auditEntries;
   }, [auditEntries, auditFilter, resolvedScheme]);
 
-  const activeSchemeTokens = useMemo(() => {
-    if (compiledTokens === undefined) {
-      return undefined;
-    }
-    return resolvedScheme === "dark" ? compiledTokens.dark : compiledTokens.light;
-  }, [compiledTokens, resolvedScheme]);
+  const activeSchemeTokens = useMemo(
+    () => (resolvedScheme === "dark" ? compiledTokens.dark : compiledTokens.light),
+    [compiledTokens, resolvedScheme],
+  );
 
   const getDerivedColorHex = (key: StringControlKey): string => {
-    if (compiledTokens === undefined || activeSchemeTokens === undefined) {
-      return "#64748B";
-    }
     switch (key) {
       case "secondaryColor": {
         return activeSchemeTokens.ramps.secondary.step9;
@@ -270,6 +272,7 @@ export function VolouxConfigStudio({
     key: K,
     value: FlatConfigControls[K],
   ): void => {
+    setActiveBrandId(undefined);
     setJsonDirty(false);
     setJsonError(undefined);
     onChangeControls({ ...controls, [key]: value });
@@ -286,6 +289,7 @@ export function VolouxConfigStudio({
         );
         return;
       }
+      setActiveBrandId(undefined);
       setJsonError(undefined);
       setJsonDirty(false);
       onApplyJsonConfig(flatControlsToVolouxConfig(volouxConfigToFlatControls(validation.config)));
@@ -509,14 +513,15 @@ export function VolouxConfigStudio({
 
   if (!open) {
     return (
-      <aside aria-label="Voloux Config Studio" style={panelPositionStyle}>
+      <aside aria-label="Voloux Config Studio" data-vx-config-studio="" style={panelPositionStyle}>
+        <style>{STUDIO_FOCUS_CSS}</style>
         <button
           type="button"
           onClick={() => {
             setOpen(true);
           }}
           style={{
-            display: "flex",
+            display: "inline-flex",
             alignItems: "center",
             gap: 8,
             padding: "8px 14px",
@@ -525,25 +530,58 @@ export function VolouxConfigStudio({
             backgroundColor: "var(--vx-canvas)",
             color: "var(--vx-fg)",
             fontWeight: 600,
+            fontSize: 12,
+            letterSpacing: "-0.01em",
             boxShadow:
               resolvedScheme === "dark"
-                ? "0 8px 24px rgba(0, 0, 0, 0.55)"
-                : "0 6px 20px rgba(15, 23, 42, 0.16)",
+                ? "0 10px 28px rgba(0, 0, 0, 0.52), 0 1px 2px rgba(255, 255, 255, 0.06) inset"
+                : "0 8px 24px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.06)",
             cursor: "pointer",
           }}
         >
-          <span>Voloux Config Studio</span>
+          <Icon name="sliders" size="sm" />
+          <span>Config Studio</span>
           <span
             style={{
-              padding: "2px 6px",
+              padding: "2px 7px",
               borderRadius: 999,
               fontSize: 11,
+              fontWeight: 600,
               backgroundColor: "var(--vx-brand-3)",
               color: "var(--vx-brand-11)",
             }}
           >
             {controls.preset}
           </span>
+          <span
+            aria-label={resolvedScheme === "dark" ? "Dark scheme active" : "Light scheme active"}
+            style={{ display: "inline-flex", alignItems: "center", color: "var(--vx-fg-muted)" }}
+          >
+            <Icon name={resolvedScheme === "dark" ? "moon-stars-fill" : "sun-fill"} size="xs" />
+          </span>
+          <span
+            aria-label={
+              failedAuditCount === 0
+                ? "Contrast audit passing"
+                : `${failedAuditCount} contrast failures`
+            }
+            title={
+              failedAuditCount === 0
+                ? `Contrast OK (${auditEntries.length} pairs)`
+                : `${failedAuditCount} contrast failures`
+            }
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              backgroundColor: failedAuditCount === 0 ? "#10B981" : "#EF4444",
+              boxShadow:
+                failedAuditCount === 0
+                  ? "0 0 0 2px rgba(16, 185, 129, 0.22)"
+                  : "0 0 0 2px rgba(239, 68, 68, 0.24)",
+              flexShrink: 0,
+            }}
+          />
         </button>
       </aside>
     );
@@ -552,39 +590,42 @@ export function VolouxConfigStudio({
   return (
     <aside
       aria-label="Voloux Config Studio"
+      data-vx-config-studio=""
       style={{
         ...panelPositionStyle,
-        width: 430,
+        width: 444,
         maxWidth: "calc(100vw - 32px)",
-        maxHeight: "82vh",
+        maxHeight: "84vh",
         display: "flex",
         flexDirection: "column",
         backgroundColor: "var(--vx-canvas)",
         color: "var(--vx-fg)",
         border: "1px solid var(--vx-border-strong)",
-        borderRadius: 14,
+        borderRadius: 16,
         boxShadow:
           resolvedScheme === "dark"
-            ? "0 20px 48px rgba(0, 0, 0, 0.65)"
-            : "0 18px 44px rgba(15, 23, 42, 0.24)",
+            ? "0 24px 56px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.05)"
+            : "0 22px 50px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.08)",
         overflow: "hidden",
       }}
     >
+      <style>{STUDIO_FOCUS_CSS}</style>
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          padding: "10px 12px",
+          padding: "11px 14px",
           borderBottom: "1px solid var(--vx-border-subtle)",
           backgroundColor: "var(--vx-neutral-2)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <strong style={{ fontSize: 13 }}>Voloux Config Studio</strong>
+          <Icon name="sliders" size="sm" />
+          <strong style={{ fontSize: 13, letterSpacing: "-0.01em" }}>Voloux Config Studio</strong>
           <span
             style={{
-              padding: "2px 6px",
+              padding: "2px 7px",
               borderRadius: 999,
               fontSize: 10,
               fontWeight: 600,
@@ -611,7 +652,16 @@ export function VolouxConfigStudio({
           >
             {dockCorner === "right" ? "Dock L" : "Dock R"}
           </button>
-          <button type="button" onClick={onResetPreset} style={SECONDARY_BUTTON_STYLE}>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveBrandId(undefined);
+              setJsonDirty(false);
+              setJsonError(undefined);
+              onResetPreset();
+            }}
+            style={SECONDARY_BUTTON_STYLE}
+          >
             Reset
           </button>
           <button
@@ -626,45 +676,118 @@ export function VolouxConfigStudio({
         </div>
       </div>
 
-      {/* 1-click Preset Quick-Switcher + Light/Dark + Mesh strip */}
+      {/* 1-click Brand Themes + Presets Quick-Switcher + Light/Dark + Mesh strip */}
       <div
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 6,
-          padding: "8px 10px",
+          gap: 8,
+          padding: "10px 14px",
           borderBottom: "1px solid var(--vx-border-subtle)",
           backgroundColor: "var(--vx-canvas)",
         }}
       >
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-          {PRESETS.map((presetName) => {
-            const isActive = controls.preset === presetName;
-            return (
-              <button
-                key={presetName}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => {
-                  patch("preset", presetName);
-                }}
-                style={{
-                  padding: "3px 7px",
-                  borderRadius: 6,
-                  border: "1px solid",
-                  borderColor: isActive ? "var(--vx-brand-9)" : "var(--vx-border-subtle)",
-                  backgroundColor: isActive ? "var(--vx-brand-9)" : "var(--vx-neutral-2)",
-                  color: isActive ? "var(--vx-brand-on-solid)" : "var(--vx-fg)",
-                  fontWeight: isActive ? 600 : 400,
-                  cursor: "pointer",
-                  fontSize: 10,
-                }}
-              >
-                {PRESET_SHORT_LABELS[presetName]}
-              </button>
-            );
-          })}
+        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              textTransform: "uppercase",
+              letterSpacing: "0.05em",
+              color: "var(--vx-fg-muted)",
+            }}
+          >
+            Brand Themes
+          </span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+            {studioBrandThemes.map((theme) => {
+              const isActive = activeBrandId === theme.id;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setActiveBrandId(theme.id);
+                    setJsonDirty(false);
+                    setJsonError(undefined);
+                    onApplyJsonConfig(theme.config);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    padding: "3px 8px",
+                    borderRadius: 999,
+                    border: "1px solid",
+                    borderColor: isActive ? "var(--vx-brand-9)" : "var(--vx-border-subtle)",
+                    backgroundColor: isActive ? "var(--vx-brand-3)" : "var(--vx-neutral-2)",
+                    color: isActive ? "var(--vx-brand-11)" : "var(--vx-fg)",
+                    fontWeight: isActive ? 600 : 500,
+                    cursor: "pointer",
+                    fontSize: 10,
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: 999,
+                      backgroundColor: theme.config.palette.brand,
+                      border: "1px solid rgba(128, 128, 128, 0.35)",
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span>{theme.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              textTransform: "uppercase",
+              letterSpacing: "0.05em",
+              color: "var(--vx-fg-muted)",
+            }}
+          >
+            Presets
+          </span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+            {PRESETS.map((presetName) => {
+              const isActive = controls.preset === presetName && activeBrandId === undefined;
+              return (
+                <button
+                  key={presetName}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    patch("preset", presetName);
+                  }}
+                  style={{
+                    padding: "3px 7px",
+                    borderRadius: 6,
+                    border: "1px solid",
+                    borderColor: isActive ? "var(--vx-brand-9)" : "var(--vx-border-subtle)",
+                    backgroundColor: isActive ? "var(--vx-brand-9)" : "var(--vx-neutral-2)",
+                    color: isActive ? "var(--vx-brand-on-solid)" : "var(--vx-fg)",
+                    fontWeight: isActive ? 600 : 400,
+                    cursor: "pointer",
+                    fontSize: 10,
+                  }}
+                >
+                  {PRESET_SHORT_LABELS[presetName]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <button
             type="button"
@@ -675,15 +798,22 @@ export function VolouxConfigStudio({
             style={{
               ...SECONDARY_BUTTON_STYLE,
               flex: 1,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
               fontWeight: 600,
               backgroundColor:
                 resolvedScheme === "dark" ? "var(--vx-brand-3)" : "var(--vx-neutral-2)",
               color: resolvedScheme === "dark" ? "var(--vx-brand-11)" : "var(--vx-fg)",
             }}
           >
-            {resolvedScheme === "dark"
-              ? "Scheme: Dark (Switch Light)"
-              : "Scheme: Light (Switch Dark)"}
+            <Icon name={resolvedScheme === "dark" ? "moon-stars-fill" : "sun-fill"} size="xs" />
+            <span>
+              {resolvedScheme === "dark"
+                ? "Scheme: Dark (Switch Light)"
+                : "Scheme: Light (Switch Dark)"}
+            </span>
           </button>
           <button
             type="button"
@@ -791,7 +921,7 @@ export function VolouxConfigStudio({
         role="tabpanel"
         id={`studio-panel-${activeTab}`}
         aria-labelledby={`studio-tab-${activeTab}`}
-        style={{ padding: 12, overflowY: "auto", flex: 1 }}
+        style={{ padding: 14, overflowY: "auto", flex: 1 }}
       >
         {activeTab === "core" ? (
           <div>
@@ -1178,7 +1308,7 @@ export function VolouxConfigStudio({
           </div>
         ) : undefined}
 
-        {activeTab === "tokens" && activeSchemeTokens !== undefined ? (
+        {activeTab === "tokens" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ fontWeight: 600 }}>Semantic Tonal Ramps ({resolvedScheme} scheme)</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

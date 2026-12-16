@@ -5,6 +5,7 @@
   "scripts": {
     "build": "turbo run build",
     "build-storybook": "pnpm --filter @voloux/storybook run build-storybook",
+    "build-ui-builder": "pnpm --filter @voloux/ui-builder run build",
     "check-style": "voloux-style check .",
     "check-types": "turbo run check-types",
     "fix-style": "voloux-style fix .",
@@ -12,7 +13,8 @@
     "format:check": "voloux-style format --check .",
     "lint": "voloux-style lint",
     "storybook": "pnpm --filter @voloux/storybook run storybook",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "ui-builder": "pnpm --filter @voloux/ui-builder run dev"
   },
   "devDependencies": {
     "@types/react": "19.3.3",

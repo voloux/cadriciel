@@ -9,7 +9,7 @@ const modeOptions = ["write", "preview", "split"] as const;
 const sampleMarkdown = [
   "# Voloux v2.0 Changelog",
   "",
-  "Uniform token compilation across **125 components** with zero-runtime drift.",
+  "Uniform token compilation across **126 components** with zero-runtime drift.",
   "",
   "- Added `CurrencyInput` integer minor-unit formatting",
   "- Improved keyboard navigation across `OtpInput` and `PinPad`",

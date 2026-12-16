@@ -1,0 +1,184 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Getting Started/Accessibility & Contrast" />
+
+# Accessibility & Contrast
+
+Accessibility in Voloux is enforced at token-compilation time and built into every headless state machine—not bolted on as after-the-fact overrides.
+
+---
+
+## WCAG 2.2 + APCA `ContrastGuard` Tiers
+
+During `compileTokens(config)`, `ContrastGuard` evaluates both **WCAG 2.2 luminance ratio** and **APCA perceptual lightness contrast (Lc)** across `foreground/canvas`, `foregroundMuted/canvas`, and every semantic tone's `onSolid` pairing in Light and Dark schemes.
+
+<table>
+  <thead>
+    <tr>
+      <th>
+        Tier (<code>color.contrast</code>)
+      </th>
+      <th>Text Threshold</th>
+      <th>UI Component Threshold</th>
+      <th>Evaluation Rule</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>standard</code>
+      </td>
+      <td>WCAG &ge; 4.5 or APCA Lc &ge; 58</td>
+      <td>WCAG &ge; 3.0 or APCA Lc &ge; 45</td>
+      <td>Passes when either metric meets target</td>
+    </tr>
+    <tr>
+      <td>
+        <code>high</code>
+      </td>
+      <td>WCAG &ge; 7.0 and APCA Lc &ge; 75</td>
+      <td>WCAG &ge; 4.5 and APCA Lc &ge; 60</td>
+      <td>Both metrics must pass (WCAG AAA)</td>
+    </tr>
+    <tr>
+      <td>
+        <code>apca-strict</code>
+      </td>
+      <td>WCAG &ge; 4.5 and APCA Lc &ge; 70</td>
+      <td>WCAG &ge; 3.0 and APCA Lc &ge; 55</td>
+      <td>Both metrics must pass (default for translucent glass presets)</td>
+    </tr>
+  </tbody>
+</table>
+
+### Brand Seed Preservation & CI Auditing
+
+When `color.preserveBrandSeed` is enabled, Voloux retains your exact brand hex on solid fills whenever a passing light or dark `onSolid` foreground exists (`selectOnSolidForeground` / `ensureAccessibleForeground`). If a mid-luminance seed cannot achieve readable contrast against black or white under the active tier, Voloux adjusts the rendered step to guarantee legibility and reports the shift through `voloux-ui audit-contrast`:
+
+```bash
+pnpm exec voloux-ui audit-contrast voloux.config.json
+```
+
+```ts
+import { auditTokenContrast, compileTokens, findAdjustedSeedColors } from "@voloux/ui/tokens";
+
+const tokens = compileTokens(config);
+const audit = auditTokenContrast(tokens);
+const failures = audit.filter((entry) => !entry.passed);
+const adjustedSeeds = findAdjustedSeedColors(tokens);
+```
+
+---
+
+## Keyboard Navigation & Roving Focus
+
+Composite widgets share headless keyboard controllers from `@voloux/ui/core`:
+
+- **Roving Tabindex (`createRovingFocusController`):** Manages single-tab-stop arrow-key navigation (`ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`, `Home`, `End`, orientation-aware wrapping, and disabled-item skipping) across `Tabs`, `RadioGroup`, `SegmentedControl`, `DropdownMenu`, `ContextMenu`, `TreeView`, and `Calendar`.
+- **Typeahead (`createTypeaheadController`):** Buffered prefix matching lets keyboard users jump directly to matching options inside `Select`, `Combobox`, `List`, and menus.
+- **Focus Scoping & Skip Navigation:** `Modal`, `AlertDialog`, `Drawer`, `BottomSheet`, and `CommandPalette` trap focus inside `FocusScopePrimitive` and restore focus to the trigger upon dismissal. `SkipLink` provides keyboard bypass to main content.
+- **Configurable Focus Rings:** `interaction.focusRing` controls `width` (px), `offset` (px), `style` (`solid`, `glow`, `double`), and `visibility` (`keyboard-only` via `:focus-visible` or `always` for high-visibility presets such as `high-contrast`, `brutalist`, and `terminal`).
+
+---
+
+## Unified Web + React Native ARIA Contracts
+
+Every interactive component produces a single platform-neutral ARIA descriptor in `@voloux/ui/core`. On Web, attributes attach directly (`role`, `aria-label`, `aria-checked`, `aria-expanded`, `aria-selected`, `aria-disabled`, `aria-valuemin`/`max`/`now`/`text`). On React Native, `mapAriaToNativeAccessibility` translates the exact same contract without divergence:
+
+<table>
+  <thead>
+    <tr>
+      <th>Web WAI-ARIA</th>
+      <th>React Native Accessibility Prop</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>role</code> (<code>heading</code>, <code>img</code>, <code>searchbox</code>,{" "}
+        <code>slider</code>, <code>button</code>, <code>switch</code>, <code>tab</code>, ...)
+      </td>
+      <td>
+        <code>accessibilityRole</code> (<code>header</code>, <code>image</code>, <code>search</code>
+        , <code>adjustable</code>, <code>button</code>, <code>switch</code>, <code>tab</code>, ...)
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>aria-label</code>
+      </td>
+      <td>
+        <code>accessibilityLabel</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>aria-disabled</code>, <code>aria-selected</code>, <code>aria-checked</code>,{" "}
+        <code>aria-busy</code>, <code>aria-expanded</code>
+      </td>
+      <td>
+        <code>accessibilityState</code> (<code>disabled</code>, <code>selected</code>,{" "}
+        <code>checked</code>, <code>busy</code>, <code>expanded</code>)
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>aria-valuemin</code>, <code>aria-valuemax</code>, <code>aria-valuenow</code>,{" "}
+        <code>aria-valuetext</code>
+      </td>
+      <td>
+        <code>accessibilityValue</code> (<code>min</code>, <code>max</code>, <code>now</code>,{" "}
+        <code>text</code>)
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Reduced Motion & Reduced Transparency
+
+Voloux honors both user OS preferences and explicit configuration overrides:
+
+### Reduced Motion Profiles
+
+- **`"system"` (default):** Respects `@media (prefers-reduced-motion: reduce)` on web and `AccessibilityInfo.isReduceMotionEnabled()` on React Native, collapsing spring and layout animations to near-instant transitions (`0.01ms`) without dropping state changes.
+- **`"fade"`:** Replaces spatial translations and scale springs with subtle opacity cross-fades.
+- **`"instant"`:** Disables transition durations across the provider scope regardless of OS setting.
+
+### Reduced Transparency Fallback
+
+On translucent presets (`liquid-glass` and `frosted-acrylic`), `<VolouxProvider>` detects OS `prefers-reduced-transparency: reduce` automatically—and also exposes an explicit `reducedTransparency` boolean prop. When active:
+
+- `--vx-glass-blur` collapses to `0px`, `--vx-glass-opacity` rises to `1`, and `--vx-glass-saturation` resets to `1`.
+- Backdrop blur on `Modal`, `Drawer`, `BottomSheet`, and `ActionSheet` scrims disables cleanly so foreground text retains crisp contrast over opaque surfaces.
+
+```tsx
+<VolouxProvider config={config} reducedTransparency>
+  <App />
+</VolouxProvider>
+```
+
+---
+
+## RTL Mirroring
+
+Set `layout.direction` to `"ltr"`, `"rtl"`, or `"auto"` to mirror directional layouts, logical start/end alignment (`resolveLogicalDirection`), toast anchors (`top-start`, `bottom-end`), breadcrumbs, steppers, and horizontal stacks without rewriting component markup:
+
+```json
+{ "layout": { "direction": "rtl" } }
+```
+
+---
+
+## Touch Target Minimums
+
+Configure `geometryScale.touchTargetMin` (in px) to enforce minimum interactive hit areas across buttons, switches, checkboxes, icon buttons, and slider thumbs—independent of visual `geometryScale.density`:
+
+- **WCAG 2.2 AA Minimum:** `24` px
+- **Apple HIG / Recommended Mobile Default:** `44` px
+- **Material 3 Comfortable Touch Target:** `48` px
+
+```json
+{ "geometryScale": { "density": "compact", "touchTargetMin": 44 } }
+```

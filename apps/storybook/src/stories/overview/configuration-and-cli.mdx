@@ -1,0 +1,221 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Getting Started/Configuration & CLI" />
+
+# Configuration & CLI Guide
+
+Every Voloux workspace is driven by a single declarative `voloux.config.json` file. The same file validates in CI, compiles CSS and React Native token modules via `voloux-ui`, and powers `<VolouxProvider>` at runtime with zero CSS-in-JS runtime overhead.
+
+---
+
+## Schema Structure: 5 Required + 10 Optional Axes
+
+The root schema separates five mandatory design foundations from ten progressive override axes:
+
+- **5 Required Axes:** `version`, `preset`, `palette`, `typography`, and `geometry`.
+- **10 Optional Axes:** `$schema`, `color`, `surface`, `typographyScale`, `geometryScale`, `motion`, `interaction`, `layout`, `icons`, and `defaults`.
+
+Any omitted optional axis inherits calibrated defaults from the selected `preset`.
+
+### Minimal Configuration
+
+Five keys plus `$schema` are enough to compile all 126 components for both Light and Dark schemes:
+
+```json
+{
+  "$schema": "https://voloux.dev/schemas/config-v1.json",
+  "version": "1.0",
+  "preset": "elevated",
+  "palette": { "brand": "#2563EB", "neutral": "#64748B" },
+  "typography": { "fontFamily": { "sans": ["Inter", "system-ui", "sans-serif"] }, "baseSize": 16 },
+  "geometry": { "spacingUnit": 4, "radiusBase": 10 }
+}
+```
+
+### Full Brand Configuration
+
+High-fidelity product themes layer explicit canvas, surface, foreground, elevation, typography, interaction, and component defaults on top of a baseline preset:
+
+```json
+{
+  "$schema": "https://voloux.dev/schemas/config-v1.json",
+  "version": "1.0",
+  "preset": "elevated",
+  "palette": { "brand": "#635BFF", "neutral": "#425466" },
+  "typography": { "fontFamily": { "sans": ["Inter", "system-ui", "sans-serif"] }, "baseSize": 15 },
+  "geometry": { "spacingUnit": 4, "radiusBase": 8 },
+  "color": {
+    "scheme": "system",
+    "contrast": "standard",
+    "preserveBrandSeed": true,
+    "canvas": { "light": "#F6F9FC", "dark": "#0B111E" },
+    "surface": { "light": "#FFFFFF", "dark": "#121A2B" },
+    "surfaceRecessed": { "light": "#EEF3F8", "dark": "#0E1524" },
+    "foreground": { "light": "#0A2540", "dark": "#F8FAFC" },
+    "foregroundMuted": { "light": "#425466", "dark": "#94A3B8" },
+    "border": { "light": "#E3E8EE", "dark": "#23304A" }
+  },
+  "surface": {
+    "elevation": { "model": "layered-shadow", "intensity": 0.9, "shadowTint": "brand" },
+    "border": { "width": 1, "style": "hairline" }
+  },
+  "typographyScale": { "headingLetterSpacing": -0.025, "tabularNumerals": true },
+  "geometryScale": {
+    "density": "comfortable",
+    "concentricRadius": true,
+    "radiusMultiplier": 1,
+    "touchTargetMin": 44
+  },
+  "motion": { "profile": "fluid", "reducedMotion": "system" },
+  "interaction": { "haptics": "subtle", "audio": "none" },
+  "layout": { "direction": "ltr", "adaptivePresentation": "auto" },
+  "defaults": {
+    "button": { "emphasis": "solid", "shape": "pill", "fontWeight": "semibold" },
+    "input": { "emphasis": "outline", "shape": "rounded", "borderless": false },
+    "card": { "emphasis": "outline", "radius": "lg" },
+    "badge": { "emphasis": "soft", "shape": "pill", "textTransform": "none" },
+    "switch": { "shape": "pill" },
+    "tabs": { "variant": "underline" },
+    "avatar": { "shape": "circle" }
+  }
+}
+```
+
+> **Borderless surfaces:** Set `surface.border.width` to `0` instead of a separate style token. Valid `surface.border.style` values are `solid`, `hairline`, `inner-glow`, `gradient-rim`, `top-highlight`, `neon-edge`, and `bevel`.
+
+---
+
+## The `voloux-ui` CLI
+
+Installing `@voloux/ui` provides the `voloux-ui` binary with four focused commands:
+
+<table>
+  <thead>
+    <tr>
+      <th>Command</th>
+      <th>Flags</th>
+      <th>Purpose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>voloux-ui init</code>
+      </td>
+      <td>
+        <code>--preset &lt;name&gt;</code>, <code>--out &lt;path&gt;</code>, <code>--force</code>
+      </td>
+      <td>
+        Writes a starter <code>voloux.config.json</code> (defaults to <code>liquid-glass</code> and
+        refuses to overwrite existing files unless <code>--force</code> is passed)
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>voloux-ui validate</code>
+      </td>
+      <td>
+        <code>[path]</code>
+      </td>
+      <td>
+        Validates JSON syntax and every schema constraint; exits non-zero with exact field paths on
+        error
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>voloux-ui compile</code>
+      </td>
+      <td>
+        <code>[path]</code>, <code>--out-dir &lt;dir&gt;</code>, <code>--tailwind</code>
+      </td>
+      <td>
+        Emits <code>voloux.css</code>, <code>voloux.tokens.native.ts</code>,{" "}
+        <code>voloux.schema.json</code>, and (with <code>--tailwind</code>){" "}
+        <code>voloux.tailwind.css</code> into <code>voloux-generated/</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>voloux-ui audit-contrast</code>
+      </td>
+      <td>
+        <code>[path]</code>
+      </td>
+      <td>
+        Runs WCAG 2.2 + APCA contrast checks across all eight semantic tones in Light and Dark
+        schemes, and warns if any configured brand seed had to shift for legibility
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+```bash
+# Scaffold, validate, audit, and emit static CSS + Tailwind v4 + React Native tokens
+pnpm exec voloux-ui init --preset bento
+pnpm exec voloux-ui validate voloux.config.json
+pnpm exec voloux-ui audit-contrast voloux.config.json
+pnpm exec voloux-ui compile voloux.config.json --out-dir src/generated --tailwind
+```
+
+---
+
+## Nested `<VolouxProvider>` Scoping
+
+`<VolouxProvider>` supports arbitrary nesting. Pass a full `VolouxConfig` at the application root and a `PartialVolouxConfig` inside any subtree to override a preset, color scheme, brand palette, or density without affecting sibling subtrees.
+
+```tsx
+import { Button, Card, Stack, VolouxProvider } from "@voloux/ui";
+import rootConfig from "./voloux.config.json";
+
+export function WorkspaceShell() {
+  return (
+    <VolouxProvider config={rootConfig} injectGlobalCss>
+      <Stack direction="vertical" gap="6">
+        <Card header="Primary Workspace">
+          <Button emphasis="solid">Inherits Root Config</Button>
+        </Card>
+
+        {/* Nested provider deep-merges partial overrides onto the parent config */}
+        <VolouxProvider
+          config={{
+            preset: "cyber-neon",
+            color: { scheme: "dark" },
+            palette: { brand: "#06B6D4" },
+          }}
+        >
+          <Card header="Isolated Preview Pane">
+            <Button emphasis="outline">Scoped CSS Variables</Button>
+          </Card>
+        </VolouxProvider>
+      </Stack>
+    </VolouxProvider>
+  );
+}
+```
+
+### Provider Props
+
+- `config?: VolouxConfig | PartialVolouxConfig` — Full root config or partial override merged with parent context.
+- `scheme?: "system" | "light" | "dark"` — Explicit scheme override (takes precedence over `config.color.scheme`).
+- `reducedTransparency?: boolean` — Forces opaque surfaces and disables backdrop blur (falls back to OS preference).
+- `injectGlobalCss?: boolean` — Emits root `:root` CSS custom properties and runtime utility rules once at the top level.
+
+---
+
+## React Web & React Native / Expo Entry Points
+
+`@voloux/ui` ships conditional exports in `package.json` (`browser`, `react-native`, and `default`), so Vite, Next.js, Metro, and Expo resolve the matching platform implementation automatically:
+
+```tsx
+// Identical imports on React Web, React Native, and Expo
+import { Button, Card, Stack, VolouxProvider } from "@voloux/ui";
+
+// Tree-shakeable domain subpaths
+import { DataTable, KanbanBoard } from "@voloux/ui/collections";
+import { validateConfig, resolveConfig } from "@voloux/ui/config";
+import { compileTokens, auditTokenContrast } from "@voloux/ui/tokens";
+```
+
+- **Web (`browser` / `default`):** Uses `@voloux/ui/primitives`, `@voloux/ui/surface`, and `@voloux/ui/motion` `.web.js` entry points—emitting scoped CSS custom properties, `backdrop-filter` glass optics, and RK4 spring `linear()` curves.
+- **React Native & Expo (`react-native`):** Resolves `.native.js` entry points using React Native `View`, `Text`, `Pressable`, native accessibility props (`accessibilityRole`, `accessibilityState`, `accessibilityValue`), and spring-driven animation hooks.

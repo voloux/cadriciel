@@ -1,0 +1,25 @@
+{
+  "name": "@voloux/ui-builder",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --project tsconfig.json --noEmit && next build",
+    "check-types": "tsc --project tsconfig.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
+    "dev": "next dev --port 3000",
+    "start": "next start --port 3000",
+    "test": "node --test ./tests/ui-builder-coverage.test.ts"
+  },
+  "dependencies": {
+    "@voloux/ui": "workspace:*",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@voloux/style": "workspace:*"
+  }
+}

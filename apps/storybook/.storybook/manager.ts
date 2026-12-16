@@ -1,23 +1,5 @@
 import { addons } from "storybook/manager-api";
-import { create } from "storybook/theming/create";
 
-const volouxTheme = create({
-  base: "light",
-  brandTitle: "Voloux Design System",
-  brandUrl: "./",
-  colorPrimary: "#2563EB",
-  colorSecondary: "#2563EB",
-  appBg: "#F8FAFC",
-  appContentBg: "#FFFFFF",
-  appBorderColor: "#E2E8F0",
-  appBorderRadius: 10,
-  fontBase: '"Inter", system-ui, -apple-system, sans-serif',
-  fontCode: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
-  textColor: "#0F172A",
-  textMutedColor: "#475569",
-  barTextColor: "#334155",
-  barSelectedColor: "#2563EB",
-  barHoverColor: "#1D4ED8",
-});
+import { volouxLightTheme } from "../src/constants/voloux-light-theme.js";
 
-addons.setConfig({ theme: volouxTheme, sidebar: { showRoots: true } });
+addons.setConfig({ theme: volouxLightTheme, sidebar: { showRoots: true } });

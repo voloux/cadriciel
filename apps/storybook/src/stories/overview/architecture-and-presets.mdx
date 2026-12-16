@@ -4,13 +4,13 @@ import { Meta } from "@storybook/addon-docs/blocks";
 
 # Voloux Architecture, Tokens & Presets
 
-Voloux is a configuration-driven, multi-platform design system built for **React Web** and **React Native**. Shipped as a single zero-runtime-dependency package (`@voloux/ui`), a single declarative `voloux.config.json` file compiles deterministic OKLCH color ramps, contrast-verified foreground pairs, concentric geometry, optical surface recipes, and spring physics uniformly across all 126 UI components and 2,078 embedded Bootstrap Icons.
+Voloux is a configuration-driven, cross-platform design system built for **React Web** and **React Native**. Shipped as a single zero-runtime-dependency package (`@voloux/ui`), one declarative `voloux.config.json` file compiles deterministic OKLCH color ramps, contrast-verified foreground pairs, concentric geometry, optical surface recipes, and RK4 spring physics uniformly across all 126 UI components and 2,078 embedded Bootstrap Icons.
 
 ---
 
 ## Declarative Configuration: 5 Required + 10 Optional Axes
 
-Every Voloux workspace starts with five required root keys and can progressively override up to ten optional specialization axes without touching component code.
+Every Voloux workspace starts with five required root keys and can progressively override up to ten optional specialization axes without modifying component code.
 
 ### 5 Required Root Axes
 
@@ -38,7 +38,7 @@ Every Voloux workspace starts with five required root keys and can progressively
       </td>
       <td>Baseline surface, elevation, border, and optics recipe</td>
       <td>
-        <code>"elevated"</code>, <code>"liquid-glass"</code>, <code>"brutalist"</code>
+        <code>"elevated"</code>, <code>"liquid-glass"</code>, <code>"bento"</code>
       </td>
     </tr>
     <tr>
@@ -106,9 +106,13 @@ Every Voloux workspace starts with five required root keys and can progressively
       <td>
         <code>scheme</code> (<code>system</code>/<code>light</code>/<code>dark</code>),{" "}
         <code>contrast</code> (<code>standard</code>/<code>high</code>/<code>apca-strict</code>),{" "}
-        <code>darkModel</code>, <code>chromaScale</code>, semantic overrides (<code>secondary</code>
-        , <code>accent</code>, <code>success</code>, <code>warning</code>, <code>danger</code>,{" "}
-        <code>info</code>), and custom light/dark canvases
+        <code>darkModel</code> (<code>tonal-lift</code>/<code>hairline</code>/<code>shadow</code>/
+        <code>glass-luminance</code>), <code>chromaScale</code>, <code>preserveBrandSeed</code>,
+        semantic overrides (<code>secondary</code>, <code>accent</code>, <code>success</code>,{" "}
+        <code>warning</code>, <code>danger</code>, <code>info</code>), and explicit light/dark
+        overrides for <code>canvas</code>, <code>brand</code>, <code>surface</code>,{" "}
+        <code>surfaceRecessed</code>, <code>foreground</code>, <code>foregroundMuted</code>, and{" "}
+        <code>border</code>
       </td>
     </tr>
     <tr>
@@ -118,13 +122,18 @@ Every Voloux workspace starts with five required root keys and can progressively
       <td>
         Material (<code>matte</code>, <code>frosted</code>, <code>liquid-glass</code>,{" "}
         <code>metallic</code>, <code>paper</code>, <code>clay</code>, <code>crt-matte</code>),
-        translucency blur/opacity/saturation, optical refraction/specular/Fresnel/chromatic
-        aberration, border style (<code>solid</code>, <code>hairline</code>, <code>inner-glow</code>
-        , <code>gradient-rim</code>, <code>top-highlight</code>, <code>neon-edge</code>,{" "}
-        <code>bevel</code>, <code>none</code>), elevation model (<code>none</code>,{" "}
-        <code>layered-shadow</code>, <code>ambient-glow</code>, <code>neumorphic-dual</code>,{" "}
-        <code>hard-offset</code>, <code>clay-puff</code>, <code>bevel-tactile</code>,{" "}
-        <code>neon-glow</code>), and tactile noise grain
+        translucency (<code>opacity</code>, <code>blur</code>, <code>saturation</code>,{" "}
+        <code>tintStrength</code>), optical refraction (<code>specularIntensity</code>,{" "}
+        <code>fresnelEdge</code>, <code>lightAngle</code>), border (<code>width</code>—set{" "}
+        <code>0</code> for borderless surfaces, <code>style</code>: <code>solid</code>,{" "}
+        <code>hairline</code>, <code>inner-glow</code>, <code>gradient-rim</code>,{" "}
+        <code>top-highlight</code>, <code>neon-edge</code>, <code>bevel</code>; <code>opacity</code>
+        , <code>colorMode</code>), elevation model (<code>none</code>, <code>layered-shadow</code>,{" "}
+        <code>ambient-glow</code>, <code>neumorphic-dual</code>, <code>hard-offset</code>,{" "}
+        <code>clay-puff</code>, <code>bevel-tactile</code>, <code>neon-glow</code>,{" "}
+        <code>bottom-lip</code>) with <code>intensity</code>, <code>offsetScale</code>, and{" "}
+        <code>shadowTint</code>, plus tactile noise grain (<code>texture.noiseOpacity</code>,{" "}
+        <code>texture.grainScale</code>)
       </td>
     </tr>
     <tr>
@@ -132,9 +141,11 @@ Every Voloux workspace starts with five required root keys and can progressively
         <code>typographyScale</code>
       </td>
       <td>
-        Display/serif/mono stacks, modular <code>scaleRatio</code>, font weights,{" "}
-        <code>lineHeightScale</code>, <code>letterSpacingOffset</code>, <code>tabularNumerals</code>
-        , <code>opticalSizing</code>, and <code>maxFontScale</code>
+        <code>display</code>/<code>serif</code>/<code>mono</code> stacks, role assignments (
+        <code>body</code>, <code>heading</code>, <code>ui</code>), modular <code>scaleRatio</code>,
+        font weights, <code>lineHeightScale</code>, <code>letterSpacingOffset</code>,{" "}
+        <code>headingLetterSpacing</code>, <code>headingTransform</code>, <code>uiTransform</code>,{" "}
+        <code>tabularNumerals</code>, <code>opticalSizing</code>, and <code>maxFontScale</code>
       </td>
     </tr>
     <tr>
@@ -143,8 +154,8 @@ Every Voloux workspace starts with five required root keys and can progressively
       </td>
       <td>
         <code>density</code> (<code>compact</code>/<code>comfortable</code>/<code>spacious</code>),{" "}
-        <code>concentricRadius</code>, <code>touchTargetMin</code>, <code>controlHeightRatio</code>,
-        and <code>borderRadiusCap</code>
+        <code>concentricRadius</code>, <code>touchTargetMin</code>, <code>controlHeightRatio</code>,{" "}
+        <code>borderRadiusCap</code>, and <code>radiusMultiplier</code>
       </td>
     </tr>
     <tr>
@@ -165,7 +176,11 @@ Every Voloux workspace starts with five required root keys and can progressively
       <td>
         Press scale/opacity/effect (<code>ripple</code>/<code>tint</code>/
         <code>specular-shift</code>/<code>indent</code>/<code>none</code>), hover
-        lift/glow/magnetism, focus ring width/offset/style/visibility, haptics, and audio feedback
+        lift/glow/magnetism, focus ring width/offset/style/visibility, scalar <code>haptics</code> (
+        <code>none</code>/<code>subtle</code>/<code>standard</code>/<code>crisp</code>), scalar{" "}
+        <code>audio</code> (<code>none</code>/<code>subtle</code>/<code>tactile</code>), plus{" "}
+        <code>gestures</code>, <code>dragAndDrop</code>, <code>resizing</code>, and{" "}
+        <code>scrubbing</code>
       </td>
     </tr>
     <tr>
@@ -192,8 +207,14 @@ Every Voloux workspace starts with five required root keys and can progressively
         <code>defaults</code>
       </td>
       <td>
-        Component defaults for button emphasis, input emphasis, sheet backdrop blur, toast position,
-        and calendar first day of week
+        Component defaults for <code>button</code> (<code>emphasis</code>, <code>shape</code>,{" "}
+        <code>fontWeight</code>, <code>textTransform</code>), <code>input</code> (
+        <code>emphasis</code>, <code>shape</code>, <code>borderless</code>), <code>card</code> (
+        <code>emphasis</code>, <code>tier</code>, <code>radius</code>), <code>badge</code> (
+        <code>emphasis</code>, <code>shape</code>, <code>textTransform</code>), <code>tabs</code> (
+        <code>variant</code>), <code>avatar</code> (<code>shape</code>), <code>switch</code> (
+        <code>shape</code>), <code>sheet</code> (<code>backdropBlur</code>), <code>toast</code> (
+        <code>position</code>), and <code>date</code> (<code>firstDayOfWeek</code>)
       </td>
     </tr>
   </tbody>
@@ -224,7 +245,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>matte</code>
       </td>
       <td>
-        <code>solid</code>
+        <code>solid</code> (1px)
       </td>
       <td>
         <code>none</code>
@@ -236,15 +257,15 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>elevated</code>
       </td>
       <td>
-        <code>matte</code>
+        <code>paper</code>
       </td>
       <td>
-        <code>hairline</code>
+        <code>hairline</code> (1px)
       </td>
       <td>
         <code>layered-shadow</code>
       </td>
-      <td>Balanced multi-layer shadow depth</td>
+      <td>Balanced multi-layer shadow depth on warm paper cards</td>
     </tr>
     <tr>
       <td>
@@ -254,7 +275,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>liquid-glass</code>
       </td>
       <td>
-        <code>gradient-rim</code>
+        <code>gradient-rim</code> (1px)
       </td>
       <td>
         <code>ambient-glow</code>
@@ -269,7 +290,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>matte</code>
       </td>
       <td>
-        <code>solid</code>
+        <code>solid</code> (1px)
       </td>
       <td>
         <code>none</code>
@@ -284,12 +305,12 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>paper</code>
       </td>
       <td>
-        <code>none</code>
+        <code>solid</code> (<code>width: 0</code>)
       </td>
       <td>
         <code>ambient-glow</code>
       </td>
-      <td>Low-contrast tonal fills with gentle warmth</td>
+      <td>Borderless low-contrast tonal fills with gentle warmth</td>
     </tr>
     <tr>
       <td>
@@ -299,12 +320,12 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>matte</code>
       </td>
       <td>
-        <code>inner-glow</code>
+        <code>solid</code> (<code>width: 0</code>)
       </td>
       <td>
         <code>neumorphic-dual</code>
       </td>
-      <td>Extruded dual-light tactile surfaces</td>
+      <td>Borderless extruded dual-light tactile surfaces</td>
     </tr>
     <tr>
       <td>
@@ -314,7 +335,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>matte</code>
       </td>
       <td>
-        <code>solid</code>
+        <code>solid</code> (2px)
       </td>
       <td>
         <code>hard-offset</code>
@@ -329,7 +350,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>matte</code>
       </td>
       <td>
-        <code>solid</code>
+        <code>solid</code> (2px)
       </td>
       <td>
         <code>none</code>
@@ -344,7 +365,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>clay</code>
       </td>
       <td>
-        <code>inner-glow</code>
+        <code>inner-glow</code> (1px)
       </td>
       <td>
         <code>clay-puff</code>
@@ -359,7 +380,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>matte</code>
       </td>
       <td>
-        <code>solid</code>
+        <code>solid</code> (2.5px)
       </td>
       <td>
         <code>hard-offset</code>
@@ -374,7 +395,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>matte</code>
       </td>
       <td>
-        <code>top-highlight</code>
+        <code>top-highlight</code> (1px)
       </td>
       <td>
         <code>layered-shadow</code>
@@ -389,7 +410,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>frosted</code>
       </td>
       <td>
-        <code>inner-glow</code>
+        <code>inner-glow</code> (1px)
       </td>
       <td>
         <code>layered-shadow</code>
@@ -404,7 +425,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>metallic</code>
       </td>
       <td>
-        <code>bevel</code>
+        <code>bevel</code> (1px)
       </td>
       <td>
         <code>bevel-tactile</code>
@@ -419,7 +440,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>matte</code>
       </td>
       <td>
-        <code>neon-edge</code>
+        <code>neon-edge</code> (1.5px)
       </td>
       <td>
         <code>neon-glow</code>
@@ -434,12 +455,12 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>paper</code>
       </td>
       <td>
-        <code>hairline</code>
+        <code>solid</code> (1px)
       </td>
       <td>
         <code>none</code>
       </td>
-      <td>Warm archival Swiss print minimalism with crisp hairline rules</td>
+      <td>Warm archival Swiss print minimalism with crisp structural rules</td>
     </tr>
     <tr>
       <td>
@@ -449,7 +470,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
         <code>crt-matte</code>
       </td>
       <td>
-        <code>solid</code>
+        <code>solid</code> (1px)
       </td>
       <td>
         <code>none</code>

@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { resolveConfig, validateConfig, validPresets } from "@voloux/ui/config";
 
 import { defaultStorybookConfig } from "../src/constants/default-storybook-config.ts";
+import { studioBrandThemes } from "../src/constants/studio-brand-themes.ts";
+import { welcomeShowcasePresets } from "../src/constants/welcome-showcase-presets.ts";
 import { flatControlsToVolouxConfig } from "../src/utils/flat-controls-to-voloux-config.ts";
 import { volouxConfigToFlatControls } from "../src/utils/voloux-config-to-flat-controls.ts";
 
@@ -239,16 +241,45 @@ await describe("@voloux/storybook complete 126-component and configuration cover
     assert.deepEqual(reResolved.color.foregroundMuted, { light: "#475569", dark: "#94A3B8" });
   });
 
-  await it("builds storybook-static/index.json indexing Overview and all 126 component titles", () => {
+  await it("validates every curated Welcome showcase preset and Config Studio brand theme", () => {
+    assert.ok(welcomeShowcasePresets.length >= 10);
+    assert.ok(studioBrandThemes.length >= 10);
+    for (const item of welcomeShowcasePresets) {
+      const validation = validateConfig(item.config);
+      assert.equal(
+        validation.ok,
+        true,
+        `Invalid welcomeShowcasePresets entry "${item.id}": ${JSON.stringify(validation.issues)}`,
+      );
+    }
+    for (const theme of studioBrandThemes) {
+      const validation = validateConfig(theme.config);
+      assert.equal(
+        validation.ok,
+        true,
+        `Invalid studioBrandThemes entry "${theme.id}": ${JSON.stringify(validation.issues)}`,
+      );
+    }
+  });
+
+  await it("builds storybook-static/index.json indexing Overview, public assets, and all 126 component titles", () => {
     assert.ok(
       existsSync(indexJsonPath),
       "Expected apps/storybook/storybook-static/index.json to exist (run pnpm run build-storybook first)",
     );
+    for (const assetName of ["favicon.svg", "voloux-wordmark-light.svg", "og-card.svg"]) {
+      assert.ok(
+        existsSync(resolve(storybookRoot, "storybook-static", assetName)),
+        `Expected public static asset "${assetName}" in apps/storybook/storybook-static/`,
+      );
+    }
     const raw: unknown = JSON.parse(readFileSync(indexJsonPath, "utf8"));
     const uniqueTitles = new Set<string>();
+    const entryIds: string[] = [];
     if (typeof raw === "object" && raw !== null && "entries" in raw) {
       const entriesRecord = raw.entries;
       if (typeof entriesRecord === "object" && entriesRecord !== null) {
+        entryIds.push(...Object.keys(entriesRecord));
         const entryValues: unknown[] = Object.values(entriesRecord);
         for (const value of entryValues) {
           if (
@@ -263,11 +294,31 @@ await describe("@voloux/storybook complete 126-component and configuration cover
       }
     }
 
+    assert.equal(
+      entryIds[0],
+      "getting-started-welcome--docs",
+      `Expected Getting Started/Welcome to be the first indexed entry (found ${String(entryIds[0])})`,
+    );
+    const productShowcasesIndex = entryIds.indexOf(
+      "design-labs-product-showcases--saa-s-analytics-dashboard",
+    );
+    const firstComponentIndex = entryIds.findIndex((id) => id.startsWith("components-"));
+    assert.ok(productShowcasesIndex > 0, "Expected Product Showcases entry in index.json");
+    assert.ok(
+      firstComponentIndex > productShowcasesIndex,
+      "Expected Design Labs to appear before Components in sorted sidebar order",
+    );
+
     assert.ok(uniqueTitles.has("Getting Started/Welcome"));
+    assert.ok(uniqueTitles.has("Getting Started/Configuration & CLI"));
     assert.ok(uniqueTitles.has("Getting Started/Architecture, Tokens & Presets"));
+    assert.ok(uniqueTitles.has("Getting Started/Accessibility & Contrast"));
+    assert.ok(uniqueTitles.has("Design Labs/Product Showcases"));
     assert.ok(uniqueTitles.has("Design Labs/Configuration Playground"));
+    assert.ok(uniqueTitles.has("Design Labs/Brand Fidelity Benchmark"));
     assert.ok(uniqueTitles.has("Design Labs/Design Tokens & Contrast Matrix"));
     assert.ok(uniqueTitles.has("Design Labs/Motion Physics Lab"));
+    assert.ok(uniqueTitles.has("Design Labs/Advanced Interactions Lab"));
     assert.ok(uniqueTitles.has("Design Labs/All 126 Components Gallery"));
 
     const componentTitles = [...uniqueTitles].filter((title) => title.startsWith("Components/"));

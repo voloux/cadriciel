@@ -383,7 +383,7 @@ const INITIAL_NOTIFICATIONS: NotificationItemList = [
   {
     id: "notif-3",
     title: "Storybook coverage verified",
-    description: "All 125 component stories and overview labs indexed cleanly.",
+    description: "All 126 component stories and overview labs indexed cleanly.",
     category: "QA",
     timestamp: "1h ago",
     read: true,
