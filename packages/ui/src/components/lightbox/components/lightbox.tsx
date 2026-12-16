@@ -50,7 +50,6 @@ interface LightboxPointerEvent {
 const DEFAULT_MIN_ZOOM = 1;
 const DEFAULT_MAX_ZOOM = 3;
 const DEFAULT_ZOOM_STEP = 0.5;
-const DOUBLE_CLICK_THRESHOLD_MS = 350;
 
 export function Lightbox(props: LightboxProps): ReactElement | null {
   const {
@@ -83,7 +82,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
 
-  useBodyScrollLock(open);
+  useBodyScrollLock(open && items.length > 0);
   const presence = usePresence(open, { exitDurationMs: 160 });
   const isExiting = presence.phase === "exiting";
 
@@ -92,6 +91,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ readonly x: number; readonly y: number }>({ x: 0, y: 0 });
   const lastClickTimeRef = useRef<number>(0);
+  const lastPinchDoubleTapMsRef = useRef<number>(0);
   const pointerDownInsideContentRef = useRef(false);
 
   const isControlledIndex = controlledIndex !== undefined;
@@ -102,6 +102,22 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     readonly prevIndex: number;
     readonly direction: "initial" | "next" | "prev";
   }>(() => ({ prevIndex: activeIndex, direction: "initial" }));
+
+  // Each open starts from `initialIndex` at 1x; without this a reopen keeps the slide (and zoom)
+  // from the previous session.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setUncontrolledIndex(clampedInitial);
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      setSlideState({
+        prevIndex: isControlledIndex ? activeIndex : clampedInitial,
+        direction: "initial",
+      });
+    }
+  }
 
   let slideDirection = slideState.direction;
   if (slideState.prevIndex !== activeIndex) {
@@ -187,7 +203,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     [zoom],
   );
 
-  const handlePinchDoubleTap = useCallback((): void => {
+  const toggleZoom = useCallback((): void => {
     if (zoom > minZoom) {
       setZoom(minZoom);
       setPan({ x: 0, y: 0 });
@@ -195,6 +211,11 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     }
     setZoom(clampLightboxZoom(2, minZoom, maxZoom));
   }, [maxZoom, minZoom, zoom]);
+
+  const handlePinchDoubleTap = useCallback((): void => {
+    lastPinchDoubleTapMsRef.current = Date.now();
+    toggleZoom();
+  }, [toggleZoom]);
 
   const pinchPan = usePinchPanZoom({
     zoom,
@@ -333,19 +354,21 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
       pointerDownInsideContentRef.current = false;
       event.stopPropagation();
       const now = Date.now();
-      if (now - lastClickTimeRef.current <= DOUBLE_CLICK_THRESHOLD_MS) {
+      const doubleTapWindowMs = config.interaction.gestures.doubleTapWindowMs;
+      if (now - lastPinchDoubleTapMsRef.current <= doubleTapWindowMs) {
+        // The pointer-level double tap already toggled zoom for this gesture; toggling again on
+        // its trailing click would cancel it out.
         lastClickTimeRef.current = 0;
-        setZoom((current) => {
-          if (current > minZoom) {
-            return minZoom;
-          }
-          return clampLightboxZoom(2, minZoom, maxZoom);
-        });
+        return;
+      }
+      if (now - lastClickTimeRef.current <= doubleTapWindowMs) {
+        lastClickTimeRef.current = 0;
+        toggleZoom();
         return;
       }
       lastClickTimeRef.current = now;
     },
-    [minZoom, maxZoom],
+    [config.interaction.gestures.doubleTapWindowMs, toggleZoom],
   );
 
   const handleKeyDown = useCallback(
@@ -461,6 +484,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   return (
     <PortalPrimitive
       disabled={portalDisabled}
+      layer={config.layout.zIndex.modal}
       onRequestClose={handleClose}
       visible={presence.isMounted}
     >
@@ -523,19 +547,22 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                   paddingBlock: tokens.spacing["3"] ?? 12,
                 }}
               >
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                    fontSize: tokens.typography.sm.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.medium),
-                    fontVariantNumeric: "tabular-nums",
-                    color: overlayFg,
-                  }}
-                  testId={testId !== undefined ? `${testId}-counter` : undefined}
-                >
-                  {`${activeIndex + 1} / ${items.length}`}
-                </TextPrimitive>
+                <Box ariaLive="polite" style={{ display: "inline-flex" }}>
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontWeight: resolveFontWeight(config.typography.weights.medium),
+                      fontVariantNumeric: "tabular-nums",
+                      color: overlayFg,
+                    }}
+                    testId={testId !== undefined ? `${testId}-counter` : undefined}
+                  >
+                    {`${activeIndex + 1} / ${items.length}`}
+                  </TextPrimitive>
+                </Box>
 
                 <Box
                   style={{

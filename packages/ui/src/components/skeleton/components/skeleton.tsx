@@ -95,16 +95,23 @@ export function Skeleton(props: SkeletonProps): ReactElement {
   }
 
   const isHidden = props.ariaHidden ?? true;
+  // An exposed placeholder is an empty div to assistive tech unless it says what it stands for.
+  const exposedRole = isHidden ? undefined : "status";
+  const exposedLabel = isHidden ? undefined : "Loading";
+  const exposedBusy = isHidden ? undefined : true;
 
   if (variant === "text") {
     return (
       <Box
+        ariaBusy={exposedBusy}
         ariaHidden={isHidden}
+        ariaLabel={exposedLabel}
         id={props.id}
+        role={exposedRole}
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 8,
+          gap: tokens.spacing["2"] ?? 8,
           width: props.width ?? "100%",
           ...props.style,
         }}
@@ -128,5 +135,15 @@ export function Skeleton(props: SkeletonProps): ReactElement {
     );
   }
 
-  return <Box ariaHidden={isHidden} id={props.id} style={shapeStyle} testId={props.testId} />;
+  return (
+    <Box
+      ariaBusy={exposedBusy}
+      ariaHidden={isHidden}
+      ariaLabel={exposedLabel}
+      id={props.id}
+      role={exposedRole}
+      style={shapeStyle}
+      testId={props.testId}
+    />
+  );
 }

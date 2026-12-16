@@ -8,6 +8,8 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { MapSurface } from "../../../../dist/components/map-surface/index.js";
 
+import type { ReactElement } from "react";
+
 const MAP_MARKERS = [
   {
     id: "hq",
@@ -18,6 +20,42 @@ const MAP_MARKERS = [
   },
   { id: "hub", label: "Bay Cluster", lat: 37.789, lng: -122.401, clusterCount: 12 },
 ];
+
+const SAN_FRANCISCO = { lat: 37.7749, lng: -122.4194 };
+
+function renderWheelMap(pinchZoom: boolean): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated", interaction: { gestures: { pinchZoom } } } },
+    createElement(MapSurface, { center: SAN_FRANCISCO, zoom: 12, testId: "wheel-map" }),
+  );
+}
+
+function renderSyncMap(lat: number, lng: number): ReactElement {
+  return createElement(
+    VolouxProvider,
+    {
+      config: {
+        preset: "elevated",
+        interaction: { focusRing: { width: 3, offset: 0, style: "solid", visibility: "always" } },
+      },
+    },
+    createElement(MapSurface, {
+      center: { lat, lng },
+      zoom: 12,
+      markers: MAP_MARKERS,
+      testId: "sync-map",
+    }),
+  );
+}
+
+function wheel(target: Element, deltaY: number): void {
+  const event = new Event("wheel", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "deltaY", { value: deltaY });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+}
 
 await describe("MapSurface", async () => {
   await it("renders markers, clusters, glass zoom/recenter controls, and linked detail card", () => {
@@ -70,6 +108,179 @@ await describe("MapSurface", async () => {
         view.getByTestId("city-map-detail-close").click();
       });
       assert.deepEqual(selectedHistory, ["hq", null]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("zooms one level per wheel notch, honours the gesture config, and leaves browser zoom chords alone", () => {
+    const view = renderWeb(renderWheelMap(true));
+    try {
+      const viewport = view.getByTestId("wheel-map-viewport");
+      const level = view.getByTestId("wheel-map-zoom-level");
+      assert.equal(viewport.getAttribute("role"), "application");
+      assert.ok((viewport.getAttribute("aria-label") ?? "").includes("Arrow keys pan"));
+
+      // A trackpad swipe arrives as many small events; 30 x 4px is a little over one notch.
+      for (let i = 0; i < 30; i += 1) {
+        wheel(viewport, -4);
+      }
+      assert.equal(level.textContent, "z13");
+
+      act(() => {
+        viewport.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "+",
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+      assert.equal(level.textContent, "z13");
+      act(() => {
+        viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "+", bubbles: true }));
+      });
+      assert.equal(level.textContent, "z14");
+
+      // At the upper bound the button stays focusable instead of dropping focus.
+      for (let i = 0; i < 4; i += 1) {
+        act(() => {
+          view.getByTestId("wheel-map-zoom-in").click();
+        });
+      }
+      assert.equal(level.textContent, "z18");
+      assert.equal(view.getByTestId("wheel-map-zoom-in").getAttribute("aria-disabled"), "true");
+      assert.equal(view.getByTestId("wheel-map-zoom-in").hasAttribute("disabled"), false);
+    } finally {
+      view.unmount();
+    }
+
+    const gated = renderWeb(renderWheelMap(false));
+    try {
+      const viewport = gated.getByTestId("wheel-map-viewport");
+      wheel(viewport, -240);
+      assert.equal(gated.getByTestId("wheel-map-zoom-level").textContent, "z12");
+    } finally {
+      gated.unmount();
+    }
+  });
+
+  await it("follows a new center prop, projects latitude on the same scale as panning, and rings the focused viewport", () => {
+    const view = renderWeb(renderSyncMap(37.7749, -122.4194));
+    try {
+      const hq = view.getByTestId("sync-map-marker-hq");
+      const hub = view.getByTestId("sync-map-marker-hub");
+      assert.equal(hq.style.left, "50%");
+      assert.equal(hq.style.top, "50%");
+      // 0.0141deg north of the centre; the view spans 180 / 2^12 degrees of latitude.
+      const expectedTop =
+        Math.round((50 + ((37.7749 - 37.789) / (180 / 2 ** 12)) * 100) * 100) / 100;
+      assert.equal(hub.style.top, `${String(expectedTop)}%`);
+
+      // The parent re-centres on the cluster: the view has to follow.
+      view.rerender(renderSyncMap(37.789, -122.401));
+      assert.equal(hub.style.left, "50%");
+      assert.equal(hub.style.top, "50%");
+
+      const viewport = view.getByTestId("sync-map-viewport");
+      act(() => {
+        viewport.focus();
+      });
+      assert.ok(view.getByTestId("sync-map-focus-ring").style.boxShadow.includes("3px"));
+      act(() => {
+        hub.focus();
+      });
+      assert.equal(view.container.querySelector('[data-testid="sync-map-focus-ring"]'), null);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("pans by the dragged distance when the parent feeds onCenterChange back into center", () => {
+    const centers: Array<{ readonly lat: number; readonly lng: number }> = [];
+    const renderMap = (center: { readonly lat: number; readonly lng: number }): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MapSurface, {
+          center,
+          zoom: 12,
+          onCenterChange: (next: { readonly lat: number; readonly lng: number }) => {
+            centers.push(next);
+          },
+          testId: "fed-map",
+        }),
+      );
+
+    const view = renderWeb(renderMap(SAN_FRANCISCO));
+
+    try {
+      const dragLayer = view.getByTestId("fed-map-canvas").parentElement;
+      assert.ok(dragLayer !== null);
+      const pointer = (type: string, clientX: number): void => {
+        act(() => {
+          dragLayer.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY: 100 }));
+        });
+        // The parent stores every reported centre and passes it straight back.
+        view.rerender(renderMap(centers.at(-1) ?? SAN_FRANCISCO));
+      };
+
+      pointer("pointerdown", 100);
+      pointer("pointermove", 150);
+      pointer("pointermove", 200);
+      pointer("pointercancel", 200);
+
+      // 100px of a 420px-wide view at zoom 12 (360 / 2^12 degrees across). Measuring each move
+      // from the echoed centre used to compound them (150px here).
+      const expectedLng = SAN_FRANCISCO.lng - (100 / 420) * (360 / 2 ** 12);
+      const last = centers.at(-1);
+      assert.ok(last !== undefined);
+      assert.ok(
+        Math.abs(last.lng - expectedLng) < 1e-9,
+        `${String(last.lng)} vs ${String(expectedLng)}`,
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("recenters to the starting zoom and scales the backdrop when zoom is fully controlled", () => {
+    let zoom = 12;
+    const renderMap = (): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MapSurface, {
+          center: SAN_FRANCISCO,
+          zoom,
+          onZoomChange: (next: number) => {
+            zoom = next;
+          },
+          testId: "ctl-map",
+        }),
+      );
+
+    const view = renderWeb(renderMap());
+
+    try {
+      const backdrop = view.getByTestId("ctl-map-canvas").parentElement;
+      assert.ok(backdrop !== null);
+      assert.ok(backdrop.style.transform.includes("scale(1.000)"));
+
+      act(() => {
+        view.getByTestId("ctl-map-zoom-in").click();
+      });
+      view.rerender(renderMap());
+      assert.equal(view.getByTestId("ctl-map-zoom-level").textContent, "z13");
+      // The scale used to be measured from the controlled prop itself, so it never changed.
+      assert.ok(backdrop.style.transform.includes("scale(1.189)"));
+
+      act(() => {
+        view.getByTestId("ctl-map-recenter").click();
+      });
+      view.rerender(renderMap());
+      assert.equal(view.getByTestId("ctl-map-zoom-level").textContent, "z12");
     } finally {
       view.unmount();
     }

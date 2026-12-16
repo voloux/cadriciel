@@ -10,7 +10,7 @@ export function buildDefaultRangePresets(referenceDate?: string): readonly DateR
     anchorIso = referenceDate;
   } else {
     const now = new Date();
-    anchorIso = formatIsoDate(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    anchorIso = formatIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
   }
 
   return [

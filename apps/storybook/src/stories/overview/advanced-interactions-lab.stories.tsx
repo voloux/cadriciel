@@ -1239,12 +1239,12 @@ function ScrubbingAndTactileShowcaseView(): ReactElement {
                 tone="neutral"
               />
               <Chip
-                label={`haptics: ${haptics.enabled ? haptics.intensity : "off"}`}
-                tone={haptics.enabled ? "success" : "neutral"}
+                label={`haptics: ${haptics === "none" ? "off" : haptics}`}
+                tone={haptics !== "none" ? "success" : "neutral"}
               />
               <Chip
-                label={`audio: ${audio.enabled ? audio.profile : "off"}`}
-                tone={audio.enabled ? "accent" : "neutral"}
+                label={`audio: ${audio === "none" ? "off" : audio}`}
+                tone={audio !== "none" ? "accent" : "neutral"}
               />
             </Stack>
 

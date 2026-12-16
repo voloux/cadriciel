@@ -18,7 +18,9 @@ import {
 } from "@voloux/ui/surface";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
+import { resolveButtonMetrics } from "../../button/styles/resolve-button-metrics.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
@@ -53,6 +55,23 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
   const [pressedAction, setPressedAction] = useState<"cancel" | "confirm" | null>(null);
   const [hoveredAction, setHoveredAction] = useState<"cancel" | "confirm" | null>(null);
   const [focusedAction, setFocusedAction] = useState<"cancel" | "confirm" | null>(null);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+
+  // The two actions are buttons: follow the brand's button shape, weight and case like <Button>.
+  const actionRadius = resolveButtonMetrics(
+    tokens,
+    "md",
+    config.typography.baseSize,
+    config.defaults.button.shape,
+  ).radius;
+  const actionFontWeight = resolveFontWeight(
+    config.typography.weights[config.defaults.button.fontWeight],
+  );
+  const actionTransform =
+    config.defaults.button.textTransform !== "none"
+      ? config.defaults.button.textTransform
+      : config.typography.uiTransform;
+  const actionTextTransform = actionTransform === "uppercase" ? "uppercase" : undefined;
 
   useBodyScrollLock(props.open);
   const presence = usePresence(props.open, { exitDurationMs: 160 });
@@ -147,7 +166,12 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
   }
 
   return (
-    <PortalPrimitive disabled={props.portalDisabled} visible={presence.isMounted}>
+    <PortalPrimitive
+      disabled={props.portalDisabled}
+      layer={config.layout.zIndex.modal + 20}
+      onRequestClose={handleCancel}
+      visible={presence.isMounted}
+    >
       <Box
         onPointerDown={handleBackdropPointerDown}
         style={{
@@ -281,7 +305,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     setFocusedAction((prev) => (prev === "cancel" ? null : prev));
                   }}
                   onFocus={() => {
-                    setFocusedAction("cancel");
+                    setFocusedAction(shouldShowFocusRing() ? "cancel" : null);
                   }}
                   onHoverIn={() => {
                     setHoveredAction("cancel");
@@ -301,13 +325,9 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     padding: 0,
                     margin: 0,
                     borderWidth: 0,
-                    borderRadius: tokens.radii.md,
+                    borderRadius: actionRadius,
                     backgroundColor: "transparent",
-                    outline:
-                      focusedAction === "cancel"
-                        ? `${String(config.interaction.focusRing.width)}px solid ${schemeTokens.focusRing}`
-                        : "none",
-                    outlineOffset: config.interaction.focusRing.offset,
+                    outline: "none",
                     transform:
                       pressedAction === "cancel" && !isMotionReduced
                         ? `scale(${String(config.interaction.press.scale)})`
@@ -322,10 +342,13 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                   <SurfaceFrame
                     as="span"
                     emphasis="outline"
-                    radius={tokens.radii.md}
+                    radius={actionRadius}
                     state={(() => {
                       if (pressedAction === "cancel") {
                         return "press";
+                      }
+                      if (focusedAction === "cancel") {
+                        return "focus";
                       }
                       if (hoveredAction === "cancel") {
                         return "hover";
@@ -342,7 +365,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
-                      fontWeight: resolveFontWeight(config.typography.weights.medium),
+                      fontWeight: actionFontWeight,
+                      textTransform: actionTextTransform,
                     }}
                     tier="raised"
                     tone="neutral"
@@ -353,7 +377,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                         fontFamily:
                           config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: tokens.typography.sm.fontSize,
-                        fontWeight: resolveFontWeight(config.typography.weights.medium),
+                        fontWeight: actionFontWeight,
                         color: "inherit",
                       }}
                     >
@@ -367,7 +391,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     setFocusedAction((prev) => (prev === "confirm" ? null : prev));
                   }}
                   onFocus={() => {
-                    setFocusedAction("confirm");
+                    setFocusedAction(shouldShowFocusRing() ? "confirm" : null);
                   }}
                   onHoverIn={() => {
                     setHoveredAction("confirm");
@@ -387,13 +411,9 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     padding: 0,
                     margin: 0,
                     borderWidth: 0,
-                    borderRadius: tokens.radii.md,
+                    borderRadius: actionRadius,
                     backgroundColor: "transparent",
-                    outline:
-                      focusedAction === "confirm"
-                        ? `${String(config.interaction.focusRing.width)}px solid ${schemeTokens.focusRing}`
-                        : "none",
-                    outlineOffset: config.interaction.focusRing.offset,
+                    outline: "none",
                     transform:
                       pressedAction === "confirm" && !isMotionReduced
                         ? `scale(${String(config.interaction.press.scale)})`
@@ -408,10 +428,13 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                   <SurfaceFrame
                     as="span"
                     emphasis={config.defaults.button.emphasis}
-                    radius={tokens.radii.md}
+                    radius={actionRadius}
                     state={(() => {
                       if (pressedAction === "confirm") {
                         return "press";
+                      }
+                      if (focusedAction === "confirm") {
+                        return "focus";
                       }
                       if (hoveredAction === "confirm") {
                         return "hover";
@@ -428,7 +451,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
-                      fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                      fontWeight: actionFontWeight,
+                      textTransform: actionTextTransform,
                     }}
                     tier="raised"
                     tone={tone}
@@ -439,7 +463,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                         fontFamily:
                           config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: tokens.typography.sm.fontSize,
-                        fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                        fontWeight: actionFontWeight,
                         color: "inherit",
                       }}
                     >

@@ -10,6 +10,9 @@ import {
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { formatTierPrice } from "../utils/format-tier-price.js";
 
@@ -18,15 +21,6 @@ import type { ReactElement } from "react";
 import type { PricingBillingCycle } from "../types/pricing-billing-cycle.js";
 import type { PricingTableProps } from "../types/pricing-table-props.js";
 import type { PricingTier } from "../types/pricing-tier.js";
-
-function focusCycleButton(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
-}
 
 interface PricingTierCardProps {
   readonly tier: PricingTier;
@@ -50,6 +44,8 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
   const [ctaHovered, setCtaHovered] = useState<boolean>(false);
   const [ctaPressed, setCtaPressed] = useState<boolean>(false);
   const [ctaFocused, setCtaFocused] = useState<boolean>(false);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const ctaMotion = usePressMotion({
     pressed: ctaPressed,
     hovered: ctaHovered,
@@ -64,10 +60,13 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
     durationMs: 280,
     disabled: reducedMotion,
   });
-  const roundedAnimatedPrice = Math.round(animatedPrice);
-  const formattedPrice = formatTierPrice(roundedAnimatedPrice, currency, locale);
   const exactFormattedPrice = formatTierPrice(activePrice, currency, locale);
-  const isMorphingPrice = roundedAnimatedPrice !== activePrice;
+  // Only the in-between frames are rounded; once settled the exact (possibly fractional) price
+  // is shown, otherwise a 9.99 tier would display as "$10" forever.
+  const isMorphingPrice = animatedPrice !== activePrice;
+  const formattedPrice = isMorphingPrice
+    ? formatTierPrice(Math.round(animatedPrice), currency, locale)
+    : exactFormattedPrice;
   const periodSuffix = activeCycle === "annual" ? "/yr" : "/mo";
 
   let ctaBorderColor = schemeTokens.borderSubtle;
@@ -94,6 +93,8 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
         padding: tokens.spacing["5"] ?? 20,
         borderColor: recommended ? schemeTokens.ramps.brand.step8 : schemeTokens.borderSubtle,
       }}
+      ariaLabel={tier.name}
+      role="group"
       testID={testId !== undefined ? `${testId}-tier-${tier.id}` : undefined}
       tier={recommended ? "raised" : "base"}
       tone={recommended ? "brand" : "neutral"}
@@ -177,7 +178,7 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
                 fontFamily: sansFont,
                 fontSize: tokens.typography.displayMd.fontSize,
                 lineHeight: `${String(tokens.typography.displayMd.lineHeight)}px`,
-                letterSpacing: "-0.03em",
+                letterSpacing: `${String(tokens.typography.displayMd.letterSpacing)}em`,
                 fontWeight: resolveFontWeight(config.typography.weights.bold),
                 color: schemeTokens.foreground,
                 fontVariantNumeric: "tabular-nums",
@@ -252,6 +253,20 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
                   name={included ? "check-lg" : "dash-lg"}
                   size={14}
                 />
+                {included ? null : (
+                  <Box
+                    style={{
+                      position: "absolute",
+                      width: 1,
+                      height: 1,
+                      overflow: "hidden",
+                      opacity: 0,
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <TextPrimitive as="span">Not included:</TextPrimitive>
+                  </Box>
+                )}
                 <TextPrimitive
                   as="span"
                   style={{
@@ -280,7 +295,7 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
             setCtaFocused(false);
           }}
           onFocus={() => {
-            setCtaFocused(true);
+            setCtaFocused(focusModality.shouldShowFocusRing());
           }}
           onHoverIn={() => {
             setCtaHovered(true);
@@ -310,8 +325,8 @@ function PricingTierCard(props: PricingTierCardProps): ReactElement {
             borderStyle: "solid",
             borderColor: ctaBorderColor,
             backgroundColor: ctaBackgroundColor,
-            outline: ctaFocused ? `2px solid ${schemeTokens.focusRing}` : "none",
-            outlineOffset: 2,
+            outlineStyle: "none",
+            boxShadow: ctaFocused ? focusRingShadow : undefined,
             cursor: "pointer",
             transition: reducedMotion
               ? undefined
@@ -440,7 +455,7 @@ export function PricingTable(props: PricingTableProps): ReactElement {
                     const nextCycle: PricingBillingCycle =
                       cycle === "monthly" ? "annual" : "monthly";
                     handleToggleCycle(nextCycle);
-                    focusCycleButton(cycleRefs.current[nextCycle]);
+                    focusDomElement(cycleRefs.current[nextCycle]);
                   }
                 }}
                 onPress={() => {

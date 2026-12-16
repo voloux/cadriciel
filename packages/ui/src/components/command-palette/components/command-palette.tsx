@@ -22,6 +22,7 @@ import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { Highlight } from "../../highlight/index.js";
@@ -199,6 +200,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   const listboxId = `${rootId}-listbox`;
   const pointerDownInsidePanelRef = useRef(false);
   const optionRefs = useRef<Map<string, unknown>>(new Map());
+  const inputRef = useRef<unknown>(null);
 
   const [query, setQuery] = useState("");
   const [pageStack, setPageStack] = useState<readonly CommandPaletteItem[]>([]);
@@ -212,6 +214,19 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     readonly prevDepth: number;
     readonly direction: "push" | "pop" | "none";
   }>({ prevDepth: pageStack.length, direction: "none" });
+
+  // A parent that closes the palette by flipping `open` never runs handleClose, so start every
+  // open from the root page with an empty query.
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (wasOpen !== props.open) {
+    setWasOpen(props.open);
+    if (props.open) {
+      setQuery("");
+      setPageStack([]);
+      setActiveIndex(0);
+      setNavSlide({ prevDepth: 0, direction: "none" });
+    }
+  }
 
   let pageDirection = navSlide.direction;
   if (navSlide.prevDepth !== pageStack.length) {
@@ -274,6 +289,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     tactile.trigger("impactLight");
     setPageStack((prev) => (prev.length > 0 ? prev.slice(0, -1) : prev));
     setActiveIndex(0);
+    focusDomElement(inputRef.current);
   }, [tactile]);
 
   const activateItem = useCallback(
@@ -286,6 +302,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
         setPageStack((prev) => [...prev, item]);
         setQuery("");
         setActiveIndex(0);
+        focusDomElement(inputRef.current);
         return;
       }
       tactile.trigger("selection");
@@ -535,6 +552,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   return (
     <PortalPrimitive
       disabled={props.portalDisabled}
+      layer={config.layout.zIndex.modal}
       onRequestClose={handleClose}
       visible={presence.isMounted}
     >
@@ -654,6 +672,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   onChangeText={handleChangeText}
                   onKeyDown={handleKeyDown}
                   placeholder={props.placeholder ?? "Type a command or search..."}
+                  ref={inputRef}
                   role="combobox"
                   style={{
                     flex: 1,
@@ -759,6 +778,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                         onPress={() => {
                           setQuery("");
                           setActiveIndex(0);
+                          focusDomElement(inputRef.current);
                         }}
                         style={{
                           display: "inline-flex",

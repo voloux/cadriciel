@@ -1,3 +1,5 @@
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
@@ -33,19 +35,6 @@ function resolveScaleKey(
   }
 }
 
-function toFontWeight(value: number): NonNullable<PrimitiveStyle["fontWeight"]> {
-  if (value <= 500) {
-    return 500;
-  }
-  if (value <= 600) {
-    return 600;
-  }
-  if (value <= 700) {
-    return 700;
-  }
-  return 800;
-}
-
 export function resolveHeadingStyle(
   tokens: CompiledTokenSet,
   config: ResolvedVolouxConfig,
@@ -76,7 +65,7 @@ export function resolveHeadingStyle(
     fontSize: scale.fontSize,
     lineHeight: `${String(scale.lineHeight)}px`,
     letterSpacing: `${String(letterSpacingValue)}em`,
-    fontWeight: toFontWeight(weightValue),
+    fontWeight: resolveFontWeight(weightValue),
     color,
     textAlign: options.align,
     textTransform,

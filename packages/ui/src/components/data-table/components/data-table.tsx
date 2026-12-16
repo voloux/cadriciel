@@ -12,7 +12,9 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
@@ -65,12 +67,18 @@ interface RowReorderDragState {
   active: boolean;
 }
 
-const DOUBLE_CLICK_RESET_MS = 350;
+const GRIP_COLUMN_WIDTH = 28;
+const SELECT_COLUMN_WIDTH = 44;
+const EXPAND_COLUMN_WIDTH = 36;
 
 function hasShiftKey(event: unknown): boolean {
   return (
     typeof event === "object" && event !== null && "shiftKey" in event && event.shiftKey === true
   );
+}
+
+function hasNoButtonsPressed(event: unknown): boolean {
+  return typeof event === "object" && event !== null && "buttons" in event && event.buttons === 0;
 }
 
 function readElementBounds(
@@ -198,10 +206,15 @@ export function DataTable<
   const [rowOrder, setRowOrder] = useState<readonly string[] | null>(null);
   const [draggingRowId, setDraggingRowId] = useState<string | null>(null);
   const [rowDropTargetId, setRowDropTargetId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const [filterFocused, setFilterFocused] = useState(false);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const tabularNums = config.typography.tabularNumerals ? "tabular-nums" : undefined;
+  const doubleClickResetMs = config.interaction.gestures.doubleTapWindowMs;
   const [scrollTop, setScrollTop] = useState(0);
-  const [scrollLeft, setScrollLeft] = useState(0);
-  const [maxScrollLeft, setMaxScrollLeft] = useState(0);
+  const [showLeftShadow, setShowLeftShadow] = useState(false);
+  const [showRightShadow, setShowRightShadow] = useState(false);
   const [uncontrolledPage, setUncontrolledPage] = useState(() =>
     Math.max(1, Math.floor(props.defaultPage ?? 1)),
   );
@@ -223,6 +236,35 @@ export function DataTable<
   const rowDragRef = useRef<RowReorderDragState | null>(null);
   const rowDropTargetRef = useRef<string | null>(null);
   const rowRefs = useRef<Map<string, unknown>>(new Map());
+  const rowGripRefs = useRef<Map<string, unknown>>(new Map());
+  const columnWidthsRef = useRef<Readonly<Record<string, number>>>({});
+  const pendingFocusRef = useRef<{ readonly kind: "row" | "column"; readonly id: string } | null>(
+    null,
+  );
+
+  // Keyboard reordering re-inserts the moved row / header, which drops DOM focus; hand it
+  // back so repeated Alt+Arrow presses keep moving the same item.
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (pending === null) {
+      return;
+    }
+    pendingFocusRef.current = null;
+    focusDomElement(
+      pending.kind === "row"
+        ? rowGripRefs.current.get(pending.id)
+        : headerRefs.current.get(pending.id),
+    );
+  });
+
+  const focusControl = useCallback(
+    (key: string): void => {
+      if (focusModality.shouldShowFocusRing()) {
+        setFocusedControlKey(key);
+      }
+    },
+    [focusModality],
+  );
 
   const orderedColumns = useMemo((): ReadonlyArray<DataTableColumn<T>> => {
     if (columnOrder === null) {
@@ -309,6 +351,8 @@ export function DataTable<
     (columnId: string, multi: boolean): void => {
       controller.toggleSort(columnId, multi);
       setSortState(controller.getSortDescriptors());
+      // A manual row order would otherwise keep overriding every later sort.
+      setRowOrder(null);
       tactile.trigger("selection");
     },
     [controller, tactile],
@@ -380,28 +424,40 @@ export function DataTable<
     (columnId: string, widthPx: number): void => {
       controller.setColumnWidth(columnId, widthPx);
       const nextWidth = controller.getColumnWidth(columnId);
-      setColumnWidths((prev) => {
-        const updated = { ...prev, [columnId]: nextWidth };
-        onColumnWidthsChange?.(updated);
-        return updated;
-      });
+      if (columnWidthsRef.current[columnId] === nextWidth) {
+        return;
+      }
+      // Notify outside the state updater: updaters run twice under StrictMode.
+      const updated = { ...columnWidthsRef.current, [columnId]: nextWidth };
+      columnWidthsRef.current = updated;
+      setColumnWidths(updated);
+      onColumnWidthsChange?.(updated);
     },
     [controller, onColumnWidthsChange],
   );
 
   const handleCommitColumnOrder = useCallback(
-    (nextOrder: readonly string[]): void => {
+    (nextOrder: readonly string[], movedColumnId: string): void => {
       setColumnOrder(nextOrder);
       tactile.trigger("snap");
+      const header = props.columns.find((col) => col.id === movedColumnId)?.header;
+      setAnnouncement(
+        `Moved column "${header ?? movedColumnId}" to position ${String(nextOrder.indexOf(movedColumnId) + 1)} of ${String(nextOrder.length)}`,
+      );
       onColumnOrderChange?.(nextOrder);
     },
-    [onColumnOrderChange, tactile],
+    [onColumnOrderChange, props.columns, tactile],
   );
 
   const handleCommitRowOrder = useCallback(
-    (nextOrder: readonly string[]): void => {
+    (nextOrder: readonly string[], movedRowId: string): void => {
       setRowOrder(nextOrder);
+      // The order is manual from here on; the headers must stop reporting a sort.
+      setSortState([]);
       tactile.trigger("snap");
+      setAnnouncement(
+        `Moved row ${movedRowId} to position ${String(nextOrder.indexOf(movedRowId) + 1)} of ${String(nextOrder.length)}`,
+      );
       onRowOrderChange?.(nextOrder);
     },
     [onRowOrderChange, tactile],
@@ -450,7 +506,8 @@ export function DataTable<
     }
   }, [controller, onExportCsv]);
 
-  const rawVisibleRows = controller.getRows();
+  // Filtering and sorting walk every row; keep them off the scroll / hover render path.
+  const rawVisibleRows = useMemo(() => controller.getRows(), [controller]);
   const visibleRows = useMemo(() => {
     if (rowOrder === null) {
       return rawVisibleRows;
@@ -470,7 +527,7 @@ export function DataTable<
     return ordered;
   }, [getRowId, rawVisibleRows, rowOrder]);
   const sortDescriptors = controller.getSortDescriptors();
-  const selectedIds = controller.getSelectedRowIds();
+  const selectedIdSet = useMemo(() => new Set(selectedState), [selectedState]);
 
   const isPaginated = props.paginated === true;
   const pageSize = Math.max(1, Math.floor(props.pageSize ?? 20));
@@ -503,6 +560,11 @@ export function DataTable<
   const viewportHeight = props.viewportHeight ?? 360;
   const canVirtualize = props.renderExpandedRow === undefined;
 
+  // Leading utility columns, in inline order: grip, selection, expander.
+  const gripColumnWidth = props.reorderableRows === true ? GRIP_COLUMN_WIDTH : 0;
+  const selectColumnWidth = props.selectable === true ? SELECT_COLUMN_WIDTH : 0;
+  const expandColumnWidth = props.renderExpandedRow !== undefined ? EXPAND_COLUMN_WIDTH : 0;
+
   const virtualWindow = useMemo(
     () =>
       createVirtualWindow({
@@ -518,10 +580,7 @@ export function DataTable<
   const pinLayout = useMemo(() => {
     const leftOffsets = new Map<string, number>();
     const rightOffsets = new Map<string, number>();
-    let leftCursor =
-      (props.reorderableRows === true ? 28 : 0) +
-      (props.selectable === true ? 44 : 0) +
-      (props.renderExpandedRow !== undefined ? 36 : 0);
+    let leftCursor = gripColumnWidth + selectColumnWidth + expandColumnWidth;
     let lastLeftPinnedId: string | undefined;
 
     for (const col of orderedColumns) {
@@ -544,17 +603,9 @@ export function DataTable<
     }
 
     return { leftOffsets, rightOffsets, lastLeftPinnedId, firstRightPinnedId };
-  }, [
-    orderedColumns,
-    props.reorderableRows,
-    props.selectable,
-    props.renderExpandedRow,
-    controller,
-  ]);
+  }, [orderedColumns, gripColumnWidth, selectColumnWidth, expandColumnWidth, controller]);
 
   const hasLeftPinned = pinLayout.lastLeftPinnedId !== undefined;
-  const showLeftShadow = scrollLeft > 0;
-  const showRightShadow = maxScrollLeft > 0 && scrollLeft < maxScrollLeft - 1;
   const pinnedShadowColor = scheme === "dark" ? "rgba(0, 0, 0, 0.45)" : "rgba(0, 0, 0, 0.12)";
 
   const getPinnedStyle = (
@@ -570,24 +621,24 @@ export function DataTable<
     if (col.pinned === "left") {
       return {
         position: "sticky",
-        left: pinLayout.leftOffsets.get(col.id) ?? 0,
+        insetInlineStart: pinLayout.leftOffsets.get(col.id) ?? 0,
         zIndex: isHeader ? 3 : 2,
         backgroundColor: bgColor,
         boxShadow:
           col.id === pinLayout.lastLeftPinnedId && showLeftShadow
-            ? `4px 0 8px -2px ${pinnedShadowColor}`
+            ? `${String(4 * dirSign)}px 0 8px -2px ${pinnedShadowColor}`
             : undefined,
       };
     }
     if (col.pinned === "right") {
       return {
         position: "sticky",
-        right: pinLayout.rightOffsets.get(col.id) ?? 0,
+        insetInlineEnd: pinLayout.rightOffsets.get(col.id) ?? 0,
         zIndex: isHeader ? 3 : 2,
         backgroundColor: bgColor,
         boxShadow:
           col.id === pinLayout.firstRightPinnedId && showRightShadow
-            ? `-4px 0 8px -2px ${pinnedShadowColor}`
+            ? `${String(-4 * dirSign)}px 0 8px -2px ${pinnedShadowColor}`
             : undefined,
       };
     }
@@ -620,8 +671,36 @@ export function DataTable<
 
   const showToolbar = props.filterable === true || onExportCsv !== undefined;
 
+  // `reorderStringIds` puts the dragged item at the target's index, i.e. after the target
+  // when moving towards the end and before it when moving towards the start.
+  const rowDropsAfterTarget = useMemo((): boolean => {
+    if (draggingRowId === null || rowDropTargetId === null) {
+      return false;
+    }
+    let draggingIndex = -1;
+    let targetIndex = -1;
+    for (const [index, row] of visibleRows.entries()) {
+      const id = getRowId(row);
+      if (id === draggingRowId) {
+        draggingIndex = index;
+      } else if (id === rowDropTargetId) {
+        targetIndex = index;
+      }
+    }
+    return draggingIndex !== -1 && targetIndex > draggingIndex;
+  }, [draggingRowId, getRowId, rowDropTargetId, visibleRows]);
+
+  const columnDropsAfterTarget = useMemo((): boolean => {
+    if (draggingColumnId === null || columnDropTargetId === null) {
+      return false;
+    }
+    const draggingIndex = orderedColumns.findIndex((col) => col.id === draggingColumnId);
+    const targetIndex = orderedColumns.findIndex((col) => col.id === columnDropTargetId);
+    return draggingIndex !== -1 && targetIndex > draggingIndex;
+  }, [columnDropTargetId, draggingColumnId, orderedColumns]);
+
   const renderRowCells = (row: T, rowId: string): ReactElement => {
-    const isSelected = selectedIds.includes(rowId);
+    const isSelected = selectedIdSet.has(rowId);
     const isExpanded = expandedIds.includes(rowId);
     const isRowHovered = hoveredRowId === rowId;
     const isRowDragging = draggingRowId === rowId;
@@ -658,10 +737,16 @@ export function DataTable<
           flexDirection: "column",
           borderWidth: 0,
           borderStyle: "solid",
-          borderTopWidth: isRowDropTarget ? 2 : 0,
-          borderTopColor: isRowDropTarget ? schemeTokens.ramps.brand.step9 : undefined,
-          borderBottomWidth: 1,
-          borderBottomColor: schemeTokens.borderSubtle,
+          // The dragged row takes the target's index: below it when moving down, above
+          // it when moving up. Draw the line on the edge it will actually land on.
+          borderTopWidth: isRowDropTarget && !rowDropsAfterTarget ? 2 : 0,
+          borderTopColor:
+            isRowDropTarget && !rowDropsAfterTarget ? schemeTokens.ramps.brand.step9 : undefined,
+          borderBottomWidth: isRowDropTarget && rowDropsAfterTarget ? 2 : 1,
+          borderBottomColor:
+            isRowDropTarget && rowDropsAfterTarget
+              ? schemeTokens.ramps.brand.step9
+              : schemeTokens.borderSubtle,
           backgroundColor: rowBgColor,
           opacity: isRowDragging ? 0.65 : 1,
           transition: reducedMotion
@@ -691,13 +776,15 @@ export function DataTable<
                   const targetId = currentIds[idx - 1];
                   if (targetId !== undefined) {
                     event.preventDefault();
-                    handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId));
+                    pendingFocusRef.current = { kind: "row", id: rowId };
+                    handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId), rowId);
                   }
                 } else if (event.key === "ArrowDown" && idx !== -1 && idx < currentIds.length - 1) {
                   const targetId = currentIds[idx + 1];
                   if (targetId !== undefined) {
                     event.preventDefault();
-                    handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId));
+                    pendingFocusRef.current = { kind: "row", id: rowId };
+                    handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId), rowId);
                   }
                 }
               }}
@@ -789,15 +876,22 @@ export function DataTable<
                       setRowDropTargetId(null);
                       if (drag?.active === true && targetId !== null && targetId !== rowId) {
                         const currentIds = visibleRows.map((entry) => getRowId(entry));
-                        handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId));
+                        handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId), rowId);
                       }
                     }
                   : undefined
               }
+              ref={(el) => {
+                if (el === null) {
+                  rowGripRefs.current.delete(rowId);
+                } else {
+                  rowGripRefs.current.set(rowId, el);
+                }
+              }}
               role="gridcell"
               style={{
-                width: 28,
-                minWidth: 28,
+                width: GRIP_COLUMN_WIDTH,
+                minWidth: GRIP_COLUMN_WIDTH,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -805,7 +899,12 @@ export function DataTable<
                 color: schemeTokens.foregroundMuted,
                 touchAction: canReorderRows ? "none" : undefined,
                 ...(hasLeftPinned
-                  ? { position: "sticky", left: 0, zIndex: 2, backgroundColor: pinnedRowBgColor }
+                  ? {
+                      position: "sticky",
+                      insetInlineStart: 0,
+                      zIndex: 2,
+                      backgroundColor: pinnedRowBgColor,
+                    }
                   : {}),
               }}
               tabIndex={0}
@@ -825,15 +924,15 @@ export function DataTable<
               }}
               role="gridcell"
               style={{
-                width: 44,
-                minWidth: 44,
+                width: SELECT_COLUMN_WIDTH,
+                minWidth: SELECT_COLUMN_WIDTH,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 ...(hasLeftPinned
                   ? {
                       position: "sticky",
-                      left: props.reorderableRows === true ? 28 : 0,
+                      insetInlineStart: gripColumnWidth,
                       zIndex: 2,
                       backgroundColor: pinnedRowBgColor,
                     }
@@ -847,7 +946,7 @@ export function DataTable<
                   setFocusedControlKey((prev) => (prev === `select-${rowId}` ? null : prev));
                 }}
                 onFocus={() => {
-                  setFocusedControlKey(`select-${rowId}`);
+                  focusControl(`select-${rowId}`);
                 }}
                 onPress={() => {
                   const isShift = rowShiftKeyRef.current;
@@ -886,15 +985,15 @@ export function DataTable<
             <Box
               role="gridcell"
               style={{
-                width: 36,
-                minWidth: 36,
+                width: EXPAND_COLUMN_WIDTH,
+                minWidth: EXPAND_COLUMN_WIDTH,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 ...(hasLeftPinned
                   ? {
                       position: "sticky",
-                      left: props.selectable === true ? 44 : 0,
+                      insetInlineStart: gripColumnWidth + selectColumnWidth,
                       zIndex: 2,
                       backgroundColor: pinnedRowBgColor,
                     }
@@ -908,7 +1007,7 @@ export function DataTable<
                   setFocusedControlKey((prev) => (prev === `expand-${rowId}` ? null : prev));
                 }}
                 onFocus={() => {
-                  setFocusedControlKey(`expand-${rowId}`);
+                  focusControl(`expand-${rowId}`);
                 }}
                 onHoverIn={() => {
                   setHoveredControlKey(`expand-${rowId}`);
@@ -967,11 +1066,11 @@ export function DataTable<
             const pinnedStyle = getPinnedStyle(col, false, rowBgColor);
             const isFlexible = col.id === flexibleColumnId;
             const colAlign = col.align ?? "start";
-            let textAlign: "left" | "center" | "right" = "left";
+            let textAlign: "start" | "center" | "end" = "start";
             if (colAlign === "center") {
               textAlign = "center";
             } else if (colAlign === "end") {
-              textAlign = "right";
+              textAlign = "end";
             }
             return (
               <Box
@@ -987,7 +1086,7 @@ export function DataTable<
                   boxSizing: "border-box",
                   overflow: "hidden",
                   textAlign,
-                  fontVariantNumeric: "tabular-nums",
+                  fontVariantNumeric: tabularNums,
                   ...pinnedStyle,
                 }}
                 testId={
@@ -1005,7 +1104,7 @@ export function DataTable<
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
                       textAlign,
-                      fontVariantNumeric: "tabular-nums",
+                      fontVariantNumeric: tabularNums,
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
@@ -1039,32 +1138,23 @@ export function DataTable<
   };
 
   const totalTableWidth = useMemo(() => {
-    let sum = 0;
-    if (props.reorderableRows === true) {
-      sum += 28;
-    }
-    if (props.selectable === true) {
-      sum += 44;
-    }
-    if (props.renderExpandedRow !== undefined) {
-      sum += 36;
-    }
+    let sum = gripColumnWidth + selectColumnWidth + expandColumnWidth;
     for (const col of orderedColumns) {
       sum += controller.getColumnWidth(col.id);
     }
     return sum;
-  }, [
-    props.reorderableRows,
-    props.selectable,
-    props.renderExpandedRow,
-    orderedColumns,
-    controller,
-  ]);
+  }, [gripColumnWidth, selectColumnWidth, expandColumnWidth, orderedColumns, controller]);
 
-  const allVisibleSelected =
-    visibleRows.length > 0 && visibleRows.every((row) => selectedIds.includes(props.getRowId(row)));
-  const someVisibleSelected =
-    !allVisibleSelected && visibleRows.some((row) => selectedIds.includes(props.getRowId(row)));
+  const { allVisibleSelected, someVisibleSelected } = useMemo(() => {
+    let selectedCount = 0;
+    for (const row of visibleRows) {
+      if (selectedIdSet.has(getRowId(row))) {
+        selectedCount += 1;
+      }
+    }
+    const all = visibleRows.length > 0 && selectedCount === visibleRows.length;
+    return { allVisibleSelected: all, someVisibleSelected: !all && selectedCount > 0 };
+  }, [getRowId, selectedIdSet, visibleRows]);
   let selectAllChecked: boolean | "mixed" = false;
   if (allVisibleSelected) {
     selectAllChecked = true;
@@ -1196,6 +1286,8 @@ export function DataTable<
                   borderStyle: "solid",
                   borderColor: schemeTokens.borderStrong,
                   backgroundColor: schemeTokens.canvas,
+                  // The input drops its own outline, so the field frame carries the ring.
+                  boxShadow: filterFocused ? focusRingShadow : undefined,
                   boxSizing: "border-box",
                 }}
               >
@@ -1203,7 +1295,13 @@ export function DataTable<
                 <TextInputPrimitive
                   ariaLabel="Filter rows"
                   inputType="search"
+                  onBlur={() => {
+                    setFilterFocused(false);
+                  }}
                   onChangeText={handleFilterChange}
+                  onFocus={() => {
+                    setFilterFocused(true);
+                  }}
                   placeholder={props.filterPlaceholder ?? "Filter rows…"}
                   style={{
                     flex: 1,
@@ -1227,7 +1325,7 @@ export function DataTable<
                       setFocusedControlKey((prev) => (prev === "filter-clear" ? null : prev));
                     }}
                     onFocus={() => {
-                      setFocusedControlKey("filter-clear");
+                      focusControl("filter-clear");
                     }}
                     onHoverIn={() => {
                       setHoveredControlKey("filter-clear");
@@ -1279,7 +1377,7 @@ export function DataTable<
                     fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                    fontVariantNumeric: "tabular-nums",
+                    fontVariantNumeric: tabularNums,
                     color: schemeTokens.foregroundMuted,
                     whiteSpace: "nowrap",
                   }}
@@ -1299,7 +1397,7 @@ export function DataTable<
                 setFocusedControlKey((prev) => (prev === "export-csv" ? null : prev));
               }}
               onFocus={() => {
-                setFocusedControlKey("export-csv");
+                focusControl("export-csv");
               }}
               onHoverIn={() => {
                 setHoveredControlKey("export-csv");
@@ -1358,9 +1456,16 @@ export function DataTable<
       >
         <ScrollViewPrimitive
           onScroll={(metrics) => {
-            setScrollTop(metrics.offsetY);
-            setScrollLeft(metrics.offsetX);
-            setMaxScrollLeft(Math.max(0, metrics.contentWidth - metrics.viewportWidth));
+            // Only re-render when the virtual window or a pinned-edge shadow can change.
+            // Snapping to whole rows keeps per-pixel scrolling off the render path (the
+            // overscan covers the partial row), and `offsetX` is negative in RTL.
+            if (canVirtualize) {
+              setScrollTop(Math.floor(metrics.offsetY / rowHeight) * rowHeight);
+            }
+            const scrolledInline = Math.abs(metrics.offsetX);
+            const maxScrollInline = Math.max(0, metrics.contentWidth - metrics.viewportWidth);
+            setShowLeftShadow(scrolledInline > 0);
+            setShowRightShadow(maxScrollInline > 0 && scrolledInline < maxScrollInline - 1);
           }}
           style={{ maxHeight: viewportHeight, width: "100%", overflowY: "auto", overflowX: "auto" }}
         >
@@ -1392,12 +1497,12 @@ export function DataTable<
                 <Box
                   role="columnheader"
                   style={{
-                    width: 28,
-                    minWidth: 28,
+                    width: GRIP_COLUMN_WIDTH,
+                    minWidth: GRIP_COLUMN_WIDTH,
                     ...(hasLeftPinned
                       ? {
                           position: "sticky",
-                          left: 0,
+                          insetInlineStart: 0,
                           zIndex: 3,
                           backgroundColor: schemeTokens.ramps.neutral.step2,
                         }
@@ -1409,15 +1514,15 @@ export function DataTable<
                 <Box
                   role="columnheader"
                   style={{
-                    width: 44,
-                    minWidth: 44,
+                    width: SELECT_COLUMN_WIDTH,
+                    minWidth: SELECT_COLUMN_WIDTH,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     ...(hasLeftPinned
                       ? {
                           position: "sticky",
-                          left: 0,
+                          insetInlineStart: gripColumnWidth,
                           zIndex: 3,
                           backgroundColor: schemeTokens.ramps.neutral.step2,
                         }
@@ -1464,12 +1569,12 @@ export function DataTable<
                 <Box
                   role="columnheader"
                   style={{
-                    width: 36,
-                    minWidth: 36,
+                    width: EXPAND_COLUMN_WIDTH,
+                    minWidth: EXPAND_COLUMN_WIDTH,
                     ...(hasLeftPinned
                       ? {
                           position: "sticky",
-                          left: props.selectable === true ? 44 : 0,
+                          insetInlineStart: gripColumnWidth + selectColumnWidth,
                           zIndex: 3,
                           backgroundColor: schemeTokens.ramps.neutral.step2,
                         }
@@ -1524,8 +1629,10 @@ export function DataTable<
                           const targetKey = currentKeys[targetIndex];
                           if (targetKey !== undefined) {
                             event.preventDefault();
+                            pendingFocusRef.current = { kind: "column", id: col.id };
                             handleCommitColumnOrder(
                               reorderStringIds(currentKeys, col.id, targetKey),
+                              col.id,
                             );
                           }
                         }
@@ -1551,7 +1658,8 @@ export function DataTable<
                             if (event.button !== 0) {
                               return;
                             }
-                            safeSetPointerCapture(event.currentTarget, event.pointerId);
+                            // Capture only once the drag activates: capturing on press
+                            // would swallow the click of the nested sort button.
                             columnDragRef.current = {
                               columnId: col.id,
                               startX: event.clientX,
@@ -1569,6 +1677,11 @@ export function DataTable<
                             if (drag === null || drag.columnId !== col.id) {
                               return;
                             }
+                            if (!drag.active && hasNoButtonsPressed(event)) {
+                              // Released somewhere that never delivered pointerup here.
+                              columnDragRef.current = null;
+                              return;
+                            }
                             if (
                               !drag.active &&
                               Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <
@@ -1578,6 +1691,7 @@ export function DataTable<
                             }
                             if (!drag.active) {
                               drag.active = true;
+                              safeSetPointerCapture(event.currentTarget, drag.pointerId);
                               setDraggingColumnId(col.id);
                               tactile.trigger("dragStart");
                             }
@@ -1620,6 +1734,7 @@ export function DataTable<
                               const currentKeys = orderedColumns.map((c) => c.id);
                               handleCommitColumnOrder(
                                 reorderStringIds(currentKeys, col.id, targetId),
+                                col.id,
                               );
                             }
                           }
@@ -1647,11 +1762,18 @@ export function DataTable<
                       paddingBlock: tokens.spacing["2.5"] ?? 10,
                       boxSizing: "border-box",
                       opacity: isColDragging ? 0.65 : 1,
-                      ...(isColDropTarget
+                      ...(isColDropTarget && !columnDropsAfterTarget
                         ? {
                             borderInlineStartWidth: 2,
                             borderInlineStartStyle: "solid",
                             borderInlineStartColor: schemeTokens.ramps.brand.step9,
+                          }
+                        : {}),
+                      ...(isColDropTarget && columnDropsAfterTarget
+                        ? {
+                            borderInlineEndWidth: 2,
+                            borderInlineEndStyle: "solid",
+                            borderInlineEndColor: schemeTokens.ramps.brand.step9,
                           }
                         : {}),
                       ...pinnedStyle,
@@ -1668,7 +1790,7 @@ export function DataTable<
                           setFocusedControlKey((prev) => (prev === `sort-${col.id}` ? null : prev));
                         }}
                         onFocus={() => {
-                          setFocusedControlKey(`sort-${col.id}`);
+                          focusControl(`sort-${col.id}`);
                         }}
                         onHoverIn={() => {
                           setHoveredControlKey(`sort-${col.id}`);
@@ -1793,7 +1915,7 @@ export function DataTable<
                           if (
                             prev !== null &&
                             prev.columnId === col.id &&
-                            now - prev.time <= DOUBLE_CLICK_RESET_MS
+                            now - prev.time <= doubleClickResetMs
                           ) {
                             lastResizeClickRef.current = null;
                             tactile.trigger("snap");
@@ -1924,7 +2046,7 @@ export function DataTable<
                                   ),
                                 fontSize: tokens.typography.xs.fontSize,
                                 lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                                fontVariantNumeric: "tabular-nums",
+                                fontVariantNumeric: tabularNums,
                                 color: schemeTokens.ramps.neutral.onSolid,
                               }}
                             >
@@ -1969,7 +2091,7 @@ export function DataTable<
               fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-              fontVariantNumeric: "tabular-nums",
+              fontVariantNumeric: tabularNums,
               color: schemeTokens.foregroundMuted,
             }}
             testId={props.testId !== undefined ? `${props.testId}-range-summary` : undefined}
@@ -1985,6 +2107,24 @@ export function DataTable<
             testId={props.testId !== undefined ? `${props.testId}-pagination` : undefined}
             totalPages={totalPages}
           />
+        </Box>
+      ) : null}
+
+      {props.reorderableRows === true || props.reorderableColumns === true ? (
+        <Box
+          ariaLive="polite"
+          role="status"
+          style={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            overflow: "hidden",
+            opacity: 0,
+            pointerEvents: "none",
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-live` : undefined}
+        >
+          <TextPrimitive as="span">{announcement}</TextPrimitive>
         </Box>
       ) : null}
     </SurfaceFrame>

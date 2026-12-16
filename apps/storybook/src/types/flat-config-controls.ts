@@ -40,11 +40,9 @@ export interface FlatConfigControls {
   readonly translucencyBlur: number;
   readonly translucencySaturation: number;
   readonly translucencyTintStrength: number;
-  readonly refractionIndex: number;
   readonly specularIntensity: number;
   readonly fresnelEdge: number;
-  readonly chromaticAberration: number;
-  readonly lightAngleMode: "pointer-reactive" | "gyro-reactive" | "fixed";
+  readonly lightAngleMode: "pointer-reactive" | "fixed";
   readonly lightAngleDeg: number;
   readonly borderWidth: number;
   readonly borderStyle:
@@ -54,8 +52,7 @@ export interface FlatConfigControls {
     | "gradient-rim"
     | "top-highlight"
     | "neon-edge"
-    | "bevel"
-    | "none";
+    | "bevel";
   readonly borderOpacity: number;
   readonly borderColorMode: "subtle" | "strong" | "foreground" | "tone";
   readonly elevationModel:
@@ -128,9 +125,7 @@ export interface FlatConfigControls {
   readonly focusRingOffset: number;
   readonly focusRingStyle: "solid" | "glow" | "double";
   readonly focusRingVisibility: "keyboard-only" | "always";
-  readonly hapticsEnabled: boolean;
-  readonly hapticsIntensity: "subtle" | "standard" | "crisp";
-  readonly audioEnabled: boolean;
+  readonly hapticsIntensity: "none" | "subtle" | "standard" | "crisp";
   readonly audioProfile: "none" | "subtle" | "tactile";
   readonly gesturesEnabled: boolean;
   readonly gesturesSwipeThresholdPx: number;

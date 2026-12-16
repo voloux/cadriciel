@@ -1,3 +1,5 @@
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
@@ -18,7 +20,7 @@ export function resolveHighlightMarkStyle(
       color: ramp.onSolid,
       borderRadius: tokens.radii.xs,
       paddingInline: 2,
-      fontWeight: 600,
+      fontWeight: resolveFontWeight(tokens.config.typography.weights.semibold),
       boxShadow: `0 0 0 2px ${ramp.step6}`,
       transition:
         "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",

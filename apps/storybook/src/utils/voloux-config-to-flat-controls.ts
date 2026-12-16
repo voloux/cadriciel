@@ -4,7 +4,7 @@ import type { FlatConfigControls } from "../types/flat-config-controls.js";
 
 export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): FlatConfigControls {
   const lightAngle = resolved.surface.refraction.lightAngle;
-  const lightAngleMode: "pointer-reactive" | "gyro-reactive" | "fixed" =
+  const lightAngleMode: "pointer-reactive" | "fixed" =
     typeof lightAngle === "number" ? "fixed" : lightAngle;
   const radiusBase =
     resolved.geometry.radiusMultiplier > 0
@@ -44,10 +44,8 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     translucencyBlur: resolved.surface.translucency.blur,
     translucencySaturation: resolved.surface.translucency.saturation,
     translucencyTintStrength: resolved.surface.translucency.tintStrength,
-    refractionIndex: resolved.surface.refraction.index,
     specularIntensity: resolved.surface.refraction.specularIntensity,
     fresnelEdge: resolved.surface.refraction.fresnelEdge,
-    chromaticAberration: resolved.surface.refraction.chromaticAberration,
     lightAngleMode,
     lightAngleDeg: typeof lightAngle === "number" ? lightAngle : 135,
     borderWidth: resolved.surface.border.width,
@@ -111,10 +109,8 @@ export function volouxConfigToFlatControls(resolved: ResolvedVolouxConfig): Flat
     focusRingOffset: resolved.interaction.focusRing.offset,
     focusRingStyle: resolved.interaction.focusRing.style,
     focusRingVisibility: resolved.interaction.focusRing.visibility,
-    hapticsEnabled: resolved.interaction.haptics.enabled,
-    hapticsIntensity: resolved.interaction.haptics.intensity,
-    audioEnabled: resolved.interaction.audio.enabled,
-    audioProfile: resolved.interaction.audio.profile,
+    hapticsIntensity: resolved.interaction.haptics,
+    audioProfile: resolved.interaction.audio,
     gesturesEnabled: resolved.interaction.gestures.enabled,
     gesturesSwipeThresholdPx: resolved.interaction.gestures.swipeThresholdPx,
     gesturesSwipeVelocityPxPerSec: resolved.interaction.gestures.swipeVelocityPxPerSec,

@@ -11,6 +11,7 @@ import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-c
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { resolveInputRadius } from "../../text-field/styles/resolve-input-radius.js";
 import { computeStrokeWidth } from "../utils/compute-stroke-width.js";
 
 import type { ReactElement } from "react";
@@ -107,8 +108,15 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     (event: CanvasPointerEvent): CartesianPoint => {
       const rect = event.currentTarget?.getBoundingClientRect?.();
       if (rect !== undefined && rect.width > 0 && rect.height > 0) {
-        const rawX = ((event.clientX - rect.left) / rect.width) * width;
-        const rawY = ((event.clientY - rect.top) / rect.height) * height;
+        // The SVG fills this box and its viewBox is fitted uniformly and centred
+        // (default preserveAspectRatio), so a pad squeezed below `width` scales both
+        // axes by the same factor. Scaling X and Y independently drew the stroke away
+        // from the pointer on narrow screens.
+        const scale = Math.min(rect.width / width, rect.height / height);
+        const insetX = (rect.width - width * scale) / 2;
+        const insetY = (rect.height - height * scale) / 2;
+        const rawX = (event.clientX - rect.left - insetX) / scale;
+        const rawY = (event.clientY - rect.top - insetY) / scale;
         return { x: Math.max(0, Math.min(width, rawX)), y: Math.max(0, Math.min(height, rawY)) };
       }
       return clampPoint(event.clientX, event.clientY);
@@ -413,7 +421,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         emphasis={config.defaults.input.emphasis}
         focused={isActiveDrawing}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={resolveInputRadius(tokens, config.defaults.input.shape, true)}
         state={canvasSurfaceState}
         style={{
           overflow: "hidden",
@@ -475,6 +483,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             ariaLabel="Signature strokes"
             height={height}
             paths={vectorPaths}
+            style={{ display: "block", width: "100%", height: "100%" }}
             testId={props.testId !== undefined ? `${props.testId}-svg` : undefined}
             viewBox={`0 0 ${String(width)} ${String(height)}`}
             width={width}
@@ -661,7 +670,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         </Box>
 
         <PressablePrimitive
-          ariaLabel="Export signature paths"
+          ariaLabel="Export SVG signature paths"
           disabled={isDisabled || strokes.length === 0}
           onHoverIn={() => {
             if (!isDisabled && strokes.length > 0) {

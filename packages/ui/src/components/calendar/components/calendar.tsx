@@ -9,6 +9,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
 import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { calendarMonthNames } from "../constants/calendar-month-names.js";
 import { calendarWeekdayLabels } from "../constants/calendar-weekday-labels.js";
 import { formatIsoDate } from "../utils/format-iso-date.js";
@@ -33,16 +34,17 @@ function resolveInitialYearMonth(
   propYear: number | undefined,
   propMonth: number | undefined,
   selectedIso: string | null,
+  todayIso: string,
 ): { readonly year: number; readonly month: number } {
   if (propYear !== undefined && propMonth !== undefined) {
     return { year: propYear, month: propMonth };
   }
-  const parsed = parseIsoDate(selectedIso);
+  const parsed = parseIsoDate(selectedIso) ?? parseIsoDate(todayIso);
   if (parsed !== null) {
     return { year: propYear ?? parsed.year, month: propMonth ?? parsed.month };
   }
   const now = new Date();
-  return { year: propYear ?? now.getUTCFullYear(), month: propMonth ?? now.getUTCMonth() };
+  return { year: propYear ?? now.getFullYear(), month: propMonth ?? now.getMonth() };
 }
 
 function resolveTodayIso(override: string | undefined): string {
@@ -158,7 +160,8 @@ export function Calendar(props: CalendarProps): ReactElement {
   );
   const selectedDate = isSelectedControlled ? (props.value ?? null) : uncontrolledSelected;
 
-  const initialYm = resolveInitialYearMonth(props.year, props.month, selectedDate);
+  const todayIso = useMemo(() => resolveTodayIso(props.todayDate), [props.todayDate]);
+  const initialYm = resolveInitialYearMonth(props.year, props.month, selectedDate, todayIso);
   const [internalYear, setInternalYear] = useState<number>(initialYm.year);
   const [internalMonth, setInternalMonth] = useState<number>(initialYm.month);
   const activeYear = props.year ?? internalYear;
@@ -177,7 +180,6 @@ export function Calendar(props: CalendarProps): ReactElement {
   const [navHovered, setNavHovered] = useState<"prev" | "title" | "next" | "today" | null>(null);
   const [navFocused, setNavFocused] = useState<"prev" | "title" | "next" | "today" | null>(null);
   const [navDirection, setNavDirection] = useState<"left" | "right" | null>(null);
-  const todayIso = useMemo(() => resolveTodayIso(props.todayDate), [props.todayDate]);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const navHitSlop = Math.max(0, Math.ceil((config.geometry.touchTargetMin - 32) / 2));
   const dayButtonRefs = useRef<Map<string, unknown>>(new Map());
@@ -193,7 +195,7 @@ export function Calendar(props: CalendarProps): ReactElement {
       pendingFocusIsoRef.current = null;
       focusDomElement(node);
     }
-  }, [activeYear, activeMonth, focusedIso]);
+  }, [activeYear, activeMonth, activeView, focusedIso]);
 
   const disabledSet = useMemo(
     () => new Set<string>(props.disabledDates ?? []),
@@ -243,6 +245,37 @@ export function Calendar(props: CalendarProps): ReactElement {
       props.hoverDate,
     ],
   );
+
+  const visibleDayIsoSet = useMemo(
+    () =>
+      activeView === "month" ? new Set(grid.cells.map((cell) => cell.isoDate)) : new Set<string>(),
+    [activeView, grid.cells],
+  );
+
+  const [trackedSelectedDate, setTrackedSelectedDate] = useState<string | null>(selectedDate);
+  if (trackedSelectedDate !== selectedDate) {
+    setTrackedSelectedDate(selectedDate);
+    const parsedSelected = parseIsoDate(selectedDate);
+    if (selectedDate !== null && parsedSelected !== null) {
+      setFocusedIso(selectedDate);
+      if (!visibleDayIsoSet.has(selectedDate)) {
+        setInternalYear(parsedSelected.year);
+        setInternalMonth(parsedSelected.month);
+      }
+    }
+  }
+
+  let tabTargetIso = focusedIso;
+  if (!visibleDayIsoSet.has(focusedIso)) {
+    const activeMonthPrefix = formatIsoDate(activeYear, activeMonth, 1).slice(0, 8);
+    if (selectedDate?.startsWith(activeMonthPrefix) === true) {
+      tabTargetIso = selectedDate;
+    } else if (todayIso.startsWith(activeMonthPrefix)) {
+      tabTargetIso = todayIso;
+    } else {
+      tabTargetIso = formatIsoDate(activeYear, activeMonth, 1);
+    }
+  }
 
   const orderedWeekdays = useMemo(() => {
     const labels: string[] = [];
@@ -369,19 +402,21 @@ export function Calendar(props: CalendarProps): ReactElement {
     if (parsed === null) {
       return;
     }
+    const staysInPlace =
+      activeView === "month" && parsed.year === activeYear && parsed.month === activeMonth;
     updateYearMonth(parsed.year, parsed.month);
     if (activeView !== "month") {
       updateView("month");
     }
     setFocusedIso(todayIso);
     const existingNode = dayButtonRefs.current.get(todayIso);
-    if (existingNode !== undefined) {
+    if (existingNode !== undefined && staysInPlace) {
       focusDomElement(existingNode);
     } else {
       pendingFocusIsoRef.current = todayIso;
     }
     selectDate(todayIso);
-  }, [todayIso, updateYearMonth, activeView, updateView, selectDate]);
+  }, [todayIso, updateYearMonth, activeView, activeYear, activeMonth, updateView, selectDate]);
 
   const isRtl = config.layout.direction === "rtl";
 
@@ -431,31 +466,37 @@ export function Calendar(props: CalendarProps): ReactElement {
           const next = new Date(Date.UTC(parsed.year, parsed.month + 1, parsed.day));
           nextIso = formatIsoDate(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate());
         }
-      } else if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        selectDate(isoDate);
-        return;
       }
 
-      if (nextIso !== null) {
-        event.preventDefault();
-        setFocusedIso(nextIso);
-        const existingNode = dayButtonRefs.current.get(nextIso);
-        if (existingNode !== undefined) {
-          focusDomElement(existingNode);
-        } else {
-          pendingFocusIsoRef.current = nextIso;
-        }
-        const parsedNext = parseIsoDate(nextIso);
-        if (
-          parsedNext !== null &&
-          (parsedNext.year !== activeYear || parsedNext.month !== activeMonth)
-        ) {
-          updateYearMonth(parsedNext.year, parsedNext.month);
-        }
+      if (nextIso === null) {
+        return;
+      }
+      event.preventDefault();
+      if (minDate !== undefined && parseIsoDate(minDate) !== null && nextIso < minDate) {
+        nextIso = minDate;
+      }
+      if (maxDate !== undefined && parseIsoDate(maxDate) !== null && nextIso > maxDate) {
+        nextIso = maxDate;
+      }
+      if (nextIso === isoDate) {
+        return;
+      }
+      setFocusedIso(nextIso);
+      const parsedNext = parseIsoDate(nextIso);
+      const changesMonth =
+        parsedNext !== null && (parsedNext.year !== activeYear || parsedNext.month !== activeMonth);
+      const existingNode = dayButtonRefs.current.get(nextIso);
+      if (existingNode !== undefined && !changesMonth) {
+        focusDomElement(existingNode);
+      } else {
+        // The month grid remounts when the month changes, so focus is restored after commit.
+        pendingFocusIsoRef.current = nextIso;
+      }
+      if (parsedNext !== null && changesMonth) {
+        updateYearMonth(parsedNext.year, parsedNext.month);
       }
     },
-    [isRtl, firstDayOfWeek, selectDate, activeYear, activeMonth, updateYearMonth],
+    [isRtl, firstDayOfWeek, minDate, maxDate, activeYear, activeMonth, updateYearMonth],
   );
 
   const decadeStart = Math.floor(activeYear / 10) * 10;
@@ -505,6 +546,9 @@ export function Calendar(props: CalendarProps): ReactElement {
   const hasRangeSelection = props.rangeStart !== undefined && props.rangeStart !== null;
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
+  const regularWeight = resolveFontWeight(config.typography.weights.regular);
+  const mediumWeight = resolveFontWeight(config.typography.weights.medium);
+  const semiboldWeight = resolveFontWeight(config.typography.weights.semibold);
 
   let monthGridAnimation: string | undefined;
   if (!reducedMotion) {
@@ -616,7 +660,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               outline: "none",
               cursor: "pointer",
               color: schemeTokens.foreground,
-              fontWeight: 600,
+              fontWeight: semiboldWeight,
               fontSize: tokens.typography.sm.fontSize,
               fontVariantNumeric: "tabular-nums",
             }}
@@ -715,7 +759,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   style={{
                     fontSize: tokens.typography.xs.fontSize,
                     color: schemeTokens.foregroundMuted,
-                    fontWeight: 500,
+                    fontWeight: mediumWeight,
                   }}
                 >
                   {weekday}
@@ -772,7 +816,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   const isToday = cell.isoDate === todayIso;
                   const isDisabled = checkDisabled(cell.isoDate);
                   const isHovered = hoveredIso === cell.isoDate && !isDisabled;
-                  const isTabTarget = focusedIso === cell.isoDate;
+                  const isTabTarget = tabTargetIso === cell.isoDate;
                   const isDomFocused = activeFocusIso === cell.isoDate;
                   const isRangeEndpoint = cell.isRangeStart || cell.isRangeEnd;
                   const isRangeMiddle = cell.isInRange && !isRangeEndpoint;
@@ -823,10 +867,10 @@ export function Calendar(props: CalendarProps): ReactElement {
 
                   return (
                     <PressablePrimitive
+                      ariaCurrent={isToday ? "date" : undefined}
                       ariaDisabled={isDisabled ? true : undefined}
                       ariaLabel={isToday ? `${cell.isoDate} (Today)` : cell.isoDate}
                       ariaSelected={isSelected || isRangeEndpoint}
-                      disabled={isDisabled}
                       key={cell.isoDate}
                       onBlur={() => {
                         setActiveFocusIso((prev) => (prev === cell.isoDate ? null : prev));
@@ -894,7 +938,8 @@ export function Calendar(props: CalendarProps): ReactElement {
                         padding: 0,
                         fontSize: tokens.typography.sm.fontSize,
                         fontVariantNumeric: "tabular-nums",
-                        fontWeight: isSelected || isRangeEndpoint || isToday ? 600 : 400,
+                        fontWeight:
+                          isSelected || isRangeEndpoint || isToday ? semiboldWeight : regularWeight,
                         position: "relative",
                         zIndex: isDomFocused ? 1 : undefined,
                         transition: reducedMotion
@@ -1029,7 +1074,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   backgroundColor: monthBg,
                   color: isCurrent ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
                   fontSize: tokens.typography.sm.fontSize,
-                  fontWeight: isCurrent ? 600 : 400,
+                  fontWeight: isCurrent ? semiboldWeight : regularWeight,
                   cursor: "pointer",
                   transition: reducedMotion
                     ? undefined
@@ -1096,7 +1141,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   opacity: cell.isCurrentMonth ? 1 : 0.55,
                   fontSize: tokens.typography.sm.fontSize,
                   fontVariantNumeric: "tabular-nums",
-                  fontWeight: isCurrent ? 600 : 400,
+                  fontWeight: isCurrent ? semiboldWeight : regularWeight,
                   cursor: "pointer",
                   transition: reducedMotion
                     ? undefined
@@ -1162,7 +1207,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               outline: "none",
               cursor: "pointer",
               fontSize: tokens.typography.xs.fontSize,
-              fontWeight: 500,
+              fontWeight: mediumWeight,
             }}
             testId={prefix !== undefined ? `${prefix}today` : undefined}
             type="button"

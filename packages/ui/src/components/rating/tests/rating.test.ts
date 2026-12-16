@@ -8,6 +8,14 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Rating } from "../../../../dist/components/rating/index.js";
 
+function firePointer(element: Element, type: string, clientX: number, clientY = 0): void {
+  act(() => {
+    element.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }),
+    );
+  });
+}
+
 await describe("Rating", async () => {
   await it("supports click selection and half-star keyboard stepping", () => {
     const observed: number[] = [];
@@ -91,5 +99,44 @@ await describe("Rating", async () => {
     assert.ok(html.includes('aria-valuenow="4"'));
     assert.ok(html.includes('aria-valuemax="5"'));
     assert.ok(html.includes('aria-label="Score"'));
+  });
+
+  await it("does not swallow the star press that follows a scrub gesture", () => {
+    const observed: number[] = [];
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Rating, {
+          defaultValue: 1,
+          max: 5,
+          ariaLabel: "Scrub rating",
+          testId: "scrub-rating",
+          onChange: (value: number) => {
+            observed.push(value);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const root = view.getByTestId("scrub-rating");
+      const star2 = view.getByTestId("scrub-rating-star-2");
+      const star4 = view.getByTestId("scrub-rating-star-4");
+      // Scrub that ends without a click (touch drag).
+      firePointer(star2, "pointerdown", 0);
+      firePointer(star2, "pointermove", 40);
+      firePointer(star2, "pointerup", 40);
+
+      firePointer(star4, "pointerdown", 0);
+      firePointer(star4, "pointerup", 0);
+      act(() => {
+        star4.click();
+      });
+      assert.equal(root.getAttribute("aria-valuenow"), "4");
+      assert.equal(observed.at(-1), 4);
+    } finally {
+      view.unmount();
+    }
   });
 });

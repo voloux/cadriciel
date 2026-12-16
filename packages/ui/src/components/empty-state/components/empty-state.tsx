@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
 import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -42,9 +42,18 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
   }, [compact, tokens.spacing, props.style]);
 
   const hasActions = props.primaryAction !== undefined || props.secondaryAction !== undefined;
+  const titleId = useId();
+  const titleScale = compact ? tokens.typography.md : tokens.typography.lg;
 
   return (
-    <Box ariaLabel={props.ariaLabel} id={props.id} role="region" testId={props.testId}>
+    <Box
+      ariaLabel={props.ariaLabel}
+      // A region must have an accessible name; fall back to the visible title.
+      ariaLabelledBy={props.ariaLabel === undefined ? titleId : undefined}
+      id={props.id}
+      role="region"
+      testId={props.testId}
+    >
       <SurfaceFrame
         as="div"
         emphasis="ghost"
@@ -81,12 +90,13 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
 
         <TextPrimitive
           as="span"
+          id={titleId}
           style={{
             fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-            fontSize: compact ? tokens.typography.md.fontSize : tokens.typography.lg.fontSize,
-            lineHeight: `${String(compact ? tokens.typography.md.lineHeight : tokens.typography.lg.lineHeight)}px`,
+            fontSize: titleScale.fontSize,
+            lineHeight: `${String(titleScale.lineHeight)}px`,
             fontWeight: resolveFontWeight(config.typography.weights.semibold),
-            letterSpacing: "-0.015em",
+            letterSpacing: `${String(titleScale.letterSpacing)}em`,
             color: schemeTokens.foreground,
           }}
         >
@@ -117,7 +127,7 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
               alignItems: "center",
               justifyContent: "center",
               gap: tokens.spacing["2"] ?? 8,
-              marginTop: compact ? 4 : 8,
+              marginTop: compact ? (tokens.spacing["1"] ?? 4) : (tokens.spacing["2"] ?? 8),
             }}
           >
             {props.primaryAction}

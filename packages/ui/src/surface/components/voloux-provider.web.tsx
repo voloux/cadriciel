@@ -1,14 +1,14 @@
 import { useCallback, useContext, useMemo, useState } from "react";
 
 import { MotionConfigContext } from "@voloux/ui/motion";
-import { compileTokens, emitRuntimeCss, emitWebCss } from "@voloux/ui/tokens";
+import { emitRuntimeCss, emitWebCss } from "@voloux/ui/tokens";
 
 import { ConcentricRadiusContext } from "../context/concentric-radius-context.js";
 import { VolouxContext } from "../context/voloux-context.js";
+import { useProviderTheme } from "../hooks/use-provider-theme.js";
 import { useReducedTransparency } from "../hooks/use-reduced-transparency.web.js";
 import { useSystemScheme } from "../hooks/use-system-scheme.web.js";
 import { buildScopedCssVars } from "../utils/build-scoped-css-vars.js";
-import { resolveProviderConfig } from "../utils/resolve-provider-config.js";
 
 import type { ReactElement } from "react";
 
@@ -34,12 +34,11 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
   const systemReducedTransparency = useReducedTransparency();
   const [schemeOverride, setSchemeOverride] = useState<SchemeOverrideState | null>(null);
 
-  const resolvedConfig = useMemo(
-    () => resolveProviderConfig(props.config, parentCtx !== null ? parentCtx.config : null),
-    [props.config, parentCtx],
-  );
-
-  const tokens = useMemo(() => compileTokens(resolvedConfig), [resolvedConfig]);
+  const {
+    sourceConfig,
+    config: resolvedConfig,
+    tokens,
+  } = useProviderTheme(props.config, parentCtx);
 
   const activeOverride =
     schemeOverride !== null && schemeOverride.propScheme === props.scheme
@@ -61,13 +60,14 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
   const contextValue = useMemo<VolouxContextValue>(
     () => ({
       config: resolvedConfig,
+      sourceConfig,
       tokens,
       scheme,
       activeTokens,
       reducedTransparency,
       setScheme,
     }),
-    [resolvedConfig, tokens, scheme, activeTokens, reducedTransparency, setScheme],
+    [resolvedConfig, sourceConfig, tokens, scheme, activeTokens, reducedTransparency, setScheme],
   );
 
   const motionContextValue = useMemo<MotionConfigContextValue>(
@@ -115,7 +115,8 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
             dir={dir}
             style={scopedStyle}
           >
-            <style data-vx-runtime="true">{RUNTIME_CSS}</style>
+            {/* The runtime rules are global selectors, so only the root-most provider emits them. */}
+            {parentCtx === null ? <style data-vx-runtime="true">{RUNTIME_CSS}</style> : null}
             {globalCss !== null ? <style data-vx-tokens="true">{globalCss}</style> : null}
             {props.children}
           </div>

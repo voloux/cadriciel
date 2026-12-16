@@ -28,6 +28,13 @@ await describe("EmptyState", async () => {
     try {
       const node = view.getByTestId("zero-projects");
       assert.equal(node.getAttribute("role"), "region");
+      // The region is named by its visible title unless an explicit label is passed.
+      const labelledBy = node.getAttribute("aria-labelledby") ?? "";
+      assert.notEqual(labelledBy, "");
+      assert.equal(
+        view.container.ownerDocument.getElementById(labelledBy)?.textContent,
+        "No projects yet",
+      );
       assert.ok(node.textContent.includes("No projects yet"));
       assert.ok(node.textContent.includes("New project"));
       assert.ok(node.textContent.includes("Import"));

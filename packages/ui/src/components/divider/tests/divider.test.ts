@@ -41,6 +41,7 @@ await describe("Divider", async () => {
             testId: "v-divider",
           }),
           createElement(Divider, { label: "OR", testId: "labeled-divider" }),
+          createElement(Divider, { testId: "plain-divider" }),
         ),
       ),
     );
@@ -52,9 +53,15 @@ await describe("Divider", async () => {
       assert.equal(vertical.style.borderInlineStartWidth, "1px");
       assert.equal(vertical.style.borderStyle, "dashed");
 
+      assert.equal(vertical.getAttribute("aria-orientation"), "vertical");
+
       const labeled = view.getByTestId("labeled-divider");
       assert.equal(labeled.getAttribute("role"), "separator");
       assert.equal(labeled.textContent, "OR");
+      // Separator children are presentational: the visible label has to be the name.
+      assert.equal(labeled.getAttribute("aria-label"), "OR");
+      assert.equal(labeled.getAttribute("aria-orientation"), "horizontal");
+      assert.equal(view.getByTestId("plain-divider").getAttribute("aria-orientation"), null);
     } finally {
       view.unmount();
     }

@@ -14,6 +14,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { resolveInputRadius } from "../../text-field/styles/resolve-input-radius.js";
 import { defaultSlashCommands } from "../constants/default-slash-commands.js";
 import { applyRichTextFormat } from "../utils/apply-rich-text-format.js";
 
@@ -37,6 +38,8 @@ interface EditorKeyEvent {
   readonly key: string;
   readonly metaKey: boolean;
   readonly ctrlKey: boolean;
+  readonly shiftKey: boolean;
+  readonly isComposing?: boolean | undefined;
   readonly preventDefault: () => void;
 }
 
@@ -102,6 +105,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
   const inputId = props.id ?? formField?.fieldId ?? `vx-rich-text-${generatedId}`;
+  const slashMenuId = `${inputId}-slash-menu`;
   const describedBy = formField?.describedBy;
 
   const initialContent = props.value ?? props.defaultValue ?? "";
@@ -238,7 +242,8 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: EditorKeyEvent): void => {
-      if (isDisabled || isReadOnly) {
+      // Keys pressed while an IME composition is open belong to the IME.
+      if (isDisabled || isReadOnly || event.isComposing === true) {
         return;
       }
       if (slashQuery !== null && slashCommands.length > 0) {
@@ -269,6 +274,23 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       }
       if (event.metaKey || event.ctrlKey) {
         const lower = event.key.toLowerCase();
+        // The editor owns its history: the browser's native undo stack is discarded each
+        // time a toolbar or slash action replaces the controlled value, so the keyboard
+        // shortcuts have to drive the same history as the Undo/Redo buttons.
+        if (lower === "z") {
+          event.preventDefault();
+          if (event.shiftKey) {
+            handleRedo();
+          } else {
+            handleUndo();
+          }
+          return;
+        }
+        if (lower === "y" && event.ctrlKey) {
+          event.preventDefault();
+          handleRedo();
+          return;
+        }
         if (lower === "b") {
           event.preventDefault();
           handleApplyFormat("bold", false);
@@ -280,7 +302,16 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
         }
       }
     },
-    [activeSlashIndex, handleApplyFormat, isDisabled, isReadOnly, slashCommands, slashQuery],
+    [
+      activeSlashIndex,
+      handleApplyFormat,
+      handleRedo,
+      handleUndo,
+      isDisabled,
+      isReadOnly,
+      slashCommands,
+      slashQuery,
+    ],
   );
 
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
@@ -310,18 +341,24 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     surfaceState = "invalid";
   }
 
+  const activeSlashCommand =
+    slashQuery !== null
+      ? slashCommands[activeSlashIndex < slashCommands.length ? activeSlashIndex : 0]
+      : undefined;
+
   return (
-    <Box id={props.id} style={rootStyle} testId={props.testId}>
+    <Box style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
         focused={focused}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={resolveInputRadius(tokens, config.defaults.input.shape, true)}
         state={surfaceState}
         style={{
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
+          borderWidth: config.defaults.input.borderless && !isInvalid && !focused ? 0 : undefined,
           animation: shakeAnimation,
         }}
         tier="recessed"
@@ -519,6 +556,10 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
         </Box>
 
         <TextInputPrimitive
+          ariaActiveDescendant={
+            activeSlashCommand !== undefined ? `${slashMenuId}-${activeSlashCommand.id}` : undefined
+          }
+          ariaControls={activeSlashCommand !== undefined ? slashMenuId : undefined}
           ariaDescribedBy={describedBy}
           ariaInvalid={isInvalid}
           ariaLabel={props.ariaLabel ?? "Rich text editor"}
@@ -558,6 +599,8 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
 
       {slashQuery !== null && slashCommands.length > 0 ? (
         <Box
+          ariaLabel="Slash commands"
+          id={slashMenuId}
           role="menu"
           style={{
             position: "absolute",
@@ -578,7 +621,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
               flexDirection: "column",
               gap: 2,
               padding: 6,
-              transformOrigin: "top left",
+              transformOrigin: config.layout.direction === "rtl" ? "top right" : "top left",
               animation: reducedMotion
                 ? undefined
                 : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -590,6 +633,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
                 index === (activeSlashIndex < slashCommands.length ? activeSlashIndex : 0);
               return (
                 <PressablePrimitive
+                  id={`${slashMenuId}-${item.id}`}
                   key={item.id}
                   onHoverIn={() => {
                     setActiveSlashIndex(index);
@@ -598,6 +642,8 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
                     handleApplyFormat(item.format, true);
                   }}
                   role="menuitem"
+                  // Driven from the textarea via aria-activedescendant, not a tab stop.
+                  tabIndex={-1}
                   style={{
                     display: "flex",
                     flexDirection: "row",

@@ -1544,4 +1544,244 @@ await describe("@voloux/ui/primitives", async () => {
       adaptedTree.unmount();
     }
   });
+
+  await it("keeps the focus trap closed when the scope starts or ends with roving tabindex=-1 items", () => {
+    const tree = renderWeb(
+      createElement(
+        FocusScopePrimitive,
+        { testId: "roving-scope", trapped: true, autoFocus: true },
+        createElement(PressablePrimitive, { testId: "roving-lead", tabIndex: -1 }, "Lead"),
+        createElement(PressablePrimitive, { testId: "stop-a" }, "A"),
+        createElement(PressablePrimitive, { testId: "stop-b", tabIndex: 0 }, "B"),
+        createElement(PressablePrimitive, { testId: "roving-tail", tabIndex: -1 }, "Tail"),
+      ),
+    );
+
+    try {
+      const lead = tree.getByTestId("roving-lead");
+      const stopA = tree.getByTestId("stop-a");
+      const stopB = tree.getByTestId("stop-b");
+      const rovingTail = tree.getByTestId("roving-tail");
+
+      // autoFocus lands on the first tab stop, not on the skipped roving item before it
+      assert.equal(document.activeElement, stopA);
+
+      // B is the last tab stop even though a tabindex=-1 button follows it: Tab must wrap
+      // instead of being left to the browser, which would move focus out of the trap
+      stopB.focus();
+      dispatchKey(stopB, "Tab");
+      assert.equal(document.activeElement, stopA);
+
+      // A is the first tab stop even though a tabindex=-1 button precedes it
+      dispatchKey(stopA, "Tab", { shiftKey: true });
+      assert.equal(document.activeElement, stopB);
+
+      // Focus parked on a roving item past the last stop / before the first stop also wraps
+      rovingTail.focus();
+      dispatchKey(rovingTail, "Tab");
+      assert.equal(document.activeElement, stopA);
+      lead.focus();
+      dispatchKey(lead, "Tab", { shiftKey: true });
+      assert.equal(document.activeElement, stopB);
+
+      // Between two stops the browser's own Tab order is left alone
+      let midTabPrevented = true;
+      act(() => {
+        const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+        stopA.focus();
+        stopA.dispatchEvent(event);
+        midTabPrevented = event.defaultPrevented;
+      });
+      assert.equal(midTabPrevented, false);
+      assert.equal(document.activeElement, stopA);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("ignores non-primary buttons, held Space, and IME-confirm Enter, and leaves submit buttons to native activation", () => {
+    let pressIns = 0;
+    let presses = 0;
+    let submitPresses = 0;
+    let submits = 0;
+
+    const tree = renderWeb(
+      createElement(
+        Box,
+        null,
+        createElement(
+          PressablePrimitive,
+          {
+            testId: "press-guard",
+            onPressIn: () => {
+              pressIns += 1;
+            },
+            onPress: () => {
+              presses += 1;
+            },
+          },
+          "Guarded",
+        ),
+        createElement(
+          PressablePrimitive,
+          {
+            testId: "press-submit",
+            type: "submit",
+            onPress: () => {
+              submitPresses += 1;
+            },
+          },
+          "Send",
+        ),
+        createElement(TextInputPrimitive, {
+          testId: "ime-input",
+          defaultValue: "kana",
+          onSubmit: () => {
+            submits += 1;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const guard = tree.getByTestId("press-guard");
+
+      // Right click: no press state, so no stuck pressed style and no long-press under the menu
+      act(() => {
+        guard.dispatchEvent(
+          new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 2 }),
+        );
+      });
+      assert.equal(pressIns, 0);
+      dispatchPointer(guard, "pointerdown");
+      assert.equal(pressIns, 1);
+      dispatchPointer(guard, "pointerup");
+
+      // Held Space auto-repeats keydown; it activates once, like a native button
+      dispatchKey(guard, " ");
+      assert.equal(presses, 1);
+      act(() => {
+        guard.dispatchEvent(
+          new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true, repeat: true }),
+        );
+      });
+      assert.equal(presses, 1);
+
+      // Space on a submit button is not cancelled, so the browser still raises the click that
+      // submits the form; onPress runs from that click, exactly once
+      const submit = tree.getByTestId("press-submit");
+      let spacePrevented = true;
+      act(() => {
+        const event = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+        submit.dispatchEvent(event);
+        spacePrevented = event.defaultPrevented;
+      });
+      assert.equal(spacePrevented, false);
+      assert.equal(submitPresses, 0);
+      act(() => {
+        submit.click();
+      });
+      assert.equal(submitPresses, 1);
+
+      // Safari confirms an IME candidate with Enter + isComposing=false + keyCode 229
+      const input = tree.getByTestId("ime-input");
+      act(() => {
+        const event = new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        });
+        Object.defineProperty(event, "keyCode", { value: 229 });
+        input.dispatchEvent(event);
+      });
+      assert.equal(submits, 0);
+      dispatchKey(input, "Enter");
+      assert.equal(submits, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the FilePickerPrimitive drag state while the pointer moves between the zone's children", () => {
+    const dragStates: boolean[] = [];
+    const tree = renderWeb(
+      createElement(
+        FilePickerPrimitive,
+        {
+          testId: "drag-zone",
+          onDragStateChange: (dragging: boolean) => {
+            dragStates.push(dragging);
+          },
+        },
+        createElement("span", { "data-testid": "drag-zone-label" }, "Drop files here"),
+      ),
+    );
+
+    try {
+      const zone = tree.getByTestId("drag-zone");
+      const label = tree.getByTestId("drag-zone-label");
+
+      act(() => {
+        zone.dispatchEvent(new MouseEvent("dragover", { bubbles: true, cancelable: true }));
+      });
+      assert.deepEqual(dragStates, [true]);
+
+      // Crossing from the zone onto its label, and from the label back onto the zone
+      act(() => {
+        zone.dispatchEvent(
+          new MouseEvent("dragleave", { bubbles: true, cancelable: true, relatedTarget: label }),
+        );
+      });
+      act(() => {
+        label.dispatchEvent(
+          new MouseEvent("dragleave", { bubbles: true, cancelable: true, relatedTarget: zone }),
+        );
+      });
+      assert.deepEqual(dragStates, [true]);
+
+      // Leaving the zone altogether ends the drag state
+      act(() => {
+        zone.dispatchEvent(
+          new MouseEvent("dragleave", {
+            bubbles: true,
+            cancelable: true,
+            relatedTarget: document.body,
+          }),
+        );
+      });
+      assert.deepEqual(dragStates, [true, false]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps percentage translates and unitless string line heights in native styles", () => {
+    const centred = normalizeNativeViewStyle({ transform: "translate(-50%, -50%) scale(1.18)" });
+    assert.deepEqual(centred.viewStyle.transform, [
+      { translateX: "-50%" },
+      { translateY: "-50%" },
+      { scale: 1.18 },
+    ]);
+
+    const mixed = normalizeNativeViewStyle({ transform: "translateX(-50%) translateY(4px)" });
+    assert.deepEqual(mixed.viewStyle.transform, [{ translateX: "-50%" }, { translateY: 4 }]);
+
+    // "1.5" and "150%" are multipliers of the font size, not 1.5 device pixels
+    assert.equal(
+      normalizeNativeViewStyle({ fontSize: 20, lineHeight: "1.5" }).extractedTextStyle.lineHeight,
+      30,
+    );
+    assert.equal(
+      normalizeNativeViewStyle({ fontSize: 20, lineHeight: "150%" }).extractedTextStyle.lineHeight,
+      30,
+    );
+    assert.equal(
+      normalizeNativeViewStyle({ fontSize: 20, lineHeight: "28px" }).extractedTextStyle.lineHeight,
+      28,
+    );
+    assert.equal(
+      normalizeNativeViewStyle({ fontSize: 20, lineHeight: "24" }).extractedTextStyle.lineHeight,
+      24,
+    );
+  });
 });

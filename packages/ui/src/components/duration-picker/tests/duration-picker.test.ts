@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { DurationPicker } from "../../../../dist/components/duration-picker/index.js";
@@ -89,5 +89,34 @@ await describe("DurationPicker", async () => {
       ),
     );
     assert.ok(html.includes("1 hour, 1 minute, 5 seconds"));
+  });
+
+  await it("steps on click when hold-to-repeat scrubbing is disabled", () => {
+    const changes: number[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", interaction: { scrubbing: { enabled: false } } } },
+        createElement(DurationPicker, {
+          defaultTotalSeconds: 10,
+          testId: "noscrub-dur",
+          onChange: (next) => {
+            changes.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const increment = tree.getByTestId("noscrub-dur-seconds-inc");
+      dispatchPointer(increment, "pointerdown");
+      dispatchPointer(increment, "pointerup");
+      act(() => {
+        increment.click();
+      });
+      assert.deepEqual(changes, [11]);
+    } finally {
+      tree.unmount();
+    }
   });
 });

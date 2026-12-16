@@ -79,4 +79,45 @@ await describe("HoldToConfirmButton", async () => {
     );
     assert.ok(html.includes("Confirm wipe"));
   });
+  await it("confirms once per physical key press even while the key auto-repeats", async () => {
+    let confirmedCount = 0;
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          HoldToConfirmButton,
+          {
+            durationMs: 40,
+            testId: "hold-repeat",
+            onConfirm: () => {
+              confirmedCount += 1;
+            },
+          },
+          "Hold to delete",
+        ),
+      ),
+    );
+
+    try {
+      const btn = tree.getByTestId("hold-repeat");
+      dispatchKey(btn, "Enter");
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 90);
+        });
+      });
+      assert.equal(confirmedCount, 1);
+
+      dispatchKey(btn, "Enter");
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 90);
+        });
+      });
+      assert.equal(confirmedCount, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

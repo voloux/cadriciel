@@ -45,6 +45,7 @@ export function resolveBlockquoteStyle(
     fontFamily: config.typography.fontFamily.serif.join(", "),
     fontSize: tokens.typography.md.fontSize,
     lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+    letterSpacing: `${String(tokens.typography.md.letterSpacing)}em`,
     fontStyle: "italic",
     color: schemeTokens.foreground,
   };

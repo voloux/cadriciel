@@ -1,11 +1,14 @@
 export {
+  collectConfigIssues,
   generateConfigJsonSchema,
+  mergeConfig,
   presetDefinitions,
   resolveConfig,
   validPresets,
   validateConfig,
 } from "@voloux/ui/config";
 export {
+  ClipboardAdapterContext,
   IconAdapterContext,
   IconDefaultsContext,
   VectorRendererAdapterContext,

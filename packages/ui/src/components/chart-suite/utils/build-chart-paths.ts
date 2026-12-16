@@ -22,6 +22,25 @@ function roundCoord(n: number): string {
   return String(Math.round(n * 100) / 100);
 }
 
+interface PlotPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+function buildPolylineCommands(segment: readonly PlotPoint[]): string {
+  const first = segment[0];
+  if (first === undefined) {
+    return "";
+  }
+  if (segment.length === 1) {
+    // A zero-length subpath still paints its round caps, so a lone point stays visible.
+    return `M ${roundCoord(first.x)} ${roundCoord(first.y)} L ${roundCoord(first.x)} ${roundCoord(first.y)}`;
+  }
+  return segment
+    .map((point, idx) => `${idx === 0 ? "M" : "L"} ${roundCoord(point.x)} ${roundCoord(point.y)}`)
+    .join(" ");
+}
+
 function buildCirclePath(cx: number, cy: number, r: number): string {
   return `M ${roundCoord(cx - r)} ${roundCoord(cy)} A ${roundCoord(r)} ${roundCoord(r)} 0 1 0 ${roundCoord(cx + r)} ${roundCoord(cy)} A ${roundCoord(r)} ${roundCoord(r)} 0 1 0 ${roundCoord(cx - r)} ${roundCoord(cy)} Z`;
 }
@@ -96,6 +115,12 @@ function buildDonutSlicePath(
   return `M ${roundCoord(ox1)} ${roundCoord(oy1)} A ${roundCoord(outerRadius)} ${roundCoord(outerRadius)} 0 ${String(largeArc)} 1 ${roundCoord(ox2)} ${roundCoord(oy2)} L ${roundCoord(ix2)} ${roundCoord(iy2)} A ${roundCoord(innerRadius)} ${roundCoord(innerRadius)} 0 ${String(largeArc)} 0 ${roundCoord(ix1)} ${roundCoord(iy1)} Z`;
 }
 
+// Non-finite values (NaN from a failed parse, Infinity) count as empty pie slices; one of them
+// would otherwise turn the total, and with it every slice, into NaN.
+function sliceValue(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
 export function buildChartPaths(options: {
   readonly type: ChartType;
   readonly series: readonly ChartSeries[];
@@ -136,7 +161,7 @@ export function buildChartPaths(options: {
     if (firstSeries === undefined || firstSeries.data.length === 0) {
       return [];
     }
-    const total = firstSeries.data.reduce((acc, pt) => acc + Math.max(0, pt.value), 0);
+    const total = firstSeries.data.reduce((acc, pt) => acc + sliceValue(pt.value), 0);
     if (total <= 0) {
       return [];
     }
@@ -151,9 +176,12 @@ export function buildChartPaths(options: {
       if (pt === undefined) {
         continue;
       }
-      const share = Math.max(0, pt.value) / total;
+      const share = sliceValue(pt.value) / total;
       const nextAngle = angle + share * Math.PI * 2;
       const color = palette[i % palette.length] ?? fallbackColor;
+      if (share <= 0) {
+        continue;
+      }
       const arcLength = Math.max(1, Math.round((nextAngle - angle) * radius + radius * 2));
       const delayMs = i * 35;
       paths.push({
@@ -243,7 +271,7 @@ export function buildChartPaths(options: {
       const color = s.color ?? palette[sIdx % palette.length] ?? fallbackColor;
       for (let i = 0; i < s.data.length; i += 1) {
         const pt = s.data[i];
-        if (pt === undefined) {
+        if (pt === undefined || !Number.isFinite(pt.value)) {
           continue;
         }
         const x = plotLeft + i * groupWidth + barGap + sIdx * (barWidth + barGap);
@@ -296,7 +324,7 @@ export function buildChartPaths(options: {
       const color = s.color ?? palette[sIdx % palette.length] ?? fallbackColor;
       for (let i = 0; i < s.data.length; i += 1) {
         const pt = s.data[i];
-        if (pt === undefined) {
+        if (pt === undefined || !Number.isFinite(pt.value) || !Number.isFinite(pt.x ?? i)) {
           continue;
         }
         const cx = xScale.mapValue(pt.x ?? i);
@@ -315,49 +343,68 @@ export function buildChartPaths(options: {
         continue;
       }
       const color = s.color ?? palette[sIdx % palette.length] ?? fallbackColor;
-      const commands: string[] = [];
-      let firstX = plotLeft;
-      let lastX = plotLeft;
-      let prevX = plotLeft;
-      let prevY = plotBottom;
-      let lineLength = 0;
-
+      // Split the series into runs of finite values: a NaN/Infinity point is a gap in the line,
+      // not a coordinate (an "L NaN NaN" command invalidates the rest of the path).
+      const segments: PlotPoint[][] = [];
+      let currentSegment: PlotPoint[] | null = null;
       for (let i = 0; i < s.data.length; i += 1) {
         const pt = s.data[i];
-        if (pt === undefined) {
+        if (pt === undefined || !Number.isFinite(pt.value)) {
+          currentSegment = null;
           continue;
         }
-        const x = maxPointCount > 1 ? plotLeft + i * stepX : plotLeft + plotWidth / 2;
-        const y = yScale.mapValue(pt.value);
-        if (i === 0) {
-          firstX = x;
-          commands.push(`M ${roundCoord(x)} ${roundCoord(y)}`);
+        const point: PlotPoint = {
+          x: maxPointCount > 1 ? plotLeft + i * stepX : plotLeft + plotWidth / 2,
+          y: yScale.mapValue(pt.value),
+        };
+        if (currentSegment === null) {
+          currentSegment = [point];
+          segments.push(currentSegment);
         } else {
-          lineLength += Math.hypot(x - prevX, y - prevY);
-          commands.push(`L ${roundCoord(x)} ${roundCoord(y)}`);
+          currentSegment.push(point);
         }
-        prevX = x;
-        prevY = y;
-        lastX = x;
+      }
+      if (segments.length === 0) {
+        continue;
       }
 
-      const lineD = commands.join(" ");
+      let lineLength = 0;
+      for (const segment of segments) {
+        for (let i = 1; i < segment.length; i += 1) {
+          const from = segment[i - 1];
+          const to = segment[i];
+          if (from !== undefined && to !== undefined) {
+            lineLength += Math.hypot(to.x - from.x, to.y - from.y);
+          }
+        }
+      }
+
+      const lineD = segments.map((segment) => buildPolylineCommands(segment)).join(" ");
       const strokeLen = Math.max(1, Math.ceil(lineLength));
       if (type === "area") {
-        const midBandCommands: string[] = [];
-        for (let i = s.data.length - 1; i >= 0; i -= 1) {
-          const pt = s.data[i];
-          if (pt === undefined) {
+        const fillParts: string[] = [];
+        const midBandParts: string[] = [];
+        for (const segment of segments) {
+          const first = segment[0];
+          const last = segment.at(-1);
+          if (first === undefined || last === undefined) {
             continue;
           }
-          const x = maxPointCount > 1 ? plotLeft + i * stepX : plotLeft + plotWidth / 2;
-          const y = yScale.mapValue(pt.value);
-          const midY = y + (plotBottom - y) * 0.55;
-          midBandCommands.push(`L ${roundCoord(x)} ${roundCoord(midY)}`);
+          const segmentD = buildPolylineCommands(segment);
+          fillParts.push(
+            `${segmentD} L ${roundCoord(last.x)} ${roundCoord(plotBottom)} L ${roundCoord(first.x)} ${roundCoord(plotBottom)} Z`,
+          );
+          const midBandCommands = segment
+            .toReversed()
+            .map(
+              (point) =>
+                `L ${roundCoord(point.x)} ${roundCoord(point.y + (plotBottom - point.y) * 0.55)}`,
+            );
+          midBandParts.push(`${segmentD} ${midBandCommands.join(" ")} Z`);
         }
         paths.push(
           {
-            d: `${lineD} L ${roundCoord(lastX)} ${roundCoord(plotBottom)} L ${roundCoord(firstX)} ${roundCoord(plotBottom)} Z`,
+            d: fillParts.join(" "),
             fill: color,
             opacity: !shouldAnimate || mounted ? 0.09 : 0,
             transition: shouldAnimate
@@ -365,7 +412,7 @@ export function buildChartPaths(options: {
               : undefined,
           },
           {
-            d: `${lineD} ${midBandCommands.join(" ")} Z`,
+            d: midBandParts.join(" "),
             fill: color,
             opacity: !shouldAnimate || mounted ? 0.16 : 0,
             transition: shouldAnimate
@@ -381,8 +428,9 @@ export function buildChartPaths(options: {
         strokeWidth: isSparkline ? 1.75 : 2,
         strokeLinecap: "round",
         strokeLinejoin: "round",
-        strokeDasharray: shouldAnimate ? strokeLen : undefined,
-        strokeDashoffset: shouldAnimate && !mounted ? strokeLen : 0,
+        // A lone point has no length to draw in; dashing it would hide its caps.
+        strokeDasharray: shouldAnimate && lineLength > 0 ? strokeLen : undefined,
+        strokeDashoffset: shouldAnimate && !mounted && lineLength > 0 ? strokeLen : 0,
         transition: shouldAnimate
           ? "stroke-dashoffset var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
           : undefined,

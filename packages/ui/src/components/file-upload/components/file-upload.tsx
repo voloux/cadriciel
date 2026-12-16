@@ -15,8 +15,10 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { formatFileSize } from "../utils/format-file-size.js";
 import { validateFileCandidates } from "../utils/validate-file-candidates.js";
 
@@ -158,6 +160,7 @@ interface FileUploadRowProps {
   readonly canReorder: boolean;
   readonly isBeingDragged: boolean;
   readonly showDropLine: boolean;
+  readonly showDropLineAfter: boolean;
   readonly showDropGhost: boolean;
   readonly testId: string | undefined;
   readonly reducedMotion: boolean;
@@ -180,6 +183,10 @@ interface FileUploadRowProps {
     readonly pointerId?: number | undefined;
     readonly currentTarget?: unknown;
   }) => void;
+  readonly onDragCancel: (event: {
+    readonly pointerId?: number | undefined;
+    readonly currentTarget?: unknown;
+  }) => void;
   readonly onKeyboardReorder: (direction: -1 | 1) => void;
 }
 
@@ -195,6 +202,7 @@ function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
     canReorder,
     isBeingDragged,
     showDropLine,
+    showDropLineAfter,
     showDropGhost,
     testId,
     reducedMotion,
@@ -204,8 +212,17 @@ function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
     onDragStartAttempt,
     onDragMove,
     onDragEnd,
+    onDragCancel,
     onKeyboardReorder,
   } = rowProps;
+  const isRtl = config.layout.direction === "rtl";
+  const mediumWeight = resolveFontWeight(config.typography.weights.medium);
+  let dropLineShadow: string | undefined;
+  if (showDropLine) {
+    dropLineShadow = `0 -2px 0 0 ${schemeTokens.ramps.brand.step9}`;
+  } else if (showDropLineAfter) {
+    dropLineShadow = `0 2px 0 0 ${schemeTokens.ramps.brand.step9}`;
+  }
 
   const staggerDelay = useStaggerDelay(index, {
     stepMs: 40,
@@ -245,15 +262,16 @@ function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
         }
       }}
       onLostPointerCapture={onDragEnd}
-      onPointerCancel={onDragEnd}
+      onPointerCancel={onDragCancel}
       onPointerDown={onDragStartAttempt}
       onPointerMove={onDragMove}
       onPointerUp={onDragEnd}
       ref={onRowRef}
+      role="listitem"
       style={{
         opacity: isBeingDragged ? 0.45 : 1,
         cursor: canReorder ? "grab" : undefined,
-        boxShadow: showDropLine ? `0 -2px 0 0 ${schemeTokens.ramps.brand.step9}` : undefined,
+        boxShadow: dropLineShadow,
         borderRadius: showDropGhost ? tokens.radii.md : undefined,
         backgroundColor: showDropGhost ? schemeTokens.ramps.brand.step3 : undefined,
       }}
@@ -277,7 +295,6 @@ function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
         tone={isError ? "danger" : "neutral"}
       >
         <Box
-          role="listitem"
           style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1.5"] ?? 6 }}
           testId={testId !== undefined ? `${testId}-file-${item.id}` : undefined}
         >
@@ -345,7 +362,7 @@ function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                   as="span"
                   style={{
                     fontSize: tokens.typography.sm.fontSize,
-                    fontWeight: 500,
+                    fontWeight: mediumWeight,
                     color: schemeTokens.foreground,
                   }}
                 >
@@ -452,9 +469,9 @@ function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                 position: "absolute",
                 top: 0,
                 bottom: 0,
-                left: 0,
+                insetInlineStart: 0,
                 width: "100%",
-                transformOrigin: "left center",
+                transformOrigin: isRtl ? "right center" : "left center",
                 transform: `scaleX(${String(progress / 100)})`,
                 backgroundColor: barColor,
                 transition: reducedMotion
@@ -485,13 +502,15 @@ export function FileUpload(props: FileUploadProps): ReactElement {
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
   const rootNodeRef = useRef<unknown>(null);
   const rowNodesRef = useRef<Map<number, unknown>>(new Map());
+  const pendingFocusIdRef = useRef<string | null>(null);
+  // lastDropSlot is an insertion slot: i means "before row i", files.length means "after the last row".
   const dragSessionRef = useRef<{
     readonly fromIndex: number;
     readonly pointerId: number;
     readonly startX: number;
     readonly startY: number;
     activated: boolean;
-    lastDropIndex: number;
+    lastDropSlot: number;
   } | null>(null);
 
   const isDisabled = props.disabled === true;
@@ -603,23 +622,35 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     [canReorder, onReorderFiles, props.files, tactile],
   );
 
-  const resolveDropIndexFromY = useCallback(
-    (clientY: number, fallbackIndex: number): number => {
-      let target = props.files.length - 1;
+  const resolveDropSlotFromY = useCallback(
+    (clientY: number): number => {
       for (let i = 0; i < props.files.length; i += 1) {
         const node = rowNodesRef.current.get(i);
         if (isMeasurableRowNode(node)) {
           const rect = node.getBoundingClientRect();
           if (clientY < rect.top + rect.height / 2) {
-            target = i;
-            break;
+            return i;
           }
         }
       }
-      return Number.isFinite(target) ? target : fallbackIndex;
+      return props.files.length;
     },
     [props.files.length],
   );
+
+  // Moving a focused row down makes React re-insert its DOM node, which drops focus; put it back
+  // so Alt+Arrow can be pressed repeatedly.
+  useEffect(() => {
+    const pendingId = pendingFocusIdRef.current;
+    if (pendingId === null) {
+      return;
+    }
+    pendingFocusIdRef.current = null;
+    const nextIndex = props.files.findIndex((file) => file.id === pendingId);
+    if (nextIndex !== -1) {
+      focusDomElement(rowNodesRef.current.get(nextIndex));
+    }
+  }, [props.files]);
 
   const existingFileCount = props.files.length;
 
@@ -813,7 +844,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                   as="span"
                   style={{
                     fontSize: tokens.typography.sm.fontSize,
-                    fontWeight: 600,
+                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
                     color: schemeTokens.foreground,
                   }}
                 >
@@ -857,7 +888,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
             as="span"
             style={{
               fontSize: tokens.typography.xs.fontSize,
-              fontWeight: 500,
+              fontWeight: resolveFontWeight(config.typography.weights.medium),
               color: schemeTokens.ramps.danger.step11,
             }}
           >
@@ -874,11 +905,21 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         >
           {props.files.map((item, idx) => {
             const isBeingDragged = draggedIndex === idx;
-            const isDropTarget =
-              dropTargetIndex === idx && draggedIndex !== null && draggedIndex !== idx;
-            const showDropLine = isDropTarget && dropPreviewStyle === "line";
+            const isMovingSlot =
+              draggedIndex !== null &&
+              dropTargetIndex !== null &&
+              dropTargetIndex !== draggedIndex &&
+              dropTargetIndex !== draggedIndex + 1;
+            const isDropBefore = isMovingSlot && dropTargetIndex === idx;
+            const isDropAfter =
+              isMovingSlot &&
+              idx === props.files.length - 1 &&
+              dropTargetIndex === props.files.length;
+            const showDropLine = isDropBefore && dropPreviewStyle === "line";
+            const showDropLineAfter = isDropAfter && dropPreviewStyle === "line";
             const showDropGhost =
-              isDropTarget && (dropPreviewStyle === "ghost" || dropPreviewStyle === "slot");
+              (isDropBefore || isDropAfter) &&
+              (dropPreviewStyle === "ghost" || dropPreviewStyle === "slot");
 
             return (
               <FileUploadRow
@@ -888,18 +929,35 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                 isDisabled={isDisabled}
                 item={item}
                 key={item.id}
+                onDragCancel={(event) => {
+                  const session = dragSessionRef.current;
+                  if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                    return;
+                  }
+                  // A cancelled gesture (e.g. the browser took over for scrolling) must not reorder.
+                  dragSessionRef.current = null;
+                  if (session.activated) {
+                    safeReleasePointerCapture(event.currentTarget, session.pointerId);
+                  }
+                  setDraggedIndex(null);
+                  setDropTargetIndex(null);
+                }}
                 onDragEnd={(event) => {
                   const session = dragSessionRef.current;
                   if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
                     return;
                   }
+                  dragSessionRef.current = null;
                   if (session.activated) {
                     safeReleasePointerCapture(event.currentTarget, session.pointerId);
-                    if (session.lastDropIndex !== session.fromIndex) {
-                      handleReorder(session.fromIndex, session.lastDropIndex);
+                    const toIndex =
+                      session.lastDropSlot > session.fromIndex
+                        ? session.lastDropSlot - 1
+                        : session.lastDropSlot;
+                    if (toIndex !== session.fromIndex) {
+                      handleReorder(session.fromIndex, toIndex);
                     }
                   }
-                  dragSessionRef.current = null;
                   setDraggedIndex(null);
                   setDropTargetIndex(null);
                 }}
@@ -921,9 +979,9 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                     setDraggedIndex(session.fromIndex);
                     tactile.trigger("dragStart");
                   }
-                  const nextDrop = resolveDropIndexFromY(event.clientY, session.fromIndex);
-                  if (nextDrop !== session.lastDropIndex) {
-                    session.lastDropIndex = nextDrop;
+                  const nextDrop = resolveDropSlotFromY(event.clientY);
+                  if (nextDrop !== session.lastDropSlot) {
+                    session.lastDropSlot = nextDrop;
                     setDropTargetIndex(nextDrop);
                     tactile.trigger("selection");
                   }
@@ -938,11 +996,15 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                     startX: event.clientX,
                     startY: event.clientY,
                     activated: false,
-                    lastDropIndex: idx,
+                    lastDropSlot: idx,
                   };
                 }}
                 onKeyboardReorder={(direction) => {
-                  handleReorder(idx, idx + direction);
+                  const targetIndex = idx + direction;
+                  if (targetIndex >= 0 && targetIndex < props.files.length) {
+                    pendingFocusIdRef.current = item.id;
+                  }
+                  handleReorder(idx, targetIndex);
                 }}
                 onRemoveFile={onRemoveFile !== undefined ? handleRemoveWithFeedback : undefined}
                 onRetryFile={onRetryFile !== undefined ? handleRetryWithFeedback : undefined}
@@ -956,6 +1018,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                 reducedMotion={reducedMotion}
                 showDropGhost={showDropGhost}
                 showDropLine={showDropLine}
+                showDropLineAfter={showDropLineAfter}
                 testId={props.testId}
               />
             );

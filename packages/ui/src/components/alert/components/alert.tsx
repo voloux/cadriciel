@@ -4,6 +4,7 @@ import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
@@ -46,7 +47,9 @@ export function Alert(props: AlertProps): ReactElement | null {
 
   const tone = props.tone ?? "info";
   const emphasis = props.emphasis ?? "soft";
-  const resolvedRole = props.role ?? (tone === "danger" || tone === "warning" ? "alert" : "status");
+  // Only errors interrupt the screen reader; warnings are announced politely like other tones.
+  const resolvedRole = props.role ?? (tone === "danger" ? "alert" : "status");
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const ramp = schemeTokens.ramps[tone];
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const { onDismiss } = props;
@@ -176,7 +179,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                     setDismissFocused(false);
                   }}
                   onFocus={() => {
-                    setDismissFocused(true);
+                    setDismissFocused(focusModality.shouldShowFocusRing());
                   }}
                   onHoverIn={() => {
                     setDismissHovered(true);
@@ -221,7 +224,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                     setDetailsFocused(false);
                   }}
                   onFocus={() => {
-                    setDetailsFocused(true);
+                    setDetailsFocused(focusModality.shouldShowFocusRing());
                   }}
                   onPress={handleToggleDetails}
                   style={{

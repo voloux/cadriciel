@@ -82,9 +82,15 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const isFocusableWhenDisabled = props.focusableWhenDisabled === true;
 
   const dimension = tokens.controlHeights[size];
-  const radius = isAttached
-    ? 0
-    : resolveIconButtonRadius(tokens, dimension, shape, config.geometry.borderRadiusCap);
+  // Without an explicit `shape` prop the brand-wide button shape applies, so pill and
+  // sharp presets restyle icon buttons together with every other button.
+  const configShape = config.defaults.button.shape;
+  let radius = resolveIconButtonRadius(tokens, dimension, shape, config.geometry.borderRadiusCap);
+  if (isAttached || (props.shape === undefined && configShape === "sharp")) {
+    radius = 0;
+  } else if (props.shape === undefined && configShape === "pill") {
+    radius = tokens.radii.full;
+  }
   const minTouchTarget = config.geometry.touchTargetMin;
   const hitSlop = Math.max(0, Math.ceil((minTouchTarget - dimension) / 2));
 
@@ -200,8 +206,9 @@ export function IconButton(props: IconButtonProps): ReactElement {
     renderIconSlot(rawIcon, { size: iconSize })
   );
 
-  const nativeDisabled = isEffectivelyDisabled && !isFocusableWhenDisabled;
-  const ariaDisabled = isEffectivelyDisabled && isFocusableWhenDisabled;
+  // Loading keeps the button focusable (aria-disabled) so focus is not dropped mid-action.
+  const nativeDisabled = isDisabled && !isFocusableWhenDisabled;
+  const ariaDisabled = isEffectivelyDisabled && !nativeDisabled;
 
   return (
     <Box style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
@@ -221,6 +228,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
           translateY={pressMotion.translateY + magnetic.offsetY}
         >
           <PressablePrimitive
+            ariaBusy={isLoading ? true : undefined}
             ariaDescribedBy={showTooltip ? tooltipId : undefined}
             ariaDisabled={ariaDisabled ? true : undefined}
             ariaLabel={props.ariaLabel}

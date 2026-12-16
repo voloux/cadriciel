@@ -2,14 +2,13 @@ import { useCallback, useContext, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { MotionConfigContext, useReducedMotion } from "@voloux/ui/motion";
-import { compileTokens } from "@voloux/ui/tokens";
 
 import { ConcentricRadiusContext } from "../context/concentric-radius-context.js";
 import { InheritedTextStyleContext } from "../context/inherited-text-style-context.js";
 import { VolouxContext } from "../context/voloux-context.js";
+import { useProviderTheme } from "../hooks/use-provider-theme.js";
 import { useReducedTransparency } from "../hooks/use-reduced-transparency.native.js";
 import { useSystemScheme } from "../hooks/use-system-scheme.native.js";
-import { resolveProviderConfig } from "../utils/resolve-provider-config.js";
 
 import type { ReactElement } from "react";
 
@@ -33,12 +32,11 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const [schemeOverride, setSchemeOverride] = useState<SchemeOverrideState | null>(null);
 
-  const resolvedConfig = useMemo(
-    () => resolveProviderConfig(props.config, parentCtx !== null ? parentCtx.config : null),
-    [props.config, parentCtx],
-  );
-
-  const tokens = useMemo(() => compileTokens(resolvedConfig), [resolvedConfig]);
+  const {
+    sourceConfig,
+    config: resolvedConfig,
+    tokens,
+  } = useProviderTheme(props.config, parentCtx);
 
   const activeOverride =
     schemeOverride !== null && schemeOverride.propScheme === props.scheme
@@ -60,13 +58,14 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
   const contextValue = useMemo<VolouxContextValue>(
     () => ({
       config: resolvedConfig,
+      sourceConfig,
       tokens,
       scheme,
       activeTokens,
       reducedTransparency,
       setScheme,
     }),
-    [resolvedConfig, tokens, scheme, activeTokens, reducedTransparency, setScheme],
+    [resolvedConfig, sourceConfig, tokens, scheme, activeTokens, reducedTransparency, setScheme],
   );
 
   const motionContextValue = useMemo<MotionConfigContextValue>(

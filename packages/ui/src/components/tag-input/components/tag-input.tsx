@@ -13,10 +13,12 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useDoubleTap } from "../../../hooks/use-double-tap.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { resolveInputRadius } from "../../text-field/styles/resolve-input-radius.js";
 import { splitTagCandidates } from "../utils/split-tag-candidates.js";
 
 import type { ReactElement } from "react";
@@ -31,6 +33,7 @@ const DEFAULT_DELIMITERS: readonly string[] = [",", "Enter"];
 interface TagKeyEvent {
   readonly key: string;
   readonly altKey?: boolean | undefined;
+  readonly isComposing?: boolean | undefined;
   readonly preventDefault: () => void;
 }
 
@@ -104,6 +107,18 @@ export function TagInput(props: TagInputProps): ReactElement {
   const tactile = useTactileFeedback();
   const chipNodesRef = useRef<Map<number, unknown>>(new Map());
   const pendingTapIndexRef = useRef<number | null>(null);
+  const editInputRef = useRef<unknown>(null);
+  const editSettledRef = useRef(false);
+  const isRtl = config.layout.direction === "rtl";
+
+  // The inline editor mounts unfocused (focus is still on the chip that received F2 or
+  // the double tap), so typing went nowhere and blur-to-commit never fired.
+  useEffect(() => {
+    if (editingIndex !== null) {
+      editSettledRef.current = false;
+      focusDomElement(editInputRef.current);
+    }
+  }, [editingIndex]);
   const dragSessionRef = useRef<{
     readonly fromIndex: number;
     readonly pointerId: number;
@@ -262,6 +277,24 @@ export function TagInput(props: TagInputProps): ReactElement {
     tactile,
   ]);
 
+  // Enter/Escape hand focus back to the chip, which blurs the editor; settle once so
+  // that blur does not commit a second time.
+  const settleInlineEdit = useCallback(
+    (commit: boolean): void => {
+      if (editSettledRef.current) {
+        return;
+      }
+      editSettledRef.current = true;
+      if (commit) {
+        handleCommitInlineEdit();
+      } else {
+        setEditingIndex(null);
+        setEditingText("");
+      }
+    },
+    [handleCommitInlineEdit],
+  );
+
   const handleReorderTag = useCallback(
     (fromIndex: number, toIndex: number): void => {
       if (!canReorder) {
@@ -317,7 +350,8 @@ export function TagInput(props: TagInputProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: TagKeyEvent): void => {
-      if (isDisabled) {
+      // Enter/"," while an IME composition is open confirms the candidate, not the tag.
+      if (isDisabled || event.isComposing === true) {
         return;
       }
       if (delimiters.includes(event.key)) {
@@ -391,23 +425,24 @@ export function TagInput(props: TagInputProps): ReactElement {
   const seenTags = new Map<string, number>();
 
   return (
-    <Box id={props.id} style={rootStyle} testId={props.testId}>
+    <Box style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
         focused={focused}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={resolveInputRadius(tokens, config.defaults.input.shape, true)}
         state={frameState}
         style={{
           display: "flex",
           flexDirection: "row",
           flexWrap: "wrap",
           alignItems: "center",
-          gap: 6,
+          gap: tokens.spacing["1.5"] ?? 6,
           minHeight: tokens.controlHeights.md,
-          paddingBlock: 6,
-          paddingInline: 8,
+          paddingBlock: tokens.spacing["1.5"] ?? 6,
+          paddingInline: tokens.spacing["2"] ?? 8,
           boxSizing: "border-box",
+          borderWidth: config.defaults.input.borderless && !isInvalid && !focused ? 0 : undefined,
           animation: activeShake,
         }}
         tier="recessed"
@@ -445,14 +480,11 @@ export function TagInput(props: TagInputProps): ReactElement {
                 if (isEditing || isDisabled) {
                   return;
                 }
-                if (event.altKey && event.key === "ArrowLeft") {
+                if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
                   event.preventDefault();
-                  handleReorderTag(tagIndex, tagIndex - 1);
-                  return;
-                }
-                if (event.altKey && event.key === "ArrowRight") {
-                  event.preventDefault();
-                  handleReorderTag(tagIndex, tagIndex + 1);
+                  // Chips flow with the writing direction, so "left" is "next" in RTL.
+                  const towardStart = (event.key === "ArrowLeft") !== isRtl;
+                  handleReorderTag(tagIndex, towardStart ? tagIndex - 1 : tagIndex + 1);
                   return;
                 }
                 if (event.key === "F2") {
@@ -549,7 +581,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                 opacity: isBeingDragged ? 0.45 : 1,
                 cursor: canReorder && !isEditing ? "grab" : undefined,
                 boxShadow: showDropLine
-                  ? `-2px 0 0 0 ${schemeTokens.ramps.brand.step9}`
+                  ? `${isRtl ? "2px" : "-2px"} 0 0 0 ${schemeTokens.ramps.brand.step9}`
                   : undefined,
                 borderRadius: showDropGhost ? tokens.radii.sm : undefined,
                 backgroundColor: showDropGhost ? schemeTokens.ramps.brand.step3 : undefined,
@@ -580,18 +612,18 @@ export function TagInput(props: TagInputProps): ReactElement {
                 {isEditing ? (
                   <TextInputPrimitive
                     ariaLabel={`Edit tag ${tag}`}
-                    onBlur={handleCommitInlineEdit}
+                    onBlur={() => {
+                      settleInlineEdit(true);
+                    }}
                     onChangeText={setEditingText}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter") {
+                      if (event.key === "Enter" || event.key === "Escape") {
                         event.preventDefault();
-                        handleCommitInlineEdit();
-                      } else if (event.key === "Escape") {
-                        event.preventDefault();
-                        setEditingIndex(null);
-                        setEditingText("");
+                        settleInlineEdit(event.key === "Enter");
+                        focusDomElement(chipNodesRef.current.get(tagIndex));
                       }
                     }}
+                    ref={editInputRef}
                     style={{
                       width: Math.max(48, editingText.length * 8 + 16),
                       borderWidth: 0,
@@ -647,7 +679,7 @@ export function TagInput(props: TagInputProps): ReactElement {
           ariaInvalid={isInvalid}
           ariaLabel={props.ariaLabel ?? "Add tags"}
           ariaRequired={formField?.required === true ? true : undefined}
-          disabled={isDisabled || atLimit}
+          disabled={isDisabled}
           id={inputId}
           onBlur={() => {
             setFocused(false);
@@ -658,6 +690,9 @@ export function TagInput(props: TagInputProps): ReactElement {
           }}
           onKeyDown={handleKeyDown}
           placeholder={atLimit ? "Tag limit reached" : (props.placeholder ?? "Add tag...")}
+          // Read-only rather than disabled at the limit: a disabled field drops focus the
+          // moment the last tag is added and Backspace could no longer remove tags.
+          readOnly={atLimit}
           style={{
             flex: 1,
             minWidth: 100,

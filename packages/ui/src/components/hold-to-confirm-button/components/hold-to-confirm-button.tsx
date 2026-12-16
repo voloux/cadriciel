@@ -6,7 +6,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveButtonMetrics } from "../../button/styles/resolve-button-metrics.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { resolveButtonTextStyle } from "../../button/styles/resolve-button-text-style.js";
 import { useHoldProgress } from "../hooks/use-hold-progress.js";
 import { buildRadialArcPath } from "../utils/build-radial-arc-path.js";
 
@@ -63,9 +63,11 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
   const isRtl = config.layout.direction === "rtl";
 
   const metrics = useMemo(
-    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
-    [tokens, size, config.typography.baseSize],
+    () =>
+      resolveButtonMetrics(tokens, size, config.typography.baseSize, config.defaults.button.shape),
+    [tokens, size, config.typography.baseSize, config.defaults.button.shape],
   );
+  const textStyle = resolveButtonTextStyle(config, metrics.letterSpacing);
 
   const holdState = useHoldProgress({
     durationMs,
@@ -92,10 +94,15 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
     }
   }, [isDisabled]);
 
+  const { startHold, cancelHold } = holdState;
+  // Auto-repeat keeps firing keydown while the key stays down; without this guard a
+  // key held past the duration would restart the hold and confirm again and again.
+  const keyHeldRef = useRef(false);
+
   const handleHoverOut = useCallback((): void => {
     setHovered(false);
-    holdState.cancelHold();
-  }, [holdState]);
+    cancelHold();
+  }, [cancelHold]);
 
   const { ref } = props;
   const assignButtonRef = useCallback(
@@ -117,14 +124,15 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
     }
     const handleKeyUp = (event: KeyboardEvent): void => {
       if (event.key === " " || event.key === "Enter") {
-        holdState.cancelHold();
+        keyHeldRef.current = false;
+        cancelHold();
       }
     };
     element.addEventListener("keyup", handleKeyUp);
     return (): void => {
       element.removeEventListener("keyup", handleKeyUp);
     };
-  }, [holdState]);
+  }, [cancelHold]);
 
   const handleFocus = useCallback((): void => {
     setFocused(shouldShowFocusRing());
@@ -132,8 +140,9 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
 
   const handleBlur = useCallback((): void => {
     setFocused(false);
-    holdState.cancelHold();
-  }, [holdState]);
+    keyHeldRef.current = false;
+    cancelHold();
+  }, [cancelHold]);
 
   const handleKeyDown = useCallback(
     (event: HoldKeyEvent): void => {
@@ -142,15 +151,19 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       }
       if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
-        holdState.startHold();
+        if (keyHeldRef.current) {
+          return;
+        }
+        keyHeldRef.current = true;
+        startHold();
         return;
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        holdState.cancelHold();
+        cancelHold();
       }
     },
-    [isDisabled, holdState],
+    [isDisabled, startHold, cancelHold],
   );
 
   let surfaceState: SurfaceInteractionState = "rest";
@@ -232,7 +245,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
       lineHeight: `${metrics.lineHeight}px`,
-      fontWeight: resolveFontWeight(config.typography.weights.medium),
+      fontWeight: textStyle.fontWeight,
       whiteSpace: "nowrap",
     };
 
@@ -244,7 +257,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
     metrics,
     config.typography.fontFamily,
     config.typography.roles.ui,
-    config.typography.weights.medium,
+    textStyle.fontWeight,
     props.style,
   ]);
 
@@ -390,7 +403,9 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
               position: "relative",
               fontSize: metrics.fontSize,
               lineHeight: `${metrics.lineHeight}px`,
-              fontWeight: resolveFontWeight(config.typography.weights.medium),
+              fontWeight: textStyle.fontWeight,
+              textTransform: textStyle.textTransform,
+              letterSpacing: textStyle.letterSpacing,
             }}
           >
             {displayContent}

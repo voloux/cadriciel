@@ -8,6 +8,7 @@ import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { Spinner } from "../../spinner/index.js";
 
@@ -16,15 +17,6 @@ import type { ReactElement } from "react";
 import type { NotificationCenterProps } from "../types/notification-center-props.js";
 import type { NotificationFilter } from "../types/notification-filter.js";
 import type { NotificationItem } from "../types/notification-item.js";
-
-function focusTabButton(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
-}
 
 interface NotificationRowProps {
   readonly item: NotificationItem;
@@ -176,14 +168,16 @@ function NotificationRow(props: NotificationRowProps): ReactElement {
             borderWidth: 0,
             backgroundColor: "transparent",
             padding: 0,
-            textAlign: "left",
+            textAlign: "start",
             cursor: onSelect !== undefined ? "pointer" : "default",
           }}
           testId={testId !== undefined ? `${testId}-select-${item.id}` : undefined}
           type="button"
         >
           <Box
-            ariaHidden
+            ariaHidden={item.read ? true : undefined}
+            ariaLabel={item.read ? undefined : "Unread"}
+            role={item.read ? undefined : "img"}
             style={{
               position: "relative",
               width: 7,
@@ -566,7 +560,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
                         event.preventDefault();
                         const nextTab: NotificationFilter = tab === "all" ? "unread" : "all";
                         handleFilterChange(nextTab);
-                        focusTabButton(filterTabRefs.current[nextTab]);
+                        focusDomElement(filterTabRefs.current[nextTab]);
                       }
                     }}
                     onPress={() => {
@@ -788,6 +782,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
                 </Box>
 
                 <Box
+                  ariaLabel={category}
                   as="ul"
                   style={{
                     listStyle: "none",

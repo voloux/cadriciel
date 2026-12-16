@@ -9,7 +9,7 @@ import { useMagneticHover } from "../../../hooks/use-magnetic-hover.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple.js";
 import { ButtonGroupContext } from "../../button-group/context/button-group-context.js";
 import { resolveButtonMetrics } from "../../button/styles/resolve-button-metrics.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { resolveButtonTextStyle } from "../../button/styles/resolve-button-text-style.js";
 
 import type { ReactElement } from "react";
 
@@ -92,9 +92,11 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
   const emphasis = props.emphasis ?? group?.emphasis ?? (isPressed ? "soft" : "outline");
 
   const metrics = useMemo(
-    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
-    [tokens, size, config.typography.baseSize],
+    () =>
+      resolveButtonMetrics(tokens, size, config.typography.baseSize, config.defaults.button.shape),
+    [tokens, size, config.typography.baseSize, config.defaults.button.shape],
   );
+  const textStyle = resolveButtonTextStyle(config, metrics.letterSpacing);
   const pressMotion = usePressMotion({
     pressed: activePress,
     hovered,
@@ -181,7 +183,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
       lineHeight: `${metrics.lineHeight}px`,
-      fontWeight: resolveFontWeight(config.typography.weights.medium),
+      fontWeight: textStyle.fontWeight,
       whiteSpace: "nowrap",
     };
 
@@ -193,7 +195,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
     metrics,
     config.typography.fontFamily,
     config.typography.roles.ui,
-    config.typography.weights.medium,
+    textStyle.fontWeight,
     props.style,
   ]);
 
@@ -293,7 +295,9 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
                   style={{
                     fontSize: metrics.fontSize,
                     lineHeight: `${metrics.lineHeight}px`,
-                    fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    fontWeight: textStyle.fontWeight,
+                    textTransform: textStyle.textTransform,
+                    letterSpacing: textStyle.letterSpacing,
                   }}
                 >
                   {props.children}

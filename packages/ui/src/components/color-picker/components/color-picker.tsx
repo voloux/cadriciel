@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { createRovingFocusController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -19,6 +19,7 @@ import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { defaultColorSwatches } from "../constants/default-color-swatches.js";
 import { isValidHexColor } from "../utils/is-valid-hex-color.js";
 
@@ -153,6 +154,14 @@ function hsvToHex(h: number, s: number, v: number, alpha?: number): string {
   return baseHex;
 }
 
+function subscribeNoop(): () => void {
+  return () => {};
+}
+
+function getServerEyeDropperSupport(): boolean {
+  return false;
+}
+
 function hasEyeDropperSupport(): boolean {
   return "EyeDropper" in globalThis && typeof Reflect.get(globalThis, "EyeDropper") === "function";
 }
@@ -262,7 +271,14 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const swatchRefs = useRef<unknown[]>([]);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const { copied, copy } = useClipboard();
-  const supportsEyeDropper = hasEyeDropperSupport();
+  // The server has no EyeDropper: hydrate with "unsupported" and switch after hydration, so the
+  // hydrated markup matches the server markup in browsers that do support it.
+  const supportsEyeDropper = useSyncExternalStore(
+    subscribeNoop,
+    hasEyeDropperSupport,
+    getServerEyeDropperSupport,
+  );
+  const committedHexDraftRef = useRef<string | null>(null);
 
   const oklch = useMemo<OklchColor>(() => parseColorToOklch(currentHex), [currentHex]);
   const hsv = useMemo<HsvColor>(() => parseHexToHsv(currentHex), [currentHex]);
@@ -392,12 +408,16 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
 
   const handleHexChange = useCallback(
     (nextText: string): void => {
-      setHexDraft(nextText);
       const trimmed = nextText.trim();
-      if (isValidHexColor(trimmed)) {
-        const parsed = parseColorToOklch(trimmed);
-        commitOklch(parsed);
+      // Short forms (#abc / #abcd) are prefixes of the long forms and only commit on blur:
+      // committing them here rewrote the field to the expanded value while the user was typing.
+      const digitCount = trimmed.length - 1;
+      if ((digitCount === 6 || digitCount === 8) && isValidHexColor(trimmed)) {
+        committedHexDraftRef.current = trimmed;
+        commitOklch(parseColorToOklch(trimmed));
       }
+      // After the commit, so the field keeps exactly what was typed (commitHex normalizes it).
+      setHexDraft(nextText);
     },
     [commitOklch],
   );
@@ -474,13 +494,19 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     setHexFocused(true);
     setHexFocusVisible(shouldShowFocusRing());
     setHexDraft(currentHex);
+    committedHexDraftRef.current = null;
   }, [currentHex, shouldShowFocusRing]);
 
   const handleHexBlur = useCallback((): void => {
     setHexFocused(false);
     setHexFocusVisible(false);
     const trimmed = hexDraft.trim();
-    if (isValidHexColor(trimmed)) {
+    // Only commit text the user actually changed and that was not committed while typing;
+    // otherwise merely tabbing through the field fired onChange.
+    const isUnchanged =
+      trimmed.toLowerCase() === currentHex.toLowerCase() ||
+      trimmed === committedHexDraftRef.current;
+    if (!isUnchanged && isValidHexColor(trimmed)) {
       const parsed = parseColorToOklch(trimmed);
       commitOklch(parsed);
     } else {
@@ -773,7 +799,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
               as="span"
               style={{
                 fontSize: tokens.typography.xs.fontSize,
-                fontWeight: 600,
+                fontWeight: resolveFontWeight(config.typography.weights.semibold),
                 fontVariantNumeric: "tabular-nums",
                 color: contrastRamp.step11,
                 whiteSpace: "nowrap",
@@ -800,6 +826,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             }
           }}
           onKeyDown={handlePlaneKeyDown}
+          onLostPointerCapture={handleChannelPointerEnd}
           onPointerCancel={handleChannelPointerEnd}
           onPointerDown={(event) => {
             handleChannelPointerDown("plane", event);
@@ -901,6 +928,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 }
               }}
               onKeyDown={handleHueKeyDown}
+              onLostPointerCapture={handleChannelPointerEnd}
               onPointerCancel={handleChannelPointerEnd}
               onPointerDown={(event) => {
                 handleChannelPointerDown("hue", event);
@@ -991,6 +1019,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 }
               }}
               onKeyDown={handleLightnessKeyDown}
+              onLostPointerCapture={handleChannelPointerEnd}
               onPointerCancel={handleChannelPointerEnd}
               onPointerDown={(event) => {
                 handleChannelPointerDown("lightness", event);
@@ -1080,6 +1109,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 }
               }}
               onKeyDown={handleChromaKeyDown}
+              onLostPointerCapture={handleChannelPointerEnd}
               onPointerCancel={handleChannelPointerEnd}
               onPointerDown={(event) => {
                 handleChannelPointerDown("chroma", event);
@@ -1172,6 +1202,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   }
                 }}
                 onKeyDown={handleAlphaKeyDown}
+                onLostPointerCapture={handleChannelPointerEnd}
                 onPointerCancel={handleChannelPointerEnd}
                 onPointerDown={(event) => {
                   handleChannelPointerDown("alpha", event);

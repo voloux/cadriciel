@@ -78,6 +78,50 @@ await describe("ChatThread", async () => {
     }
   });
 
+  await it("reveals the swipe-to-reply hint on the edge the bubble moves away from in LTR and RTL", () => {
+    for (const direction of ["ltr", "rtl"] as const) {
+      const view = renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated", layout: { direction } }, scheme: "light" },
+          createElement(ChatThread, {
+            messages: [
+              { id: "m1", senderId: "bo", senderName: "Bo", body: "Hi", timestamp: "09:00" },
+            ],
+            onReply: () => undefined,
+            testId: "swipe",
+          }),
+        ),
+      );
+
+      try {
+        const bubble = view.getByTestId("swipe-bubble-m1");
+        // Swipe toward inline-end: rightwards in LTR, leftwards in RTL.
+        const deltaX = direction === "rtl" ? -40 : 40;
+        act(() => {
+          bubble.dispatchEvent(
+            new MouseEvent("pointerdown", { bubbles: true, clientX: 100, clientY: 100 }),
+          );
+        });
+        act(() => {
+          bubble.dispatchEvent(
+            new MouseEvent("pointermove", { bubbles: true, clientX: 100 + deltaX, clientY: 100 }),
+          );
+        });
+
+        const reveal = bubble.parentElement?.querySelector('[aria-hidden="true"]');
+        const revealStyle = reveal?.getAttribute("style") ?? "";
+        assert.ok(
+          revealStyle.includes("inset-inline-start: -26px"),
+          `${direction}: ${revealStyle}`,
+        );
+        assert.equal(revealStyle.includes("inset-inline-end"), false);
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   await it("supports SSR rendering", () => {
     const html = renderSsr(
       createElement(

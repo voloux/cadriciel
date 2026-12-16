@@ -66,6 +66,41 @@ await describe("PricingTable", async () => {
     }
   });
 
+  await it("shows fractional prices exactly and exposes tier grouping and excluded features", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(PricingTable, {
+          tiers: [
+            {
+              id: "solo",
+              name: "Solo",
+              monthlyPrice: 9.99,
+              annualPrice: 99.5,
+              features: ["One seat", { label: "SSO", included: false }],
+            },
+          ],
+          testId: "fractional",
+        }),
+      ),
+    );
+
+    try {
+      const price = view.getByTestId("fractional-price-solo");
+      assert.ok(price.textContent.includes("$9.99"));
+      assert.equal(price.querySelector('[aria-hidden="true"]'), null);
+
+      const tierCard = view.getByTestId("fractional-tier-solo");
+      assert.equal(tierCard.getAttribute("role"), "group");
+      assert.equal(tierCard.getAttribute("aria-label"), "Solo");
+      assert.ok(tierCard.textContent.includes("Not included:SSO"));
+      assert.equal(tierCard.textContent.includes("Not included:One seat"), false);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("supports SSR rendering", () => {
     const html = renderSsr(
       createElement(

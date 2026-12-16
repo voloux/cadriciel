@@ -13,6 +13,8 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 
 import type { ReactElement } from "react";
@@ -111,7 +113,12 @@ export function Combobox(props: ComboboxProps): ReactElement {
 
   const generatedId = useId();
   const containerRef = useRef<unknown>(null);
-  const rootId = props.id ?? formField?.fieldId ?? `voloux-combobox-${generatedId}`;
+  const inputRef = useRef<unknown>(null);
+  // Inside a FormField the label targets fieldId, which must sit on the input, not the wrapper.
+  const fieldInputId = formField?.fieldId;
+  const rootId =
+    props.id ??
+    (fieldInputId !== undefined ? `${fieldInputId}-root` : `voloux-combobox-${generatedId}`);
   const listboxId = `${rootId}-listbox`;
 
   const isControlled = props.value !== undefined;
@@ -125,7 +132,23 @@ export function Combobox(props: ComboboxProps): ReactElement {
   const isExiting = presence.phase === "exiting";
   const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ANCHOR_RECT);
   const [focused, setFocused] = useState(false);
-  const [query, setQuery] = useState<string>(() => findOptionLabel(props.options, currentValue));
+  const selectedLabel = findOptionLabel(props.options, currentValue);
+  const [query, setQuery] = useState<string>(selectedLabel);
+  // False while the value has no matching option (e.g. options are still loading or are
+  // server-filtered); selectedLabel is then only the raw value.
+  const isSelectionResolved =
+    currentValue === undefined || props.options.some((option) => option.value === currentValue);
+  const [trackedValue, setTrackedValue] = useState<string | undefined>(currentValue);
+  const [trackedSelectedLabel, setTrackedSelectedLabel] = useState<string>(selectedLabel);
+  if (trackedValue !== currentValue || trackedSelectedLabel !== selectedLabel) {
+    setTrackedValue(currentValue);
+    setTrackedSelectedLabel(selectedLabel);
+    // Show a value changed from outside. A label that only resolved later (async options)
+    // replaces the text too, unless the user has typed something else in the meantime.
+    if (trackedValue !== currentValue || (isSelectionResolved && query === trackedSelectedLabel)) {
+      setQuery(selectedLabel);
+    }
+  }
   const [activeIndex, setActiveIndex] = useState(0);
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
@@ -143,7 +166,11 @@ export function Combobox(props: ComboboxProps): ReactElement {
 
   const closeDropdown = useCallback((): void => {
     setOpen(false);
-  }, []);
+    // Text that was typed but never committed must not linger as if it were the value.
+    if (isSelectionResolved) {
+      setQuery(selectedLabel);
+    }
+  }, [isSelectionResolved, selectedLabel]);
 
   useOutsidePress(containerRef, closeDropdown, open);
 
@@ -162,9 +189,12 @@ export function Combobox(props: ComboboxProps): ReactElement {
   );
 
   const filteredOptions = useMemo(() => {
-    const matches = fuzzyFilterItems(props.options, query, (option) => option.label);
+    // Until the user types, the field shows the selected label; filtering by it would hide
+    // every other option when the list is reopened.
+    const filterQuery = query === selectedLabel ? "" : query;
+    const matches = fuzzyFilterItems(props.options, filterQuery, (option) => option.label);
     return matches.map((entry) => entry.item);
-  }, [props.options, query]);
+  }, [props.options, query, selectedLabel]);
 
   const hasExactMatch = useMemo(() => {
     const lower = trimmedQuery.toLowerCase();
@@ -264,13 +294,15 @@ export function Combobox(props: ComboboxProps): ReactElement {
     if (isDisabled) {
       return;
     }
-    setOpen((prev) => {
-      if (!prev) {
-        setAnchorRect(readAnchorRect(containerRef.current));
-      }
-      return !prev;
-    });
-  }, [isDisabled]);
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setAnchorRect(readAnchorRect(containerRef.current));
+    setOpen(true);
+    // Arrow keys and typing are handled by the input, so opening from the chevron focuses it.
+    focusDomElement(inputRef.current);
+  }, [isDisabled, open]);
 
   const handleKeyDown = useCallback(
     (event: ComboboxKeyEvent): void => {
@@ -321,11 +353,16 @@ export function Combobox(props: ComboboxProps): ReactElement {
       if (event.key === "Escape") {
         event.preventDefault();
         setOpen(false);
+        return;
+      }
+      if (event.key === "Tab") {
+        closeDropdown();
       }
     },
     [
       isDisabled,
       open,
+      closeDropdown,
       totalActionableCount,
       clampedActiveIndex,
       filteredOptions,
@@ -391,14 +428,16 @@ export function Combobox(props: ComboboxProps): ReactElement {
           ariaDescribedBy={formField?.describedBy}
           ariaExpanded={open}
           ariaInvalid={isInvalid ? true : undefined}
-          ariaLabel={props.ariaLabel ?? "Combobox"}
+          ariaLabel={props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Combobox")}
           ariaRequired={formField?.required === true ? true : undefined}
           disabled={isDisabled}
+          id={fieldInputId}
           onBlur={handleBlur}
           onChangeText={handleChangeText}
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
           placeholder={props.placeholder ?? "Search options..."}
+          ref={inputRef}
           role="combobox"
           style={{
             flex: 1,
@@ -566,7 +605,11 @@ export function Combobox(props: ComboboxProps): ReactElement {
                           as="span"
                           style={{
                             fontSize: tokens.typography.sm.fontSize,
-                            fontWeight: isSelected ? 600 : 400,
+                            fontWeight: resolveFontWeight(
+                              isSelected
+                                ? config.typography.weights.semibold
+                                : config.typography.weights.regular,
+                            ),
                             color: schemeTokens.foreground,
                           }}
                         >
@@ -629,7 +672,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                   as="span"
                   style={{
                     fontSize: tokens.typography.sm.fontSize,
-                    fontWeight: 500,
+                    fontWeight: resolveFontWeight(config.typography.weights.medium),
                     color: schemeTokens.ramps.brand.step11,
                   }}
                 >

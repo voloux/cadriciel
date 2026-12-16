@@ -10,6 +10,9 @@ import {
 } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+
 import type { ReactElement } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -45,6 +48,8 @@ export function Image(props: ImageProps): ReactElement {
   const schemeTokens = tokens[scheme];
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [erroredSrc, setErroredSrc] = useState<string | null>(null);
@@ -137,6 +142,7 @@ export function Image(props: ImageProps): ReactElement {
         fallback
       ) : (
         <Box
+          ariaHidden={decorative ? true : undefined}
           as="span"
           style={{
             display: "flex",
@@ -145,6 +151,7 @@ export function Image(props: ImageProps): ReactElement {
             justifyContent: "center",
             gap: tokens.spacing["1.5"] ?? 6,
           }}
+          testId={testId !== undefined ? `${testId}-fallback-default` : undefined}
         >
           <Icon color={schemeTokens.foregroundMuted} name="image-alt" size={20} />
           <TextPrimitive
@@ -203,7 +210,7 @@ export function Image(props: ImageProps): ReactElement {
             setFocused(false);
           }}
           onFocus={() => {
-            setFocused(true);
+            setFocused(shouldShowFocusRing());
           }}
           onHoverIn={() => {
             setHovered(true);
@@ -225,8 +232,8 @@ export function Image(props: ImageProps): ReactElement {
             borderWidth: 0,
             padding: 0,
             cursor: "pointer",
-            outline: focused ? `2px solid ${schemeTokens.focusRing}` : "none",
-            outlineOffset: 2,
+            outline: "none",
+            ...(focused ? { boxShadow: focusRingShadow } : {}),
           }}
           testId={testId}
           type="button"

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -80,5 +80,39 @@ await describe("MarkdownInput", async () => {
       ),
     );
     assert.ok(html.includes("Release Notes"));
+  });
+  await it("supports arrow-key tab navigation with a roving tabindex and emits a single id", () => {
+    let latestMode = "";
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MarkdownInput, {
+          id: "md-field",
+          testId: "md-kb",
+          onModeChange: (nextMode) => {
+            latestMode = nextMode;
+          },
+        }),
+      ),
+    );
+
+    try {
+      assert.equal(tree.container.querySelectorAll("#md-field").length, 1);
+      const writeTab = tree.getByTestId("md-kb-mode-write");
+      assert.equal(writeTab.getAttribute("tabindex"), "0");
+      assert.equal(tree.getByTestId("md-kb-mode-preview").getAttribute("tabindex"), "-1");
+
+      dispatchKey(writeTab, "ArrowRight");
+      assert.equal(latestMode, "preview");
+      const previewTab = tree.getByTestId("md-kb-mode-preview");
+      assert.equal(tree.container.ownerDocument.activeElement, previewTab);
+      assert.equal(previewTab.getAttribute("tabindex"), "0");
+
+      dispatchKey(previewTab, "End");
+      assert.equal(latestMode, "split");
+    } finally {
+      tree.unmount();
+    }
   });
 });

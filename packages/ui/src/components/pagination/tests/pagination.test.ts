@@ -87,6 +87,19 @@ await describe("Pagination", async () => {
       const input = view.getByTestId("compact-pager-jump-input");
       assert.equal(input.getAttribute("aria-label"), "Jump to page");
       assert.equal(pages.length, 0);
+
+      // The input suppresses its native outline, so its frame must show the focus state.
+      const jumpFrame = input.parentElement;
+      assert.ok(jumpFrame !== null);
+      const restStyle = jumpFrame.style.cssText;
+      act(() => {
+        input.focus();
+      });
+      assert.notEqual(jumpFrame.style.cssText, restStyle);
+      act(() => {
+        input.blur();
+      });
+      assert.equal(jumpFrame.style.cssText, restStyle);
     } finally {
       view.unmount();
     }

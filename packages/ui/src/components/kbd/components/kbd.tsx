@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useSyncExternalStore } from "react";
 
 import { MotionView } from "@voloux/ui/motion";
 import { Box, TextPrimitive, isApplePlatform } from "@voloux/ui/primitives";
@@ -11,14 +11,22 @@ import type { ReactElement } from "react";
 
 import type { KbdProps } from "../types/kbd-props.js";
 
-function resolveIsApple(platform: KbdProps["platform"]): boolean {
+function resolveIsApple(platform: KbdProps["platform"], detectedApple: boolean): boolean {
   if (platform === "mac" || platform === "ios") {
     return true;
   }
   if (platform === "windows" || platform === "linux" || platform === "android") {
     return false;
   }
-  return isApplePlatform();
+  return detectedApple;
+}
+
+function subscribeToNothing(): () => void {
+  return () => undefined;
+}
+
+function getServerIsApple(): boolean {
+  return false;
 }
 
 export function Kbd(props: KbdProps): ReactElement {
@@ -26,7 +34,11 @@ export function Kbd(props: KbdProps): ReactElement {
   const config = useVolouxConfig();
   const scheme = useColorScheme();
 
-  const isApple = resolveIsApple(props.platform);
+  // Platform detection reads `navigator`, which the server cannot see. Going through
+  // useSyncExternalStore keeps the server and hydration render identical (non-Apple glyphs) and
+  // switches to the detected platform right after hydration instead of mismatching.
+  const detectedApple = useSyncExternalStore(subscribeToNothing, isApplePlatform, getServerIsApple);
+  const isApple = resolveIsApple(props.platform, detectedApple);
   const size = props.size ?? "sm";
   const pressed = props.pressed === true;
 
@@ -44,6 +56,7 @@ export function Kbd(props: KbdProps): ReactElement {
     <Box
       ariaLabel={accessibleLabel}
       id={props.id}
+      role="img"
       style={{
         display: "inline-flex",
         flexDirection: "row",

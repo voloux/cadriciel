@@ -15,6 +15,7 @@ import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { mergeDescribedBy } from "../../form-field/utils/merge-described-by.js";
 import { evaluatePasswordStrength } from "../utils/evaluate-password-strength.js";
 
 import type { ReactElement } from "react";
@@ -86,7 +87,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
   const inputId = props.id ?? formField?.fieldId ?? `vx-password-input-${generatedId}`;
-  const describedBy = props.ariaDescribedBy ?? formField?.describedBy;
+  const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
@@ -163,6 +164,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = {
+      position: "relative",
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["1.5"] ?? 6,
@@ -285,7 +287,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
         ) : null}
 
         <PressablePrimitive
-          ariaLabel={revealed ? "Hide password" : "Show password"}
+          ariaLabel="Show password"
           ariaPressed={revealed}
           disabled={isDisabled}
           onBlur={() => {
@@ -412,6 +414,27 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
               {strength.label}
             </TextPrimitive>
           ) : null}
+        </Box>
+      ) : null}
+      {props.showStrengthMeter === true ? (
+        // role="meter" is not a live region and its children are presentational, so the
+        // rating a sighted user watches change needs its own polite announcement.
+        <Box
+          ariaLive="polite"
+          role="status"
+          style={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            overflow: "hidden",
+            opacity: 0,
+            pointerEvents: "none",
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-strength-live` : undefined}
+        >
+          <TextPrimitive as="span">
+            {strength.label.length > 0 ? `Password strength: ${strength.label}` : ""}
+          </TextPrimitive>
         </Box>
       ) : null}
     </Box>

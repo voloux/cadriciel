@@ -95,10 +95,8 @@ export function flatControlsToVolouxConfig(controls: FlatConfigControls): Voloux
         tintStrength: controls.translucencyTintStrength,
       },
       refraction: {
-        index: controls.refractionIndex,
         specularIntensity: controls.specularIntensity,
         fresnelEdge: controls.fresnelEdge,
-        chromaticAberration: controls.chromaticAberration,
         lightAngle:
           controls.lightAngleMode === "fixed" ? controls.lightAngleDeg : controls.lightAngleMode,
       },
@@ -193,8 +191,8 @@ export function flatControlsToVolouxConfig(controls: FlatConfigControls): Voloux
         style: controls.focusRingStyle,
         visibility: controls.focusRingVisibility,
       },
-      haptics: { enabled: controls.hapticsEnabled, intensity: controls.hapticsIntensity },
-      audio: { enabled: controls.audioEnabled, profile: controls.audioProfile },
+      haptics: controls.hapticsIntensity,
+      audio: controls.audioProfile,
       gestures: {
         enabled: controls.gesturesEnabled,
         swipeThresholdPx: controls.gesturesSwipeThresholdPx,

@@ -10,6 +10,10 @@ export interface VideoPlayerProps {
   readonly initialTimeSec?: number | undefined;
   readonly captionsEnabled?: boolean | undefined;
   readonly captionText?: string | undefined;
+  /** WebVTT track rendered by the media element while captions are on. */
+  readonly captionsSrc?: string | undefined;
+  readonly captionsLabel?: string | undefined;
+  readonly captionsLang?: string | undefined;
   readonly playbackRate?: number | undefined;
   readonly muted?: boolean | undefined;
   readonly onPlayChange?: ((playing: boolean) => void) | undefined;

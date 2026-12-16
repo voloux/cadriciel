@@ -53,7 +53,8 @@ export function resolveDrawerLayout(
   const physical = resolveLogicalDirection(side, writingDirection);
   return {
     physicalSide: physical,
-    justifyContent: physical === "left" ? "flex-start" : "flex-end",
+    // The backdrop row carries `dir`, so main-axis placement is logical, not physical.
+    justifyContent: side === "start" ? "flex-start" : "flex-end",
     alignItems: "stretch",
     width: dimension,
     height: "100%",

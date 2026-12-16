@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { DropdownMenu } from "../../../../dist/components/dropdown-menu/index.js";
@@ -24,6 +24,12 @@ const SAMPLE_ITEMS = [
   { id: "theme-dark", type: "radio" as const, label: "Dark Theme", checked: true },
   { id: "delete", label: "Delete", tone: "danger" as const },
 ];
+
+const pressKeyOnFocused = (key: string): void => {
+  const focused = document.activeElement;
+  assert.ok(focused instanceof HTMLElement);
+  dispatchKey(focused, key);
+};
 
 await describe("DropdownMenu", async () => {
   await it("opens menu, renders headers, shortcuts, checkbox/radio items, and selects an item", () => {
@@ -165,5 +171,62 @@ await describe("DropdownMenu", async () => {
     );
     assert.ok(html.includes('aria-haspopup="menu"'));
     assert.ok(html.includes("More"));
+  });
+
+  await it("focuses items, accumulates typeahead, activates once on Enter, and returns focus to the trigger", () => {
+    const selected: string[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DropdownMenu, {
+          trigger: createElement("span", null, "Actions"),
+          items: [
+            { id: "edit", label: "Edit" },
+            { id: "export", label: "Export" },
+            { id: "exit", label: "Exit" },
+          ],
+          testId: "focus-menu",
+          onSelect: (id: string) => {
+            selected.push(id);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("focus-menu-trigger");
+      act(() => {
+        trigger.focus();
+        trigger.click();
+      });
+      assert.equal(
+        document.activeElement,
+        document.body.querySelector('[data-testid="focus-menu-menu-item-edit"]'),
+      );
+
+      pressKeyOnFocused("ArrowDown");
+      assert.equal(
+        document.activeElement,
+        document.body.querySelector('[data-testid="focus-menu-menu-item-export"]'),
+      );
+      pressKeyOnFocused("Home");
+
+      // "e", "x", "i" typed in quick succession must narrow to "Exit", not restart per key.
+      pressKeyOnFocused("e");
+      pressKeyOnFocused("x");
+      pressKeyOnFocused("i");
+      const exitItem = document.body.querySelector('[data-testid="focus-menu-menu-item-exit"]');
+      assert.ok(exitItem !== null);
+      assert.equal(document.activeElement, exitItem);
+
+      pressKeyOnFocused("Enter");
+      assert.deepEqual(selected, ["exit"]);
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.equal(document.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
   });
 });

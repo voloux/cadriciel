@@ -10,6 +10,7 @@ import {
   MotionView,
   computeSpringDuration,
   computeSpringKeyframes,
+  getSharedAudioContext,
   resolveMotionTiming,
   solveSpringStep,
   supportsCssMotion,
@@ -134,6 +135,16 @@ await describe("@voloux/ui/motion", async () => {
     });
     assert.equal(cachedTiming, springTiming);
 
+    // Rest thresholds change when the spring settles, so they must not share a cache entry
+    const looseRestTiming = resolveMotionTiming({
+      spring: { ...STANDARD_SPRING, restDelta: 0.2, restSpeed: 5 },
+      durationScale: 1,
+      reducedMotion: "system",
+      systemReducedMotion: false,
+    });
+    assert.notEqual(looseRestTiming, springTiming);
+    assert.ok(looseRestTiming.durationMs < springTiming.durationMs);
+
     // Exercise cache eviction beyond 256 entries
     for (let i = 0; i < 270; i += 1) {
       const entry = resolveMotionTiming({
@@ -189,25 +200,20 @@ await describe("@voloux/ui/motion", async () => {
     }
   });
 
-  await it("gates web haptics by enabled flag and scales patterns by intensity", () => {
+  await it("gates web haptics by intensity none and scales patterns by intensity", () => {
     const calls: Array<number | number[]> = [];
     let controller: HapticsController | undefined;
+    let scalarDisabledController: HapticsController | undefined;
 
     function useHapticsHarness(props: {
-      readonly enabled: boolean;
-      readonly intensity: "subtle" | "standard" | "crisp";
+      readonly intensity: "none" | "subtle" | "standard" | "crisp";
     }): null {
-      controller = useHaptics({
-        enabled: props.enabled,
-        intensity: props.intensity,
-        minIntervalMs: 0,
-      });
+      controller = useHaptics({ intensity: props.intensity, minIntervalMs: 0 });
+      scalarDisabledController = useHaptics("none");
       return null;
     }
 
-    const tree = renderWeb(
-      createElement(useHapticsHarness, { enabled: false, intensity: "standard" }),
-    );
+    const tree = renderWeb(createElement(useHapticsHarness, { intensity: "none" }));
     try {
       Object.defineProperty(globalThis.navigator, "vibrate", {
         configurable: true,
@@ -219,10 +225,12 @@ await describe("@voloux/ui/motion", async () => {
       });
 
       assert.ok(controller !== undefined);
+      assert.ok(scalarDisabledController !== undefined);
       controller.trigger("selection");
+      scalarDisabledController.trigger("impactLight");
       assert.equal(calls.length, 0);
 
-      tree.rerender(createElement(useHapticsHarness, { enabled: true, intensity: "subtle" }));
+      tree.rerender(createElement(useHapticsHarness, { intensity: "subtle" }));
       const allEvents: readonly HapticEvent[] = [
         "selection",
         "impactLight",
@@ -236,7 +244,7 @@ await describe("@voloux/ui/motion", async () => {
       assert.equal(calls.length, 5);
       assert.deepEqual(calls[0], [5]);
 
-      tree.rerender(createElement(useHapticsHarness, { enabled: true, intensity: "crisp" }));
+      tree.rerender(createElement(useHapticsHarness, { intensity: "crisp" }));
       controller.trigger("selection");
       assert.deepEqual(calls[5], [11]);
 
@@ -747,6 +755,69 @@ await describe("@voloux/ui/motion", async () => {
     }
   });
 
+  await it("skips the re-render when useSlidingIndicator re-measures unchanged geometry", () => {
+    const capture: { value: SlidingIndicatorResult | undefined } = { value: undefined };
+    let childRenders = 0;
+
+    function renderProbe(): null {
+      childRenders += 1;
+      return null;
+    }
+
+    function useStableIndicatorHarness(): ReturnType<typeof createElement> {
+      const containerRef = useRef<HTMLDivElement | null>(null);
+      const tabRef = useRef<HTMLButtonElement | null>(null);
+      capture.value = useSlidingIndicator({ containerRef, activeElement: tabRef.current });
+      return createElement(
+        "div",
+        { ref: containerRef, "data-testid": "stable-container" },
+        createElement(
+          "button",
+          { ref: tabRef, type: "button", "data-testid": "stable-tab" },
+          "Tab",
+        ),
+        createElement(renderProbe),
+      );
+    }
+
+    const tree = renderWeb(createElement(useStableIndicatorHarness));
+    try {
+      const container = tree.getByTestId("stable-container");
+      const tab = tree.getByTestId("stable-tab");
+      container.getBoundingClientRect = (): DOMRect => makeRect(0, 0, 200, 40);
+      tab.getBoundingClientRect = (): DOMRect => makeRect(20, 0, 60, 40);
+
+      tree.rerender(createElement(useStableIndicatorHarness));
+      act(() => {
+        capture.value?.measure();
+      });
+      assert.deepEqual(capture.value?.rect, { x: 20, y: 0, width: 60, height: 40 });
+      const measuredResult = capture.value;
+      const childRendersAfterFirstMeasure = childRenders;
+
+      // A resize/mutation callback that finds the same geometry keeps the same result object
+      // and does not re-render the host's subtree
+      act(() => {
+        capture.value?.measure();
+      });
+      act(() => {
+        capture.value?.measure();
+      });
+      assert.equal(capture.value, measuredResult);
+      assert.equal(childRenders, childRendersAfterFirstMeasure);
+
+      // A real move still updates, and animates because a previous rect exists
+      tab.getBoundingClientRect = (): DOMRect => makeRect(100, 0, 60, 40);
+      act(() => {
+        capture.value?.measure();
+      });
+      assert.deepEqual(capture.value.rect, { x: 100, y: 0, width: 60, height: 40 });
+      assert.notEqual(capture.value.indicatorStyle.transition, "none");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("measures active elements without initial fly-in in useSlidingIndicator", () => {
     const capture: { value: SlidingIndicatorResult | undefined } = { value: undefined };
 
@@ -917,6 +988,10 @@ await describe("@voloux/ui/motion", async () => {
       assert.equal(capture.value.isMounted, true);
       assert.equal(capture.value.isExpanded, false);
       assert.equal(capture.value.containerStyle.gridTemplateRows, "0fr");
+      // ...and stays visible and unclamped meanwhile, so the collapse transition can be seen
+      assert.equal(capture.value.containerStyle.opacity, 0);
+      assert.equal(capture.value.containerStyle.visibility, undefined);
+      assert.equal(capture.value.innerStyle.maxHeight, undefined);
 
       await act(async () => {
         await new Promise((resolve) => {
@@ -924,6 +999,8 @@ await describe("@voloux/ui/motion", async () => {
         });
       });
       assert.equal(capture.value.isMounted, false);
+      assert.equal(capture.value.containerStyle.visibility, "hidden");
+      assert.equal(capture.value.innerStyle.maxHeight, 0);
     } finally {
       globalThis.requestAnimationFrame = originalRaf;
       globalThis.cancelAnimationFrame = originalCancelRaf;
@@ -1132,7 +1209,7 @@ await describe("@voloux/ui/motion", async () => {
     let haptics: HapticsController | undefined;
 
     function useHapticsHarness(): null {
-      haptics = useHaptics({ enabled: true, intensity: "standard", minIntervalMs: 40 });
+      haptics = useHaptics({ intensity: "standard", minIntervalMs: 40 });
       return null;
     }
 
@@ -1176,13 +1253,15 @@ await describe("@voloux/ui/motion", async () => {
     }
   });
 
-  await it("synthesizes gated tactile audio only when enabled with active profile and handles absence safely", () => {
+  await it("synthesizes gated tactile audio only for active profile and handles absence safely", () => {
     let disabledAudio: TactileAudioController | undefined;
+    let scalarDisabledAudio: TactileAudioController | undefined;
     let activeAudio: TactileAudioController | undefined;
 
     function useAudioHarness(): null {
-      disabledAudio = useTactileAudio({ enabled: false, profile: "subtle" });
-      activeAudio = useTactileAudio({ enabled: true, profile: "tactile", minIntervalMs: 32 });
+      disabledAudio = useTactileAudio({ profile: "none" });
+      scalarDisabledAudio = useTactileAudio("none");
+      activeAudio = useTactileAudio({ profile: "tactile", minIntervalMs: 32 });
       return null;
     }
 
@@ -1259,9 +1338,11 @@ await describe("@voloux/ui/motion", async () => {
       });
 
       assert.ok(disabledAudio !== undefined);
+      assert.ok(scalarDisabledAudio !== undefined);
       assert.ok(activeAudio !== undefined);
 
       disabledAudio.play("snap");
+      scalarDisabledAudio.play("snap");
       assert.equal(oscillatorStarts, 0);
 
       activeAudio.play("selection");
@@ -1287,6 +1368,181 @@ await describe("@voloux/ui/motion", async () => {
         value: originalAudioContext,
       });
       tree.unmount();
+    }
+  });
+
+  await it("keeps heavily damped or stiff springs stable on long frames and settles non-finite configs", () => {
+    // Over-damped (critical damping for k=500 is ~44.7): one 64ms RK4 step is past the solver's
+    // stability limit, so sustained long frames used to grow the value without bound
+    const overDamped: SpringConfig = { stiffness: 500, damping: 60, mass: 1 };
+    let state: SpringState = { value: 0, velocity: 0, settled: false };
+    let peak = 0;
+    for (let frame = 0; frame < 400 && !state.settled; frame += 1) {
+      state = solveSpringStep(state, 1, overDamped, 0.064);
+      assert.ok(Number.isFinite(state.value));
+      peak = Math.max(peak, Math.abs(state.value));
+    }
+    assert.equal(state.settled, true);
+    assert.equal(state.value, 1);
+    assert.ok(peak <= 1.01, `over-damped spring must not overshoot, peaked at ${String(peak)}`);
+
+    // The built-in "instant" profile spring (1000/100/0.5) diverged even at 60fps
+    const instantSpring: SpringConfig = { stiffness: 1000, damping: 100, mass: 0.5 };
+    let instantState: SpringState = { value: 0, velocity: 0, settled: false };
+    for (let frame = 0; frame < 400 && !instantState.settled; frame += 1) {
+      instantState = solveSpringStep(instantState, 1, instantSpring, 1 / 60);
+      assert.ok(Math.abs(instantState.value) <= 1.01);
+    }
+    assert.equal(instantState.settled, true);
+
+    // Typical frames of the default springs still take exactly one RK4 step (unchanged values)
+    const single = solveSpringStep(
+      { value: 0, velocity: 0, settled: false },
+      1,
+      STANDARD_SPRING,
+      1 / 120,
+    );
+    assert.ok(single.value > 0 && single.value < 0.02);
+
+    // A non-finite config lands on the target instead of never settling
+    assert.deepEqual(
+      solveSpringStep(
+        { value: 0, velocity: 0, settled: false },
+        1,
+        { stiffness: Number.NaN, damping: 10, mass: 1 },
+        1 / 60,
+      ),
+      { value: 1, velocity: 0, settled: true },
+    );
+  });
+
+  await it("plays every tactile-audio hook instance through one shared AudioContext that survives unmount", () => {
+    let constructed = 0;
+    let closed = 0;
+    let oscillatorStarts = 0;
+    const originalAudioContext = globalThis.AudioContext;
+
+    class CountingAudioContext {
+      readonly currentTime = 0;
+      readonly state = "running";
+      readonly destination = {};
+
+      constructor() {
+        constructed += 1;
+      }
+
+      createOscillator(): {
+        type: string;
+        frequency: { setValueAtTime: () => void };
+        connect: () => void;
+        start: () => void;
+        stop: () => void;
+      } {
+        return {
+          type: "sine",
+          frequency: { setValueAtTime: (): void => undefined },
+          connect: (): void => undefined,
+          start: (): void => {
+            oscillatorStarts += 1;
+          },
+          stop: (): void => undefined,
+        };
+      }
+
+      createBiquadFilter(): {
+        type: string;
+        frequency: { setValueAtTime: () => void };
+        Q: { setValueAtTime: () => void };
+        connect: () => void;
+      } {
+        return {
+          type: "lowpass",
+          frequency: { setValueAtTime: (): void => undefined },
+          Q: { setValueAtTime: (): void => undefined },
+          connect: (): void => undefined,
+        };
+      }
+
+      createGain(): {
+        gain: { setValueAtTime: () => void; exponentialRampToValueAtTime: () => void };
+        connect: () => void;
+      } {
+        return {
+          gain: {
+            setValueAtTime: (): void => undefined,
+            exponentialRampToValueAtTime: (): void => undefined,
+          },
+          connect: (): void => undefined,
+        };
+      }
+
+      async resume(): Promise<void> {
+        await Promise.resolve();
+      }
+
+      async close(): Promise<void> {
+        closed += 1;
+        await Promise.resolve();
+      }
+    }
+
+    const controlCount = 8;
+    const controllers: TactileAudioController[] = [];
+
+    function useAudioControlHarness(props: { readonly index: number }): null {
+      controllers[props.index] = useTactileAudio("tactile");
+      return null;
+    }
+
+    Object.defineProperty(globalThis, "AudioContext", {
+      configurable: true,
+      value: CountingAudioContext,
+    });
+
+    try {
+      // More controls than Chrome's live-context cap (about six)
+      const tree = renderWeb(
+        createElement(
+          "div",
+          null,
+          Array.from({ length: controlCount }, (_unused, index) =>
+            createElement(useAudioControlHarness, { key: index, index }),
+          ),
+        ),
+      );
+      assert.equal(controllers.length, controlCount);
+
+      for (const controller of controllers) {
+        controller.play("snap");
+      }
+      assert.equal(oscillatorStarts, controlCount);
+      assert.equal(constructed, 1);
+
+      const shared = getSharedAudioContext();
+      assert.ok(shared instanceof CountingAudioContext);
+      assert.equal(getSharedAudioContext(), shared);
+      assert.equal(constructed, 1);
+
+      // Unmounting the controls must not close the context other callers still play through
+      tree.unmount();
+      assert.equal(closed, 0);
+
+      const remounted = renderWeb(createElement(useAudioControlHarness, { index: 0 }));
+      controllers[0]?.play("snap");
+      assert.equal(oscillatorStarts, controlCount + 1);
+      assert.equal(constructed, 1);
+      remounted.unmount();
+      assert.equal(closed, 0);
+    } finally {
+      Object.defineProperty(globalThis, "AudioContext", {
+        configurable: true,
+        value: originalAudioContext,
+      });
+    }
+
+    // Without Web Audio there is no shared context, and asking for one does not throw
+    if (typeof globalThis.AudioContext !== "function") {
+      assert.equal(getSharedAudioContext(), null);
     }
   });
 });

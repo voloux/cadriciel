@@ -37,6 +37,40 @@ await describe("Text", async () => {
     }
   });
 
+  await it("maps variants to font roles, rounds weights to the nearest step, and can opt out of tabular numerals", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            typographyScale: { roles: { body: "serif", ui: "mono" }, weights: { regular: 420 } },
+          },
+          scheme: "light",
+        },
+        createElement(Text, { testId: "role-body" }, "Body"),
+        createElement(Text, { testId: "role-caption", variant: "caption" }, "Caption"),
+        createElement(Text, { testId: "role-label", variant: "label" }, "Label"),
+        createElement(Text, { testId: "role-overline", variant: "overline" }, "Overline"),
+        createElement(Text, { testId: "plain-nums", tabularNumerals: false }, "123"),
+      ),
+    );
+
+    try {
+      const body = tree.getByTestId("role-body");
+      const label = tree.getByTestId("role-label");
+      assert.equal(tree.getByTestId("role-caption").style.fontFamily, body.style.fontFamily);
+      assert.equal(tree.getByTestId("role-overline").style.fontFamily, label.style.fontFamily);
+      assert.notEqual(label.style.fontFamily, body.style.fontFamily);
+
+      assert.equal(body.style.fontWeight, "400");
+      assert.equal(body.style.fontVariantNumeric, "tabular-nums");
+      assert.equal(tree.getByTestId("plain-nums").style.fontVariantNumeric, "normal");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("supports expandable truncation toggle", () => {
     const tree = renderWeb(
       createElement(

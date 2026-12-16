@@ -18,6 +18,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
@@ -91,6 +92,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
   const [pressedId, setPressedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [focusRingVisible, setFocusRingVisible] = useState(false);
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   useBodyScrollLock(open);
   const presence = usePresence(open, { exitDurationMs: 160 });
@@ -329,6 +332,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
   return (
     <PortalPrimitive
       disabled={portalDisabled}
+      layer={config.layout.zIndex.modal}
       onRequestClose={handleDismiss}
       visible={presence.isMounted}
     >
@@ -482,6 +486,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                           }}
                           onFocus={() => {
                             setFocusedId(action.id);
+                            setFocusRingVisible(shouldShowFocusRing());
                           }}
                           onHoverIn={() => {
                             if (action.disabled !== true) {
@@ -528,7 +533,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             color: schemeTokens.ramps.brand.step11,
                             outline: "none",
                             boxShadow:
-                              focusedId === action.id
+                              focusRingVisible && focusedId === action.id
                                 ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
                                 : undefined,
                             opacity: action.disabled === true ? 0.5 : 1,
@@ -600,6 +605,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                           }}
                           onFocus={() => {
                             setFocusedId(action.id);
+                            setFocusRingVisible(shouldShowFocusRing());
                           }}
                           onHoverIn={() => {
                             if (action.disabled !== true) {
@@ -646,7 +652,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             color: schemeTokens.ramps.danger.step11,
                             outline: "none",
                             boxShadow:
-                              focusedId === action.id
+                              focusRingVisible && focusedId === action.id
                                 ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
                                 : undefined,
                             opacity: action.disabled === true ? 0.5 : 1,
@@ -705,6 +711,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                   }}
                   onFocus={() => {
                     setFocusedId("__cancel__");
+                    setFocusRingVisible(shouldShowFocusRing());
                   }}
                   onHoverIn={() => {
                     setHoveredId("__cancel__");
@@ -739,7 +746,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                     })(),
                     outline: "none",
                     boxShadow:
-                      focusedId === "__cancel__"
+                      focusRingVisible && focusedId === "__cancel__"
                         ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
                         : undefined,
                     width: "100%",

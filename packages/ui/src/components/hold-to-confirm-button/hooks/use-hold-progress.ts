@@ -45,6 +45,13 @@ export function useHoldProgress(options: HoldProgressOptions): HoldProgressState
   const startedAtRef = useRef<number>(0);
   const holdingRef = useRef<boolean>(false);
   const milestoneIndexRef = useRef<number>(0);
+  // The hold outlives the render that started it, so the tick must read the latest
+  // callbacks instead of the ones captured when the hold began.
+  const latestRef = useRef({ haptics, onConfirm, onCancel, onProgressChange });
+
+  useEffect(() => {
+    latestRef.current = { haptics, onConfirm, onCancel, onProgressChange };
+  }, [haptics, onConfirm, onCancel, onProgressChange]);
 
   const clearTimer = useCallback((): void => {
     if (timerRef.current !== null) {
@@ -71,13 +78,15 @@ export function useHoldProgress(options: HoldProgressOptions): HoldProgressState
     milestoneIndexRef.current = 0;
     setHolding(false);
     setProgress(0);
-    if (onProgressChange !== undefined) {
-      onProgressChange(0);
+    latestRef.current.onProgressChange?.(0);
+    latestRef.current.onCancel?.();
+  }, [clearTimer]);
+
+  useEffect(() => {
+    if (disabled) {
+      cancelHold();
     }
-    if (onCancel !== undefined) {
-      onCancel();
-    }
-  }, [clearTimer, onCancel, onProgressChange]);
+  }, [disabled, cancelHold]);
 
   const startHold = useCallback((): void => {
     if (disabled || holdingRef.current) {
@@ -103,14 +112,12 @@ export function useHoldProgress(options: HoldProgressOptions): HoldProgressState
       const elapsed = Date.now() - startedAtRef.current;
       const ratio = Math.min(1, elapsed / effectiveDuration);
       setProgress(ratio);
-      if (onProgressChange !== undefined) {
-        onProgressChange(ratio);
-      }
+      latestRef.current.onProgressChange?.(ratio);
 
       while (milestoneIndexRef.current < MILESTONES.length) {
         const milestone = MILESTONES[milestoneIndexRef.current];
         if (milestone !== undefined && ratio >= milestone.threshold) {
-          haptics.trigger(milestone.event);
+          latestRef.current.haptics.trigger(milestone.event);
           milestoneIndexRef.current += 1;
         } else {
           break;
@@ -122,8 +129,8 @@ export function useHoldProgress(options: HoldProgressOptions): HoldProgressState
         holdingRef.current = false;
         setHolding(false);
         setConfirmed(true);
-        haptics.trigger("success");
-        onConfirm();
+        latestRef.current.haptics.trigger("success");
+        latestRef.current.onConfirm();
         return false;
       }
 
@@ -145,7 +152,7 @@ export function useHoldProgress(options: HoldProgressOptions): HoldProgressState
     timerRef.current = setInterval(() => {
       step();
     }, TICK_INTERVAL_MS);
-  }, [disabled, durationMs, clearTimer, haptics, onConfirm, onProgressChange]);
+  }, [disabled, durationMs, clearTimer]);
 
   return useMemo(
     () => ({ holding, confirmed, progress, startHold, cancelHold }),

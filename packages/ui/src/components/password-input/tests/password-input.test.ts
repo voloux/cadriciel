@@ -66,4 +66,33 @@ await describe("PasswordInput", async () => {
     assert.ok(html.includes('type="password"'));
     assert.ok(html.includes('role="meter"'));
   });
+  await it("announces strength through a polite live region and keeps the toggle name stable", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(PasswordInput, {
+          defaultValue: "Sup3r!StrongPass",
+          showStrengthMeter: true,
+          testId: "pwd-live",
+        }),
+      ),
+    );
+
+    try {
+      const live = tree.getByTestId("pwd-live-strength-live");
+      assert.equal(live.getAttribute("aria-live"), "polite");
+      assert.equal(live.textContent, "Password strength: Strong");
+
+      const toggle = tree.getByTestId("pwd-live-toggle");
+      assert.equal(toggle.getAttribute("aria-label"), "Show password");
+      act(() => {
+        toggle.click();
+      });
+      assert.equal(toggle.getAttribute("aria-label"), "Show password");
+      assert.equal(toggle.getAttribute("aria-pressed"), "true");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

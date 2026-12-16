@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
+
+import { getSharedAudioContext } from "../utils/get-shared-audio-context.web.js";
 
 import type { HapticEvent } from "../types/haptic-event.js";
 import type { TactileAudioController } from "../types/tactile-audio-controller.js";
@@ -55,31 +57,19 @@ async function settleAudioPromise(promise: Promise<void>): Promise<void> {
   }
 }
 
-export function useTactileAudio(options: TactileAudioOptions = {}): TactileAudioController {
-  const enabled = options.enabled ?? false;
-  const profile = options.profile ?? "none";
-  const minIntervalMs = Math.max(0, options.minIntervalMs ?? 32);
-  const contextRef = useRef<AudioContext | null>(null);
-  const lastContinuousAtRef = useRef<number>(Number.NEGATIVE_INFINITY);
-
-  useEffect(
-    () => () => {
-      const ctx = contextRef.current;
-      contextRef.current = null;
-      if (ctx !== null) {
-        try {
-          void settleAudioPromise(ctx.close());
-        } catch {
-          // Ignore synchronous teardown errors.
-        }
-      }
-    },
-    [],
+export function useTactileAudio(
+  options: TactileAudioOptions | "none" | "subtle" | "tactile" = "none",
+): TactileAudioController {
+  const profile = typeof options === "string" ? options : (options.profile ?? "none");
+  const minIntervalMs = Math.max(
+    0,
+    typeof options === "string" ? 32 : (options.minIntervalMs ?? 32),
   );
+  const lastContinuousAtRef = useRef<number>(Number.NEGATIVE_INFINITY);
 
   const play = useCallback(
     (event: HapticEvent = "selection"): void => {
-      if (!enabled || profile === "none") {
+      if (profile === "none") {
         return;
       }
 
@@ -100,10 +90,11 @@ export function useTactileAudio(options: TactileAudioOptions = {}): TactileAudio
       }
 
       try {
-        let ctx = contextRef.current;
+        // One context for the whole page: browsers cap live AudioContexts, so a context per
+        // hook instance silently loses audio on control-dense screens. Never closed here.
+        const ctx = getSharedAudioContext();
         if (ctx === null) {
-          ctx = new globalThis.AudioContext();
-          contextRef.current = ctx;
+          return;
         }
 
         if (ctx.state === "suspended") {
@@ -140,7 +131,7 @@ export function useTactileAudio(options: TactileAudioOptions = {}): TactileAudio
         // Swallow Web Audio autoplay or context-limit errors to keep interactions resilient.
       }
     },
-    [enabled, minIntervalMs, profile],
+    [minIntervalMs, profile],
   );
 
   return useMemo(() => ({ play }), [play]);

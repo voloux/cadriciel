@@ -92,4 +92,49 @@ await describe("PhoneInput", async () => {
     );
     assert.ok(html.includes("+49"));
   });
+  await it("emits a single id, focuses the country search on open, and moves one option per arrow key", () => {
+    const countryChanges: string[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(PhoneInput, {
+          id: "phone-field",
+          testId: "kb-phone",
+          defaultCountryCode: "US",
+          onCountryChange: (country) => {
+            countryChanges.push(country.code);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const doc = tree.container.ownerDocument;
+      assert.equal(tree.container.querySelectorAll("#phone-field").length, 1);
+
+      const trigger = tree.getByTestId("kb-phone-country-trigger");
+      act(() => {
+        trigger.click();
+      });
+      const search = tree.getByTestId("kb-phone-country-search");
+      assert.equal(doc.activeElement, search);
+      assert.equal(search.getAttribute("role"), "combobox");
+      assert.ok((search.getAttribute("aria-activedescendant") ?? "").endsWith("-US"));
+
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      });
+      assert.ok((search.getAttribute("aria-activedescendant") ?? "").endsWith("-CA"));
+
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+      assert.deepEqual(countryChanges, ["CA"]);
+      assert.equal(tree.container.querySelector('[role="listbox"]'), null);
+      assert.equal(doc.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useHaptics, usePresence, useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { usePresence, useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
@@ -10,6 +10,9 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
@@ -29,7 +32,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const haptics = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const isRtl = config.layout.direction === "rtl";
@@ -42,9 +45,31 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const [activeViewElement, setActiveViewElement] = useState<unknown>(null);
   const [hoveredControlKey, setHoveredControlKey] = useState<string | null>(null);
   const [focusedControlKey, setFocusedControlKey] = useState<string | null>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const filterIdCounterRef = useRef(0);
   const savedViewsContainerRef = useRef<unknown>(null);
+  const savedViewRefs = useRef<Map<string, unknown>>(new Map());
+  const optionTriggerRef = useRef<unknown>(null);
+
+  const focusControl = useCallback(
+    (key: string): void => {
+      if (focusModality.shouldShowFocusRing()) {
+        setFocusedControlKey(key);
+      }
+    },
+    [focusModality],
+  );
+
+  // Track the active saved view from props, not from ref callbacks: when no view is active
+  // any more (e.g. after a reset) the sliding highlight has to go away with it.
+  const { activeViewId, savedViews } = props;
+  useEffect(() => {
+    const next =
+      activeViewId !== undefined ? (savedViewRefs.current.get(activeViewId) ?? null) : null;
+    setActiveViewElement((previous: unknown) => (previous === next ? previous : next));
+  }, [activeViewId, savedViews]);
 
   const optionPickerPresence = usePresence(optionPickerOpen, { reducedMotion });
   const savedViewIndicator = useSlidingIndicator({
@@ -67,9 +92,16 @@ export function FilterBar(props: FilterBarProps): ReactElement {
     if (effectiveFacetId.length === 0 || trimmed.length === 0) {
       return;
     }
-    filterIdCounterRef.current += 1;
+    // The counter restarts on every mount while `activeFilters` is owned by the caller, so
+    // skip ids that are already taken (duplicate ids would remove two chips at once).
+    const takenIds = new Set(activeFilters.map((filter) => filter.id));
+    let nextId: string;
+    do {
+      filterIdCounterRef.current += 1;
+      nextId = `${effectiveFacetId}-${selectedOperator}-${trimmed}-${String(filterIdCounterRef.current)}`;
+    } while (takenIds.has(nextId));
     const nextFilter: ActiveFilter = {
-      id: `${effectiveFacetId}-${selectedOperator}-${trimmed}-${String(filterIdCounterRef.current)}`,
+      id: nextId,
       facetId: effectiveFacetId,
       operator: selectedOperator,
       value: trimmed,
@@ -152,6 +184,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
       padding={tokens.spacing["3"] ?? 12}
       radius={tokens.radii.lg}
       ref={props.ref}
+      ariaLabel={props.ariaLabel ?? "Filter toolbar"}
       role="toolbar"
       style={containerStyle}
       testID={props.testId}
@@ -159,7 +192,6 @@ export function FilterBar(props: FilterBarProps): ReactElement {
       tone="neutral"
     >
       <Box
-        ariaLabel={props.ariaLabel ?? "Filter toolbar"}
         style={{
           display: "flex",
           flexDirection: "row",
@@ -182,6 +214,8 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               borderStyle: "solid",
               borderColor: schemeTokens.borderStrong,
               backgroundColor: schemeTokens.canvas,
+              // The input drops its own outline, so the field frame carries the ring.
+              boxShadow: searchFocused ? focusRingShadow : undefined,
               minWidth: 180,
             }}
           >
@@ -189,7 +223,13 @@ export function FilterBar(props: FilterBarProps): ReactElement {
             <TextInputPrimitive
               ariaLabel="Search filters"
               inputType="search"
+              onBlur={() => {
+                setSearchFocused(false);
+              }}
               onChangeText={onSearchChange}
+              onFocus={() => {
+                setSearchFocused(true);
+              }}
               placeholder={props.searchPlaceholder ?? "Search…"}
               style={{
                 flex: 1,
@@ -219,7 +259,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               gap: tokens.spacing["1"] ?? 4,
             }}
           >
-            {savedViewIndicator.ready && savedViewIndicator.rect !== null ? (
+            {activeViewElement !== null &&
+            savedViewIndicator.ready &&
+            savedViewIndicator.rect !== null ? (
               <Box
                 ariaHidden
                 style={{
@@ -245,15 +287,14 @@ export function FilterBar(props: FilterBarProps): ReactElement {
             ) : null}
             {props.savedViews.map((view) => {
               const isActive = props.activeViewId === view.id;
+              const indicatorCoversView = activeViewElement !== null && savedViewIndicator.ready;
               let viewBorderColor = schemeTokens.borderSubtle;
               let viewBgColor = schemeTokens.canvas;
               if (isActive) {
-                viewBorderColor = savedViewIndicator.ready
+                viewBorderColor = indicatorCoversView
                   ? "transparent"
                   : schemeTokens.ramps.brand.step9;
-                viewBgColor = savedViewIndicator.ready
-                  ? "transparent"
-                  : schemeTokens.ramps.brand.step3;
+                viewBgColor = indicatorCoversView ? "transparent" : schemeTokens.ramps.brand.step3;
               }
               return (
                 <PressablePrimitive
@@ -263,8 +304,10 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     handleSelectView(view);
                   }}
                   ref={(el) => {
-                    if (isActive && el !== activeViewElement) {
-                      setActiveViewElement(el);
+                    if (el === null) {
+                      savedViewRefs.current.delete(view.id);
+                    } else {
+                      savedViewRefs.current.set(view.id, el);
                     }
                   }}
                   style={{
@@ -313,7 +356,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               setFocusedControlKey((prev) => (prev === "reset" ? null : prev));
             }}
             onFocus={() => {
-              setFocusedControlKey("reset");
+              focusControl("reset");
             }}
             onHoverIn={() => {
               setHoveredControlKey("reset");
@@ -407,7 +450,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     setFocusedControlKey((prev) => (prev === controlKey ? null : prev));
                   }}
                   onFocus={() => {
-                    setFocusedControlKey(controlKey);
+                    focusControl(controlKey);
                   }}
                   onHoverIn={() => {
                     setHoveredControlKey(controlKey);
@@ -416,6 +459,11 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     setHoveredControlKey((prev) => (prev === controlKey ? null : prev));
                   }}
                   onPress={() => {
+                    if (facet.id !== effectiveFacetId) {
+                      // A value picked for one facet is not a valid draft for another.
+                      setDraftValue("");
+                      setDraftValueTo("");
+                    }
                     setSelectedFacetId(facet.id);
                     setOptionPickerOpen(false);
                   }}
@@ -487,7 +535,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     setFocusedControlKey((prev) => (prev === controlKey ? null : prev));
                   }}
                   onFocus={() => {
-                    setFocusedControlKey(controlKey);
+                    focusControl(controlKey);
                   }}
                   onHoverIn={() => {
                     setHoveredControlKey(controlKey);
@@ -497,6 +545,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   }}
                   onPress={() => {
                     setSelectedOperator(op);
+                    setOptionPickerOpen(false);
                   }}
                   style={{
                     height: Math.max(26, tokens.controlHeights.sm - 4),
@@ -535,13 +584,26 @@ export function FilterBar(props: FilterBarProps): ReactElement {
           {activeFacetOptions !== undefined &&
           activeFacetOptions.length > 0 &&
           selectedOperator !== "between" ? (
-            <Box style={{ position: "relative" }}>
+            <Box
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && optionPickerOpen) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setOptionPickerOpen(false);
+                  focusDomElement(optionTriggerRef.current);
+                }
+              }}
+              style={{ position: "relative" }}
+            >
               <PressablePrimitive
                 ariaExpanded={optionPickerOpen}
                 ariaHasPopup="listbox"
                 ariaLabel="Filter value"
                 onPress={() => {
                   setOptionPickerOpen((prev) => !prev);
+                }}
+                ref={(el) => {
+                  optionTriggerRef.current = el;
                 }}
                 style={{
                   display: "inline-flex",
@@ -603,7 +665,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     insetInlineStart: 0,
                     marginTop: 4,
                     minWidth: "100%",
-                    zIndex: 10,
+                    zIndex: config.layout.zIndex.dropdown,
                     transformOrigin: isRtl ? "top right" : "top left",
                     pointerEvents: optionPickerPresence.phase === "exiting" ? "none" : undefined,
                     animation: (() => {
@@ -641,6 +703,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                           onPress={() => {
                             setDraftValue(option);
                             setOptionPickerOpen(false);
+                            focusDomElement(optionTriggerRef.current);
                           }}
                           role="option"
                           style={{
@@ -739,7 +802,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               setFocusedControlKey((prev) => (prev === "add" ? null : prev));
             }}
             onFocus={() => {
-              setFocusedControlKey("add");
+              focusControl("add");
             }}
             onHoverIn={() => {
               setHoveredControlKey("add");
@@ -845,7 +908,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     setFocusedControlKey((prev) => (prev === `remove-${filter.id}` ? null : prev));
                   }}
                   onFocus={() => {
-                    setFocusedControlKey(`remove-${filter.id}`);
+                    focusControl(`remove-${filter.id}`);
                   }}
                   onHoverIn={() => {
                     setHoveredControlKey(`remove-${filter.id}`);

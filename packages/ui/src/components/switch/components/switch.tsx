@@ -198,6 +198,8 @@ export function Switch(props: SwitchProps): ReactElement {
   );
 
   const handlePressIn = useCallback((): void => {
+    // A drag that ended without a click (touch drag, pointercancel) must not swallow this press.
+    suppressNextPressRef.current = false;
     if (!isEffectivelyDisabled) {
       setActivePress(true);
     }
@@ -279,6 +281,9 @@ export function Switch(props: SwitchProps): ReactElement {
       onFocus={handleFocus}
       onHoverIn={handleHoverIn}
       onHoverOut={handleHoverOut}
+      onKeyDown={() => {
+        suppressNextPressRef.current = false;
+      }}
       onPress={handlePress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
@@ -343,7 +348,10 @@ export function Switch(props: SwitchProps): ReactElement {
               backgroundColor: visualChecked
                 ? schemeTokens.ramps[tone].onSolid
                 : schemeTokens.ramps.neutral.step1,
-              boxShadow: "0 1px 2px rgba(0, 0, 0, 0.2)",
+              boxShadow:
+                config.surface.elevation.model === "none"
+                  ? undefined
+                  : "0 1px 2px rgba(0, 0, 0, 0.2)",
               transformOrigin: thumbTransformOrigin,
               transform: `translate3d(${thumbTranslateX}px, 0, 0) scale(${pressMotion.scale}) scaleX(${activePress && dragProgress === null && !isEffectivelyDisabled && !reducedMotion ? 1.18 : 1})`,
               transition:

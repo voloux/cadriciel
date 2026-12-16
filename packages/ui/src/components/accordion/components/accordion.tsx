@@ -1,10 +1,12 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 
 import { createDisclosureMachine, createRovingFocusController } from "@voloux/ui/core";
-import { useCollapsible, useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -104,7 +106,8 @@ export function Accordion(props: AccordionProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const haptics = useTactileFeedback();
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
@@ -212,7 +215,12 @@ export function Accordion(props: AccordionProps): ReactElement {
       tier="raised"
       tone="neutral"
     >
-      <Box ariaLabel={props.ariaLabel} style={{ display: "flex", flexDirection: "column" }}>
+      <Box
+        ariaLabel={props.ariaLabel}
+        // A name on a role-less element is ignored by assistive technology.
+        role={props.ariaLabel !== undefined ? "group" : undefined}
+        style={{ display: "flex", flexDirection: "column" }}
+      >
         {items.map((item, idx) => {
           const isOpen = activeOpenIds.includes(item.id);
           const isDisabled = item.disabled === true;
@@ -235,7 +243,8 @@ export function Accordion(props: AccordionProps): ReactElement {
                 flexDirection: "column",
                 borderWidth: 0,
                 borderStyle: "solid",
-                borderBottomWidth: idx < items.length - 1 ? 1 : 0,
+                borderBottomWidth:
+                  idx < items.length - 1 ? Math.max(1, config.surface.border.width) : 0,
                 borderBottomColor: schemeTokens.borderSubtle,
               }}
               testId={props.testId !== undefined ? `${props.testId}-item-${item.id}` : undefined}
@@ -249,7 +258,7 @@ export function Accordion(props: AccordionProps): ReactElement {
                   setFocusedId((prev) => (prev === item.id ? null : prev));
                 }}
                 onFocus={() => {
-                  if (!isDisabled) {
+                  if (!isDisabled && focusModality.shouldShowFocusRing()) {
                     setFocusedId(item.id);
                   }
                 }}

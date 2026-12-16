@@ -83,6 +83,111 @@ await describe("SwipeableRow", async () => {
     }
   });
 
+  await it("keeps a snapped-open tray open and never commits from a tap", () => {
+    let archived = 0;
+    let deleted = 0;
+    const directions: string[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          SwipeableRow,
+          {
+            testId: "tap-row",
+            thresholdPx: 60,
+            velocityThreshold: 1_000_000,
+            leadingActions: [
+              {
+                id: "archive",
+                label: "Archive",
+                onAction: () => {
+                  archived += 1;
+                },
+              },
+            ],
+            trailingActions: [
+              {
+                id: "delete",
+                label: "Delete",
+                tone: "danger",
+                onAction: () => {
+                  deleted += 1;
+                },
+              },
+            ],
+            onSwipeCommit: (dir: "positive" | "negative") => {
+              directions.push(dir);
+            },
+          },
+          createElement("span", null, "Quarterly report"),
+          createElement("input", { "data-testid": "tap-row-field", type: "text" }),
+        ),
+      ),
+    );
+
+    try {
+      const row = tree.getByTestId("tap-row");
+
+      // A short swipe (below the commit threshold) snaps the leading tray open.
+      act(() => {
+        row.dispatchEvent(new MouseEvent("pointerdown", { clientX: 0, bubbles: true }));
+      });
+      act(() => {
+        row.dispatchEvent(new MouseEvent("pointermove", { clientX: 40, bubbles: true }));
+      });
+      act(() => {
+        row.dispatchEvent(new MouseEvent("pointerup", { clientX: 40, bubbles: true }));
+      });
+      assert.ok(tree.container.querySelector('[data-testid="tap-row-leading-tray"]') !== null);
+
+      // Browsers fire lostpointercapture after the pointerup of a captured swipe.
+      act(() => {
+        row.dispatchEvent(new Event("lostpointercapture", { bubbles: true }));
+      });
+      assert.ok(tree.container.querySelector('[data-testid="tap-row-leading-tray"]') !== null);
+      assert.equal(archived, 0);
+
+      // The open tray rests beyond the commit threshold; a tap must close it, not commit.
+      act(() => {
+        row.dispatchEvent(new MouseEvent("pointerdown", { clientX: 200, bubbles: true }));
+      });
+      act(() => {
+        row.dispatchEvent(new MouseEvent("pointerup", { clientX: 200, bubbles: true }));
+      });
+      assert.equal(archived, 0);
+      assert.equal(deleted, 0);
+      assert.deepEqual(directions, []);
+      assert.equal(tree.container.querySelector('[data-testid="tap-row-leading-tray"]'), null);
+
+      // Non-primary buttons never start a swipe.
+      act(() => {
+        row.dispatchEvent(new MouseEvent("pointerdown", { clientX: 0, button: 2, bubbles: true }));
+      });
+      act(() => {
+        row.dispatchEvent(new MouseEvent("pointermove", { clientX: 120, bubbles: true }));
+      });
+      act(() => {
+        row.dispatchEvent(new MouseEvent("pointerup", { clientX: 120, bubbles: true }));
+      });
+      assert.equal(archived, 0);
+
+      // Arrow keys typed into a field inside the row move its caret, not the row.
+      const field = tree.getByTestId("tap-row-field");
+      act(() => {
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      assert.equal(tree.container.querySelector('[data-testid="tap-row-leading-tray"]'), null);
+      act(() => {
+        row.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      assert.ok(tree.container.querySelector('[data-testid="tap-row-leading-tray"]') !== null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders cleanly in SSR", () => {
     const html = renderSsr(
       createElement(

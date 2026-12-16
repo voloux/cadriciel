@@ -74,6 +74,8 @@ await describe("Collapsible", async () => {
       assert.equal(content.getAttribute("aria-hidden"), "true");
       assert.equal(content.style.display, "grid");
       assert.equal(content.style.gridTemplateRows, "0fr");
+      // Mounted-but-collapsed content is out of the tab order, not just clipped.
+      assert.equal(content.style.visibility, "hidden");
       assert.ok(content.style.transition.includes("grid-template-rows"));
       assert.ok(content.textContent.includes("Hidden body"));
     } finally {

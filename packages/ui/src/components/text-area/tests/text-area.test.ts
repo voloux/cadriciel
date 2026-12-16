@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
+import { FormField } from "../../../../dist/components/form-field/index.js";
 import { TextArea } from "../../../../dist/components/text-area/index.js";
 
 await describe("TextArea", async () => {
@@ -64,5 +65,19 @@ await describe("TextArea", async () => {
     assert.ok(html.includes('aria-invalid="true"'));
     assert.ok(html.includes('rows="5"'));
     assert.ok(html.includes("disabled"));
+  });
+  await it("merges its own describedby ids with the surrounding FormField's", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          FormField,
+          { label: "Bio", hint: "Markdown is supported", fieldId: "bio" },
+          createElement(TextArea, { ariaDescribedBy: "extra-help" }),
+        ),
+      ),
+    );
+    assert.ok(html.includes('aria-describedby="extra-help bio-hint"'));
   });
 });

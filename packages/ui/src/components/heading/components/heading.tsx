@@ -41,10 +41,7 @@ export function Heading(props: HeadingProps): ReactElement {
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
   const { copied, copy } = useClipboard();
-  const haptics = useHaptics({
-    enabled: config.interaction.haptics.enabled,
-    intensity: config.interaction.haptics.intensity,
-  });
+  const haptics = useHaptics(config.interaction.haptics);
 
   const [headingHovered, setHeadingHovered] = useState(false);
   const [anchorFocused, setAnchorFocused] = useState(false);

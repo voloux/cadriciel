@@ -59,6 +59,40 @@ export function createRovingFocusController(options: {
     return isEnabled(start) ? start : -1;
   }
 
+  function scanEnabled(from: number, to: number): number {
+    const direction = to >= from ? 1 : -1;
+    for (let index = from; direction === 1 ? index <= to : index >= to; index += direction) {
+      if (isEnabled(index)) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  function stepWithinColumn(start: number, direction: 1 | -1): number {
+    const column = start % columns;
+    const rowCount = Math.ceil((count - column) / columns);
+    if (rowCount <= 0) {
+      return isEnabled(start) ? start : -1;
+    }
+    let row = Math.floor(start / columns);
+    for (let attempts = 0; attempts < rowCount; attempts += 1) {
+      let nextRow = row + direction;
+      if (nextRow < 0 || nextRow >= rowCount) {
+        if (!wrap) {
+          return isEnabled(start) ? start : findFirstEnabled();
+        }
+        nextRow = ((nextRow % rowCount) + rowCount) % rowCount;
+      }
+      const next = nextRow * columns + column;
+      if (isEnabled(next)) {
+        return next;
+      }
+      row = nextRow;
+    }
+    return isEnabled(start) ? start : -1;
+  }
+
   let activeIndex =
     options.initialIndex !== undefined && isEnabled(options.initialIndex)
       ? options.initialIndex
@@ -101,13 +135,17 @@ export function createRovingFocusController(options: {
         return activeIndex;
       }
       case "PageUp": {
+        // Paging never wraps: prefer the target, then anything further toward the start, then
+        // the nearest enabled index back toward the current one.
         const target = Math.max(0, base - pageSize);
-        activeIndex = isEnabled(target) ? target : stepBy(target, -1);
+        const beyond = scanEnabled(target, 0);
+        activeIndex = beyond >= 0 ? beyond : scanEnabled(target, base);
         return activeIndex;
       }
       case "PageDown": {
         const target = Math.min(count - 1, base + pageSize);
-        activeIndex = isEnabled(target) ? target : stepBy(target, 1);
+        const beyond = scanEnabled(target, count - 1);
+        activeIndex = beyond >= 0 ? beyond : scanEnabled(target, base);
         return activeIndex;
       }
       case "ArrowRight": {
@@ -128,16 +166,14 @@ export function createRovingFocusController(options: {
         if (orientation === "horizontal") {
           return activeIndex;
         }
-        const delta = orientation === "grid" ? columns : 1;
-        activeIndex = stepBy(base, delta);
+        activeIndex = orientation === "grid" ? stepWithinColumn(base, 1) : stepBy(base, 1);
         return activeIndex;
       }
       case "ArrowUp": {
         if (orientation === "horizontal") {
           return activeIndex;
         }
-        const delta = orientation === "grid" ? -columns : -1;
-        activeIndex = stepBy(base, delta);
+        activeIndex = orientation === "grid" ? stepWithinColumn(base, -1) : stepBy(base, -1);
         return activeIndex;
       }
     }

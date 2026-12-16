@@ -44,6 +44,7 @@ await describe("Card", async () => {
             },
           },
           createElement("p", null, "Card body summary"),
+          createElement("div", { role: "slider", tabIndex: 0, "data-testid": "nested-slider" }),
         ),
       ),
     );
@@ -63,6 +64,37 @@ await describe("Card", async () => {
       assert.equal(cardPressCount, 0);
 
       const interactiveSurface = tree.getByTestId("project-card-interactive");
+
+      // Pressing or focusing the nested control is not a press / focus of the card.
+      act(() => {
+        nestedBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      });
+      assert.notEqual(root.getAttribute("data-vx-state"), "press");
+      act(() => {
+        nestedBtn.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+        nestedBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+        nestedBtn.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+      assert.notEqual(root.getAttribute("data-vx-state"), "focus");
+      act(() => {
+        interactiveSurface.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+      assert.equal(root.getAttribute("data-vx-state"), "focus");
+      act(() => {
+        interactiveSurface.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      });
+      assert.equal(root.getAttribute("data-vx-state"), "press");
+      act(() => {
+        interactiveSurface.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+      });
+
+      // Sliders and labels inside a card are controls too.
+      const slider = tree.getByTestId("nested-slider");
+      act(() => {
+        slider.click();
+      });
+      assert.equal(cardPressCount, 0);
+
       act(() => {
         interactiveSurface.click();
       });

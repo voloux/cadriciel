@@ -1,4 +1,4 @@
-import { isValidElement, useCallback, useId, useMemo, useRef, useState } from "react";
+import { isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -19,6 +19,7 @@ import {
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 
 import type { ReactElement } from "react";
 
@@ -30,6 +31,7 @@ import type { PopoverProps } from "../types/popover-props.js";
 interface PopoverKeyEvent {
   readonly key: string;
   readonly preventDefault: () => void;
+  readonly stopPropagation: () => void;
 }
 
 const DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 100, height: 36 };
@@ -69,6 +71,10 @@ function resolvePopoverOrigin(placement: string, isRtl: boolean): string {
   return "left center";
 }
 
+function getHostDocument(): Document | null | undefined {
+  return "document" in globalThis ? globalThis.document : undefined;
+}
+
 export function Popover(props: PopoverProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -95,6 +101,8 @@ export function Popover(props: PopoverProps): ReactElement {
   const panelId = useId();
   const triggerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
+  const restoreFocusRef = useRef<unknown>(null);
+  const focusPanelOnOpenRef = useRef(false);
   const outsidePressRefs = useMemo(() => [triggerRef, panelRef], []);
 
   const [uncontrolledOpen, setUncontrolledOpen] = useState(props.defaultOpen === true);
@@ -106,7 +114,7 @@ export function Popover(props: PopoverProps): ReactElement {
   const presence = usePresence(isOpen, { exitDurationMs: 160 });
   const isExiting = presence.phase === "exiting";
   const placement = props.placement ?? "bottom";
-  const offset = props.offset ?? 8;
+  const offset = props.offset ?? tokens.spacing["2"] ?? 8;
   const showArrow = props.showArrow === true;
   const closeOnEscape = props.closeOnEscape !== false;
   const closeOnOutsidePress = props.closeOnOutsidePress !== false;
@@ -133,14 +141,31 @@ export function Popover(props: PopoverProps): ReactElement {
   }, [setOpenState]);
 
   const handleToggle = useCallback((): void => {
+    if (!isOpen) {
+      restoreFocusRef.current = getHostDocument()?.activeElement ?? null;
+      focusPanelOnOpenRef.current = true;
+    }
     setOpenState(!isOpen);
   }, [isOpen, setOpenState]);
+
+  // The panel is portaled to the end of the document, so Tab from the trigger would never reach
+  // it. Opening from the trigger moves focus into the dialog; Escape hands it back.
+  useEffect(() => {
+    if (isOpen && focusPanelOnOpenRef.current) {
+      focusPanelOnOpenRef.current = false;
+      focusDomElement(panelRef.current);
+    }
+  }, [isOpen]);
 
   const handleKeyDown = useCallback(
     (event: PopoverKeyEvent): void => {
       if (event.key === "Escape" && isOpen && closeOnEscape) {
         event.preventDefault();
+        // The panel is a React child of the wrapper even when portaled; without this the same
+        // Escape is handled twice and onOpenChange(false) fires twice.
+        event.stopPropagation();
         handleClose();
+        focusDomElement(restoreFocusRef.current);
       }
     },
     [isOpen, closeOnEscape, handleClose],
@@ -273,7 +298,11 @@ export function Popover(props: PopoverProps): ReactElement {
       </MeasuredView>
 
       {presence.isMounted ? (
-        <PortalPrimitive disabled={isInline} visible={presence.isMounted}>
+        <PortalPrimitive
+          disabled={isInline}
+          layer={config.layout.zIndex.popover}
+          visible={presence.isMounted}
+        >
           <Box
             style={{
               position: isInline ? "absolute" : "fixed",
@@ -292,9 +321,11 @@ export function Popover(props: PopoverProps): ReactElement {
                 role="dialog"
                 style={{
                   position: "relative",
+                  outline: "none",
                   transformOrigin: resolvePopoverOrigin(activePlacement, isRtl),
                   animation: panelAnimation,
                 }}
+                tabIndex={-1}
                 testId={props.testId !== undefined ? `${props.testId}-content` : undefined}
               >
                 <SurfaceFrame

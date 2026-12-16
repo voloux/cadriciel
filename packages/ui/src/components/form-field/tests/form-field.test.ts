@@ -72,4 +72,19 @@ await describe("FormField", async () => {
     assert.ok(html.includes('for="username"'));
     assert.ok(html.includes("Pick a unique handle."));
   });
+  await it("exposes the labelled/described wrapper as a group so its ARIA attributes are valid", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          FormField,
+          { label: "Email", hint: "Work address", testId: "grouped-field" },
+          createElement(TextInputPrimitive, {}),
+        ),
+      ),
+    );
+    assert.ok(html.includes('role="group"'));
+    assert.equal(html.split("aria-labelledby=").length - 1, 1);
+  });
 });

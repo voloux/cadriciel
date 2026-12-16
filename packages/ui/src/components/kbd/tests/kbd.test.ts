@@ -34,6 +34,38 @@ await describe("Kbd", async () => {
     }
   });
 
+  await it("exposes the shortcut as one labelled image and keeps Delete distinct from Backspace", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(Kbd, { keys: ["ctrl", "delete"], platform: "windows", testId: "kbd-del" }),
+        createElement(Kbd, { keys: ["backspace"], platform: "windows", testId: "kbd-back" }),
+        createElement(Kbd, { keys: ["delete"], platform: "mac", testId: "kbd-mac-del" }),
+      ),
+    );
+
+    try {
+      const del = tree.getByTestId("kbd-del");
+      assert.equal(del.getAttribute("role"), "img");
+      assert.equal(del.getAttribute("aria-label"), "Control + Delete");
+      assert.deepEqual(
+        [...del.querySelectorAll("kbd")].map((el) => el.textContent),
+        ["Ctrl", "Del"],
+      );
+
+      const back = tree.getByTestId("kbd-back");
+      assert.equal(back.getAttribute("aria-label"), "Backspace");
+      assert.equal(back.querySelector("kbd")?.textContent, "⌫");
+
+      const macDel = tree.getByTestId("kbd-mac-del");
+      assert.equal(macDel.getAttribute("aria-label"), "Delete");
+      assert.equal(macDel.querySelector("kbd")?.textContent, "⌫");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("applies pressed visual bevel state", () => {
     const tree = renderWeb(
       createElement(

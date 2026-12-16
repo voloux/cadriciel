@@ -11,6 +11,14 @@ import {
   validateFileCandidates,
 } from "../../../../dist/components/file-upload/index.js";
 
+function firePointer(element: Element, type: string, clientX: number, clientY = 0): void {
+  act(() => {
+    element.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }),
+    );
+  });
+}
+
 await describe("FileUpload", async () => {
   await it("renders progress bars, error banner, and handles retry/remove actions", () => {
     const removed: string[] = [];
@@ -170,5 +178,56 @@ await describe("FileUpload", async () => {
       ),
     );
     assert.ok(html.includes("Drop attachments here"));
+  });
+
+  await it("drops a dragged row at the slot under the pointer and keeps focus on keyboard reorder", () => {
+    const orders: string[][] = [];
+    const files = [
+      { id: "f1", name: "a.pdf", size: 10, progress: 100, status: "complete" as const },
+      { id: "f2", name: "b.pdf", size: 10, progress: 100, status: "complete" as const },
+      { id: "f3", name: "c.pdf", size: 10, progress: 100, status: "complete" as const },
+    ];
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(FileUpload, {
+          files,
+          testId: "drag-upload",
+          onReorderFiles: (next) => {
+            orders.push(next.map((file) => file.id));
+          },
+        }),
+      ),
+    );
+
+    try {
+      const rows = files.map((file) => {
+        const row = view.getByTestId(`drag-upload-file-${file.id}`).closest('[role="listitem"]');
+        assert.ok(row instanceof HTMLElement);
+        return row;
+      });
+      for (const [index, row] of rows.entries()) {
+        Object.defineProperty(row, "getBoundingClientRect", {
+          value: () => ({ top: index * 50, left: 0, width: 300, height: 50 }),
+        });
+      }
+      const firstRow = rows[0];
+      assert.ok(firstRow !== undefined);
+
+      // Drag A from its own middle to just past B's midpoint (y=75): A lands between B and C.
+      firePointer(firstRow, "pointerdown", 10, 25);
+      firePointer(firstRow, "pointermove", 10, 80);
+      firePointer(firstRow, "pointerup", 10, 80);
+      assert.deepEqual(orders, [["f2", "f1", "f3"]]);
+
+      // A cancelled gesture must not reorder.
+      firePointer(firstRow, "pointerdown", 10, 25);
+      firePointer(firstRow, "pointermove", 10, 140);
+      firePointer(firstRow, "pointercancel", 10, 140);
+      assert.equal(orders.length, 1);
+    } finally {
+      view.unmount();
+    }
   });
 });

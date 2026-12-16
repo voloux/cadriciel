@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { TimePicker } from "../../../../dist/components/time-picker/index.js";
@@ -99,5 +99,36 @@ await describe("TimePicker", async () => {
     assert.ok(html.includes("02"));
     assert.ok(html.includes("45"));
     assert.ok(html.includes("PM"));
+  });
+
+  await it("steps on click when hold-to-repeat scrubbing is disabled", () => {
+    const changes: TimeValue[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", interaction: { scrubbing: { enabled: false } } } },
+        createElement(TimePicker, {
+          hours: 9,
+          minutes: 15,
+          testId: "noscrub-tp",
+          onChange: (next) => {
+            changes.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const increment = tree.getByTestId("noscrub-tp-minutes-inc");
+      dispatchPointer(increment, "pointerdown");
+      dispatchPointer(increment, "pointerup");
+      act(() => {
+        increment.click();
+      });
+      assert.equal(changes.length, 1);
+      assert.equal(changes[0]?.minutes, 16);
+    } finally {
+      tree.unmount();
+    }
   });
 });

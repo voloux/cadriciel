@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -71,6 +71,15 @@ function preventDefaultIfPossible(event: unknown): void {
 }
 
 const VOICE_CANCEL_THRESHOLD_PX = 60;
+
+// True while an IME composition is in flight. The web primitive forwards the native KeyboardEvent,
+// whose `isComposing` (and Safari's legacy keyCode 229) is not part of the shared key-event type.
+function isComposingKeyEvent(event: object): boolean {
+  if ("isComposing" in event && event.isComposing === true) {
+    return true;
+  }
+  return "keyCode" in event && event.keyCode === 229;
+}
 
 export function ChatComposer(props: ChatComposerProps): ReactElement {
   const config = useVolouxConfig();
@@ -147,6 +156,8 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
   const displaySuggestions = visibleSuggestions.length > 0 ? visibleSuggestions : lastSuggestions;
   const safeHighlightIndex =
     displaySuggestions.length > 0 ? highlightedIndex % displaySuggestions.length : 0;
+  const suggestionsListId = useId();
+  const hasOpenSuggestions = visibleSuggestions.length > 0;
 
   const {
     onChange,
@@ -338,6 +349,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
         <SurfaceFrame
           ariaLabel="Suggestions"
           emphasis="outline"
+          id={suggestionsListId}
           radius={tokens.radii.md}
           role="listbox"
           style={{
@@ -370,6 +382,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
               <PressablePrimitive
                 key={item.id}
                 ariaSelected={isHighlighted}
+                id={`${suggestionsListId}-option-${String(idx)}`}
                 onPress={() => {
                   handleSelectSuggestion(item);
                 }}
@@ -385,7 +398,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   borderWidth: 0,
                   backgroundColor: isHighlighted ? schemeTokens.ramps.brand.step3 : "transparent",
                   cursor: "pointer",
-                  textAlign: "left",
+                  textAlign: "start",
                 }}
                 testId={
                   props.testId !== undefined ? `${props.testId}-suggestion-${item.id}` : undefined
@@ -565,6 +578,14 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
           }}
         >
           <TextInputPrimitive
+            // Focus stays in the textarea while arrows move the highlight, so the highlighted
+            // option is exposed through aria-activedescendant.
+            ariaActiveDescendant={
+              hasOpenSuggestions
+                ? `${suggestionsListId}-option-${String(safeHighlightIndex)}`
+                : undefined
+            }
+            ariaControls={hasOpenSuggestions ? suggestionsListId : undefined}
             ariaLabel={props.ariaLabel ?? "Message input"}
             disabled={disabled}
             multiline
@@ -576,6 +597,11 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
               setInputFocused(true);
             }}
             onKeyDown={(event) => {
+              // Enter (and arrows) belong to the IME while a composition is open; acting on them
+              // would send a half-composed message.
+              if (isComposingKeyEvent(event)) {
+                return;
+              }
               if (visibleSuggestions.length > 0) {
                 if (event.key === "ArrowDown") {
                   event.preventDefault();

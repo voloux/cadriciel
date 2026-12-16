@@ -8,6 +8,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { resolveInputRadius } from "../../text-field/styles/resolve-input-radius.js";
 import { focusOtpCell } from "../utils/focus-otp-cell.js";
 
 import type { ReactElement } from "react";
@@ -140,7 +141,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
       display: "inline-flex",
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
+      gap: tokens.spacing["2"] ?? 8,
       fontFamily: monoFontFamily,
       animation: shakeAnimation,
     };
@@ -148,13 +149,17 @@ export function OtpInput(props: OtpInputProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [monoFontFamily, props.style, shakeAnimation]);
+  }, [monoFontFamily, props.style, shakeAnimation, tokens.spacing]);
 
   const cellSize = tokens.controlHeights.lg;
 
   return (
     <Box
       ariaLabel={props.ariaLabel ?? "Verification code"}
+      ariaLabelledBy={props.ariaLabel === undefined ? formField?.labelId : undefined}
+      // Codes are always read and typed left to right, also in RTL layouts; without this
+      // the cells mirror and ArrowLeft/ArrowRight move against the visual order.
+      dir="ltr"
       id={props.id}
       role="group"
       style={rootStyle}
@@ -178,7 +183,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             focused={isFocused}
             invalid={isInvalid}
             key={slot.id}
-            radius={tokens.radii.md}
+            radius={resolveInputRadius(tokens, config.defaults.input.shape)}
             state={state}
             style={{
               width: cellSize,
@@ -187,6 +192,8 @@ export function OtpInput(props: OtpInputProps): ReactElement {
               alignItems: "center",
               justifyContent: "center",
               boxSizing: "border-box",
+              borderWidth:
+                config.defaults.input.borderless && !isInvalid && !isFocused ? 0 : undefined,
               transition: reducedMotion
                 ? undefined
                 : "border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -197,10 +204,12 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             <TextInputPrimitive
               ariaDescribedBy={describedBy}
               ariaInvalid={isInvalid}
-              ariaLabel={`Digit ${String(slot.index + 1)} of ${String(length)}`}
+              ariaLabel={`${isAlphanumeric ? "Character" : "Digit"} ${String(slot.index + 1)} of ${String(length)}`}
               ariaRequired={formField?.required === true ? true : undefined}
               autoComplete={slot.index === 0 ? "one-time-code" : "off"}
               disabled={isDisabled}
+              // Inside a FormField the label's htmlFor targets the first cell.
+              id={slot.index === 0 && props.id === undefined ? formField?.fieldId : undefined}
               inputMode={isAlphanumeric ? "text" : "numeric"}
               onBlur={() => {
                 setFocusedIndex((prev) => (prev === slot.index ? null : prev));

@@ -18,11 +18,9 @@ export interface SurfaceAxisConfig {
     | undefined;
   readonly refraction?:
     | {
-        readonly index?: number | undefined;
         readonly specularIntensity?: number | undefined;
         readonly fresnelEdge?: number | undefined;
-        readonly chromaticAberration?: number | undefined;
-        readonly lightAngle?: number | "pointer-reactive" | "gyro-reactive" | undefined;
+        readonly lightAngle?: number | "pointer-reactive" | undefined;
       }
     | undefined;
   readonly border?:
@@ -36,7 +34,6 @@ export interface SurfaceAxisConfig {
           | "top-highlight"
           | "neon-edge"
           | "bevel"
-          | "none"
           | undefined;
         readonly opacity?: number | undefined;
         readonly colorMode?: "subtle" | "strong" | "foreground" | "tone" | undefined;

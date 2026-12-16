@@ -5,11 +5,14 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { isNestedInteractiveEvent } from "../../card/utils/is-nested-interactive-event.js";
 import { reorderSortableItems } from "../utils/reorder-sortable-items.js";
 
 import type { ReactElement } from "react";
@@ -50,6 +53,15 @@ interface SortableDragState {
   touchReady: boolean;
   active: boolean;
 }
+
+interface SortablePendingFocus {
+  readonly itemId: string;
+  readonly part: "item" | "prev" | "next";
+  readonly sourceItems: readonly SortableItem[];
+  readonly requestedAt: number;
+}
+
+const PENDING_FOCUS_TTL_MS = 1000;
 
 function applyEdgeScroll(node: unknown, deltaX: number, deltaY: number): void {
   if (typeof node === "object" && node !== null) {
@@ -132,6 +144,8 @@ export function SortableList(props: SortableListProps): ReactElement {
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [hoveredBtnKey, setHoveredBtnKey] = useState<string | null>(null);
   const [focusedBtnKey, setFocusedBtnKey] = useState<string | null>(null);
+  const [focusRingItemId, setFocusRingItemId] = useState<string | null>(null);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
   const dragRef = useRef<SortableDragState | null>(null);
@@ -139,6 +153,38 @@ export function SortableList(props: SortableListProps): ReactElement {
   const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listElementRef = useRef<unknown>(null);
   const itemRefs = useRef<Map<string, unknown>>(new Map());
+  const buttonRefs = useRef<Map<string, unknown>>(new Map());
+  const pendingFocusRef = useRef<SortablePendingFocus | null>(null);
+
+  // A keyboard or button move re-inserts the moved <li>, which drops DOM focus (and a move
+  // button that reaches an end becomes disabled). Put focus back where the user was working.
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (pending === null) {
+      return;
+    }
+    if (Date.now() - pending.requestedAt > PENDING_FOCUS_TTL_MS) {
+      pendingFocusRef.current = null;
+      return;
+    }
+    if (pending.sourceItems === items) {
+      // The owner has not applied the reorder yet.
+      return;
+    }
+    pendingFocusRef.current = null;
+    const index = items.findIndex((entry) => entry.id === pending.itemId);
+    if (index === -1) {
+      return;
+    }
+    const canUseButton =
+      (pending.part === "prev" && index > 0) ||
+      (pending.part === "next" && index < items.length - 1);
+    focusDomElement(
+      canUseButton
+        ? buttonRefs.current.get(`${pending.part}-${pending.itemId}`)
+        : itemRefs.current.get(pending.itemId),
+    );
+  });
 
   const assignListRef = useCallback(
     (node: unknown): void => {
@@ -169,33 +215,44 @@ export function SortableList(props: SortableListProps): ReactElement {
   const isHorizontal = orientation === "horizontal";
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
+  // Resolves the index the dragged item would end up at (the same "final index" contract
+  // as `reorderSortableItems` and `onReorder`): the number of other items that sit before
+  // the pointer. The dragged item's own (translated) box is never measured.
   const resolveDropIndex = useCallback(
-    (clientX: number, clientY: number, fallbackIndex: number): number => {
+    (clientX: number, clientY: number, fromIndex: number): number => {
+      const pointer = isHorizontal ? clientX : clientY;
+      let slot = 0;
+      let measured = false;
       for (let index = 0; index < items.length; index += 1) {
         const entry = items[index];
-        if (entry === undefined) {
+        if (entry === undefined || index === fromIndex) {
           continue;
         }
         const rect = readItemRect(itemRefs.current.get(entry.id));
         if (rect === null) {
           continue;
         }
-        if (isHorizontal) {
-          if (clientX < (rect.left + rect.right) / 2) {
-            return index;
-          }
-        } else if (clientY < (rect.top + rect.bottom) / 2) {
-          return index;
+        measured = true;
+        const midpoint = isHorizontal ? (rect.left + rect.right) / 2 : (rect.top + rect.bottom) / 2;
+        const isBeforePointer = isHorizontal && isRtl ? midpoint > pointer : midpoint < pointer;
+        if (isBeforePointer) {
+          slot += 1;
         }
       }
-      return items.length > 0 ? items.length - 1 : fallbackIndex;
+      return measured ? slot : fromIndex;
     },
-    [items, isHorizontal],
+    [items, isHorizontal, isRtl],
   );
 
   const handlePointerDown = useCallback(
     (event: SortablePointerEvent, index: number, item: SortableItem): void => {
-      if (!dndEnabled || item.disabled === true || event.button !== 0) {
+      if (
+        !dndEnabled ||
+        item.disabled === true ||
+        event.button !== 0 ||
+        // Capturing the pointer on the row would swallow the click of its own move buttons.
+        isNestedInteractiveEvent(event)
+      ) {
         return;
       }
       clearTouchTimer();
@@ -363,7 +420,12 @@ export function SortableList(props: SortableListProps): ReactElement {
   );
 
   const moveItem = useCallback(
-    (fromIndex: number, delta: -1 | 1, item: SortableItem): void => {
+    (
+      fromIndex: number,
+      delta: -1 | 1,
+      item: SortableItem,
+      focusPart: SortablePendingFocus["part"],
+    ): void => {
       if (item.disabled === true) {
         return;
       }
@@ -371,6 +433,12 @@ export function SortableList(props: SortableListProps): ReactElement {
       if (toIndex < 0 || toIndex >= items.length) {
         return;
       }
+      pendingFocusRef.current = {
+        itemId: item.id,
+        part: focusPart,
+        sourceItems: items,
+        requestedAt: Date.now(),
+      };
       const nextItems = reorderSortableItems(items, fromIndex, toIndex);
       tactile.trigger("snap");
       setAnnouncement(
@@ -400,13 +468,13 @@ export function SortableList(props: SortableListProps): ReactElement {
       if (event.key === prevKey) {
         event.preventDefault();
         event.stopPropagation();
-        moveItem(index, -1, item);
+        moveItem(index, -1, item, "item");
         return;
       }
       if (event.key === nextKey) {
         event.preventDefault();
         event.stopPropagation();
-        moveItem(index, 1, item);
+        moveItem(index, 1, item, "item");
       }
     },
     [clearDrag, isHorizontal, isRtl, moveItem, tactile],
@@ -460,21 +528,27 @@ export function SortableList(props: SortableListProps): ReactElement {
 
         const isRowActive = hoveredItemId === item.id || focusedItemId === item.id;
 
+        // `dropIndex` is the dragged item's final index, so when it moves towards the end it
+        // lands after the item currently occupying that index.
+        const dropsAfterTarget =
+          draggedIndex !== -1 && dropIndex !== null && draggedIndex < dropIndex;
+        // The line is its own element: per-side border overrides on the surface would fight
+        // its `borderWidth` shorthand and strip that edge once the indicator is removed.
+        const showDropLine = isDropTarget && dropPreviewStyle === "line";
+        const dropLineOffset = -((tokens.spacing["2"] ?? 8) / 2 + 1);
+        let dropLineStyle: PrimitiveStyle;
+        if (isHorizontal) {
+          dropLineStyle = dropsAfterTarget
+            ? { top: 0, bottom: 0, width: 2, insetInlineEnd: dropLineOffset }
+            : { top: 0, bottom: 0, width: 2, insetInlineStart: dropLineOffset };
+        } else {
+          dropLineStyle = dropsAfterTarget
+            ? { left: 0, right: 0, height: 2, bottom: dropLineOffset }
+            : { left: 0, right: 0, height: 2, top: dropLineOffset };
+        }
         let dropIndicatorStyle: PrimitiveStyle = {};
-        if (isDropTarget) {
-          if (dropPreviewStyle === "line") {
-            dropIndicatorStyle = isHorizontal
-              ? {
-                  borderInlineStartWidth: 2,
-                  borderInlineStartStyle: "solid",
-                  borderInlineStartColor: schemeTokens.ramps.brand.step9,
-                }
-              : {
-                  borderTopWidth: 2,
-                  borderTopStyle: "solid",
-                  borderTopColor: schemeTokens.ramps.brand.step9,
-                };
-          } else if (dropPreviewStyle === "ghost") {
+        if (isDropTarget && dropPreviewStyle !== "line") {
+          if (dropPreviewStyle === "ghost") {
             dropIndicatorStyle = { backgroundColor: schemeTokens.ramps.brand.step3, opacity: 0.72 };
           } else {
             dropIndicatorStyle = {
@@ -496,9 +570,13 @@ export function SortableList(props: SortableListProps): ReactElement {
             key={item.id}
             onBlur={() => {
               setFocusedItemId((prev) => (prev === item.id ? null : prev));
+              setFocusRingItemId((prev) => (prev === item.id ? null : prev));
             }}
             onFocus={() => {
               setFocusedItemId(item.id);
+              if (focusModality.shouldShowFocusRing()) {
+                setFocusRingItemId(item.id);
+              }
             }}
             onKeyDown={(event) => {
               handleItemKeyDown(event, index, item);
@@ -527,7 +605,8 @@ export function SortableList(props: SortableListProps): ReactElement {
               display: "block",
               flex: isHorizontal ? 1 : undefined,
               opacity: isDragging ? 0.92 : 1,
-              position: isDragging ? "relative" : undefined,
+              outlineStyle: "none",
+              position: "relative",
               zIndex: isDragging ? 4 : undefined,
               transform: siblingShiftTransform,
               transition: isDragging || reducedMotion ? undefined : DRAG_SETTLE_TRANSITION,
@@ -536,8 +615,22 @@ export function SortableList(props: SortableListProps): ReactElement {
             tabIndex={isDisabled ? -1 : 0}
             testId={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
           >
+            {showDropLine ? (
+              <Box
+                ariaHidden
+                style={{
+                  position: "absolute",
+                  pointerEvents: "none",
+                  borderRadius: tokens.radii.full,
+                  backgroundColor: schemeTokens.ramps.brand.step9,
+                  ...dropLineStyle,
+                }}
+                testId={testId !== undefined ? `${testId}-drop-line` : undefined}
+              />
+            ) : null}
             <SurfaceFrame
               emphasis="outline"
+              focused={focusRingItemId === item.id && focusedBtnKey === null}
               radius={tokens.radii.md}
               state={(() => {
                 if (isDisabled) {
@@ -634,14 +727,20 @@ export function SortableList(props: SortableListProps): ReactElement {
                 }}
               >
                 <PressablePrimitive
-                  ariaLabel={isHorizontal ? `Move ${item.label} left` : `Move ${item.label} up`}
+                  ariaLabel={
+                    isHorizontal
+                      ? `Move ${item.label} ${isRtl ? "right" : "left"}`
+                      : `Move ${item.label} up`
+                  }
                   disabled={!canMovePrev}
                   onBlur={() => {
                     setFocusedBtnKey((prev) => (prev === `up-${item.id}` ? null : prev));
                   }}
                   onFocus={() => {
                     setFocusedItemId(item.id);
-                    setFocusedBtnKey(`up-${item.id}`);
+                    if (focusModality.shouldShowFocusRing()) {
+                      setFocusedBtnKey(`up-${item.id}`);
+                    }
                   }}
                   onHoverIn={() => {
                     setHoveredBtnKey(`up-${item.id}`);
@@ -650,7 +749,14 @@ export function SortableList(props: SortableListProps): ReactElement {
                     setHoveredBtnKey((prev) => (prev === `up-${item.id}` ? null : prev));
                   }}
                   onPress={() => {
-                    moveItem(index, -1, item);
+                    moveItem(index, -1, item, "prev");
+                  }}
+                  ref={(el) => {
+                    if (el === null) {
+                      buttonRefs.current.delete(`prev-${item.id}`);
+                    } else {
+                      buttonRefs.current.set(`prev-${item.id}`, el);
+                    }
                   }}
                   style={{
                     display: "inline-flex",
@@ -674,18 +780,24 @@ export function SortableList(props: SortableListProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-move-up-${item.id}` : undefined}
                   type="button"
                 >
-                  <Icon name={isHorizontal ? "chevron-left" : "chevron-up"} size={14} />
+                  <Icon mirrorInRtl name={isHorizontal ? "chevron-left" : "chevron-up"} size={14} />
                 </PressablePrimitive>
 
                 <PressablePrimitive
-                  ariaLabel={isHorizontal ? `Move ${item.label} right` : `Move ${item.label} down`}
+                  ariaLabel={
+                    isHorizontal
+                      ? `Move ${item.label} ${isRtl ? "left" : "right"}`
+                      : `Move ${item.label} down`
+                  }
                   disabled={!canMoveNext}
                   onBlur={() => {
                     setFocusedBtnKey((prev) => (prev === `down-${item.id}` ? null : prev));
                   }}
                   onFocus={() => {
                     setFocusedItemId(item.id);
-                    setFocusedBtnKey(`down-${item.id}`);
+                    if (focusModality.shouldShowFocusRing()) {
+                      setFocusedBtnKey(`down-${item.id}`);
+                    }
                   }}
                   onHoverIn={() => {
                     setHoveredBtnKey(`down-${item.id}`);
@@ -694,7 +806,14 @@ export function SortableList(props: SortableListProps): ReactElement {
                     setHoveredBtnKey((prev) => (prev === `down-${item.id}` ? null : prev));
                   }}
                   onPress={() => {
-                    moveItem(index, 1, item);
+                    moveItem(index, 1, item, "next");
+                  }}
+                  ref={(el) => {
+                    if (el === null) {
+                      buttonRefs.current.delete(`next-${item.id}`);
+                    } else {
+                      buttonRefs.current.set(`next-${item.id}`, el);
+                    }
                   }}
                   style={{
                     display: "inline-flex",
@@ -718,7 +837,11 @@ export function SortableList(props: SortableListProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-move-down-${item.id}` : undefined}
                   type="button"
                 >
-                  <Icon name={isHorizontal ? "chevron-right" : "chevron-down"} size={14} />
+                  <Icon
+                    mirrorInRtl
+                    name={isHorizontal ? "chevron-right" : "chevron-down"}
+                    size={14}
+                  />
                 </PressablePrimitive>
               </Box>
             </SurfaceFrame>

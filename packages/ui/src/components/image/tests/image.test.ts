@@ -52,6 +52,53 @@ await describe("Image", async () => {
     }
   });
 
+  await it("draws the configured focus ring on keyboard focus only and hides the default fallback of a decorative image", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            interaction: {
+              focusRing: { width: 4, offset: 0, style: "solid", visibility: "keyboard-only" },
+            },
+          },
+        },
+        createElement(Image, {
+          src: "https://example.com/a.jpg",
+          alt: "Pressable",
+          onPress: () => undefined,
+          testId: "ring-img",
+        }),
+        createElement(Image, { src: "", alt: "", decorative: true, testId: "deco-img" }),
+      ),
+    );
+
+    try {
+      const root = view.getByTestId("ring-img");
+      act(() => {
+        document.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        root.focus();
+      });
+      assert.equal(root.style.boxShadow, "");
+
+      act(() => {
+        root.blur();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+        root.focus();
+      });
+      assert.ok(root.style.boxShadow.startsWith("0 0 0 4px"));
+      assert.ok(!root.style.outline.includes("solid"));
+
+      assert.equal(
+        view.getByTestId("deco-img-fallback-default").getAttribute("aria-hidden"),
+        "true",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders in SSR with alt attribute", () => {
     const html = renderSsr(
       createElement(

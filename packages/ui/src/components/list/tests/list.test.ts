@@ -55,6 +55,48 @@ await describe("List", async () => {
     }
   });
 
+  await it("windows a horizontal list by its measured width, including RTL scroll offsets", () => {
+    const items = Array.from({ length: 200 }, (_unused, i) => ({
+      id: `col-${i}`,
+      label: `Col ${i}`,
+    }));
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", layout: { direction: "rtl" } } },
+        createElement(List<{ readonly id: string; readonly label: string }>, {
+          items,
+          horizontal: true,
+          itemHeight: 50,
+          viewportHeight: 80,
+          overscan: 2,
+          testId: "h-list",
+          getItemKey: (item) => item.id,
+          renderItem: (item) => createElement("span", null, item.label),
+        }),
+      ),
+    );
+
+    try {
+      const scroller = tree.getByTestId("h-list");
+      // RTL scrollers report negative scrollLeft; the viewport is 600px wide, not 80.
+      Object.defineProperty(scroller, "scrollLeft", { value: -1000, configurable: true });
+      Object.defineProperty(scroller, "clientWidth", { value: 600, configurable: true });
+      Object.defineProperty(scroller, "scrollWidth", { value: 10_000, configurable: true });
+      act(() => {
+        scroller.dispatchEvent(new Event("scroll"));
+      });
+
+      const first = tree.getByTestId("h-list-item-20");
+      assert.equal(first.getAttribute("aria-posinset"), "21");
+      assert.equal(first.getAttribute("aria-setsize"), "200");
+      assert.ok(tree.container.querySelector('[data-testid="h-list-item-31"]') !== null);
+      assert.equal(tree.container.querySelector('[data-testid="h-list-item-0"]'), null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders sticky section headers in SSR", () => {
     const html = renderSsr(
       createElement(

@@ -117,7 +117,7 @@ Fine-tune brand color fidelity, secondary ink contrast, and global corner roundi
 ```
 
 - **`color.foregroundMuted` (`{ light?: ColorInput; dark?: ColorInput }`):** Supply optional light and dark muted secondary foreground ink tokens. Voloux preserves the exact configured color when it passes active-scheme text contrast against the canvas and falls back to contrast-adjusted ink when needed.
-- **`color.preserveBrandSeed` (`boolean`, default `false`):** Preserve the exact brand hex on `step9` across solid resting and solid selected states, including checked `Switch`, checked `Checkbox`, and active `ToggleButton`. The exact hex also applies to `step11` (active `Tabs`, brand text, and links) whenever it passes text contrast against the surface (`step1`).
+- **`color.preserveBrandSeed` (`boolean`, default `false`):** Preserve the exact brand hex on `step9` across solid resting and solid selected states, including checked `Switch`, checked `Checkbox`, and active `ToggleButton`. The exact hex also applies to `step11` (active `Tabs`, brand text, and links) whenever it passes text contrast against the surface (`step1`). Contrast is judged by `color.contrast`, which most presets default to a strict mode; if `voloux-ui audit-contrast` prints a `NOTE` that your brand color was shifted, set `color.contrast` to `"standard"` to keep it exact.
 - **`geometryScale.radiusMultiplier` (`number`, range `0`–`3`, optional):** Override the active style preset's default corner-radius multiplier (`preset.radiusMultiplier`) directly in configuration. Omit this field to inherit the active style preset's multiplier.
 
 ## Configurable Advanced Interactions
@@ -126,14 +126,14 @@ Global interaction physics live under the `interaction` axis in `voloux.config.j
 
 ### Global `interaction` Configuration Sub-Axes
 
-| Config Path               | Key Properties                                                                                                                              | Governing Scope                                                          |
+| Config Path               | Key Properties or Values                                                                                                                    | Governing Scope                                                          |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `interaction.gestures`    | `enabled`, `swipeThresholdPx`, `swipeVelocityPxPerSec`, `longPressDelayMs`, `doubleTapWindowMs`, `pinchZoom`, `rubberBand`, `pullToRefresh` | Swipeable rows, sheets, lightboxes, scroll containers, and gesture hooks |
 | `interaction.dragAndDrop` | `enabled`, `activationDistancePx`, `touchLongPressToDrag`, `dropPreviewStyle` (`"line" \| "ghost" \| "slot"`), `autoScrollEdgePx`           | `SortableList`, `KanbanBoard`, and draggable item workflows              |
 | `interaction.resizing`    | `enabled`, `handleHitWidthPx`, `snapToGridPx`, `doubleClickReset`, `showDimensionHud`                                                       | `SplitPane`, resizable panels, and `useResizeHandle`                     |
 | `interaction.scrubbing`   | `enabled`, `sensitivity`, `fineMultiplier`, `coarseMultiplier`, `holdRepeatDelayMs`, `holdRepeatIntervalMs`                                 | `NumberInput`, `CurrencyInput`, `DurationPicker`, and `useScrubDrag`     |
-| `interaction.haptics`     | `enabled`, `intensity` (`"subtle" \| "standard" \| "crisp"`)                                                                                | Web Vibration API and native haptic feedback via `useTactileFeedback`    |
-| `interaction.audio`       | `enabled`, `profile` (`"none" \| "subtle" \| "tactile"`)                                                                                    | Synthesized Web Audio cues synchronized with tactile events              |
+| `interaction.haptics`     | Scalar enum: `"none" \| "subtle" \| "standard" \| "crisp"` (default `"standard"`)                                                           | Web Vibration API and native haptic feedback via `useTactileFeedback`    |
+| `interaction.audio`       | Scalar enum: `"none" \| "subtle" \| "tactile"` (default `"none"`)                                                                           | Synthesized Web Audio cues synchronized with tactile events              |
 
 _Source: `packages/ui/src/config/types/interaction-axis-config.ts`._
 
@@ -160,13 +160,13 @@ Use the bundled `voloux-ui` binary to scaffold configs, validate schemas, compil
 
 ### CLI Commands
 
-1. **Initialize a starter configuration:** Generate `voloux.config.json` with a chosen preset (defaults to `"liquid-glass"`).
+1. **Initialize a starter configuration:** Generate `voloux.config.json` with a chosen preset (defaults to `"liquid-glass"`). The command exits with code `1` instead of replacing an existing file unless `--force` is passed, and rejects unknown preset names.
 
    ```bash
    npx voloux-ui init --preset liquid-glass --out voloux.config.json
    ```
 
-2. **Validate a configuration file:** Check required keys, color syntax, and numeric ranges before committing or building.
+2. **Validate a configuration file:** Check required keys, unknown keys at every nesting level, color syntax, enum literals, and numeric ranges before committing or building. Each issue prints as `<JSON Pointer path>: <message>`; a missing file or malformed JSON prints a one-line error. All of these exit with code `1`.
 
    ```bash
    npx voloux-ui validate voloux.config.json
@@ -243,6 +243,20 @@ export function AppRoot({ children }: { readonly children: React.ReactNode }) {
 }
 ```
 
+3. **Provide a clipboard adapter:** React Native has no built-in clipboard module, so components that copy (`CopyButton`, `CodeBlock`, `InlineCode`, `KeyValueList`, `ColorPicker`, `StreamingMessage`) report a failed copy until the app supplies one through `ClipboardAdapterContext`. On web the browser clipboard is used automatically; an adapter, when provided, takes precedence.
+
+```tsx
+import * as Clipboard from "expo-clipboard";
+
+import { ClipboardAdapterContext } from "@voloux/ui";
+
+const clipboardAdapter = { writeText: (text: string) => Clipboard.setStringAsync(text) };
+
+export function ClipboardRoot({ children }: { readonly children: React.ReactNode }) {
+  return <ClipboardAdapterContext value={clipboardAdapter}>{children}</ClipboardAdapterContext>;
+}
+```
+
 ## Verification
 
 Run validation and contrast checks after modifying `voloux.config.json` or updating palette colors:
@@ -259,11 +273,12 @@ Consult this table to diagnose common integration failures quickly.
 
 | Symptom or Error                                                    | Root Cause                                                                                                                                                            | Resolution                                                                                                                                               |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Unknown configuration property "<key>"`                            | `validateConfig` rejects any root key outside the 15 allowed `VolouxConfig` properties                                                                                | Remove extra root keys or move custom metadata outside `voloux.config.json`                                                                              |
+| `Unknown configuration property "<key>"`                            | `validateConfig` rejects any key that `configSchema` does not define, at any nesting level                                                                            | Fix the typo (the message suggests the closest key) or move custom metadata outside `voloux.config.json`                                                 |
 | Unexpected spacing or type error on layout `gap` or `padding` props | Raw numeric pixel values passed where semantic spacing tokens (`"xs"`, `"sm"`, `"md"`, `"lg"`, `"xl"`) are expected, or `geometry.spacingUnit` out of `[2, 16]` range | Pass spacing scale tokens on layout components and keep `geometry.spacingUnit` within `2`–`16`                                                           |
 | `ReferenceError: window is not defined` during SSR                  | Application code accesses browser globals directly instead of reading `@voloux/ui/surface` hooks                                                                      | Use `useBreakpoint`, `useColorScheme`, and `VolouxProvider` with `injectGlobalCss` (SSR-safe without accessing `window` during initial render)           |
 | `FAIL light <pair>: WCAG=..., APCA=...` from `audit-contrast`       | Brand, neutral, or semantic override color fails the configured contrast target                                                                                       | Adjust `palette.brand`, `palette.neutral`, or `color.semantic.*`, or tune `color.contrast` in `voloux.config.json` and re-run `voloux-ui audit-contrast` |
 | `useVolouxContext must be used inside a <VolouxProvider>.`          | A component or hook (`useVolouxConfig`, `useVolouxTokens`, `useColorScheme`) rendered outside `VolouxProvider`                                                        | Wrap the root application or test harness in `<VolouxProvider config={config}>`                                                                          |
 | Icons render as empty boxes on React Native                         | Neither `VectorRendererAdapterContext` nor `IconAdapterContext` is provided                                                                                           | Provide a `VectorRendererAdapter` backed by `react-native-svg` at the app root                                                                           |
+| Copy buttons never show "Copied" on React Native                    | No `ClipboardAdapterContext` is provided, so the copy is reported as failed                                                                                           | Provide a `{ writeText }` adapter backed by `expo-clipboard` or `@react-native-clipboard/clipboard` at the app root                                      |
 
 _Source: `packages/ui/src/config/utils/validate-config.ts`, `packages/ui/src/surface/hooks/use-voloux-context.ts`, and `packages/ui/src/primitives/components/icon.native.tsx`._

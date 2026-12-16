@@ -132,6 +132,7 @@ declare module "react-native" {
     readonly nativeID?: string | undefined;
     readonly importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants" | undefined;
     readonly pointerEvents?: "box-none" | "none" | "box-only" | "auto" | undefined;
+    readonly collapsable?: boolean | undefined;
     readonly onLayout?: ((event: LayoutChangeEvent) => void) | undefined;
     readonly onStartShouldSetResponder?: ((event: GestureResponderEvent) => boolean) | undefined;
     readonly onMoveShouldSetResponder?: ((event: GestureResponderEvent) => boolean) | undefined;

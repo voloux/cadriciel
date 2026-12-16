@@ -5,6 +5,8 @@ import { useCollapsible, usePresence, useReducedMotion } from "@voloux/ui/motion
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
@@ -37,6 +39,8 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const { copied, copy } = useClipboard();
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
   const [reasoningExpanded, setReasoningExpanded] = useState(
     props.defaultReasoningExpanded === true,
@@ -64,8 +68,12 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
 
   const handleCopy = useCallback((): void => {
     const runCopy = async (): Promise<void> => {
-      await copy(renderedContent);
-      props.onCopy?.(renderedContent);
+      // Only report a copy that actually reached the clipboard (permission denied, insecure
+      // context and unsupported browsers all resolve to false).
+      const didCopy = await copy(renderedContent);
+      if (didCopy) {
+        props.onCopy?.(renderedContent);
+      }
     };
     void runCopy();
   }, [copy, props, renderedContent]);
@@ -350,10 +358,27 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
           {citations.map((citation) => (
             <PressablePrimitive
               key={citation.id}
-              ariaLabel={citation.title ?? citation.label}
+              // The accessible name keeps the visible label so voice-control users can target
+              // "[1]", and adds the source title for context.
+              ariaLabel={
+                citation.title !== undefined ? `${citation.label} ${citation.title}` : undefined
+              }
+              // Without a click handler the citation would be a dead button; fall back to a real
+              // link to its source.
+              href={props.onCitationClick === undefined ? citation.url : undefined}
               onPress={() => {
                 props.onCitationClick?.(citation);
               }}
+              rel={
+                props.onCitationClick === undefined && citation.url !== undefined
+                  ? "noopener noreferrer"
+                  : undefined
+              }
+              target={
+                props.onCitationClick === undefined && citation.url !== undefined
+                  ? "_blank"
+                  : undefined
+              }
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -417,7 +442,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
               setFocusedAction(null);
             }}
             onFocus={() => {
-              setFocusedAction("copy");
+              setFocusedAction(focusModality.shouldShowFocusRing() ? "copy" : null);
             }}
             onHoverIn={() => {
               setHoveredAction("copy");
@@ -436,8 +461,8 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
               borderWidth: 0,
               backgroundColor:
                 hoveredAction === "copy" ? schemeTokens.ramps.neutral.step3 : "transparent",
-              outline: focusedAction === "copy" ? `2px solid ${schemeTokens.focusRing}` : "none",
-              outlineOffset: 1,
+              outlineStyle: "none",
+              boxShadow: focusedAction === "copy" ? focusRingShadow : undefined,
               cursor: "pointer",
               transition: reducedMotion
                 ? undefined
@@ -470,7 +495,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                 setFocusedAction(null);
               }}
               onFocus={() => {
-                setFocusedAction("regenerate");
+                setFocusedAction(focusModality.shouldShowFocusRing() ? "regenerate" : null);
               }}
               onHoverIn={() => {
                 setHoveredAction("regenerate");
@@ -489,9 +514,8 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                 borderWidth: 0,
                 backgroundColor:
                   hoveredAction === "regenerate" ? schemeTokens.ramps.neutral.step3 : "transparent",
-                outline:
-                  focusedAction === "regenerate" ? `2px solid ${schemeTokens.focusRing}` : "none",
-                outlineOffset: 1,
+                outlineStyle: "none",
+                boxShadow: focusedAction === "regenerate" ? focusRingShadow : undefined,
                 cursor: "pointer",
                 transition: reducedMotion
                   ? undefined
@@ -530,7 +554,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                   setFocusedAction(null);
                 }}
                 onFocus={() => {
-                  setFocusedAction("positive");
+                  setFocusedAction(focusModality.shouldShowFocusRing() ? "positive" : null);
                 }}
                 onHoverIn={() => {
                   setHoveredAction("positive");
@@ -550,9 +574,8 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                   borderRadius: tokens.radii.sm,
                   borderWidth: 0,
                   backgroundColor: positiveBg,
-                  outline:
-                    focusedAction === "positive" ? `2px solid ${schemeTokens.focusRing}` : "none",
-                  outlineOffset: 1,
+                  outlineStyle: "none",
+                  boxShadow: focusedAction === "positive" ? focusRingShadow : undefined,
                   cursor: "pointer",
                   transition: reducedMotion
                     ? undefined
@@ -593,7 +616,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                   setFocusedAction(null);
                 }}
                 onFocus={() => {
-                  setFocusedAction("negative");
+                  setFocusedAction(focusModality.shouldShowFocusRing() ? "negative" : null);
                 }}
                 onHoverIn={() => {
                   setHoveredAction("negative");
@@ -613,9 +636,8 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                   borderRadius: tokens.radii.sm,
                   borderWidth: 0,
                   backgroundColor: negativeBg,
-                  outline:
-                    focusedAction === "negative" ? `2px solid ${schemeTokens.focusRing}` : "none",
-                  outlineOffset: 1,
+                  outlineStyle: "none",
+                  boxShadow: focusedAction === "negative" ? focusRingShadow : undefined,
                   cursor: "pointer",
                   transition: reducedMotion
                     ? undefined

@@ -64,4 +64,28 @@ await describe("Tooltip", async () => {
     assert.ok(html.includes('role="tooltip"'));
     assert.ok(html.includes("Keyboard shortcut"));
   });
+
+  await it("dismisses a pointer-opened tooltip on Escape when focus is outside it", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Tooltip,
+          { content: "Archive", delayMs: 0, testId: "esc-tip" },
+          createElement("button", { type: "button" }, "Archive"),
+        ),
+      ),
+    );
+
+    try {
+      dispatchPointer(tree.getByTestId("esc-tip"), "pointerover");
+      assert.ok(document.body.querySelector('[data-testid="esc-tip-content"]') !== null);
+
+      dispatchKey(document.body, "Escape");
+      assert.equal(document.body.querySelector('[data-testid="esc-tip-content"]'), null);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

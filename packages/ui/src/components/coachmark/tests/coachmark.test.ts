@@ -148,6 +148,16 @@ await describe("Coachmark", async () => {
       assert.equal(dialog.getAttribute("role"), "dialog");
       assert.equal(dialog.getAttribute("aria-modal"), "true");
       assert.ok(dialog.textContent.includes("Launch button"));
+
+      // The modal spotlight variant takes focus and is described by the step description.
+      const nextButton = document.querySelector('[data-testid="spot-tour-next"]');
+      assert.ok(nextButton instanceof HTMLElement);
+      assert.equal(document.activeElement, nextButton);
+      const describedBy = dialog.getAttribute("aria-describedby");
+      assert.ok(describedBy !== null && describedBy.length > 0);
+      assert.ok(
+        document.getElementById(describedBy)?.textContent.includes("Click here to start") === true,
+      );
     } finally {
       view.unmount();
     }

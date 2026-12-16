@@ -15,6 +15,7 @@ import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 import { formatTimeSegment } from "../utils/format-time-segment.js";
 
@@ -73,6 +74,8 @@ function TimeStepButton(btnProps: TimeStepButtonProps): ReactElement {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const heldRef = useRef(false);
+  // startHoldRepeat is a no-op when scrubbing is disabled; in that case the click must step.
+  const holdEnabled = useVolouxConfig().interaction.scrubbing.enabled;
 
   const pressMotion = usePressMotion({
     pressed,
@@ -106,6 +109,10 @@ function TimeStepButton(btnProps: TimeStepButtonProps): ReactElement {
             onHoldEnd?.();
           }
         }}
+        onKeyDown={() => {
+          // A pointer press that never produced a click must not swallow keyboard activation.
+          heldRef.current = false;
+        }}
         onPress={() => {
           if (heldRef.current) {
             heldRef.current = false;
@@ -116,7 +123,7 @@ function TimeStepButton(btnProps: TimeStepButtonProps): ReactElement {
         onPressIn={() => {
           if (!disabled) {
             setPressed(true);
-            if (onHoldStart !== undefined) {
+            if (holdEnabled && onHoldStart !== undefined) {
               heldRef.current = true;
               onHoldStart();
             }
@@ -135,7 +142,6 @@ function TimeStepButton(btnProps: TimeStepButtonProps): ReactElement {
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
-        suppressDefaultFocusRing
         testId={testId}
         type="button"
       >
@@ -176,6 +182,7 @@ function TimePeriodSwitch(btnProps: TimePeriodSwitchProps): ReactElement {
     onSelectPeriod,
   } = btnProps;
 
+  const semiboldWeight = resolveFontWeight(useVolouxConfig().typography.weights.semibold);
   const containerRef = useRef<unknown>(null);
   const [activeEl, setActiveEl] = useState<unknown>(null);
   const indicator = useSlidingIndicator({ containerRef, activeElement: activeEl, reducedMotion });
@@ -277,14 +284,13 @@ function TimePeriodSwitch(btnProps: TimePeriodSwitchProps): ReactElement {
                 isSelected && !indicator.ready ? activeBackgroundColor : "transparent",
               color: isSelected ? activeColor : mutedColor,
               fontSize,
-              fontWeight: 600,
+              fontWeight: semiboldWeight,
               letterSpacing: "0.06em",
               cursor: disabled ? "not-allowed" : "pointer",
               transition: reducedMotion
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
             }}
-            suppressDefaultFocusRing
             testId={testId !== undefined ? `${testId}-${periodLabel.toLowerCase()}` : undefined}
             type="button"
           >
@@ -594,6 +600,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
 
   const stepHoverBg = schemeTokens.ramps.neutral.step3;
   const stepHoverColor = schemeTokens.foreground;
+  const semiboldWeight = resolveFontWeight(config.typography.weights.semibold);
 
   let frameState: SurfaceInteractionState = "rest";
   if (isDisabled) {
@@ -606,7 +613,8 @@ export function TimePicker(props: TimePickerProps): ReactElement {
 
   return (
     <SurfaceFrame
-      ariaLabel="Time picker"
+      ariaLabel={formField?.labelId !== undefined ? undefined : "Time picker"}
+      ariaLabelledBy={formField?.labelId}
       emphasis={emphasis}
       focused={focusedSegment !== null && focusVisible}
       id={props.id ?? formField?.fieldId}
@@ -646,6 +654,9 @@ export function TimePicker(props: TimePickerProps): ReactElement {
           ariaValueMax={hourFormat === "12" ? 12 : 23}
           ariaValueMin={hourFormat === "12" ? 1 : 0}
           ariaValueNow={displayHour}
+          ariaValueText={
+            hourFormat === "12" ? `${String(displayHour)} ${isPm ? "PM" : "AM"}` : undefined
+          }
           onBlur={() => {
             setFocusedSegment((prev) => (prev === "hours" ? null : prev));
             setFocusVisible(false);
@@ -663,7 +674,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
           onPointerMove={hoursScrub.handlers.onPointerMove}
           onPointerUp={hoursScrub.handlers.onPointerUp}
           onWheel={(event) => {
-            if (!scrubbingEnabled) {
+            if (!scrubbingEnabled || focusedSegment !== "hours") {
               return;
             }
             event.preventDefault();
@@ -692,7 +703,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
             overflow: "hidden",
             fontSize: tokens.typography.lg.fontSize,
             fontVariantNumeric: "tabular-nums",
-            fontWeight: 600,
+            fontWeight: semiboldWeight,
             cursor: scrubbingEnabled ? "ns-resize" : undefined,
             touchAction: scrubbingEnabled ? "none" : undefined,
             userSelect: "none",
@@ -747,7 +758,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
         as="span"
         style={{
           fontSize: tokens.typography.lg.fontSize,
-          fontWeight: 600,
+          fontWeight: semiboldWeight,
           color: schemeTokens.foregroundMuted,
         }}
       >
@@ -798,7 +809,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
           onPointerMove={minutesScrub.handlers.onPointerMove}
           onPointerUp={minutesScrub.handlers.onPointerUp}
           onWheel={(event) => {
-            if (!scrubbingEnabled) {
+            if (!scrubbingEnabled || focusedSegment !== "minutes") {
               return;
             }
             event.preventDefault();
@@ -827,7 +838,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
             overflow: "hidden",
             fontSize: tokens.typography.lg.fontSize,
             fontVariantNumeric: "tabular-nums",
-            fontWeight: 600,
+            fontWeight: semiboldWeight,
             cursor: scrubbingEnabled ? "ns-resize" : undefined,
             touchAction: scrubbingEnabled ? "none" : undefined,
             userSelect: "none",
@@ -884,7 +895,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
             as="span"
             style={{
               fontSize: tokens.typography.lg.fontSize,
-              fontWeight: 600,
+              fontWeight: semiboldWeight,
               color: schemeTokens.foregroundMuted,
             }}
           >
@@ -934,7 +945,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
               onPointerMove={secondsScrub.handlers.onPointerMove}
               onPointerUp={secondsScrub.handlers.onPointerUp}
               onWheel={(event) => {
-                if (!scrubbingEnabled) {
+                if (!scrubbingEnabled || focusedSegment !== "seconds") {
                   return;
                 }
                 event.preventDefault();
@@ -963,7 +974,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
                 overflow: "hidden",
                 fontSize: tokens.typography.lg.fontSize,
                 fontVariantNumeric: "tabular-nums",
-                fontWeight: 600,
+                fontWeight: semiboldWeight,
                 cursor: scrubbingEnabled ? "ns-resize" : undefined,
                 touchAction: scrubbingEnabled ? "none" : undefined,
                 userSelect: "none",

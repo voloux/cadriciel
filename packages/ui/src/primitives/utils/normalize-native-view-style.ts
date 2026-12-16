@@ -106,6 +106,8 @@ const LOGICAL_KEY_MAP: Readonly<Record<string, string>> = {
 const PX_REGEX = /^(-?\d+(?:\.\d+)?)px$/i;
 const EM_REGEX = /^(-?\d+(?:\.\d+)?)em$/i;
 const NUMERIC_REGEX = /^-?\d+(?:\.\d+)?$/;
+const PERCENT_REGEX = /^(-?\d+(?:\.\d+)?)%$/;
+const MAX_UNITLESS_LINE_HEIGHT = 4;
 const TRANSFORM_FN_REGEX = /([a-zA-Z0-9]+)\(([^)]+)\)/g;
 const VIEWPORT_UNIT_REGEX = /^-?\d+(?:\.\d+)?(?:[dsl]?vh|[dsl]?vw|vmin|vmax)$/i;
 const CSS_MATH_FN_REGEX = /^(?:calc|min|max|clamp)\(/i;
@@ -236,6 +238,16 @@ function normalizeFlexShorthand(value: number | string): Record<string, unknown>
   return result;
 }
 
+// React Native (0.75+) resolves percentage translates against the view's own size, exactly like
+// CSS, so `translate(-50%, -50%)` centring must be kept rather than dropped.
+function parseTranslateOffset(value: string): number | string | undefined {
+  const trimmed = value.trim();
+  if (PERCENT_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+  return parseNumericPx(trimmed);
+}
+
 function normalizeTransform(raw: string): ReadonlyArray<Record<string, unknown>> | undefined {
   const transforms: Array<Record<string, unknown>> = [];
   TRANSFORM_FN_REGEX.lastIndex = 0;
@@ -247,22 +259,22 @@ function normalizeTransform(raw: string): ReadonlyArray<Record<string, unknown>>
     if (fnName !== undefined && argsRaw !== undefined) {
       const args = argsRaw.split(",").map((part) => part.trim());
       if (fnName === "translateX" && args[0] !== undefined) {
-        const px = parseNumericPx(args[0]);
-        if (px !== undefined) {
-          transforms.push({ translateX: px });
+        const offset = parseTranslateOffset(args[0]);
+        if (offset !== undefined) {
+          transforms.push({ translateX: offset });
         }
       } else if (fnName === "translateY" && args[0] !== undefined) {
-        const px = parseNumericPx(args[0]);
-        if (px !== undefined) {
-          transforms.push({ translateY: px });
+        const offset = parseTranslateOffset(args[0]);
+        if (offset !== undefined) {
+          transforms.push({ translateY: offset });
         }
       } else if ((fnName === "translate" || fnName === "translate3d") && args[0] !== undefined) {
-        const x = parseNumericPx(args[0]);
+        const x = parseTranslateOffset(args[0]);
         if (x !== undefined) {
           transforms.push({ translateX: x });
         }
         if (args[1] !== undefined) {
-          const y = parseNumericPx(args[1]);
+          const y = parseTranslateOffset(args[1]);
           if (y !== undefined) {
             transforms.push({ translateY: y });
           }
@@ -316,7 +328,7 @@ function normalizeLineHeight(value: number | string, fontSize: number): number |
     if (!Number.isFinite(value)) {
       return undefined;
     }
-    if (value > 0 && value <= 4) {
+    if (value > 0 && value <= MAX_UNITLESS_LINE_HEIGHT) {
       return Math.round(value * fontSize * 1000) / 1000;
     }
     return value;
@@ -326,11 +338,16 @@ function normalizeLineHeight(value: number | string, fontSize: number): number |
   if (emMatch?.[1] !== undefined) {
     return Math.round(Number(emMatch[1]) * fontSize * 1000) / 1000;
   }
-  const parsed = parseNumericPx(trimmed);
-  if (parsed !== undefined) {
-    return parsed;
+  const percentMatch = PERCENT_REGEX.exec(trimmed);
+  if (percentMatch?.[1] !== undefined) {
+    return Math.round((Number(percentMatch[1]) / 100) * fontSize * 1000) / 1000;
   }
-  return undefined;
+  // A unitless string ("1.5") is a multiplier in CSS, same as the number 1.5: it must not be
+  // read as 1.5 device pixels, which collapses every line of text on top of the previous one.
+  if (NUMERIC_REGEX.test(trimmed)) {
+    return normalizeLineHeight(Number(trimmed), fontSize);
+  }
+  return parseNumericPx(trimmed);
 }
 
 function normalizeTextAlign(

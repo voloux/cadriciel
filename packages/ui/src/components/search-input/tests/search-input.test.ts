@@ -70,4 +70,39 @@ await describe("SearchInput", async () => {
     assert.ok(html.includes('placeholder="Find components"'));
     assert.ok(html.includes('role="combobox"'));
   });
+  await it("keeps focus in the field after clearing and ignores Enter during IME composition", () => {
+    const searched: string[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(SearchInput, {
+          defaultValue: "tokens",
+          testId: "focus-search",
+          onSearch: (query) => {
+            searched.push(query);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const input = tree.getByTestId("focus-search");
+      act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true }),
+        );
+      });
+      assert.deepEqual(searched, []);
+
+      const clearBtn = tree.getByTestId("focus-search-clear");
+      act(() => {
+        clearBtn.focus();
+        clearBtn.click();
+      });
+      assert.equal(tree.container.ownerDocument.activeElement, input);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

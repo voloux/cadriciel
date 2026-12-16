@@ -8,6 +8,22 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Modal } from "../../../../dist/components/modal/index.js";
 
+const hasHandle = (enabled: boolean): boolean => {
+  const testId = enabled ? "resize-on" : "resize-off";
+  const tree = renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated", interaction: { resizing: { enabled } } } },
+      createElement(Modal, { open: true, title: "Resizable", resizable: true, testId }, "Body"),
+    ),
+  );
+  try {
+    return document.querySelector(`[data-testid="${testId}-resize-handle"]`) !== null;
+  } finally {
+    tree.unmount();
+  }
+};
+
 await describe("Modal", async () => {
   await it("renders centered dialog with role, aria-modal, title, description, and nesting recession scale", () => {
     const tree = renderWeb(
@@ -140,5 +156,10 @@ await describe("Modal", async () => {
     );
     assert.ok(openHtml.includes('role="dialog"'));
     assert.ok(openHtml.includes("SSR Modal"));
+  });
+
+  await it("renders the resize handle only while config.interaction.resizing is enabled", () => {
+    assert.equal(hasHandle(true), true);
+    assert.equal(hasHandle(false), false);
   });
 });

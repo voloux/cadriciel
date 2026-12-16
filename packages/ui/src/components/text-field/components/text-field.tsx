@@ -1,4 +1,4 @@
-import { useCallback, useContext, useId, useMemo, useState } from "react";
+import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -12,10 +12,12 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { renderTextSlot } from "../../../utils/render-text-slot.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { mergeDescribedBy } from "../../form-field/utils/merge-described-by.js";
 import { resolveTextFieldMetrics } from "../styles/resolve-text-field-metrics.js";
 
 import type { ReactElement } from "react";
@@ -92,7 +94,7 @@ export function TextField(props: TextFieldProps): ReactElement {
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
   const inputId = props.id ?? formField?.fieldId ?? `vx-text-field-${generatedId}`;
-  const describedBy = props.ariaDescribedBy ?? formField?.describedBy;
+  const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
   const labelMode = props.labelMode ?? "static";
   const hasLabel = props.label !== undefined && props.label.length > 0;
   const isFloating = labelMode === "floating" && hasLabel;
@@ -136,6 +138,20 @@ export function TextField(props: TextFieldProps): ReactElement {
     [isDisabled, isReadOnly, isControlled, onChange],
   );
 
+  const inputNodeRef = useRef<unknown>(null);
+  const { ref: forwardedRef } = props;
+  const assignInputRef = useCallback(
+    (node: unknown): void => {
+      inputNodeRef.current = node;
+      if (typeof forwardedRef === "function") {
+        forwardedRef(node);
+      } else if (forwardedRef !== null && forwardedRef !== undefined) {
+        forwardedRef.current = node;
+      }
+    },
+    [forwardedRef],
+  );
+
   const handleClear = useCallback((): void => {
     if (isDisabled || isReadOnly) {
       return;
@@ -149,6 +165,9 @@ export function TextField(props: TextFieldProps): ReactElement {
     if (onClear !== undefined) {
       onClear();
     }
+    // The clear button unmounts once the value is empty; without this, keyboard focus
+    // would fall back to <body>.
+    focusDomElement(inputNodeRef.current);
   }, [isDisabled, isReadOnly, isControlled, onChange, onClear]);
 
   const handleFocus = useCallback((): void => {
@@ -321,7 +340,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             onSubmit={onSubmit}
             placeholder={props.placeholder}
             readOnly={isReadOnly}
-            ref={props.ref}
+            ref={assignInputRef}
             style={inputStyle}
             testId={props.testId}
             value={currentValue}

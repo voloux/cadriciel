@@ -8,7 +8,68 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { KanbanBoard } from "../../../../dist/components/kanban-board/index.js";
 
-import type { KanbanMoveEvent } from "../../../../dist/components/kanban-board/index.js";
+import type { ReactElement } from "react";
+
+import type {
+  KanbanColumn,
+  KanbanMoveEvent,
+} from "../../../../dist/components/kanban-board/index.js";
+
+function applyCardMove(
+  columns: readonly KanbanColumn[],
+  move: KanbanMoveEvent,
+): readonly KanbanColumn[] {
+  const card = columns
+    .find((col) => col.id === move.fromColumnId)
+    ?.cards.find((entry) => entry.id === move.cardId);
+  if (card === undefined) {
+    return columns;
+  }
+  return columns.map((col) => {
+    const remaining = col.cards.filter((entry) => entry.id !== move.cardId);
+    if (col.id !== move.toColumnId) {
+      return { ...col, cards: remaining };
+    }
+    return {
+      ...col,
+      cards: [...remaining.slice(0, move.toIndex), card, ...remaining.slice(move.toIndex)],
+    };
+  });
+}
+
+function dragElement(
+  node: Element,
+  from: { readonly x: number; readonly y: number },
+  to: { readonly x: number; readonly y: number },
+): void {
+  act(() => {
+    node.dispatchEvent(
+      new MouseEvent("pointerdown", { clientX: from.x, clientY: from.y, bubbles: true }),
+    );
+  });
+  act(() => {
+    node.dispatchEvent(
+      new MouseEvent("pointermove", { clientX: to.x, clientY: to.y, bubbles: true }),
+    );
+  });
+  act(() => {
+    node.dispatchEvent(
+      new MouseEvent("pointerup", { clientX: to.x, clientY: to.y, bubbles: true }),
+    );
+  });
+}
+
+function mockRect(
+  node: Element,
+  rect: {
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+    readonly bottom: number;
+  },
+): void {
+  Reflect.set(node, "getBoundingClientRect", () => rect);
+}
 
 const COLUMNS = [
   {
@@ -77,6 +138,115 @@ await describe("KanbanBoard", async () => {
         toColumnId: "todo",
         toIndex: 2,
       });
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("reports the final index for pointer drops and keeps focus on keyboard moves", () => {
+    const moves: KanbanMoveEvent[] = [];
+    const initial: readonly KanbanColumn[] = [
+      {
+        id: "todo",
+        title: "To Do",
+        cards: [
+          { id: "k1", title: "One" },
+          { id: "k2", title: "Two" },
+          { id: "k3", title: "Three" },
+        ],
+      },
+      { id: "doing", title: "In Progress", cards: [{ id: "k4", title: "Four" }] },
+    ];
+
+    let columns: readonly KanbanColumn[] = initial;
+    const renderBoard = (): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(KanbanBoard, {
+          columns,
+          onMoveCard: (event: KanbanMoveEvent) => {
+            moves.push(event);
+            columns = applyCardMove(columns, event);
+          },
+          testId: "kb",
+        }),
+      );
+
+    const tree = renderWeb(renderBoard());
+
+    const mockLayout = (): void => {
+      mockRect(tree.getByTestId("kb-column-todo"), { left: 0, right: 200, top: 0, bottom: 400 });
+      mockRect(tree.getByTestId("kb-column-doing"), { left: 220, right: 420, top: 0, bottom: 400 });
+      const order = ["k1", "k2", "k3"];
+      for (const [slot, cardId] of order.entries()) {
+        mockRect(tree.getByTestId(`kb-card-${cardId}`), {
+          left: 0,
+          right: 200,
+          top: slot * 50,
+          bottom: slot * 50 + 40,
+        });
+      }
+      mockRect(tree.getByTestId("kb-card-k4"), { left: 220, right: 420, top: 0, bottom: 40 });
+    };
+
+    try {
+      mockLayout();
+
+      // Grab k1 near its top edge and release between k2 and k3: one slot down, not two.
+      dragElement(tree.getByTestId("kb-card-k1"), { x: 20, y: 10 }, { x: 20, y: 75 });
+      tree.rerender(renderBoard());
+      assert.deepEqual(moves[0], {
+        cardId: "k1",
+        fromColumnId: "todo",
+        toColumnId: "todo",
+        toIndex: 1,
+      });
+      assert.ok(
+        tree.getByTestId("kb-live").textContent.includes('Moved "One" to position 2 in To Do'),
+      );
+
+      // A press that starts on a move button never turns into a card drag.
+      const before = moves.length;
+      const moveRightK3 = tree.getByTestId("kb-move-right-k3");
+      const cardK3 = tree.getByTestId("kb-card-k3");
+      act(() => {
+        moveRightK3.dispatchEvent(
+          new MouseEvent("pointerdown", { clientX: 180, clientY: 110, bubbles: true }),
+        );
+      });
+      act(() => {
+        cardK3.dispatchEvent(
+          new MouseEvent("pointermove", { clientX: 300, clientY: 60, bubbles: true }),
+        );
+      });
+      act(() => {
+        cardK3.dispatchEvent(
+          new MouseEvent("pointerup", { clientX: 300, clientY: 60, bubbles: true }),
+        );
+      });
+      assert.equal(moves.length, before);
+
+      // Dropping into another column below its only card inserts at index 1.
+      dragElement(tree.getByTestId("kb-card-k3"), { x: 20, y: 110 }, { x: 300, y: 60 });
+      tree.rerender(renderBoard());
+      mockLayout();
+      assert.deepEqual(moves.at(-1), {
+        cardId: "k3",
+        fromColumnId: "todo",
+        toColumnId: "doing",
+        toIndex: 1,
+      });
+
+      // A keyboard move remounts the card in the next column; focus must follow it.
+      const cardK2 = tree.getByTestId("kb-card-k2");
+      act(() => {
+        cardK2.focus();
+        cardK2.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      assert.equal(moves.at(-1)?.toColumnId, "doing");
+      tree.rerender(renderBoard());
+      assert.equal(tree.container.ownerDocument.activeElement, tree.getByTestId("kb-card-k2"));
     } finally {
       tree.unmount();
     }

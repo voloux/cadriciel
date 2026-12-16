@@ -8,6 +8,27 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { CommentThread } from "../../../../dist/components/comment-thread/index.js";
 
+function setInputValue(element: HTMLElement, nextValue: string): void {
+  if (!(element instanceof HTMLInputElement)) {
+    throw new TypeError("Expected HTMLInputElement");
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  descriptor?.set?.call(element, nextValue);
+  const propsKey = Object.keys(element).find((key) => key.startsWith("__reactProps$"));
+  if (propsKey === undefined) {
+    throw new Error("React props not found on element");
+  }
+  const reactProps: unknown = Reflect.get(element, propsKey);
+  if (typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps) {
+    const handler: unknown = Reflect.get(reactProps, "onChange");
+    if (typeof handler === "function") {
+      act(() => {
+        Reflect.apply(handler, undefined, [{ target: element, currentTarget: element }]);
+      });
+    }
+  }
+}
+
 await describe("CommentThread", async () => {
   await it("supports collapsible vertical rail with hidden reply count, resolve toggle, and inline reply composer", () => {
     const resolvedEvents: Array<{ readonly id: string; readonly resolved: boolean }> = [];
@@ -68,6 +89,23 @@ await describe("CommentThread", async () => {
       assert.deepEqual(resolvedEvents, [{ id: "c1", resolved: true }]);
       assert.ok(view.getByTestId("comments-reply-composer-c1").textContent.includes("Post"));
       assert.equal(replyEvents.length, 0);
+
+      // Opening the composer focuses its input; posting returns focus to the toggle.
+      const replyInput = view.getByTestId("comments-reply-input-c1");
+      assert.equal(view.container.ownerDocument.activeElement, replyInput);
+      setInputValue(replyInput, "Sounds good");
+      act(() => {
+        view.getByTestId("comments-reply-submit-c1").click();
+      });
+      assert.deepEqual(replyEvents, [{ parentId: "c1", body: "Sounds good" }]);
+      assert.equal(
+        view.container.querySelector('[data-testid="comments-reply-composer-c1"]'),
+        null,
+      );
+      assert.equal(
+        view.container.ownerDocument.activeElement,
+        view.getByTestId("comments-reply-toggle-c1"),
+      );
     } finally {
       view.unmount();
     }

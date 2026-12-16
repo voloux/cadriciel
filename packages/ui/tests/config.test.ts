@@ -18,6 +18,12 @@ const MINIMAL_CONFIG: VolouxConfig = {
   geometry: { spacingUnit: 4, radiusBase: 8 },
 };
 
+function getObjectProperty(obj: object, key: string): object {
+  const value: unknown = Reflect.get(obj, key);
+  assert.ok(typeof value === "object" && value !== null);
+  return value;
+}
+
 await describe("@voloux/ui/config", async () => {
   await it("validates and resolves a minimal 5-key configuration", () => {
     const result = validateConfig(MINIMAL_CONFIG);
@@ -605,5 +611,138 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(schemaJson.includes('"radiusMultiplier"'));
     assert.ok(schemaJson.includes('"borderless"'));
     assert.ok(schemaJson.includes('"switch"'));
+  });
+
+  await it("validates simplified border.style, surface.refraction, and scalar haptics/audio fields", () => {
+    const defaultResolved = resolveConfig(MINIMAL_CONFIG);
+    assert.equal(defaultResolved.interaction.haptics, "standard");
+    assert.equal(defaultResolved.interaction.audio, "none");
+
+    for (const haptics of ["none", "subtle", "standard", "crisp"] as const) {
+      const res = validateConfig({ ...MINIMAL_CONFIG, interaction: { haptics } });
+      assert.equal(res.ok, true);
+      assert.equal(res.config.interaction.haptics, haptics);
+    }
+
+    for (const audio of ["none", "subtle", "tactile"] as const) {
+      const res = validateConfig({ ...MINIMAL_CONFIG, interaction: { audio } });
+      assert.equal(res.ok, true);
+      assert.equal(res.config.interaction.audio, audio);
+    }
+
+    const validRefraction = validateConfig({
+      ...MINIMAL_CONFIG,
+      surface: {
+        refraction: {
+          specularIntensity: 0.72,
+          fresnelEdge: 1.2325,
+          lightAngle: "pointer-reactive",
+        },
+      },
+    });
+    assert.equal(validRefraction.ok, true);
+
+    const validAngleNumber = validateConfig({
+      ...MINIMAL_CONFIG,
+      surface: { refraction: { specularIntensity: 2, fresnelEdge: 2, lightAngle: 135 } },
+    });
+    assert.equal(validAngleNumber.ok, true);
+
+    const borderStyleNone = validateConfig({
+      ...MINIMAL_CONFIG,
+      surface: { border: { style: "none" } },
+    });
+    assert.equal(borderStyleNone.ok, false);
+    assert.ok(borderStyleNone.issues.some((issue) => issue.path === "/surface/border/style"));
+
+    const gyroReactive = validateConfig({
+      ...MINIMAL_CONFIG,
+      surface: { refraction: { lightAngle: "gyro-reactive" } },
+    });
+    assert.equal(gyroReactive.ok, false);
+    assert.ok(gyroReactive.issues.some((issue) => issue.path === "/surface/refraction/lightAngle"));
+
+    const invalidRefraction = validateConfig({
+      ...MINIMAL_CONFIG,
+      surface: {
+        refraction: {
+          specularIntensity: 2.5,
+          fresnelEdge: -0.1,
+          lightAngle: Number.POSITIVE_INFINITY,
+        },
+      },
+    });
+    assert.equal(invalidRefraction.ok, false);
+    const refractionPaths = new Set(invalidRefraction.issues.map((issue) => issue.path));
+    assert.ok(refractionPaths.has("/surface/refraction/specularIntensity"));
+    assert.ok(refractionPaths.has("/surface/refraction/fresnelEdge"));
+    assert.ok(refractionPaths.has("/surface/refraction/lightAngle"));
+
+    const nonObjectRefraction = validateConfig({
+      ...MINIMAL_CONFIG,
+      surface: { refraction: "glossy" },
+    });
+    assert.equal(nonObjectRefraction.ok, false);
+    assert.ok(nonObjectRefraction.issues.some((issue) => issue.path === "/surface/refraction"));
+
+    const legacyObjects = validateConfig({
+      ...MINIMAL_CONFIG,
+      interaction: {
+        haptics: { enabled: true, intensity: "standard" },
+        audio: { enabled: false, profile: "none" },
+      },
+    });
+    assert.equal(legacyObjects.ok, false);
+    const legacyPaths = new Set(legacyObjects.issues.map((issue) => issue.path));
+    assert.ok(legacyPaths.has("/interaction/haptics"));
+    assert.ok(legacyPaths.has("/interaction/audio"));
+
+    const invalidScalars = validateConfig({
+      ...MINIMAL_CONFIG,
+      interaction: { haptics: "intense", audio: "loud" },
+    });
+    assert.equal(invalidScalars.ok, false);
+    const invalidScalarPaths = new Set(invalidScalars.issues.map((issue) => issue.path));
+    assert.ok(invalidScalarPaths.has("/interaction/haptics"));
+    assert.ok(invalidScalarPaths.has("/interaction/audio"));
+
+    const schema = generateConfigJsonSchema();
+    const schemaJson = JSON.stringify(schema);
+    assert.equal(schemaJson.includes('"chromaticAberration"'), false);
+    assert.equal(schemaJson.includes('"gyro-reactive"'), false);
+
+    const rootProps = getObjectProperty(schema, "properties");
+
+    const surfaceSchema = getObjectProperty(rootProps, "surface");
+    const surfaceProps = getObjectProperty(surfaceSchema, "properties");
+
+    const borderSchema = getObjectProperty(surfaceProps, "border");
+    const borderProps = getObjectProperty(borderSchema, "properties");
+    const borderStyleSchema = getObjectProperty(borderProps, "style");
+    const borderStyleEnum: unknown = Reflect.get(borderStyleSchema, "enum");
+    assert.ok(Array.isArray(borderStyleEnum));
+    assert.equal(borderStyleEnum.includes("none"), false);
+
+    const refractionSchema = getObjectProperty(surfaceProps, "refraction");
+    const refractionProps = getObjectProperty(refractionSchema, "properties");
+    assert.equal("index" in refractionProps, false);
+    assert.equal("chromaticAberration" in refractionProps, false);
+    const fresnelSchema = getObjectProperty(refractionProps, "fresnelEdge");
+    assert.equal(Reflect.get(fresnelSchema, "maximum"), 2);
+
+    const interactionSchema = getObjectProperty(rootProps, "interaction");
+    const interactionProps = getObjectProperty(interactionSchema, "properties");
+
+    const hapticsSchema = getObjectProperty(interactionProps, "haptics");
+    assert.equal(Reflect.get(hapticsSchema, "type"), "string");
+    assert.equal(Reflect.get(hapticsSchema, "default"), "standard");
+    assert.deepEqual(Reflect.get(hapticsSchema, "enum"), ["none", "subtle", "standard", "crisp"]);
+    assert.equal("properties" in hapticsSchema, false);
+
+    const audioSchema = getObjectProperty(interactionProps, "audio");
+    assert.equal(Reflect.get(audioSchema, "type"), "string");
+    assert.equal(Reflect.get(audioSchema, "default"), "none");
+    assert.deepEqual(Reflect.get(audioSchema, "enum"), ["none", "subtle", "tactile"]);
+    assert.equal("properties" in audioSchema, false);
   });
 });

@@ -47,6 +47,42 @@ interface HeaderDragSession {
   readonly startY: number;
   readonly originX: number;
   readonly originY: number;
+  activated: boolean;
+}
+
+const HEADER_DRAG_ACTIVATION_PX = 4;
+
+/**
+ * Follows a pressed pointer that is not captured yet, wherever on the page it goes, and returns a
+ * disposer. Only used until the press turns into a drag and the drag zone captures the pointer.
+ */
+function watchUncapturedPointer(
+  pointerId: number,
+  onMove: (event: PointerEvent) => void,
+  onEnd: () => void,
+): () => void {
+  const hostDocument = "document" in globalThis ? globalThis.document : undefined;
+  if (hostDocument === undefined) {
+    return (): void => undefined;
+  }
+  const handleMove = (event: PointerEvent): void => {
+    if (event.pointerId === pointerId) {
+      onMove(event);
+    }
+  };
+  const handleEnd = (event: PointerEvent): void => {
+    if (event.pointerId === pointerId) {
+      onEnd();
+    }
+  };
+  hostDocument.addEventListener("pointermove", handleMove, true);
+  hostDocument.addEventListener("pointerup", handleEnd, true);
+  hostDocument.addEventListener("pointercancel", handleEnd, true);
+  return (): void => {
+    hostDocument.removeEventListener("pointermove", handleMove, true);
+    hostDocument.removeEventListener("pointerup", handleEnd, true);
+    hostDocument.removeEventListener("pointercancel", handleEnd, true);
+  };
 }
 
 export function Modal(props: ModalProps): ReactElement | null {
@@ -75,7 +111,8 @@ export function Modal(props: ModalProps): ReactElement | null {
   const depth = Math.max(0, props.nestingDepth ?? 0);
   const recessionScale = 0.96 ** depth;
   const recessionTranslateY = depth * -12;
-  const resizable = props.resizable === true && size !== "full";
+  const resizable =
+    props.resizable === true && size !== "full" && config.interaction.resizing.enabled;
   const draggable = props.draggable === true;
   const swipeToDismiss = props.swipeToDismiss === true;
 
@@ -102,6 +139,7 @@ export function Modal(props: ModalProps): ReactElement | null {
   });
   const [isHeaderDragging, setIsHeaderDragging] = useState(false);
   const headerDragSessionRef = useRef<HeaderDragSession | null>(null);
+  const stopHeaderDragWatchRef = useRef<(() => void) | null>(null);
 
   const handleClose = useCallback((): void => {
     tactile.trigger("impactLight");
@@ -156,6 +194,55 @@ export function Modal(props: ModalProps): ReactElement | null {
     },
   });
 
+  const handleHeaderPointerMove = useCallback(
+    (event: ModalPointerEvent): void => {
+      const session = headerDragSessionRef.current;
+      const pointerId = event.pointerId ?? 0;
+      if (session === null || session.pointerId !== pointerId) {
+        return;
+      }
+      const deltaX = event.clientX - session.startX;
+      const deltaY = event.clientY - session.startY;
+      if (!session.activated) {
+        if (Math.hypot(deltaX, deltaY) < HEADER_DRAG_ACTIVATION_PX) {
+          return;
+        }
+        // Capturing on pointerdown would retarget the close button's click to the header.
+        session.activated = true;
+        safeSetPointerCapture(event.currentTarget, pointerId);
+        setIsHeaderDragging(true);
+        tactile.trigger("dragStart");
+      }
+      setDragOffset({ x: session.originX + deltaX, y: session.originY + deltaY });
+    },
+    [tactile],
+  );
+
+  const handleHeaderPointerEnd = useCallback(
+    (event: ModalPointerEvent): void => {
+      const session = headerDragSessionRef.current;
+      const pointerId = event.pointerId ?? 0;
+      if (session === null || session.pointerId !== pointerId) {
+        return;
+      }
+      headerDragSessionRef.current = null;
+      if (!session.activated) {
+        return;
+      }
+      safeReleasePointerCapture(event.currentTarget, pointerId);
+      setIsHeaderDragging(false);
+      tactile.trigger("snap");
+    },
+    [tactile],
+  );
+
+  const stopHeaderDragWatch = useCallback((): void => {
+    stopHeaderDragWatchRef.current?.();
+    stopHeaderDragWatchRef.current = null;
+  }, []);
+
+  useEffect(() => stopHeaderDragWatch, [stopHeaderDragWatch]);
+
   const handleHeaderPointerDown = useCallback(
     (event: ModalPointerEvent): void => {
       if (!draggable) {
@@ -168,40 +255,37 @@ export function Modal(props: ModalProps): ReactElement | null {
         startY: event.clientY,
         originX: dragOffset.x,
         originY: dragOffset.y,
+        activated: false,
       };
-      safeSetPointerCapture(event.currentTarget, pointerId);
-      setIsHeaderDragging(true);
-      tactile.trigger("dragStart");
       event.stopPropagation();
-    },
-    [dragOffset.x, dragOffset.y, draggable, tactile],
-  );
 
-  const handleHeaderPointerMove = useCallback((event: ModalPointerEvent): void => {
-    const session = headerDragSessionRef.current;
-    const pointerId = event.pointerId ?? 0;
-    if (session === null || session.pointerId !== pointerId) {
-      return;
-    }
-    setDragOffset({
-      x: session.originX + (event.clientX - session.startX),
-      y: session.originY + (event.clientY - session.startY),
-    });
-  }, []);
-
-  const handleHeaderPointerEnd = useCallback(
-    (event: ModalPointerEvent): void => {
-      const session = headerDragSessionRef.current;
-      const pointerId = event.pointerId ?? 0;
-      if (session === null || session.pointerId !== pointerId) {
-        return;
-      }
-      headerDragSessionRef.current = null;
-      safeReleasePointerCapture(event.currentTarget, pointerId);
-      setIsHeaderDragging(false);
-      tactile.trigger("snap");
+      // The pointer stays free until the press becomes a drag, so its first movement can land
+      // outside the header. Follow it on the page; once captured the header receives everything.
+      const header = event.currentTarget;
+      stopHeaderDragWatch();
+      stopHeaderDragWatchRef.current = watchUncapturedPointer(
+        pointerId,
+        (nativeEvent) => {
+          handleHeaderPointerMove({
+            clientX: nativeEvent.clientX,
+            clientY: nativeEvent.clientY,
+            pointerId,
+            currentTarget: header,
+            stopPropagation: (): void => undefined,
+          });
+          if (headerDragSessionRef.current?.activated !== false) {
+            stopHeaderDragWatch();
+          }
+        },
+        () => {
+          stopHeaderDragWatch();
+          if (headerDragSessionRef.current?.activated === false) {
+            headerDragSessionRef.current = null;
+          }
+        },
+      );
     },
-    [tactile],
+    [dragOffset.x, dragOffset.y, draggable, handleHeaderPointerMove, stopHeaderDragWatch],
   );
 
   const handleBackdropPointerDown = useCallback((): void => {
@@ -333,6 +417,7 @@ export function Modal(props: ModalProps): ReactElement | null {
   return (
     <PortalPrimitive
       disabled={props.portalDisabled}
+      layer={config.layout.zIndex.modal + depth * 10}
       onRequestClose={handleEscape}
       visible={presence.isMounted}
     >
@@ -606,7 +691,7 @@ export function Modal(props: ModalProps): ReactElement | null {
                     position: "absolute",
                     top: 0,
                     bottom: 0,
-                    right: -Math.floor(resize.hitWidthPx / 2),
+                    insetInlineEnd: -Math.floor(resize.hitWidthPx / 2),
                     width: resize.hitWidthPx,
                     zIndex: 2,
                     display: "flex",
@@ -634,7 +719,7 @@ export function Modal(props: ModalProps): ReactElement | null {
                       style={{
                         position: "absolute",
                         top: "50%",
-                        right: resize.hitWidthPx + 8,
+                        insetInlineEnd: resize.hitWidthPx + 8,
                         transform: "translateY(-50%)",
                         paddingInline: tokens.spacing["2"] ?? 8,
                         paddingBlock: tokens.spacing["1"] ?? 4,

@@ -65,6 +65,59 @@ await describe("DiffViewer", async () => {
     }
   });
 
+  await it("leaves modified n/p shortcuts to the browser, labels removed-line comments, and keeps code left-to-right", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", layout: { direction: "rtl" } }, scheme: "light" },
+        createElement(DiffViewer, {
+          before: BEFORE_TEXT,
+          after: AFTER_TEXT,
+          contextLines: 1,
+          onAddComment: () => undefined,
+          testId: "keys",
+        }),
+      ),
+    );
+
+    try {
+      const region = view.container.querySelector('[role="region"]');
+      assert.ok(region !== null);
+
+      const printShortcut = new KeyboardEvent("keydown", {
+        key: "p",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        region.dispatchEvent(printShortcut);
+      });
+      assert.equal(printShortcut.defaultPrevented, false);
+
+      const nextHunk = new KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true });
+      act(() => {
+        region.dispatchEvent(nextHunk);
+      });
+      assert.equal(nextHunk.defaultPrevented, true);
+
+      assert.equal(
+        view.getByTestId("keys-comment-old-7").getAttribute("aria-label"),
+        "Add comment on removed line 7",
+      );
+      assert.equal(
+        view.getByTestId("keys-comment-new-7").getAttribute("aria-label"),
+        "Add comment on line 7",
+      );
+
+      const codeCells = [...view.container.querySelectorAll('[dir="ltr"]')];
+      assert.ok(codeCells.some((cell) => cell.textContent === "new value"));
+      assert.ok(codeCells.some((cell) => cell.textContent === "old value"));
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("supports SSR rendering", () => {
     const html = renderSsr(
       createElement(

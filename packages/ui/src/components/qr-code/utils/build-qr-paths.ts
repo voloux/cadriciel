@@ -7,22 +7,6 @@ interface QrVectorPath {
   readonly fill: string;
 }
 
-function resolveVersionForCorrection(valueLength: number, level: QrErrorCorrection): number {
-  let baseVersion = 3;
-  if (valueLength <= 17) {
-    baseVersion = 1;
-  } else if (valueLength <= 32) {
-    baseVersion = 2;
-  }
-  if (level === "H") {
-    return Math.min(4, baseVersion + 2);
-  }
-  if (level === "Q") {
-    return Math.min(4, baseVersion + 1);
-  }
-  return baseVersion;
-}
-
 function roundNum(n: number): string {
   return String(Math.round(n * 100) / 100);
 }
@@ -48,8 +32,9 @@ export function buildQrPaths(options: {
     clearCenter,
   } = options;
 
-  const version = resolveVersionForCorrection(value.length, errorCorrection);
-  const matrix = encodeQrMatrix(value, { version });
+  // The quiet zone is laid out below, so ask the encoder for the bare symbol; its default pads
+  // 4 modules per side, which doubled the margin and shrank the code.
+  const matrix = encodeQrMatrix(value, { errorCorrection, quietZone: 0 });
   const moduleCount = matrix.length;
   const totalCells = moduleCount + quietZone * 2;
   const cellSize = size / totalCells;

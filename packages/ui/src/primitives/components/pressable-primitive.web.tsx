@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import type { CSSProperties, KeyboardEvent, MouseEvent, ReactElement } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
 import type { PressablePrimitiveProps } from "../types/pressable-primitive-props.js";
 
@@ -14,6 +14,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     rel,
     disabled,
     ariaDisabled,
+    ariaBusy,
     type,
     role,
     ariaLabel,
@@ -83,10 +84,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     [isEffectivelyDisabled, onPress],
   );
 
-  const handlePointerDown = useCallback((): void => {
-    if (isEffectivelyDisabled) {
-      return;
-    }
+  const startPress = useCallback((): void => {
     longPressFiredRef.current = false;
     isPressedRef.current = true;
     onPressIn?.();
@@ -97,7 +95,22 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         onLongPress();
       }, LONG_PRESS_MS);
     }
-  }, [isEffectivelyDisabled, onPressIn, onLongPress, clearLongPressTimer]);
+  }, [onPressIn, onLongPress, clearLongPressTimer]);
+
+  const handlePointerDown = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      if (isEffectivelyDisabled) {
+        return;
+      }
+      // Only the primary button presses. A right/middle click opens a native menu that swallows
+      // the pointerup, which left the press state stuck and fired onLongPress under the menu.
+      if (event.button > 0) {
+        return;
+      }
+      startPress();
+    },
+    [isEffectivelyDisabled, startPress],
+  );
 
   const handlePointerUp = useCallback((): void => {
     clearLongPressTimer();
@@ -137,15 +150,29 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         }
         return;
       }
+      // A consumer that handled the key in its own onKeyDown (and said so with preventDefault)
+      // owns the activation; pressing again here would run the action twice.
+      if (event.defaultPrevented) {
+        return;
+      }
       if (event.key === "Enter" || event.key === " ") {
         if (href === undefined) {
-          if (event.key === "Enter" && (type === "submit" || type === "reset")) {
+          // Submit/reset buttons keep their native activation (Enter on keydown, Space on keyup):
+          // it raises the click that both calls onPress and submits or resets the form.
+          if (type === "submit" || type === "reset") {
             return;
           }
           event.preventDefault();
+          // A held Space auto-repeats keydown; a native button activates once, on release.
+          if (event.key === " " && event.repeat) {
+            return;
+          }
           onPress?.();
         } else if (event.key === " ") {
           event.preventDefault();
+          if (event.repeat) {
+            return;
+          }
           onPress?.();
         }
       }
@@ -190,6 +217,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   if (isLink) {
     return (
       <a
+        aria-busy={ariaBusy === true ? true : undefined}
         aria-checked={ariaChecked}
         aria-controls={ariaControls}
         aria-current={ariaCurrent}
@@ -226,6 +254,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   }
 
   const sharedButtonProps = {
+    "aria-busy": ariaBusy === true ? true : undefined,
     "aria-checked": ariaChecked,
     "aria-controls": ariaControls,
     "aria-current": ariaCurrent,

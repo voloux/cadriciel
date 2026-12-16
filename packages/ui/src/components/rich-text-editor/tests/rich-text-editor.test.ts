@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { RichTextEditor } from "../../../../dist/components/rich-text-editor/index.js";
@@ -89,5 +89,43 @@ await describe("RichTextEditor", async () => {
     assert.ok(html.includes("Draft document"));
     assert.ok(html.includes("Undo"));
     assert.ok(html.includes("Redo"));
+  });
+  await it("drives its history from Ctrl+Z / Ctrl+Shift+Z and links the slash menu to the textarea", () => {
+    const values: string[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(RichTextEditor, {
+          defaultValue: "Hello",
+          id: "rte-field",
+          testId: "rte-kb",
+          onChange: (next) => {
+            values.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      assert.equal(tree.container.querySelectorAll("#rte-field").length, 1);
+      act(() => {
+        tree.getByTestId("rte-kb-format-bold").click();
+      });
+      const input = tree.getByTestId("rte-kb-input");
+
+      dispatchKey(input, "z", { ctrlKey: true });
+      assert.equal(values.at(-1), "Hello");
+      dispatchKey(input, "z", { ctrlKey: true, shiftKey: true });
+      assert.equal(values.at(-1), "Hello **bold**");
+
+      setTextAreaValue(input, "Notes /");
+      const activeId = input.getAttribute("aria-activedescendant") ?? "";
+      assert.ok(activeId.endsWith("-heading"));
+      assert.equal(input.getAttribute("aria-controls"), tree.getByTestId("rte-kb-slash-menu").id);
+      assert.equal(tree.getByTestId("rte-kb-slash-heading").getAttribute("id"), activeId);
+    } finally {
+      tree.unmount();
+    }
   });
 });

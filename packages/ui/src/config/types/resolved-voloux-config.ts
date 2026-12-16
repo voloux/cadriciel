@@ -103,11 +103,9 @@ export interface ResolvedVolouxConfig {
       readonly tintStrength: number;
     };
     readonly refraction: {
-      readonly index: number;
       readonly specularIntensity: number;
       readonly fresnelEdge: number;
-      readonly chromaticAberration: number;
-      readonly lightAngle: number | "pointer-reactive" | "gyro-reactive";
+      readonly lightAngle: number | "pointer-reactive";
     };
     readonly border: {
       readonly width: number;
@@ -118,8 +116,7 @@ export interface ResolvedVolouxConfig {
         | "gradient-rim"
         | "top-highlight"
         | "neon-edge"
-        | "bevel"
-        | "none";
+        | "bevel";
       readonly opacity: number;
       readonly colorMode: "subtle" | "strong" | "foreground" | "tone";
     };
@@ -181,11 +178,8 @@ export interface ResolvedVolouxConfig {
       readonly style: "solid" | "glow" | "double";
       readonly visibility: "keyboard-only" | "always";
     };
-    readonly haptics: {
-      readonly enabled: boolean;
-      readonly intensity: "subtle" | "standard" | "crisp";
-    };
-    readonly audio: { readonly enabled: boolean; readonly profile: "none" | "subtle" | "tactile" };
+    readonly haptics: "none" | "subtle" | "standard" | "crisp";
+    readonly audio: "none" | "subtle" | "tactile";
     readonly gestures: {
       readonly enabled: boolean;
       readonly swipeThresholdPx: number;

@@ -60,4 +60,14 @@ await describe("ToggleButton", async () => {
     assert.ok(html.includes('aria-pressed="true"'));
     assert.ok(html.includes("Bold"));
   });
+  await it("applies config.defaults.button.textTransform to the label", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { button: { textTransform: "uppercase" } } } },
+        createElement(ToggleButton, {}, "Bold"),
+      ),
+    );
+    assert.ok(html.includes("text-transform:uppercase"));
+  });
 });

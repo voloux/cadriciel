@@ -1,10 +1,11 @@
 import { useCallback, useId, useMemo, useState } from "react";
 
-import { MotionView, useCollapsible, useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { MotionView, useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { renderTextSlot } from "../../../utils/render-text-slot.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -40,7 +41,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
-  const haptics = useHaptics(config.interaction.haptics);
+  const haptics = useTactileFeedback();
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const generatedId = useId();
@@ -221,8 +222,11 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
             gridTemplateRows: collapsible.isExpanded ? "1fr" : "0fr",
             opacity: collapsible.isExpanded ? 1 : 0,
             pointerEvents: collapsible.isExpanded ? undefined : "none",
+            // Collapsed-but-mounted content (keepMounted) must leave the tab order too;
+            // the delay lets the close animation finish before it disappears.
+            visibility: collapsible.isExpanded ? undefined : "hidden",
             transition: animateLayout
-              ? "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
+              ? `grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard), visibility 0s linear ${collapsible.isExpanded ? "0s" : "var(--vx-motion-duration-base)"}`
               : "none",
           }}
           testId={testId !== undefined ? `${testId}-content` : undefined}

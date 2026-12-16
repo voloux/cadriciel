@@ -16,6 +16,10 @@ export function createRangeMachine(options: {
   const isDual = options.initialValues.length === 2;
 
   function snap(value: number): number {
+    // NaN survives Math.min/Math.max and would be stored as a thumb value for good
+    if (Number.isNaN(value)) {
+      return min;
+    }
     const clamped = Math.max(min, Math.min(max, value));
     const steps = Math.round((clamped - min) / step);
     const snapped = min + steps * step;
@@ -44,6 +48,10 @@ export function createRangeMachine(options: {
     thumbIndex: 0 | 1,
     rawValue: number,
   ): readonly [number] | readonly [number, number] {
+    // A pointer ratio computed against a zero-width track is 0 / 0: keep the current values
+    if (Number.isNaN(rawValue)) {
+      return getValues();
+    }
     const next = snap(rawValue);
     if (!isDual) {
       low = next;
@@ -70,6 +78,9 @@ export function createRangeMachine(options: {
   }
 
   function panTrack(delta: number): readonly [number] | readonly [number, number] {
+    if (Number.isNaN(delta)) {
+      return getValues();
+    }
     if (!isDual) {
       low = snap(low + delta);
       return [low];

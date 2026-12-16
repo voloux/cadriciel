@@ -226,31 +226,35 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
             tier="floating"
             tone={tone}
           >
-            <Box
-              key={props.selectedCount}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                animation: reducedMotion
-                  ? undefined
-                  : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
-              }}
-            >
-              <TextPrimitive
-                as="span"
+            {/* Stable live region around the keyed (re-mounting) count so a changed
+                selection size is announced, not only animated. */}
+            <Box ariaLive="polite" role="status" style={{ display: "inline-flex" }}>
+              <Box
+                key={props.selectedCount}
                 style={{
-                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                  fontSize: tokens.typography.sm.fontSize,
-                  lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                  fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                  fontVariantNumeric: "tabular-nums",
-                  color: schemeTokens.foreground,
-                  whiteSpace: "nowrap",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  animation: reducedMotion
+                    ? undefined
+                    : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
                 }}
-                testId={props.testId !== undefined ? `${props.testId}-count` : undefined}
               >
-                {countText}
-              </TextPrimitive>
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                    fontSize: tokens.typography.sm.fontSize,
+                    lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                    fontVariantNumeric: "tabular-nums",
+                    color: schemeTokens.foreground,
+                    whiteSpace: "nowrap",
+                  }}
+                  testId={props.testId !== undefined ? `${props.testId}-count` : undefined}
+                >
+                  {countText}
+                </TextPrimitive>
+              </Box>
             </Box>
 
             <Box

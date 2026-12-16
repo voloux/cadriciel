@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { RadioGroup } from "../../../../dist/components/radio-group/index.js";
@@ -74,5 +74,66 @@ await describe("RadioGroup", async () => {
     assert.ok(html.includes('role="radiogroup"'));
     assert.ok(html.includes('role="radio"'));
     assert.ok(html.includes('aria-checked="true"'));
+  });
+
+  await it("moves with all four arrow keys, mirrors Left/Right in RTL, and never parks the tab stop on a disabled radio", () => {
+    const observed: string[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(RadioGroup, {
+          label: "Plan",
+          options: PLAN_OPTIONS,
+          defaultValue: "free",
+          orientation: "vertical",
+          testId: "arrows-radio",
+          onChange: (next: string) => {
+            observed.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const free = tree.getByTestId("arrows-radio-option-free");
+      const pro = tree.getByTestId("arrows-radio-option-pro");
+      dispatchKey(free, "ArrowRight");
+      assert.equal(pro.getAttribute("aria-checked"), "true");
+      dispatchKey(pro, "ArrowLeft");
+      assert.equal(free.getAttribute("aria-checked"), "true");
+      assert.deepEqual(observed, ["pro", "free"]);
+    } finally {
+      tree.unmount();
+    }
+
+    const rtlTree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", layout: { direction: "rtl" } } },
+        createElement(RadioGroup, {
+          label: "Plan",
+          options: PLAN_OPTIONS,
+          defaultValue: "enterprise",
+          orientation: "horizontal",
+          testId: "rtl-radio",
+        }),
+      ),
+    );
+
+    try {
+      const free = rtlTree.getByTestId("rtl-radio-option-free");
+      const pro = rtlTree.getByTestId("rtl-radio-option-pro");
+      // The selected option is disabled, so the first enabled radio holds the tab stop.
+      assert.equal(free.getAttribute("tabindex"), "0");
+      assert.equal(
+        rtlTree.getByTestId("rtl-radio-option-enterprise").getAttribute("tabindex"),
+        "-1",
+      );
+      dispatchKey(free, "ArrowLeft");
+      assert.equal(pro.getAttribute("aria-checked"), "true");
+    } finally {
+      rtlTree.unmount();
+    }
   });
 });

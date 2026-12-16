@@ -81,12 +81,21 @@ export function FilePickerPrimitive(props: FilePickerPrimitiveProps): ReactEleme
     [disabled, isDragging, onDragStateChange],
   );
 
-  const handleDragLeave = useCallback((): void => {
-    if (isDragging) {
-      setIsDragging(false);
-      onDragStateChange?.(false);
-    }
-  }, [isDragging, onDragStateChange]);
+  const handleDragLeave = useCallback(
+    (event: DragEvent<HTMLDivElement>): void => {
+      // dragleave bubbles from children and also fires on the zone itself whenever the pointer
+      // crosses onto one of its children; only a move to somewhere outside the zone ends the drag
+      const nextTarget = event.relatedTarget;
+      if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
+        return;
+      }
+      if (isDragging) {
+        setIsDragging(false);
+        onDragStateChange?.(false);
+      }
+    },
+    [isDragging, onDragStateChange],
+  );
 
   const handleDrop = useCallback(
     (event: DragEvent<HTMLDivElement>): void => {

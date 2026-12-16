@@ -59,7 +59,7 @@ Running the bundled `voloux-ui` CLI requires Node.js `>=22.0.0`.
 | Subpath                 | Contents                                                                                                                                                         |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@voloux/ui`            | Root barrel with all 126 components, eight interaction hooks, `VolouxProvider`, token utilities, and config helpers                                              |
-| `@voloux/ui/config`     | `validateConfig`, `resolveConfig`, `generateConfigJsonSchema`, `presetDefinitions`, and `validPresets`                                                           |
+| `@voloux/ui/config`     | `validateConfig`, `collectConfigIssues`, `resolveConfig`, `mergeConfig`, `generateConfigJsonSchema`, `configSchema`, `presetDefinitions`, and `validPresets`     |
 | `@voloux/ui/tokens`     | `compileTokens`, `auditTokenContrast`, `emitWebCss`, `emitTailwindThemeCss`, and `emitNativeTokenModule`                                                         |
 | `@voloux/ui/core`       | Headless state machines, virtual windowing, diffing, QR matrix encoding, and gesture geometry math                                                               |
 | `@voloux/ui/motion`     | Spring physics solvers, `MotionView`, `useSpringValue`, `useHaptics`, and `useTactileAudio`                                                                      |
@@ -72,12 +72,14 @@ _Source: `packages/ui/package.json`._
 
 ## `voloux-ui` CLI Commands
 
-| Command                                                   | Purpose                                                                                                    |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `voloux-ui init [--preset <name>] [--out <path>]`         | Writes a starter `voloux.config.json` (defaults to `liquid-glass`)                                         |
-| `voloux-ui validate [path]`                               | Validates a configuration file against the Voloux v1.0 schema                                              |
-| `voloux-ui compile [path] [--tailwind] [--out-dir <dir>]` | Compiles `voloux.css`, `voloux.tokens.native.ts`, `voloux.schema.json`, and optional `voloux.tailwind.css` |
-| `voloux-ui audit-contrast [path]`                         | Audits WCAG and APCA contrast ratios across light and dark token ramps                                     |
+| Command                                                     | Purpose                                                                                                                     |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `voloux-ui init [--preset <name>] [--out <path>] [--force]` | Writes a starter `voloux.config.json` (defaults to `liquid-glass`); refuses to overwrite an existing file without `--force` |
+| `voloux-ui validate [path]`                                 | Validates a configuration file against the Voloux v1.0 schema                                                               |
+| `voloux-ui compile [path] [--tailwind] [--out-dir <dir>]`   | Compiles `voloux.css`, `voloux.tokens.native.ts`, `voloux.schema.json`, and optional `voloux.tailwind.css`                  |
+| `voloux-ui audit-contrast [path]`                           | Audits WCAG and APCA contrast ratios across light and dark token ramps                                                      |
+
+Every command exits with code `1` and a readable message on stderr when the configuration file is missing, is not valid JSON, or violates the schema (each issue is listed with its JSON Pointer path). Flags accept both `--flag value` and `--flag=value`.
 
 _Source: `packages/ui/src/cli/utils/run-voloux-cli.ts` and `packages/ui/src/cli/commands/*.ts`._
 

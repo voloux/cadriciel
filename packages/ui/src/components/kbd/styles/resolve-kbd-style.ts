@@ -1,3 +1,5 @@
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -52,7 +54,7 @@ export function resolveKbdStyle(
     fontFamily: config.typography.fontFamily.mono.join(", "),
     fontSize: scale.fontSize,
     lineHeight: `${String(scale.lineHeight)}px`,
-    fontWeight: 500,
+    fontWeight: resolveFontWeight(config.typography.weights.medium),
     color: schemeTokens.foreground,
     textTransform: config.typography.uiTransform === "uppercase" ? "uppercase" : undefined,
     whiteSpace: "nowrap",

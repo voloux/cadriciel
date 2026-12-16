@@ -4,6 +4,8 @@ import type { ChangeEvent, CSSProperties, ReactElement } from "react";
 
 import type { TextInputPrimitiveProps } from "../types/text-input-primitive-props.js";
 
+const IME_PROCESS_KEY_CODE = 229;
+
 export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement {
   const {
     ref,
@@ -76,6 +78,10 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         multiline !== true &&
         !event.defaultPrevented &&
         !event.isComposing &&
+        // Safari reports isComposing=false on the Enter that confirms an IME candidate, but
+        // still marks the keydown with the IME keyCode
+        // oxlint-disable-next-line typescript/no-deprecated -- keyCode 229 is the only signal Safari gives for an IME-confirming Enter; `isComposing` is already false there.
+        event.keyCode !== IME_PROCESS_KEY_CODE &&
         disabled !== true &&
         readOnly !== true
       ) {

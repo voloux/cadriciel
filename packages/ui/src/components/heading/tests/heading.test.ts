@@ -109,4 +109,28 @@ await describe("Heading", async () => {
       tree.unmount();
     }
   });
+
+  await it("applies config.typography.weights to headings without clamping light or black weights", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            typographyScale: { weights: { bold: 300, semibold: 900 } },
+          },
+          scheme: "light",
+        },
+        createElement(Heading, { level: 1, testId: "light-heading" }, "Light display"),
+        createElement(Heading, { level: 3, testId: "black-heading" }, "Black section"),
+      ),
+    );
+
+    try {
+      assert.equal(tree.getByTestId("light-heading").style.fontWeight, "300");
+      assert.equal(tree.getByTestId("black-heading").style.fontWeight, "900");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

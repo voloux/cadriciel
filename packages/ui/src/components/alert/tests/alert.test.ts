@@ -53,4 +53,25 @@ await describe("Alert", async () => {
     assert.ok(html.includes('role="status"'));
     assert.ok(html.includes("FYI"));
   });
+
+  await it("announces warnings politely and lets role override the tone default", () => {
+    const warningHtml = renderSsr(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(Alert, { title: "Trial ends soon", tone: "warning" }),
+      ),
+    );
+    assert.ok(warningHtml.includes('role="status"'));
+    assert.equal(warningHtml.includes('role="alert"'), false);
+
+    const forcedHtml = renderSsr(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(Alert, { title: "Quota exceeded", tone: "warning", role: "alert" }),
+      ),
+    );
+    assert.ok(forcedHtml.includes('role="alert"'));
+  });
 });

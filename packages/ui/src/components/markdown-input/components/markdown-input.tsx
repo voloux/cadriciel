@@ -11,8 +11,10 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { resolveInputRadius } from "../../text-field/styles/resolve-input-radius.js";
 import { MarkdownPreview } from "./markdown-preview.js";
 
 import type { ReactElement } from "react";
@@ -112,6 +114,8 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const formField = useContext(FormFieldContext);
   const generatedId = useId();
   const textareaRef = useRef<unknown>(null);
+  const tabNodesRef = useRef<Map<MarkdownInputMode, unknown>>(new Map());
+  const isRtl = config.layout.direction === "rtl";
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -152,6 +156,29 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
       props.onModeChange?.(nextMode);
     },
     [props],
+  );
+
+  // APG tabs pattern: one tab stop, arrows / Home / End move between tabs.
+  const handleTabKeyDown = useCallback(
+    (event: { readonly key: string; readonly preventDefault: () => void }, index: number): void => {
+      let nextIndex = -1;
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        const forward = (event.key === "ArrowRight") !== isRtl;
+        nextIndex = (index + (forward ? 1 : -1) + MODE_TABS.length) % MODE_TABS.length;
+      } else if (event.key === "Home") {
+        nextIndex = 0;
+      } else if (event.key === "End") {
+        nextIndex = MODE_TABS.length - 1;
+      }
+      const nextTab = MODE_TABS[nextIndex];
+      if (nextTab === undefined) {
+        return;
+      }
+      event.preventDefault();
+      handleModeChange(nextTab.id);
+      focusDomElement(tabNodesRef.current.get(nextTab.id));
+    },
+    [handleModeChange, isRtl],
   );
 
   const handleShortcut = useCallback(
@@ -250,17 +277,18 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   }
 
   return (
-    <Box id={props.id} style={rootStyle} testId={props.testId}>
+    <Box style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
         focused={focused}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={resolveInputRadius(tokens, config.defaults.input.shape, true)}
         state={surfaceState}
         style={{
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
+          borderWidth: config.defaults.input.borderless && !isInvalid && !focused ? 0 : undefined,
           animation: shakeAnimation,
         }}
         tier="recessed"
@@ -287,16 +315,27 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             role="tablist"
             style={{ display: "flex", flexDirection: "row", gap: 4 }}
           >
-            {MODE_TABS.map((tab) => {
+            {MODE_TABS.map((tab, tabIndex) => {
               const isSelected = activeMode === tab.id;
               return (
                 <PressablePrimitive
                   ariaSelected={isSelected}
                   key={tab.id}
+                  onKeyDown={(event) => {
+                    handleTabKeyDown(event, tabIndex);
+                  }}
                   onPress={() => {
                     handleModeChange(tab.id);
                   }}
+                  ref={(node: unknown) => {
+                    if (node === null) {
+                      tabNodesRef.current.delete(tab.id);
+                    } else {
+                      tabNodesRef.current.set(tab.id, node);
+                    }
+                  }}
                   role="tab"
+                  tabIndex={isSelected ? 0 : -1}
                   style={{
                     paddingBlock: 4,
                     paddingInline: 10,

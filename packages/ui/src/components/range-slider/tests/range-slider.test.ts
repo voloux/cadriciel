@@ -8,6 +8,14 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { RangeSlider } from "../../../../dist/components/range-slider/index.js";
 
+function firePointer(element: Element, type: string, clientX: number, clientY = 0): void {
+  act(() => {
+    element.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }),
+    );
+  });
+}
+
 await describe("RangeSlider", async () => {
   await it("enforces minGap and updates start/end thumbs via keyboard", () => {
     const observed: Array<readonly [number, number]> = [];
@@ -93,5 +101,41 @@ await describe("RangeSlider", async () => {
     );
     assert.ok(html.includes('aria-valuenow="10"'));
     assert.ok(html.includes('aria-valuenow="90"'));
+  });
+
+  await it("moves the end thumb when overlapping thumbs are pressed on their right", () => {
+    const observed: Array<readonly [number, number]> = [];
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(RangeSlider, {
+          min: 0,
+          max: 100,
+          step: 5,
+          defaultValue: [50, 50],
+          testId: "overlap-range",
+          onChange: (next: readonly [number, number]) => {
+            observed.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const track = view.getByTestId("overlap-range-track");
+      Object.defineProperty(track, "getBoundingClientRect", {
+        value: () => ({ left: 0, top: 0, width: 200, height: 24 }),
+      });
+      firePointer(track, "pointerdown", 160);
+      firePointer(track, "pointerup", 160);
+      assert.deepEqual(observed, [[50, 80]]);
+
+      firePointer(track, "pointerdown", 20);
+      firePointer(track, "pointerup", 20);
+      assert.deepEqual(observed.at(-1), [10, 80]);
+    } finally {
+      view.unmount();
+    }
   });
 });

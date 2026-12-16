@@ -366,7 +366,7 @@ const BRAND_PROFILES: readonly BrandProfile[] = [
         surface: { dark: "#181818" },
         surfaceRecessed: { dark: "#242424" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       defaults: {
         button: { emphasis: "solid", shape: "pill", fontWeight: "bold" },
         input: { emphasis: "soft", shape: "pill" },
@@ -426,7 +426,7 @@ const BRAND_PROFILES: readonly BrandProfile[] = [
         surfaceRecessed: { dark: "#2B2D31" },
         foreground: { dark: "#F2F3F5" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       defaults: {
         button: { emphasis: "solid", shape: "rounded", fontWeight: "medium" },
         input: { emphasis: "soft", shape: "rounded" },
@@ -1183,7 +1183,7 @@ const HOLDOUT_BRAND_PROFILES: readonly BrandProfile[] = [
         surfaceRecessed: { dark: "#2A2A2A" },
         foreground: { dark: "#FFFFFF" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       defaults: {
         button: { emphasis: "solid", shape: "rounded", fontWeight: "bold" },
         input: { emphasis: "soft", shape: "rounded" },
@@ -2059,7 +2059,7 @@ const HOLDOUT_BRAND_PROFILES: readonly BrandProfile[] = [
         surfaceRecessed: { dark: "#1E1E22" },
         foreground: { dark: "#FFFFFF" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       typographyScale: { headingLetterSpacing: -0.025, tabularNumerals: true },
       defaults: {
         button: { emphasis: "solid", shape: "pill", fontWeight: "bold" },
@@ -2251,7 +2251,7 @@ const HOLDOUT_BRAND_PROFILES: readonly BrandProfile[] = [
         surfaceRecessed: { light: "#E7E0EC" },
         foreground: { light: "#1D1B20" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       defaults: {
         button: { emphasis: "solid", shape: "pill", fontWeight: "medium" },
         input: { emphasis: "soft", shape: "rounded" },

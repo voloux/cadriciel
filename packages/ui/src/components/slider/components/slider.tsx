@@ -10,6 +10,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { buildSliderTicks } from "../utils/build-slider-ticks.js";
 
 import type { ReactElement } from "react";
@@ -284,6 +285,7 @@ export function Slider(props: SliderProps): ReactElement {
     >
       <MeasuredView onMeasure={handleMeasure} style={{ position: "relative", width: "100%" }}>
         <Box
+          onLostPointerCapture={handleTrackPointerUp}
           onPointerCancel={handleTrackPointerUp}
           onPointerDown={handleTrackPointerDown}
           onPointerMove={handleTrackPointerMove}
@@ -356,7 +358,7 @@ export function Slider(props: SliderProps): ReactElement {
                 as="span"
                 style={{
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: 600,
+                  fontWeight: resolveFontWeight(config.typography.weights.semibold),
                   fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.canvas,
                   whiteSpace: "nowrap",

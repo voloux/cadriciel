@@ -4,6 +4,7 @@ import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
@@ -26,6 +27,7 @@ export function Chip(props: ChipProps): ReactElement {
   const [focused, setFocused] = useState(false);
   const [removeHovered, setRemoveHovered] = useState(false);
   const [removeFocused, setRemoveFocused] = useState(false);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const variant = props.variant ?? "filter";
   const selected = props.selected === true;
@@ -215,7 +217,7 @@ export function Chip(props: ChipProps): ReactElement {
           }}
           onFocus={() => {
             if (!disabled) {
-              setFocused(true);
+              setFocused(focusModality.shouldShowFocusRing());
             }
           }}
           onHoverIn={() => {
@@ -265,7 +267,7 @@ export function Chip(props: ChipProps): ReactElement {
             }}
             onFocus={() => {
               if (!disabled) {
-                setRemoveFocused(true);
+                setRemoveFocused(focusModality.shouldShowFocusRing());
               }
             }}
             onHoverIn={() => {

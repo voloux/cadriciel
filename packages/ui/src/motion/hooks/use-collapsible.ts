@@ -106,6 +106,9 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
 
   const isExpanded = activePhase === "open";
   const isMounted = keepMounted || activePhase !== "closed";
+  // While closing, the content must stay visible and unclamped: `visibility` is not transitioned
+  // and a zero max-height empties the grid track, so hiding here would end the collapse at once.
+  const isHidden = activePhase === "closed" || activePhase === "opening";
 
   const containerStyle = useMemo<CSSProperties>(() => {
     const transition =
@@ -120,19 +123,19 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
       transition,
     };
 
-    if (!isExpanded) {
+    if (isHidden) {
       style.visibility = "hidden";
     }
 
     return style;
-  }, [canAnimate, effectiveDurationMs, isExpanded]);
+  }, [canAnimate, effectiveDurationMs, isExpanded, isHidden]);
 
   const innerStyle = useMemo<CSSProperties>(
     () =>
-      isExpanded
-        ? { overflow: "hidden", minHeight: 0 }
-        : { overflow: "hidden", minHeight: 0, maxHeight: 0 },
-    [isExpanded],
+      isHidden
+        ? { overflow: "hidden", minHeight: 0, maxHeight: 0 }
+        : { overflow: "hidden", minHeight: 0 },
+    [isHidden],
   );
 
   return useMemo<CollapsibleResult>(

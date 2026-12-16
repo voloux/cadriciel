@@ -55,9 +55,11 @@ await describe("FloatingActionButton", async () => {
       });
       const noteAction = tree.getByTestId("main-fab-action-note");
       act(() => {
+        noteAction.focus();
         noteAction.click();
       });
       assert.equal(createdNote, 1);
+      assert.equal(tree.container.ownerDocument.activeElement, fab);
       assert.equal(fab.getAttribute("aria-expanded"), "false");
     } finally {
       tree.unmount();

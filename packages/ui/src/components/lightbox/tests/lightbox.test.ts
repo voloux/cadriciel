@@ -25,6 +25,19 @@ function getPortalElement(id: string): HTMLElement {
   return el;
 }
 
+const renderLightbox = (open: boolean) =>
+  createElement(
+    VolouxProvider,
+    { config: { preset: "elevated", motion: { reducedMotion: "instant" } } },
+    createElement(Lightbox, {
+      open,
+      onOpenChange: () => {},
+      items: GALLERY_ITEMS,
+      initialIndex: 1,
+      testId: "reopen",
+    }),
+  );
+
 await describe("Lightbox", async () => {
   await it("navigates with arrows and thumbnails, zooms via keys/buttons/double-click, and closes on Escape", () => {
     const closedStates: boolean[] = [];
@@ -126,5 +139,35 @@ await describe("Lightbox", async () => {
     );
     assert.ok(openHtml.includes('role="dialog"'));
     assert.ok(openHtml.includes("Pacific horizon"));
+  });
+
+  await it("starts every open from initialIndex at 100% zoom", () => {
+    const tree = renderWeb(renderLightbox(true));
+
+    try {
+      const dialog = getPortalElement("reopen-dialog");
+      assert.ok(getPortalElement("reopen-counter").textContent.includes("2 / 3"));
+      act(() => {
+        dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      act(() => {
+        dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "+", bubbles: true }));
+      });
+      assert.ok(getPortalElement("reopen-counter").textContent.includes("3 / 3"));
+      assert.ok(getPortalElement("reopen-zoom-level").textContent.includes("150%"));
+
+      tree.rerender(renderLightbox(false));
+      assert.equal(document.querySelector('[data-testid="reopen-dialog"]'), null);
+
+      tree.rerender(renderLightbox(true));
+      assert.ok(getPortalElement("reopen-counter").textContent.includes("2 / 3"));
+      assert.ok(getPortalElement("reopen-zoom-level").textContent.includes("100%"));
+      assert.equal(
+        getPortalElement("reopen-counter").parentElement?.getAttribute("aria-live"),
+        "polite",
+      );
+    } finally {
+      tree.unmount();
+    }
   });
 });

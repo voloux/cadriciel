@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 
-import { useCollapsible, useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { resolveTimelineTone } from "../utils/resolve-timeline-tone.js";
 
@@ -27,7 +28,22 @@ function resolveNodeEmphasis(status: TimelineStatus): "solid" | "soft" | "outlin
   return "outline";
 }
 
-function renderNodeIcon(status: TimelineStatus, dotColor: string): ReactElement | null {
+/** Text alternative for the statuses that are otherwise conveyed by colour and icon only. */
+function resolveNodeStatusLabel(status: TimelineStatus): string | undefined {
+  if (status === "completed") {
+    return "Completed";
+  }
+  if (status === "error") {
+    return "Error";
+  }
+  return undefined;
+}
+
+function renderNodeIcon(
+  status: TimelineStatus,
+  dotColor: string,
+  dotRadius: number,
+): ReactElement | null {
   if (status === "completed") {
     return <Icon name="check-lg" size={12} />;
   }
@@ -38,7 +54,7 @@ function renderNodeIcon(status: TimelineStatus, dotColor: string): ReactElement 
     return (
       <Box
         as="span"
-        style={{ width: 8, height: 8, borderRadius: 9999, backgroundColor: dotColor }}
+        style={{ width: 8, height: 8, borderRadius: dotRadius, backgroundColor: dotColor }}
       />
     );
   }
@@ -74,14 +90,17 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  // Height animation is a layout transition: brands can switch those off on their own.
+  const animateLayout = config.motion.layoutTransitions && !reducedMotion;
   const detailsCollapsible = useCollapsible({
     open: isExpanded,
-    durationMs: reducedMotion ? 0 : undefined,
+    durationMs: animateLayout ? undefined : 0,
   });
 
   const status: TimelineStatus = item.status ?? "upcoming";
   const tone = resolveTimelineTone(status, item.tone);
   const emphasis = resolveNodeEmphasis(status);
+  const statusLabel = resolveNodeStatusLabel(status);
   const connectorColor =
     status === "completed" ? schemeTokens.ramps[tone].step9 : schemeTokens.borderSubtle;
 
@@ -112,9 +131,11 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
       >
         <Box style={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
           <SurfaceFrame
+            ariaLabel={statusLabel}
             as="span"
             emphasis={emphasis}
             radius={tokens.radii.full}
+            role={statusLabel !== undefined ? "img" : undefined}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -129,7 +150,7 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
             tier="base"
             tone={tone}
           >
-            {renderNodeIcon(status, schemeTokens.ramps[tone].step9)}
+            {renderNodeIcon(status, schemeTokens.ramps[tone].step9, tokens.radii.full)}
           </SurfaceFrame>
         </Box>
 
@@ -197,7 +218,7 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                 fontFamily,
                 fontSize: tokens.typography.xs.fontSize,
                 lineHeight: `${tokens.typography.xs.lineHeight}px`,
-                fontVariantNumeric: "tabular-nums",
+                fontVariantNumeric: config.typography.tabularNumerals ? "tabular-nums" : undefined,
                 color: schemeTokens.foregroundMuted,
               }}
             >
@@ -222,7 +243,9 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
         ) : null}
 
         {item.details !== undefined ? (
-          <Box style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <Box
+            style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1.5"] ?? 6 }}
+          >
             <PressablePrimitive
               ariaControls={detailsId}
               ariaExpanded={isExpanded}
@@ -232,7 +255,7 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 4,
+                gap: tokens.spacing["1"] ?? 4,
                 padding: 0,
                 margin: 0,
                 borderWidth: 0,
@@ -273,7 +296,7 @@ function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                   gridTemplateRows: detailsCollapsible.isExpanded ? "1fr" : "0fr",
                   opacity: detailsCollapsible.isExpanded ? 1 : 0,
                   pointerEvents: detailsCollapsible.isExpanded ? undefined : "none",
-                  transition: reducedMotion
+                  transition: !animateLayout
                     ? "none"
                     : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
                 }}
@@ -307,7 +330,9 @@ export function Timeline(props: TimelineProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const haptics = useTactileFeedback();
+  // Two timelines without an `id` must not share details ids (aria-controls would cross over).
+  const generatedId = useId();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -363,7 +388,7 @@ export function Timeline(props: TimelineProps): ReactElement {
     >
       {items.map((item, index) => (
         <TimelineItemRow
-          detailsId={`${id ?? "voloux-timeline"}-details-${item.id}`}
+          detailsId={`${id ?? generatedId}-details-${item.id}`}
           isExpanded={expandedIds.has(item.id)}
           isHorizontal={isHorizontal}
           isLast={index === items.length - 1}

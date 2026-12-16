@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
 import {
   MotionView,
@@ -20,10 +20,13 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { Calendar } from "../../calendar/components/calendar.js";
 import { formatIsoDate } from "../../calendar/utils/format-iso-date.js";
 import { parseIsoDate } from "../../calendar/utils/parse-iso-date.js";
+import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 
 import type { ReactElement } from "react";
 
@@ -44,7 +47,7 @@ function getTodayIso(override: string | undefined): string {
     return override;
   }
   const now = new Date();
-  return formatIsoDate(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return formatIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 const DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 240, height: 40 };
@@ -145,6 +148,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
+  const formField = useContext(FormFieldContext);
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
   const presentation = useAdaptivePresentation();
@@ -153,6 +157,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const popoverId = useId();
   const containerRef = useRef<unknown>(null);
+  const triggerRef = useRef<unknown>(null);
+  const isRtl = config.layout.direction === "rtl";
 
   const isControlled = props.value !== undefined;
   const [uncontrolledValue, setUncontrolledValue] = useState<string | null>(
@@ -171,7 +177,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const [triggerHovered, setTriggerHovered] = useState(false);
   const [triggerFocused, setTriggerFocused] = useState(false);
 
-  const isDisabled = props.disabled === true;
+  const isDisabled = props.disabled === true || formField?.disabled === true;
+  const isInvalid = formField?.invalid === true;
   const isReadOnly = props.readOnly === true;
   const tone = props.tone ?? "brand";
   const displayValue = draftText ?? committedValue ?? "";
@@ -183,7 +190,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   useOutsidePress(containerRef, closeOverlay, open);
 
-  const { onChange, minDate, maxDate, todayDate } = props;
+  const { onChange, minDate, maxDate, todayDate, disabledDates } = props;
 
   const commitDate = useCallback(
     (nextValue: string | null): void => {
@@ -192,6 +199,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           return;
         }
         if (maxDate !== undefined && nextValue > maxDate) {
+          return;
+        }
+        if (disabledDates?.includes(nextValue) === true) {
           return;
         }
       }
@@ -208,8 +218,12 @@ export function DatePicker(props: DatePickerProps): ReactElement {
         onChange(nextValue);
       }
     },
-    [isControlled, minDate, maxDate, onChange],
+    [isControlled, minDate, maxDate, disabledDates, onChange],
   );
+
+  const restoreTriggerFocus = useCallback((): void => {
+    focusDomElement(triggerRef.current);
+  }, []);
 
   const handleTextChange = useCallback(
     (nextText: string): void => {
@@ -238,8 +252,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
       haptics.trigger("selection");
       commitDate(isoDate);
       setOpen(false);
+      restoreTriggerFocus();
     },
-    [isDisabled, isReadOnly, haptics, commitDate],
+    [isDisabled, isReadOnly, haptics, commitDate, restoreTriggerFocus],
   );
 
   const handleToday = useCallback((): void => {
@@ -250,7 +265,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     haptics.trigger("selection");
     commitDate(todayIso);
     setOpen(false);
-  }, [isDisabled, isReadOnly, todayDate, haptics, commitDate]);
+    restoreTriggerFocus();
+  }, [isDisabled, isReadOnly, todayDate, haptics, commitDate, restoreTriggerFocus]);
 
   const handleClear = useCallback((): void => {
     if (isDisabled || isReadOnly) {
@@ -259,20 +275,29 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     haptics.trigger("impactLight");
     commitDate(null);
     setOpen(false);
-  }, [isDisabled, isReadOnly, haptics, commitDate]);
+    restoreTriggerFocus();
+  }, [isDisabled, isReadOnly, haptics, commitDate, restoreTriggerFocus]);
+
+  const openOverlay = useCallback((): void => {
+    setAnchorRect(readAnchorRect(containerRef.current));
+    // Always reopen on the committed value's month, not wherever the last session navigated to.
+    const parsedCommitted = parseIsoDate(committedValue);
+    setViewYear(parsedCommitted?.year);
+    setViewMonth(parsedCommitted?.month);
+    setOpen(true);
+  }, [committedValue]);
 
   const handleToggle = useCallback((): void => {
     if (isDisabled || isReadOnly) {
       return;
     }
     haptics.trigger("impactLight");
-    setOpen((prev) => {
-      if (!prev) {
-        setAnchorRect(readAnchorRect(containerRef.current));
-      }
-      return !prev;
-    });
-  }, [isDisabled, isReadOnly, haptics]);
+    if (open) {
+      closeOverlay();
+    } else {
+      openOverlay();
+    }
+  }, [isDisabled, isReadOnly, haptics, open, closeOverlay, openOverlay]);
 
   const handleKeyDown = useCallback(
     (event: DatePickerKeyEvent): void => {
@@ -286,11 +311,32 @@ export function DatePicker(props: DatePickerProps): ReactElement {
       }
       if ((event.key === "ArrowDown" || event.key === "Enter") && !open) {
         event.preventDefault();
-        setAnchorRect(readAnchorRect(containerRef.current));
-        setOpen(true);
+        openOverlay();
       }
     },
-    [isDisabled, isReadOnly, open, closeOverlay],
+    [isDisabled, isReadOnly, open, closeOverlay, openOverlay],
+  );
+
+  // The trigger is a button: Enter/Space already toggle through onPress, so routing Enter
+  // through handleKeyDown as well would open and immediately close the popover.
+  const handleTriggerKeyDown = useCallback(
+    (event: DatePickerKeyEvent): void => {
+      if (event.key !== "Enter") {
+        handleKeyDown(event);
+      }
+    },
+    [handleKeyDown],
+  );
+
+  const handlePopoverKeyDown = useCallback(
+    (event: DatePickerKeyEvent): void => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeOverlay();
+        restoreTriggerFocus();
+      }
+    },
+    [closeOverlay, restoreTriggerFocus],
   );
 
   const handleCalendarMonthChange = useCallback((nextYear: number, nextMonth: number): void => {
@@ -330,7 +376,19 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     frameState = "disabled";
   } else if (inputFocused || open) {
     frameState = "focus";
+  } else if (isInvalid) {
+    frameState = "invalid";
   }
+
+  let inputRadius = tokens.radii.md;
+  if (config.defaults.input.shape === "pill") {
+    inputRadius = tokens.radii.full;
+  } else if (config.defaults.input.shape === "sharp") {
+    inputRadius = 0;
+  }
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !inputFocused && !open;
+  const mediumWeight = resolveFontWeight(config.typography.weights.medium);
+  const semiboldWeight = resolveFontWeight(config.typography.weights.semibold);
 
   let popoverAnimation: string | undefined;
   if (!reducedMotion) {
@@ -349,7 +407,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={config.defaults.input.emphasis}
-        radius={tokens.radii.md}
+        radius={inputRadius}
         state={frameState}
         style={{
           display: "flex",
@@ -358,18 +416,25 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           minHeight: tokens.controlHeights.md,
           paddingInline: tokens.spacing["2.5"] ?? 10,
           gap: tokens.spacing["2"] ?? 8,
+          borderWidth: isBorderless ? 0 : undefined,
           boxSizing: "border-box",
         }}
         tier="recessed"
-        tone="neutral"
+        tone={isInvalid ? "danger" : "neutral"}
       >
         <TextInputPrimitive
           ariaControls={popoverId}
+          ariaDescribedBy={formField?.describedBy}
           ariaExpanded={open}
-          ariaLabel={props.ariaLabel ?? "Date"}
+          ariaInvalid={isInvalid ? true : undefined}
+          ariaLabel={props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Date")}
+          ariaRequired={formField?.required === true ? true : undefined}
           disabled={isDisabled}
+          id={formField?.fieldId}
           onBlur={() => {
             setInputFocused(false);
+            // Drop text that never became a committed date so the field shows the real value.
+            setDraftText(null);
           }}
           onChangeText={handleTextChange}
           onFocus={() => {
@@ -413,9 +478,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           onHoverOut={() => {
             setTriggerHovered(false);
           }}
-          onKeyDown={handleKeyDown}
+          onKeyDown={handleTriggerKeyDown}
           onPress={handleToggle}
-          role="combobox"
+          ref={triggerRef}
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -461,161 +526,163 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   ...(openUpward
                     ? { bottom: "100%", marginBottom: tokens.spacing["1.5"] ?? 6 }
                     : { top: "100%", marginTop: tokens.spacing["1.5"] ?? 6 }),
-                  left: 0,
+                  insetInlineStart: 0,
                   zIndex: config.layout.zIndex.popover,
                   pointerEvents: popoverPresence.phase === "exiting" ? "none" : undefined,
                 }
           }
           tier="micro"
         >
-          <SurfaceFrame
-            ariaLabel={props.ariaLabel ?? "Choose date"}
-            emphasis="soft"
-            id={popoverId}
-            padding={tokens.spacing["2"] ?? 8}
-            radius={tokens.radii.lg}
-            role="dialog"
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: tokens.spacing["2"] ?? 8,
-              transformOrigin: openUpward ? "bottom left" : "top left",
-              animation: popoverAnimation,
-            }}
-            testID={prefix !== undefined ? `${prefix}popover` : undefined}
-            tier="floating"
-            tone="neutral"
-          >
-            {props.presets !== undefined && props.presets.length > 0 ? (
+          <Box onKeyDown={handlePopoverKeyDown}>
+            <SurfaceFrame
+              ariaLabel={props.ariaLabel ?? "Choose date"}
+              emphasis="soft"
+              id={popoverId}
+              padding={tokens.spacing["2"] ?? 8}
+              radius={tokens.radii.lg}
+              role="dialog"
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: tokens.spacing["2"] ?? 8,
+                transformOrigin: `${openUpward ? "bottom" : "top"} ${isRtl ? "right" : "left"}`,
+                animation: popoverAnimation,
+              }}
+              testID={prefix !== undefined ? `${prefix}popover` : undefined}
+              tier="floating"
+              tone="neutral"
+            >
+              {props.presets !== undefined && props.presets.length > 0 ? (
+                <Box
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: tokens.spacing["1.5"] ?? 6,
+                    paddingBottom: tokens.spacing["1.5"] ?? 6,
+                    borderWidth: 0,
+                    borderBottomWidth: 1,
+                    borderStyle: "solid",
+                    borderBottomColor: schemeTokens.borderSubtle,
+                  }}
+                  testId={prefix !== undefined ? `${prefix}presets` : undefined}
+                >
+                  {props.presets.map((preset) => {
+                    const isPresetSelected = committedValue === preset.value;
+                    return (
+                      <DatePickerActionButton
+                        ariaPressed={isPresetSelected}
+                        key={`${preset.label}-${preset.value}`}
+                        label={preset.label}
+                        onPress={() => {
+                          handleSelectDate(preset.value);
+                        }}
+                        pressOpacity={config.interaction.press.opacity}
+                        pressScale={config.interaction.press.scale}
+                        reducedMotion={reducedMotion}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          paddingInline: tokens.spacing["2"] ?? 8,
+                          paddingBlock: tokens.spacing["1"] ?? 4,
+                          borderRadius: tokens.radii.full,
+                          borderWidth: 1,
+                          borderStyle: "solid",
+                          borderColor: isPresetSelected
+                            ? schemeTokens.ramps[tone].step7
+                            : schemeTokens.borderSubtle,
+                          backgroundColor: isPresetSelected
+                            ? schemeTokens.ramps[tone].step3
+                            : schemeTokens.canvas,
+                          color: isPresetSelected
+                            ? schemeTokens.ramps[tone].step11
+                            : schemeTokens.foreground,
+                          fontSize: tokens.typography.xs.fontSize,
+                          fontWeight: isPresetSelected ? semiboldWeight : mediumWeight,
+                          cursor: "pointer",
+                        }}
+                        testId={
+                          prefix !== undefined
+                            ? `${prefix}preset-${preset.label.toLowerCase().replaceAll(/\s+/g, "-")}`
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </Box>
+              ) : null}
+
+              <Calendar
+                disabledDates={props.disabledDates}
+                embedded
+                firstDayOfWeek={props.firstDayOfWeek}
+                maxDate={maxDate}
+                minDate={minDate}
+                month={viewMonth}
+                onMonthChange={handleCalendarMonthChange}
+                onSelectDate={handleSelectDate}
+                testId={prefix !== undefined ? `${prefix}calendar` : undefined}
+                todayDate={todayDate}
+                tone={tone}
+                value={committedValue}
+                year={viewYear}
+              />
+
               <Box
                 style={{
                   display: "flex",
                   flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: tokens.spacing["1.5"] ?? 6,
-                  paddingBottom: tokens.spacing["1.5"] ?? 6,
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  paddingTop: tokens.spacing["1.5"] ?? 6,
                   borderWidth: 0,
-                  borderBottomWidth: 1,
+                  borderTopWidth: 1,
                   borderStyle: "solid",
-                  borderBottomColor: schemeTokens.borderSubtle,
+                  borderTopColor: schemeTokens.borderSubtle,
                 }}
-                testId={prefix !== undefined ? `${prefix}presets` : undefined}
               >
-                {props.presets.map((preset) => {
-                  const isPresetSelected = committedValue === preset.value;
-                  return (
-                    <DatePickerActionButton
-                      ariaPressed={isPresetSelected}
-                      key={`${preset.label}-${preset.value}`}
-                      label={preset.label}
-                      onPress={() => {
-                        handleSelectDate(preset.value);
-                      }}
-                      pressOpacity={config.interaction.press.opacity}
-                      pressScale={config.interaction.press.scale}
-                      reducedMotion={reducedMotion}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        paddingInline: tokens.spacing["2"] ?? 8,
-                        paddingBlock: tokens.spacing["1"] ?? 4,
-                        borderRadius: tokens.radii.full,
-                        borderWidth: 1,
-                        borderStyle: "solid",
-                        borderColor: isPresetSelected
-                          ? schemeTokens.ramps[tone].step7
-                          : schemeTokens.borderSubtle,
-                        backgroundColor: isPresetSelected
-                          ? schemeTokens.ramps[tone].step3
-                          : schemeTokens.canvas,
-                        color: isPresetSelected
-                          ? schemeTokens.ramps[tone].step11
-                          : schemeTokens.foreground,
-                        fontSize: tokens.typography.xs.fontSize,
-                        fontWeight: isPresetSelected ? 600 : 500,
-                        cursor: "pointer",
-                      }}
-                      testId={
-                        prefix !== undefined
-                          ? `${prefix}preset-${preset.label.toLowerCase().replaceAll(/\s+/g, "-")}`
-                          : undefined
-                      }
-                    />
-                  );
-                })}
+                <DatePickerActionButton
+                  label="Today"
+                  onPress={handleToday}
+                  pressOpacity={config.interaction.press.opacity}
+                  pressScale={config.interaction.press.scale}
+                  reducedMotion={reducedMotion}
+                  style={{
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: tokens.radii.sm,
+                    borderWidth: 0,
+                    backgroundColor: schemeTokens.ramps[tone].step3,
+                    color: schemeTokens.ramps[tone].step11,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: mediumWeight,
+                    cursor: "pointer",
+                  }}
+                  testId={prefix !== undefined ? `${prefix}today` : undefined}
+                />
+
+                <DatePickerActionButton
+                  label="Clear"
+                  onPress={handleClear}
+                  pressOpacity={config.interaction.press.opacity}
+                  pressScale={config.interaction.press.scale}
+                  reducedMotion={reducedMotion}
+                  style={{
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: tokens.radii.sm,
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
+                    color: schemeTokens.foregroundMuted,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: mediumWeight,
+                    cursor: "pointer",
+                  }}
+                  testId={prefix !== undefined ? `${prefix}clear` : undefined}
+                />
               </Box>
-            ) : null}
-
-            <Calendar
-              disabledDates={props.disabledDates}
-              embedded
-              firstDayOfWeek={props.firstDayOfWeek}
-              maxDate={maxDate}
-              minDate={minDate}
-              month={viewMonth}
-              onMonthChange={handleCalendarMonthChange}
-              onSelectDate={handleSelectDate}
-              testId={prefix !== undefined ? `${prefix}calendar` : undefined}
-              todayDate={todayDate}
-              tone={tone}
-              value={committedValue}
-              year={viewYear}
-            />
-
-            <Box
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingTop: tokens.spacing["1.5"] ?? 6,
-                borderWidth: 0,
-                borderTopWidth: 1,
-                borderStyle: "solid",
-                borderTopColor: schemeTokens.borderSubtle,
-              }}
-            >
-              <DatePickerActionButton
-                label="Today"
-                onPress={handleToday}
-                pressOpacity={config.interaction.press.opacity}
-                pressScale={config.interaction.press.scale}
-                reducedMotion={reducedMotion}
-                style={{
-                  paddingInline: tokens.spacing["2"] ?? 8,
-                  paddingBlock: tokens.spacing["1"] ?? 4,
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 0,
-                  backgroundColor: schemeTokens.ramps[tone].step3,
-                  color: schemeTokens.ramps[tone].step11,
-                  fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: 500,
-                  cursor: "pointer",
-                }}
-                testId={prefix !== undefined ? `${prefix}today` : undefined}
-              />
-
-              <DatePickerActionButton
-                label="Clear"
-                onPress={handleClear}
-                pressOpacity={config.interaction.press.opacity}
-                pressScale={config.interaction.press.scale}
-                reducedMotion={reducedMotion}
-                style={{
-                  paddingInline: tokens.spacing["2"] ?? 8,
-                  paddingBlock: tokens.spacing["1"] ?? 4,
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                  color: schemeTokens.foregroundMuted,
-                  fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: 500,
-                  cursor: "pointer",
-                }}
-                testId={prefix !== undefined ? `${prefix}clear` : undefined}
-              />
-            </Box>
-          </SurfaceFrame>
+            </SurfaceFrame>
+          </Box>
         </MotionView>
       ) : null}
     </Box>

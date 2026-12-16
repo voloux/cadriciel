@@ -101,6 +101,83 @@ await describe("ChatComposer", async () => {
     }
   });
 
+  await it("does not send on Enter during IME composition and exposes the highlighted suggestion", () => {
+    const sent: string[] = [];
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(ChatComposer, {
+          defaultValue: "konnichiwa",
+          onSend: (text) => {
+            sent.push(text);
+          },
+          testId: "ime",
+        }),
+      ),
+    );
+
+    try {
+      const input = view.getByTestId("ime-input");
+      act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            bubbles: true,
+            cancelable: true,
+            isComposing: true,
+          }),
+        );
+      });
+      assert.deepEqual(sent, []);
+
+      act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+        );
+      });
+      assert.deepEqual(sent, ["konnichiwa"]);
+      assert.equal(input.getAttribute("aria-activedescendant"), null);
+    } finally {
+      view.unmount();
+    }
+
+    const suggestView = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(ChatComposer, {
+          defaultValue: "ping @a",
+          mentions: [
+            { id: "u-alice", label: "alice", trigger: "@" },
+            { id: "u-avery", label: "avery", trigger: "@" },
+          ],
+          testId: "suggest",
+        }),
+      ),
+    );
+
+    try {
+      const input = suggestView.getByTestId("suggest-input");
+      const list = suggestView.getByTestId("suggest-suggestions");
+      assert.equal(input.getAttribute("aria-controls"), list.id);
+
+      const firstOption = suggestView.getByTestId("suggest-suggestion-u-alice");
+      const secondOption = suggestView.getByTestId("suggest-suggestion-u-avery");
+      assert.notEqual(firstOption.id, "");
+      assert.equal(input.getAttribute("aria-activedescendant"), firstOption.id);
+      act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+        );
+      });
+      assert.equal(input.getAttribute("aria-activedescendant"), secondOption.id);
+      assert.equal(secondOption.getAttribute("aria-selected"), "true");
+    } finally {
+      suggestView.unmount();
+    }
+  });
+
   await it("supports SSR rendering", () => {
     const html = renderSsr(
       createElement(

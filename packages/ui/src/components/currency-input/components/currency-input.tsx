@@ -10,6 +10,8 @@ import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { mergeDescribedBy } from "../../form-field/utils/merge-described-by.js";
+import { resolveInputRadius } from "../../text-field/styles/resolve-input-radius.js";
 import { parseCurrencyToMinorUnits } from "../utils/parse-currency-to-minor-units.js";
 
 import type { ReactElement } from "react";
@@ -63,6 +65,20 @@ function toScrubEvent(event: {
   };
 }
 
+function startedOnChildElement(event: object): boolean {
+  if (!("target" in event) || !("currentTarget" in event)) {
+    return false;
+  }
+  const { target, currentTarget } = event;
+  return (
+    typeof target === "object" &&
+    target !== null &&
+    typeof currentTarget === "object" &&
+    currentTarget !== null &&
+    target !== currentTarget
+  );
+}
+
 export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -99,7 +115,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
   const inputId = props.id ?? formField?.fieldId ?? `vx-currency-input-${generatedId}`;
-  const describedBy = props.ariaDescribedBy ?? formField?.describedBy;
+  const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
@@ -175,7 +191,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
       }
       event.preventDefault();
       const direction = event.key === "ArrowUp" ? 1 : -1;
-      const multiplier = event.shiftKey ? 10 : 1;
+      const multiplier = event.shiftKey ? config.interaction.scrubbing.coarseMultiplier : 1;
       const rawNext = currentMinorUnits + direction * majorUnitStep * multiplier;
       const next = allowNegative ? Math.trunc(rawNext) : Math.max(0, Math.trunc(rawNext));
       if (next === currentMinorUnits) {
@@ -192,6 +208,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
     [
       allowNegative,
       commitMinorUnits,
+      config.interaction.scrubbing.coarseMultiplier,
       currentMinorUnits,
       isDisabled,
       isReadOnly,
@@ -226,7 +243,9 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
     setFocused(false);
     if (draftText !== undefined) {
       const parsed = parseCurrencyToMinorUnits(draftText, exponent, allowNegative);
-      if (parsed !== undefined) {
+      // Typing already reported every parsed value; re-emitting an unchanged amount on
+      // blur made simply tabbing through the field look like an edit.
+      if (parsed !== undefined && parsed !== currentMinorUnits) {
         if (!isControlled) {
           setUncontrolledMinorUnits(parsed);
         }
@@ -236,7 +255,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
       }
       setDraftText(undefined);
     }
-  }, [draftText, exponent, allowNegative, isControlled, onChangeMinorUnits]);
+  }, [draftText, exponent, allowNegative, isControlled, onChangeMinorUnits, currentMinorUnits]);
 
   const handleSelectCurrency = useCallback(
     (nextCurrency: string): void => {
@@ -265,6 +284,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   }, []);
 
   const surfaceState = deriveCurrencyState(isDisabled, isInvalid, focused, hovered);
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const isNegative = currentMinorUnits < 0;
   const displayValue = draftText ?? formattedDisplay;
@@ -301,7 +321,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         emphasis={emphasis}
         focused={focused}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={resolveInputRadius(tokens, config.defaults.input.shape)}
         state={surfaceState}
         style={{
           display: "flex",
@@ -312,6 +332,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           gap: tokens.spacing["2"] ?? 8,
           width: "100%",
           boxSizing: "border-box",
+          borderWidth: isBorderless ? 0 : undefined,
           fontVariantNumeric: "tabular-nums",
           animation: shakeAnimation,
           transition: reducedMotion
@@ -380,6 +401,12 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
             onPointerDown={
               scrubEnabled
                 ? (event) => {
+                    // Scrubbing captures the pointer on this group, which retargets the
+                    // following click away from the pressed currency button. A press
+                    // that starts on a button therefore must not begin a scrub.
+                    if (startedOnChildElement(event)) {
+                      return;
+                    }
                     scrub.handlers.onPointerDown(toScrubEvent(event));
                   }
                 : undefined

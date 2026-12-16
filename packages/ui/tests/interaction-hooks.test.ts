@@ -237,24 +237,14 @@ function useDoubleTapProbe(props: {
 }
 
 await describe("Phase 2 configurable interaction hooks", async () => {
-  await it("useTactileFeedback triggers haptics and respects config.interaction.haptics.enabled", () => {
+  await it("useTactileFeedback triggers haptics and respects scalar config.interaction.haptics", () => {
     let snapshot: TactileSnapshot | undefined;
     const onCapture = (value: TactileSnapshot): void => {
       snapshot = value;
     };
 
-    const enabledConfig = createTestConfig({
-      interaction: {
-        haptics: { enabled: true, intensity: "standard" },
-        audio: { enabled: false, profile: "none" },
-      },
-    });
-    const disabledConfig = createTestConfig({
-      interaction: {
-        haptics: { enabled: false, intensity: "standard" },
-        audio: { enabled: false, profile: "none" },
-      },
-    });
+    const enabledConfig = createTestConfig({ interaction: { haptics: "standard", audio: "none" } });
+    const disabledConfig = createTestConfig({ interaction: { haptics: "none", audio: "none" } });
 
     const view = renderWeb(
       createElement(
@@ -305,7 +295,7 @@ await describe("Phase 2 configurable interaction hooks", async () => {
         {
           config: createTestConfig({
             interaction: {
-              haptics: { enabled: true },
+              haptics: "standard",
               gestures: { enabled: true, swipeThresholdPx: 50, rubberBand: true },
             },
           }),
@@ -400,6 +390,318 @@ await describe("Phase 2 configurable interaction hooks", async () => {
     }
   });
 
+  await it("useSwipeGesture captures the pointer only once the axis locks, never on taps or off-axis drags", async () => {
+    let snapshot: SwipeSnapshot | undefined;
+    let cancels = 0;
+    const captured: number[] = [];
+    const released: number[] = [];
+    const target = {
+      setPointerCapture: (pointerId: number): void => {
+        captured.push(pointerId);
+      },
+      hasPointerCapture: (pointerId: number): boolean =>
+        captured.includes(pointerId) && !released.includes(pointerId),
+      releasePointerCapture: (pointerId: number): void => {
+        released.push(pointerId);
+      },
+    };
+
+    const onCapture = (value: SwipeSnapshot): void => {
+      snapshot = value;
+    };
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: createTestConfig({
+            interaction: { gestures: { enabled: true, swipeThresholdPx: 50 } },
+          }),
+        },
+        createElement(useSwipeProbe, {
+          axis: "horizontal",
+          onSwipeCancel: () => {
+            cancels += 1;
+          },
+          onCapture,
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(snapshot !== undefined);
+
+      // Tap: pointerdown must not capture, or the click is retargeted away from child buttons
+      act(() => {
+        snapshot?.handlers.onPointerDown({
+          pointerId: 11,
+          clientX: 100,
+          clientY: 50,
+          timeStamp: 10,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, []);
+      act(() => {
+        snapshot?.handlers.onPointerMove({
+          pointerId: 11,
+          clientX: 103,
+          clientY: 50,
+          timeStamp: 20,
+          currentTarget: target,
+        });
+        snapshot?.handlers.onPointerUp({
+          pointerId: 11,
+          clientX: 103,
+          clientY: 50,
+          timeStamp: 30,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, []);
+      assert.deepEqual(released, []);
+      assert.equal(cancels, 0);
+
+      // Off-axis (vertical) drag on a horizontal swipe is never captured
+      act(() => {
+        snapshot?.handlers.onPointerDown({
+          pointerId: 12,
+          clientX: 100,
+          clientY: 50,
+          timeStamp: 40,
+          currentTarget: target,
+        });
+        snapshot?.handlers.onPointerMove({
+          pointerId: 12,
+          clientX: 102,
+          clientY: 90,
+          timeStamp: 60,
+          currentTarget: target,
+        });
+        snapshot?.handlers.onPointerUp({
+          pointerId: 12,
+          clientX: 102,
+          clientY: 90,
+          timeStamp: 70,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, []);
+      assert.equal(snapshot.isSwiping, false);
+
+      // On-axis drag: captured exactly once, at the move that locks the axis
+      act(() => {
+        snapshot?.handlers.onPointerDown({
+          pointerId: 13,
+          clientX: 100,
+          clientY: 50,
+          timeStamp: 100,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, []);
+      act(() => {
+        snapshot?.handlers.onPointerMove({
+          pointerId: 13,
+          clientX: 112,
+          clientY: 51,
+          timeStamp: 120,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, [13]);
+      assert.equal(snapshot.isSwiping, true);
+      act(() => {
+        snapshot?.handlers.onPointerMove({
+          pointerId: 13,
+          clientX: 130,
+          clientY: 51,
+          timeStamp: 400,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, [13]);
+      act(() => {
+        snapshot?.handlers.onPointerUp({
+          pointerId: 13,
+          clientX: 130,
+          clientY: 51,
+          timeStamp: 700,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(released, [13]);
+      assert.equal(cancels, 1);
+
+      // Uncaptured pointer released outside the element (pointerup only reaches the document):
+      // the stale gesture is dropped, so later hover moves of that pointer do not swipe
+      act(() => {
+        snapshot?.handlers.onPointerDown({
+          pointerId: 14,
+          clientX: 100,
+          clientY: 50,
+          timeStamp: 800,
+          currentTarget: target,
+        });
+      });
+      await act(async () => {
+        globalThis.document.dispatchEvent(
+          new PointerEvent("pointerup", { pointerId: 14, bubbles: true }),
+        );
+        await waitMs(10);
+      });
+      act(() => {
+        snapshot?.handlers.onPointerMove({
+          pointerId: 14,
+          clientX: 180,
+          clientY: 50,
+          timeStamp: 900,
+          currentTarget: target,
+        });
+      });
+      assert.equal(snapshot.isSwiping, false);
+      assert.equal(snapshot.offsetPx, 0);
+      assert.deepEqual(captured, [13]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("useScrubDrag captures the pointer only past the tap slop and ends an uncaptured session on outside release", async () => {
+    let snapshot: ScrubSnapshot | undefined;
+    const values: number[] = [];
+    const captured: number[] = [];
+    const target = {
+      setPointerCapture: (pointerId: number): void => {
+        captured.push(pointerId);
+      },
+    };
+
+    const onCapture = (value: ScrubSnapshot): void => {
+      snapshot = value;
+    };
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: createTestConfig({
+            interaction: { scrubbing: { enabled: true, sensitivity: 1 } },
+          }),
+        },
+        createElement(useScrubProbe, {
+          value: 10,
+          min: 0,
+          max: 100,
+          step: 1,
+          pixelsPerStep: 10,
+          onValueChange: (next) => {
+            values.push(next);
+          },
+          onCapture,
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(snapshot !== undefined);
+
+      // Tap with 2px jitter: never captured, so a child button still receives the click
+      act(() => {
+        snapshot?.handlers.onPointerDown({
+          pointerId: 21,
+          clientX: 50,
+          clientY: 10,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, []);
+      assert.equal(snapshot.isScrubbing, true);
+      act(() => {
+        snapshot?.handlers.onPointerMove({
+          pointerId: 21,
+          clientX: 52,
+          clientY: 10,
+          currentTarget: target,
+        });
+        snapshot?.handlers.onPointerUp({
+          pointerId: 21,
+          clientX: 52,
+          clientY: 10,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, []);
+      assert.equal(snapshot.isScrubbing, false);
+      assert.equal(values.length, 0);
+
+      // Real scrub: captured exactly once
+      act(() => {
+        snapshot?.handlers.onPointerDown({
+          pointerId: 22,
+          clientX: 50,
+          clientY: 10,
+          currentTarget: target,
+        });
+        snapshot?.handlers.onPointerMove({
+          pointerId: 22,
+          clientX: 70,
+          clientY: 10,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, [22]);
+      assert.equal(values.at(-1), 12);
+      act(() => {
+        snapshot?.handlers.onPointerMove({
+          pointerId: 22,
+          clientX: 90,
+          clientY: 10,
+          currentTarget: target,
+        });
+        snapshot?.handlers.onPointerUp({
+          pointerId: 22,
+          clientX: 90,
+          clientY: 10,
+          currentTarget: target,
+        });
+      });
+      assert.deepEqual(captured, [22]);
+      assert.equal(values.at(-1), 14);
+
+      // Uncaptured pointer released outside the element: session ends, hover moves do not scrub
+      act(() => {
+        snapshot?.handlers.onPointerDown({
+          pointerId: 23,
+          clientX: 50,
+          clientY: 10,
+          currentTarget: target,
+        });
+      });
+      assert.equal(snapshot.isScrubbing, true);
+      await act(async () => {
+        globalThis.document.dispatchEvent(
+          new PointerEvent("pointerup", { pointerId: 23, bubbles: true }),
+        );
+        await waitMs(10);
+      });
+      assert.equal(snapshot.isScrubbing, false);
+      const countBeforeHover = values.length;
+      act(() => {
+        snapshot?.handlers.onPointerMove({
+          pointerId: 23,
+          clientX: 120,
+          clientY: 10,
+          currentTarget: target,
+        });
+      });
+      assert.equal(values.length, countBeforeHover);
+      assert.deepEqual(captured, [22]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("useResizeHandle supports pointer drag, snapping, keyboard modifiers, double-click reset, and global disable", () => {
     let snapshot: ResizeSnapshot | undefined;
     const sizes: number[] = [];
@@ -415,7 +717,7 @@ await describe("Phase 2 configurable interaction hooks", async () => {
         {
           config: createTestConfig({
             interaction: {
-              haptics: { enabled: true },
+              haptics: "standard",
               resizing: {
                 enabled: true,
                 handleHitWidthPx: 14,

@@ -18,6 +18,7 @@ export { bootstrapIconNames } from "./constants/bootstrap-icon-names.js";
 export { bootstrapIconPaths } from "./constants/bootstrap-icon-paths.js";
 export { structuralIconPaths } from "./constants/structural-icon-paths.js";
 export { structuralToBootstrapIconMap } from "./constants/structural-to-bootstrap-icon-map.js";
+export { ClipboardAdapterContext } from "./context/clipboard-adapter-context.js";
 export { IconAdapterContext } from "./context/icon-adapter-context.js";
 export { IconDefaultsContext } from "./context/icon-defaults-context.js";
 export { VectorRendererAdapterContext } from "./context/vector-renderer-adapter-context.js";
@@ -36,6 +37,7 @@ export type { BootstrapIconPathEntry } from "./types/bootstrap-icon-path-entry.j
 export type { BoxProps } from "./types/box-props.js";
 export type { FilePickerPrimitiveProps } from "./types/file-picker-primitive-props.js";
 export type { FocusScopePrimitiveProps } from "./types/focus-scope-primitive-props.js";
+export type { ClipboardAdapter } from "./types/clipboard-adapter.js";
 export type { IconAdapter } from "./types/icon-adapter.js";
 export type { IconDefaults } from "./types/icon-defaults.js";
 export type { IconProps } from "./types/icon-props.js";

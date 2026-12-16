@@ -10,15 +10,21 @@ export function resolveSwipeCommit(options: {
   const absOffset = Math.abs(options.offset);
   const absVelocity = Math.abs(options.velocity);
   const sameDirection = options.offset * options.velocity >= 0;
+  const isFlick = absVelocity >= velocityThreshold;
 
-  const committedByDistance = absOffset >= thresholdPx;
-  const committedByVelocity = absVelocity >= velocityThreshold && sameDirection;
-
-  if (!committedByDistance && !committedByVelocity) {
+  // A flick back toward the origin cancels the swipe, even when it was dragged past the distance
+  // threshold; it must never commit in the direction opposite to the drag.
+  if (isFlick && !sameDirection) {
     return { committed: false, direction: "none" };
   }
 
-  const metric = absVelocity >= velocityThreshold ? options.velocity : options.offset;
+  const committedByDistance = absOffset >= thresholdPx;
+
+  if (!committedByDistance && !isFlick) {
+    return { committed: false, direction: "none" };
+  }
+
+  const metric = isFlick ? options.velocity : options.offset;
   if (metric > 0) {
     return { committed: true, direction: "positive" };
   }

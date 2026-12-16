@@ -324,7 +324,12 @@ export function RadioGroup(props: RadioGroupProps): ReactElement {
     return -1;
   }, [props.options.length, disabledIndices]);
 
-  const activeTabIndex = selectedIndex >= 0 ? selectedIndex : firstEnabledIndex;
+  // A disabled (native-disabled) option cannot hold the roving tab stop, or the group is unreachable.
+  const activeTabIndex =
+    selectedIndex >= 0 && !disabledIndices.includes(selectedIndex)
+      ? selectedIndex
+      : firstEnabledIndex;
+  const isRtl = config.layout.direction === "rtl";
 
   const { onChange, options } = props;
 
@@ -349,14 +354,22 @@ export function RadioGroup(props: RadioGroupProps): ReactElement {
       if (isGroupDisabled || !isRovingKey(event.key)) {
         return;
       }
+      // APG radiogroup: Down/Right select the next radio and Up/Left the previous one, whatever
+      // the visual orientation; Left/Right mirror in RTL.
+      let logicalKey: RovingKey = event.key;
+      if (event.key === "ArrowRight") {
+        logicalKey = isRtl ? "ArrowUp" : "ArrowDown";
+      } else if (event.key === "ArrowLeft") {
+        logicalKey = isRtl ? "ArrowDown" : "ArrowUp";
+      }
       const controller = createRovingFocusController({
         count: options.length,
-        orientation,
+        orientation: "vertical",
         wrap: true,
         initialIndex: currentIndex,
         disabledIndices,
       });
-      const nextIndex = controller.move(event.key);
+      const nextIndex = controller.move(logicalKey);
       if (nextIndex >= 0 && nextIndex !== currentIndex) {
         event.preventDefault();
         const nextOption = options[nextIndex];
@@ -366,7 +379,7 @@ export function RadioGroup(props: RadioGroupProps): ReactElement {
         }
       }
     },
-    [isGroupDisabled, options, orientation, disabledIndices, selectOption],
+    [isGroupDisabled, isRtl, options, disabledIndices, selectOption],
   );
 
   const wrapperStyle: PrimitiveStyle = useMemo(() => {

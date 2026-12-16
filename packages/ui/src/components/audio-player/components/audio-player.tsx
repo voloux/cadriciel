@@ -14,7 +14,9 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -31,6 +33,10 @@ import type { AudioPlayerProps } from "../types/audio-player-props.js";
 
 interface AudioKeyEvent {
   readonly key: string;
+  readonly defaultPrevented?: boolean | undefined;
+  readonly metaKey?: boolean | undefined;
+  readonly ctrlKey?: boolean | undefined;
+  readonly altKey?: boolean | undefined;
   readonly preventDefault: () => void;
   readonly stopPropagation: () => void;
 }
@@ -84,9 +90,14 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
-  const safeDuration = Math.max(1, durationSec);
+  const safeDuration = Number.isFinite(durationSec) ? Math.max(1, durationSec) : 1;
+  const clampTime = (value: number): number =>
+    Number.isFinite(value) ? Math.min(safeDuration, Math.max(0, value)) : 0;
   const isScrubbingRef = useRef<boolean>(false);
+  const pointerSeekHandledRef = useRef<boolean>(false);
   const isDraggingVolumeRef = useRef<boolean>(false);
   const lastVolumeRef = useRef<number>(1);
 
@@ -105,6 +116,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const [muteHovered, setMuteHovered] = useState<boolean>(false);
   const [mutePressed, setMutePressed] = useState<boolean>(false);
   const [volumeFocused, setVolumeFocused] = useState<boolean>(false);
+  const [waveformFocused, setWaveformFocused] = useState<boolean>(false);
   const muteMotion = usePressMotion({
     pressed: mutePressed,
     hovered: muteHovered,
@@ -125,10 +137,23 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
     hoverLift: config.interaction.hover.lift,
     reducedMotion,
   });
-  const [uncontrolledTime, setUncontrolledTime] = useState<number>(
-    Math.min(safeDuration, Math.max(0, controlledTime ?? 0)),
-  );
+  // `currentTimeSec` positions the playhead whenever it changes; between changes the media
+  // element drives the clock. There is no time-progress callback, so a strictly controlled
+  // value would freeze the clock and waveform for the whole playback.
+  const [timeSec, setTimeSec] = useState<number>(clampTime(controlledTime ?? 0));
+  const [syncedTimeProp, setSyncedTimeProp] = useState<number | undefined>(controlledTime);
+  if (!Object.is(syncedTimeProp, controlledTime)) {
+    setSyncedTimeProp(controlledTime);
+    if (controlledTime !== undefined) {
+      setTimeSec(clampTime(controlledTime));
+    }
+  }
   const [rate, setRate] = useState<number>(initialRate);
+  const [syncedRateProp, setSyncedRateProp] = useState<number>(initialRate);
+  if (!Object.is(syncedRateProp, initialRate)) {
+    setSyncedRateProp(initialRate);
+    setRate(initialRate);
+  }
   const [muted, setMuted] = useState<boolean>(false);
   const [volume, setVolume] = useState<number>(1);
   const [showRemaining, setShowRemaining] = useState<boolean>(false);
@@ -141,59 +166,73 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const effectiveVolume = muted ? 0 : volume;
   const isMuted = muted || volume === 0;
 
-  const activeTime =
-    controlledTime !== undefined
-      ? Math.min(safeDuration, Math.max(0, controlledTime))
-      : uncontrolledTime;
+  const activeTime = Math.min(safeDuration, timeSec);
   const progressRatio = activeTime / safeDuration;
 
   const seekTo = useCallback(
     (nextSec: number): void => {
-      const clamped = Math.min(safeDuration, Math.max(0, Math.round(nextSec)));
-      if (controlledTime === undefined) {
-        setUncontrolledTime(clamped);
-      }
+      const clamped = Number.isFinite(nextSec)
+        ? Math.min(safeDuration, Math.max(0, Math.round(nextSec)))
+        : 0;
+      setTimeSec(clamped);
       if (onSeek !== undefined) {
         onSeek(clamped);
       }
     },
-    [safeDuration, controlledTime, onSeek],
+    [safeDuration, onSeek],
   );
 
   const togglePlay = useCallback((): void => {
     tactile.trigger("impactLight");
-    setPlaying((prev) => {
-      const next = !prev;
-      if (onPlayChange !== undefined) {
-        onPlayChange(next);
-      }
-      return next;
-    });
-  }, [onPlayChange, tactile]);
+    // Notify outside the state updater: updaters may run twice (StrictMode) or during render.
+    const next = !playing;
+    setPlaying(next);
+    if (onPlayChange !== undefined) {
+      onPlayChange(next);
+    }
+  }, [playing, onPlayChange, tactile]);
+
+  const handleEnded = useCallback((): void => {
+    setPlaying(false);
+    if (onPlayChange !== undefined) {
+      onPlayChange(false);
+    }
+  }, [onPlayChange]);
 
   const cycleRate = useCallback((): void => {
     tactile.trigger("selection");
-    setRate((prev) => {
-      const currentIdx = audioPlaybackRates.indexOf(prev);
-      const nextRate = audioPlaybackRates[(currentIdx + 1) % audioPlaybackRates.length] ?? 1;
-      if (onPlaybackRateChange !== undefined) {
-        onPlaybackRateChange(nextRate);
+    const currentIdx = audioPlaybackRates.indexOf(rate);
+    const nextRate = audioPlaybackRates[(currentIdx + 1) % audioPlaybackRates.length] ?? 1;
+    setRate(nextRate);
+    if (onPlaybackRateChange !== undefined) {
+      onPlaybackRateChange(nextRate);
+    }
+  }, [rate, onPlaybackRateChange, tactile]);
+
+  // Logical (inline-start based) position of the pointer on a track, mirrored in RTL to match
+  // the fill, playhead and thumb, which are laid out with logical properties.
+  const resolvePointerRatio = useCallback(
+    (event: AudioScrubEvent): number | null => {
+      const rect = event.currentTarget?.getBoundingClientRect?.();
+      if (rect === undefined || rect.width <= 0) {
+        return null;
       }
-      return nextRate;
-    });
-  }, [onPlaybackRateChange, tactile]);
+      const physical = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      return isRtl ? 1 - physical : physical;
+    },
+    [isRtl],
+  );
 
   const seekFromPointer = useCallback(
     (event: AudioScrubEvent): boolean => {
-      const rect = event.currentTarget?.getBoundingClientRect?.();
-      if (rect !== undefined && rect.width > 0) {
-        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      const ratio = resolvePointerRatio(event);
+      if (ratio !== null) {
         seekTo(ratio * safeDuration);
         return true;
       }
       return false;
     },
-    [safeDuration, seekTo],
+    [resolvePointerRatio, safeDuration, seekTo],
   );
 
   const waveformDoubleTap = useDoubleTap({
@@ -212,7 +251,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
 
   const handleWaveformClick = useCallback(
     (event: AudioScrubEvent): void => {
-      if (!seekFromPointer(event)) {
+      if (pointerSeekHandledRef.current) {
+        // pointerdown already sought to this position; do not report the same seek twice.
+        pointerSeekHandledRef.current = false;
+      } else if (!seekFromPointer(event)) {
         seekTo(Math.min(safeDuration, Math.round(activeTime + safeDuration * 0.1)));
       }
       waveformDoubleTap.handleTap({
@@ -229,24 +271,30 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       isScrubbingRef.current = true;
       safeSetPointerCapture(event.currentTarget, event.pointerId);
       tactile.trigger("selection");
-      seekFromPointer(event);
+      pointerSeekHandledRef.current = seekFromPointer(event);
     },
     [seekFromPointer, tactile],
   );
 
   const handleWaveformPointerMove = useCallback(
     (event: AudioScrubEvent): void => {
-      const rect = event.currentTarget?.getBoundingClientRect?.();
-      if (rect !== undefined && rect.width > 0) {
-        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-        setHoverPreview({ ratio, seconds: Math.round(ratio * safeDuration) });
+      const ratio = resolvePointerRatio(event);
+      if (ratio !== null) {
+        const seconds = Math.round(ratio * safeDuration);
+        // Keep the previous object for sub-second jitter so a pointer sweep does not re-render
+        // the whole player on every event.
+        setHoverPreview((prev) =>
+          prev?.seconds === seconds && Math.abs(prev.ratio - ratio) < 0.005
+            ? prev
+            : { ratio, seconds },
+        );
       }
       if (!isScrubbingRef.current) {
         return;
       }
       seekFromPointer(event);
     },
-    [safeDuration, seekFromPointer],
+    [resolvePointerRatio, safeDuration, seekFromPointer],
   );
 
   const handleWaveformPointerLeave = useCallback((): void => {
@@ -276,13 +324,12 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
 
   const updateVolumeFromPointer = useCallback(
     (event: AudioScrubEvent): void => {
-      const rect = event.currentTarget?.getBoundingClientRect?.();
-      if (rect !== undefined && rect.width > 0) {
-        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      const ratio = resolvePointerRatio(event);
+      if (ratio !== null) {
         commitVolume(ratio);
       }
     },
-    [commitVolume],
+    [commitVolume, resolvePointerRatio],
   );
 
   const handleVolumePointerDown = useCallback(
@@ -351,7 +398,17 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
 
   const handleRootKeyDown = useCallback(
     (event: AudioKeyEvent): void => {
-      if (event.key === " " || event.key === "Spacebar") {
+      // A focused control that already consumed the key (buttons activate on Space) must not
+      // also toggle playback, and browser/app chords such as Ctrl+M or Cmd+K are not ours.
+      if (
+        event.defaultPrevented === true ||
+        event.metaKey === true ||
+        event.ctrlKey === true ||
+        event.altKey === true
+      ) {
+        return;
+      }
+      if (event.key === " " || event.key === "Spacebar" || event.key === "k" || event.key === "K") {
         event.preventDefault();
         event.stopPropagation();
         togglePlay();
@@ -422,6 +479,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
         inactiveColor: schemeTokens.ramps.neutral.step6,
         playing,
         reducedMotion,
+        mirrored: isRtl,
       }),
     [
       waveform,
@@ -432,6 +490,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       schemeTokens.ramps.neutral.step6,
       playing,
       reducedMotion,
+      isRtl,
     ],
   );
 
@@ -463,10 +522,11 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       <AudioPrimitive
         currentTime={activeTime}
         muted={isMuted}
+        onEnded={handleEnded}
         onTimeUpdate={(nextTime) => {
           const mediaTime = Math.round(nextTime);
-          if (controlledTime === undefined && !Number.isNaN(mediaTime) && mediaTime >= 0) {
-            setUncontrolledTime(Math.min(safeDuration, mediaTime));
+          if (!Number.isNaN(mediaTime) && mediaTime >= 0) {
+            setTimeSec(Math.min(safeDuration, mediaTime));
           }
         }}
         playbackRate={rate}
@@ -638,7 +698,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               }}
               onClick={updateVolumeFromPointer}
               onFocus={() => {
-                setVolumeFocused(true);
+                setVolumeFocused(shouldShowFocusRing());
               }}
               onKeyDown={handleVolumeKeyDown}
               onPointerCancel={handleVolumePointerUp}
@@ -653,8 +713,8 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 display: "flex",
                 alignItems: "center",
                 borderRadius: tokens.radii.full,
-                outline: volumeFocused ? `2px solid ${schemeTokens.focusRing}` : "none",
-                outlineOffset: 2,
+                outline: "none",
+                boxShadow: volumeFocused ? focusRingShadow : undefined,
                 cursor: "pointer",
                 touchAction: "none",
               }}
@@ -693,7 +753,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                   borderWidth: 1.5,
                   borderStyle: "solid",
                   borderColor: schemeTokens.canvas,
-                  transform: "translate(-50%, -50%)",
+                  transform: isRtl ? "translate(50%, -50%)" : "translate(-50%, -50%)",
                   pointerEvents: "none",
                 }}
               />
@@ -790,7 +850,13 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               ariaValueMin={0}
               ariaValueNow={Math.round(activeTime)}
               ariaValueText={formatAccessibleDuration(activeTime)}
+              onBlur={() => {
+                setWaveformFocused(false);
+              }}
               onClick={handleWaveformClick}
+              onFocus={() => {
+                setWaveformFocused(shouldShowFocusRing());
+              }}
               onKeyDown={handleSliderKeyDown}
               onPointerCancel={handleWaveformPointerUp}
               onPointerDown={handleWaveformPointerDown}
@@ -805,6 +871,9 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 cursor: "pointer",
                 width: "100%",
                 touchAction: "none",
+                borderRadius: tokens.radii.sm,
+                outline: "none",
+                boxShadow: waveformFocused ? focusRingShadow : undefined,
               }}
               tabIndex={0}
               testId={testId !== undefined ? `${testId}-waveform` : undefined}
@@ -836,11 +905,11 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                     position: "absolute",
                     bottom: "100%",
                     insetInlineStart: `${String(Math.min(95, Math.max(5, hoverPreview.ratio * 100)))}%`,
-                    transform: "translate(-50%, -4px)",
-                    paddingInline: 6,
-                    paddingBlock: 2,
+                    transform: isRtl ? "translate(50%, -4px)" : "translate(-50%, -4px)",
+                    paddingInline: tokens.spacing["1.5"] ?? 6,
+                    paddingBlock: tokens.spacing["0.5"] ?? 2,
                     borderRadius: tokens.radii.sm,
-                    backgroundColor: schemeTokens.scrim,
+                    backgroundColor: schemeTokens.ramps.neutral.step12,
                     pointerEvents: "none",
                     whiteSpace: "nowrap",
                     zIndex: 3,
@@ -851,9 +920,9 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                     as="span"
                     style={{
                       fontFamily: config.typography.fontFamily.mono.join(", "),
-                      fontSize: 10,
+                      fontSize: tokens.typography.xs.fontSize,
                       fontVariantNumeric: "tabular-nums",
-                      color: "#FAFAFA",
+                      color: schemeTokens.ramps.neutral.step1,
                     }}
                   >
                     {formatMediaClock(hoverPreview.seconds)}

@@ -51,4 +51,27 @@ await describe("ProgressBar", async () => {
     assert.ok(html.includes('role="progressbar"'));
     assert.equal(html.includes("aria-valuenow"), false);
   });
+
+  await it("names the bar after its visible label and sweeps the full track when indeterminate", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(ProgressBar, { testId: "named", label: "Uploading", value: 10 }),
+        createElement(ProgressBar, { testId: "unnamed", value: 10 }),
+        createElement(ProgressBar, { testId: "busy", indeterminate: true }),
+      ),
+    );
+
+    try {
+      assert.equal(view.getByTestId("named").getAttribute("aria-label"), "Uploading");
+      assert.equal(view.getByTestId("unnamed").getAttribute("aria-label"), "Progress");
+
+      const busyFill = view.getByTestId("busy-fill");
+      const isAnimated = busyFill.style.animation.includes("vx-indeterminate");
+      assert.equal(busyFill.style.width, isAnimated ? "100%" : "35%");
+    } finally {
+      view.unmount();
+    }
+  });
 });

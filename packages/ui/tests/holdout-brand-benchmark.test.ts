@@ -274,7 +274,7 @@ const HOLDOUT_BRAND_BENCHMARKS: readonly HoldoutBrandEntry[] = [
         surfaceRecessed: { dark: "#000000" },
         foreground: { dark: "#FFFFFF" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       defaults: {
         button: { emphasis: "solid", shape: "rounded", fontWeight: "bold" },
         input: { emphasis: "soft", shape: "rounded" },
@@ -1193,7 +1193,7 @@ const HOLDOUT_BRAND_BENCHMARKS: readonly HoldoutBrandEntry[] = [
         surface: { light: "#F5F5F5" },
         foreground: { light: "#000000" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       defaults: {
         button: { emphasis: "solid", shape: "pill", fontWeight: "bold" },
         input: { emphasis: "soft", shape: "pill" },
@@ -1391,10 +1391,7 @@ const HOLDOUT_BRAND_BENCHMARKS: readonly HoldoutBrandEntry[] = [
         surfaceRecessed: { light: "#ECE6F0" },
         foreground: { light: "#1D1B20" },
       },
-      surface: {
-        border: { width: 0, style: "none" },
-        elevation: { model: "ambient-glow", intensity: 0.35 },
-      },
+      surface: { border: { width: 0 }, elevation: { model: "ambient-glow", intensity: 0.35 } },
       defaults: {
         button: { emphasis: "solid", shape: "pill", fontWeight: "medium" },
         input: { emphasis: "soft", shape: "pill" },

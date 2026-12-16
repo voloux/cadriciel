@@ -26,6 +26,10 @@ export function Stack(props: StackProps): ReactElement {
 
   const resolvedDir = props.dir ?? config.layout.direction;
   const writingDirection: "ltr" | "rtl" = resolvedDir === "rtl" ? "rtl" : "ltr";
+  // The config default "auto" means "follow the document". Writing it out as dir="auto"
+  // would make the browser pick each stack's direction from its first strong character,
+  // flipping layouts that merely start with text in another script.
+  const dirAttribute = props.dir ?? (resolvedDir === "auto" ? undefined : resolvedDir);
 
   const reducedMotion =
     systemReducedMotion ||
@@ -66,7 +70,7 @@ export function Stack(props: StackProps): ReactElement {
     <Box
       ariaLabel={props.ariaLabel}
       as={props.as}
-      dir={resolvedDir}
+      dir={dirAttribute}
       id={props.id}
       ref={props.ref}
       role={props.role}

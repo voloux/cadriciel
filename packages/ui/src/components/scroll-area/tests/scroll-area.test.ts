@@ -63,4 +63,97 @@ await describe("ScrollArea", async () => {
       view.unmount();
     }
   });
+  await it("fades the correct edges for a negative RTL scroll offset", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { layout: { direction: "rtl" } } },
+        createElement(ScrollArea, { orientation: "horizontal", testId: "scroll-rtl" }, "Wide"),
+      ),
+    );
+
+    try {
+      const viewport = view.getByTestId("scroll-rtl-viewport");
+      Object.defineProperty(viewport, "scrollWidth", { value: 1000, configurable: true });
+      Object.defineProperty(viewport, "clientWidth", { value: 200, configurable: true });
+
+      // Scrolled 300px away from the inline start: both edges fade.
+      Object.defineProperty(viewport, "scrollLeft", { value: -300, configurable: true });
+      act(() => {
+        viewport.dispatchEvent(new Event("scroll", { bubbles: true }));
+      });
+      const midMask = viewport.style.maskImage;
+      assert.ok(midMask.includes("to left"));
+      assert.ok(midMask.includes("transparent 0px"));
+      assert.ok(midMask.includes("transparent 100%"));
+
+      // Scrolled all the way to the inline end: only the start edge fades.
+      Object.defineProperty(viewport, "scrollLeft", { value: -800, configurable: true });
+      act(() => {
+        viewport.dispatchEvent(new Event("scroll", { bubbles: true }));
+      });
+      const endMask = viewport.style.maskImage;
+      assert.ok(endMask.includes("transparent 0px"));
+      assert.ok(!endMask.includes("transparent 100%"));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("only starts drag-to-pan after the pointer travels", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(
+          ScrollArea,
+          { orientation: "horizontal", dragToPan: true, testId: "scroll-pan" },
+          "Wide",
+        ),
+      ),
+    );
+
+    try {
+      const wrapper = view.getByTestId("scroll-pan");
+      act(() => {
+        wrapper.dispatchEvent(
+          new MouseEvent("pointerdown", { clientX: 100, buttons: 1, bubbles: true }),
+        );
+      });
+      // A press alone is still a click candidate for nested controls.
+      assert.equal(wrapper.style.cursor, "grab");
+      act(() => {
+        wrapper.dispatchEvent(
+          new MouseEvent("pointermove", { clientX: 98, buttons: 1, bubbles: true }),
+        );
+      });
+      assert.equal(wrapper.style.cursor, "grab");
+      act(() => {
+        wrapper.dispatchEvent(
+          new MouseEvent("pointermove", { clientX: 60, buttons: 1, bubbles: true }),
+        );
+      });
+      assert.equal(wrapper.style.cursor, "grabbing");
+      assert.equal(view.getByTestId("scroll-pan-viewport").scrollLeft, 40);
+      act(() => {
+        wrapper.dispatchEvent(new MouseEvent("pointerup", { clientX: 60, bubbles: true }));
+      });
+      assert.equal(wrapper.style.cursor, "grab");
+
+      // A press released outside the area leaves no pan behind for the next hover.
+      act(() => {
+        wrapper.dispatchEvent(
+          new MouseEvent("pointerdown", { clientX: 100, buttons: 1, bubbles: true }),
+        );
+      });
+      act(() => {
+        wrapper.dispatchEvent(
+          new MouseEvent("pointermove", { clientX: 20, buttons: 0, bubbles: true }),
+        );
+      });
+      assert.equal(wrapper.style.cursor, "grab");
+    } finally {
+      view.unmount();
+    }
+  });
 });

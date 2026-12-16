@@ -58,6 +58,21 @@ function buildSchemeTokens(
   const brandSeed =
     customBrandInput !== undefined ? parseColorToOklch(customBrandInput) : seeds.brand;
 
+  // An explicitly configured semantic seed is part of the brand's palette, so it follows the same
+  // `preserveBrandSeed` contract as the brand color: kept exact when it passes ContrastGuard,
+  // instead of being re-shaped by the preset's chroma scale.
+  const buildSemanticRamp = (tone: keyof ResolvedVolouxConfig["color"]["semantic"]): TonalRamp =>
+    generateTonalRamp(
+      seeds[tone],
+      scheme,
+      config.color.chromaScale,
+      config.color.contrast,
+      false,
+      config.color.preserveBrandSeed && config.color.semantic[tone] !== undefined
+        ? { preserveExactSeed: true }
+        : undefined,
+    );
+
   const ramps: Record<SemanticTone, TonalRamp> = {
     neutral: generateTonalRamp(
       seeds.neutral,
@@ -75,37 +90,12 @@ function buildSchemeTokens(
       false,
       config.color.preserveBrandSeed ? { preserveExactSeed: true } : undefined,
     ),
-    secondary: generateTonalRamp(
-      seeds.secondary,
-      scheme,
-      config.color.chromaScale,
-      config.color.contrast,
-    ),
-    accent: generateTonalRamp(
-      seeds.accent,
-      scheme,
-      config.color.chromaScale,
-      config.color.contrast,
-    ),
-    success: generateTonalRamp(
-      seeds.success,
-      scheme,
-      config.color.chromaScale,
-      config.color.contrast,
-    ),
-    warning: generateTonalRamp(
-      seeds.warning,
-      scheme,
-      config.color.chromaScale,
-      config.color.contrast,
-    ),
-    danger: generateTonalRamp(
-      seeds.danger,
-      scheme,
-      config.color.chromaScale,
-      config.color.contrast,
-    ),
-    info: generateTonalRamp(seeds.info, scheme, config.color.chromaScale, config.color.contrast),
+    secondary: buildSemanticRamp("secondary"),
+    accent: buildSemanticRamp("accent"),
+    success: buildSemanticRamp("success"),
+    warning: buildSemanticRamp("warning"),
+    danger: buildSemanticRamp("danger"),
+    info: buildSemanticRamp("info"),
   };
 
   const customForegroundInput =

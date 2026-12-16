@@ -853,15 +853,9 @@ export function VolouxConfigStudio({
             {renderRange("Translucency Blur", "translucencyBlur", 0, 80, 1)}
             {renderRange("Translucency Saturation", "translucencySaturation", 0.5, 2.5, 0.05)}
             {renderRange("Tint Strength", "translucencyTintStrength", 0, 1, 0.02)}
-            {renderRange("Refraction Index", "refractionIndex", 1, 2, 0.05)}
             {renderRange("Specular Intensity", "specularIntensity", 0, 1, 0.02)}
-            {renderRange("Fresnel Edge", "fresnelEdge", 0, 1, 0.02)}
-            {renderRange("Chromatic Aberration", "chromaticAberration", 0, 1, 0.02)}
-            {renderSelect("Light Angle Mode", "lightAngleMode", [
-              "pointer-reactive",
-              "gyro-reactive",
-              "fixed",
-            ])}
+            {renderRange("Fresnel Edge", "fresnelEdge", 0, 2, 0.02)}
+            {renderSelect("Light Angle Mode", "lightAngleMode", ["pointer-reactive", "fixed"])}
             {renderRange("Fixed Light Angle (deg)", "lightAngleDeg", 0, 360, 5)}
             {renderRange("Border Width", "borderWidth", 0, 6, 0.5)}
             {renderSelect("Border Style", "borderStyle", [
@@ -872,7 +866,6 @@ export function VolouxConfigStudio({
               "top-highlight",
               "neon-edge",
               "bevel",
-              "none",
             ])}
             {renderRange("Border Opacity", "borderOpacity", 0, 1, 0.02)}
             {renderSelect("Border Color Mode", "borderColorMode", [
@@ -975,9 +968,12 @@ export function VolouxConfigStudio({
             {renderRange("Focus Ring Offset", "focusRingOffset", 0, 6, 0.5)}
             {renderSelect("Focus Ring Style", "focusRingStyle", ["solid", "glow", "double"])}
             {renderSelect("Focus Visibility", "focusRingVisibility", ["keyboard-only", "always"])}
-            {renderBool("Haptics Enabled", "hapticsEnabled")}
-            {renderSelect("Haptics Intensity", "hapticsIntensity", ["subtle", "standard", "crisp"])}
-            {renderBool("Audio Enabled", "audioEnabled")}
+            {renderSelect("Haptics Intensity", "hapticsIntensity", [
+              "none",
+              "subtle",
+              "standard",
+              "crisp",
+            ])}
             {renderSelect("Audio Profile", "audioProfile", ["none", "subtle", "tactile"])}
 
             <div

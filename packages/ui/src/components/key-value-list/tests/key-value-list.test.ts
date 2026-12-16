@@ -18,6 +18,12 @@ const METADATA = [
   },
   { key: "cluster", label: "Cluster ID", value: "cls-90210", copyable: true },
   {
+    key: "owner",
+    label: "Owner",
+    value: createElement("a", { href: "#owner" }, "Platform team"),
+    copyable: true,
+  },
+  {
     key: "status",
     label: "Status",
     value: "Healthy",
@@ -56,6 +62,8 @@ await describe("KeyValueList", async () => {
       const copyBtn = tree.getByTestId("meta-copy-cluster");
       assert.equal(copyBtn.getAttribute("aria-label"), "Copy Cluster ID");
       assert.equal(tree.container.querySelector('[data-testid="meta-copy-region"]'), null);
+      // A non-text value without copyValue has nothing to put on the clipboard.
+      assert.equal(tree.container.querySelector('[data-testid="meta-copy-owner"]'), null);
     } finally {
       tree.unmount();
     }

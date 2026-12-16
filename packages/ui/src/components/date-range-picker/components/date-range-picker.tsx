@@ -14,6 +14,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { Calendar } from "../../calendar/components/calendar.js";
 import { calendarMonthNames } from "../../calendar/constants/calendar-month-names.js";
 import { formatIsoDate } from "../../calendar/utils/format-iso-date.js";
@@ -71,7 +72,7 @@ function resolveAnchorYearMonth(
     return { year: fromRef.year, month: fromRef.month };
   }
   const now = new Date();
-  return { year: now.getUTCFullYear(), month: now.getUTCMonth() };
+  return { year: now.getFullYear(), month: now.getMonth() };
 }
 
 interface RangeActionButtonProps {
@@ -171,6 +172,7 @@ function RangeActionButton(btnProps: RangeActionButtonProps): ReactElement {
 
 interface RangeHeaderButtonProps {
   readonly ariaLabel: string;
+  readonly hitSlop?: number | undefined;
   readonly disabled: boolean;
   readonly style: PrimitiveStyle;
   readonly testId?: string | undefined;
@@ -188,6 +190,7 @@ interface RangeHeaderButtonProps {
 function RangeHeaderButton(btnProps: RangeHeaderButtonProps): ReactElement {
   const {
     ariaLabel,
+    hitSlop,
     disabled,
     style,
     testId,
@@ -224,6 +227,7 @@ function RangeHeaderButton(btnProps: RangeHeaderButtonProps): ReactElement {
       <PressablePrimitive
         ariaLabel={ariaLabel}
         disabled={disabled}
+        hitSlop={hitSlop}
         onBlur={onBlur}
         onFocus={onFocus}
         onHoverIn={() => {
@@ -288,6 +292,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
   const [leftView, setLeftView] = useState<CalendarView>("month");
   const [rightView, setRightView] = useState<CalendarView>("month");
   const [navDirection, setNavDirection] = useState<"left" | "right" | null>(null);
+  const [navEpoch, setNavEpoch] = useState(0);
   const [hoverDate, setHoverDate] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<{
     readonly start: string;
@@ -316,7 +321,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
     [props.presets, props.referenceDate],
   );
 
-  const { onChange } = props;
+  const { onChange, minDate, maxDate } = props;
 
   const commitRange = useCallback(
     (nextRange: DateRangeValue): void => {
@@ -337,6 +342,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
       }
       tactile.trigger("impactLight");
       setNavDirection(delta === 1 ? "left" : "right");
+      setNavEpoch((prev) => prev + 1);
       const shifted = new Date(Date.UTC(leftYear, leftMonth + delta, 1));
       setLeftYear(shifted.getUTCFullYear());
       setLeftMonth(shifted.getUTCMonth());
@@ -428,9 +434,19 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
       if (isNonInteractive) {
         return;
       }
+      let start = preset.start <= preset.end ? preset.start : preset.end;
+      let end = preset.start <= preset.end ? preset.end : preset.start;
+      if (minDate !== undefined && start < minDate) {
+        start = minDate;
+      }
+      if (maxDate !== undefined && end > maxDate) {
+        end = maxDate;
+      }
+      if (start > end) {
+        tactile.trigger("boundary");
+        return;
+      }
       tactile.trigger("selection");
-      const start = preset.start <= preset.end ? preset.start : preset.end;
-      const end = preset.start <= preset.end ? preset.end : preset.start;
       commitRange({ start, end });
       setHoverDate(null);
       const parsedStart = parseIsoDate(start);
@@ -439,7 +455,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
         setLeftMonth(parsedStart.month);
       }
     },
-    [isNonInteractive, tactile, commitRange],
+    [isNonInteractive, minDate, maxDate, tactile, commitRange],
   );
 
   const handleHoverDate = useCallback(
@@ -465,9 +481,16 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
     setLeftView("month");
     setRightView("month");
     setHoverDate(null);
+    if (
+      (minDate !== undefined && todayIso < minDate) ||
+      (maxDate !== undefined && todayIso > maxDate)
+    ) {
+      tactile.trigger("boundary");
+      return;
+    }
     tactile.trigger("selection");
     commitRange({ start: todayIso, end: todayIso });
-  }, [isNonInteractive, todayIso, tactile, commitRange]);
+  }, [isNonInteractive, todayIso, minDate, maxDate, tactile, commitRange]);
 
   const handleClear = useCallback((): void => {
     if (isNonInteractive) {
@@ -519,6 +542,10 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
   ]);
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
+  const navHitSlop = Math.max(0, Math.ceil((config.geometry.touchTargetMin - 28) / 2));
+  const regularWeight = resolveFontWeight(config.typography.weights.regular);
+  const mediumWeight = resolveFontWeight(config.typography.weights.medium);
+  const semiboldWeight = resolveFontWeight(config.typography.weights.semibold);
   const leftTitle = formatHeaderTitle(leftYear, leftMonth, leftView);
   const rightTitle = formatHeaderTitle(rightYear, rightMonth, rightView);
   const activeHover = currentRange.start !== null && currentRange.end === null ? hoverDate : null;
@@ -571,7 +598,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             style={{
               fontSize: tokens.typography.xs.fontSize,
               color: schemeTokens.foregroundMuted,
-              fontWeight: 600,
+              fontWeight: semiboldWeight,
               marginBottom: tokens.spacing["1"] ?? 4,
             }}
           >
@@ -602,7 +629,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   backgroundColor: isSelected ? schemeTokens.ramps[tone].step3 : "transparent",
                   color: isSelected ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground,
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: isSelected ? 600 : 400,
+                  fontWeight: isSelected ? semiboldWeight : regularWeight,
                   textAlign: "start",
                   cursor: isDisabled ? "not-allowed" : "pointer",
                   width: "100%",
@@ -629,6 +656,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             <RangeHeaderButton
               ariaLabel="Previous month"
               disabled={isDisabled}
+              hitSlop={navHitSlop}
               onBlur={() => {
                 setNavFocused((prev) => (prev === "prev" ? null : prev));
               }}
@@ -716,7 +744,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 cursor: isDisabled ? "not-allowed" : "pointer",
                 color: schemeTokens.foreground,
                 fontSize: tokens.typography.sm.fontSize,
-                fontWeight: 600,
+                fontWeight: semiboldWeight,
               }}
               testId={prefix !== undefined ? `${prefix}left-title` : undefined}
             >
@@ -742,6 +770,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               <RangeHeaderButton
                 ariaLabel="Next month"
                 disabled={isDisabled}
+                hitSlop={navHitSlop}
                 onBlur={() => {
                   setNavFocused((prev) => (prev === "next" ? null : prev));
                 }}
@@ -843,7 +872,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   cursor: isDisabled ? "not-allowed" : "pointer",
                   color: schemeTokens.foreground,
                   fontSize: tokens.typography.sm.fontSize,
-                  fontWeight: 600,
+                  fontWeight: semiboldWeight,
                 }}
                 testId={prefix !== undefined ? `${prefix}right-title` : undefined}
               >
@@ -868,6 +897,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               <RangeHeaderButton
                 ariaLabel="Next month"
                 disabled={isDisabled}
+                hitSlop={navHitSlop}
                 onBlur={() => {
                   setNavFocused((prev) => (prev === "next" ? null : prev));
                 }}
@@ -915,7 +945,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
         </Box>
 
         <Box
-          key={`${String(leftYear)}-${String(leftMonth)}`}
+          key={`nav-${String(navEpoch)}`}
           onLostPointerCapture={monthSwipe.handlers.onLostPointerCapture}
           onPointerCancel={(event) => {
             monthSwipe.handlers.onPointerCancel(event);
@@ -1059,7 +1089,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               outline: "none",
               cursor: isDisabled ? "not-allowed" : "pointer",
               fontSize: tokens.typography.xs.fontSize,
-              fontWeight: 500,
+              fontWeight: mediumWeight,
             }}
             testId={prefix !== undefined ? `${prefix}today` : undefined}
           />
@@ -1103,7 +1133,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               outline: "none",
               cursor: isDisabled ? "not-allowed" : "pointer",
               fontSize: tokens.typography.xs.fontSize,
-              fontWeight: 500,
+              fontWeight: mediumWeight,
             }}
             testId={prefix !== undefined ? `${prefix}clear` : undefined}
           />

@@ -13,6 +13,7 @@ export { useSpringValue } from "./hooks/use-spring-value.js";
 export { useTactileAudio } from "./hooks/use-tactile-audio.native.js";
 export { computeSpringDuration } from "./utils/compute-spring-duration.js";
 export { computeSpringKeyframes } from "./utils/compute-spring-keyframes.js";
+export { getSharedAudioContext } from "./utils/get-shared-audio-context.native.js";
 export { resolveMotionTiming } from "./utils/resolve-motion-timing.js";
 export { solveSpringStep } from "./utils/solve-spring-step.js";
 export { supportsCssMotion } from "./utils/supports-css-motion.js";

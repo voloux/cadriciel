@@ -88,4 +88,25 @@ await describe("PinPad", async () => {
     );
     assert.ok(html.includes("0 of 6 digits entered"));
   });
+  await it("exposes entry progress as live-region text, not only as an aria-label", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(PinPad, { length: 4, testId: "pin-live" }),
+      ),
+    );
+
+    try {
+      const status = tree.getByTestId("pin-live-dots");
+      assert.equal(status.getAttribute("role"), "status");
+      assert.equal(status.textContent, "0 of 4 digits entered");
+      act(() => {
+        tree.getByTestId("pin-live-key-7").click();
+      });
+      assert.equal(status.textContent, "1 of 4 digits entered");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

@@ -83,6 +83,83 @@ await describe("FilterBar", async () => {
     }
   });
 
+  await it("labels the toolbar, scopes the draft value to its facet and never reuses a filter id", () => {
+    let latestFilters: readonly ActiveFilter[] = [
+      { id: "status-is-open-1", facetId: "status", operator: "is", value: "open" },
+    ];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(FilterBar, {
+          facets: [
+            { id: "status", label: "Status", options: ["open", "closed"] },
+            { id: "owner", label: "Owner", options: ["ada", "kai"] },
+          ],
+          activeFilters: latestFilters,
+          testId: "scoped-filter",
+          onChange: (next) => {
+            latestFilters = next;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const toolbar = tree.getByTestId("scoped-filter");
+      assert.equal(toolbar.getAttribute("role"), "toolbar");
+      assert.equal(toolbar.getAttribute("aria-label"), "Filter toolbar");
+
+      const trigger = tree.getByTestId("scoped-filter-value");
+      act(() => {
+        trigger.click();
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+      // Escape dismisses the option list without choosing anything.
+      act(() => {
+        trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+
+      act(() => {
+        trigger.click();
+      });
+      act(() => {
+        tree.getByTestId("scoped-filter-value-option-open").click();
+      });
+      assert.ok(trigger.textContent.includes("open"));
+
+      // "open" is a Status value; switching to Owner must not carry it over.
+      act(() => {
+        tree.getByTestId("scoped-filter-facet-owner").click();
+      });
+      assert.ok(!trigger.textContent.includes("open"));
+      act(() => {
+        tree.getByTestId("scoped-filter-add").click();
+      });
+      assert.equal(latestFilters.length, 1);
+
+      // Re-adding an identical filter after a remount must not collide with the existing id.
+      act(() => {
+        tree.getByTestId("scoped-filter-facet-status").click();
+      });
+      act(() => {
+        trigger.click();
+      });
+      act(() => {
+        tree.getByTestId("scoped-filter-value-option-open").click();
+      });
+      act(() => {
+        tree.getByTestId("scoped-filter-add").click();
+      });
+      assert.equal(latestFilters.length, 2);
+      assert.equal(new Set(latestFilters.map((filter) => filter.id)).size, 2);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders active filter chips in SSR", () => {
     const html = renderSsr(
       createElement(

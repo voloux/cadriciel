@@ -17,7 +17,10 @@ export function createVirtualWindow(options: {
     return { startIndex: 0, endIndex: -1, totalHeight: 0, offsetTop: 0, items: [] };
   }
 
-  const clampedScrollTop = Math.max(0, Math.min(totalHeight, options.scrollTop));
+  // Clamp to the last reachable offset: an overscrolled or stale scrollTop (list shrank while
+  // scrolled) must still resolve to the final page instead of an empty window.
+  const maxScrollTop = Math.max(0, totalHeight - viewportHeight);
+  const clampedScrollTop = Math.max(0, Math.min(maxScrollTop, options.scrollTop));
   const visibleStart = Math.floor(clampedScrollTop / itemHeight);
   const visibleEnd = Math.ceil((clampedScrollTop + viewportHeight) / itemHeight) - 1;
 

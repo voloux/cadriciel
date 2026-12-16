@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, SafeAreaPrimitive } from "@voloux/ui/primitives";
@@ -7,6 +7,7 @@ import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { isNestedInteractiveEvent } from "../../card/utils/is-nested-interactive-event.js";
 
 import type { ReactElement } from "react";
 
@@ -125,6 +126,15 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
   const isHidden =
     hideOnScroll && (props.scrollOffset !== undefined ? controlledHeadroom.hidden : windowHidden);
 
+  // A header that slid away still holds its controls in the tab order; bring it back as
+  // soon as focus lands inside so keyboard users never focus something off-screen.
+  const revealForFocus = useCallback((): void => {
+    setWindowHidden(false);
+    setControlledHeadroom((previous) =>
+      previous.hidden ? { lastOffset: previous.lastOffset, hidden: false } : previous,
+    );
+  }, []);
+
   const defaultPinnedEmphasis: SurfaceEmphasis =
     config.surface.material === "liquid-glass" || config.surface.material === "frosted"
       ? "glass"
@@ -164,11 +174,6 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
         ].join(", ");
 
     const borderOklch = parseColorToOklch(schemeTokens.borderSubtle);
-    const shadowAlpha = Math.round(scrollProgress * 0.1 * 1000) / 1000;
-    const interpolatedShadow =
-      scrollProgress > 0
-        ? `0 ${String(Math.round(scrollProgress * 6))}px ${String(Math.round(scrollProgress * 18))}px rgba(0, 0, 0, ${String(shadowAlpha)})`
-        : "none";
 
     const base: PrimitiveStyle = {
       position: "sticky",
@@ -178,11 +183,13 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
       boxSizing: "border-box",
       paddingBlock: resolvedPadding,
       paddingInline: resolvedPadding,
-      borderBottomWidth: 1,
+      borderBottomWidth: config.surface.border.width,
       borderBottomStyle: "solid",
       borderBottomColor:
         scrollProgress > 0 ? formatColorWithAlpha(borderOklch, scrollProgress) : "transparent",
-      boxShadow: interpolatedShadow,
+      // Flat at rest. Once pinned the surface recipe supplies the elevation for the pinned
+      // tier, so the header follows `surface.elevation` like every other raised surface.
+      ...(scrollProgress > 0 ? {} : { boxShadow: "none" }),
       transform: isHidden ? "translate3d(0, -100%, 0)" : "translate3d(0, 0, 0)",
       transition: transitionValue,
     };
@@ -192,6 +199,7 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
     return base;
   }, [
     config.layout.zIndex.sticky,
+    config.surface.border.width,
     isHidden,
     reducedMotion,
     props.style,
@@ -225,8 +233,12 @@ export function StickyHeader(props: StickyHeaderProps): ReactElement {
     >
       <Box
         onClick={(event) => {
-          doubleTap.handleTap(event);
+          // Two quick presses on a header control are two presses, not "scroll to top".
+          if (!isNestedInteractiveEvent(event)) {
+            doubleTap.handleTap(event);
+          }
         }}
+        onFocus={hideOnScroll ? revealForFocus : undefined}
         style={{ width: "100%" }}
       >
         {innerContent}

@@ -32,10 +32,17 @@ interface SegmentKeyEvent {
   readonly stopPropagation: () => void;
 }
 
-type SegmentRovingKey = "ArrowRight" | "ArrowLeft" | "Home" | "End";
+type SegmentRovingKey = "ArrowRight" | "ArrowLeft" | "ArrowDown" | "ArrowUp" | "Home" | "End";
 
 function isSegmentRovingKey(key: string): key is SegmentRovingKey {
-  return key === "ArrowRight" || key === "ArrowLeft" || key === "Home" || key === "End";
+  return (
+    key === "ArrowRight" ||
+    key === "ArrowLeft" ||
+    key === "ArrowDown" ||
+    key === "ArrowUp" ||
+    key === "Home" ||
+    key === "End"
+  );
 }
 
 interface SegmentButtonProps {
@@ -265,6 +272,9 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
 
   const handleTrackPointerDown = useCallback(
     (event: { readonly pointerId?: number | undefined; readonly clientX: number }): void => {
+      // The click that follows a scrub may never reach a segment (pointer capture, touch drags),
+      // so a stale flag must not swallow the next real press.
+      suppressNextPressRef.current = false;
       if (!scrubEnabled) {
         return;
       }
@@ -347,13 +357,32 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
     [],
   );
 
+  // Roving tab stop: the selected segment, or the first enabled one when nothing usable is selected.
+  let tabTargetIndex = -1;
+  if (selectedIndex >= 0 && !disabledIndices.includes(selectedIndex)) {
+    tabTargetIndex = selectedIndex;
+  } else {
+    for (let i = 0; i < options.length; i += 1) {
+      if (!disabledIndices.includes(i)) {
+        tabTargetIndex = i;
+        break;
+      }
+    }
+  }
+
   const handleKeyDown = useCallback(
     (currentIndex: number, event: SegmentKeyEvent): void => {
+      suppressNextPressRef.current = false;
       if (isGroupDisabled || !isSegmentRovingKey(event.key)) {
         return;
       }
+      // APG radiogroup: Down behaves like "next" and Up like "previous".
       let mappedKey: SegmentRovingKey = event.key;
-      if (isRtl) {
+      if (event.key === "ArrowDown") {
+        mappedKey = "ArrowRight";
+      } else if (event.key === "ArrowUp") {
+        mappedKey = "ArrowLeft";
+      } else if (isRtl) {
         if (event.key === "ArrowRight") {
           mappedKey = "ArrowLeft";
         } else if (event.key === "ArrowLeft") {
@@ -485,7 +514,7 @@ export function SegmentedControl(props: SegmentedControlProps): ReactElement {
         {options.map((option, idx) => {
           const isSelected = idx === selectedIndex;
           const isItemDisabled = isGroupDisabled || option.disabled === true;
-          const isTabTarget = selectedIndex >= 0 ? isSelected : idx === 0;
+          const isTabTarget = idx === tabTargetIndex;
           const isHovered = hoveredIndex === idx;
           const isPressed = pressedIndex === idx;
           const isFocused = focusedIndex === idx;

@@ -61,4 +61,13 @@ await describe("CurrencyInput", async () => {
     assert.ok(html.includes("$2,500.00"));
     assert.ok(html.includes("tabular-nums"));
   });
+  await it("treats a comma as the decimal separator unless it is clearly grouping", () => {
+    assert.equal(parseCurrencyToMinorUnits("12,50", 2, true), 1250);
+    assert.equal(parseCurrencyToMinorUnits("0,5", 2, true), 50);
+    assert.equal(parseCurrencyToMinorUnits("1.234,56", 2, true), 123_456);
+    assert.equal(parseCurrencyToMinorUnits("1,234.56", 2, true), 123_456);
+    assert.equal(parseCurrencyToMinorUnits("1,250", 2, true), 125_000);
+    assert.equal(parseCurrencyToMinorUnits("1,234,567", 2, true), 123_456_700);
+    assert.equal(parseCurrencyToMinorUnits(",", 2, true), undefined);
+  });
 });

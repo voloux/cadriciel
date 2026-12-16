@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useHaptics } from "@voloux/ui/motion";
+import { getSharedAudioContext, useHaptics } from "@voloux/ui/motion";
 
 import { useVolouxContext } from "../hooks/use-voloux-context.js";
 import { SurfaceFrame } from "./surface-frame.web.js";
@@ -37,15 +37,25 @@ const HOISTED_LAYOUT_KEYS: ReadonlySet<string> = new Set([
   "alignSelf",
 ]);
 
-let sharedAudioContext: AudioContext | null = null;
+async function resumeAudioContext(ctx: AudioContext): Promise<void> {
+  try {
+    await ctx.resume();
+  } catch {
+    // Autoplay policy can still refuse; the tick is simply skipped.
+  }
+}
 
 function playAudioTick(profile: "subtle" | "tactile"): void {
-  if (typeof globalThis.AudioContext !== "function") {
+  // One AudioContext for the whole page, shared with useTactileAudio (browsers cap live contexts).
+  const ctx = getSharedAudioContext();
+  if (ctx === null) {
     return;
   }
   try {
-    sharedAudioContext ??= new globalThis.AudioContext();
-    const ctx = sharedAudioContext;
+    if (ctx.state === "suspended") {
+      // A context created before the first user gesture stays suspended until resumed.
+      void resumeAudioContext(ctx);
+    }
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -149,7 +159,10 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   const moveRafRef = useRef<number | null>(null);
   const pendingMoveRef = useRef<PendingPointerMove | null>(null);
 
-  const isDisabled = props.disabled === true || props.loading === true;
+  // `loading` blocks activation but must not natively disable the control: a native `disabled`
+  // button drops keyboard focus the moment it starts loading and disappears from the tab order.
+  const isNativelyDisabled = props.disabled === true;
+  const isDisabled = isNativelyDisabled || props.loading === true;
   const derivedState = deriveInteractionState(props, hovered, pressed);
 
   const { onHoverChange, onFocusChange, onPress, ref } = props;
@@ -254,20 +267,12 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
         }, rippleDurationMs);
         rippleTimersRef.current.set(id, timer);
       }
-      if (audio.enabled && audio.profile !== "none") {
-        playAudioTick(audio.profile);
+      if (audio !== "none") {
+        playAudioTick(audio);
       }
       haptics.trigger("impactLight");
     },
-    [
-      isDisabled,
-      pressEffect,
-      reducedMotion,
-      rippleDurationMs,
-      audio.enabled,
-      audio.profile,
-      haptics,
-    ],
+    [isDisabled, pressEffect, reducedMotion, rippleDurationMs, audio, haptics],
   );
 
   const handlePointerUp = useCallback((): void => {
@@ -329,7 +334,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   );
 
   const handleFocus = useCallback((): void => {
-    if (isDisabled) {
+    if (isNativelyDisabled) {
       return;
     }
     const shouldShowRing = focusVisibility === "always" || !hadPointerDownRef.current;
@@ -338,7 +343,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     if (onFocusChange !== undefined) {
       onFocusChange(true);
     }
-  }, [isDisabled, focusVisibility, onFocusChange]);
+  }, [isNativelyDisabled, focusVisibility, onFocusChange]);
 
   const handleBlur = useCallback((): void => {
     hadPointerDownRef.current = false;
@@ -374,11 +379,17 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
 
   const buttonResetStyle = useMemo<CSSProperties>(() => {
     const hasMagnet = magnetOffset.x !== 0 || magnetOffset.y !== 0;
+    let cursor: CSSProperties["cursor"] = "pointer";
+    if (isNativelyDisabled) {
+      cursor = "not-allowed";
+    } else if (props.loading === true) {
+      cursor = "progress";
+    }
     const style: CSSProperties = {
       all: "unset",
       display: layout.display ?? "inline-flex",
       boxSizing: "border-box",
-      cursor: isDisabled ? "not-allowed" : "pointer",
+      cursor,
     };
     Object.assign(style, layout.buttonLayout);
     if (hasMagnet) {
@@ -393,7 +404,8 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   }, [
     layout.display,
     layout.buttonLayout,
-    isDisabled,
+    isNativelyDisabled,
+    props.loading,
     magnetOffset.x,
     magnetOffset.y,
     magnetism,
@@ -440,7 +452,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       data-testid={props.testID}
       data-vx-interactive="true"
       data-vx-state={derivedState}
-      disabled={isDisabled}
+      disabled={isNativelyDisabled}
       id={props.id}
       onBlur={handleBlur}
       onClick={handleClick}

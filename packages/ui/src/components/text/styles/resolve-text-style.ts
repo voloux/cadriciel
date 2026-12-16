@@ -1,3 +1,5 @@
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
@@ -41,34 +43,6 @@ function resolveTextColor(
   return schemeTokens.foreground;
 }
 
-function toFontWeight(value: number): NonNullable<PrimitiveStyle["fontWeight"]> {
-  if (value <= 100) {
-    return 100;
-  }
-  if (value <= 200) {
-    return 200;
-  }
-  if (value <= 300) {
-    return 300;
-  }
-  if (value <= 400) {
-    return 400;
-  }
-  if (value <= 500) {
-    return 500;
-  }
-  if (value <= 600) {
-    return 600;
-  }
-  if (value <= 700) {
-    return 700;
-  }
-  if (value <= 800) {
-    return 800;
-  }
-  return 900;
-}
-
 export function resolveTextStyle(
   tokens: CompiledTokenSet,
   config: ResolvedVolouxConfig,
@@ -89,9 +63,18 @@ export function resolveTextStyle(
   const scale = tokens.typography[resolvedSize];
   const color = resolveTextColor(tokens, scheme, options.tone, options.muted === true);
   const useTabular = options.tabularNumerals ?? config.typography.tabularNumerals;
+  // The provider root applies tabular numerals when the config enables them, so an explicit
+  // `tabularNumerals={false}` has to reset the inherited value rather than just omit it.
+  const explicitProportional = options.tabularNumerals === false ? "normal" : undefined;
+  // Labels and overlines are UI chrome and follow the `ui` font role like form-field labels;
+  // body and caption copy follow the `body` role.
+  const fontRole =
+    options.variant === "label" || options.variant === "overline"
+      ? config.typography.roles.ui
+      : config.typography.roles.body;
   const letterSpacing =
     options.variant === "overline" ? scale.letterSpacing + 0.08 : scale.letterSpacing;
-  const fontFamily = config.typography.fontFamily[config.typography.roles.body].join(", ");
+  const fontFamily = config.typography.fontFamily[fontRole].join(", ");
 
   const baseStyle: PrimitiveStyle = {
     margin: 0,
@@ -99,8 +82,8 @@ export function resolveTextStyle(
     fontSize: scale.fontSize,
     lineHeight: `${String(scale.lineHeight)}px`,
     letterSpacing: `${String(letterSpacing)}em`,
-    fontWeight: toFontWeight(config.typography.weights[resolvedWeight]),
-    fontVariantNumeric: useTabular ? "tabular-nums" : undefined,
+    fontWeight: resolveFontWeight(config.typography.weights[resolvedWeight]),
+    fontVariantNumeric: useTabular ? "tabular-nums" : explicitProportional,
     color,
     textAlign: options.align,
     textTransform: options.variant === "overline" ? "uppercase" : undefined,

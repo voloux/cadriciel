@@ -62,6 +62,15 @@ export function createTreeController(options: {
 
   function collapse(id: string): void {
     expandedIds.delete(id);
+    // A collapsed branch hides its descendants: keep the active node on something visible.
+    let ancestorId = activeId === null ? null : (parentById.get(activeId) ?? null);
+    while (ancestorId !== null) {
+      if (ancestorId === id) {
+        activeId = id;
+        return;
+      }
+      ancestorId = parentById.get(ancestorId) ?? null;
+    }
   }
 
   function toggle(id: string): void {

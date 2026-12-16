@@ -41,6 +41,13 @@ await describe("InlineCode", async () => {
       const button = tree.getByTestId("copy-chip");
       assert.equal(button.tagName, "BUTTON");
       assert.equal(button.getAttribute("aria-label"), "Copy voloux.config.ts");
+
+      // A polite status region sits next to the button so the copy confirmation is announced.
+      const status = tree.container.querySelector('[role="status"]');
+      assert.ok(status !== null);
+      assert.equal(status.getAttribute("aria-live"), "polite");
+      assert.equal(status.textContent, "");
+      assert.equal(button.contains(status), false);
     } finally {
       tree.unmount();
     }

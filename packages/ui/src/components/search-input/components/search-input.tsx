@@ -1,4 +1,4 @@
-import { useCallback, useContext, useId, useMemo, useState } from "react";
+import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -12,6 +12,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 
 import type { ReactElement } from "react";
@@ -182,7 +183,19 @@ export function SearchInput(props: SearchInputProps): ReactElement {
       ? `${listboxId}-opt-${String(activeIndex)}`
       : undefined;
 
-  const { onChange, onSearch, onClear, onFocus, onBlur } = props;
+  const { onChange, onSearch, onClear, onFocus, onBlur, ref: forwardedRef } = props;
+  const inputNodeRef = useRef<unknown>(null);
+  const assignInputRef = useCallback(
+    (node: unknown): void => {
+      inputNodeRef.current = node;
+      if (typeof forwardedRef === "function") {
+        forwardedRef(node);
+      } else if (forwardedRef !== null && forwardedRef !== undefined) {
+        forwardedRef.current = node;
+      }
+    },
+    [forwardedRef],
+  );
 
   const selectQuery = useCallback(
     (nextQuery: string): void => {
@@ -229,6 +242,8 @@ export function SearchInput(props: SearchInputProps): ReactElement {
       onClear();
     }
     setActiveIndex(-1);
+    // The clear button unmounts with the value; keep keyboard focus in the field.
+    focusDomElement(inputNodeRef.current);
   }, [isDisabled, isControlled, onChange, onClear]);
 
   const handleFocus = useCallback((): void => {
@@ -251,8 +266,13 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   }, [onBlur]);
 
   const handleKeyDown = useCallback(
-    (event: { readonly key: string; readonly preventDefault: () => void }): void => {
-      if (isDisabled) {
+    (event: {
+      readonly key: string;
+      readonly isComposing?: boolean | undefined;
+      readonly preventDefault: () => void;
+    }): void => {
+      // Enter/arrows during an IME composition pick a candidate; they are not a search.
+      if (isDisabled || event.isComposing === true) {
         return;
       }
       if (event.key === "ArrowDown") {
@@ -396,7 +416,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
           placeholder={props.placeholder ?? "Search..."}
-          ref={props.ref}
+          ref={assignInputRef}
           role="combobox"
           style={{
             flexGrow: 1,

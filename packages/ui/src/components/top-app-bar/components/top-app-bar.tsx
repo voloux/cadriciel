@@ -144,7 +144,6 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
 
   const barContent = (
     <Box
-      ariaLabel={props.ariaLabel}
       dir={writingDirection}
       style={{
         display: "flex",
@@ -340,6 +339,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
 
   return (
     <SurfaceFrame
+      ariaLabel={props.ariaLabel}
       as="header"
       emphasis={resolvedEmphasis}
       id={props.id}

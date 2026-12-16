@@ -1,9 +1,11 @@
 import { useCallback, useState } from "react";
 
-import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
+import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { renderTextSlot } from "../../../utils/render-text-slot.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -32,7 +34,8 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
-  const haptics = useHaptics(config.interaction.haptics);
+  const haptics = useTactileFeedback();
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const { copied, copy } = useClipboard(1600);
@@ -65,7 +68,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
         paddingBlock: tokens.spacing["2.5"] ?? 10,
         paddingInline: tokens.spacing["1.5"] ?? 6,
         borderWidth: 0,
-        borderBottomWidth: showDivider ? 1 : 0,
+        borderBottomWidth: showDivider ? Math.max(1, config.surface.border.width) : 0,
         borderStyle: showDivider ? "solid" : undefined,
         borderBottomColor: schemeTokens.borderSubtle,
         minWidth: 0,
@@ -100,7 +103,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
           fontSize: tokens.typography.sm.fontSize,
           lineHeight: `${tokens.typography.sm.lineHeight}px`,
           fontWeight: resolveFontWeight(config.typography.weights.medium),
-          fontVariantNumeric: "tabular-nums",
+          fontVariantNumeric: config.typography.tabularNumerals ? "tabular-nums" : undefined,
           color: schemeTokens.foreground,
         }}
         testId={testIdPrefix !== undefined ? `${testIdPrefix}-dd-${item.key}` : undefined}
@@ -130,14 +133,15 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
           </SurfaceFrame>
         ) : null}
 
-        {item.copyable === true ? (
+        {/* Nothing to copy when the value is not text and no copyValue was given. */}
+        {item.copyable === true && copyText.length > 0 ? (
           <PressablePrimitive
             ariaLabel={copied ? `Copied ${item.label}` : `Copy ${item.label}`}
             onBlur={() => {
               setCopyFocused(false);
             }}
             onFocus={() => {
-              setCopyFocused(true);
+              setCopyFocused(focusModality.shouldShowFocusRing());
             }}
             onHoverIn={() => {
               setCopyHovered(true);

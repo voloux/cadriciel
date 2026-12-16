@@ -91,11 +91,18 @@ export function Sidebar(props: SidebarProps): ReactElement {
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const navRef = useRef<unknown>(null);
-  const [activeItemEl, setActiveItemEl] = useState<unknown>(null);
+  const [activeItemNode, setActiveItemNode] = useState<{
+    readonly id: string;
+    readonly el: unknown;
+  } | null>(null);
 
+  // The measured element is only valid for the item it was measured for: when `activeId` moves
+  // to an item that is not rendered (collapsed group, unknown id) the indicator must hide rather
+  // than keep highlighting the previously active row.
   const indicator = useSlidingIndicator({
     containerRef: navRef,
-    activeElement: props.activeId !== undefined ? activeItemEl : null,
+    activeElement:
+      activeItemNode !== null && activeItemNode.id === props.activeId ? activeItemNode.el : null,
     orientation: "vertical",
     reducedMotion: isMotionReduced,
   });
@@ -175,7 +182,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
   const minWidth = props.minWidth ?? 180;
   const maxWidth = props.maxWidth ?? 480;
   const collapseThreshold = Math.max(collapsedWidth + 24, Math.round(minWidth * 0.7));
-  const resizable = props.resizable === true;
+  const resizable = props.resizable === true && config.interaction.resizing.enabled;
   const [customWidth, setCustomWidth] = useState<number | null>(null);
   const currentExpandedWidth = customWidth ?? expandedWidth;
   const showCollapseButton = props.showCollapseToggle ?? onCollapsedChange !== undefined;
@@ -312,7 +319,11 @@ export function Sidebar(props: SidebarProps): ReactElement {
               }}
               ref={(node) => {
                 if (isActive && node !== null) {
-                  setActiveItemEl(node);
+                  setActiveItemNode((prev) =>
+                    prev !== null && prev.id === item.id && prev.el === node
+                      ? prev
+                      : { id: item.id, el: node },
+                  );
                 }
               }}
               style={{

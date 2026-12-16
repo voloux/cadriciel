@@ -85,4 +85,48 @@ await describe("Popover", async () => {
     assert.ok(html.includes('role="dialog"'));
     assert.ok(html.includes("SSR popover body"));
   });
+
+  await it("moves focus into the dialog on open and reports a single close with focus restored on Escape", () => {
+    const openChanges: boolean[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Popover,
+          {
+            trigger: "Details",
+            testId: "focus-popover",
+            onOpenChange: (next) => {
+              openChanges.push(next);
+            },
+          },
+          "Focusable popover body",
+        ),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("focus-popover-trigger");
+      act(() => {
+        trigger.focus();
+        trigger.click();
+      });
+      const content = document.body.querySelector<HTMLElement>(
+        '[data-testid="focus-popover-content"]',
+      );
+      assert.ok(content !== null);
+      assert.equal(document.activeElement, content);
+
+      // Escape pressed inside the portaled panel bubbles through React to the wrapper as well;
+      // it must still be reported exactly once.
+      dispatchKey(content, "Escape");
+      assert.deepEqual(openChanges, [true, false]);
+      assert.equal(document.body.querySelector('[data-testid="focus-popover-content"]'), null);
+      assert.equal(document.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

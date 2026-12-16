@@ -71,7 +71,9 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
         d: trackPath,
         stroke: ramp.step9,
         strokeWidth,
-        strokeLinecap: lineCap,
+        // Round and square caps are painted even for a zero-length dash, which leaves a filled
+        // dot on an empty ring; a butt cap draws nothing at 0%.
+        strokeLinecap: clampedValue <= 0 ? "butt" : lineCap,
         strokeDasharray: circumference,
         strokeDashoffset: dashOffset,
         transition: !isMotionReduced

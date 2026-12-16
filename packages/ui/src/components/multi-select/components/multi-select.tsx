@@ -209,16 +209,32 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     [isControlled, haptics, onChange],
   );
 
+  // The selection machine only knows enabled options; values held by disabled options are
+  // locked in place and must survive every toggle / select-all / clear.
+  const lockedValues = useMemo(() => {
+    const disabledValues = new Set<string>();
+    for (const option of props.options) {
+      if (option.disabled === true) {
+        disabledValues.add(option.value);
+      }
+    }
+    return currentValues.filter((value) => disabledValues.has(value));
+  }, [props.options, currentValues]);
+  const machineMin =
+    props.min === undefined ? undefined : Math.max(0, props.min - lockedValues.length);
+  const machineMax =
+    props.max === undefined ? undefined : Math.max(0, props.max - lockedValues.length);
+
   const createMachine = useCallback(
     () =>
       createSelectionMachine({
         items: enabledItemValues,
         mode: "multiple",
         initialSelected: currentValues,
-        minSelected: props.min,
-        maxSelected: props.max,
+        minSelected: machineMin,
+        maxSelected: machineMax,
       }),
-    [enabledItemValues, currentValues, props.min, props.max],
+    [enabledItemValues, currentValues, machineMin, machineMax],
   );
 
   const handleToggleOption = useCallback(
@@ -227,9 +243,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         return;
       }
       const next = createMachine().toggle(optionValue);
-      commitSelection(next);
+      commitSelection([...lockedValues, ...next]);
     },
-    [isDisabled, createMachine, commitSelection],
+    [isDisabled, createMachine, lockedValues, commitSelection],
   );
 
   const handleRemoveChip = useCallback(
@@ -238,9 +254,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         return;
       }
       const next = createMachine().deselect(optionValue);
-      commitSelection(next);
+      commitSelection([...lockedValues, ...next]);
     },
-    [isDisabled, createMachine, commitSelection],
+    [isDisabled, createMachine, lockedValues, commitSelection],
   );
 
   const handleSelectAll = useCallback((): void => {
@@ -248,16 +264,16 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       return;
     }
     const next = createMachine().selectAll();
-    commitSelection(next);
-  }, [isDisabled, createMachine, commitSelection]);
+    commitSelection([...lockedValues, ...next]);
+  }, [isDisabled, createMachine, lockedValues, commitSelection]);
 
   const handleClearAll = useCallback((): void => {
     if (isDisabled) {
       return;
     }
     const next = createMachine().clearAll();
-    commitSelection(next);
-  }, [isDisabled, createMachine, commitSelection]);
+    commitSelection([...lockedValues, ...next]);
+  }, [isDisabled, createMachine, lockedValues, commitSelection]);
 
   const handleToggleOpen = useCallback((): void => {
     if (isDisabled) {
@@ -354,6 +370,14 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     triggerSurfaceState = "invalid";
   }
 
+  let triggerRadius = tokens.radii.md;
+  if (config.defaults.input.shape === "pill") {
+    triggerRadius = tokens.radii.full;
+  } else if (config.defaults.input.shape === "sharp") {
+    triggerRadius = 0;
+  }
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !triggerFocused && !open;
+
   let triggerTone = tone;
   if (isInvalid) {
     triggerTone = "danger";
@@ -401,7 +425,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       <SurfaceFrame
         emphasis={emphasis}
         focused={triggerFocused}
-        radius={tokens.radii.md}
+        radius={triggerRadius}
         ref={props.ref}
         state={triggerSurfaceState}
         style={{
@@ -413,6 +437,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           minHeight: tokens.controlHeights.md,
           paddingInline: tokens.spacing["2.5"] ?? 10,
           paddingBlock: tokens.spacing["1"] ?? 4,
+          borderWidth: isBorderless ? 0 : undefined,
           boxSizing: "border-box",
           opacity: isDisabled ? 0.55 : 1,
         }}
@@ -506,7 +531,6 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       backgroundColor: "transparent",
                       color: schemeTokens.ramps[tone].step11,
                     }}
-                    suppressDefaultFocusRing
                     testId={
                       props.testId !== undefined
                         ? `${props.testId}-chip-remove-${opt.value}`
@@ -556,9 +580,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         <PressablePrimitive
           ariaControls={listboxId}
           ariaExpanded={open}
+          ariaDescribedBy={formField?.describedBy}
           ariaHasPopup="listbox"
-          ariaLabel={props.ariaLabel ?? "Toggle options"}
+          ariaLabel={
+            props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Toggle options")
+          }
           disabled={isDisabled}
+          id={formField?.fieldId}
           onBlur={() => {
             setTriggerFocused(false);
           }}
@@ -643,6 +671,10 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     setActiveIndex(0);
                   }}
                   onKeyDown={(event) => {
+                    // This listener is native; without stopPropagation the same key would also
+                    // reach the container's React onKeyDown (Enter toggled twice, Space toggled
+                    // the active option instead of typing a space).
+                    event.stopPropagation();
                     if (event.key !== " ") {
                       handleKeyDown(event);
                     }

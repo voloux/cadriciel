@@ -10,6 +10,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
@@ -359,7 +360,12 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
       const targetValue = valueFromPointerEvent(event);
       const distLow = Math.abs(targetValue - low);
       const distHigh = Math.abs(targetValue - high);
-      const nearest: 0 | 1 = distLow <= distHigh ? 0 : 1;
+      let nearest: 0 | 1 = distLow <= distHigh ? 0 : 1;
+      if (distLow === distHigh && targetValue > high) {
+        // Overlapping thumbs: the low thumb cannot move past the high one, so a press to the
+        // right must grab the high thumb or nothing would move.
+        nearest = 1;
+      }
       setActiveThumb(nearest);
       commitThumb(nearest, targetValue);
     },
@@ -390,6 +396,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const ramp = schemeTokens.ramps[tone];
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const showTooltips = props.showValueTooltip !== false;
+  const tooltipWeight = resolveFontWeight(config.typography.weights.semibold);
   const isDragging = activeThumb !== null || isPanning;
   const trackTransition =
     !isDragging && !reducedMotion
@@ -479,6 +486,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
     >
       <MeasuredView onMeasure={handleMeasure} style={{ position: "relative", width: "100%" }}>
         <Box
+          onLostPointerCapture={handleTrackPointerUp}
           onPointerCancel={handleTrackPointerUp}
           onPointerDown={handleTrackPointerDown}
           onPointerMove={handleTrackPointerMove}
@@ -554,7 +562,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 as="span"
                 style={{
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: 600,
+                  fontWeight: tooltipWeight,
                   fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.canvas,
                   whiteSpace: "nowrap",
@@ -588,7 +596,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                   as="span"
                   style={{
                     fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: 600,
+                    fontWeight: tooltipWeight,
                     fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.canvas,
                     whiteSpace: "nowrap",
@@ -618,7 +626,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                   as="span"
                   style={{
                     fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: 600,
+                    fontWeight: tooltipWeight,
                     fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.canvas,
                     whiteSpace: "nowrap",

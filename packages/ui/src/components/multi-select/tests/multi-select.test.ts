@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { MultiSelect } from "../../../../dist/components/multi-select/index.js";
@@ -82,5 +82,56 @@ await describe("MultiSelect", async () => {
     assert.ok(html.includes("React"));
     assert.ok(html.includes("TypeScript"));
     assert.ok(html.includes("+1"));
+  });
+
+  await it("keeps values of disabled options and handles search-field keys exactly once", () => {
+    const snapshots: Array<readonly string[]> = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          options: [
+            { value: "react", label: "React" },
+            { value: "ts", label: "TypeScript", disabled: true },
+            { value: "node", label: "Node.js" },
+          ],
+          defaultValue: ["ts"],
+          searchable: true,
+          testId: "locked-multi",
+          onChange: (next: readonly string[]) => {
+            snapshots.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("locked-multi-trigger").click();
+      });
+      act(() => {
+        tree.getByTestId("locked-multi-option-node").click();
+      });
+      assert.deepEqual([...(snapshots.at(-1) ?? [])].toSorted(), ["node", "ts"]);
+
+      act(() => {
+        tree.getByTestId("locked-multi-clear").click();
+      });
+      assert.deepEqual(snapshots.at(-1), ["ts"]);
+
+      const search = tree.getByTestId("locked-multi-search");
+      const before = snapshots.length;
+      dispatchKey(search, "Enter");
+      assert.equal(snapshots.length, before + 1);
+      assert.deepEqual([...(snapshots.at(-1) ?? [])].toSorted(), ["react", "ts"]);
+
+      // Space types into the search field instead of toggling the active option.
+      dispatchKey(search, " ");
+      assert.equal(snapshots.length, before + 1);
+    } finally {
+      tree.unmount();
+    }
   });
 });

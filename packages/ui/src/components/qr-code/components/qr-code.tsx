@@ -1,9 +1,11 @@
 import { useMemo } from "react";
 
-import { Box, VectorCanvas } from "@voloux/ui/primitives";
-import { SurfaceFrame, useVolouxTokens } from "@voloux/ui/surface";
+import { Box, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { buildQrPaths } from "../utils/build-qr-paths.js";
+import { countUtf8Bytes } from "../utils/count-utf8-bytes.js";
+import { resolveQrErrorCorrection } from "../utils/resolve-qr-error-correction.js";
 
 import type { ReactElement } from "react";
 
@@ -19,7 +21,7 @@ export function QrCode(props: QrCodeProps): ReactElement {
   const {
     value,
     size = DEFAULT_QR_SIZE,
-    errorCorrection = "M",
+    errorCorrection,
     rounded = false,
     logo,
     foregroundColor = HIGH_CONTRAST_FG,
@@ -32,33 +34,50 @@ export function QrCode(props: QrCodeProps): ReactElement {
     ref,
   } = props;
 
+  const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const safeSize = Math.max(64, Math.round(size));
   const hasLogo = logo !== undefined;
 
-  const paths = useMemo(
-    () =>
-      buildQrPaths({
-        value,
-        size: safeSize,
-        errorCorrection,
-        rounded,
-        foregroundColor,
-        backgroundColor,
-        quietZone: Math.max(0, Math.floor(quietZone)),
-        clearCenter: hasLogo,
-      }),
-    [
+  // A logo blanks ~12% of the modules, which only the "Q"/"H" levels can recover from.
+  const requestedCorrection = errorCorrection ?? (hasLogo ? "H" : "M");
+  const resolvedCorrection = useMemo(
+    () => resolveQrErrorCorrection(countUtf8Bytes(value), requestedCorrection),
+    [value, requestedCorrection],
+  );
+  const isOverCapacity = resolvedCorrection === null;
+  const showLogo = hasLogo && !isOverCapacity;
+
+  const paths = useMemo(() => {
+    if (resolvedCorrection === null) {
+      // Encoding would truncate the payload and produce a code for a different value.
+      return [
+        {
+          d: `M 0 0 L ${String(safeSize)} 0 L ${String(safeSize)} ${String(safeSize)} L 0 ${String(safeSize)} Z`,
+          fill: backgroundColor,
+        },
+      ];
+    }
+    return buildQrPaths({
       value,
-      safeSize,
-      errorCorrection,
+      size: safeSize,
+      errorCorrection: resolvedCorrection,
       rounded,
       foregroundColor,
       backgroundColor,
-      quietZone,
-      hasLogo,
-    ],
-  );
+      quietZone: Math.max(0, Math.floor(quietZone)),
+      clearCenter: hasLogo,
+    });
+  }, [
+    value,
+    safeSize,
+    resolvedCorrection,
+    rounded,
+    foregroundColor,
+    backgroundColor,
+    quietZone,
+    hasLogo,
+  ]);
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -90,15 +109,45 @@ export function QrCode(props: QrCodeProps): ReactElement {
       tier="raised"
     >
       <VectorCanvas
-        ariaLabel={ariaLabel ?? `QR code for ${value}`}
+        ariaHidden={isOverCapacity ? true : undefined}
+        ariaLabel={isOverCapacity ? undefined : (ariaLabel ?? `QR code for ${value}`)}
         height={safeSize}
         paths={paths}
-        role="img"
+        role={isOverCapacity ? undefined : "img"}
         testId={testId !== undefined ? `${testId}-svg` : undefined}
         width={safeSize}
       />
 
-      {hasLogo ? (
+      {isOverCapacity ? (
+        <Box
+          role="alert"
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: tokens.spacing["3"] ?? 12,
+            boxSizing: "border-box",
+          }}
+          testId={testId !== undefined ? `${testId}-error` : undefined}
+        >
+          <TextPrimitive
+            as="span"
+            style={{
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              fontSize: tokens.typography.xs.fontSize,
+              lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+              color: foregroundColor,
+              textAlign: "center",
+            }}
+          >
+            Content is too long to encode as a QR code
+          </TextPrimitive>
+        </Box>
+      ) : null}
+
+      {showLogo ? (
         <Box
           style={{
             position: "absolute",
@@ -109,7 +158,7 @@ export function QrCode(props: QrCodeProps): ReactElement {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: 4,
+            padding: tokens.spacing["1"] ?? 4,
             boxSizing: "border-box",
           }}
           testId={testId !== undefined ? `${testId}-logo` : undefined}

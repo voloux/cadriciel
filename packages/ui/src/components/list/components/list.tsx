@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createVirtualWindow } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -30,6 +30,19 @@ interface ListScrollMetrics {
   readonly viewportHeight: number;
 }
 
+function readClientWidth(node: unknown): number | null {
+  if (
+    typeof node === "object" &&
+    node !== null &&
+    "clientWidth" in node &&
+    typeof node.clientWidth === "number" &&
+    node.clientWidth > 0
+  ) {
+    return node.clientWidth;
+  }
+  return null;
+}
+
 export function List<T = unknown>(props: ListProps<T>): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -39,7 +52,9 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
   const [scrollOffset, setScrollOffset] = useState(0);
+  const [measuredViewportWidth, setMeasuredViewportWidth] = useState<number | null>(null);
   const scrollOffsetRef = useRef(0);
+  const scrollElementRef = useRef<unknown>(null);
   const endReachedFiredRef = useRef(false);
 
   const items = props.items ?? [];
@@ -51,19 +66,63 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
   const isInset = props.inset === true;
   const endReachedThreshold = props.endReachedThreshold ?? 48;
 
+  const { onEndReached, onRefresh, ref: forwardedRef } = props;
+
+  const assignScrollRef = useCallback(
+    (node: unknown): void => {
+      scrollElementRef.current = node;
+      if (typeof forwardedRef === "function") {
+        forwardedRef(node);
+      } else if (forwardedRef !== null && forwardedRef !== undefined) {
+        forwardedRef.current = node;
+      }
+    },
+    [forwardedRef],
+  );
+
+  // A horizontal list windows along its width, which `viewportHeight` says nothing about:
+  // measure the scroller so the window covers what is actually on screen.
+  useEffect(() => {
+    if (!isHorizontal) {
+      return undefined;
+    }
+    const node = scrollElementRef.current;
+    const measure = (): void => {
+      const width = readClientWidth(node);
+      if (width !== null) {
+        setMeasuredViewportWidth(width);
+      }
+    };
+    measure();
+    const ResizeObserverCtor =
+      "ResizeObserver" in globalThis && typeof globalThis.ResizeObserver === "function"
+        ? globalThis.ResizeObserver
+        : undefined;
+    if (ResizeObserverCtor === undefined || !(node instanceof Element)) {
+      return undefined;
+    }
+    const observer = new ResizeObserverCtor(measure);
+    observer.observe(node);
+    return (): void => {
+      observer.disconnect();
+    };
+  }, [isHorizontal]);
+
+  const windowViewportSize = isHorizontal
+    ? (measuredViewportWidth ?? viewportHeight)
+    : viewportHeight;
+
   const virtualWindow = useMemo(
     () =>
       createVirtualWindow({
         totalCount: items.length,
         itemHeight,
-        viewportHeight,
+        viewportHeight: windowViewportSize,
         scrollTop: scrollOffset,
         overscan,
       }),
-    [items.length, itemHeight, viewportHeight, scrollOffset, overscan],
+    [items.length, itemHeight, windowViewportSize, scrollOffset, overscan],
   );
-
-  const { onEndReached, onRefresh } = props;
 
   const canPullToRefresh = onRefresh !== undefined && !isHorizontal;
   const pullToRefresh = usePullToRefresh({
@@ -75,9 +134,13 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
 
   const handleScroll = useCallback(
     (metrics: ListScrollMetrics): void => {
-      const nextOffset = isHorizontal ? metrics.offsetX : metrics.offsetY;
+      // `offsetX` counts down from zero in RTL; the window and end detection need distance.
+      const nextOffset = isHorizontal ? Math.abs(metrics.offsetX) : metrics.offsetY;
       scrollOffsetRef.current = nextOffset;
       setScrollOffset(nextOffset);
+      if (isHorizontal && metrics.viewportWidth > 0) {
+        setMeasuredViewportWidth(metrics.viewportWidth);
+      }
 
       if (onEndReached !== undefined) {
         const contentSize = isHorizontal ? metrics.contentWidth : metrics.contentHeight;
@@ -99,7 +162,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
   const scrollStyle = useMemo((): PrimitiveStyle => {
     const base: PrimitiveStyle = {
       position: "relative",
-      height: isHorizontal ? undefined : viewportHeight,
+      height: isHorizontal ? props.viewportHeight : viewportHeight,
       width: "100%",
       overflowY: isHorizontal ? "hidden" : "auto",
       overflowX: isHorizontal ? "auto" : "hidden",
@@ -109,7 +172,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [isHorizontal, viewportHeight, props.style]);
+  }, [isHorizontal, viewportHeight, props.viewportHeight, props.style]);
 
   const hasSections = sections !== undefined && sections.length > 0;
   const totalCount = hasSections
@@ -284,6 +347,8 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
         props.getItemKey !== undefined ? props.getItemKey(item, slot.index) : `item-${slot.index}`;
       renderedItems.push(
         <Box
+          ariaPosInSet={slot.index + 1}
+          ariaSetSize={items.length}
           key={itemKey}
           role="listitem"
           style={
@@ -383,7 +448,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
       horizontal={isHorizontal}
       id={props.id}
       onScroll={handleScroll}
-      ref={props.ref}
+      ref={assignScrollRef}
       style={scrollStyle}
       testId={isInset ? undefined : props.testId}
     >
@@ -392,7 +457,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
         onPointerDown={canPullToRefresh ? pullToRefresh.handlers.onPointerDown : undefined}
         onPointerMove={canPullToRefresh ? pullToRefresh.handlers.onPointerMove : undefined}
         onPointerUp={canPullToRefresh ? pullToRefresh.handlers.onPointerUp : undefined}
-        style={{ width: "100%" }}
+        style={{ width: "100%", height: isHorizontal ? "100%" : undefined }}
       >
         {pullHeader}
         {refreshBar}

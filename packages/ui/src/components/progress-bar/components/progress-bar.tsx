@@ -82,6 +82,11 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
     primaryLabelText = "Loading";
   }
 
+  // The vx-indeterminate keyframes translate by the fill's own width and narrow it with scaleX,
+  // so the fill has to span the whole track for the sweep to reach the far end. A static
+  // (reduced-motion) fill stays partial so it does not read as "complete".
+  const indeterminateFillWidth = isMotionReduced ? "35%" : "100%";
+
   const labelFontStyle: PrimitiveStyle = {
     fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
     fontSize: tokens.typography.xs.fontSize,
@@ -92,7 +97,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
 
   return (
     <Box
-      ariaLabel={props.ariaLabel ?? "Progress"}
+      ariaLabel={props.ariaLabel ?? (hasExplicitLabel ? props.label : "Progress")}
       ariaValueMax={100}
       ariaValueMin={0}
       ariaValueNow={indeterminate ? undefined : Math.round(clampedValue)}
@@ -148,7 +153,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
             >
               <Box
                 style={{
-                  width: indeterminate ? "40%" : `${String(segment.fillPercent)}%`,
+                  width: indeterminate ? indeterminateFillWidth : `${String(segment.fillPercent)}%`,
                   height: "100%",
                   borderRadius: tokens.radii.full,
                   backgroundColor: ramp.step9,
@@ -195,7 +200,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
             style={{
               position: "relative",
               overflow: "hidden",
-              width: indeterminate ? "35%" : `${String(clampedValue)}%`,
+              width: indeterminate ? indeterminateFillWidth : `${String(clampedValue)}%`,
               height: "100%",
               borderRadius: tokens.radii.full,
               backgroundColor: ramp.step9,

@@ -124,4 +124,31 @@ await describe("DateRangePicker", async () => {
     assert.ok(html.includes("June 2026"));
     assert.ok(html.includes("July 2026"));
   });
+
+  await it("clamps preset ranges to minDate", () => {
+    const updates: DateRangeValue[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DateRangePicker, {
+          referenceDate: "2026-03-31",
+          minDate: "2026-03-28",
+          testId: "clamp-drp",
+          onChange: (next) => {
+            updates.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("clamp-drp-preset-last-7-days").click();
+      });
+      assert.deepEqual(updates, [{ start: "2026-03-28", end: "2026-03-31" }]);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

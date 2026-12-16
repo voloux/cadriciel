@@ -1,6 +1,6 @@
 # Voloux Presets and Configuration Recipes
 
-Voloux ships 16 built-in presets in `presetDefinitions` keyed by a single `preset` field. Each preset configures surface material, translucency, border geometry, elevation, motion pacing, press feedback, component emphasis, radius scaling, and typographic role mapping. Applications MAY use any preset verbatim or layer targeted axis overrides on top without duplicating unchanged defaults.
+Voloux ships 16 built-in presets in `presetDefinitions` keyed by a single `preset` field. Each preset configures surface material, translucency, border geometry, elevation, motion pacing, press feedback, component emphasis, radius scaling, and typographic role mapping. Applications can use any preset verbatim or layer targeted axis overrides on top without duplicating unchanged defaults.
 
 ## Complete 16-Preset Specification Matrix
 
@@ -12,8 +12,8 @@ The matrix below enumerates every `VolouxPreset` literal and its exact baseline 
 | `elevated`        | `paper`        | `1` / `0`                         | `1` / `hairline` / `subtle`              | `layered-shadow` / `neutral`       | `fluid`        | `tint`           | `solid` / `soft`              | `1`               | `sans` / `sans` / `sans`                     | General-purpose SaaS workspaces and multi-surface web apps            |
 | `liquid-glass`    | `liquid-glass` | `0.42` / `28`                     | `1` / `gradient-rim` / `subtle`          | `ambient-glow` / `neutral`         | `fluid`        | `specular-shift` | `glass` / `glass`             | `1.4`             | `sans` / `sans` / `sans`                     | Spatial overlays, media shells, and translucent desktop panels        |
 | `outlined`        | `matte`        | `1` / `0`                         | `1` / `solid` / `subtle`                 | `none` / `neutral`                 | `snappy`       | `tint`           | `outline` / `outline`         | `0.6`             | `sans` / `sans` / `sans`                     | Structural forms, documentation portals, and wireframe tools          |
-| `soft`            | `paper`        | `1` / `0`                         | `0` / `none` / `subtle`                  | `ambient-glow` / `neutral`         | `calm`         | `tint`           | `soft` / `soft`               | `1.6`             | `sans` / `display` / `sans`                  | Consumer mobile apps, wellness products, and warm onboarding          |
-| `neumorphic`      | `matte`        | `1` / `0`                         | `0` / `none` / `subtle`                  | `neumorphic-dual` / `neutral`      | `calm`         | `indent`         | `soft` / `soft`               | `1.5`             | `sans` / `sans` / `sans`                     | Smart-home controllers, audio panels, and extruded tactile decks      |
+| `soft`            | `paper`        | `1` / `0`                         | `0` / `solid` / `subtle`                 | `ambient-glow` / `neutral`         | `calm`         | `tint`           | `soft` / `soft`               | `1.6`             | `sans` / `display` / `sans`                  | Consumer mobile apps, wellness products, and warm onboarding          |
+| `neumorphic`      | `matte`        | `1` / `0`                         | `0` / `solid` / `subtle`                 | `neumorphic-dual` / `neutral`      | `calm`         | `indent`         | `soft` / `soft`               | `1.5`             | `sans` / `sans` / `sans`                     | Smart-home controllers, audio panels, and extruded tactile decks      |
 | `brutalist`       | `matte`        | `1` / `0`                         | `2` / `solid` / `foreground`             | `hard-offset` / `foreground`       | `snappy`       | `indent`         | `solid` / `outline`           | `0` (cap `0`)     | `sans` / `display` / `sans`                  | Architectural portfolios, stark microsites, and zero-radius tools     |
 | `high-contrast`   | `matte`        | `1` / `0`                         | `2` / `solid` / `foreground`             | `none` / `neutral`                 | `snappy`       | `tint`           | `solid` / `outline`           | `0.5`             | `sans` / `sans` / `sans`                     | WCAG AAA accessibility modes, public portals, and low-vision UIs      |
 | `claymorphic`     | `clay`         | `1` / `0`                         | `1` / `inner-glow` / `subtle`            | `clay-puff` / `neutral`            | `playful`      | `ripple`         | `solid` / `soft`              | `1.8`             | `sans` / `display` / `sans`                  | Playful consumer apps, learning platforms, and 3D-inspired surfaces   |
@@ -71,10 +71,8 @@ This configuration pairs the `liquid-glass` preset with explicit pointer-reactiv
     "material": "liquid-glass",
     "translucency": { "opacity": 0.44, "blur": 32, "saturation": 1.9, "tintStrength": 0.14 },
     "refraction": {
-      "index": 1.48,
       "specularIntensity": 0.78,
-      "fresnelEdge": 0.88,
-      "chromaticAberration": 0.16,
+      "fresnelEdge": 1.25,
       "lightAngle": "pointer-reactive"
     }
   }
@@ -164,7 +162,7 @@ This configuration tunes touch thresholds, long-press drag activation, crisp hap
   "geometry": { "spacingUnit": 4, "radiusBase": 12 },
   "geometryScale": { "density": "comfortable", "touchTargetMin": 44, "concentricRadius": true },
   "interaction": {
-    "haptics": { "enabled": true, "intensity": "crisp" },
+    "haptics": "crisp",
     "gestures": {
       "enabled": true,
       "swipeThresholdPx": 36,
@@ -308,7 +306,7 @@ This Spotify-inspired configuration locks `color.scheme` to `"dark"`, preserves 
     "foreground": { "dark": "#FFFFFF" }
   },
   "surface": {
-    "border": { "width": 0, "style": "none", "opacity": 0, "colorMode": "subtle" },
+    "border": { "width": 0, "opacity": 0, "colorMode": "subtle" },
     "elevation": { "model": "none", "intensity": 0, "offsetScale": 1, "shadowTint": "neutral" }
   },
   "typographyScale": {

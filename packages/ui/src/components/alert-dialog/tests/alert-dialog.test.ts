@@ -8,6 +8,23 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { AlertDialog } from "../../../../dist/components/alert-dialog/index.js";
 
+const readConfirmRadius = (shape: "rounded" | "sharp"): number => {
+  const tree = renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated", defaults: { button: { shape } } } },
+      createElement(AlertDialog, { open: true, title: "Discard draft?", testId: `shape-${shape}` }),
+    ),
+  );
+  try {
+    const confirmBtn = document.querySelector(`[data-testid="shape-${shape}-confirm"]`);
+    assert.ok(confirmBtn instanceof HTMLElement);
+    return Number.parseFloat(confirmBtn.style.borderRadius);
+  } finally {
+    tree.unmount();
+  }
+};
+
 await describe("AlertDialog", async () => {
   await it("renders alertdialog role, bans backdrop-tap dismiss, and fires confirm/cancel actions", () => {
     let confirmCount = 0;
@@ -88,5 +105,10 @@ await describe("AlertDialog", async () => {
     assert.ok(html.includes('role="alertdialog"'));
     assert.ok(html.includes("Publish release?"));
     assert.ok(html.includes("Publish"));
+  });
+
+  await it("shapes its actions from config.defaults.button like Button does", () => {
+    assert.ok(readConfirmRadius("rounded") > 0);
+    assert.equal(readConfirmRadius("sharp"), 0);
   });
 });

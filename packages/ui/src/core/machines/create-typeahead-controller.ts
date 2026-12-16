@@ -37,6 +37,20 @@ export function createTypeaheadController(options: {
       }
     }
 
+    // The same key pressed repeatedly ("s", "s", "s") cycles through the items starting with it
+    const firstChar = buffer.charAt(0);
+    if (buffer.length > 1 && buffer === firstChar.repeat(buffer.length)) {
+      const cycleStart = lastMatchIndex >= 0 ? (lastMatchIndex + 1) % total : 0;
+      for (let offset = 0; offset < total; offset += 1) {
+        const index = (cycleStart + offset) % total;
+        const candidate = normalizedItems[index];
+        if (candidate?.startsWith(firstChar) ?? false) {
+          lastMatchIndex = index;
+          return index;
+        }
+      }
+    }
+
     return -1;
   }
 

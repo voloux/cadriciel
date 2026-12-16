@@ -33,6 +33,9 @@ interface ScrollViewportNode {
 
 interface PanPointerEvent {
   readonly pointerId?: number | undefined;
+  readonly pointerType?: string | undefined;
+  readonly button?: number | undefined;
+  readonly buttons?: number | undefined;
   readonly clientX: number;
   readonly clientY: number;
   readonly currentTarget?: unknown;
@@ -44,6 +47,19 @@ interface PanSession {
   readonly startY: number;
   readonly startScrollLeft: number;
   readonly startScrollTop: number;
+  active: boolean;
+}
+
+/** Pointer travel before a press turns into a pan, so plain clicks reach nested controls. */
+const PAN_ACTIVATION_DISTANCE_PX = 4;
+
+function isSameEdgeState(a: ScrollEdgeState, b: ScrollEdgeState): boolean {
+  return (
+    a.verticalStart === b.verticalStart &&
+    a.verticalEnd === b.verticalEnd &&
+    a.horizontalStart === b.horizontalStart &&
+    a.horizontalEnd === b.horizontalEnd
+  );
 }
 
 function isScrollViewportNode(node: unknown): node is ScrollViewportNode {
@@ -147,17 +163,7 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
         },
         orientation,
       );
-      setEdgeState((previous) => {
-        if (
-          previous.verticalStart === next.verticalStart &&
-          previous.verticalEnd === next.verticalEnd &&
-          previous.horizontalStart === next.horizontalStart &&
-          previous.horizontalEnd === next.horizontalEnd
-        ) {
-          return previous;
-        }
-        return next;
-      });
+      setEdgeState((previous) => (isSameEdgeState(previous, next) ? previous : next));
     };
 
     const raf = getRaf();
@@ -199,7 +205,9 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
       readonly viewportWidth: number;
       readonly viewportHeight: number;
     }): void => {
-      setEdgeState(computeScrollEdgeState(metrics, orientation));
+      // Keep the previous object when no edge flipped: scroll events must not re-render.
+      const next = computeScrollEdgeState(metrics, orientation);
+      setEdgeState((previous) => (isSameEdgeState(previous, next) ? previous : next));
       if (onScrollOffsetChange !== undefined) {
         onScrollOffsetChange({ x: metrics.offsetX, y: metrics.offsetY });
       }
@@ -212,16 +220,22 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
       if (canPullToRefresh) {
         pullToRefresh.handlers.onPointerDown(event);
       }
-      if (canDragToPan && viewportElementRef.current !== null) {
+      // Touch already pans natively. For mouse / pen the pointer is only captured once the
+      // press has travelled: capturing on press would swallow clicks on nested controls.
+      if (
+        canDragToPan &&
+        viewportElementRef.current !== null &&
+        event.pointerType !== "touch" &&
+        (event.button ?? 0) === 0
+      ) {
         panSessionRef.current = {
           pointerId: event.pointerId ?? 0,
           startX: event.clientX,
           startY: event.clientY,
           startScrollLeft: viewportElementRef.current.scrollLeft,
           startScrollTop: viewportElementRef.current.scrollTop,
+          active: false,
         };
-        safeSetPointerCapture(event.currentTarget, event.pointerId ?? 0);
-        setIsPanning(true);
       }
     },
     [canDragToPan, canPullToRefresh, pullToRefresh.handlers],
@@ -235,6 +249,23 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
       const session = panSessionRef.current;
       const viewport = viewportElementRef.current;
       if (session?.pointerId === (event.pointerId ?? 0) && viewport !== null) {
+        if (!session.active && event.buttons === 0) {
+          // The press ended outside the area; a later hover must not start panning.
+          panSessionRef.current = null;
+          return;
+        }
+        if (!session.active) {
+          const travelled = Math.hypot(
+            event.clientX - session.startX,
+            event.clientY - session.startY,
+          );
+          if (travelled < PAN_ACTIVATION_DISTANCE_PX) {
+            return;
+          }
+          session.active = true;
+          safeSetPointerCapture(event.currentTarget, session.pointerId);
+          setIsPanning(true);
+        }
         if (orientation === "horizontal" || orientation === "both") {
           viewport.scrollLeft = session.startScrollLeft - (event.clientX - session.startX);
         }
@@ -285,6 +316,7 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
       position: "relative",
       overflow: "hidden",
       ...(cursor !== undefined ? { cursor } : {}),
+      ...(isPanning ? { userSelect: "none" } : {}),
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };

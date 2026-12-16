@@ -11,10 +11,13 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { isFocusFromDescendant } from "../../card/utils/is-focus-from-descendant.js";
+import { isNestedInteractiveEvent } from "../../card/utils/is-nested-interactive-event.js";
 import { Text } from "../../text/index.js";
 import { buildSparklinePath } from "../utils/build-sparkline-path.js";
 
@@ -370,6 +373,9 @@ export function StatCard(props: StatCardProps): ReactElement {
     safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
   }, []);
 
+  const [cardFocused, setCardFocused] = useState(false);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
+
   const handleCardPress = useCallback((): void => {
     if (onPress === undefined) {
       return;
@@ -380,7 +386,8 @@ export function StatCard(props: StatCardProps): ReactElement {
 
   const handleCardKeyDown = useCallback(
     (event: StatCardKeyEvent): void => {
-      if (onPress === undefined) {
+      // Enter / Space on a sparkline point belongs to that point, not to the card.
+      if (onPress === undefined || isNestedInteractiveEvent(event)) {
         return;
       }
       if (event.key === "Enter" || event.key === " ") {
@@ -417,16 +424,34 @@ export function StatCard(props: StatCardProps): ReactElement {
       ariaLabel={ariaLabel ?? label}
       as="article"
       id={id}
+      onBlur={
+        onPress !== undefined
+          ? () => {
+              setCardFocused(false);
+            }
+          : undefined
+      }
       onClick={onPress !== undefined ? handleCardPress : undefined}
+      onFocus={
+        onPress !== undefined
+          ? (...args: readonly unknown[]) => {
+              setCardFocused(
+                !isFocusFromDescendant(args[0]) && focusModality.shouldShowFocusRing(),
+              );
+            }
+          : undefined
+      }
       onKeyDown={onPress !== undefined ? handleCardKeyDown : undefined}
       ref={ref}
       role={onPress !== undefined ? "button" : undefined}
-      style={{ width: "100%" }}
+      // The surface draws the configured focus ring in place of the browser outline.
+      style={{ width: "100%", outlineStyle: onPress !== undefined ? "none" : undefined }}
       tabIndex={onPress !== undefined ? 0 : undefined}
       testId={testId}
     >
       <SurfaceFrame
         emphasis={config.defaults.card.emphasis}
+        focused={cardFocused}
         radius={tokens.radii[config.defaults.card.radius]}
         style={cardStyle}
         tier={config.defaults.card.tier}
@@ -467,7 +492,6 @@ export function StatCard(props: StatCardProps): ReactElement {
             >
               <Text
                 size="xs"
-                tabularNumerals
                 testId={testId !== undefined ? `${testId}-scrub-value` : undefined}
                 weight="semibold"
               >
@@ -495,7 +519,7 @@ export function StatCard(props: StatCardProps): ReactElement {
               lineHeight: `${String(tokens.typography.displaySm.lineHeight)}px`,
               fontWeight: resolveFontWeight(config.typography.weights.bold),
               letterSpacing: "-0.025em",
-              fontVariantNumeric: "tabular-nums",
+              fontVariantNumeric: config.typography.tabularNumerals ? "tabular-nums" : undefined,
               color: schemeTokens.foreground,
             }}
             testId={testId !== undefined ? `${testId}-value` : undefined}
@@ -527,7 +551,6 @@ export function StatCard(props: StatCardProps): ReactElement {
               ) : null}
               <Text
                 size="xs"
-                tabularNumerals
                 testId={testId !== undefined ? `${testId}-delta` : undefined}
                 tone={deltaTone}
                 weight="semibold"
@@ -634,6 +657,9 @@ export function StatCard(props: StatCardProps): ReactElement {
                 />
               ) : null}
               <Box
+                // The chart is drawn left-to-right in every locale; keep the hit targets in
+                // the same order as the points they describe.
+                dir="ltr"
                 style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "row" }}
               >
                 {geometry.points.map((point) => (

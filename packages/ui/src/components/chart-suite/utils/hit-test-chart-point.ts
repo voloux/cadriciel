@@ -12,6 +12,12 @@ interface HitTestChartPointOptions {
   readonly pointerY: number;
 }
 
+// Non-finite values (NaN from a failed parse, Infinity) count as empty pie slices; one of them
+// would otherwise turn the total, and with it every slice, into NaN.
+function sliceValue(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
 export function hitTestChartPoint(options: HitTestChartPointOptions): number | null {
   const { type, series, width, height, pointerX, pointerY } = options;
   if (series.length === 0 || type === "sparkline") {
@@ -23,7 +29,7 @@ export function hitTestChartPoint(options: HitTestChartPointOptions): number | n
     if (firstSeries === undefined || firstSeries.data.length === 0) {
       return null;
     }
-    const total = firstSeries.data.reduce((acc, pt) => acc + Math.max(0, pt.value), 0);
+    const total = firstSeries.data.reduce((acc, pt) => acc + sliceValue(pt.value), 0);
     if (total <= 0) {
       return null;
     }
@@ -51,9 +57,9 @@ export function hitTestChartPoint(options: HitTestChartPointOptions): number | n
       if (pt === undefined) {
         continue;
       }
-      const sweep = (Math.max(0, pt.value) / total) * Math.PI * 2;
+      const sweep = (sliceValue(pt.value) / total) * Math.PI * 2;
       const nextAngle = cursorAngle + sweep;
-      if (relAngle >= cursorAngle && relAngle <= nextAngle) {
+      if (sweep > 0 && relAngle >= cursorAngle && relAngle <= nextAngle) {
         return i;
       }
       cursorAngle = nextAngle;

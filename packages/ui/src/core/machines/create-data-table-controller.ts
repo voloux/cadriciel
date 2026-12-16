@@ -1,13 +1,29 @@
 import type { DataTableController } from "../types/data-table-controller.js";
 
-function escapeCsvCell(value: unknown): string {
-  let raw = "";
+const FORMULA_TRIGGER_PATTERN = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function stringifyCsvValue(value: unknown): string {
   if (typeof value === "string") {
-    raw = value;
-  } else if (typeof value === "number" || typeof value === "boolean") {
-    raw = String(value);
+    // Spreadsheet applications execute text cells that begin with "=", "+", "-", "@", tab, or
+    // carriage return as formulas. User-supplied text is neutralised with a leading apostrophe
+    // (the OWASP CSV-injection mitigation); signed numeric text such as "-12.5" is left intact.
+    return FORMULA_TRIGGER_PATTERN.test(value) && !PLAIN_NUMBER_PATTERN.test(value)
+      ? `'${value}`
+      : value;
   }
-  if (raw.includes(",") || raw.includes('"') || raw.includes("\n")) {
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "" : value.toISOString();
+  }
+  return "";
+}
+
+function escapeCsvCell(value: unknown): string {
+  const raw = stringifyCsvValue(value);
+  if (raw.includes(",") || raw.includes('"') || raw.includes("\n") || raw.includes("\r")) {
     return `"${raw.replaceAll('"', '""')}"`;
   }
   return raw;

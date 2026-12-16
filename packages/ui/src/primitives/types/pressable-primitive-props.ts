@@ -27,6 +27,8 @@ export interface PressablePrimitiveProps {
   readonly rel?: string | undefined;
   readonly disabled?: boolean | undefined;
   readonly ariaDisabled?: boolean | undefined;
+  /** Marks the control as busy (for example a loading button) for assistive technology. */
+  readonly ariaBusy?: boolean | undefined;
   readonly type?: "button" | "submit" | "reset" | undefined;
   readonly hitSlop?: number | HitSlopInsets | undefined;
   readonly role?: string | undefined;

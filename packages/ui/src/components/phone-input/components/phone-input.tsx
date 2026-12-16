@@ -1,4 +1,4 @@
-import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { fuzzyFilterItems, normalizePhoneE164 } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -13,8 +13,10 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { resolveInputRadius } from "../../text-field/styles/resolve-input-radius.js";
 import { defaultPhoneCountries } from "../constants/default-phone-countries.js";
 import { formatPhoneDisplay } from "../utils/format-phone-display.js";
 
@@ -41,6 +43,8 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   const formField = useContext(FormFieldContext);
   const generatedId = useId();
   const containerRef = useRef<unknown>(null);
+  const triggerRef = useRef<unknown>(null);
+  const searchRef = useRef<unknown>(null);
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -64,6 +68,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
   const inputId = props.id ?? formField?.fieldId ?? `vx-phone-input-${generatedId}`;
+  const listboxId = `${inputId}-countries`;
   const describedBy = formField?.describedBy;
 
   const activeValue = props.value ?? internalValue;
@@ -126,6 +131,19 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
   useOutsidePress(containerRef, closePicker, pickerOpen);
 
+  // Opening the picker moves focus to its search field so the keyboard can filter and
+  // arrow through countries; before, focus stayed on the trigger outside the popup.
+  useEffect(() => {
+    if (pickerOpen) {
+      focusDomElement(searchRef.current);
+    }
+  }, [pickerOpen]);
+
+  const dismissPicker = useCallback((): void => {
+    closePicker();
+    focusDomElement(triggerRef.current);
+  }, [closePicker]);
+
   const handleTogglePicker = useCallback((): void => {
     if (isDisabled || isReadOnly) {
       return;
@@ -142,13 +160,11 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       if (props.countryCode === undefined) {
         setInternalCountryCode(country.code);
       }
-      setPickerOpen(false);
-      setSearchQuery("");
-      setActiveOptionIndex(0);
+      dismissPicker();
       props.onCountryChange?.(country);
       emitChange(activeValue, country);
     },
-    [isDisabled, isReadOnly, props, emitChange, activeValue],
+    [isDisabled, isReadOnly, props, emitChange, activeValue, dismissPicker],
   );
 
   const handlePickerKeyDown = useCallback(
@@ -158,7 +174,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        closePicker();
+        dismissPicker();
         return;
       }
       if (event.key === "ArrowDown") {
@@ -187,11 +203,32 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       isDisabled,
       isReadOnly,
       pickerOpen,
-      closePicker,
+      dismissPicker,
       filteredCountries,
       activeOptionIndex,
       handleSelectCountry,
     ],
+  );
+
+  const handleTriggerKeyDown = useCallback(
+    (event: { readonly key: string; readonly preventDefault: () => void }): void => {
+      if (isDisabled || isReadOnly) {
+        return;
+      }
+      if (event.key === "Escape" && pickerOpen) {
+        event.preventDefault();
+        closePicker();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (pickerOpen) {
+          focusDomElement(searchRef.current);
+        } else {
+          setActiveOptionIndex(0);
+          setPickerOpen(true);
+        }
+      }
+    },
+    [isDisabled, isReadOnly, pickerOpen, closePicker],
   );
 
   const { ref: forwardedRef } = props;
@@ -244,42 +281,41 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   }, [fontFamily, props.style]);
 
   const controlHeight = tokens.controlHeights.md;
+  const activeCountry = filteredCountries[activeOptionIndex];
   const fontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
   const lineHeight = `${String(Math.round(fontSize * 1.4))}px`;
 
   return (
-    <Box
-      id={props.id}
-      onKeyDown={handlePickerKeyDown}
-      ref={assignRootRef}
-      style={rootStyle}
-      testId={props.testId}
-    >
+    <Box ref={assignRootRef} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
         focused={focused}
         invalid={isInvalid}
-        radius={tokens.radii.md}
+        radius={resolveInputRadius(tokens, config.defaults.input.shape)}
         state={surfaceState}
         style={{
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
           minHeight: controlHeight,
-          paddingInline: 8,
-          gap: 8,
+          paddingInline: tokens.spacing["2"] ?? 8,
+          gap: tokens.spacing["2"] ?? 8,
           boxSizing: "border-box",
+          borderWidth: config.defaults.input.borderless && !isInvalid && !focused ? 0 : undefined,
           animation: shakeAnimation,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
       >
         <PressablePrimitive
+          ariaControls={pickerOpen ? listboxId : undefined}
           ariaExpanded={pickerOpen}
           ariaHasPopup="listbox"
           ariaLabel={`Select country code, current ${selectedCountry.name} ${selectedCountry.dialCode}`}
           disabled={isDisabled || isReadOnly}
+          onKeyDown={handleTriggerKeyDown}
           onPress={handleTogglePicker}
+          ref={triggerRef}
           style={{
             display: "inline-flex",
             flexDirection: "row",
@@ -428,6 +464,11 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               <Icon name="search" size={14} />
             </Box>
             <TextInputPrimitive
+              ariaActiveDescendant={
+                activeCountry !== undefined ? `${listboxId}-${activeCountry.code}` : undefined
+              }
+              ariaControls={listboxId}
+              ariaExpanded
               ariaLabel="Search country"
               inputType="search"
               onChangeText={(nextQuery) => {
@@ -436,6 +477,8 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               }}
               onKeyDown={handlePickerKeyDown}
               placeholder={props.searchPlaceholder ?? "Search country or dial code..."}
+              ref={searchRef}
+              role="combobox"
               style={{
                 flex: 1,
                 width: "100%",
@@ -456,6 +499,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
           <Box
             ariaLabel="Countries"
+            id={listboxId}
             role="listbox"
             style={{
               display: "flex",
@@ -471,6 +515,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               return (
                 <PressablePrimitive
                   ariaSelected={isSelected}
+                  id={`${listboxId}-${country.code}`}
                   key={country.code}
                   onHoverIn={() => {
                     setActiveOptionIndex(index);
@@ -479,6 +524,9 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                     handleSelectCountry(country);
                   }}
                   role="option"
+                  // Options are reached through the search field (aria-activedescendant),
+                  // not by tabbing through every country.
+                  tabIndex={-1}
                   style={{
                     display: "flex",
                     flexDirection: "row",

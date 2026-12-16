@@ -21,6 +21,11 @@ export function useHoverCardDisclosure(
 
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
+  const isOpenRef = useRef(isOpen);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
 
   const clearTimers = useCallback((): void => {
     if (openTimerRef.current !== null) {
@@ -37,7 +42,13 @@ export function useHoverCardDisclosure(
 
   const setOpenState = useCallback(
     (nextOpen: boolean): void => {
+      // Leaving before the open delay elapsed, or re-entering an open card, is not a change;
+      // do not report it to onOpenChange.
+      if (isOpenRef.current === nextOpen) {
+        return;
+      }
       if (!isControlled) {
+        isOpenRef.current = nextOpen;
         setUncontrolledOpen(nextOpen);
       }
       if (onOpenChange !== undefined) {

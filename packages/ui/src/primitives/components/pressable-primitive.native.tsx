@@ -26,6 +26,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     href,
     disabled,
     ariaDisabled,
+    ariaBusy,
     hitSlop,
     role,
     ariaLabel,
@@ -57,11 +58,21 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         role: role ?? (href !== undefined ? "link" : "button"),
         "aria-label": ariaLabel,
         "aria-disabled": isEffectivelyDisabled,
+        "aria-busy": ariaBusy,
         "aria-selected": resolvedSelected,
         "aria-checked": ariaChecked,
         "aria-expanded": ariaExpanded,
       }),
-    [role, href, ariaLabel, isEffectivelyDisabled, resolvedSelected, ariaChecked, ariaExpanded],
+    [
+      role,
+      href,
+      ariaLabel,
+      isEffectivelyDisabled,
+      ariaBusy,
+      resolvedSelected,
+      ariaChecked,
+      ariaExpanded,
+    ],
   );
 
   const handlePress = useCallback((): void => {

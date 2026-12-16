@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Banner } from "../../../../dist/components/banner/index.js";
@@ -37,6 +37,19 @@ await describe("Banner", async () => {
       const banner = view.getByTestId("status-banner");
       assert.equal(banner.getAttribute("role"), "status");
       assert.ok(banner.textContent.includes("Scheduled maintenance"));
+
+      // Pressing a control must not capture the pointer on the swipeable banner: capture
+      // retargets the browser's click away from the button.
+      let captures = 0;
+      Object.defineProperty(banner, "setPointerCapture", {
+        configurable: true,
+        value: (): void => {
+          captures += 1;
+        },
+      });
+      dispatchPointer(view.getByTestId("status-banner-dismiss"), "pointerdown");
+      dispatchPointer(view.getByTestId("status-banner-action"), "pointerdown");
+      assert.equal(captures, 0);
 
       act(() => {
         view.getByTestId("status-banner-action").click();

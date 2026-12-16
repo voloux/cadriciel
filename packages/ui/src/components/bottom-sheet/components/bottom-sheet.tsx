@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { computeRubberBandOffset, projectSnapVelocity, resolveDetentIndex } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -48,6 +48,39 @@ interface SheetPointerEvent {
 interface SheetKeyEvent {
   readonly key: string;
   readonly preventDefault: () => void;
+}
+
+/**
+ * Follows a pressed pointer that is not captured yet, wherever on the page it goes, and returns a
+ * disposer. Only used until the press turns into a drag and the drag zone captures the pointer.
+ */
+function watchUncapturedPointer(
+  pointerId: number,
+  onMove: (event: PointerEvent) => void,
+  onEnd: () => void,
+): () => void {
+  const hostDocument = "document" in globalThis ? globalThis.document : undefined;
+  if (hostDocument === undefined) {
+    return (): void => undefined;
+  }
+  const handleMove = (event: PointerEvent): void => {
+    if (event.pointerId === pointerId) {
+      onMove(event);
+    }
+  };
+  const handleEnd = (event: PointerEvent): void => {
+    if (event.pointerId === pointerId) {
+      onEnd();
+    }
+  };
+  hostDocument.addEventListener("pointermove", handleMove, true);
+  hostDocument.addEventListener("pointerup", handleEnd, true);
+  hostDocument.addEventListener("pointercancel", handleEnd, true);
+  return (): void => {
+    hostDocument.removeEventListener("pointermove", handleMove, true);
+    hostDocument.removeEventListener("pointerup", handleEnd, true);
+    hostDocument.removeEventListener("pointercancel", handleEnd, true);
+  };
 }
 
 function isScrollContainerAtTop(node: unknown): boolean {
@@ -102,6 +135,8 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     readonly fromContent: boolean;
   } | null>(null);
   const didDragRef = useRef(false);
+  const stopPendingDragWatchRef = useRef<(() => void) | null>(null);
+  const pointerMoveHandlerRef = useRef<((event: SheetPointerEvent) => void) | null>(null);
 
   const { onOpenChange, onDetentChange } = props;
   const closeOnBackdrop = props.closeOnBackdrop !== false;
@@ -175,6 +210,13 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     [safeDetentIndex, detents.length, commitDetentIndex, handleClose],
   );
 
+  const stopPendingDragWatch = useCallback((): void => {
+    stopPendingDragWatchRef.current?.();
+    stopPendingDragWatchRef.current = null;
+  }, []);
+
+  useEffect(() => stopPendingDragWatch, [stopPendingDragWatch]);
+
   const startSheetDrag = useCallback(
     (event: SheetPointerEvent, fromContent: boolean): void => {
       if (!gesturesConfig.enabled) {
@@ -183,13 +225,40 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
       if (fromContent && !isScrollContainerAtTop(contentScrollRef.current)) {
         return;
       }
+      // Capture is deferred to the first real drag movement: capturing here would retarget the
+      // click away from the handle button and from any control inside the sheet content.
       didDragRef.current = false;
       atBoundaryRef.current = false;
       dragStartRef.current = { y: event.clientY, timestampMs: Date.now(), fromContent };
-      setIsDragging(true);
-      safeSetPointerCapture(event.currentTarget, event.pointerId);
+
+      // Until then the pointer is free, and its first movement can land outside the zone the
+      // press started in (the handle is only a few pixels tall). Follow it on the page; once the
+      // zone has captured the pointer its own handlers receive everything.
+      const zone = event.currentTarget;
+      const pointerId = event.pointerId ?? 0;
+      stopPendingDragWatch();
+      stopPendingDragWatchRef.current = watchUncapturedPointer(
+        pointerId,
+        (nativeEvent) => {
+          pointerMoveHandlerRef.current?.({
+            clientY: nativeEvent.clientY,
+            pointerId,
+            currentTarget: zone,
+            stopPropagation: (): void => undefined,
+          });
+          if (didDragRef.current || dragStartRef.current === null) {
+            stopPendingDragWatch();
+          }
+        },
+        () => {
+          stopPendingDragWatch();
+          if (!didDragRef.current) {
+            dragStartRef.current = null;
+          }
+        },
+      );
     },
-    [gesturesConfig.enabled],
+    [gesturesConfig.enabled, stopPendingDragWatch],
   );
 
   const handlePointerDown = useCallback(
@@ -219,8 +288,13 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
         setDragOffsetY(0);
         return;
       }
-      if (Math.abs(deltaY) > 4) {
+      if (!didDragRef.current) {
+        if (Math.abs(deltaY) <= 4) {
+          return;
+        }
         didDragRef.current = true;
+        setIsDragging(true);
+        safeSetPointerCapture(event.currentTarget, event.pointerId);
       }
       const minDetent = detents[0] ?? 0.35;
       const maxDetent = detents.at(-1) ?? 0.9;
@@ -264,6 +338,10 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     [detents, activeDetent, viewportHeight, sheetHeightPx, gesturesConfig.rubberBand, tactile],
   );
 
+  useEffect(() => {
+    pointerMoveHandlerRef.current = handlePointerMove;
+  }, [handlePointerMove]);
+
   const handlePointerUp = useCallback(
     (event: SheetPointerEvent): void => {
       safeReleasePointerCapture(event.currentTarget, event.pointerId);
@@ -271,9 +349,15 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
       dragStartRef.current = null;
       atBoundaryRef.current = false;
       setIsDragging(false);
-      if (start === null) {
+      if (start === null || !didDragRef.current) {
         return;
       }
+      // `didDragRef` exists to swallow the click a mouse drag ends with. That click is dispatched
+      // right after this pointerup, so re-arm afterwards; otherwise a drag that produced no click
+      // (touch, captured pointer, drag by the header) swallowed the next real handle activation.
+      setTimeout(() => {
+        didDragRef.current = false;
+      }, 0);
 
       const deltaY = event.clientY - start.y;
       const elapsedSec = Math.max(0.016, (Date.now() - start.timestampMs) / 1000);
@@ -322,6 +406,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   const handlePointerCancel = useCallback((event: SheetPointerEvent): void => {
     safeReleasePointerCapture(event.currentTarget, event.pointerId);
     dragStartRef.current = null;
+    didDragRef.current = false;
     setIsDragging(false);
     setDragOffsetY(0);
   }, []);
@@ -415,6 +500,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   return (
     <PortalPrimitive
       disabled={props.portalDisabled}
+      layer={config.layout.zIndex.modal}
       onRequestClose={handleClose}
       visible={presence.isMounted}
     >

@@ -7,13 +7,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0,
-        fresnelEdge: 0,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
+      refraction: { specularIntensity: 0, fresnelEdge: 0, lightAngle: 135 },
       border: { width: 1, style: "solid", opacity: 0.08, colorMode: "subtle" },
       elevation: { model: "none", intensity: 0, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0, grainScale: 1 },
@@ -37,13 +31,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "paper",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0.12,
-        fresnelEdge: 0.1,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
+      refraction: { specularIntensity: 0.12, fresnelEdge: 0.1, lightAngle: 135 },
       border: { width: 1, style: "hairline", opacity: 0.1, colorMode: "subtle" },
       elevation: { model: "layered-shadow", intensity: 1, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0, grainScale: 1 },
@@ -67,13 +55,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "liquid-glass",
       translucency: { opacity: 0.42, blur: 28, saturation: 1.85, tintStrength: 0.12 },
-      refraction: {
-        index: 1.45,
-        specularIntensity: 0.72,
-        fresnelEdge: 0.85,
-        chromaticAberration: 0.15,
-        lightAngle: "pointer-reactive",
-      },
+      refraction: { specularIntensity: 0.72, fresnelEdge: 1.2325, lightAngle: "pointer-reactive" },
       border: { width: 1, style: "gradient-rim", opacity: 0.35, colorMode: "subtle" },
       elevation: { model: "ambient-glow", intensity: 0.85, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0.025, grainScale: 1 },
@@ -96,13 +78,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0,
-        fresnelEdge: 0,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
+      refraction: { specularIntensity: 0, fresnelEdge: 0, lightAngle: 135 },
       border: { width: 1, style: "solid", opacity: 0.28, colorMode: "subtle" },
       elevation: { model: "none", intensity: 0, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0, grainScale: 1 },
@@ -125,14 +101,8 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "paper",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0.12 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0.08,
-        fresnelEdge: 0.05,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
-      border: { width: 0, style: "none", opacity: 0, colorMode: "subtle" },
+      refraction: { specularIntensity: 0.08, fresnelEdge: 0.05, lightAngle: 135 },
+      border: { width: 0, style: "solid", opacity: 0, colorMode: "subtle" },
       elevation: {
         model: "ambient-glow",
         intensity: 0.55,
@@ -166,14 +136,8 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0.15,
-        fresnelEdge: 0.2,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
-      border: { width: 0, style: "none", opacity: 0, colorMode: "subtle" },
+      refraction: { specularIntensity: 0.15, fresnelEdge: 0.2, lightAngle: 135 },
+      border: { width: 0, style: "solid", opacity: 0, colorMode: "subtle" },
       elevation: { model: "neumorphic-dual", intensity: 1, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0.015, grainScale: 1 },
     },
@@ -196,13 +160,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0,
-        fresnelEdge: 0,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
+      refraction: { specularIntensity: 0, fresnelEdge: 0, lightAngle: 135 },
       border: { width: 2, style: "solid", opacity: 1, colorMode: "foreground" },
       elevation: { model: "hard-offset", intensity: 1.2, offsetScale: 1, shadowTint: "foreground" },
       texture: { noiseOpacity: 0, grainScale: 1 },
@@ -233,13 +191,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0,
-        fresnelEdge: 0,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
+      refraction: { specularIntensity: 0, fresnelEdge: 0, lightAngle: 135 },
       border: { width: 2, style: "solid", opacity: 1, colorMode: "foreground" },
       elevation: { model: "none", intensity: 0, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0, grainScale: 1 },
@@ -264,13 +216,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "clay",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0.08 },
-      refraction: {
-        index: 1.1,
-        specularIntensity: 0.38,
-        fresnelEdge: 0.32,
-        chromaticAberration: 0,
-        lightAngle: 145,
-      },
+      refraction: { specularIntensity: 0.38, fresnelEdge: 0.352, lightAngle: 145 },
       border: { width: 1, style: "inner-glow", opacity: 0.28, colorMode: "subtle" },
       elevation: { model: "clay-puff", intensity: 1, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0.01, grainScale: 1 },
@@ -300,13 +246,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0,
-        fresnelEdge: 0,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
+      refraction: { specularIntensity: 0, fresnelEdge: 0, lightAngle: 135 },
       border: { width: 2.5, style: "solid", opacity: 1, colorMode: "foreground" },
       elevation: { model: "hard-offset", intensity: 1.15, offsetScale: 1.15, shadowTint: "tone" },
       texture: { noiseOpacity: 0, grainScale: 1 },
@@ -336,13 +276,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0.18,
-        fresnelEdge: 0.25,
-        chromaticAberration: 0,
-        lightAngle: 180,
-      },
+      refraction: { specularIntensity: 0.18, fresnelEdge: 0.25, lightAngle: 180 },
       border: { width: 1, style: "top-highlight", opacity: 0.14, colorMode: "subtle" },
       elevation: {
         model: "layered-shadow",
@@ -371,13 +305,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "frosted",
       translucency: { opacity: 0.64, blur: 20, saturation: 1.45, tintStrength: 0.06 },
-      refraction: {
-        index: 1.15,
-        specularIntensity: 0.28,
-        fresnelEdge: 0.35,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
+      refraction: { specularIntensity: 0.28, fresnelEdge: 0.4025, lightAngle: 135 },
       border: { width: 1, style: "inner-glow", opacity: 0.28, colorMode: "subtle" },
       elevation: {
         model: "layered-shadow",
@@ -405,13 +333,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "metallic",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1.2,
-        specularIntensity: 0.55,
-        fresnelEdge: 0.3,
-        chromaticAberration: 0,
-        lightAngle: 180,
-      },
+      refraction: { specularIntensity: 0.55, fresnelEdge: 0.36, lightAngle: 180 },
       border: { width: 1, style: "bevel", opacity: 0.45, colorMode: "subtle" },
       elevation: { model: "bevel-tactile", intensity: 1, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0.03, grainScale: 0.9 },
@@ -434,13 +356,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1.1,
-        specularIntensity: 0.24,
-        fresnelEdge: 0.4,
-        chromaticAberration: 0.08,
-        lightAngle: "pointer-reactive",
-      },
+      refraction: { specularIntensity: 0.24, fresnelEdge: 0.44, lightAngle: "pointer-reactive" },
       border: { width: 1.5, style: "neon-edge", opacity: 0.9, colorMode: "subtle" },
       elevation: { model: "neon-glow", intensity: 1.15, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0.015, grainScale: 1.1 },
@@ -473,13 +389,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "paper",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0.04,
-        fresnelEdge: 0,
-        chromaticAberration: 0,
-        lightAngle: 135,
-      },
+      refraction: { specularIntensity: 0.04, fresnelEdge: 0, lightAngle: 135 },
       border: { width: 1, style: "solid", opacity: 0.18, colorMode: "subtle" },
       elevation: { model: "none", intensity: 0, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0.02, grainScale: 1.25 },
@@ -516,13 +426,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
     surface: {
       material: "crt-matte",
       translucency: { opacity: 1, blur: 0, saturation: 1, tintStrength: 0 },
-      refraction: {
-        index: 1,
-        specularIntensity: 0.06,
-        fresnelEdge: 0,
-        chromaticAberration: 0,
-        lightAngle: 180,
-      },
+      refraction: { specularIntensity: 0.06, fresnelEdge: 0, lightAngle: 180 },
       border: { width: 1, style: "solid", opacity: 0.65, colorMode: "subtle" },
       elevation: { model: "none", intensity: 0, offsetScale: 1, shadowTint: "neutral" },
       texture: { noiseOpacity: 0.015, grainScale: 0.7 },

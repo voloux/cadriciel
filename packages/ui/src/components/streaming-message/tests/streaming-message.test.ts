@@ -84,8 +84,43 @@ await describe("StreamingMessage", async () => {
       assert.deepEqual(clickedCitations, ["c1"]);
       assert.equal(regenCount, 1);
       assert.deepEqual(feedbacks, ["positive"]);
+
+      // The accessible name keeps the visible "[1]" label and a handled citation stays a button.
+      const handledCitation = doneView.getByTestId("stream-done-citation-c1");
+      assert.equal(handledCitation.getAttribute("aria-label"), "[1] Voloux Spec");
+      assert.equal(handledCitation.tagName, "BUTTON");
     } finally {
       doneView.unmount();
+    }
+  });
+
+  await it("renders a citation with a url and no click handler as a link to its source", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(StreamingMessage, {
+          content: "Answer.",
+          citations: [
+            { id: "c1", label: "[1]", url: "https://example.com/spec" },
+            { id: "c2", label: "[2]" },
+          ],
+          testId: "stream-links",
+        }),
+      ),
+    );
+
+    try {
+      const linked = view.getByTestId("stream-links-citation-c1");
+      assert.equal(linked.tagName, "A");
+      assert.equal(linked.getAttribute("href"), "https://example.com/spec");
+      assert.equal(linked.getAttribute("target"), "_blank");
+      assert.equal(linked.getAttribute("rel"), "noopener noreferrer");
+      assert.equal(linked.getAttribute("aria-label"), null);
+
+      assert.equal(view.getByTestId("stream-links-citation-c2").tagName, "BUTTON");
+    } finally {
+      view.unmount();
     }
   });
 

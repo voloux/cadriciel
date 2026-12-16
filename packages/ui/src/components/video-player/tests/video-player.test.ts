@@ -8,6 +8,14 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { VideoPlayer } from "../../../../dist/components/video-player/index.js";
 
+function press(target: Element, init: KeyboardEventInit): void {
+  act(() => {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+    );
+  });
+}
+
 await describe("VideoPlayer", async () => {
   await it("supports play/pause, 10s skip, mute, captions, rate cycle, and keyboard shortcuts", () => {
     const view = renderWeb(
@@ -138,6 +146,189 @@ await describe("VideoPlayer", async () => {
       // Fullscreen button is present
       const fsBtn = view.getByTestId("vid-fullscreen-toggle");
       assert.equal(fsBtn.getAttribute("aria-label"), "Enter fullscreen");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("activates a focused control once per key press, ignores modifier chords, and resets on ended", () => {
+    const playChanges: boolean[] = [];
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(VideoPlayer, {
+          src: "https://example.com/demo.mp4",
+          durationSec: 120,
+          onPlayChange: (next: boolean) => {
+            playChanges.push(next);
+          },
+          testId: "keys",
+        }),
+      ),
+    );
+
+    try {
+      const root = view.getByTestId("keys");
+      const playBtn = view.getByTestId("keys-play-toggle");
+      const muteBtn = view.getByTestId("keys-mute-toggle");
+
+      // Space on the play button used to toggle twice (button + player shortcut) and cancel out.
+      press(playBtn, { key: " " });
+      assert.equal(playBtn.getAttribute("aria-pressed"), "true");
+      assert.deepEqual(playChanges, [true]);
+
+      // Space on the mute button mutes without also pausing.
+      press(muteBtn, { key: " " });
+      assert.equal(muteBtn.getAttribute("aria-pressed"), "true");
+      assert.equal(playBtn.getAttribute("aria-pressed"), "true");
+
+      // Ctrl/Cmd chords (find-in-page, command palettes) are left to the browser.
+      press(root, { key: "m", ctrlKey: true });
+      assert.equal(muteBtn.getAttribute("aria-pressed"), "true");
+      press(root, { key: "k", metaKey: true });
+      assert.equal(playBtn.getAttribute("aria-pressed"), "true");
+
+      press(root, { key: "k" });
+      assert.equal(playBtn.getAttribute("aria-pressed"), "false");
+      press(root, { key: "k" });
+      assert.equal(playBtn.getAttribute("aria-pressed"), "true");
+
+      act(() => {
+        view.getByTestId("keys-video").dispatchEvent(new Event("ended"));
+      });
+      assert.equal(playBtn.getAttribute("aria-pressed"), "false");
+      assert.deepEqual(playChanges, [true, false, true, false]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("reports playback progress, adopts the media duration, follows prop changes, and wires a captions track", () => {
+    const times: number[] = [];
+    const renderPlayer = (muted: boolean): ReturnType<typeof createElement> =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(VideoPlayer, {
+          src: "https://example.com/long.mp4",
+          muted,
+          captionsEnabled: true,
+          captionsSrc: "https://example.com/long.vtt",
+          captionsLang: "de",
+          onTimeChange: (seconds: number) => {
+            times.push(seconds);
+          },
+          testId: "media",
+        }),
+      );
+
+    const view = renderWeb(renderPlayer(false));
+
+    try {
+      const video = view.getByTestId("media-video");
+      const timeBtn = view.getByTestId("media-time");
+      assert.equal(timeBtn.textContent, "0:00 / 2:00");
+
+      Object.defineProperty(video, "duration", { configurable: true, value: 600 });
+      act(() => {
+        video.dispatchEvent(new Event("durationchange"));
+      });
+      assert.equal(timeBtn.textContent, "0:00 / 10:00");
+
+      Object.defineProperty(video, "currentTime", {
+        configurable: true,
+        value: 301.2,
+        writable: true,
+      });
+      act(() => {
+        video.dispatchEvent(new Event("timeupdate"));
+      });
+      act(() => {
+        video.dispatchEvent(new Event("timeupdate"));
+      });
+      assert.equal(timeBtn.textContent, "5:01 / 10:00");
+      assert.deepEqual(times, [301]);
+
+      // A real captions track replaces the placeholder overlay.
+      const track = video.querySelector("track");
+      assert.equal(track?.getAttribute("src"), "https://example.com/long.vtt");
+      assert.equal(track.getAttribute("srclang"), "de");
+      assert.equal(view.container.querySelector('[data-testid="media-captions"]'), null);
+
+      const muteBtn = view.getByTestId("media-mute-toggle");
+      assert.equal(muteBtn.getAttribute("aria-pressed"), "false");
+      view.rerender(renderPlayer(true));
+      assert.equal(muteBtn.getAttribute("aria-pressed"), "true");
+      view.rerender(renderPlayer(false));
+      assert.equal(muteBtn.getAttribute("aria-pressed"), "false");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("mirrors scrubbing in RTL, reports one seek per click, and draws the configured focus ring", () => {
+    const times: number[] = [];
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            layout: { direction: "rtl" },
+            interaction: {
+              focusRing: { width: 3, offset: 0, style: "solid", visibility: "always" },
+            },
+          },
+        },
+        createElement(VideoPlayer, {
+          src: "https://example.com/demo.mp4",
+          durationSec: 100,
+          onTimeChange: (seconds: number) => {
+            times.push(seconds);
+          },
+          testId: "rtl",
+        }),
+      ),
+    );
+
+    try {
+      const scrub = view.getByTestId("rtl-scrub");
+      const volume = view.getByTestId("rtl-volume");
+      const rect = { left: 0, top: 0, right: 200, bottom: 16, width: 200, height: 16, x: 0, y: 0 };
+      for (const el of [scrub, volume]) {
+        Object.defineProperty(el, "getBoundingClientRect", {
+          configurable: true,
+          value: () => ({ ...rect, toJSON: () => rect }),
+        });
+      }
+
+      // 50px from the left edge of a 200px track is 75% from inline-start in RTL.
+      act(() => {
+        scrub.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 50 }));
+        scrub.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 50 }));
+        scrub.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 50 }));
+      });
+      assert.equal(scrub.getAttribute("aria-valuenow"), "75");
+      assert.deepEqual(times, [75]);
+
+      act(() => {
+        volume.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 150 }));
+        volume.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: 150 }));
+      });
+      assert.equal(volume.getAttribute("aria-valuenow"), "0.25");
+
+      act(() => {
+        scrub.focus();
+      });
+      assert.ok(scrub.style.boxShadow.startsWith("0 0 0 3px"));
+      act(() => {
+        volume.focus();
+      });
+      assert.ok(volume.style.boxShadow.startsWith("0 0 0 3px"));
+      assert.equal(scrub.style.boxShadow, "");
     } finally {
       view.unmount();
     }

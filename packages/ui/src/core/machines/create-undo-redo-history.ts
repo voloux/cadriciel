@@ -5,12 +5,13 @@ export function createUndoRedoHistory<T>(options: {
   readonly maxDepth?: number | undefined;
 }): UndoRedoHistory<T> {
   const maxDepth = Math.max(1, Math.floor(options.maxDepth ?? 100));
-  let past: T[] = [];
+  // Entries are boxed so an `undefined` snapshot (T may include it) is not mistaken for "empty".
+  let past: Array<{ readonly value: T }> = [];
   let present: T = options.initial;
-  let future: T[] = [];
+  let future: Array<{ readonly value: T }> = [];
 
   function push(next: T): T {
-    past = [...past, present];
+    past = [...past, { value: present }];
     if (past.length > maxDepth) {
       past = past.slice(past.length - maxDepth);
     }
@@ -28,8 +29,8 @@ export function createUndoRedoHistory<T>(options: {
       return present;
     }
     past = past.slice(0, -1);
-    future = [present, ...future];
-    present = previous;
+    future = [{ value: present }, ...future];
+    present = previous.value;
     return present;
   }
 
@@ -42,8 +43,8 @@ export function createUndoRedoHistory<T>(options: {
       return present;
     }
     future = future.slice(1);
-    past = [...past, present];
-    present = next;
+    past = [...past, { value: present }];
+    present = next.value;
     return present;
   }
 

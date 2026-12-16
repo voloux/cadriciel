@@ -1,4 +1,13 @@
-const INTERACTIVE_TAGS = new Set(["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "SUMMARY"]);
+// LABEL counts: clicking one activates its control, which must not also press the container.
+const INTERACTIVE_TAGS = new Set([
+  "BUTTON",
+  "A",
+  "INPUT",
+  "SELECT",
+  "TEXTAREA",
+  "SUMMARY",
+  "LABEL",
+]);
 const INTERACTIVE_ROLES = new Set([
   "button",
   "link",
@@ -6,8 +15,17 @@ const INTERACTIVE_ROLES = new Set([
   "radio",
   "switch",
   "menuitem",
+  "menuitemcheckbox",
+  "menuitemradio",
   "option",
   "tab",
+  "slider",
+  "spinbutton",
+  "textbox",
+  "searchbox",
+  "combobox",
+  "listbox",
+  "treeitem",
 ]);
 
 function readTagName(node: object): string | null {

@@ -6,6 +6,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { Avatar } from "../../avatar/components/avatar.js";
 import { avatarSizeMap } from "../../avatar/constants/avatar-size-map.js";
+import { resolveAvatarRadius } from "../../avatar/utils/resolve-avatar-radius.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
@@ -34,14 +35,9 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
   const overflowCount = Math.max(0, items.length - visibleItems.length);
   const metrics = avatarSizeMap[size];
   const overlapOffset = -Math.round(metrics.dimension * 0.25);
-  let badgeRadius: number;
-  if (resolvedShape === "circle") {
-    badgeRadius = tokens.radii.full;
-  } else if (resolvedShape === "square") {
-    badgeRadius = 0;
-  } else {
-    badgeRadius = Math.max(4, Math.round(metrics.dimension * 0.26));
-  }
+  const badgeRadius = resolveAvatarRadius(resolvedShape, size, tokens.radii);
+  // Items stack along the inline axis, so the hover fan has to push the other way in RTL.
+  const inlineSign = config.layout.direction === "rtl" ? -1 : 1;
 
   const closePopover = useCallback((): void => {
     setPopoverOpen(false);
@@ -101,9 +97,9 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
             fanTransform = "translateY(-4px) scale(1.08)";
             itemZIndex = visibleItems.length + 10;
           } else if (idx < hoveredIndex) {
-            fanTransform = `translateX(${String(-Math.round(metrics.dimension * 0.16))}px)`;
+            fanTransform = `translateX(${String(-inlineSign * Math.round(metrics.dimension * 0.16))}px)`;
           } else {
-            fanTransform = `translateX(${String(Math.round(metrics.dimension * 0.22))}px)`;
+            fanTransform = `translateX(${String(inlineSign * Math.round(metrics.dimension * 0.22))}px)`;
           }
         }
 
@@ -174,7 +170,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
               fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize: metrics.fontSize,
               fontWeight: resolveFontWeight(config.typography.weights.semibold),
-              fontVariantNumeric: "tabular-nums",
+              fontVariantNumeric: config.typography.tabularNumerals ? "tabular-nums" : undefined,
               color: schemeTokens.foreground,
               lineHeight: 1,
             }}
@@ -229,7 +225,10 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
               }}
               testId={testId !== undefined ? `${testId}-member-${item.id}` : undefined}
             >
+              {/* The name is rendered as text right beside it; only the status adds information. */}
               <Avatar
+                ariaLabel={item.presence !== undefined ? `Status: ${item.presence}` : undefined}
+                decorative={item.presence === undefined}
                 name={item.name}
                 presence={item.presence}
                 shape={resolvedShape}

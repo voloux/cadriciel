@@ -17,15 +17,10 @@ import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { SplitPaneProps } from "../types/split-pane-props.js";
 
-const DOUBLE_CLICK_WINDOW_MS = 350;
 const FALLBACK_CONTAINER_SPAN = 1000;
 
 interface MeasurableNode {
   readonly getBoundingClientRect: () => { readonly width: number; readonly height: number };
-}
-
-interface AttributeNode {
-  readonly setAttribute: (name: string, value: string) => void;
 }
 
 function isMeasurableNode(node: unknown): node is MeasurableNode {
@@ -34,15 +29,6 @@ function isMeasurableNode(node: unknown): node is MeasurableNode {
     typeof node === "object" &&
     "getBoundingClientRect" in node &&
     typeof node.getBoundingClientRect === "function"
-  );
-}
-
-function isAttributeNode(node: unknown): node is AttributeNode {
-  return (
-    node !== null &&
-    typeof node === "object" &&
-    "setAttribute" in node &&
-    typeof node.setAttribute === "function"
   );
 }
 
@@ -85,15 +71,10 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
     [ref],
   );
 
-  const separatorOrientation = isHorizontal ? "vertical" : "horizontal";
-  const assignHandleRef = useCallback(
-    (node: unknown): void => {
-      if (isAttributeNode(node)) {
-        node.setAttribute("aria-orientation", separatorOrientation);
-      }
-    },
-    [separatorOrientation],
-  );
+  const resizingEnabled = config.interaction.resizing.enabled;
+  // With resizing switched off the handle is a plain divider unless Enter can still collapse.
+  const handleInteractive = resizingEnabled || collapsible;
+  const doubleClickWindowMs = config.interaction.gestures.doubleTapWindowMs;
 
   const currentRatio = props.ratio ?? internalRatio;
   const { onRatioChange } = props;
@@ -175,10 +156,15 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
     (event: {
       readonly clientX: number;
       readonly clientY: number;
+      readonly button?: number | undefined;
       readonly pointerId?: number | undefined;
       readonly currentTarget?: unknown;
       readonly preventDefault: () => void;
     }): void => {
+      if (event.button !== undefined && event.button !== 0) {
+        // Secondary buttons open the context menu; they must not start a resize.
+        return;
+      }
       event.preventDefault();
       if (rootElementRef.current !== null) {
         const rect = rootElementRef.current.getBoundingClientRect();
@@ -194,13 +180,13 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
 
   const handleClick = useCallback((): void => {
     const now = Date.now();
-    if (now - lastClickTimeRef.current <= DOUBLE_CLICK_WINDOW_MS) {
+    if (now - lastClickTimeRef.current <= doubleClickWindowMs) {
       lastClickTimeRef.current = 0;
       resizeHandle.handlers.onDoubleClick();
       return;
     }
     lastClickTimeRef.current = now;
-  }, [resizeHandle.handlers]);
+  }, [doubleClickWindowMs, resizeHandle.handlers]);
 
   const handleFocus = useCallback((): void => {
     setFocused(shouldShowFocusRing());
@@ -241,22 +227,29 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
   const secondaryPercent = `${Math.round((1 - currentRatio) * 10_000) / 100}%`;
   const handleThickness = Math.max(tokens.spacing["2"] ?? 8, resizeHandle.hitWidthPx);
   const paneTransition =
-    !dragging && !reducedMotion
+    !dragging && !reducedMotion && config.motion.layoutTransitions
       ? "flex-basis var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
       : undefined;
+  const isCollapsed = currentRatio <= 0;
 
-  const primaryStyle = useMemo(
-    (): PrimitiveStyle => ({
+  const primaryStyle = useMemo((): PrimitiveStyle => {
+    // A collapsed pane has no width but its content would stay in the tab order and the
+    // accessibility tree; hide it once the collapse transition has run.
+    let transition = paneTransition;
+    if (paneTransition !== undefined && isCollapsed) {
+      transition = `${paneTransition}, visibility 0s linear var(--vx-motion-duration-base)`;
+    }
+    return {
       flexBasis: primaryPercent,
       flexGrow: 0,
       flexShrink: 0,
       minWidth: 0,
       minHeight: 0,
       overflow: "hidden",
-      transition: paneTransition,
-    }),
-    [primaryPercent, paneTransition],
-  );
+      visibility: isCollapsed ? "hidden" : undefined,
+      transition,
+    };
+  }, [primaryPercent, paneTransition, isCollapsed]);
 
   const secondaryStyle = useMemo(
     (): PrimitiveStyle => ({
@@ -277,6 +270,7 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
     const transitionValue = reducedMotion
       ? undefined
       : "box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)";
+    const resizeCursor = isHorizontal ? "ew-resize" : "ns-resize";
     return {
       position: "relative",
       flexGrow: 0,
@@ -287,14 +281,14 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: "transparent",
-      cursor: isHorizontal ? "ew-resize" : "ns-resize",
-      touchAction: "none",
+      cursor: resizingEnabled ? resizeCursor : undefined,
+      touchAction: resizingEnabled ? "none" : undefined,
       userSelect: "none",
       outline: "none",
       boxShadow: focused ? focusRingShadow : undefined,
       transition: transitionValue,
     };
-  }, [focused, focusRingShadow, isHorizontal, handleThickness, reducedMotion]);
+  }, [focused, focusRingShadow, isHorizontal, handleThickness, reducedMotion, resizingEnabled]);
 
   const hairlineStyle = useMemo((): PrimitiveStyle => {
     const lineThickness = isActive ? 2 : 1;
@@ -365,6 +359,7 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
 
       <Box
         ariaLabel={props.handleLabel ?? "Resize panels"}
+        ariaOrientation={isHorizontal ? "vertical" : "horizontal"}
         ariaValueMax={Math.round(maxRatio * 100)}
         ariaValueMin={collapsible ? 0 : Math.round(minRatio * 100)}
         ariaValueNow={Math.round(currentRatio * 100)}
@@ -379,10 +374,9 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
         onPointerLeave={handlePointerLeave}
         onPointerMove={resizeHandle.handlers.onPointerMove}
         onPointerUp={resizeHandle.handlers.onPointerUp}
-        ref={assignHandleRef}
         role="separator"
         style={handleStyle}
-        tabIndex={0}
+        tabIndex={handleInteractive ? 0 : undefined}
         testId={props.testId !== undefined ? `${props.testId}-handle` : undefined}
       >
         <Box ariaHidden style={hairlineStyle} />
@@ -409,7 +403,7 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
                 fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.xs.fontSize,
                 lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                fontVariantNumeric: "tabular-nums",
+                fontVariantNumeric: config.typography.tabularNumerals ? "tabular-nums" : undefined,
                 color: schemeTokens.ramps.neutral.onSolid,
               }}
             >

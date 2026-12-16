@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ContextMenu } from "../../../../dist/components/context-menu/index.js";
@@ -101,5 +101,76 @@ await describe("ContextMenu", async () => {
       ),
     );
     assert.ok(html.includes("Inspect me"));
+  });
+
+  await it("focuses the first item, selects once on Enter, and restores focus to the previously focused element", () => {
+    const selected: string[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ContextMenu, {
+          trigger: createElement(
+            "button",
+            { type: "button", "data-testid": "kb-ctx-target" },
+            "Target",
+          ),
+          items: ITEMS,
+          testId: "kb-ctx",
+          onSelect: (id: string) => {
+            selected.push(id);
+          },
+        }),
+      ),
+    );
+
+    const openMenu = (): void => {
+      act(() => {
+        tree
+          .getByTestId("kb-ctx-trigger")
+          .dispatchEvent(
+            new MouseEvent("contextmenu", {
+              bubbles: true,
+              cancelable: true,
+              clientX: 10,
+              clientY: 10,
+            }),
+          );
+      });
+    };
+
+    try {
+      const target = tree.getByTestId("kb-ctx-target");
+      act(() => {
+        target.focus();
+      });
+      openMenu();
+
+      const copyItem = document.body.querySelector<HTMLElement>('[data-testid="kb-ctx-item-copy"]');
+      assert.ok(copyItem !== null);
+      assert.equal(document.activeElement, copyItem);
+
+      dispatchKey(copyItem, "ArrowDown");
+      const renameItem = document.body.querySelector<HTMLElement>(
+        '[data-testid="kb-ctx-item-rename"]',
+      );
+      assert.ok(renameItem !== null);
+      assert.equal(document.activeElement, renameItem);
+
+      dispatchKey(renameItem, "Enter");
+      assert.deepEqual(selected, ["rename"]);
+      assert.equal(document.body.querySelector('[data-testid="kb-ctx-menu"]'), null);
+      assert.equal(document.activeElement, target);
+
+      openMenu();
+      const reopenedItem = document.activeElement;
+      assert.ok(reopenedItem instanceof HTMLElement);
+      dispatchKey(reopenedItem, "Escape");
+      assert.equal(document.body.querySelector('[data-testid="kb-ctx-menu"]'), null);
+      assert.equal(document.activeElement, target);
+    } finally {
+      tree.unmount();
+    }
   });
 });

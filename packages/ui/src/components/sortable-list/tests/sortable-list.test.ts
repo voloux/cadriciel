@@ -8,6 +8,8 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { SortableList } from "../../../../dist/components/sortable-list/index.js";
 
+import type { ReactElement } from "react";
+
 import type { SortableItem } from "../../../../dist/components/sortable-list/index.js";
 
 const INITIAL_ITEMS: readonly SortableItem[] = [
@@ -63,6 +65,104 @@ await describe("SortableList", async () => {
           .getByTestId("rank-live")
           .textContent.includes('Moved "Priority Alpha" to position 2 of 3'),
       );
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("drops a dragged item at the slot under the pointer and keeps move buttons clickable", () => {
+    const history: Array<{
+      readonly ids: readonly string[];
+      readonly from: number;
+      readonly to: number;
+    }> = [];
+
+    let items: readonly SortableItem[] = INITIAL_ITEMS;
+    const renderList = (): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(SortableList, {
+          items,
+          onReorder: (nextItems: readonly SortableItem[], fromIndex: number, toIndex: number) => {
+            history.push({ ids: nextItems.map((item) => item.id), from: fromIndex, to: toIndex });
+            items = nextItems;
+          },
+          testId: "drag",
+        }),
+      );
+
+    const tree = renderWeb(renderList());
+
+    try {
+      const rows = [
+        { id: "a", top: 0, bottom: 40 },
+        { id: "b", top: 50, bottom: 90 },
+        { id: "c", top: 100, bottom: 140 },
+      ];
+      for (const row of rows) {
+        Reflect.set(tree.getByTestId(`drag-item-${row.id}`), "getBoundingClientRect", () => ({
+          left: 0,
+          right: 200,
+          top: row.top,
+          bottom: row.bottom,
+        }));
+      }
+
+      // Grab "a" in its top half and release between "b" and "c": it must land at index 1.
+      const itemA = tree.getByTestId("drag-item-a");
+      act(() => {
+        itemA.dispatchEvent(
+          new MouseEvent("pointerdown", { clientX: 20, clientY: 10, bubbles: true }),
+        );
+      });
+      act(() => {
+        itemA.dispatchEvent(
+          new MouseEvent("pointermove", { clientX: 20, clientY: 75, bubbles: true }),
+        );
+      });
+      act(() => {
+        itemA.dispatchEvent(
+          new MouseEvent("pointerup", { clientX: 20, clientY: 75, bubbles: true }),
+        );
+      });
+      assert.deepEqual(history, [{ ids: ["b", "a", "c"], from: 0, to: 1 }]);
+      tree.rerender(renderList());
+      assert.ok(
+        tree
+          .getByTestId("drag-live")
+          .textContent.includes('Moved "Priority Alpha" to position 2 of 3'),
+      );
+
+      // A press that starts on a move button must not start a drag of the row.
+      const moveDownB = tree.getByTestId("drag-move-down-b");
+      const itemB = tree.getByTestId("drag-item-b");
+      act(() => {
+        moveDownB.dispatchEvent(
+          new MouseEvent("pointerdown", { clientX: 180, clientY: 20, bubbles: true }),
+        );
+      });
+      act(() => {
+        itemB.dispatchEvent(
+          new MouseEvent("pointermove", { clientX: 180, clientY: 130, bubbles: true }),
+        );
+      });
+      act(() => {
+        itemB.dispatchEvent(
+          new MouseEvent("pointerup", { clientX: 180, clientY: 130, bubbles: true }),
+        );
+      });
+      assert.equal(history.length, 1);
+
+      // Moving an item to the end disables its "down" button: focus falls back to the row.
+      const moveDownA = tree.getByTestId("drag-move-down-a");
+      act(() => {
+        moveDownA.focus();
+        moveDownA.click();
+      });
+      assert.deepEqual(history[1], { ids: ["b", "c", "a"], from: 1, to: 2 });
+      tree.rerender(renderList());
+      assert.equal(tree.container.ownerDocument.activeElement, tree.getByTestId("drag-item-a"));
     } finally {
       tree.unmount();
     }

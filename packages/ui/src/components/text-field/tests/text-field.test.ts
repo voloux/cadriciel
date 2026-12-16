@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
+import { FormField } from "../../../../dist/components/form-field/index.js";
 import { TextField } from "../../../../dist/components/text-field/index.js";
 
 await describe("TextField", async () => {
@@ -140,6 +141,40 @@ await describe("TextField", async () => {
       assert.ok(frame.style.borderWidth.length > 0);
     } finally {
       invalidTree.unmount();
+    }
+  });
+  await it("returns focus to the input after clearing and keeps the FormField describedby ids", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          FormField,
+          { label: "Name", hint: "Shown on your profile" },
+          createElement(TextField, {
+            defaultValue: "Ada",
+            clearable: true,
+            ariaDescribedBy: "extra-help",
+            testId: "merge-field",
+          }),
+        ),
+      ),
+    );
+
+    try {
+      const input = tree.getByTestId("merge-field");
+      const describedBy = input.getAttribute("aria-describedby") ?? "";
+      assert.ok(describedBy.startsWith("extra-help "));
+      assert.ok(describedBy.endsWith("-hint"));
+
+      const clearBtn = tree.getByTestId("merge-field-clear");
+      act(() => {
+        clearBtn.focus();
+        clearBtn.click();
+      });
+      assert.equal(tree.container.ownerDocument.activeElement, input);
+    } finally {
+      tree.unmount();
     }
   });
 });

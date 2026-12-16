@@ -6,6 +6,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { tokenizeCodeLine } from "../../../utils/tokenize-code-line.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { buildDiffRows } from "../utils/build-diff-rows.js";
@@ -154,15 +155,6 @@ function buildSplitDisplayRows(rows: readonly DiffDisplayRow[]): readonly SplitD
   return result;
 }
 
-function focusElementNode(node: unknown): void {
-  if (typeof node === "object" && node !== null && "focus" in node) {
-    const candidate = node.focus;
-    if (typeof candidate === "function") {
-      candidate.call(node);
-    }
-  }
-}
-
 export function DiffViewer(props: DiffViewerProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -211,6 +203,18 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
   );
 
   const splitDisplayRows = useMemo(() => buildSplitDisplayRows(diffData.rows), [diffData.rows]);
+
+  // Tokenised once per diff: hover and drag state re-render every row, and re-tokenising each
+  // line on every pointer move makes large diffs stutter.
+  const highlightedLines = useMemo(() => {
+    const byRowKey = new Map<string, ReactElement | string>();
+    for (const row of diffData.rows) {
+      if (row.kind === "line") {
+        byRowKey.set(row.key, renderHighlightedLine(row.content, syntaxLanguage, schemeTokens));
+      }
+    }
+    return byRowKey;
+  }, [diffData.rows, syntaxLanguage, schemeTokens]);
 
   const hunkKeys = useMemo((): readonly string[] => {
     const keys: string[] = [];
@@ -275,8 +279,15 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
   );
 
   const handleViewerKeyDown = useCallback(
-    (event: { readonly key: string; readonly preventDefault: () => void }): void => {
-      if (hunkKeys.length === 0) {
+    (event: {
+      readonly key: string;
+      readonly metaKey: boolean;
+      readonly ctrlKey: boolean;
+      readonly altKey: boolean;
+      readonly preventDefault: () => void;
+    }): void => {
+      // Leave browser and OS shortcuts (Cmd/Ctrl+P, Ctrl+N, Alt+N...) alone.
+      if (hunkKeys.length === 0 || event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
       if (event.key === "n" || event.key === "N") {
@@ -351,6 +362,16 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
     props.onAddComment({ side: drag.side, lineNumber: minLine, content: selectedLines.join("\n") });
   }, [diffData.rows, props, tactile]);
 
+  // Without pointer capture a release outside the viewer never reaches onPointerUp; drop the
+  // drag when the pointer leaves so later hovering cannot keep extending a stale selection.
+  const cancelCommentDrag = useCallback((): void => {
+    if (commentDragRef.current === null) {
+      return;
+    }
+    commentDragRef.current = null;
+    setCommentDragRange(null);
+  }, []);
+
   const isLineInCommentDrag = useCallback(
     (side: "old" | "new", lineNumber: number | null): boolean => {
       if (commentDragRange === null || commentDragRange.side !== side || lineNumber === null) {
@@ -382,6 +403,8 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
       <Box
         ariaLabel={props.ariaLabel ?? "Diff viewer"}
         onKeyDown={handleViewerKeyDown}
+        onPointerCancel={cancelCommentDrag}
+        onPointerLeave={cancelCommentDrag}
         onPointerUp={finishCommentDrag}
         role="region"
         style={{ display: "flex", flexDirection: "column", width: "100%" }}
@@ -507,7 +530,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                       const nextMode: DiffViewerMode =
                         modeOption === "unified" ? "split" : "unified";
                       handleModeChange(nextMode);
-                      focusElementNode(modeButtonRefs.current[nextMode]);
+                      focusDomElement(modeButtonRefs.current[nextMode]);
                     }
                   }}
                   onPress={() => {
@@ -600,9 +623,10 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                 position: "absolute",
                 top: 0,
                 bottom: 0,
-                insetInlineStart: `${String(splitPercent)}%`,
+                // Centred with calc rather than a physical translateX so it also sits on the
+                // pane boundary in RTL.
+                insetInlineStart: `calc(${String(splitPercent)}% - ${String(splitResize.hitWidthPx / 2)}px)`,
                 width: splitResize.hitWidthPx,
-                transform: "translateX(-50%)",
                 cursor: "col-resize",
                 touchAction: "none",
                 zIndex: 3,
@@ -832,19 +856,18 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                       >
                         {leftIsRemoved ? "-" : " "}
                       </TextPrimitive>
-                      <TextPrimitive
-                        as="span"
-                        style={{
-                          flex: 1,
-                          whiteSpace: "pre",
-                          fontFamily: monoFont,
-                          color: schemeTokens.foreground,
-                        }}
-                      >
-                        {left !== null
-                          ? renderHighlightedLine(left.content, syntaxLanguage, schemeTokens)
-                          : ""}
-                      </TextPrimitive>
+                      <Box dir="ltr" style={{ flex: 1 }}>
+                        <TextPrimitive
+                          as="span"
+                          style={{
+                            whiteSpace: "pre",
+                            fontFamily: monoFont,
+                            color: schemeTokens.foreground,
+                          }}
+                        >
+                          {left !== null ? (highlightedLines.get(left.key) ?? left.content) : ""}
+                        </TextPrimitive>
+                      </Box>
                     </Box>
 
                     <Box
@@ -937,19 +960,18 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                       >
                         {rightIsAdded ? "+" : " "}
                       </TextPrimitive>
-                      <TextPrimitive
-                        as="span"
-                        style={{
-                          flex: 1,
-                          whiteSpace: "pre",
-                          fontFamily: monoFont,
-                          color: schemeTokens.foreground,
-                        }}
-                      >
-                        {right !== null
-                          ? renderHighlightedLine(right.content, syntaxLanguage, schemeTokens)
-                          : ""}
-                      </TextPrimitive>
+                      <Box dir="ltr" style={{ flex: 1 }}>
+                        <TextPrimitive
+                          as="span"
+                          style={{
+                            whiteSpace: "pre",
+                            fontFamily: monoFont,
+                            color: schemeTokens.foreground,
+                          }}
+                        >
+                          {right !== null ? (highlightedLines.get(right.key) ?? right.content) : ""}
+                        </TextPrimitive>
+                      </Box>
                     </Box>
                   </Box>
                 );
@@ -1061,7 +1083,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                   >
                     {props.onAddComment !== undefined ? (
                       <PressablePrimitive
-                        ariaLabel={`Add comment on line ${String(commentLineNumber)}`}
+                        ariaLabel={
+                          commentSide === "old"
+                            ? `Add comment on removed line ${String(commentLineNumber)}`
+                            : `Add comment on line ${String(commentLineNumber)}`
+                        }
                         onBlur={() => {
                           setFocusedCommentRowKey((prev) => (prev === row.key ? null : prev));
                         }}
@@ -1147,17 +1173,19 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                     >
                       {marker}
                     </TextPrimitive>
-                    <TextPrimitive
-                      as="span"
-                      style={{
-                        flex: 1,
-                        whiteSpace: "pre",
-                        fontFamily: monoFont,
-                        color: schemeTokens.foreground,
-                      }}
-                    >
-                      {renderHighlightedLine(row.content, syntaxLanguage, schemeTokens)}
-                    </TextPrimitive>
+                    {/* Code is always left-to-right, even inside an RTL layout. */}
+                    <Box dir="ltr" style={{ flex: 1 }}>
+                      <TextPrimitive
+                        as="span"
+                        style={{
+                          whiteSpace: "pre",
+                          fontFamily: monoFont,
+                          color: schemeTokens.foreground,
+                        }}
+                      >
+                        {highlightedLines.get(row.key) ?? row.content}
+                      </TextPrimitive>
+                    </Box>
                   </Box>
                 );
               })}

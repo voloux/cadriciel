@@ -117,6 +117,7 @@ export function FormField(props: FormFieldProps): ReactElement {
       <Box
         ariaDescribedBy={describedBy}
         ariaLabelledBy={labelId}
+        role="group"
         style={rootStyle}
         testId={props.testId}
       >
@@ -160,8 +161,6 @@ export function FormField(props: FormFieldProps): ReactElement {
         ) : null}
 
         <Box
-          ariaDescribedBy={describedBy}
-          ariaLabelledBy={labelId}
           style={{
             display: "flex",
             flexDirection: "column",

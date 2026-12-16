@@ -139,4 +139,73 @@ await describe("Calendar", async () => {
     );
     assert.ok(html.includes("January 2026"));
   });
+
+  await it("selects once per Enter, keeps focus across month edges, and marks today with aria-current", () => {
+    const selections: string[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Calendar, {
+          defaultValue: "2026-03-31",
+          todayDate: "2026-03-30",
+          disabledDates: ["2026-03-29"],
+          testId: "kb-cal",
+          onSelectDate: (iso) => {
+            selections.push(iso);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const lastDay = tree.getByTestId("kb-cal-day-2026-03-31");
+      assert.equal(lastDay.getAttribute("tabindex"), "0");
+      dispatchKey(lastDay, "Enter");
+      assert.deepEqual(selections, ["2026-03-31"]);
+
+      assert.equal(tree.getByTestId("kb-cal-day-2026-03-30").getAttribute("aria-current"), "date");
+
+      // Disabled days stay reachable by arrow keys (aria-disabled, not natively disabled).
+      const disabledDay = tree.getByTestId("kb-cal-day-2026-03-29");
+      assert.equal(disabledDay.getAttribute("aria-disabled"), "true");
+      assert.equal(disabledDay.hasAttribute("disabled"), false);
+      act(() => {
+        disabledDay.click();
+      });
+      assert.deepEqual(selections, ["2026-03-31"]);
+
+      act(() => {
+        lastDay.focus();
+      });
+      dispatchKey(lastDay, "ArrowRight");
+      assert.ok(tree.getByTestId("kb-cal-title").textContent.includes("April 2026"));
+      assert.equal(document.activeElement?.getAttribute("data-testid"), "kb-cal-day-2026-04-01");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps a tab stop in the grid after navigating away from the focused month", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Calendar, { defaultValue: "2026-03-15", testId: "tab-cal" }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("tab-cal-next").click();
+      });
+      assert.ok(tree.getByTestId("tab-cal-title").textContent.includes("April 2026"));
+      const tabStops = tree
+        .queryAll('[data-testid^="tab-cal-day-"]')
+        .filter((node) => node.getAttribute("tabindex") === "0");
+      assert.equal(tabStops.length, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

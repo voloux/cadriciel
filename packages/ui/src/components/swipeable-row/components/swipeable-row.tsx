@@ -9,6 +9,8 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { isNestedInteractiveEvent } from "../../card/utils/is-nested-interactive-event.js";
+import { isEditableKeyTarget } from "../../carousel/utils/is-editable-key-target.js";
 
 import type { ReactElement } from "react";
 
@@ -96,7 +98,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
 
   const handlePointerDown = useCallback(
     (event: SwipePointerEvent): void => {
-      if (!gesturesEnabled) {
+      if (!gesturesEnabled || event.button !== 0) {
         return;
       }
       dragStartRef.current = {
@@ -179,8 +181,13 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
   const handlePointerCancel = useCallback(
     (event: SwipePointerEvent): void => {
       const start = dragStartRef.current;
+      if (start === null) {
+        // `lostpointercapture` also fires after a completed swipe; the gesture is already
+        // resolved then, and resetting here would close the tray it just snapped open.
+        return;
+      }
       try {
-        safeReleasePointerCapture(event.currentTarget, start?.pointerId);
+        safeReleasePointerCapture(event.currentTarget, start.pointerId);
       } finally {
         dragStartRef.current = null;
         crossedThresholdRef.current = "none";
@@ -211,13 +218,28 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
         setDragging(false);
       }
 
-      if (start.axis === "vertical") {
+      if (start.axis !== "horizontal") {
+        // A tap or a vertical scroll is not a swipe, so the resting offset is never
+        // re-evaluated as a commit. A plain tap on the content closes an open tray;
+        // taps on the tray's own buttons are left to their press handlers.
+        if (
+          start.axis === "none" &&
+          start.startOffset !== 0 &&
+          event !== undefined &&
+          !isNestedInteractiveEvent(event)
+        ) {
+          latestOffsetRef.current = 0;
+          setOffsetX(0);
+        }
         return;
       }
 
       const elapsedSec = Math.max(0.016, (Date.now() - start.time) / 1000);
       const delta = latestOffsetRef.current;
       const velocity = (delta - start.startOffset) / elapsedSec;
+      const movedOutward =
+        Math.sign(delta) !== Math.sign(start.startOffset) ||
+        Math.abs(delta) > Math.abs(start.startOffset);
 
       const result = resolveSwipeCommit({
         offset: delta,
@@ -226,7 +248,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
         velocityThreshold,
       });
 
-      if (result.committed && result.direction !== "none") {
+      if (movedOutward && result.committed && result.direction !== "none") {
         setOffsetX(0);
         latestOffsetRef.current = 0;
         tactile.trigger("impactMedium");
@@ -278,7 +300,8 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: SwipeKeyEvent): void => {
-      if (isDisabled) {
+      // Text fields inside the row keep their own arrow keys.
+      if (isDisabled || isEditableKeyTarget(event)) {
         return;
       }
       if (event.key === "Escape") {

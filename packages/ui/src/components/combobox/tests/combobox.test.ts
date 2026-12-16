@@ -7,6 +7,7 @@ import { renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Combobox } from "../../../../dist/components/combobox/index.js";
+import { FormField } from "../../../../dist/components/form-field/index.js";
 
 const SAMPLE_OPTIONS = [
   { value: "react", label: "React" },
@@ -116,5 +117,57 @@ await describe("Combobox", async () => {
     );
     assert.ok(html.includes('role="combobox"'));
     assert.ok(html.includes('aria-label="Framework"'));
+  });
+
+  await it("lists every option on reopen, follows the controlled value, and wires the input to FormField", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          FormField,
+          { label: "Framework", fieldId: "framework-field" },
+          createElement(Combobox, {
+            options: SAMPLE_OPTIONS,
+            value: "svelte",
+            testId: "sync-combo",
+          }),
+        ),
+      ),
+    );
+
+    try {
+      const input = view.getByTestId("sync-combo-input");
+      assert.ok(input instanceof HTMLInputElement);
+      assert.equal(input.value, "Svelte");
+      assert.equal(input.id, "framework-field");
+      assert.equal(input.getAttribute("aria-label"), null);
+
+      act(() => {
+        view.getByTestId("sync-combo-toggle").click();
+      });
+      assert.equal(input.getAttribute("aria-expanded"), "true");
+      assert.ok(view.query('[data-testid="sync-combo-option-react"]') !== null);
+      assert.ok(view.query('[data-testid="sync-combo-option-vue"]') !== null);
+
+      view.rerender(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(
+            FormField,
+            { label: "Framework", fieldId: "framework-field" },
+            createElement(Combobox, {
+              options: SAMPLE_OPTIONS,
+              value: "vue",
+              testId: "sync-combo",
+            }),
+          ),
+        ),
+      );
+      assert.equal(input.value, "Vue");
+    } finally {
+      view.unmount();
+    }
   });
 });

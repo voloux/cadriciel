@@ -171,6 +171,9 @@ export function Rating(props: RatingProps): ReactElement {
 
   const handleRootPointerDown = useCallback(
     (event: { readonly pointerId?: number | undefined; readonly clientX: number }): void => {
+      // The click after a scrub may never reach a star (pointer capture, touch drags), so a
+      // stale flag must not swallow the next real press.
+      suppressNextStarPressRef.current = false;
       if (!scrubEnabled) {
         return;
       }
@@ -416,6 +419,9 @@ export function Rating(props: RatingProps): ReactElement {
                 setHoverValue((prev) =>
                   prev === starNumber || prev === starNumber - 0.5 ? null : prev,
                 );
+              }}
+              onKeyDown={() => {
+                suppressNextStarPressRef.current = false;
               }}
               onPress={() => {
                 handleStarPress(starNumber);

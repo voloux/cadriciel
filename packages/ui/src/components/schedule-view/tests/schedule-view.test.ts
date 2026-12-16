@@ -108,4 +108,32 @@ await describe("ScheduleView", async () => {
     assert.ok(html.includes("Daily Standup"));
     assert.ok(html.includes("Design Sync"));
   });
+
+  await it("renders agenda rows as list items that contain the event buttons", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ScheduleView, {
+          events: SAMPLE_EVENTS,
+          defaultView: "agenda",
+          testId: "agenda-sched",
+        }),
+      ),
+    );
+
+    try {
+      const agenda = tree.getByTestId("agenda-sched-agenda");
+      const items = [...agenda.querySelectorAll('[role="listitem"]')];
+      assert.equal(items.length, SAMPLE_EVENTS.length);
+      for (const item of items) {
+        assert.notEqual(item.tagName, "BUTTON");
+        const button = item.querySelector("button");
+        assert.ok(button !== null);
+        assert.equal(button.getAttribute("role"), null);
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
 });

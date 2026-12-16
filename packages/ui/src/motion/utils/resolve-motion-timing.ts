@@ -4,6 +4,7 @@ import { computeSpringKeyframes } from "./compute-spring-keyframes.js";
 
 import type { MotionTimingOptions } from "../types/motion-timing-options.js";
 import type { ResolvedMotionTiming } from "../types/resolved-motion-timing.js";
+import type { SpringConfig } from "../types/spring-config.js";
 
 const DEFAULT_FADE_DURATION_MS = 150;
 const MAX_CACHE_ENTRIES = 256;
@@ -15,9 +16,22 @@ export function resolveMotionTiming(options: MotionTimingOptions = {}): Resolved
   const reducedMotion = options.reducedMotion ?? "system";
   const systemReducedMotion = options.systemReducedMotion ?? false;
   const tier = options.tier ?? "standard";
-  const spring = options.spring ?? defaultMotionProfiles.fluid.springs[tier];
+  const spring: SpringConfig = options.spring ?? defaultMotionProfiles.fluid.springs[tier];
 
-  const cacheKey = `${String(spring.stiffness)}:${String(spring.damping)}:${String(spring.mass)}:${String(durationScale)}:${reducedMotion}:${String(systemReducedMotion)}`;
+  // The rest thresholds decide when the spring counts as settled, so they change the duration
+  // and must be part of the key alongside the physical parameters.
+  const cacheKey = [
+    spring.stiffness,
+    spring.damping,
+    spring.mass,
+    spring.restDelta,
+    spring.restSpeed,
+    durationScale,
+    reducedMotion,
+    systemReducedMotion,
+  ]
+    .map(String)
+    .join(":");
   const cached = timingCache.get(cacheKey);
   if (cached !== undefined) {
     return cached;

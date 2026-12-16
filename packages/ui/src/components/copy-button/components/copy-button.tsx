@@ -6,7 +6,7 @@ import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surfa
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { resolveButtonMetrics } from "../../button/styles/resolve-button-metrics.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { resolveButtonTextStyle } from "../../button/styles/resolve-button-text-style.js";
 
 import type { ReactElement } from "react";
 
@@ -48,9 +48,11 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
   const baseTone = props.tone ?? "neutral";
   const isDisabled = props.disabled === true;
   const metrics = useMemo(
-    () => resolveButtonMetrics(tokens, size, config.typography.baseSize),
-    [tokens, size, config.typography.baseSize],
+    () =>
+      resolveButtonMetrics(tokens, size, config.typography.baseSize, config.defaults.button.shape),
+    [tokens, size, config.typography.baseSize, config.defaults.button.shape],
   );
+  const textStyle = resolveButtonTextStyle(config, metrics.letterSpacing);
 
   const pressMotion = usePressMotion({
     pressed,
@@ -174,6 +176,13 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
     displayLabel = props.errorLabel ?? "Copy failed";
   }
 
+  // Icon-only buttons need a name; a visible label must stay the accessible name
+  // (WCAG 2.5.3), so the generic aria-label only applies when no label is rendered.
+  let iconOnlyLabel: string | undefined;
+  if (displayLabel === undefined) {
+    iconOnlyLabel = copied ? "Copied to clipboard" : "Copy to clipboard";
+  }
+
   let liveAnnouncement = "";
   if (copied) {
     liveAnnouncement = "Copied to clipboard";
@@ -195,7 +204,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
       lineHeight: `${metrics.lineHeight}px`,
-      fontWeight: resolveFontWeight(config.typography.weights.medium),
+      fontWeight: textStyle.fontWeight,
       whiteSpace: "nowrap",
     };
 
@@ -208,7 +217,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
     displayLabel,
     config.typography.fontFamily,
     config.typography.roles.ui,
-    config.typography.weights.medium,
+    textStyle.fontWeight,
     props.style,
   ]);
 
@@ -231,7 +240,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
           translateY={pressMotion.translateY}
         >
           <PressablePrimitive
-            ariaLabel={props.ariaLabel ?? (copied ? "Copied to clipboard" : "Copy to clipboard")}
+            ariaLabel={props.ariaLabel ?? iconOnlyLabel}
             disabled={isDisabled}
             id={props.id}
             onBlur={handleBlur}
@@ -301,7 +310,9 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
                   style={{
                     fontSize: metrics.fontSize,
                     lineHeight: `${metrics.lineHeight}px`,
-                    fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    fontWeight: textStyle.fontWeight,
+                    textTransform: textStyle.textTransform,
+                    letterSpacing: textStyle.letterSpacing,
                   }}
                 >
                   {displayLabel}

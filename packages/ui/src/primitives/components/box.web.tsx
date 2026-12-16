@@ -1,13 +1,15 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import type { CSSProperties, ReactElement } from "react";
 
 import type { BoxProps } from "../types/box-props.js";
 
 export function Box(props: BoxProps): ReactElement {
-  const { ref } = props;
+  const { ref, onWheel } = props;
+  const nodeRef = useRef<HTMLElement | null>(null);
   const assignRef = useCallback(
     (node: HTMLElement | null): void => {
+      nodeRef.current = node;
       if (typeof ref === "function") {
         ref(node);
       } else if (ref !== null && ref !== undefined) {
@@ -18,6 +20,29 @@ export function Box(props: BoxProps): ReactElement {
   );
 
   const Tag = props.as ?? "div";
+
+  // React registers `wheel` as a passive listener, which silently ignores preventDefault(): the
+  // page kept scrolling while a focused stepper, map, or cropper consumed the same wheel input.
+  // The handler is therefore attached natively as non-passive, and only while one is provided.
+  const onWheelRef = useRef(onWheel);
+  useEffect(() => {
+    onWheelRef.current = onWheel;
+  }, [onWheel]);
+  const hasWheelHandler = onWheel !== undefined;
+  useEffect(() => {
+    const node = nodeRef.current;
+    if (node === null || !hasWheelHandler) {
+      return undefined;
+    }
+    const handleWheel = (event: WheelEvent): void => {
+      onWheelRef.current?.(event);
+    };
+    node.addEventListener("wheel", handleWheel, { passive: false });
+    return (): void => {
+      node.removeEventListener("wheel", handleWheel);
+    };
+  }, [hasWheelHandler, Tag]);
+
   const rawStyle = props.style;
   let style: CSSProperties | undefined = rawStyle;
   if (
@@ -68,7 +93,6 @@ export function Box(props: BoxProps): ReactElement {
       onPointerLeave={props.onPointerLeave}
       onPointerMove={props.onPointerMove}
       onPointerUp={props.onPointerUp}
-      onWheel={props.onWheel}
       ref={assignRef}
       role={props.role}
       style={style}

@@ -19,6 +19,7 @@ import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { defaultScheduleDays } from "../constants/default-schedule-days.js";
 import { formatScheduleTime } from "../utils/format-schedule-time.js";
 
@@ -38,7 +39,6 @@ const VIEW_MODES: ReadonlyArray<{ readonly id: ScheduleViewMode; readonly label:
 ];
 
 const SUNDAY_FIRST_DAYS: readonly string[] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const CURRENT_DAY_OF_WEEK = new Date().getDay();
 
 interface SchedulePointerEvent {
   readonly pointerId?: number | undefined;
@@ -82,6 +82,10 @@ interface CreateDragState {
   readonly gridTop: number;
   readonly gridHeight: number;
   dragged: boolean;
+}
+
+function resolveCurrentDayOfWeek(): number {
+  return new Date().getDay();
 }
 
 function snapMinutes(raw: number, snapInterval: number): number {
@@ -197,11 +201,11 @@ function ScheduleEventBlock(blockProps: ScheduleEventBlockProps): ReactElement |
 
   const handleMovePointerDown = useCallback(
     (pointerEvent: SchedulePointerEvent): void => {
+      suppressSelectRef.current = false;
       if (onMoveEvent === undefined || !config.interaction.gestures.enabled) {
         return;
       }
       pointerEvent.stopPropagation?.();
-      safeSetPointerCapture(pointerEvent.currentTarget, pointerEvent.pointerId ?? 0);
       const rect = pointerEvent.currentTarget?.getBoundingClientRect?.();
       moveSessionRef.current = {
         pointerId: pointerEvent.pointerId ?? 0,
@@ -214,11 +218,16 @@ function ScheduleEventBlock(blockProps: ScheduleEventBlockProps): ReactElement |
         lastStartMinutes: event.startMinutes,
         lastDayIndex: event.dayIndex ?? 0,
       };
-      setIsMoving(true);
-      tactile.trigger("dragStart");
     },
-    [config.interaction.gestures.enabled, event.dayIndex, event.startMinutes, onMoveEvent, tactile],
+    [config.interaction.gestures.enabled, event.dayIndex, event.startMinutes, onMoveEvent],
   );
+
+  const handleMovePointerLeave = useCallback((): void => {
+    const session = moveSessionRef.current;
+    if (session !== null && !session.moved) {
+      moveSessionRef.current = null;
+    }
+  }, []);
 
   const handleMovePointerMove = useCallback(
     (pointerEvent: SchedulePointerEvent): void => {
@@ -229,10 +238,15 @@ function ScheduleEventBlock(blockProps: ScheduleEventBlockProps): ReactElement |
       pointerEvent.stopPropagation?.();
       const dy = pointerEvent.clientY - session.startY;
       const dx = pointerEvent.clientX - session.startX;
-      if (!session.moved && Math.hypot(dx, dy) < 4) {
-        return;
+      if (!session.moved) {
+        if (Math.hypot(dx, dy) < 4) {
+          return;
+        }
+        session.moved = true;
+        safeSetPointerCapture(pointerEvent.currentTarget, session.pointerId);
+        setIsMoving(true);
+        tactile.trigger("dragStart");
       }
-      session.moved = true;
 
       const deltaMin = dy / Math.max(0.01, pxPerMinute);
       const maxStart = Math.max(startMinutes, endMinutes - durationMinutes);
@@ -299,6 +313,7 @@ function ScheduleEventBlock(blockProps: ScheduleEventBlockProps): ReactElement |
 
   const handleEventKeyDown = useCallback(
     (keyEvent: ScheduleEventKeyEvent): void => {
+      suppressSelectRef.current = false;
       if (keyEvent.shiftKey === true && onResizeEvent !== undefined) {
         if (keyEvent.key === "ArrowDown") {
           keyEvent.preventDefault();
@@ -386,6 +401,7 @@ function ScheduleEventBlock(blockProps: ScheduleEventBlockProps): ReactElement |
       onLostPointerCapture={onMoveEvent !== undefined ? handleMovePointerEnd : undefined}
       onPointerCancel={onMoveEvent !== undefined ? handleMovePointerEnd : undefined}
       onPointerDown={onMoveEvent !== undefined ? handleMovePointerDown : undefined}
+      onPointerLeave={onMoveEvent !== undefined ? handleMovePointerLeave : undefined}
       onPointerMove={onMoveEvent !== undefined ? handleMovePointerMove : undefined}
       onPointerUp={onMoveEvent !== undefined ? handleMovePointerEnd : undefined}
       style={{
@@ -440,7 +456,10 @@ function ScheduleEventBlock(blockProps: ScheduleEventBlockProps): ReactElement |
       >
         <TextPrimitive
           as="span"
-          style={{ fontSize: tokens.typography.xs.fontSize, fontWeight: 600 }}
+          style={{
+            fontSize: tokens.typography.xs.fontSize,
+            fontWeight: resolveFontWeight(config.typography.weights.semibold),
+          }}
         >
           {event.title}
         </TextPrimitive>
@@ -527,6 +546,9 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
 
   const isViewControlled = props.view !== undefined;
   const [internalView, setInternalView] = useState<ScheduleViewMode>(props.defaultView ?? "day");
+  // Read once per mount instead of once per module load, so a long-lived page picks up the new
+  // weekday the next time the view mounts.
+  const currentDayOfWeek = useMemo(() => resolveCurrentDayOfWeek(), []);
   const activeView = isViewControlled ? (props.view ?? "day") : internalView;
   const [activeDayIndex, setActiveDayIndex] = useState<number>(0);
   const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
@@ -704,6 +726,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
 
   const handleColumnPointerDown = useCallback(
     (dayIndex: number, event: SchedulePointerEvent): void => {
+      suppressSlotClickRef.current = false;
       if (onCreateSlot === undefined || !config.interaction.gestures.enabled) {
         return;
       }
@@ -788,7 +811,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
   const todayColumnIndex =
     activeView === "day" || dayLabels.length !== 7
       ? 0
-      : (CURRENT_DAY_OF_WEEK - firstDayOfWeek + 7) % 7;
+      : (currentDayOfWeek - firstDayOfWeek + 7) % 7;
   const needleTopPx =
     props.currentTimeMinutes !== undefined
       ? ((props.currentTimeMinutes - startMinutes) / totalMinutesSpan) * gridHeight
@@ -817,6 +840,8 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
   ]);
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
+  const mediumWeight = resolveFontWeight(config.typography.weights.medium);
+  const semiboldWeight = resolveFontWeight(config.typography.weights.semibold);
   const eventHoverShadow = useMemo(
     () =>
       resolveSurfaceRecipe(tokens, {
@@ -853,7 +878,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
       >
         <TextPrimitive
           as="span"
-          style={{ fontSize: tokens.typography.sm.fontSize, fontWeight: 600 }}
+          style={{ fontSize: tokens.typography.sm.fontSize, fontWeight: semiboldWeight }}
         >
           Schedule
         </TextPrimitive>
@@ -905,7 +930,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                     : undefined,
                   outline: "none",
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: isSelected ? 600 : 500,
+                  fontWeight: isSelected ? semiboldWeight : mediumWeight,
                   cursor: "pointer",
                   transition: reducedMotion
                     ? undefined
@@ -952,74 +977,77 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
               const dayName = dayLabels[event.dayIndex ?? 0] ?? "";
               const isEventHovered = hoveredEventId === event.id;
               return (
-                <PressablePrimitive
-                  key={event.id}
-                  onHoverIn={() => {
-                    setHoveredEventId(event.id);
-                  }}
-                  onHoverOut={() => {
-                    setHoveredEventId((prev) => (prev === event.id ? null : prev));
-                  }}
-                  onPress={() => {
-                    handleSelectEvent(event);
-                  }}
-                  role="listitem"
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    paddingInline: tokens.spacing["3"] ?? 12,
-                    paddingBlock: tokens.spacing["2"] ?? 8,
-                    borderRadius: tokens.radii.md,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: schemeTokens.ramps[eventTone].step6,
-                    backgroundColor: schemeTokens.ramps[eventTone].step3,
-                    color: schemeTokens.ramps[eventTone].step11,
-                    textAlign: "start",
-                    width: "100%",
-                    cursor: "pointer",
-                    transform:
-                      isEventHovered && !reducedMotion ? "translateY(-1px)" : "translateY(0)",
-                    boxShadow: isEventHovered ? eventHoverShadow : undefined,
-                    transition: reducedMotion
-                      ? undefined
-                      : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                  }}
-                  testId={prefix !== undefined ? `${prefix}event-${event.id}` : undefined}
-                  type="button"
-                >
-                  <Box as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    <TextPrimitive
-                      as="span"
-                      style={{ fontSize: tokens.typography.sm.fontSize, fontWeight: 600 }}
-                    >
-                      {event.title}
-                    </TextPrimitive>
-                    {event.subtitle !== undefined ? (
+                <Box key={event.id} role="listitem">
+                  <PressablePrimitive
+                    onHoverIn={() => {
+                      setHoveredEventId(event.id);
+                    }}
+                    onHoverOut={() => {
+                      setHoveredEventId((prev) => (prev === event.id ? null : prev));
+                    }}
+                    onPress={() => {
+                      handleSelectEvent(event);
+                    }}
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      paddingInline: tokens.spacing["3"] ?? 12,
+                      paddingBlock: tokens.spacing["2"] ?? 8,
+                      borderRadius: tokens.radii.md,
+                      borderWidth: 1,
+                      borderStyle: "solid",
+                      borderColor: schemeTokens.ramps[eventTone].step6,
+                      backgroundColor: schemeTokens.ramps[eventTone].step3,
+                      color: schemeTokens.ramps[eventTone].step11,
+                      textAlign: "start",
+                      width: "100%",
+                      cursor: "pointer",
+                      transform:
+                        isEventHovered && !reducedMotion ? "translateY(-1px)" : "translateY(0)",
+                      boxShadow: isEventHovered ? eventHoverShadow : undefined,
+                      transition: reducedMotion
+                        ? undefined
+                        : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    }}
+                    testId={prefix !== undefined ? `${prefix}event-${event.id}` : undefined}
+                    type="button"
+                  >
+                    <Box as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                       <TextPrimitive
                         as="span"
                         style={{
-                          fontSize: tokens.typography.xs.fontSize,
-                          color: schemeTokens.foregroundMuted,
+                          fontSize: tokens.typography.sm.fontSize,
+                          fontWeight: semiboldWeight,
                         }}
                       >
-                        {event.subtitle}
+                        {event.title}
                       </TextPrimitive>
-                    ) : null}
-                  </Box>
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontSize: tokens.typography.xs.fontSize,
-                      fontFamily: config.typography.fontFamily.mono.join(", "),
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
-                    {`${dayName} ${formatScheduleTime(event.startMinutes)}–${formatScheduleTime(event.endMinutes)}`}
-                  </TextPrimitive>
-                </PressablePrimitive>
+                      {event.subtitle !== undefined ? (
+                        <TextPrimitive
+                          as="span"
+                          style={{
+                            fontSize: tokens.typography.xs.fontSize,
+                            color: schemeTokens.foregroundMuted,
+                          }}
+                        >
+                          {event.subtitle}
+                        </TextPrimitive>
+                      ) : null}
+                    </Box>
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontSize: tokens.typography.xs.fontSize,
+                        fontFamily: config.typography.fontFamily.mono.join(", "),
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {`${dayName} ${formatScheduleTime(event.startMinutes)}–${formatScheduleTime(event.endMinutes)}`}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                </Box>
               );
             })
           )}
@@ -1114,7 +1142,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                         as="span"
                         style={{
                           fontSize: tokens.typography.xs.fontSize,
-                          fontWeight: 600,
+                          fontWeight: semiboldWeight,
                           color: schemeTokens.foregroundMuted,
                         }}
                       >

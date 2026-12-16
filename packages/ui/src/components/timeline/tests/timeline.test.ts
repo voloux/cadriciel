@@ -53,7 +53,17 @@ await describe("Timeline", async () => {
       });
 
       assert.equal(toggle.getAttribute("aria-expanded"), "true");
-      assert.ok(tree.getByTestId("feed-details-e2").textContent.includes("Canary weight: 25%"));
+      const details = tree.getByTestId("feed-details-e2");
+      assert.ok(details.textContent.includes("Canary weight: 25%"));
+      // The toggle points at the panel it controls, with an id unique to this timeline.
+      assert.equal(toggle.getAttribute("aria-controls"), details.getAttribute("id"));
+      assert.ok(!(details.getAttribute("id") ?? "").startsWith("voloux-timeline-"));
+
+      // A finished step is announced as such, not only painted with a check mark.
+      const completedNode = tree
+        .getByTestId("feed-item-e1")
+        .querySelector('[role="img"][aria-label="Completed"]');
+      assert.ok(completedNode !== null);
     } finally {
       tree.unmount();
     }

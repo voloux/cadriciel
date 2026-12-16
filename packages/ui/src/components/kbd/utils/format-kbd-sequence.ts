@@ -37,9 +37,13 @@ function formatSingleKey(
     case "tab": {
       return { label: "⇥", spoken: "Tab" };
     }
-    case "backspace":
-    case "delete": {
+    case "backspace": {
       return { label: "⌫", spoken: "Backspace" };
+    }
+    case "delete": {
+      // Apple keyboards label the backward-delete key "delete"; elsewhere Delete is the separate
+      // forward-delete key and must not be drawn as Backspace.
+      return isApple ? { label: "⌫", spoken: "Delete" } : { label: "Del", spoken: "Delete" };
     }
     case "space": {
       return { label: "Space", spoken: "Space" };

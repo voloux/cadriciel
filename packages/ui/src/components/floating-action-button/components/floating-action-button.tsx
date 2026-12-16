@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import {
   MotionView,
@@ -20,6 +20,7 @@ import {
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover.js";
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { renderIconSlot } from "../../../utils/render-icon-slot.js";
 import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -187,10 +188,15 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
   const dialPresence = usePresence(dialOpen && hasActions, { exitDurationMs: 180 });
   const isDialExiting = dialPresence.phase === "exiting";
 
+  // Speed-dial items unmount when the dial closes; focus returns to the button that
+  // opened it instead of falling back to <body>.
+  const fabNodeRef = useRef<unknown>(null);
+
   const handleSelectSpeedDialAction = useCallback(
     (action: FloatingActionButtonAction): void => {
       haptics.trigger("selection");
       setDialOpen(false);
+      focusDomElement(fabNodeRef.current);
       action.onPress();
     },
     [haptics],
@@ -221,6 +227,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
       if (event.key === "Escape" && dialOpen) {
         event.preventDefault();
         setDialOpen(false);
+        focusDomElement(fabNodeRef.current);
       }
     },
     [dialOpen],
@@ -350,10 +357,10 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                 onFocus={handleFocus}
                 onHoverIn={handleHoverIn}
                 onHoverOut={handleHoverOut}
-                onKeyDown={handleKeyDown}
                 onPress={handlePrimaryPress}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
+                ref={fabNodeRef}
                 style={{
                   display: "inline-flex",
                   padding: 0,

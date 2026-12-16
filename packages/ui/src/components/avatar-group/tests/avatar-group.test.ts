@@ -49,6 +49,40 @@ await describe("AvatarGroup", async () => {
     }
   });
 
+  await it("fans neighbours away from the hovered avatar in RTL and does not repeat names in the member list", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", layout: { direction: "rtl" } } },
+        createElement(AvatarGroup, {
+          items: [{ id: "p1", name: "Ada Lovelace", presence: "online" }, ...MEMBERS.slice(1)],
+          max: 3,
+          size: "md",
+          testId: "rtl-group",
+        }),
+      ),
+    );
+
+    try {
+      const second = view.getByTestId("rtl-group-item-m2");
+      act(() => {
+        second.dispatchEvent(new Event("pointerover", { bubbles: true }));
+      });
+      // Inline-start is on the right in RTL, so the earlier item moves right and the later one left.
+      assert.equal(view.getByTestId("rtl-group-item-p1").style.transform, "translateX(6px)");
+      assert.equal(view.getByTestId("rtl-group-item-m3").style.transform, "translateX(-9px)");
+
+      act(() => {
+        view.getByTestId("rtl-group-overflow").click();
+      });
+      const withPresence = view.getByTestId("rtl-group-member-p1").querySelector('[role="img"]');
+      assert.equal(withPresence?.getAttribute("aria-label"), "Status: online");
+      assert.equal(view.getByTestId("rtl-group-member-m2").querySelector('[role="img"]'), null);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders in SSR with overflow count", () => {
     const html = renderSsr(
       createElement(

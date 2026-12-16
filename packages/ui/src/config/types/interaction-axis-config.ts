@@ -21,18 +21,8 @@ export interface InteractionAxisConfig {
         readonly visibility?: "keyboard-only" | "always" | undefined;
       }
     | undefined;
-  readonly haptics?:
-    | {
-        readonly enabled?: boolean | undefined;
-        readonly intensity?: "subtle" | "standard" | "crisp" | undefined;
-      }
-    | undefined;
-  readonly audio?:
-    | {
-        readonly enabled?: boolean | undefined;
-        readonly profile?: "none" | "subtle" | "tactile" | undefined;
-      }
-    | undefined;
+  readonly haptics?: "none" | "subtle" | "standard" | "crisp" | undefined;
+  readonly audio?: "none" | "subtle" | "tactile" | undefined;
   readonly gestures?:
     | {
         readonly enabled?: boolean | undefined;

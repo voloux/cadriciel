@@ -17,6 +17,8 @@ export function buildWaveformPaths(options: {
   readonly inactiveColor: string;
   readonly playing?: boolean | undefined;
   readonly reducedMotion?: boolean | undefined;
+  /** Lay bars out from the right edge so progress fills from inline-start in RTL. */
+  readonly mirrored?: boolean | undefined;
 }): readonly WaveformPath[] {
   const {
     bars,
@@ -27,6 +29,7 @@ export function buildWaveformPaths(options: {
     inactiveColor,
     playing = false,
     reducedMotion = false,
+    mirrored = false,
   } = options;
   if (bars.length === 0) {
     return [];
@@ -43,7 +46,8 @@ export function buildWaveformPaths(options: {
     const raw = bars[i] ?? 0.2;
     const normalized = Math.min(1, Math.max(0.12, Number.isFinite(raw) ? raw : 0.2));
     const halfBar = Math.max(2, normalized * maxHalfHeight);
-    const x = Math.round((i * slotWidth + slotWidth / 2) * 100) / 100;
+    const slotCenter = i * slotWidth + slotWidth / 2;
+    const x = Math.round((mirrored ? width - slotCenter : slotCenter) * 100) / 100;
     const y1 = Math.round((midY - halfBar) * 100) / 100;
     const y2 = Math.round((midY + halfBar) * 100) / 100;
     const barProgress = (i + 0.5) / bars.length;

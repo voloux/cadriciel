@@ -167,11 +167,6 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "range", min: 0, max: 1, step: 0.02 },
     table: { category: "3. Surface & Optics" },
   },
-  refractionIndex: {
-    description: "Optical index of refraction for liquid-glass highlights.",
-    control: { type: "range", min: 1, max: 2, step: 0.05 },
-    table: { category: "3. Surface & Optics" },
-  },
   specularIntensity: {
     description: "Intensity of directional specular surface sheen.",
     control: { type: "range", min: 0, max: 1, step: 0.02 },
@@ -179,18 +174,13 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   },
   fresnelEdge: {
     description: "Edge rim luminance falloff around curved surfaces.",
-    control: { type: "range", min: 0, max: 1, step: 0.02 },
-    table: { category: "3. Surface & Optics" },
-  },
-  chromaticAberration: {
-    description: "Subtle spectral edge dispersion for liquid-glass optics.",
-    control: { type: "range", min: 0, max: 1, step: 0.02 },
+    control: { type: "range", min: 0, max: 2, step: 0.02 },
     table: { category: "3. Surface & Optics" },
   },
   lightAngleMode: {
     description: "How the virtual light source angle updates.",
     control: { type: "inline-radio" },
-    options: ["pointer-reactive", "gyro-reactive", "fixed"],
+    options: ["pointer-reactive", "fixed"],
     table: { category: "3. Surface & Optics" },
   },
   lightAngleDeg: {
@@ -214,7 +204,6 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
       "top-highlight",
       "neon-edge",
       "bevel",
-      "none",
     ],
     table: { category: "3. Surface & Optics" },
   },
@@ -522,24 +511,14 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     options: ["keyboard-only", "always"],
     table: { category: "7. Interaction" },
   },
-  hapticsEnabled: {
-    description: "Enable haptic feedback triggers on supported devices.",
-    control: { type: "boolean" },
-    table: { category: "7. Interaction" },
-  },
   hapticsIntensity: {
     description: "Haptic feedback intensity level.",
     control: { type: "inline-radio" },
-    options: ["subtle", "standard", "crisp"],
-    table: { category: "7. Interaction" },
-  },
-  audioEnabled: {
-    description: "Enable subtle interaction sound cues.",
-    control: { type: "boolean" },
+    options: ["none", "subtle", "standard", "crisp"],
     table: { category: "7. Interaction" },
   },
   audioProfile: {
-    description: "Sound feedback profile when audioEnabled is true.",
+    description: "Sound feedback profile for interaction cues.",
     control: { type: "inline-radio" },
     options: ["none", "subtle", "tactile"],
     table: { category: "7. Interaction" },

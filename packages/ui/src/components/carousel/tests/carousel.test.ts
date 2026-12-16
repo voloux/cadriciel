@@ -74,6 +74,54 @@ await describe("Carousel", async () => {
     }
   });
 
+  await it("leaves arrow keys to text fields inside a slide and silences the live region while auto-rotating", () => {
+    const visited: number[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(Carousel, {
+          slides: [
+            {
+              id: "form",
+              label: "Form",
+              content: createElement("input", { "data-testid": "slide-input", type: "text" }),
+            },
+            { id: "s2", label: "Second", content: "Slide Two Content" },
+          ],
+          autoPlayMs: 60_000,
+          onIndexChange: (nextIndex: number) => {
+            visited.push(nextIndex);
+          },
+          testId: "form-carousel",
+        }),
+      ),
+    );
+
+    try {
+      // Rotating on a timer: screen readers must not be interrupted on every slide.
+      assert.equal(tree.getByTestId("form-carousel-live").getAttribute("aria-live"), "off");
+
+      const input = tree.getByTestId("slide-input");
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+      });
+      assert.deepEqual(visited, []);
+
+      act(() => {
+        tree
+          .getByTestId("form-carousel")
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      assert.deepEqual(visited, [1]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("clamps bounds when loop is false and renders SSR", () => {
     const tree = renderWeb(
       createElement(

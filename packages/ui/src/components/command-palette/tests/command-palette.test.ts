@@ -23,6 +23,18 @@ const COMMAND_ITEMS: readonly CommandPaletteItem[] = [
   { id: "settings", label: "Open Settings", shortcut: "⌘," },
 ];
 
+const renderPalette = (open: boolean) =>
+  createElement(
+    VolouxProvider,
+    { config: { preset: "elevated", motion: { reducedMotion: "instant" } } },
+    createElement(CommandPalette, {
+      open,
+      portalDisabled: true,
+      items: COMMAND_ITEMS,
+      testId: "cmd-reset",
+    }),
+  );
+
 await describe("CommandPalette", async () => {
   await it("supports keyboard navigation, nested sub-page stack, Backspace pop, and selection", () => {
     const selectedIds: string[] = [];
@@ -212,6 +224,31 @@ await describe("CommandPalette", async () => {
 
       assert.equal(input.value, "");
       assert.ok(view.container.querySelector('[data-testid="cmd-rich-item-new-file"]') !== null);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("keeps focus in the search field when a command with children is clicked and reopens on the root page", () => {
+    const view = renderWeb(renderPalette(true));
+
+    try {
+      const input = view.getByTestId("cmd-reset-input");
+      const themeItem = view.getByTestId("cmd-reset-item-theme");
+      act(() => {
+        themeItem.focus();
+        themeItem.click();
+      });
+      // The clicked row unmounts with the root page; focus must not fall back to <body>.
+      assert.ok(view.query('[data-testid="cmd-reset-back"]') !== null);
+      assert.equal(document.activeElement, input);
+
+      view.rerender(renderPalette(false));
+      assert.equal(view.query('[data-testid="cmd-reset-input"]'), null);
+
+      view.rerender(renderPalette(true));
+      assert.equal(view.query('[data-testid="cmd-reset-back"]'), null);
+      assert.ok(view.query('[data-testid="cmd-reset-item-new-file"]') !== null);
     } finally {
       view.unmount();
     }

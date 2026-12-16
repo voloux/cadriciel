@@ -54,5 +54,25 @@ await describe("Skeleton", async () => {
       ),
     );
     assert.ok(html.includes('aria-hidden="true"'));
+    assert.equal(html.includes('role="status"'), false);
+  });
+
+  await it("labels the placeholder as a busy status when it is exposed to assistive tech", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(Skeleton, { testId: "sk-exposed", ariaHidden: false }),
+      ),
+    );
+
+    try {
+      const sk = view.getByTestId("sk-exposed");
+      assert.equal(sk.getAttribute("role"), "status");
+      assert.equal(sk.getAttribute("aria-busy"), "true");
+      assert.equal(sk.getAttribute("aria-label"), "Loading");
+    } finally {
+      view.unmount();
+    }
   });
 });

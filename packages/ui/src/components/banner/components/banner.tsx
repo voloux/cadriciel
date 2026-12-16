@@ -4,6 +4,7 @@ import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
@@ -37,6 +38,7 @@ export function Banner(props: BannerProps): ReactElement | null {
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const [dismissed, setDismissed] = useState(false);
   const [pressedBtn, setPressedBtn] = useState<"action" | "dismiss" | null>(null);
@@ -100,6 +102,8 @@ export function Banner(props: BannerProps): ReactElement | null {
   if (!dismissCollapsible.isMounted) {
     return null;
   }
+
+  const pressedTransform = `scale(${String(config.interaction.press.scale)})`;
 
   let actionBg = "transparent";
   if (hoveredBtn === "action") {
@@ -208,14 +212,21 @@ export function Banner(props: BannerProps): ReactElement | null {
                 ) : null}
               </Box>
             </Box>
-            <Box style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Box
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: tokens.spacing["2"] ?? 8,
+              }}
+            >
               {props.actionLabel !== undefined && props.actionLabel.length > 0 ? (
                 <PressablePrimitive
                   onBlur={() => {
                     setFocusedBtn((prev) => (prev === "action" ? null : prev));
                   }}
                   onFocus={() => {
-                    setFocusedBtn("action");
+                    setFocusedBtn(focusModality.shouldShowFocusRing() ? "action" : null);
                   }}
                   onHoverIn={() => {
                     setHoveredBtn("action");
@@ -248,7 +259,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: resolveFontWeight(config.typography.weights.semibold),
                     transform:
-                      pressedBtn === "action" && !isMotionReduced ? "scale(0.97)" : "scale(1)",
+                      pressedBtn === "action" && !isMotionReduced ? pressedTransform : "scale(1)",
                     transition: !isMotionReduced
                       ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                       : undefined,
@@ -277,7 +288,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                     setFocusedBtn((prev) => (prev === "dismiss" ? null : prev));
                   }}
                   onFocus={() => {
-                    setFocusedBtn("dismiss");
+                    setFocusedBtn(focusModality.shouldShowFocusRing() ? "dismiss" : null);
                   }}
                   onHoverIn={() => {
                     setHoveredBtn("dismiss");
@@ -306,7 +317,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                     boxShadow: focusedBtn === "dismiss" ? focusRingShadow : undefined,
                     color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
                     transform:
-                      pressedBtn === "dismiss" && !isMotionReduced ? "scale(0.94)" : "scale(1)",
+                      pressedBtn === "dismiss" && !isMotionReduced ? pressedTransform : "scale(1)",
                     transition: !isMotionReduced
                       ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                       : undefined,

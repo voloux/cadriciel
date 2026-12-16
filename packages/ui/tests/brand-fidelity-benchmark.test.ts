@@ -420,7 +420,7 @@ const BRAND_BENCHMARKS: readonly BrandBenchmarkEntry[] = [
         surface: { dark: "#181818" },
         surfaceRecessed: { dark: "#242424" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       defaults: {
         button: { emphasis: "solid", shape: "pill", fontWeight: "bold" },
         input: { emphasis: "soft", shape: "pill" },
@@ -481,7 +481,7 @@ const BRAND_BENCHMARKS: readonly BrandBenchmarkEntry[] = [
         surfaceRecessed: { dark: "#2B2D31" },
         foreground: { dark: "#F2F3F5" },
       },
-      surface: { border: { width: 0, style: "none" }, elevation: { model: "none", intensity: 0 } },
+      surface: { border: { width: 0 }, elevation: { model: "none", intensity: 0 } },
       defaults: {
         button: { emphasis: "solid", shape: "rounded", fontWeight: "medium" },
         input: { emphasis: "soft", shape: "rounded" },

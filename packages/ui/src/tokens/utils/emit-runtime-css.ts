@@ -186,13 +186,25 @@ const RUNTIME_CSS_RULES: readonly string[] = [
   '[data-vx-scrollbar="hidden"]::-webkit-scrollbar {',
   "  display: none;",
   "}",
+  // Pressables that do not draw their own ring fall back to this outline, sized by
+  // `interaction.focusRing.width` / `offset` through the provider's custom properties.
   '[data-vx-pressable="true"]:focus-visible {',
-  "  outline: 2px solid var(--vx-focus-ring);",
-  "  outline-offset: 2px;",
+  "  outline: var(--vx-focus-ring-width, 2px) solid var(--vx-focus-ring);",
+  "  outline-offset: var(--vx-focus-ring-offset, 2px);",
   "}",
+  // Focus indicators drawn with box-shadow disappear in forced-colors (Windows High Contrast)
+  // mode, so restore a system-colored outline on whatever element holds keyboard focus.
+  "@media (forced-colors: active) {",
+  "  [data-vx-preset] :focus-visible {",
+  "    outline: 2px solid Highlight !important;",
+  "    outline-offset: 2px !important;",
+  "  }",
+  "}",
+  // `--vx-fg-muted` is contrast-checked against the surface; keep it fully opaque so placeholder
+  // text stays at that checked ratio (and override Firefox's default 0.54 placeholder opacity).
   "[data-vx-preset] input::placeholder, [data-vx-preset] textarea::placeholder {",
   "  color: var(--vx-fg-muted);",
-  "  opacity: 0.72;",
+  "  opacity: 1;",
   "}",
   '[data-vx-preset] input[type="search"]::-webkit-search-cancel-button {',
   "  -webkit-appearance: none;",

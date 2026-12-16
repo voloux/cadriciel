@@ -86,4 +86,46 @@ await describe("TagInput", async () => {
     assert.ok(html.includes("design"));
     assert.ok(html.includes("systems"));
   });
+  await it("stays keyboard-operable at the tag limit and focuses the inline editor on F2", () => {
+    let latestTags: readonly string[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(TagInput, {
+          defaultTags: ["react", "vue", "svelte"],
+          maxTags: 3,
+          id: "tag-field",
+          testId: "limit",
+          onChange: (next) => {
+            latestTags = next;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const doc = tree.container.ownerDocument;
+      const input = tree.getByTestId("limit-input");
+      assert.equal(tree.container.querySelectorAll("#tag-field").length, 1);
+      assert.equal(input.hasAttribute("disabled"), false);
+      assert.equal(input.hasAttribute("readonly"), true);
+
+      dispatchKey(input, "Backspace");
+      dispatchKey(input, "Backspace");
+      assert.deepEqual(latestTags, ["react", "vue"]);
+
+      const chip = tree.getByTestId("limit-chip-react");
+      dispatchKey(chip, "F2");
+      const editor = tree.getByTestId("limit-edit-react");
+      assert.equal(doc.activeElement, editor);
+
+      dispatchKey(editor, "Escape");
+      assert.equal(tree.container.querySelector('[data-testid="limit-edit-react"]'), null);
+      assert.equal(doc.activeElement, tree.getByTestId("limit-chip-react"));
+      assert.deepEqual(latestTags, ["react", "vue"]);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

@@ -10,7 +10,9 @@ import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { mergeDescribedBy } from "../../form-field/utils/merge-described-by.js";
 import { clampNumericValue } from "../utils/clamp-numeric-value.js";
+import { parseNumericDraft } from "../utils/parse-numeric-draft.js";
 
 import type { ReactElement } from "react";
 
@@ -134,7 +136,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
   const inputId = props.id ?? formField?.fieldId ?? `vx-number-input-${generatedId}`;
-  const describedBy = props.ariaDescribedBy ?? formField?.describedBy;
+  const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
@@ -215,6 +217,33 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     [min, max, precision, isControlled, onChange],
   );
 
+  const scrubEnabled =
+    props.scrubbable !== false &&
+    !isDisabled &&
+    !isReadOnly &&
+    config.interaction.scrubbing.enabled;
+
+  const scrub = useScrubDrag({
+    axis: "horizontal",
+    value: currentNumber,
+    min,
+    max,
+    step,
+    enabled: props.scrubbable !== false && !isDisabled && !isReadOnly,
+    onValueChange: commitValue,
+  });
+
+  const { stopHoldRepeat } = scrub;
+  const coarseMultiplier = config.interaction.scrubbing.coarseMultiplier;
+
+  // Once a limit is reached the stepper becomes disabled and never reports the release,
+  // so a held press must end here or it keeps firing boundary feedback indefinitely.
+  const endHoldAtLimit = useCallback((): void => {
+    stopHoldRepeat();
+    setDecPressed(false);
+    setIncPressed(false);
+  }, [stopHoldRepeat]);
+
   const handleStep = useCallback(
     (direction: 1 | -1, multiplier: number): void => {
       if (isDisabled || isReadOnly) {
@@ -223,6 +252,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
       const nextRaw = currentNumber + direction * step * multiplier;
       const clamped = clampNumericValue(nextRaw, min, max, precision);
       if (clamped === currentNumber) {
+        endHoldAtLimit();
         tactile.trigger("boundary");
         if (!reducedMotion) {
           setBoundaryShaking(true);
@@ -230,6 +260,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
         return;
       }
       if ((min !== undefined && clamped <= min) || (max !== undefined && clamped >= max)) {
+        endHoldAtLimit();
         tactile.trigger("boundary");
       } else {
         tactile.trigger("selection");
@@ -251,6 +282,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
       reducedMotion,
       config.motion.durationScale,
       tactile,
+      endHoldAtLimit,
     ],
   );
 
@@ -258,22 +290,6 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   useEffect(() => {
     handleStepRef.current = handleStep;
   }, [handleStep]);
-
-  const scrubEnabled =
-    props.scrubbable !== false &&
-    !isDisabled &&
-    !isReadOnly &&
-    config.interaction.scrubbing.enabled;
-
-  const scrub = useScrubDrag({
-    axis: "horizontal",
-    value: currentNumber,
-    min,
-    max,
-    step,
-    enabled: props.scrubbable !== false && !isDisabled && !isReadOnly,
-    onValueChange: commitValue,
-  });
 
   const handleWheel = useCallback(
     (event: {
@@ -285,16 +301,16 @@ export function NumberInput(props: NumberInputProps): ReactElement {
         return;
       }
       event.preventDefault();
-      handleStep(event.deltaY < 0 ? 1 : -1, event.shiftKey ? 10 : 1);
+      handleStep(event.deltaY < 0 ? 1 : -1, event.shiftKey ? coarseMultiplier : 1);
     },
-    [focused, handleStep, isDisabled, isReadOnly],
+    [focused, handleStep, isDisabled, isReadOnly, coarseMultiplier],
   );
 
   const handleChangeText = useCallback(
     (nextText: string): void => {
       setDraftText(nextText);
-      const parsed = Number(nextText.trim());
-      if (nextText.trim().length > 0 && Number.isFinite(parsed)) {
+      const parsed = parseNumericDraft(nextText);
+      if (parsed !== null) {
         if (!isControlled) {
           setUncontrolledValue(parsed);
         }
@@ -317,12 +333,22 @@ export function NumberInput(props: NumberInputProps): ReactElement {
       }
       if (event.key === "ArrowUp") {
         event.preventDefault();
-        handleStep(1, event.shiftKey ? 10 : 1);
+        handleStep(1, event.shiftKey ? coarseMultiplier : 1);
         return;
       }
       if (event.key === "ArrowDown") {
         event.preventDefault();
-        handleStep(-1, event.shiftKey ? 10 : 1);
+        handleStep(-1, event.shiftKey ? coarseMultiplier : 1);
+        return;
+      }
+      if (event.key === "PageUp") {
+        event.preventDefault();
+        handleStep(1, coarseMultiplier);
+        return;
+      }
+      if (event.key === "PageDown") {
+        event.preventDefault();
+        handleStep(-1, coarseMultiplier);
         return;
       }
       if (event.key === "Home" && min !== undefined) {
@@ -337,7 +363,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
         commitValue(max);
       }
     },
-    [commitValue, handleStep, isDisabled, isReadOnly, max, min, tactile],
+    [commitValue, handleStep, isDisabled, isReadOnly, max, min, tactile, coarseMultiplier],
   );
 
   const handleFocus = useCallback((): void => {
@@ -350,8 +376,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const handleBlur = useCallback((): void => {
     setFocused(false);
     if (draftText !== undefined) {
-      const parsed = Number(draftText.trim());
-      if (draftText.trim().length > 0 && Number.isFinite(parsed)) {
+      const parsed = parseNumericDraft(draftText);
+      if (parsed !== null) {
         commitValue(parsed);
       } else {
         setDraftText(undefined);
@@ -485,6 +511,9 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               setDecPressed(false);
               scrub.stopHoldRepeat();
             }}
+            onKeyDown={() => {
+              holdStartedRef.current = false;
+            }}
             onPress={() => {
               if (holdStartedRef.current) {
                 holdStartedRef.current = false;
@@ -602,7 +631,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             ariaRequired={isRequired ? true : undefined}
             disabled={isDisabled}
             id={inputId}
-            inputMode="decimal"
+            inputMode={precision === 0 ? "numeric" : "decimal"}
             inputType="text"
             name={props.name}
             onBlur={handleBlur}
@@ -662,6 +691,9 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               setIncHovered(false);
               setIncPressed(false);
               scrub.stopHoldRepeat();
+            }}
+            onKeyDown={() => {
+              holdStartedRef.current = false;
             }}
             onPress={() => {
               if (holdStartedRef.current) {

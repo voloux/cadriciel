@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { resolveLogicalDirection } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -64,6 +64,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
   const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ELLIPSIS_RECT);
   const [floatingRect, setFloatingRect] = useState<BoundingRect>(DEFAULT_MENU_RECT);
   const ellipsisRef = useRef<unknown>(null);
+  const ellipsisButtonRef = useRef<unknown>(null);
   const menuRef = useRef<unknown>(null);
   const hiddenItemRefs = useRef<unknown[]>([]);
   const outsidePressRefs = useMemo(() => [ellipsisRef, menuRef], []);
@@ -105,6 +106,20 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
 
   useOutsidePress(outsidePressRefs, handleCloseMenu, menuOpen);
 
+  // Menu items own DOM focus while the menu is open (APG menu button pattern); without this the
+  // first ArrowDown from the trigger skipped the first item.
+  useEffect(() => {
+    if (menuOpen) {
+      focusDomElement(hiddenItemRefs.current[0]);
+    }
+  }, [menuOpen]);
+
+  // Closing from inside the menu unmounts the focused item; hand focus back to the trigger.
+  const closeMenuAndRestoreFocus = useCallback((): void => {
+    setMenuOpen(false);
+    focusDomElement(ellipsisButtonRef.current);
+  }, []);
+
   const floatingPosition = useFloatingPosition({
     open: menuOpen,
     anchorRect,
@@ -122,13 +137,24 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
 
   const handleMenuKeyDown = useCallback(
     (event: BreadcrumbKeyEvent): void => {
+      if (!menuOpen) {
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
-        setMenuOpen(false);
+        // Items and the menu container share this handler; stop here so it runs once.
+        event.stopPropagation();
+        closeMenuAndRestoreFocus();
         tactile.trigger("impactLight");
         return;
       }
-      if (!menuOpen || hiddenItems.length === 0) {
+      if (event.key === "Tab") {
+        // Close without preventing default: focus returns to the trigger and Tab continues.
+        event.stopPropagation();
+        closeMenuAndRestoreFocus();
+        return;
+      }
+      if (hiddenItems.length === 0) {
         return;
       }
       let nextIndex: number | null = null;
@@ -149,7 +175,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         tactile.trigger("selection");
       }
     },
-    [focusedHiddenIndex, hiddenItems.length, menuOpen, tactile],
+    [closeMenuAndRestoreFocus, focusedHiddenIndex, hiddenItems.length, menuOpen, tactile],
   );
 
   const navStyle = useMemo((): PrimitiveStyle => {
@@ -374,6 +400,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                 }}
                 onKeyDown={handleMenuKeyDown}
                 onPress={handleToggleMenu}
+                ref={ellipsisButtonRef}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -409,7 +436,11 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
             </MeasuredView>
 
             {menuOpen ? (
-              <PortalPrimitive onRequestClose={handleCloseMenu} visible={menuOpen}>
+              <PortalPrimitive
+                layer={config.layout.zIndex.popover}
+                onRequestClose={handleCloseMenu}
+                visible={menuOpen}
+              >
                 <Box
                   ariaLabel={props.collapseLabel ?? "Hidden breadcrumbs"}
                   onKeyDown={handleMenuKeyDown}
@@ -466,7 +497,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                             onKeyDown={handleMenuKeyDown}
                             onPress={() => {
                               tactile.trigger("selection");
-                              setMenuOpen(false);
+                              closeMenuAndRestoreFocus();
                               if (hiddenItem.onPress !== undefined) {
                                 hiddenItem.onPress();
                               }

@@ -26,6 +26,8 @@ await describe("Stack", async () => {
     try {
       const el = view.getByTestId("v-stack");
       assert.equal(el.style.display, "flex");
+      // Default config direction ("auto") inherits from the document; no dir attribute.
+      assert.equal(el.getAttribute("dir"), null);
       assert.equal(el.style.flexDirection, "column");
       assert.equal(el.style.alignItems, "center");
       assert.equal(el.style.justifyContent, "space-between");

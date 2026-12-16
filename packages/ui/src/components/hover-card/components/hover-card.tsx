@@ -1,4 +1,4 @@
-import { isValidElement, useCallback, useId, useMemo, useState } from "react";
+import { isValidElement, useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, PortalPrimitive } from "@voloux/ui/primitives";
@@ -50,6 +50,10 @@ function resolveHoverCardOrigin(placement: string, isRtl: boolean): string {
     return "right center";
   }
   return "left center";
+}
+
+function getHostDocument(): Document | null | undefined {
+  return "document" in globalThis ? globalThis.document : undefined;
 }
 
 export function HoverCard(props: HoverCardProps): ReactElement {
@@ -129,6 +133,25 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     [disclosure],
   );
 
+  // A pointer-opened card has no focus inside it, so the handler above never sees the key.
+  // Hover content must be dismissible from the keyboard wherever focus is (WCAG 1.4.13).
+  const { isOpen: isCardOpen, closeImmediately } = disclosure;
+  useEffect(() => {
+    const hostDocument = getHostDocument();
+    if (!isCardOpen || hostDocument === undefined || hostDocument === null) {
+      return undefined;
+    }
+    const onDocumentKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        closeImmediately();
+      }
+    };
+    hostDocument.addEventListener("keydown", onDocumentKeyDown);
+    return (): void => {
+      hostDocument.removeEventListener("keydown", onDocumentKeyDown);
+    };
+  }, [isCardOpen, closeImmediately]);
+
   const containerStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
@@ -202,7 +225,11 @@ export function HoverCard(props: HoverCardProps): ReactElement {
       </MeasuredView>
 
       {presence.isMounted ? (
-        <PortalPrimitive disabled={isInline} visible={presence.isMounted}>
+        <PortalPrimitive
+          disabled={isInline}
+          layer={config.layout.zIndex.popover}
+          visible={presence.isMounted}
+        >
           <Box
             onBlur={disclosure.handleBlur}
             onFocus={disclosure.handleFocus}

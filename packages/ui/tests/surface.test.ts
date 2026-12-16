@@ -636,7 +636,7 @@ await describe("@voloux/ui/surface", async () => {
             interaction: {
               press: { effect: "ripple" },
               hover: { magnetism: 0.6 },
-              haptics: { enabled: true, intensity: "standard" },
+              haptics: "standard",
             },
           },
           scheme: "light",
@@ -1252,7 +1252,7 @@ await describe("@voloux/ui/surface", async () => {
           surfaceRecessed: { dark: "#0A0A0A" },
           preserveBrandSeed: true,
         },
-        surface: { border: { width: 0, style: "none" } },
+        surface: { border: { width: 0 } },
       }),
     );
     const spotifyCardRest = resolveSurfaceRecipe(spotifyTokens, {
@@ -1613,6 +1613,86 @@ await describe("@voloux/ui/surface", async () => {
       assert.equal(switchedPresetConfig.defaults.switch.shape, "rounded");
     } finally {
       tree.unmount();
+    }
+  });
+
+  await it("emits borderStyle none for border.width 0 and preserves folded Fresnel rim alphas", () => {
+    const borderlessTokens = compileTokens(
+      resolveConfig({
+        version: "1.0",
+        preset: "flat",
+        palette: { brand: "#2563EB", neutral: "#64748B" },
+        typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 8 },
+        surface: { border: { width: 0 } },
+      }),
+    );
+    const borderlessRecipe = resolveSurfaceRecipe(borderlessTokens, {
+      tier: "raised",
+      emphasis: "soft",
+      tone: "neutral",
+      state: "rest",
+      scheme: "light",
+    });
+    assert.equal(borderlessRecipe.borderWidth, 0);
+    assert.equal(borderlessRecipe.borderStyle, "none");
+    assert.equal(borderlessRecipe.borderColor, "transparent");
+
+    const presetsToCheck: ReadonlyArray<{
+      readonly preset: "claymorphic" | "skeuomorphic" | "cyber-neon";
+      readonly scheme: "light" | "dark";
+      readonly expectedSubstrings: readonly string[];
+    }> = [
+      {
+        preset: "claymorphic",
+        scheme: "light",
+        expectedSubstrings: ["rgba(255, 255, 255, 0.093)"],
+      },
+      { preset: "claymorphic", scheme: "dark", expectedSubstrings: ["rgba(255, 255, 255, 0.072)"] },
+      {
+        preset: "skeuomorphic",
+        scheme: "light",
+        expectedSubstrings: ["rgba(255, 255, 255, 0.055)"],
+      },
+      {
+        preset: "skeuomorphic",
+        scheme: "dark",
+        expectedSubstrings: ["rgba(255, 255, 255, 0.043)"],
+      },
+      {
+        preset: "cyber-neon",
+        scheme: "light",
+        expectedSubstrings: ["rgba(255, 255, 255, 0.116)", "rgba(255, 255, 255, 0.068)"],
+      },
+      {
+        preset: "cyber-neon",
+        scheme: "dark",
+        expectedSubstrings: ["rgba(255, 255, 255, 0.09)", "rgba(255, 255, 255, 0.052)"],
+      },
+    ];
+
+    for (const check of presetsToCheck) {
+      const tokens = compileTokens(
+        resolveConfig({
+          version: "1.0",
+          preset: check.preset,
+          palette: { brand: "#2563EB", neutral: "#64748B" },
+          typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+          geometry: { spacingUnit: 4, radiusBase: 8 },
+        }),
+      );
+      const recipe = resolveSurfaceRecipe(tokens, {
+        tier: "raised",
+        emphasis: "soft",
+        tone: "neutral",
+        state: "rest",
+        scheme: check.scheme,
+      });
+      const rim = recipe.fresnelRimGradient;
+      assert.ok(rim !== null);
+      for (const expected of check.expectedSubstrings) {
+        assert.ok(rim.includes(expected));
+      }
     }
   });
 });

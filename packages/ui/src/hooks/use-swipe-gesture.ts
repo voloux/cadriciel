@@ -5,6 +5,7 @@ import { useVolouxConfig } from "@voloux/ui/surface";
 
 import { safeReleasePointerCapture } from "../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../utils/safe-set-pointer-capture.js";
+import { watchPointerRelease } from "../utils/watch-pointer-release.js";
 import { useTactileFeedback } from "./use-tactile-feedback.js";
 
 interface SwipePointerEvent {
@@ -37,6 +38,7 @@ interface SwipeTrackingState {
   lastTimestampMs: number;
   velocityPxPerSec: number;
   crossedThreshold: boolean;
+  pointerCaptured: boolean;
 }
 
 function getEventTimestampMs(timeStamp: number | undefined): number {
@@ -79,6 +81,7 @@ export function useSwipeGesture(options: SwipeGestureOptions): {
   const [direction, setDirection] = useState<-1 | 0 | 1>(0);
 
   const trackingRef = useRef<SwipeTrackingState | null>(null);
+  const stopReleaseWatchRef = useRef<(() => void) | null>(null);
   const onSwipeMoveRef = useRef(options.onSwipeMove);
   const onSwipeCommitRef = useRef(options.onSwipeCommit);
   const onSwipeCancelRef = useRef(options.onSwipeCancel);
@@ -89,12 +92,25 @@ export function useSwipeGesture(options: SwipeGestureOptions): {
     onSwipeCancelRef.current = options.onSwipeCancel;
   }, [options.onSwipeCancel, options.onSwipeCommit, options.onSwipeMove]);
 
+  const stopReleaseWatch = useCallback((): void => {
+    stopReleaseWatchRef.current?.();
+    stopReleaseWatchRef.current = null;
+  }, []);
+
+  useEffect(
+    () => (): void => {
+      stopReleaseWatch();
+    },
+    [stopReleaseWatch],
+  );
+
   const resetGesture = useCallback((): void => {
+    stopReleaseWatch();
     trackingRef.current = null;
     setOffsetPx(0);
     setIsSwiping(false);
     setDirection(0);
-  }, []);
+  }, [stopReleaseWatch]);
 
   const onPointerDown = useCallback(
     (event: SwipePointerEvent): void => {
@@ -102,7 +118,10 @@ export function useSwipeGesture(options: SwipeGestureOptions): {
         return;
       }
 
-      trackingRef.current = {
+      // The pointer is NOT captured here: capturing on pointerdown retargets pointerup/click to
+      // this element, so taps on descendant buttons would never reach them. Capture is taken in
+      // onPointerMove once the gesture locks onto this hook's axis.
+      const tracking: SwipeTrackingState = {
         pointerId: event.pointerId ?? 0,
         startX: event.clientX,
         startY: event.clientY,
@@ -111,10 +130,27 @@ export function useSwipeGesture(options: SwipeGestureOptions): {
         lastTimestampMs: getEventTimestampMs(event.timeStamp),
         velocityPxPerSec: 0,
         crossedThreshold: false,
+        pointerCaptured: false,
       };
-      safeSetPointerCapture(event.currentTarget, event.pointerId ?? 0);
+      const trackedAxis = options.axis;
+      trackingRef.current = tracking;
+
+      // Without capture a release outside this element never reaches onPointerUp; drop the
+      // gesture then so later hover moves of the same pointer are not read as a swipe.
+      stopReleaseWatch();
+      stopReleaseWatchRef.current = watchPointerRelease(tracking.pointerId, () => {
+        stopReleaseWatchRef.current = null;
+        if (trackingRef.current !== tracking) {
+          return;
+        }
+        const wasLocked = tracking.axisLock === trackedAxis;
+        resetGesture();
+        if (wasLocked) {
+          onSwipeCancelRef.current?.();
+        }
+      });
     },
-    [isEnabled],
+    [isEnabled, options.axis, resetGesture, stopReleaseWatch],
   );
 
   const onPointerMove = useCallback(
@@ -131,6 +167,11 @@ export function useSwipeGesture(options: SwipeGestureOptions): {
 
       if (nextLock !== options.axis) {
         return;
+      }
+
+      if (!tracking.pointerCaptured) {
+        tracking.pointerCaptured = true;
+        safeSetPointerCapture(event.currentTarget, tracking.pointerId);
       }
 
       const rawDelta = options.axis === "horizontal" ? dx : dy;

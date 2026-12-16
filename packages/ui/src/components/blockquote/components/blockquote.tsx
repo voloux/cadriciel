@@ -4,6 +4,7 @@ import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion"
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { resolveBlockquoteStyle } from "../styles/resolve-blockquote-style.js";
 
 import type { ReactElement } from "react";
@@ -43,7 +44,8 @@ export function Blockquote(props: BlockquoteProps): ReactElement {
   const toggleMotion = usePressMotion({
     pressed: togglePressed,
     hovered: toggleHovered,
-    pressScale: 0.96,
+    pressScale: config.interaction.press.scale,
+    pressOpacity: config.interaction.press.opacity,
     hoverLift: 0,
     reducedMotion,
   });
@@ -58,21 +60,21 @@ export function Blockquote(props: BlockquoteProps): ReactElement {
       clearTimeout(collapseTimerRef.current);
       collapseTimerRef.current = null;
     }
-    setExpanded((previous) => {
-      const nextExpanded = !previous;
-      if (nextExpanded) {
-        setClamped(false);
-      } else if (reducedMotion || collapseDelayMs <= 0) {
+    // Side effects stay out of the state updater: React may invoke updaters twice, which would
+    // leak a second collapse timer that later clamps an expanded quote.
+    const nextExpanded = !expanded;
+    setExpanded(nextExpanded);
+    if (nextExpanded) {
+      setClamped(false);
+    } else if (reducedMotion || collapseDelayMs <= 0) {
+      setClamped(true);
+    } else {
+      collapseTimerRef.current = setTimeout(() => {
+        collapseTimerRef.current = null;
         setClamped(true);
-      } else {
-        collapseTimerRef.current = setTimeout(() => {
-          collapseTimerRef.current = null;
-          setClamped(true);
-        }, collapseDelayMs);
-      }
-      return nextExpanded;
-    });
-  }, [collapseDelayMs, reducedMotion]);
+      }, collapseDelayMs);
+    }
+  }, [collapseDelayMs, expanded, reducedMotion]);
 
   const hasAuthor = props.author !== undefined && props.author.length > 0;
   const hasCite = props.cite !== undefined && props.cite.length > 0;
@@ -158,7 +160,7 @@ export function Blockquote(props: BlockquoteProps): ReactElement {
                 fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
                 fontSize: tokens.typography.xs.fontSize,
                 lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                fontWeight: 500,
+                fontWeight: resolveFontWeight(config.typography.weights.medium),
                 color: schemeTokens.ramps[tone].step11,
               }}
             >
@@ -172,7 +174,10 @@ export function Blockquote(props: BlockquoteProps): ReactElement {
           {hasAuthor ? (
             <TextPrimitive
               as="span"
-              style={{ fontWeight: 500, color: schemeTokens.foreground }}
+              style={{
+                fontWeight: resolveFontWeight(config.typography.weights.medium),
+                color: schemeTokens.foreground,
+              }}
               testId={props.testId !== undefined ? `${props.testId}-author` : undefined}
             >
               {`— ${props.author ?? ""}`}

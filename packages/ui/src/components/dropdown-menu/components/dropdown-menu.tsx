@@ -11,6 +11,7 @@ import {
 import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { DropdownMenuPanel } from "./dropdown-menu-panel.js";
 
 import type { ReactElement } from "react";
@@ -49,6 +50,10 @@ function resolveDropdownOrigin(placement: string, isRtl: boolean): string {
   return `${vertical} ${horizontal}`;
 }
 
+function getHostDocument(): Document | null | undefined {
+  return "document" in globalThis ? globalThis.document : undefined;
+}
+
 export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   const {
     trigger,
@@ -77,6 +82,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   const menuId = useId();
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
+  const restoreFocusRef = useRef<unknown>(null);
   const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
 
   const [uncontrolledOpen, setUncontrolledOpen] = useState<boolean>(defaultOpen === true);
@@ -90,6 +96,9 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
 
   const setOpenState = useCallback(
     (nextOpen: boolean): void => {
+      if (nextOpen) {
+        restoreFocusRef.current = getHostDocument()?.activeElement ?? null;
+      }
       if (!isControlled) {
         setUncontrolledOpen(nextOpen);
       }
@@ -102,6 +111,13 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
 
   const closeMenu = useCallback((): void => {
     setOpenState(false);
+  }, [setOpenState]);
+
+  // Closing from inside the menu (Escape, Tab, selection) unmounts the focused item, so hand
+  // focus back to whatever opened it. Outside presses keep the focus the user just chose.
+  const closeMenuAndRestoreFocus = useCallback((): void => {
+    setOpenState(false);
+    focusDomElement(restoreFocusRef.current);
   }, [setOpenState]);
 
   useOutsidePress(outsidePressRefs, closeMenu, isOpen);
@@ -154,10 +170,10 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
         onSelect(item.id);
       }
       if (item.type !== "checkbox") {
-        setOpenState(false);
+        closeMenuAndRestoreFocus();
       }
     },
-    [haptics, onSelect, setOpenState],
+    [closeMenuAndRestoreFocus, haptics, onSelect],
   );
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
@@ -249,7 +265,11 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
       </MeasuredView>
 
       {presence.isMounted ? (
-        <PortalPrimitive disabled={isInline} visible={presence.isMounted}>
+        <PortalPrimitive
+          disabled={isInline}
+          layer={config.layout.zIndex.dropdown}
+          visible={presence.isMounted}
+        >
           <Box ref={panelRef} style={panelWrapperStyle}>
             <MeasuredView onMeasure={handleFloatingMeasure}>
               <DropdownMenuPanel
@@ -257,8 +277,8 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
                 items={items}
                 level={0}
                 menuId={menuId}
-                onCloseAll={closeMenu}
-                onCloseLevel={closeMenu}
+                onCloseAll={closeMenuAndRestoreFocus}
+                onCloseLevel={closeMenuAndRestoreFocus}
                 onSelectItem={handleSelectItem}
                 testId={testId !== undefined ? `${testId}-menu` : undefined}
               />

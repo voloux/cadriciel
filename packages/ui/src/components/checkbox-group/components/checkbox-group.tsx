@@ -162,16 +162,32 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
     return items;
   }, [props.options]);
 
+  // The selection machine only knows enabled options; values held by disabled options are
+  // locked in place and must survive every toggle / select-all / clear.
+  const lockedValues = useMemo(() => {
+    const disabledValues = new Set<string>();
+    for (const option of props.options) {
+      if (option.disabled === true) {
+        disabledValues.add(option.value);
+      }
+    }
+    return currentValues.filter((value) => disabledValues.has(value));
+  }, [props.options, currentValues]);
+  const machineMin =
+    props.min === undefined ? undefined : Math.max(0, props.min - lockedValues.length);
+  const machineMax =
+    props.max === undefined ? undefined : Math.max(0, props.max - lockedValues.length);
+
   const machine = useMemo(
     () =>
       createSelectionMachine({
         items: enabledItemValues,
         mode: "multiple",
         initialSelected: currentValues,
-        minSelected: props.min,
-        maxSelected: props.max,
+        minSelected: machineMin,
+        maxSelected: machineMax,
       }),
-    [enabledItemValues, currentValues, props.min, props.max],
+    [enabledItemValues, currentValues, machineMin, machineMax],
   );
 
   const selectAllState = machine.getSelectAllState();
@@ -198,13 +214,21 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
         items: enabledItemValues,
         mode: "multiple",
         initialSelected: currentValues,
-        minSelected: props.min,
-        maxSelected: props.max,
+        minSelected: machineMin,
+        maxSelected: machineMax,
       });
       const next = freshMachine.toggle(optionValue);
-      commitSelection(next);
+      commitSelection([...lockedValues, ...next]);
     },
-    [isGroupDisabled, enabledItemValues, currentValues, props.min, props.max, commitSelection],
+    [
+      isGroupDisabled,
+      enabledItemValues,
+      currentValues,
+      machineMin,
+      machineMax,
+      lockedValues,
+      commitSelection,
+    ],
   );
 
   const handleToggleSelectAll = useCallback((): void => {
@@ -215,15 +239,23 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
       items: enabledItemValues,
       mode: "multiple",
       initialSelected: currentValues,
-      minSelected: props.min,
-      maxSelected: props.max,
+      minSelected: machineMin,
+      maxSelected: machineMax,
     });
     const next =
       freshMachine.getSelectAllState() === "checked"
         ? freshMachine.clearAll()
         : freshMachine.selectAll();
-    commitSelection(next);
-  }, [isGroupDisabled, enabledItemValues, currentValues, props.min, props.max, commitSelection]);
+    commitSelection([...lockedValues, ...next]);
+  }, [
+    isGroupDisabled,
+    enabledItemValues,
+    currentValues,
+    machineMin,
+    machineMax,
+    lockedValues,
+    commitSelection,
+  ]);
 
   const fieldsetStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {

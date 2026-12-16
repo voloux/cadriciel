@@ -1,16 +1,21 @@
+export { configSchema } from "./constants/config-schema.js";
 export { defaultBreakpoints } from "./constants/default-breakpoints.js";
 export { defaultMotionProfiles } from "./constants/default-motion-profiles.js";
 export { defaultZIndex } from "./constants/default-z-index.js";
 export { presetDefinitions } from "./constants/preset-definitions.js";
 export { validPresets } from "./constants/valid-presets.js";
+export { collectConfigIssues } from "./utils/collect-config-issues.js";
 export { generateConfigJsonSchema } from "./utils/generate-config-json-schema.js";
 export { isValidColorInput } from "./utils/is-valid-color-input.js";
+export { mergeConfig } from "./utils/merge-config.js";
+export { normalizeFontStack } from "./utils/normalize-font-stack.js";
 export { resolveConfig } from "./utils/resolve-config.js";
 export { validateConfig } from "./utils/validate-config.js";
 
 export type { ColorAxisConfig } from "./types/color-axis-config.js";
 export type { ColorInput } from "./types/color-input.js";
 export type { ComponentDefaultsConfig } from "./types/component-defaults-config.js";
+export type { ConfigSchemaNode } from "./types/config-schema-node.js";
 export type { ConfigValidationIssue } from "./types/config-validation-issue.js";
 export type { ConfigValidationResult } from "./types/config-validation-result.js";
 export type { GeometryConfig } from "./types/geometry-config.js";

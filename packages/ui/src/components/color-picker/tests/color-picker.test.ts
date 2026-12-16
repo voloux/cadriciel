@@ -8,6 +8,27 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ColorPicker } from "../../../../dist/components/color-picker/index.js";
 
+function setInputValue(element: HTMLElement, nextValue: string): void {
+  if (!(element instanceof HTMLInputElement)) {
+    throw new TypeError("Expected HTMLInputElement");
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  descriptor?.set?.call(element, nextValue);
+  const propsKey = Object.keys(element).find((key) => key.startsWith("__reactProps$"));
+  if (propsKey === undefined) {
+    throw new Error("React props not found on element");
+  }
+  const reactProps: unknown = Reflect.get(element, propsKey);
+  if (typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps) {
+    const handler: unknown = Reflect.get(reactProps, "onChange");
+    if (typeof handler === "function") {
+      act(() => {
+        Reflect.apply(handler, undefined, [{ target: element, currentTarget: element }]);
+      });
+    }
+  }
+}
+
 await describe("ColorPicker", async () => {
   await it("selects swatches, steps OKLCH sliders, and computes live contrast", () => {
     const observed: string[] = [];
@@ -132,5 +153,48 @@ await describe("ColorPicker", async () => {
     assert.ok(html.includes('aria-label="Lightness"'));
     assert.ok(html.includes('aria-label="Chroma"'));
     assert.ok(html.includes("AAA"));
+  });
+
+  await it("lets a full hex value be typed without committing the short form first", () => {
+    const observed: string[] = [];
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ColorPicker, {
+          defaultValue: "#111827",
+          testId: "typed-picker",
+          onChange: (hex: string) => {
+            observed.push(hex);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const hexInput = view.getByTestId("typed-picker-hex-input");
+      assert.ok(hexInput instanceof HTMLInputElement);
+      act(() => {
+        hexInput.focus();
+      });
+
+      // "#1a2" is a valid short hex but also a prefix of the value being typed.
+      setInputValue(hexInput, "#1a2");
+      assert.deepEqual(observed, []);
+      assert.equal(hexInput.value, "#1a2");
+
+      setInputValue(hexInput, "#1a2b3c");
+      assert.equal(observed.length, 1);
+      assert.equal(hexInput.value, "#1a2b3c");
+
+      // Leaving the field must not commit the same value a second time.
+      act(() => {
+        hexInput.blur();
+      });
+      assert.equal(observed.length, 1);
+    } finally {
+      view.unmount();
+    }
   });
 });

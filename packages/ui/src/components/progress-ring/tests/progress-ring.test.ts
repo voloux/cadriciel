@@ -32,6 +32,25 @@ await describe("ProgressRing", async () => {
       const svg = view.getByTestId("ring-svg");
       assert.equal(svg.tagName.toLowerCase(), "svg");
       assert.equal(svg.querySelectorAll("path").length, 2);
+      assert.notEqual(svg.querySelectorAll("path")[1]?.getAttribute("stroke-linecap"), "butt");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("draws no cap dot for an empty ring", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ProgressRing, { testId: "empty-ring", value: 0 }),
+      ),
+    );
+
+    try {
+      const paths = view.getByTestId("empty-ring-svg").querySelectorAll("path");
+      assert.equal(paths.length, 2);
+      assert.equal(paths[1]?.getAttribute("stroke-linecap"), "butt");
     } finally {
       view.unmount();
     }

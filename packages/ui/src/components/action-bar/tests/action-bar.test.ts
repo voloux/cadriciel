@@ -62,6 +62,10 @@ await describe("ActionBar", async () => {
       const bar = activeTree.getByTestId("bulk-bar");
       assert.equal(bar.getAttribute("role"), "toolbar");
       assert.equal(activeTree.getByTestId("bulk-bar-count").textContent, "4 selected");
+      assert.notEqual(
+        activeTree.getByTestId("bulk-bar-count").closest('[role="status"][aria-live="polite"]'),
+        null,
+      );
 
       const archiveBtn = activeTree.getByTestId("bulk-bar-action-archive");
       archiveBtn.click();

@@ -74,7 +74,8 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   const closeOnEscape = props.closeOnEscape !== false;
   const showCloseButton = props.showCloseButton !== false;
   const swipeToDismiss = props.swipeToDismiss !== false;
-  const resizable = props.resizable === true && size !== "full";
+  const resizable =
+    props.resizable === true && size !== "full" && config.interaction.resizing.enabled;
 
   const tactile = useTactileFeedback();
   const prevOpenRef = useRef(props.open);
@@ -391,6 +392,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   return (
     <PortalPrimitive
       disabled={props.portalDisabled}
+      layer={config.layout.zIndex.modal}
       onRequestClose={handleEscape}
       visible={presence.isMounted}
     >

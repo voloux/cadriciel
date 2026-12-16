@@ -82,4 +82,15 @@ await describe("OtpInput", async () => {
     assert.ok(html.includes("Digit 1 of 6"));
     assert.ok(html.includes("Digit 6 of 6"));
   });
+  await it("keeps the cells left-to-right in RTL layouts and labels alphanumeric cells as characters", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat", layout: { direction: "rtl" } } },
+        createElement(OtpInput, { length: 4, alphanumeric: true }),
+      ),
+    );
+    assert.ok(html.includes('dir="ltr"'));
+    assert.ok(html.includes("Character 1 of 4"));
+  });
 });

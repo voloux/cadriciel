@@ -3,10 +3,18 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Switch } from "../../../../dist/components/switch/index.js";
+
+function firePointer(element: Element, type: string, clientX: number, clientY = 0): void {
+  act(() => {
+    element.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }),
+    );
+  });
+}
 
 await describe("Switch", async () => {
   await it("toggles uncontrolled switch state and updates aria-checked", () => {
@@ -146,6 +154,41 @@ await describe("Switch", async () => {
       } finally {
         tree.unmount();
       }
+    }
+  });
+
+  await it("still toggles from the keyboard after a thumb drag that ended without a click", () => {
+    const observed: boolean[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Switch, {
+          defaultChecked: false,
+          ariaLabel: "Notifications",
+          testId: "drag-switch",
+          onCheckedChange: (next: boolean) => {
+            observed.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const toggle = tree.getByTestId("drag-switch");
+      const track = toggle.firstElementChild;
+      assert.ok(track !== null);
+
+      firePointer(track, "pointerdown", 0);
+      firePointer(track, "pointermove", 60);
+      firePointer(track, "pointerup", 60);
+      assert.equal(toggle.getAttribute("aria-checked"), "true");
+
+      dispatchKey(toggle, "Enter");
+      assert.equal(toggle.getAttribute("aria-checked"), "false");
+      assert.deepEqual(observed, [true, false]);
+    } finally {
+      tree.unmount();
     }
   });
 });

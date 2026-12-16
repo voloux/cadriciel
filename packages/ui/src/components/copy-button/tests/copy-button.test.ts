@@ -75,4 +75,21 @@ await describe("CopyButton", async () => {
     assert.ok(html.includes('aria-live="polite"'));
     assert.ok(html.includes("Copy"));
   });
+  await it("names icon-only buttons generically but keeps a visible label as the accessible name", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { button: { textTransform: "uppercase" } } } },
+        createElement(CopyButton, { value: "a", label: "Copy key", testId: "labelled" }),
+        createElement(CopyButton, { value: "b", testId: "icon-only" }),
+      ),
+    );
+    try {
+      assert.equal(tree.getByTestId("labelled").getAttribute("aria-label"), null);
+      assert.equal(tree.getByTestId("icon-only").getAttribute("aria-label"), "Copy to clipboard");
+      assert.ok(tree.getByTestId("labelled").innerHTML.includes("text-transform: uppercase"));
+    } finally {
+      tree.unmount();
+    }
+  });
 });

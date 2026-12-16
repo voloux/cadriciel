@@ -15,6 +15,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useLongPress } from "../../../hooks/use-long-press.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { isFocusFromDescendant } from "../utils/is-focus-from-descendant.js";
 import { isNestedInteractiveEvent } from "../utils/is-nested-interactive-event.js";
 
 import type { ReactElement } from "react";
@@ -76,7 +77,8 @@ export function Card(props: CardProps): ReactElement {
     resolvedRadius =
       (config.geometry.concentricRadius ? concentricRadius : undefined) ?? defaultCardRadius;
   }
-  const innerRadius = resolvedRadius > 0 ? Math.max(4, resolvedRadius - resolvedPadding) : 0;
+  // Never rounder than the card itself: a 2px card must not hand 4px corners to its content.
+  const innerRadius = Math.min(resolvedRadius, Math.max(4, resolvedRadius - resolvedPadding));
 
   let interactionState: SurfaceInteractionState = "rest";
   if (isDisabled) {
@@ -222,7 +224,7 @@ export function Card(props: CardProps): ReactElement {
               paddingTop: tokens.spacing["3"] ?? 12,
               borderStyle: "solid",
               borderWidth: 0,
-              borderTopWidth: 1,
+              borderTopWidth: Math.max(1, config.surface.border.width),
               borderTopColor: schemeTokens.borderSubtle,
             }}
             testId={props.testId !== undefined ? `${props.testId}-footer` : undefined}
@@ -279,8 +281,9 @@ export function Card(props: CardProps): ReactElement {
             setPressed(false);
           }}
           onClick={handleClick}
-          onFocus={() => {
-            setFocused(focusModality.shouldShowFocusRing());
+          onFocus={(...args: readonly unknown[]) => {
+            // Focus bubbles up from nested controls; the card only rings for its own focus.
+            setFocused(!isFocusFromDescendant(args[0]) && focusModality.shouldShowFocusRing());
           }}
           onKeyDown={handleKeyDown}
           onPointerCancel={(event) => {
@@ -288,13 +291,13 @@ export function Card(props: CardProps): ReactElement {
             longPress.handlers.onPointerCancel(event);
           }}
           onPointerDown={(event) => {
-            if (!isDisabled) {
+            // Pressing a nested control is not a press on the card: no press state, ripple
+            // or long-press timer for it.
+            if (!isDisabled && !isNestedInteractiveEvent(event)) {
               longPressFiredRef.current = false;
               setPressed(true);
               ripple.triggerRipple(event);
-              if (!isNestedInteractiveEvent(event)) {
-                longPress.handlers.onPointerDown(event);
-              }
+              longPress.handlers.onPointerDown(event);
             }
           }}
           onPointerEnter={() => {

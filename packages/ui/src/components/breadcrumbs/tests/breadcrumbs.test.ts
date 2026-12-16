@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Breadcrumbs } from "../../../../dist/components/breadcrumbs/index.js";
@@ -80,6 +80,18 @@ await describe("Breadcrumbs", async () => {
       });
       assert.deepEqual(clicked, ["org"]);
       assert.equal(ellipsis.getAttribute("aria-expanded"), "false");
+
+      // Keyboard: opening moves focus to the first hidden item, Escape returns it to the trigger.
+      act(() => {
+        ellipsis.focus();
+        ellipsis.click();
+      });
+      const firstHidden = document.body.querySelector<HTMLElement>('[role="menuitem"]');
+      assert.ok(firstHidden !== null);
+      assert.equal(document.activeElement, firstHidden);
+      dispatchKey(firstHidden, "Escape");
+      assert.equal(ellipsis.getAttribute("aria-expanded"), "false");
+      assert.equal(document.activeElement, ellipsis);
     } finally {
       tree.unmount();
     }

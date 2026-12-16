@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { NotificationCenter } from "../../../../dist/components/notification-center/index.js";
@@ -58,6 +58,26 @@ await describe("NotificationCenter", async () => {
       assert.equal(view.getByTestId("inbox-unread-badge").textContent, "1");
       assert.ok(view.getByTestId("inbox-item-n1").textContent.includes("Deploy succeeded"));
       assert.ok(view.getByTestId("inbox-item-n2").textContent.includes("Weekly digest"));
+
+      // Unread state is exposed to assistive tech, not only as a coloured dot.
+      const selectUnread = view.getByTestId("inbox-select-n1");
+      assert.notEqual(selectUnread.querySelector('[role="img"][aria-label="Unread"]'), null);
+      assert.equal(view.getByTestId("inbox-select-n2").querySelector('[role="img"]'), null);
+
+      // Pressing the row must not capture the pointer on the swipe wrapper: capture retargets
+      // the browser's click away from the select button.
+      const swipeWrapper = selectUnread.parentElement;
+      assert.ok(swipeWrapper instanceof HTMLElement);
+      let captures = 0;
+      Object.defineProperty(swipeWrapper, "setPointerCapture", {
+        configurable: true,
+        value: (): void => {
+          captures += 1;
+        },
+      });
+      dispatchPointer(selectUnread, "pointerdown");
+      dispatchPointer(selectUnread, "pointerup");
+      assert.equal(captures, 0);
 
       act(() => {
         view.getByTestId("inbox-filter-unread").click();

@@ -113,4 +113,47 @@ await describe("CheckboxGroup", async () => {
     assert.ok(html.includes("<legend"));
     assert.ok(html.includes("Channels"));
   });
+
+  await it("keeps values held by disabled options when other options change", () => {
+    const snapshots: Array<readonly string[]> = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CheckboxGroup, {
+          label: "Notifications",
+          selectAllLabel: "All channels",
+          options: [
+            { value: "email", label: "Email" },
+            { value: "sms", label: "SMS", disabled: true },
+            { value: "push", label: "Push" },
+          ],
+          defaultValue: ["sms"],
+          testId: "locked-group",
+          onChange: (next: readonly string[]) => {
+            snapshots.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("locked-group-option-email").click();
+      });
+      assert.deepEqual([...(snapshots.at(-1) ?? [])].toSorted(), ["email", "sms"]);
+
+      act(() => {
+        tree.getByTestId("locked-group-option-email").click();
+      });
+      assert.deepEqual(snapshots.at(-1), ["sms"]);
+      assert.equal(
+        tree.getByTestId("locked-group-option-sms").getAttribute("aria-checked"),
+        "true",
+      );
+    } finally {
+      tree.unmount();
+    }
+  });
 });

@@ -50,13 +50,22 @@ export function createToastQueueMachine(options?: {
       if (item.id !== id) {
         return item;
       }
-      const nextDuration =
-        patch.durationMs ?? (patch.tone === "loading" ? Infinity : defaultDurationMs);
+      const nextTone = patch.tone ?? item.tone;
+      // A patch without tone/duration (text-only update) keeps the toast's own duration, so a
+      // loading or sticky toast stays up; only a tone change restarts on the default duration.
+      let nextDuration = item.durationMs;
+      if (patch.durationMs !== undefined) {
+        nextDuration = patch.durationMs;
+      } else if (nextTone === "loading") {
+        nextDuration = Infinity;
+      } else if (nextTone !== item.tone) {
+        nextDuration = defaultDurationMs;
+      }
       updated = {
         ...item,
         title: patch.title ?? item.title,
         description: patch.description ?? item.description,
-        tone: patch.tone ?? item.tone,
+        tone: nextTone,
         durationMs: nextDuration,
         remainingMs: nextDuration,
       };

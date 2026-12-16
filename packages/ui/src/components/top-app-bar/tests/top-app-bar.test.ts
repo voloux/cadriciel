@@ -22,6 +22,7 @@ await describe("TopAppBar", async () => {
           largeTitle: true,
           scrolled: false,
           safeArea: true,
+          ariaLabel: "Settings toolbar",
           testId: "app-bar",
           onBack: () => {
             backCount += 1;
@@ -34,6 +35,8 @@ await describe("TopAppBar", async () => {
     try {
       const header = tree.getByTestId("app-bar");
       assert.equal(header.tagName, "HEADER");
+      // The label names the landmark itself, not a role-less inner wrapper.
+      assert.equal(header.getAttribute("aria-label"), "Settings toolbar");
 
       const largeTitle = tree.getByTestId("app-bar-large-title");
       assert.ok(largeTitle.textContent.includes("Settings"));

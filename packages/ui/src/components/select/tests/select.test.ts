@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
+import { FormField } from "../../../../dist/components/form-field/index.js";
 import { Select } from "../../../../dist/components/select/index.js";
 
 const GROUPED_OPTIONS = [
@@ -123,5 +124,39 @@ await describe("Select", async () => {
     );
     assert.ok(html.includes('role="combobox"'));
     assert.ok(html.includes("Blueberry"));
+  });
+
+  await it("exposes the FormField id on the trigger and returns focus to it after a selection", () => {
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          FormField,
+          { label: "Fruit", fieldId: "fruit-field" },
+          createElement(Select, { options: GROUPED_OPTIONS, testId: "field-select" }),
+        ),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("field-select-trigger");
+      assert.equal(trigger.id, "fruit-field");
+
+      act(() => {
+        trigger.click();
+      });
+      const option = tree.getByTestId("field-select-option-blueberry");
+      act(() => {
+        option.focus();
+      });
+      act(() => {
+        option.click();
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.equal(document.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
   });
 });

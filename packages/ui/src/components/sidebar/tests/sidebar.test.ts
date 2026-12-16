@@ -28,6 +28,27 @@ const SECTIONS = [
   },
 ];
 
+// The indicator measures its target on the next animation frame.
+const settleIndicator = async (): Promise<void> => {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 50);
+    });
+  });
+};
+
+const renderSidebar = (activeId: string, resizingEnabled: boolean) =>
+  createElement(
+    VolouxProvider,
+    { config: { preset: "elevated", interaction: { resizing: { enabled: resizingEnabled } } } },
+    createElement(Sidebar, {
+      sections: SECTIONS,
+      activeId,
+      resizable: true,
+      testId: "indicator-sidebar",
+    }),
+  );
+
 await describe("Sidebar", async () => {
   await it("toggles nested groups via disclosure machine, collapses, and selects items", () => {
     const selected: string[] = [];
@@ -97,5 +118,28 @@ await describe("Sidebar", async () => {
     assert.ok(html.includes("<nav"));
     assert.ok(html.includes("Workspace"));
     assert.ok(html.includes("Overview"));
+  });
+
+  await it("hides the active indicator when activeId is not rendered and gates resizing on config", async () => {
+    const tree = renderWeb(renderSidebar("overview", true));
+
+    try {
+      await settleIndicator();
+      assert.ok(tree.query('[data-testid="indicator-sidebar-indicator"]') !== null);
+      assert.ok(tree.query('[aria-label="Resize sidebar"]') !== null);
+
+      // "project-beta" lives in a collapsed group, so no row is rendered for it: the indicator
+      // must not stay on the previously active "overview" row.
+      tree.rerender(renderSidebar("project-beta", true));
+      await settleIndicator();
+      assert.equal(tree.query('[data-testid="indicator-sidebar-indicator"]'), null);
+
+      tree.rerender(renderSidebar("overview", false));
+      await settleIndicator();
+      assert.ok(tree.query('[data-testid="indicator-sidebar-indicator"]') !== null);
+      assert.equal(tree.query('[aria-label="Resize sidebar"]'), null);
+    } finally {
+      tree.unmount();
+    }
   });
 });

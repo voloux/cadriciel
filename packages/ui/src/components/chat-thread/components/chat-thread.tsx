@@ -99,8 +99,10 @@ function ChatMessageBubble(bubbleProps: ChatMessageBubbleProps): ReactElement {
           ariaHidden
           style={{
             position: "absolute",
-            insetInlineStart: swipe.offsetPx > 0 ? -26 : undefined,
-            insetInlineEnd: swipe.offsetPx < 0 ? -26 : undefined,
+            // `offsetPx` is physical but the insets are logical, so pick the side from the
+            // logical swipe direction: the gap opens on the edge the bubble moves away from.
+            insetInlineStart: swipe.direction > 0 ? -26 : undefined,
+            insetInlineEnd: swipe.direction < 0 ? -26 : undefined,
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",

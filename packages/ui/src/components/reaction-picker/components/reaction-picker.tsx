@@ -17,6 +17,7 @@ import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useLongPress } from "../../../hooks/use-long-press.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 
 import type { ReactElement } from "react";
 
@@ -226,17 +227,25 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
       if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
         event.preventDefault();
         setActiveGridIndex((prev) => (prev <= 0 ? filteredGridReactions.length - 1 : prev - 1));
-        return;
-      }
-      if (event.key === "Enter") {
-        const chosen = filteredGridReactions[activeGridIndex];
-        if (chosen !== undefined) {
-          event.preventDefault();
-          handleToggle(chosen.id);
-        }
       }
     },
-    [expanded, closePopover, filteredGridReactions, activeGridIndex, handleToggle],
+    [expanded, closePopover, filteredGridReactions],
+  );
+
+  // Enter picks the highlighted reaction only from the search field. Grid buttons already
+  // toggle their own reaction through onPress, so handling Enter for them here would toggle twice.
+  const handleSearchKeyDown = useCallback(
+    (event: { readonly key: string; readonly preventDefault: () => void }): void => {
+      if (!expanded || event.key !== "Enter") {
+        return;
+      }
+      const chosen = filteredGridReactions[activeGridIndex];
+      if (chosen !== undefined) {
+        event.preventDefault();
+        handleToggle(chosen.id);
+      }
+    },
+    [expanded, filteredGridReactions, activeGridIndex, handleToggle],
   );
 
   const floatingPosition = useFloatingPosition({
@@ -297,6 +306,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               key={item.id}
               onPointerCancel={reactionLongPress.handlers.onPointerCancel}
               onPointerDown={(event) => {
+                suppressNextToggleRef.current = false;
                 longPressTargetIdRef.current = item.id;
                 reactionLongPress.handlers.onPointerDown(event);
               }}
@@ -367,7 +377,11 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                     as="span"
                     style={{
                       fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: isSelected ? 600 : 500,
+                      fontWeight: resolveFontWeight(
+                        isSelected
+                          ? config.typography.weights.semibold
+                          : config.typography.weights.medium,
+                      ),
                       fontVariantNumeric: "tabular-nums",
                       color: isSelected
                         ? schemeTokens.ramps.brand.step11
@@ -434,9 +448,8 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
       </Box>
 
       {presence.isMounted ? (
-        <PortalPrimitive visible={presence.isMounted}>
+        <PortalPrimitive layer={config.layout.zIndex.dropdown} visible={presence.isMounted}>
           <Box
-            onKeyDown={handlePopoverKeyDown}
             ref={panelRef}
             style={{
               position: "fixed",
@@ -484,7 +497,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                     setSearchQuery(nextText);
                     setActiveGridIndex(0);
                   }}
-                  onKeyDown={handlePopoverKeyDown}
+                  onKeyDown={handleSearchKeyDown}
                   placeholder={props.searchPlaceholder ?? "Search reactions..."}
                   style={{
                     flex: 1,
@@ -524,6 +537,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                       key={`grid-${item.id}`}
                       onPointerCancel={reactionLongPress.handlers.onPointerCancel}
                       onPointerDown={(event) => {
+                        suppressNextToggleRef.current = false;
                         longPressTargetIdRef.current = item.id;
                         reactionLongPress.handlers.onPointerDown(event);
                       }}

@@ -113,4 +113,49 @@ await describe("SignaturePad", async () => {
     assert.ok(html.includes("<svg"));
     assert.ok(html.includes("Export SVG"));
   });
+  await it("maps pointer positions through the fitted viewBox when the pad is narrower than its width", () => {
+    let latestPaths: readonly string[] = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(SignaturePad, {
+          width: 320,
+          height: 160,
+          testId: "narrow",
+          onChange: (paths) => {
+            latestPaths = paths;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const canvas = tree.getByTestId("narrow-canvas");
+      // A 320x160 pad squeezed into 160px: the SVG scales by 0.5 and is centred vertically.
+      Object.defineProperty(canvas, "getBoundingClientRect", {
+        configurable: true,
+        value: () => ({
+          left: 0,
+          top: 0,
+          right: 160,
+          bottom: 160,
+          x: 0,
+          y: 0,
+          width: 160,
+          height: 160,
+        }),
+      });
+      dispatchCanvasPointer(canvas, "pointerdown", 80, 80);
+      dispatchCanvasPointer(canvas, "pointermove", 100, 80);
+      dispatchCanvasPointer(canvas, "pointerup", 100, 80);
+      assert.ok((latestPaths[0] ?? "").startsWith("M 160 80"), latestPaths[0]);
+
+      assert.ok(
+        (tree.getByTestId("narrow-export").getAttribute("aria-label") ?? "").includes("Export SVG"),
+      );
+    } finally {
+      tree.unmount();
+    }
+  });
 });

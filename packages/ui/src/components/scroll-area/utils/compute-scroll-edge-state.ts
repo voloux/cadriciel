@@ -19,10 +19,14 @@ export function computeScrollEdgeState(
   const maxY = Math.max(0, metrics.contentHeight - metrics.viewportHeight);
   const maxX = Math.max(0, metrics.contentWidth - metrics.viewportWidth);
 
+  // In RTL the inline scroll offset counts down from zero, so compare its distance from the
+  // start edge rather than its sign.
+  const offsetX = Math.abs(metrics.offsetX);
+
   return {
     verticalStart: allowVertical && metrics.offsetY > 1,
     verticalEnd: allowVertical && maxY > 1 && metrics.offsetY < maxY - 1,
-    horizontalStart: allowHorizontal && metrics.offsetX > 1,
-    horizontalEnd: allowHorizontal && maxX > 1 && metrics.offsetX < maxX - 1,
+    horizontalStart: allowHorizontal && offsetX > 1,
+    horizontalEnd: allowHorizontal && maxX > 1 && offsetX < maxX - 1,
   };
 }

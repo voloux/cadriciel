@@ -17,10 +17,7 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = config.motion.reducedMotion === "instant" || systemReducedMotion;
   const { copied, copy } = useClipboard();
-  const haptics = useHaptics({
-    enabled: config.interaction.haptics.enabled,
-    intensity: config.interaction.haptics.intensity,
-  });
+  const haptics = useHaptics(config.interaction.haptics);
 
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
@@ -29,7 +26,8 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
     pressed,
     hovered,
     disabled: props.copyable !== true,
-    pressScale: 0.96,
+    pressScale: config.interaction.press.scale,
+    pressOpacity: config.interaction.press.opacity,
     hoverLift: 0,
     reducedMotion,
   });
@@ -97,7 +95,9 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
           style={{
             position: "absolute",
             bottom: "calc(100% + 4px)",
-            insetInlineStart: "50%",
+            // Physical `left` on purpose: the -50% translate is physical, so a logical inset
+            // would push the tooltip off-centre in RTL.
+            left: "50%",
             transform: "translateX(-50%)",
             display: "inline-flex",
             alignItems: "center",
@@ -140,42 +140,60 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
   }
 
   return (
-    <PressablePrimitive
-      ariaLabel={props.ariaLabel ?? (copied ? copiedLabel : `Copy ${resolvedCopyValue}`)}
-      id={props.id}
-      onHoverIn={() => {
-        setHovered(true);
-      }}
-      onHoverOut={() => {
-        setHovered(false);
-      }}
-      onPress={handleCopy}
-      onPressIn={() => {
-        setPressed(true);
-      }}
-      onPressOut={() => {
-        setPressed(false);
-      }}
-      style={{
-        display: "inline-flex",
-        alignItems: "baseline",
-        padding: 0,
-        borderWidth: 0,
-        backgroundColor: "transparent",
-        cursor: "pointer",
-      }}
-      testId={props.testId}
-      type="button"
-    >
-      <MotionView
-        opacity={pressMotion.opacity}
-        reducedMotion={config.motion.reducedMotion}
-        scale={pressMotion.scale}
-        style={{ display: "inline-flex" }}
-        tier="micro"
+    <>
+      <PressablePrimitive
+        ariaLabel={props.ariaLabel ?? (copied ? copiedLabel : `Copy ${resolvedCopyValue}`)}
+        id={props.id}
+        onHoverIn={() => {
+          setHovered(true);
+        }}
+        onHoverOut={() => {
+          setHovered(false);
+        }}
+        onPress={handleCopy}
+        onPressIn={() => {
+          setPressed(true);
+        }}
+        onPressOut={() => {
+          setPressed(false);
+        }}
+        style={{
+          display: "inline-flex",
+          alignItems: "baseline",
+          padding: 0,
+          borderWidth: 0,
+          backgroundColor: "transparent",
+          cursor: "pointer",
+        }}
+        testId={props.testId}
+        type="button"
       >
-        {chipContent}
-      </MotionView>
-    </PressablePrimitive>
+        <MotionView
+          opacity={pressMotion.opacity}
+          reducedMotion={config.motion.reducedMotion}
+          scale={pressMotion.scale}
+          style={{ display: "inline-flex" }}
+          tier="micro"
+        >
+          {chipContent}
+        </MotionView>
+      </PressablePrimitive>
+      {/* Always-mounted polite region so the copy confirmation is announced, not only shown. */}
+      <Box
+        ariaLive="polite"
+        as="span"
+        role="status"
+        style={{
+          position: "absolute",
+          width: 1,
+          height: 1,
+          overflow: "hidden",
+          opacity: 0,
+          pointerEvents: "none",
+        }}
+      >
+        {copied ? copiedLabel : ""}
+      </Box>
+    </>
   );
 }

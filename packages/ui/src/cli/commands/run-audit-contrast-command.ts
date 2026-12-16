@@ -1,32 +1,37 @@
-import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { cwd } from "node:process";
 
-import { validateConfig } from "@voloux/ui/config";
-import { auditTokenContrast, compileTokens } from "@voloux/ui/tokens";
+import { auditTokenContrast, compileTokens, findAdjustedSeedColors } from "@voloux/ui/tokens";
+
+import { loadConfigFile } from "../utils/load-config-file.js";
+import { parseCliArgs } from "../utils/parse-cli-args.js";
 
 export async function runAuditContrastCommand(args: readonly string[]): Promise<number> {
-  const target = resolve(cwd(), args[0] ?? "voloux.config.json");
-  const raw = await readFile(target, "utf8");
-  const parsed: unknown = JSON.parse(raw);
-  const validation = validateConfig(parsed);
-  if (!validation.ok) {
-    for (const issue of validation.issues) {
-      console.error(`${issue.path}: ${issue.message}`);
-    }
+  const { positionals } = parseCliArgs(args, []);
+  const config = await loadConfigFile(resolve(cwd(), positionals[0] ?? "voloux.config.json"));
+  if (config === null) {
     return 1;
   }
 
-  const tokens = compileTokens(validation.config);
+  const tokens = compileTokens(config);
   const entries = auditTokenContrast(tokens);
   const failed = entries.filter((entry) => !entry.passed);
-  if (failed.length > 0) {
-    for (const entry of failed) {
-      console.error(
-        `FAIL ${entry.scheme} ${entry.pair}: WCAG=${entry.wcagRatio}, APCA=${entry.apcaLc}`,
-      );
-    }
-    return 1;
+  for (const entry of failed) {
+    console.error(
+      `FAIL ${entry.scheme} ${entry.pair}: WCAG=${entry.wcagRatio}, APCA=${entry.apcaLc}`,
+    );
   }
-  return 0;
+
+  // Not a failure: the rendered colors are accessible. But a brand color that renders differently
+  // from the configured hex is exactly what a brand-matching config needs to know about.
+  for (const adjustment of findAdjustedSeedColors(tokens)) {
+    const hint =
+      adjustment.contrast === "standard"
+        ? "Choose a seed with more contrast against black or white to keep it exact."
+        : 'Set color.contrast to "standard" to keep it exact if it passes there.';
+    console.warn(
+      `NOTE ${adjustment.scheme} ${adjustment.tone}: configured ${adjustment.requested} renders as ${adjustment.resolved}, because no readable foreground exists on it under color.contrast "${adjustment.contrast}". ${hint}`,
+    );
+  }
+  return failed.length > 0 ? 1 : 0;
 }

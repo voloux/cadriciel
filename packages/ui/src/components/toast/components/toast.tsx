@@ -11,6 +11,7 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
@@ -44,7 +45,10 @@ interface ToastCardProps {
   readonly onDismiss: (id: string) => void;
   readonly onActionPress: (id: string, entry: ToastEntry | undefined) => void;
   readonly onPauseChange: (holding: boolean) => void;
+  readonly onFocusWithinChange: (id: string, focused: boolean) => void;
 }
+
+const SINGLE_TOAST_ID = "toast-single";
 
 function mapToastToneToSurfaceTone(tone: ToastItem["tone"]): SemanticTone {
   if (tone === "loading") {
@@ -87,6 +91,7 @@ function ToastCard(props: ToastCardProps): ReactElement {
     onDismiss,
     onActionPress,
     onPauseChange,
+    onFocusWithinChange,
   } = props;
 
   const config = useVolouxConfig();
@@ -95,11 +100,13 @@ function ToastCard(props: ToastCardProps): ReactElement {
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const [hoveredControl, setHoveredControl] = useState<"action" | "dismiss" | null>(null);
   const [focusedControl, setFocusedControl] = useState<"action" | "dismiss" | null>(null);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const surfaceTone = mapToastToneToSurfaceTone(item.tone);
-  const isAlert = item.tone === "danger" || item.tone === "warning";
+  const isAlert = item.tone === "danger";
   const ramp = schemeTokens.ramps[surfaceTone];
   const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
+  const hasAction = actionLabel !== undefined && actionLabel.length > 0;
 
   const horizontalSwipe = useSwipeGesture({
     axis: "horizontal",
@@ -133,6 +140,22 @@ function ToastCard(props: ToastCardProps): ReactElement {
 
   return (
     <Box
+      onBlur={() => {
+        onFocusWithinChange(item.id, false);
+      }}
+      onFocus={() => {
+        onFocusWithinChange(item.id, true);
+      }}
+      onKeyDown={
+        isDismissible
+          ? (event) => {
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                onDismiss(item.id);
+              }
+            }
+          : undefined
+      }
       onLostPointerCapture={
         isDismissible
           ? (event) => {
@@ -149,7 +172,9 @@ function ToastCard(props: ToastCardProps): ReactElement {
               verticalSwipe.handlers.onPointerCancel(event);
               onPauseChange(false);
             }
-          : undefined
+          : () => {
+              onPauseChange(false);
+            }
       }
       onPointerDown={
         isDismissible
@@ -162,6 +187,9 @@ function ToastCard(props: ToastCardProps): ReactElement {
               onPauseChange(true);
             }
       }
+      onPointerLeave={() => {
+        onPauseChange(false);
+      }}
       onPointerMove={
         isDismissible
           ? (event) => {
@@ -261,13 +289,13 @@ function ToastCard(props: ToastCardProps): ReactElement {
             </TextPrimitive>
           ) : null}
         </Box>
-        {actionLabel !== undefined && actionLabel.length > 0 ? (
+        {hasAction ? (
           <PressablePrimitive
             onBlur={() => {
               setFocusedControl((prev) => (prev === "action" ? null : prev));
             }}
             onFocus={() => {
-              setFocusedControl("action");
+              setFocusedControl(focusModality.shouldShowFocusRing() ? "action" : null);
             }}
             onHoverIn={() => {
               setHoveredControl("action");
@@ -320,7 +348,7 @@ function ToastCard(props: ToastCardProps): ReactElement {
               setFocusedControl((prev) => (prev === "dismiss" ? null : prev));
             }}
             onFocus={() => {
-              setFocusedControl("dismiss");
+              setFocusedControl(focusModality.shouldShowFocusRing() ? "dismiss" : null);
             }}
             onHoverIn={() => {
               setHoveredControl("dismiss");
@@ -414,14 +442,11 @@ export function Toast(props: ToastProps): ReactElement | null {
   const [dismissedIds, setDismissedIds] = useState<readonly string[]>([]);
   const [pointerHovered, setPointerHovered] = useState(false);
   const [pointerHolding, setPointerHolding] = useState(false);
-  const [regionFocused, setRegionFocused] = useState(false);
+  const [focusedToastId, setFocusedToastId] = useState<string | null>(null);
   const [remainingById, setRemainingById] = useState<Readonly<Record<string, number>>>({});
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
-  const paused = pointerHovered || pointerHolding || regionFocused;
-
   const remainingMapRef = useRef<Map<string, number>>(new Map());
-  const timerStartRef = useRef<Map<string, number>>(new Map());
   const useGpuCountdown = supportsCssMotion();
 
   const sourceEntries = useMemo((): readonly ToastEntry[] => {
@@ -431,7 +456,7 @@ export function Toast(props: ToastProps): ReactElement | null {
     if (props.title !== undefined && props.title.length > 0) {
       return [
         {
-          id: "toast-single",
+          id: SINGLE_TOAST_ID,
           title: props.title,
           description: props.description,
           tone: props.tone ?? "neutral",
@@ -449,6 +474,29 @@ export function Toast(props: ToastProps): ReactElement | null {
     props.actionLabel,
     props.dismissible,
   ]);
+
+  // A dismissed id is only remembered while its entry is still supplied. Once the consumer
+  // removes the entry, forget it so a later toast that reuses the id is shown again.
+  if (dismissedIds.some((id) => !sourceEntries.some((entry) => entry.id === id))) {
+    const isSupplied = (id: string): boolean => sourceEntries.some((entry) => entry.id === id);
+    setDismissedIds((prev) => prev.filter(isSupplied));
+    setRemainingById((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([id]) => isSupplied(id))),
+    );
+  }
+
+  // Single-toast mode reuses one id, so new content must clear an earlier dismissal.
+  const singleSignature =
+    props.items === undefined
+      ? `${props.title ?? ""}\u0000${props.description ?? ""}\u0000${props.tone ?? ""}`
+      : null;
+  const [lastSingleSignature, setLastSingleSignature] = useState(singleSignature);
+  if (singleSignature !== lastSingleSignature) {
+    setLastSingleSignature(singleSignature);
+    setDismissedIds((prev) =>
+      prev.includes(SINGLE_TOAST_ID) ? prev.filter((id) => id !== SINGLE_TOAST_ID) : prev,
+    );
+  }
 
   const queueResult = useMemo(() => {
     const machine = createToastQueueMachine({ maxVisible, defaultDurationMs });
@@ -482,6 +530,17 @@ export function Toast(props: ToastProps): ReactElement | null {
   }
   const activeQueue = hasVisibleToasts ? queueResult : lastVisibleSnapshot;
 
+  // The region (or the focused toast) can be removed while hovered, held or focused, in which
+  // case no leave/up/blur event ever arrives. Derive focus from the toasts that still exist and
+  // drop pointer pause state once nothing is visible, otherwise later toasts never auto-dismiss.
+  if (!hasVisibleToasts && (pointerHovered || pointerHolding)) {
+    setPointerHovered(false);
+    setPointerHolding(false);
+  }
+  const regionFocused =
+    focusedToastId !== null && queueResult.visible.some((item) => item.id === focusedToastId);
+  const paused = pointerHovered || pointerHolding || regionFocused;
+
   const hasAutoDismiss =
     !paused &&
     queueResult.visible.some((item) => Number.isFinite(item.durationMs) && item.durationMs > 0);
@@ -493,7 +552,6 @@ export function Toast(props: ToastProps): ReactElement | null {
 
     if (useGpuCountdown) {
       const remainingMap = remainingMapRef.current;
-      const timerStartMap = timerStartRef.current;
       const timers: Array<ReturnType<typeof setTimeout>> = [];
       const startedAt = Date.now();
 
@@ -503,11 +561,9 @@ export function Toast(props: ToastProps): ReactElement | null {
         }
         const remaining = remainingMap.get(item.id) ?? item.durationMs;
         remainingMap.set(item.id, remaining);
-        timerStartMap.set(item.id, startedAt);
 
         const timeoutId = setTimeout(() => {
           remainingMap.delete(item.id);
-          timerStartMap.delete(item.id);
           setDismissedIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
           if (onDismiss !== undefined) {
             onDismiss(item.id);
@@ -526,13 +582,30 @@ export function Toast(props: ToastProps): ReactElement | null {
           if (prevRemaining !== undefined) {
             remainingMap.set(item.id, Math.max(0, prevRemaining - elapsed));
           }
-          timerStartMap.delete(item.id);
         }
       };
     }
 
+    // Subtract real elapsed time (not a fixed tick) and account for the partial tick on cleanup,
+    // so re-running this effect faster than the tick interval cannot stall the countdown.
     const tickMs = 100;
-    const timer = setInterval(() => {
+    let lastTickAt = Date.now();
+    for (const item of queueResult.visible) {
+      if (
+        Number.isFinite(item.durationMs) &&
+        item.durationMs > 0 &&
+        !remainingMapRef.current.has(item.id)
+      ) {
+        remainingMapRef.current.set(item.id, item.durationMs);
+      }
+    }
+    const consumeElapsed = (): {
+      readonly expiredIds: readonly string[];
+      readonly nextSnapshot: Readonly<Record<string, number>>;
+    } => {
+      const now = Date.now();
+      const elapsedMs = Math.max(0, now - lastTickAt);
+      lastTickAt = now;
       const expiredIds: string[] = [];
       const nextSnapshot: Record<string, number> = {};
 
@@ -540,14 +613,22 @@ export function Toast(props: ToastProps): ReactElement | null {
         if (!Number.isFinite(item.durationMs) || item.durationMs <= 0) {
           continue;
         }
-        const currentRemaining = remainingMapRef.current.get(item.id) ?? item.durationMs;
-        const nextRemaining = Math.max(0, currentRemaining - tickMs);
+        const currentRemaining = remainingMapRef.current.get(item.id);
+        if (currentRemaining === undefined) {
+          continue;
+        }
+        const nextRemaining = Math.max(0, currentRemaining - elapsedMs);
         remainingMapRef.current.set(item.id, nextRemaining);
         nextSnapshot[item.id] = nextRemaining;
         if (nextRemaining <= 0) {
           expiredIds.push(item.id);
         }
       }
+      return { expiredIds, nextSnapshot };
+    };
+
+    const timer = setInterval(() => {
+      const { expiredIds, nextSnapshot } = consumeElapsed();
 
       if (Object.keys(nextSnapshot).length > 0) {
         setRemainingById((prev) => ({ ...prev, ...nextSnapshot }));
@@ -575,6 +656,7 @@ export function Toast(props: ToastProps): ReactElement | null {
     }, tickMs);
     return (): void => {
       clearInterval(timer);
+      consumeElapsed();
     };
   }, [hasAutoDismiss, useGpuCountdown, queueResult.visible, onDismiss]);
 
@@ -610,12 +692,13 @@ export function Toast(props: ToastProps): ReactElement | null {
     setPointerHovered(false);
   }, []);
 
-  const handleRegionFocus = useCallback((): void => {
-    setRegionFocused(true);
-  }, []);
-
-  const handleRegionBlur = useCallback((): void => {
-    setRegionFocused(false);
+  const handleFocusWithinChange = useCallback((id: string, focused: boolean): void => {
+    setFocusedToastId((prev) => {
+      if (focused) {
+        return id;
+      }
+      return prev === id ? null : prev;
+    });
   }, []);
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
@@ -644,9 +727,7 @@ export function Toast(props: ToastProps): ReactElement | null {
     }
   }
 
-  const hasAssertive = activeQueue.visible.some(
-    (item) => item.tone === "danger" || item.tone === "warning",
-  );
+  const hasAssertive = activeQueue.visible.some((item) => item.tone === "danger");
   const usePortal =
     props.items !== undefined &&
     props.style?.position !== "relative" &&
@@ -657,8 +738,6 @@ export function Toast(props: ToastProps): ReactElement | null {
       ariaLabel={props.ariaLabel ?? "Notifications"}
       ariaLive={hasAssertive ? "assertive" : "polite"}
       id={props.id}
-      onBlur={handleRegionBlur}
-      onFocus={handleRegionFocus}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       role="region"
@@ -687,6 +766,7 @@ export function Toast(props: ToastProps): ReactElement | null {
             key={item.id}
             onActionPress={handleActionPress}
             onDismiss={handleDismiss}
+            onFocusWithinChange={handleFocusWithinChange}
             onPauseChange={setPointerHolding}
             paused={paused}
             reducedMotion={reducedMotion}
@@ -702,7 +782,7 @@ export function Toast(props: ToastProps): ReactElement | null {
 
   if (usePortal) {
     return (
-      <PortalPrimitive disabled={props.portalDisabled} visible>
+      <PortalPrimitive disabled={props.portalDisabled} layer={config.layout.zIndex.toast} visible>
         {toastRegion}
       </PortalPrimitive>
     );

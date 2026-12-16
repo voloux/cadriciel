@@ -46,6 +46,49 @@ await describe("StatCard", async () => {
     }
   });
 
+  await it("keeps sparkline keys out of the card press and orders points left-to-right in RTL", () => {
+    let pressCount = 0;
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { layout: { direction: "rtl" }, typographyScale: { tabularNumerals: false } } },
+        createElement(StatCard, {
+          label: "Sessions",
+          value: "1,204",
+          sparklineData: [3, 5, 4],
+          testId: "sessions",
+          onPress: () => {
+            pressCount += 1;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const card = tree.getByTestId("sessions");
+      const point = tree.getByTestId("sessions-point-1");
+      act(() => {
+        point.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+        );
+      });
+      assert.equal(pressCount, 0);
+      act(() => {
+        card.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+        );
+      });
+      assert.equal(pressCount, 1);
+
+      // The chart is drawn LTR, so its hit targets must not mirror with the page.
+      assert.equal(point.parentElement?.getAttribute("dir"), "ltr");
+      // typographyScale.tabularNumerals: false is honoured by the headline value.
+      assert.equal(tree.getByTestId("sessions-value").style.fontVariantNumeric, "");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders cleanly in SSR", () => {
     const html = renderSsr(
       createElement(

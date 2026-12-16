@@ -56,6 +56,11 @@ const ESTIMATED_TOOLTIP_WIDTH = 148;
 const TOOLTIP_OFFSET = 12;
 const TOOLTIP_EDGE_PADDING = 4;
 const HAPTIC_THROTTLE_MS = 45;
+const SUMMARY_SERIES_LIMIT = 4;
+
+function formatChartValue(value: number): string {
+  return Number.isFinite(value) ? String(value) : "\u2014";
+}
 
 export function ChartSuite(props: ChartSuiteProps): ReactElement {
   const {
@@ -96,6 +101,9 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
 
   const dragPointerIdRef = useRef<number | null>(null);
   const brushAnchorRef = useRef<number | null>(null);
+  // Mirrors `brushRange` so the pointer-up handler reports the range of the last move even when
+  // that move's state update has not rendered yet.
+  const brushRangeRef = useRef<readonly [number, number] | null>(null);
   const lastHapticIndexRef = useRef<number | null>(null);
   const lastHapticTimeRef = useRef<number>(0);
 
@@ -266,7 +274,8 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
         emitThrottledSelectionHaptic(hit.hitIdx);
         if (onBrushChange !== undefined) {
           brushAnchorRef.current = hit.hitIdx;
-          setBrushRange([hit.hitIdx, hit.hitIdx]);
+          brushRangeRef.current = [hit.hitIdx, hit.hitIdx];
+          setBrushRange(brushRangeRef.current);
         }
       }
     },
@@ -291,7 +300,8 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
           if (brushAnchorRef.current !== null) {
             const start = Math.min(brushAnchorRef.current, hit.hitIdx);
             const end = Math.max(brushAnchorRef.current, hit.hitIdx);
-            setBrushRange([start, end]);
+            brushRangeRef.current = [start, end];
+            setBrushRange(brushRangeRef.current);
           }
         }
       }
@@ -307,14 +317,16 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       safeReleasePointerCapture(event.currentTarget, event.pointerId);
       dragPointerIdRef.current = null;
       const anchor = brushAnchorRef.current;
+      const finalRange = brushRangeRef.current;
       brushAnchorRef.current = null;
-      if (anchor !== null && brushRange !== null && brushRange[0] !== brushRange[1]) {
+      brushRangeRef.current = null;
+      if (anchor !== null && finalRange !== null && finalRange[0] !== finalRange[1]) {
         tactile.trigger("snap");
-        onBrushChange?.(brushRange);
+        onBrushChange?.(finalRange);
       }
       setBrushRange(null);
     },
-    [brushRange, onBrushChange, tactile],
+    [onBrushChange, tactile],
   );
 
   const handleStagePointerLeave = useCallback((): void => {
@@ -342,8 +354,9 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       if (type === "sparkline" || categories.length === 0) {
         return;
       }
-      const nextKey = isRtl ? "ArrowLeft" : "ArrowRight";
-      const prevKey = isRtl ? "ArrowRight" : "ArrowLeft";
+      // The plot is drawn left-to-right in every writing direction, so the arrows are physical.
+      const nextKey = "ArrowRight";
+      const prevKey = "ArrowLeft";
       const lastIdx = categories.length - 1;
       if (event.key === nextKey) {
         event.preventDefault();
@@ -377,13 +390,56 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
         event.preventDefault();
         setHoveredIndex(null);
         setPointerPos(null);
+        brushAnchorRef.current = null;
+        brushRangeRef.current = null;
         setBrushRange(null);
       }
     },
-    [activateCategoryByIndex, categories.length, hoveredIndex, isRtl, tactile, type],
+    [activateCategoryByIndex, categories.length, hoveredIndex, tactile, type],
   );
 
-  const isGeometryHitTest = type === "pie" || type === "donut" || type === "scatter";
+  const isRadial = type === "pie" || type === "donut";
+  const isGeometryHitTest = isRadial || type === "scatter";
+  // A pie/donut draws one series; its slices are the categories, coloured by position.
+  const inspectedSeries = isRadial ? visibleSeries.slice(0, 1) : visibleSeries;
+
+  const describeCategory = useCallback(
+    (idx: number): string => {
+      const values: string[] = [];
+      for (const s of inspectedSeries) {
+        const pt = s.data[idx];
+        if (pt !== undefined) {
+          values.push(`${s.label} ${formatChartValue(pt.value)}`);
+        }
+      }
+      const label = categories[idx] ?? "";
+      return values.length > 0 ? `${label}: ${values.join(", ")}` : label;
+    },
+    [categories, inspectedSeries],
+  );
+
+  // Text alternative for the drawing itself: without it a chart that has no data-table toggle
+  // (a sparkline) exposes nothing but its type.
+  const canvasSummary = useMemo((): string => {
+    const parts: string[] = [];
+    for (const s of inspectedSeries.slice(0, SUMMARY_SERIES_LIMIT)) {
+      const finite = s.data.map((pt) => pt.value).filter((value) => Number.isFinite(value));
+      const first = finite[0];
+      const last = finite.at(-1);
+      if (first === undefined || last === undefined) {
+        parts.push(`${s.label}: no data`);
+      } else {
+        parts.push(
+          `${s.label}: ${String(finite.length)} points, from ${String(first)} to ${String(last)}, lowest ${String(Math.min(...finite))}, highest ${String(Math.max(...finite))}`,
+        );
+      }
+    }
+    if (inspectedSeries.length > SUMMARY_SERIES_LIMIT) {
+      parts.push(`and ${String(inspectedSeries.length - SUMMARY_SERIES_LIMIT)} more series`);
+    }
+    const heading = `${type} chart`;
+    return parts.length > 0 ? `${heading}. ${parts.join(". ")}` : `${heading}, no data`;
+  }, [inspectedSeries, type]);
 
   const tooltipPosition = useMemo((): { readonly left: number; readonly top: number } => {
     const tooltipH = 28 + visibleSeries.length * 20;
@@ -453,6 +509,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
 
   const stageContent = (
     <Box
+      ariaLabel={type !== "sparkline" ? "Chart data points" : undefined}
       onKeyDown={handleStageKeyDown}
       onLostPointerCapture={handleStagePointerEnd}
       onPointerCancel={handleStagePointerEnd}
@@ -464,13 +521,15 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
         position: "relative",
         width: effectiveWidth,
         height,
-        touchAction: type !== "sparkline" && scrubbingEnabled ? "none" : undefined,
+        // Scrubbing is horizontal; keep vertical page scrolling available to touch users.
+        touchAction: type !== "sparkline" && scrubbingEnabled ? "pan-y" : undefined,
       }}
+      role={type !== "sparkline" ? "group" : undefined}
       tabIndex={type !== "sparkline" ? 0 : undefined}
       testId={testId !== undefined ? `${testId}-stage` : undefined}
     >
       <VectorCanvas
-        ariaLabel={ariaLabel ?? `${type} chart visualization`}
+        ariaLabel={ariaLabel ?? canvasSummary}
         height={height}
         paths={paths}
         role="img"
@@ -500,10 +559,18 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       ) : null}
 
       {type !== "sparkline" && categories.length > 0 ? (
-        <Box style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "row" }}>
+        <Box
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            // The SVG is not mirrored in RTL, so keep the hit targets in the plot's order.
+            flexDirection: isRtl ? "row-reverse" : "row",
+          }}
+        >
           {categories.map((cat, idx) => (
             <PressablePrimitive
-              ariaLabel={`Inspect ${cat}`}
+              ariaLabel={describeCategory(idx)}
               key={`${cat}-${String(idx)}`}
               onFocus={() => {
                 activateCategoryByIndex(idx);
@@ -569,13 +636,14 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
           >
             {displayTooltipLabel}
           </TextPrimitive>
-          {visibleSeries.map((s, sIdx) => {
+          {inspectedSeries.map((s, sIdx) => {
             const pt = s.data[displayTooltipIndex];
             if (pt === undefined) {
               return null;
             }
-            const seriesColor =
-              s.color ?? palette[sIdx % palette.length] ?? schemeTokens.ramps.brand.step9;
+            const seriesColor = isRadial
+              ? (palette[displayTooltipIndex % palette.length] ?? schemeTokens.ramps.brand.step9)
+              : (s.color ?? palette[sIdx % palette.length] ?? schemeTokens.ramps.brand.step9);
             return (
               <Box
                 key={s.id}
@@ -600,7 +668,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                     color: schemeTokens.foregroundMuted,
                   }}
                 >
-                  {`${s.label}: ${String(pt.value)}`}
+                  {`${s.label}: ${formatChartValue(pt.value)}`}
                 </TextPrimitive>
               </Box>
             );
@@ -615,7 +683,8 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       ariaLabel={ariaLabel ?? (title !== undefined ? `${title} (${type} chart)` : `${type} chart`)}
       id={id}
       ref={ref}
-      role="region"
+      // One landmark per inline sparkline would flood landmark navigation.
+      role={type === "sparkline" ? "group" : "region"}
       style={rootStyle}
       testId={testId}
     >
@@ -778,7 +847,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                         color: schemeTokens.foreground,
                       }}
                     >
-                      {pt !== undefined ? String(pt.value) : "—"}
+                      {pt !== undefined ? formatChartValue(pt.value) : "—"}
                     </TextPrimitive>
                   </Box>
                 );
@@ -796,7 +865,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                   position: "relative",
                   height,
                   minWidth: 32,
-                  textAlign: "right",
+                  textAlign: "end",
                   flexShrink: 0,
                 }}
                 testId={testId !== undefined ? `${testId}-y-axis` : undefined}
@@ -807,7 +876,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                     key={String(tick.value)}
                     style={{
                       position: "absolute",
-                      right: 0,
+                      insetInlineEnd: 0,
                       top: tick.y,
                       transform: "translateY(-50%)",
                       fontFamily: config.typography.fontFamily.mono.join(", "),
@@ -840,7 +909,8 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               ariaHidden
               style={{
                 display: "flex",
-                flexDirection: "row",
+                // Same order as the (unmirrored) plot above it.
+                flexDirection: isRtl ? "row-reverse" : "row",
                 justifyContent: type === "bar" ? "space-around" : "space-between",
                 width: effectiveWidth,
                 marginInlineStart: yTicks.length > 0 ? 38 : 0,
@@ -857,7 +927,9 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                     flex: type === "bar" ? 1 : undefined,
                     fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: 10,
-                    fontVariantNumeric: "tabular-nums",
+                    fontVariantNumeric: config.typography.tabularNumerals
+                      ? "tabular-nums"
+                      : undefined,
                     color: schemeTokens.foregroundMuted,
                     textAlign: "center",
                   }}
@@ -880,7 +952,53 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
           }}
           testId={testId !== undefined ? `${testId}-legend` : undefined}
         >
-          {series.map((s, idx) => {
+          {isRadial
+            ? categories.map((cat, idx) => (
+                // Slices are coloured by position, so the key lists categories, not series.
+                <Box
+                  key={`${cat}-${String(idx)}`}
+                  style={{
+                    display: "inline-flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    paddingInline: 8,
+                    paddingBlock: 4,
+                    opacity: hoveredIndex !== null && hoveredIndex !== idx ? 0.45 : 1,
+                    transition: reducedMotion
+                      ? undefined
+                      : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                  }}
+                  testId={
+                    testId !== undefined ? `${testId}-legend-slice-${String(idx)}` : undefined
+                  }
+                >
+                  <Box
+                    ariaHidden
+                    as="span"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: tokens.radii.full,
+                      backgroundColor:
+                        palette[idx % palette.length] ?? schemeTokens.ramps.brand.step9,
+                    }}
+                  />
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                      fontSize: tokens.typography.xs.fontSize,
+                      color: schemeTokens.foreground,
+                    }}
+                  >
+                    {cat}
+                  </TextPrimitive>
+                </Box>
+              ))
+            : null}
+          {(isRadial ? [] : series).map((s, idx) => {
             const isHidden = hiddenIds.includes(s.id);
             const isDimmedByHover =
               hoveredSeriesId !== null && hoveredSeriesId !== s.id && !isHidden;
@@ -924,6 +1042,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                 type="button"
               >
                 <Box
+                  ariaHidden
                   as="span"
                   style={{
                     width: 8,
@@ -938,6 +1057,8 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
                     fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
                     color: schemeTokens.foreground,
+                    // Hidden is not signalled by dimming alone.
+                    textDecoration: isHidden ? "line-through" : undefined,
                   }}
                 >
                   {s.label}

@@ -68,4 +68,37 @@ await describe("IconButton", async () => {
     );
     assert.ok(html.includes('aria-label="Search"'));
   });
+  await it("follows config.defaults.button.shape when no shape prop is given and stays focusable while loading", () => {
+    const sharp = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { button: { shape: "sharp" } } } },
+        createElement(IconButton, {
+          ariaLabel: "Archive",
+          icon: createElement(Icon, { name: "star" }),
+        }),
+      ),
+    );
+    assert.ok(sharp.includes('data-vx-radius="0"'));
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(IconButton, {
+          ariaLabel: "Sync",
+          icon: createElement(Icon, { name: "star" }),
+          loading: true,
+          testId: "sync-btn",
+        }),
+      ),
+    );
+    try {
+      const btn = tree.getByTestId("sync-btn");
+      assert.equal(btn.hasAttribute("disabled"), false);
+      assert.equal(btn.getAttribute("aria-disabled"), "true");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

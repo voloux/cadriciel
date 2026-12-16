@@ -10,6 +10,7 @@ import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
+import { mergeDescribedBy } from "../../form-field/utils/merge-described-by.js";
 import { countTextWords } from "../utils/count-text-words.js";
 
 import type { ReactElement } from "react";
@@ -91,7 +92,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
   const inputId = props.id ?? formField?.fieldId ?? `vx-text-area-${generatedId}`;
-  const describedBy = props.ariaDescribedBy ?? formField?.describedBy;
+  const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
 
   const baseRows = Math.max(1, props.rows ?? 3);
   const maxRows = Math.max(baseRows, props.maxRows ?? 10);

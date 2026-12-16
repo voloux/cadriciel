@@ -10,6 +10,7 @@ import { useScrubDrag } from "../../../hooks/use-scrub-drag.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
 import { formatTimeSegment } from "../../time-picker/utils/format-time-segment.js";
 import { defaultDurationPresets } from "../constants/default-duration-presets.js";
@@ -65,6 +66,8 @@ function DurationStepButton(btnProps: DurationStepButtonProps): ReactElement {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const heldRef = useRef(false);
+  // startHoldRepeat is a no-op when scrubbing is disabled; in that case the click must step.
+  const holdEnabled = useVolouxConfig().interaction.scrubbing.enabled;
 
   const pressMotion = usePressMotion({
     pressed,
@@ -98,6 +101,10 @@ function DurationStepButton(btnProps: DurationStepButtonProps): ReactElement {
             onHoldEnd?.();
           }
         }}
+        onKeyDown={() => {
+          // A pointer press that never produced a click must not swallow keyboard activation.
+          heldRef.current = false;
+        }}
         onPress={() => {
           if (heldRef.current) {
             heldRef.current = false;
@@ -108,7 +115,7 @@ function DurationStepButton(btnProps: DurationStepButtonProps): ReactElement {
         onPressIn={() => {
           if (!disabled) {
             setPressed(true);
-            if (onHoldStart !== undefined) {
+            if (holdEnabled && onHoldStart !== undefined) {
               heldRef.current = true;
               onHoldStart();
             }
@@ -127,7 +134,6 @@ function DurationStepButton(btnProps: DurationStepButtonProps): ReactElement {
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
-        suppressDefaultFocusRing
         testId={testId}
         type="button"
       >
@@ -209,7 +215,6 @@ function DurationPresetButton(btnProps: DurationPresetButtonProps): ReactElement
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
-        suppressDefaultFocusRing
         testId={testId}
         type="button"
       >
@@ -450,9 +455,11 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
   };
   const stepHoverBg = schemeTokens.ramps.neutral.step3;
   const stepHoverColor = schemeTokens.foreground;
+  const regularWeight = resolveFontWeight(config.typography.weights.regular);
+  const semiboldWeight = resolveFontWeight(config.typography.weights.semibold);
   const unitSuffixStyle: PrimitiveStyle = {
     color: schemeTokens.foregroundMuted,
-    fontWeight: 400,
+    fontWeight: regularWeight,
     marginInlineStart: 2,
   };
 
@@ -467,7 +474,8 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
 
   return (
     <SurfaceFrame
-      ariaLabel="Duration picker"
+      ariaLabel={formField?.labelId !== undefined ? undefined : "Duration picker"}
+      ariaLabelledBy={formField?.labelId}
       emphasis={emphasis}
       focused={focusedSegment !== null && focusVisible}
       id={props.id ?? formField?.fieldId}
@@ -533,7 +541,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
             onPointerMove={hoursScrub.handlers.onPointerMove}
             onPointerUp={hoursScrub.handlers.onPointerUp}
             onWheel={(event) => {
-              if (!scrubbingEnabled) {
+              if (!scrubbingEnabled || focusedSegment !== "hours") {
                 return;
               }
               event.preventDefault();
@@ -562,7 +570,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
               overflow: "hidden",
               fontSize: tokens.typography.md.fontSize,
               fontVariantNumeric: "tabular-nums",
-              fontWeight: 600,
+              fontWeight: semiboldWeight,
               cursor: scrubbingEnabled ? "ns-resize" : undefined,
               touchAction: scrubbingEnabled ? "none" : undefined,
               userSelect: "none",
@@ -661,7 +669,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
             onPointerMove={minutesScrub.handlers.onPointerMove}
             onPointerUp={minutesScrub.handlers.onPointerUp}
             onWheel={(event) => {
-              if (!scrubbingEnabled) {
+              if (!scrubbingEnabled || focusedSegment !== "minutes") {
                 return;
               }
               event.preventDefault();
@@ -690,7 +698,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
               overflow: "hidden",
               fontSize: tokens.typography.md.fontSize,
               fontVariantNumeric: "tabular-nums",
-              fontWeight: 600,
+              fontWeight: semiboldWeight,
               cursor: scrubbingEnabled ? "ns-resize" : undefined,
               touchAction: scrubbingEnabled ? "none" : undefined,
               userSelect: "none",
@@ -790,7 +798,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
               onPointerMove={secondsScrub.handlers.onPointerMove}
               onPointerUp={secondsScrub.handlers.onPointerUp}
               onWheel={(event) => {
-                if (!scrubbingEnabled) {
+                if (!scrubbingEnabled || focusedSegment !== "seconds") {
                   return;
                 }
                 event.preventDefault();
@@ -818,7 +826,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                 outline: "none",
                 overflow: "hidden",
                 fontSize: tokens.typography.md.fontSize,
-                fontWeight: 600,
+                fontWeight: semiboldWeight,
                 cursor: scrubbingEnabled ? "ns-resize" : undefined,
                 touchAction: scrubbingEnabled ? "none" : undefined,
                 userSelect: "none",
@@ -918,7 +926,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                   backgroundColor: isSelected ? schemeTokens.ramps[tone].step3 : "transparent",
                   color: isSelected ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground,
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: isSelected ? 600 : 400,
+                  fontWeight: isSelected ? semiboldWeight : regularWeight,
                 }}
                 testId={prefix !== undefined ? `${prefix}preset-${preset.label}` : undefined}
               />

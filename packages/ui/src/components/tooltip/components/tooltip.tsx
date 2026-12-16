@@ -51,6 +51,10 @@ function resolveTooltipOrigin(placement: string, isRtl: boolean): string {
   return "left center";
 }
 
+function getHostDocument(): Document | null | undefined {
+  return "document" in globalThis ? globalThis.document : undefined;
+}
+
 export function Tooltip(props: TooltipProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
@@ -136,6 +140,24 @@ export function Tooltip(props: TooltipProps): ReactElement {
     [isOpen, handleLeave],
   );
 
+  // A pointer-opened tooltip has no focus inside its wrapper, so the handler above never sees
+  // the key. Hover content must be dismissible from the keyboard wherever focus is (WCAG 1.4.13).
+  useEffect(() => {
+    const hostDocument = getHostDocument();
+    if (!isOpen || hostDocument === undefined || hostDocument === null) {
+      return undefined;
+    }
+    const onDocumentKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        handleLeave();
+      }
+    };
+    hostDocument.addEventListener("keydown", onDocumentKeyDown);
+    return (): void => {
+      hostDocument.removeEventListener("keydown", onDocumentKeyDown);
+    };
+  }, [isOpen, handleLeave]);
+
   const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {
       setAnchorRect(rect);
@@ -153,7 +175,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
     anchorRect,
     floatingRect,
     placement,
-    offset: 6,
+    offset: tokens.spacing["1.5"] ?? 6,
   });
 
   const isInline = props.portalDisabled ?? false;
@@ -193,7 +215,11 @@ export function Tooltip(props: TooltipProps): ReactElement {
     >
       <MeasuredView onMeasure={handleAnchorMeasure}>{props.children}</MeasuredView>
       {presence.isMounted ? (
-        <PortalPrimitive disabled={isInline} visible={presence.isMounted}>
+        <PortalPrimitive
+          disabled={isInline}
+          layer={config.layout.zIndex.tooltip}
+          visible={presence.isMounted}
+        >
           <Box
             style={{
               position: isInline ? "absolute" : "fixed",

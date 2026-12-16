@@ -129,4 +129,35 @@ await describe("Button", async () => {
     );
     assert.ok(sharpHtml.includes('data-vx-radius="0"'));
   });
+  await it("keeps a loading button focusable through aria-disabled and blocks presses", () => {
+    let pressed = 0;
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Button,
+          {
+            loading: true,
+            testId: "loading-btn",
+            onPress: () => {
+              pressed += 1;
+            },
+          },
+          "Saving",
+        ),
+      ),
+    );
+
+    try {
+      const btn = tree.getByTestId("loading-btn");
+      assert.equal(btn.hasAttribute("disabled"), false);
+      assert.equal(btn.getAttribute("aria-disabled"), "true");
+      assert.equal(btn.getAttribute("aria-busy"), "true");
+      btn.click();
+      assert.equal(pressed, 0);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

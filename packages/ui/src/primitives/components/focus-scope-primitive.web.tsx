@@ -18,6 +18,10 @@ const FOCUSABLE_SELECTOR = [
   'input:not([disabled]):not([type="hidden"])',
   "select:not([disabled])",
   "textarea:not([disabled])",
+  "summary",
+  "audio[controls]",
+  "video[controls]",
+  '[contenteditable]:not([contenteditable="false"])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
 
@@ -81,6 +85,17 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return result;
 }
 
+// Focusable is not tabbable: roving-tabindex items (`<button tabindex="-1">`) take focus but are
+// skipped by Tab, so the trap's edges must be computed from the tabbable subset only.
+function isTabbable(node: HTMLElement): boolean {
+  const attribute = node.getAttribute("tabindex");
+  if (attribute === null) {
+    return true;
+  }
+  const parsed = Number.parseInt(attribute, 10);
+  return Number.isNaN(parsed) || parsed >= 0;
+}
+
 export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactElement {
   const { trapped, autoFocus, restoreFocus, style, testId, onEscapeKeyDown, children } = props;
   const depth = useContext(FocusScopeDepthContext);
@@ -136,7 +151,7 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
 
     if (autoFocus === true && containerRef.current !== null) {
       const focusables = getFocusableElements(containerRef.current);
-      const first = focusables[0];
+      const first = focusables.find(isTabbable) ?? focusables[0];
       if (first !== undefined) {
         first.focus();
       } else {
@@ -185,15 +200,12 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
       }
 
       const focusables = getFocusableElements(container);
-      if (focusables.length === 0) {
+      const tabbables = focusables.filter(isTabbable);
+      const first = tabbables[0];
+      const last = tabbables.at(-1);
+      if (first === undefined || last === undefined) {
         event.preventDefault();
         container.focus();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables.at(-1);
-      if (first === undefined || last === undefined) {
         return;
       }
 
@@ -209,12 +221,18 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
         return;
       }
 
+      // Wrap whenever no tab stop remains in the travel direction. Comparing against the first /
+      // last *focusable* element missed scopes that begin or end with tabindex="-1" items, and
+      // the browser then moved focus out of the trap.
+      const activeIndex = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+
       if (event.shiftKey) {
-        if (active === first || active === container) {
+        const hasEarlierStop = activeIndex > 0 && focusables.slice(0, activeIndex).some(isTabbable);
+        if (active === container || (activeIndex !== -1 && !hasEarlierStop)) {
           event.preventDefault();
           last.focus();
         }
-      } else if (active === last) {
+      } else if (activeIndex !== -1 && !focusables.slice(activeIndex + 1).some(isTabbable)) {
         event.preventDefault();
         first.focus();
       }
@@ -270,12 +288,12 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
           return;
         }
         event.preventDefault();
-        const focusables = getFocusableElements(container);
-        if (focusables.length === 0) {
+        const tabbables = getFocusableElements(container).filter(isTabbable);
+        if (tabbables.length === 0) {
           container.focus();
           return;
         }
-        const target = event.shiftKey ? focusables.at(-1) : focusables[0];
+        const target = event.shiftKey ? tabbables.at(-1) : tabbables[0];
         target?.focus();
       }
     };

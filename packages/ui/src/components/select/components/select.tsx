@@ -1,4 +1,4 @@
-import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { createTypeaheadController } from "@voloux/ui/core";
 import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -15,6 +15,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { FormFieldContext } from "../../form-field/context/form-field-context.js";
@@ -95,6 +96,15 @@ function hasBoundingRect(
   );
 }
 
+function scrollNodeIntoView(node: unknown): void {
+  if (typeof node === "object" && node !== null && "scrollIntoView" in node) {
+    const candidate = node.scrollIntoView;
+    if (typeof candidate === "function") {
+      candidate.call(node, { block: "nearest" });
+    }
+  }
+}
+
 function readAnchorRect(node: unknown): BoundingRect {
   if (hasBoundingRect(node)) {
     const rect = node.getBoundingClientRect();
@@ -117,6 +127,9 @@ export function Select(props: SelectProps): ReactElement {
 
   const listboxId = useId();
   const containerRef = useRef<unknown>(null);
+  const triggerRef = useRef<unknown>(null);
+  const activeOptionRef = useRef<unknown>(null);
+  const scrollActiveIntoViewRef = useRef(false);
   const typeaheadRef = useRef<{
     readonly labelsKey: string;
     readonly controller: TypeaheadController;
@@ -173,7 +186,27 @@ export function Select(props: SelectProps): ReactElement {
 
   useOutsidePress(containerRef, closeDropdown, open);
 
-  const { onChange } = props;
+  const { onChange, ref: forwardedRef } = props;
+
+  const assignTriggerRef = useCallback(
+    (node: unknown): void => {
+      triggerRef.current = node;
+      if (typeof forwardedRef === "function") {
+        forwardedRef(node);
+      } else if (forwardedRef !== null && forwardedRef !== undefined) {
+        forwardedRef.current = node;
+      }
+    },
+    [forwardedRef],
+  );
+
+  // Keyboard navigation must keep the highlighted option inside the scrollable list.
+  useEffect(() => {
+    if (open && scrollActiveIntoViewRef.current) {
+      scrollActiveIntoViewRef.current = false;
+      scrollNodeIntoView(activeOptionRef.current);
+    }
+  }, [open, activeIndex]);
 
   const commitSelection = useCallback(
     (optionValue: string, optionDisabled: boolean | undefined): void => {
@@ -186,6 +219,8 @@ export function Select(props: SelectProps): ReactElement {
       haptics.trigger("selection");
       setOpen(false);
       setSearchQuery("");
+      // The clicked option / search field unmounts with the popover; keep focus on the trigger.
+      focusDomElement(triggerRef.current);
       if (onChange !== undefined) {
         onChange(optionValue);
       }
@@ -215,10 +250,12 @@ export function Select(props: SelectProps): ReactElement {
       if (isDisabled) {
         return;
       }
+      scrollActiveIntoViewRef.current = true;
 
       if (event.key === "Escape" && open) {
         event.preventDefault();
         closeDropdown();
+        focusDomElement(triggerRef.current);
         return;
       }
 
@@ -322,9 +359,11 @@ export function Select(props: SelectProps): ReactElement {
 
   const handleSearchKeyDown = useCallback(
     (event: SelectKeyEvent): void => {
+      scrollActiveIntoViewRef.current = true;
       if (event.key === "Escape") {
         event.preventDefault();
         closeDropdown();
+        focusDomElement(triggerRef.current);
         return;
       }
       if (event.key === "ArrowDown" && visibleOptions.length > 0) {
@@ -439,6 +478,7 @@ export function Select(props: SelectProps): ReactElement {
         ariaHasPopup="listbox"
         ariaLabel={props.ariaLabel}
         disabled={isDisabled}
+        id={formField?.fieldId}
         onBlur={() => {
           setTriggerFocused(false);
         }}
@@ -455,7 +495,7 @@ export function Select(props: SelectProps): ReactElement {
         }}
         onKeyDown={handleKeyDown}
         onPress={handleToggleOpen}
-        ref={props.ref}
+        ref={assignTriggerRef}
         role="combobox"
         style={{
           display: "flex",
@@ -657,6 +697,7 @@ export function Select(props: SelectProps): ReactElement {
                         disabled={isItemDisabled}
                         onHoverIn={() => {
                           if (!isItemDisabled) {
+                            scrollActiveIntoViewRef.current = false;
                             setActiveIndex(idx);
                           }
                         }}
@@ -664,6 +705,7 @@ export function Select(props: SelectProps): ReactElement {
                         onPress={() => {
                           commitSelection(item.option.value, item.option.disabled);
                         }}
+                        ref={isHighlighted ? activeOptionRef : undefined}
                         role="option"
                         style={{
                           display: "flex",

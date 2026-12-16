@@ -94,7 +94,11 @@ function resolveTierBaseColor(
       fg: schemeTokens.foreground,
     };
   }
-  if (config.preset === "neumorphic" && (tier === "base" || tier === "raised")) {
+  // Dual-shadow neumorphism only reads as extruded when the surface shares the canvas color.
+  if (
+    config.surface.elevation.model === "neumorphic-dual" &&
+    (tier === "base" || tier === "raised")
+  ) {
     return { bg: schemeTokens.canvas, fg: schemeTokens.foreground };
   }
   if ((material === "clay" || material === "metallic") && tier === "raised") {
@@ -441,9 +445,14 @@ function resolveLayer1Colors(
       };
     }
     const isPhysicalGround =
-      config.preset === "neumorphic" ||
+      config.surface.elevation.model === "neumorphic-dual" ||
       ((material === "clay" || material === "metallic") && coords.tier === "raised");
-    const isEditorialPaper = config.preset === "editorial" && coords.tier === "raised" && !isDark;
+    // Flat printed paper: a paper material with no elevation keeps raised surfaces on the page.
+    const isEditorialPaper =
+      material === "paper" &&
+      config.surface.elevation.model === "none" &&
+      coords.tier === "raised" &&
+      !isDark;
 
     if (coords.tier === "raised" && !isPhysicalGround && !isEditorialPaper) {
       if (isDark) {
@@ -519,7 +528,7 @@ function resolveBorder(
   const isInvalid = coords.invalid === true || coords.state === "invalid";
   const isSelected = coords.selected === true || coords.state === "selected";
   const isActiveEdge = coords.state === "hover" || coords.state === "press" || isSelected;
-  const isExplicitBorderless = configured.style === "none" || configured.width === 0;
+  const isExplicitBorderless = configured.width === 0;
 
   if (isInvalid) {
     return {
@@ -593,7 +602,7 @@ function resolveBorder(
     return {
       borderColor: glassBorderColor,
       borderWidth: Math.max(1, configured.width),
-      borderStyle: configured.style === "none" ? "solid" : configured.style,
+      borderStyle: configured.style,
     };
   }
 
@@ -693,7 +702,7 @@ function resolveHoverGlow(
   const glowAlpha = Math.min(0.4, config.interaction.hover.glow * (isDark ? 0.45 : 0.28));
   const glowRadius = Math.round(16 * Math.max(0.6, config.surface.elevation.offsetScale));
   const glowTone =
-    config.preset === "terminal" && coords.tone === "neutral" ? "brand" : coords.tone;
+    config.surface.material === "crt-matte" && coords.tone === "neutral" ? "brand" : coords.tone;
   const glowColor = formatColorWithAlpha(
     parseColorToOklch(schemeTokens.ramps[glowTone].step9),
     glowAlpha,
@@ -1095,10 +1104,14 @@ function resolveElevation(
   let ringColor = `rgba(15, 23, 42, ${ringAlpha})`;
   let ambColor = `rgba(15, 23, 42, ${ambAlpha})`;
   let keyColor = `rgba(15, 23, 42, ${keyAlpha})`;
-  if (shadowTint === "brand" || shadowTint === "tone") {
-    const tintRamp =
-      shadowTint === "brand" ? schemeTokens.ramps.brand : schemeTokens.ramps[coords.tone];
-    const tintBase = parseColorToOklch(tintRamp.step12);
+  if (shadowTint !== "neutral") {
+    let tintSource = schemeTokens.foreground;
+    if (shadowTint === "brand") {
+      tintSource = schemeTokens.ramps.brand.step12;
+    } else if (shadowTint === "tone") {
+      tintSource = schemeTokens.ramps[coords.tone].step12;
+    }
+    const tintBase = parseColorToOklch(tintSource);
     ringColor = formatColorWithAlpha(tintBase, ringAlpha);
     ambColor = formatColorWithAlpha(tintBase, ambAlpha);
     keyColor = formatColorWithAlpha(tintBase, keyAlpha);
@@ -1292,8 +1305,7 @@ function resolveRimShadows(
   }
 
   const rimShadows: string[] = [];
-  const { fresnelEdge, index: refractionIndex } = config.surface.refraction;
-  const refractionFactor = Math.max(0.5, Math.min(2, refractionIndex));
+  const { fresnelEdge } = config.surface.refraction;
 
   const borderEmitsTopHighlight =
     borderWidth > 0 &&
@@ -1301,11 +1313,9 @@ function resolveRimShadows(
   const borderEmitsPerimeter = borderWidth > 0 && borderStyle === "inner-glow";
 
   if (!isSuppressedRaisedRim && fresnelEdge > 0) {
-    const topAlpha = Number(
-      Math.min(0.45, fresnelEdge * 0.24 * refractionFactor * (isDark ? 0.85 : 1.1)).toFixed(3),
-    );
+    const topAlpha = Number(Math.min(0.45, fresnelEdge * 0.24 * (isDark ? 0.85 : 1.1)).toFixed(3));
     const perimeterAlpha = Number(
-      Math.min(0.28, fresnelEdge * 0.14 * refractionFactor * (isDark ? 0.85 : 1.1)).toFixed(3),
+      Math.min(0.28, fresnelEdge * 0.14 * (isDark ? 0.85 : 1.1)).toFixed(3),
     );
     if (!borderEmitsTopHighlight) {
       rimShadows.push(`inset 0 1px 0 rgba(255, 255, 255, ${topAlpha})`);

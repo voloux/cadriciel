@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { ReactionPicker } from "../../../../dist/components/reaction-picker/index.js";
@@ -80,5 +80,55 @@ await describe("ReactionPicker", async () => {
     );
     assert.ok(html.includes('aria-pressed="true"'));
     assert.ok(html.includes("👍"));
+  });
+
+  await it("handles each popover key press exactly once", () => {
+    const toggled: Array<readonly [string, boolean]> = [];
+
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ReactionPicker, {
+          reactions: SAMPLE_REACTIONS,
+          expandable: true,
+          testId: "kb-reactions",
+          onToggleReaction: (reactionId: string, selected: boolean) => {
+            toggled.push([reactionId, selected]);
+          },
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        view.getByTestId("kb-reactions-expand").click();
+      });
+      const search = document.body.querySelector<HTMLElement>(
+        '[data-testid="kb-reactions-search"]',
+      );
+      assert.ok(search !== null);
+
+      dispatchKey(search, "Enter");
+      assert.deepEqual(toggled, [["thumbs-up", true]]);
+
+      // Enter on a grid button activates only that button, not the highlighted reaction as well.
+      const rocket = document.body.querySelector<HTMLElement>(
+        '[data-testid="kb-reactions-grid-item-rocket"]',
+      );
+      assert.ok(rocket !== null);
+      dispatchKey(rocket, "Enter");
+      assert.deepEqual(toggled, [
+        ["thumbs-up", true],
+        ["rocket", true],
+      ]);
+
+      // Arrow keys from inside the popover still move the highlight (handled once, at the root).
+      dispatchKey(rocket, "ArrowRight");
+      dispatchKey(search, "Enter");
+      assert.deepEqual(toggled.at(-1), ["heart", true]);
+    } finally {
+      view.unmount();
+    }
   });
 });

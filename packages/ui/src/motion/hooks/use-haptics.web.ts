@@ -61,15 +61,19 @@ function canVibrate(): boolean {
   return true;
 }
 
-export function useHaptics(options: HapticsOptions = {}): HapticsController {
-  const enabled = options.enabled ?? true;
-  const intensity = options.intensity ?? "standard";
-  const minIntervalMs = Math.max(0, options.minIntervalMs ?? 32);
+export function useHaptics(
+  options: HapticsOptions | "none" | "subtle" | "standard" | "crisp" = "standard",
+): HapticsController {
+  const intensity = typeof options === "string" ? options : (options.intensity ?? "standard");
+  const minIntervalMs = Math.max(
+    0,
+    typeof options === "string" ? 32 : (options.minIntervalMs ?? 32),
+  );
   const lastContinuousAtRef = useRef<number>(Number.NEGATIVE_INFINITY);
 
   const trigger = useCallback(
     (event: HapticEvent): void => {
-      if (!enabled || !canVibrate()) {
+      if (intensity === "none" || !canVibrate()) {
         return;
       }
 
@@ -83,7 +87,7 @@ export function useHaptics(options: HapticsOptions = {}): HapticsController {
 
       navigator.vibrate(scalePattern(BASE_PATTERNS[event], intensity));
     },
-    [enabled, intensity, minIntervalMs],
+    [intensity, minIntervalMs],
   );
 
   const cancel = useCallback((): void => {

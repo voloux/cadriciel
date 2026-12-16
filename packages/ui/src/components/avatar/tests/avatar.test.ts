@@ -28,7 +28,8 @@ await describe("Avatar", async () => {
     try {
       const root = view.getByTestId("user-avatar");
       assert.equal(root.getAttribute("role"), "img");
-      assert.equal(root.getAttribute("aria-label"), "Ada Lovelace");
+      // The presence dot is a presentational child of role="img", so the status is in the name.
+      assert.equal(root.getAttribute("aria-label"), "Ada Lovelace, online");
       assert.equal(view.getByTestId("user-avatar-initials").textContent, "AL");
       const presence = view.getByTestId("user-avatar-presence");
       assert.equal(presence.getAttribute("aria-label"), "Status: online");
@@ -91,6 +92,32 @@ await describe("Avatar", async () => {
 
       const circleDisc = view.getByTestId("circle-avatar-disc");
       assert.equal(circleDisc.style.borderRadius, "9999px");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("keeps rounded shapes within the brand radius scale and astral initials intact", () => {
+    const view = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", geometryScale: { borderRadiusCap: 3 } } },
+        createElement(Avatar, { name: "Ada Lovelace", shape: "rounded", testId: "rounded-avatar" }),
+        createElement(Avatar, {
+          name: "Ada Lovelace",
+          shape: "squircle",
+          testId: "squircle-avatar",
+        }),
+        createElement(Avatar, { name: "\u{1F600}\u{1F680}\u{1F389}", testId: "emoji-avatar" }),
+        createElement(Avatar, { name: "   ", testId: "blank-avatar" }),
+      ),
+    );
+
+    try {
+      assert.equal(view.getByTestId("rounded-avatar-disc").style.borderRadius, "3px");
+      assert.equal(view.getByTestId("squircle-avatar-disc").style.borderRadius, "3px");
+      assert.equal(view.getByTestId("emoji-avatar-initials").textContent, "\u{1F600}\u{1F680}");
+      assert.equal(view.getByTestId("blank-avatar").getAttribute("aria-label"), "User avatar");
     } finally {
       view.unmount();
     }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -11,6 +11,7 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { countNestedReplies } from "../utils/count-nested-replies.js";
 
@@ -34,6 +35,15 @@ export function CommentItem(props: CommentItemProps): ReactElement {
 
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyDraft, setReplyDraft] = useState("");
+  const replyToggleRef = useRef<unknown>(null);
+  const replyInputRef = useRef<unknown>(null);
+
+  // Opening the composer moves focus into it so the user can type straight away.
+  useEffect(() => {
+    if (replyOpen) {
+      focusDomElement(replyInputRef.current);
+    }
+  }, [replyOpen]);
 
   const replies = comment.replies ?? [];
   const hasReplies = replies.length > 0;
@@ -51,6 +61,9 @@ export function CommentItem(props: CommentItemProps): ReactElement {
     onReply?.(comment.id, trimmed);
     setReplyDraft("");
     setReplyOpen(false);
+    // The composer (and the focused input or Post button) unmounts; hand focus back to the
+    // toggle instead of dropping it to the document body.
+    focusDomElement(replyToggleRef.current);
   }
 
   const clampedDepth = Math.min(depth, 5);
@@ -276,6 +289,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               onPress={() => {
                 setReplyOpen((previous) => !previous);
               }}
+              ref={replyToggleRef}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -323,6 +337,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               onChangeText={setReplyDraft}
               onSubmit={handleSubmitReply}
               placeholder="Write a reply..."
+              ref={replyInputRef}
               style={{
                 flex: 1,
                 paddingInline: tokens.spacing["2"] ?? 8,

@@ -36,6 +36,8 @@ export function buildScopedCssVars(
     "--vx-border-subtle": activeTokens.borderSubtle,
     "--vx-border-strong": activeTokens.borderStrong,
     "--vx-focus-ring": activeTokens.focusRing,
+    "--vx-focus-ring-width": `${tokens.config.interaction.focusRing.width}px`,
+    "--vx-focus-ring-offset": `${tokens.config.interaction.focusRing.offset}px`,
     "--vx-scrim": activeTokens.scrim,
     "--vx-font-sans": sansFamily,
     "--vx-font-display": displayFamily,
@@ -54,6 +56,11 @@ export function buildScopedCssVars(
   };
   const base: CSSProperties = {
     colorScheme: scheme,
+    // Unstyled text and native controls inside the provider (and inside portals, which reuse these
+    // styles) follow the brand foreground and brand color, matching the inherited text style the
+    // native provider supplies.
+    color: activeTokens.foreground,
+    accentColor: activeTokens.ramps.brand.step9,
     fontFamily: bodyFamily,
     fontSize: typography.baseSize,
     fontVariantNumeric: typography.tabularNumerals ? "tabular-nums" : "normal",

@@ -8,6 +8,22 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Drawer } from "../../../../dist/components/drawer/index.js";
 
+const hasHandle = (enabled: boolean): boolean => {
+  const testId = enabled ? "resize-on" : "resize-off";
+  const tree = renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated", interaction: { resizing: { enabled } } } },
+      createElement(Drawer, { open: true, title: "Resizable", resizable: true, testId }, "Body"),
+    ),
+  );
+  try {
+    return document.querySelector(`[data-testid="${testId}-resize-handle"]`) !== null;
+  } finally {
+    tree.unmount();
+  }
+};
+
 await describe("Drawer", async () => {
   await it("resolves logical start/end sides for LTR and RTL and dismisses on Escape", () => {
     let closedCount = 0;
@@ -71,7 +87,8 @@ await describe("Drawer", async () => {
     try {
       const backdrop = document.querySelector('[data-testid="rtl-drawer-backdrop"]');
       assert.ok(backdrop instanceof HTMLElement);
-      assert.equal(backdrop.style.justifyContent, "flex-end");
+      assert.equal(backdrop.getAttribute("dir"), "rtl");
+      assert.equal(backdrop.style.justifyContent, "flex-start");
     } finally {
       rtlTree.unmount();
     }
@@ -91,5 +108,10 @@ await describe("Drawer", async () => {
     );
     assert.ok(html.includes('role="dialog"'));
     assert.ok(html.includes("Inspector"));
+  });
+
+  await it("renders the resize handle only while config.interaction.resizing is enabled", () => {
+    assert.equal(hasHandle(true), true);
+    assert.equal(hasHandle(false), false);
   });
 });

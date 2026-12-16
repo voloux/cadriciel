@@ -5,11 +5,14 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { isNestedInteractiveEvent } from "../../card/utils/is-nested-interactive-event.js";
 
 import type { ReactElement } from "react";
 
@@ -67,8 +70,21 @@ interface KanbanColumnDragState {
 
 interface KanbanDropTarget {
   readonly columnId: string;
+  /** The `toIndex` reported to `onMoveCard`: the card's index once it has been moved. */
   readonly index: number;
+  /** Index (in the column as currently rendered) of the card the drop lands in front of. */
+  readonly beforeIndex: number;
 }
+
+interface KanbanPendingFocus {
+  readonly kind: "card" | "column";
+  readonly id: string;
+  readonly part: "card" | "prev" | "next";
+  readonly sourceColumns: KanbanBoardProps["columns"];
+  readonly requestedAt: number;
+}
+
+const PENDING_FOCUS_TTL_MS = 1000;
 
 function applyHorizontalEdgeScroll(node: unknown, deltaX: number): void {
   if (
@@ -154,6 +170,8 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
   const [focusedCardId, setFocusedCardId] = useState<string | null>(null);
   const [hoveredBtnKey, setHoveredBtnKey] = useState<string | null>(null);
   const [focusedBtnKey, setFocusedBtnKey] = useState<string | null>(null);
+  const [focusRingCardId, setFocusRingCardId] = useState<string | null>(null);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
   const dragRef = useRef<KanbanDragState | null>(null);
@@ -164,6 +182,45 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
   const boardElementRef = useRef<unknown>(null);
   const columnRefs = useRef<Map<string, unknown>>(new Map());
   const cardRefs = useRef<Map<string, unknown>>(new Map());
+  const columnHeaderRefs = useRef<Map<string, unknown>>(new Map());
+  const buttonRefs = useRef<Map<string, unknown>>(new Map());
+  const pendingFocusRef = useRef<KanbanPendingFocus | null>(null);
+
+  // Keyboard and button moves re-insert (or, across columns, remount) the moved element,
+  // which drops DOM focus. Hand focus back to it so the next key press keeps working.
+  useEffect(() => {
+    const pending = pendingFocusRef.current;
+    if (pending === null) {
+      return;
+    }
+    if (Date.now() - pending.requestedAt > PENDING_FOCUS_TTL_MS) {
+      pendingFocusRef.current = null;
+      return;
+    }
+    if (pending.sourceColumns === columns) {
+      // The owner has not applied the move yet.
+      return;
+    }
+    pendingFocusRef.current = null;
+    if (pending.kind === "column") {
+      focusDomElement(columnHeaderRefs.current.get(pending.id));
+      return;
+    }
+    const columnIndex = columns.findIndex((col) =>
+      col.cards.some((card) => card.id === pending.id),
+    );
+    if (columnIndex === -1) {
+      return;
+    }
+    const canUseButton =
+      (pending.part === "prev" && columnIndex > 0) ||
+      (pending.part === "next" && columnIndex < columns.length - 1);
+    focusDomElement(
+      canUseButton
+        ? buttonRefs.current.get(`${pending.part}-${pending.id}`)
+        : cardRefs.current.get(pending.id),
+    );
+  });
 
   const assignBoardRef = useCallback(
     (node: unknown): void => {
@@ -194,12 +251,24 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const moveCardByDelta = useCallback(
-    (card: KanbanCard, columnIndex: number, delta: -1 | 1): void => {
+    (
+      card: KanbanCard,
+      columnIndex: number,
+      delta: -1 | 1,
+      focusPart: "card" | "prev" | "next" = "card",
+    ): void => {
       const fromColumn = columns[columnIndex];
       const toColumn = columns[columnIndex + delta];
       if (fromColumn === undefined || toColumn === undefined) {
         return;
       }
+      pendingFocusRef.current = {
+        kind: "card",
+        id: card.id,
+        part: focusPart,
+        sourceColumns: columns,
+        requestedAt: Date.now(),
+      };
       tactile.trigger("snap");
       setAnnouncement(`Moved "${card.title}" from ${fromColumn.title} to ${toColumn.title}`);
       if (onMoveCard !== undefined) {
@@ -224,6 +293,13 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
       if (nextIndex < 0 || nextIndex >= column.cards.length) {
         return;
       }
+      pendingFocusRef.current = {
+        kind: "card",
+        id: card.id,
+        part: "card",
+        sourceColumns: columns,
+        requestedAt: Date.now(),
+      };
       tactile.trigger("snap");
       setAnnouncement(
         `Moved "${card.title}" to position ${String(nextIndex + 1)} in ${column.title}`,
@@ -240,27 +316,33 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
     [columns, tactile, onMoveCard],
   );
 
+  // `index` follows the `onMoveCard` contract shared with the keyboard path: the card's index
+  // once moved (within its own column that is the index after it has been taken out). The
+  // dragged card's own translated box is never measured.
   const resolveDropTarget = useCallback(
-    (clientX: number, clientY: number): KanbanDropTarget | null => {
+    (clientX: number, clientY: number, drag: KanbanDragState): KanbanDropTarget | null => {
       for (const column of columns) {
         const colRect = readNodeRect(columnRefs.current.get(column.id));
         if (colRect === null) {
           continue;
         }
         if (clientX >= colRect.left && clientX <= colRect.right) {
-          let targetIndex = column.cards.length;
-          for (let index = 0; index < column.cards.length; index += 1) {
-            const card = column.cards[index];
-            if (card === undefined) {
+          let slot = 0;
+          for (const card of column.cards) {
+            if (card.id === drag.card.id) {
               continue;
             }
             const cardRect = readNodeRect(cardRefs.current.get(card.id));
-            if (cardRect !== null && clientY < (cardRect.top + cardRect.bottom) / 2) {
-              targetIndex = index;
-              break;
+            if (cardRect !== null && (cardRect.top + cardRect.bottom) / 2 < clientY) {
+              slot += 1;
             }
           }
-          return { columnId: column.id, index: targetIndex };
+          const isSameColumn = column.id === drag.fromColumnId;
+          return {
+            columnId: column.id,
+            index: slot,
+            beforeIndex: isSameColumn && slot >= drag.fromIndex ? slot + 1 : slot,
+          };
         }
       }
       return null;
@@ -268,21 +350,29 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
     [columns],
   );
 
+  // Final index of the dragged column: the number of other columns in front of the pointer.
   const resolveColumnDropIndex = useCallback(
-    (clientX: number, fallbackIndex: number): number => {
+    (clientX: number, fromIndex: number): number => {
+      let slot = 0;
+      let measured = false;
       for (let index = 0; index < columns.length; index += 1) {
         const col = columns[index];
-        if (col === undefined) {
+        if (col === undefined || index === fromIndex) {
           continue;
         }
         const rect = readNodeRect(columnRefs.current.get(col.id));
-        if (rect !== null && clientX < (rect.left + rect.right) / 2) {
-          return index;
+        if (rect === null) {
+          continue;
+        }
+        measured = true;
+        const midpoint = (rect.left + rect.right) / 2;
+        if (isRtl ? midpoint > clientX : midpoint < clientX) {
+          slot += 1;
         }
       }
-      return columns.length > 0 ? columns.length - 1 : fallbackIndex;
+      return measured ? slot : fromIndex;
     },
-    [columns],
+    [columns, isRtl],
   );
 
   const triggerBoardEdgeAutoscroll = useCallback(
@@ -309,7 +399,8 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
 
   const handleCardPointerDown = useCallback(
     (event: KanbanPointerEvent, card: KanbanCard, columnId: string, cardIndex: number): void => {
-      if (!dndEnabled || event.button !== 0) {
+      // Capturing the pointer on the card would swallow the click of its own move buttons.
+      if (!dndEnabled || event.button !== 0 || isNestedInteractiveEvent(event)) {
         return;
       }
       clearTouchTimer();
@@ -381,7 +472,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
       applyDragStyle(cardNode, dragTransform, "none");
       triggerBoardEdgeAutoscroll(event.clientX);
 
-      const nextTarget = resolveDropTarget(event.clientX, event.clientY);
+      const nextTarget = resolveDropTarget(event.clientX, event.clientY, drag);
       const prevTarget = dropTargetRef.current;
       if (
         prevTarget?.columnId !== nextTarget?.columnId ||
@@ -428,14 +519,24 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
       if (drag === null) {
         return;
       }
-      const target = drag.active ? resolveDropTarget(event.clientX, event.clientY) : null;
+      const target = drag.active ? resolveDropTarget(event.clientX, event.clientY, drag) : null;
       clearDragState(event);
       if (
         target !== null &&
         (target.columnId !== drag.fromColumnId || target.index !== drag.fromIndex)
       ) {
         tactile.trigger("snap");
-        setAnnouncement(`Moved "${drag.card.title}"`);
+        const fromTitle = columns.find((col) => col.id === drag.fromColumnId)?.title;
+        const toTitle = columns.find((col) => col.id === target.columnId)?.title;
+        if (fromTitle === undefined || toTitle === undefined) {
+          setAnnouncement(`Moved "${drag.card.title}"`);
+        } else if (target.columnId === drag.fromColumnId) {
+          setAnnouncement(
+            `Moved "${drag.card.title}" to position ${String(target.index + 1)} in ${toTitle}`,
+          );
+        } else {
+          setAnnouncement(`Moved "${drag.card.title}" from ${fromTitle} to ${toTitle}`);
+        }
         if (onMoveCard !== undefined) {
           onMoveCard({
             cardId: drag.card.id,
@@ -446,7 +547,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
         }
       }
     },
-    [clearDragState, tactile, onMoveCard, resolveDropTarget],
+    [clearDragState, columns, tactile, onMoveCard, resolveDropTarget],
   );
 
   const clearColumnDragState = useCallback(
@@ -610,13 +711,20 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
       }
       event.preventDefault();
       event.stopPropagation();
+      pendingFocusRef.current = {
+        kind: "column",
+        id: columnId,
+        part: "card",
+        sourceColumns: columns,
+        requestedAt: Date.now(),
+      };
       tactile.trigger("snap");
       setAnnouncement(
         `Moved column "${columnTitle}" to position ${String(targetIndex + 1)} of ${String(columns.length)}`,
       );
       onMoveColumn(columnId, targetIndex);
     },
-    [clearColumnDragState, columns.length, isRtl, onMoveColumn, tactile],
+    [clearColumnDragState, columns, isRtl, onMoveColumn, tactile],
   );
 
   useEffect(() => {
@@ -780,6 +888,13 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
               }
               onPointerMove={canReorderColumn ? handleColumnPointerMove : undefined}
               onPointerUp={canReorderColumn ? handleColumnPointerUp : undefined}
+              ref={(el) => {
+                if (el === null) {
+                  columnHeaderRefs.current.delete(column.id);
+                } else {
+                  columnHeaderRefs.current.set(column.id, el);
+                }
+              }}
               style={{
                 display: "flex",
                 flexDirection: "row",
@@ -825,7 +940,9 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: resolveFontWeight(config.typography.weights.medium),
-                    fontVariantNumeric: "tabular-nums",
+                    fontVariantNumeric: config.typography.tabularNumerals
+                      ? "tabular-nums"
+                      : undefined,
                   }}
                   tier="base"
                   tone={isOverWip ? "warning" : "neutral"}
@@ -877,14 +994,14 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                 const isDropBefore =
                   dropTarget !== null &&
                   dropTarget.columnId === column.id &&
-                  dropTarget.index === cardIndex &&
+                  dropTarget.beforeIndex === cardIndex &&
                   draggingCardId !== card.id;
                 const shouldShiftSibling =
                   !isDragging &&
                   !reducedMotion &&
                   dropTarget !== null &&
                   dropTarget.columnId === column.id &&
-                  cardIndex >= dropTarget.index;
+                  cardIndex >= dropTarget.beforeIndex;
 
                 const isCardActive = hoveredCardId === card.id || focusedCardId === card.id;
 
@@ -931,9 +1048,13 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                     key={card.id}
                     onBlur={() => {
                       setFocusedCardId((prev) => (prev === card.id ? null : prev));
+                      setFocusRingCardId((prev) => (prev === card.id ? null : prev));
                     }}
                     onFocus={() => {
                       setFocusedCardId(card.id);
+                      if (focusModality.shouldShowFocusRing()) {
+                        setFocusRingCardId(card.id);
+                      }
                     }}
                     onKeyDown={(event) => {
                       handleCardKeyDown(event, card, columnIndex, cardIndex);
@@ -961,6 +1082,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                     style={{
                       display: "block",
                       opacity: isDragging ? 0.92 : 1,
+                      outlineStyle: "none",
                       cursor: cardCursor,
                       touchAction: cardTouchAction,
                       position: isDragging ? "relative" : undefined,
@@ -974,6 +1096,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   >
                     <SurfaceFrame
                       emphasis="outline"
+                      focused={focusRingCardId === card.id && focusedBtnKey === null}
                       radius={tokens.radii.md}
                       style={{
                         display: "flex",
@@ -1021,7 +1144,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                           }}
                         >
                           <PressablePrimitive
-                            ariaLabel={`Move ${card.title} left`}
+                            ariaLabel={`Move ${card.title} ${isRtl ? "right" : "left"}`}
                             disabled={!canMoveLeft}
                             onBlur={() => {
                               setFocusedBtnKey((prev) =>
@@ -1030,7 +1153,9 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             }}
                             onFocus={() => {
                               setFocusedCardId(card.id);
-                              setFocusedBtnKey(`left-${card.id}`);
+                              if (focusModality.shouldShowFocusRing()) {
+                                setFocusedBtnKey(`left-${card.id}`);
+                              }
                             }}
                             onHoverIn={() => {
                               setHoveredBtnKey(`left-${card.id}`);
@@ -1041,7 +1166,14 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               );
                             }}
                             onPress={() => {
-                              moveCardByDelta(card, columnIndex, -1);
+                              moveCardByDelta(card, columnIndex, -1, "prev");
+                            }}
+                            ref={(el) => {
+                              if (el === null) {
+                                buttonRefs.current.delete(`prev-${card.id}`);
+                              } else {
+                                buttonRefs.current.set(`prev-${card.id}`, el);
+                              }
                             }}
                             style={{
                               display: "inline-flex",
@@ -1072,7 +1204,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                           </PressablePrimitive>
 
                           <PressablePrimitive
-                            ariaLabel={`Move ${card.title} right`}
+                            ariaLabel={`Move ${card.title} ${isRtl ? "left" : "right"}`}
                             disabled={!canMoveRight}
                             onBlur={() => {
                               setFocusedBtnKey((prev) =>
@@ -1081,7 +1213,9 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             }}
                             onFocus={() => {
                               setFocusedCardId(card.id);
-                              setFocusedBtnKey(`right-${card.id}`);
+                              if (focusModality.shouldShowFocusRing()) {
+                                setFocusedBtnKey(`right-${card.id}`);
+                              }
                             }}
                             onHoverIn={() => {
                               setHoveredBtnKey(`right-${card.id}`);
@@ -1092,7 +1226,14 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               );
                             }}
                             onPress={() => {
-                              moveCardByDelta(card, columnIndex, 1);
+                              moveCardByDelta(card, columnIndex, 1, "next");
+                            }}
+                            ref={(el) => {
+                              if (el === null) {
+                                buttonRefs.current.delete(`next-${card.id}`);
+                              } else {
+                                buttonRefs.current.set(`next-${card.id}`, el);
+                              }
                             }}
                             style={{
                               display: "inline-flex",

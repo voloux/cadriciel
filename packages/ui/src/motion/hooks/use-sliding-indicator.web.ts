@@ -23,8 +23,14 @@ interface IndicatorState {
 const MICRO_SPRING_TRANSITION =
   "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), height var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
 
+const HIDDEN_STATE: IndicatorState = { rect: null, animate: false };
+
 function isHtmlElement(value: unknown): value is HTMLElement {
   return typeof HTMLElement !== "undefined" && value instanceof HTMLElement;
+}
+
+function isSameRect(a: IndicatorRect | null, b: IndicatorRect): boolean {
+  return a !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
 export function useSlidingIndicator(options: SlidingIndicatorOptions): SlidingIndicatorResult {
@@ -42,12 +48,12 @@ export function useSlidingIndicator(options: SlidingIndicatorOptions): SlidingIn
       systemReducedMotion ||
       durationScale <= 0);
 
-  const [state, setState] = useState<IndicatorState>({ rect: null, animate: false });
+  const [state, setState] = useState<IndicatorState>(HIDDEN_STATE);
 
   const measure = useCallback((): void => {
     const container = containerRef.current;
     if (!isHtmlElement(container) || !isHtmlElement(activeElement)) {
-      setState({ rect: null, animate: false });
+      setState(HIDDEN_STATE);
       return;
     }
 
@@ -60,7 +66,12 @@ export function useSlidingIndicator(options: SlidingIndicatorOptions): SlidingIn
       height: activeRect.height,
     };
 
-    setState((prev) => ({ rect: nextRect, animate: prev.rect !== null }));
+    // The observers below call this for every resize and every DOM/text mutation inside the
+    // container; keeping the previous state object when the geometry is unchanged lets React
+    // skip the re-render instead of re-rendering the host on each one.
+    setState((prev) =>
+      isSameRect(prev.rect, nextRect) ? prev : { rect: nextRect, animate: prev.rect !== null },
+    );
   }, [activeElement, containerRef]);
 
   useEffect(() => {

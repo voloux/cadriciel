@@ -6,10 +6,12 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
+import { isEditableKeyTarget } from "../utils/is-editable-key-target.js";
 import { resolveCarouselIndex } from "../utils/resolve-carousel-index.js";
 
 import type { ReactElement } from "react";
@@ -28,6 +30,8 @@ interface CarouselPointerEvent {
   readonly clientX: number;
   readonly clientY?: number | undefined;
   readonly button: number;
+  readonly buttons?: number | undefined;
+  readonly pointerType?: string | undefined;
   readonly pointerId?: number | undefined;
   readonly currentTarget?:
     | {
@@ -110,6 +114,7 @@ export function Carousel(props: CarouselProps): ReactElement {
   const [nextHovered, setNextHovered] = useState(false);
   const [nextPressed, setNextPressed] = useState(false);
   const [nextFocused, setNextFocused] = useState(false);
+  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
   const controlRestBg = formatColorWithAlpha(parseColorToOklch(schemeTokens.canvas), 0.82);
   const controlHoverBg = schemeTokens.canvas;
@@ -123,6 +128,8 @@ export function Carousel(props: CarouselProps): ReactElement {
   const rawIndex = isControlled ? controlledIndex : uncontrolledIndex;
   const activeIndex = resolveCarouselIndex(rawIndex, slides.length, false);
   const isPaused = hovered || focused;
+  const isAutoRotating =
+    !reducedMotion && autoPlayMs !== undefined && autoPlayMs > 0 && slides.length > 1 && !isPaused;
   const baseTranslatePct = (isRtl ? 1 : -1) * activeIndex * 100;
 
   const goToIndex = useCallback(
@@ -157,13 +164,7 @@ export function Carousel(props: CarouselProps): ReactElement {
   }, [activeIndex, loop, goToIndex]);
 
   useEffect(() => {
-    if (
-      reducedMotion ||
-      autoPlayMs === undefined ||
-      autoPlayMs <= 0 ||
-      slides.length <= 1 ||
-      isPaused
-    ) {
+    if (!isAutoRotating) {
       return undefined;
     }
     const timer = setInterval(() => {
@@ -172,7 +173,7 @@ export function Carousel(props: CarouselProps): ReactElement {
     return () => {
       clearInterval(timer);
     };
-  }, [reducedMotion, autoPlayMs, slides.length, isPaused, activeIndex, goToIndex]);
+  }, [isAutoRotating, autoPlayMs, activeIndex, goToIndex]);
 
   const handleTrackPointerDown = useCallback(
     (event: CarouselPointerEvent): void => {
@@ -199,6 +200,12 @@ export function Carousel(props: CarouselProps): ReactElement {
     (event: CarouselPointerEvent): void => {
       const start = dragStartRef.current;
       if (!gesturesEnabled || start === null) {
+        return;
+      }
+      if (!start.captured && event.pointerType !== "touch" && event.buttons === 0) {
+        // The press ended somewhere that never delivered pointerup to the track; without
+        // this the next hover would drag the slides around with no button held.
+        dragStartRef.current = null;
         return;
       }
 
@@ -370,6 +377,10 @@ export function Carousel(props: CarouselProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: CarouselKeyEvent): void => {
+      if (isEditableKeyTarget(event)) {
+        // Text fields and selects inside a slide keep their own arrow / Home / End keys.
+        return;
+      }
       if (event.key === "ArrowRight") {
         event.preventDefault();
         event.stopPropagation();
@@ -494,7 +505,7 @@ export function Carousel(props: CarouselProps): ReactElement {
                 setPrevFocused(false);
               }}
               onFocus={() => {
-                if (canGoPrev) {
+                if (canGoPrev && focusModality.shouldShowFocusRing()) {
                   setPrevFocused(true);
                 }
               }}
@@ -621,7 +632,7 @@ export function Carousel(props: CarouselProps): ReactElement {
                 setNextFocused(false);
               }}
               onFocus={() => {
-                if (canGoNext) {
+                if (canGoNext && focusModality.shouldShowFocusRing()) {
                   setNextFocused(true);
                 }
               }}
@@ -720,7 +731,8 @@ export function Carousel(props: CarouselProps): ReactElement {
       ) : null}
 
       <Box
-        ariaLive="polite"
+        // Auto-rotation must not narrate every slide; announce only user-driven changes.
+        ariaLive={isAutoRotating ? "off" : "polite"}
         role="status"
         style={{
           position: "absolute",

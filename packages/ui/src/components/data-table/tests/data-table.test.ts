@@ -15,6 +15,12 @@ interface EmployeeRow extends Readonly<Record<string, unknown>> {
   readonly score: number;
 }
 
+interface ScoreRow extends Readonly<Record<string, unknown>> {
+  readonly id: string;
+  readonly name: string;
+  readonly score: number;
+}
+
 const COLUMNS = [
   { id: "name", header: "Name", pinned: "left" as const, widthPx: 140 },
   { id: "team", header: "Team", widthPx: 120 },
@@ -92,6 +98,142 @@ await describe("DataTable", async () => {
       });
       assert.ok(exportedCsv.includes("Name,Team,Score"));
       assert.ok(exportedCsv.includes("Ada,Core,95"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps sorting usable after manual reordering and aligns pinned utility headers", () => {
+    const rowOrders: Array<readonly string[]> = [];
+    const columnOrders: Array<readonly string[]> = [];
+    const rows: readonly ScoreRow[] = [
+      { id: "r1", name: "Cara", score: 3 },
+      { id: "r2", name: "Abe", score: 1 },
+      { id: "r3", name: "Bo", score: 2 },
+    ];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DataTable<ScoreRow>, {
+          columns: [
+            { id: "name", header: "Name", pinned: "left" as const },
+            { id: "score", header: "Score" },
+          ],
+          rows,
+          getRowId: (row) => row.id,
+          selectable: true,
+          reorderableRows: true,
+          reorderableColumns: true,
+          onRowOrderChange: (ids: readonly string[]) => {
+            rowOrders.push(ids);
+          },
+          onColumnOrderChange: (ids: readonly string[]) => {
+            columnOrders.push(ids);
+          },
+          testId: "ord",
+        }),
+      ),
+    );
+
+    const renderedRowIds = (): string[] =>
+      tree
+        .queryAll('[data-testid^="ord-row-r"]')
+        .map((node) => node.getAttribute("data-testid") ?? "")
+        .filter((id) => !id.includes("grip"));
+
+    try {
+      // The select-all header cell sticks after the 28px grip column, like the body cells.
+      const selectAllCell = tree.getByTestId("ord-select-all").parentElement;
+      const bodySelectCell = tree.getByTestId("ord-select-r1").parentElement;
+      assert.ok(selectAllCell !== null && bodySelectCell !== null);
+      assert.ok((selectAllCell.getAttribute("style") ?? "").includes("inset-inline-start: 28px"));
+      assert.ok((bodySelectCell.getAttribute("style") ?? "").includes("inset-inline-start: 28px"));
+
+      // Alt+ArrowDown on the grip moves the row, announces it and keeps focus on the grip.
+      const grip = tree.getByTestId("ord-row-grip-r1");
+      act(() => {
+        grip.focus();
+        grip.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }),
+        );
+      });
+      assert.deepEqual(rowOrders, [["r2", "r1", "r3"]]);
+      assert.deepEqual(renderedRowIds(), ["ord-row-r2", "ord-row-r1", "ord-row-r3"]);
+      assert.ok(
+        tree.getByTestId("ord-live").textContent.includes("Moved row r1 to position 2 of 3"),
+      );
+      assert.equal(tree.container.ownerDocument.activeElement, tree.getByTestId("ord-row-grip-r1"));
+
+      // Sorting must win over the earlier manual order.
+      act(() => {
+        tree.getByTestId("ord-sort-score").click();
+      });
+      assert.equal(tree.getByTestId("ord-header-score").getAttribute("aria-sort"), "ascending");
+      assert.deepEqual(renderedRowIds(), ["ord-row-r2", "ord-row-r3", "ord-row-r1"]);
+
+      // ...and a later manual move clears the sort the headers report.
+      act(() => {
+        tree
+          .getByTestId("ord-row-grip-r1")
+          .dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, bubbles: true }),
+          );
+      });
+      assert.equal(tree.getByTestId("ord-header-score").getAttribute("aria-sort"), "none");
+      assert.deepEqual(renderedRowIds(), ["ord-row-r2", "ord-row-r1", "ord-row-r3"]);
+
+      // Column drag: a move with no button held is not a drag; a real one reorders.
+      const nameHeader = tree.getByTestId("ord-header-name");
+      const scoreHeader = tree.getByTestId("ord-header-score");
+      Reflect.set(nameHeader, "getBoundingClientRect", () => ({
+        left: 0,
+        right: 160,
+        top: 0,
+        bottom: 40,
+      }));
+      Reflect.set(scoreHeader, "getBoundingClientRect", () => ({
+        left: 160,
+        right: 320,
+        top: 0,
+        bottom: 40,
+      }));
+      act(() => {
+        nameHeader.dispatchEvent(
+          new MouseEvent("pointerdown", { clientX: 20, clientY: 10, buttons: 1, bubbles: true }),
+        );
+      });
+      act(() => {
+        nameHeader.dispatchEvent(
+          new MouseEvent("pointermove", { clientX: 200, clientY: 10, buttons: 0, bubbles: true }),
+        );
+      });
+      act(() => {
+        nameHeader.dispatchEvent(
+          new MouseEvent("pointerup", { clientX: 200, clientY: 10, bubbles: true }),
+        );
+      });
+      assert.deepEqual(columnOrders, []);
+
+      act(() => {
+        nameHeader.dispatchEvent(
+          new MouseEvent("pointerdown", { clientX: 20, clientY: 10, buttons: 1, bubbles: true }),
+        );
+      });
+      act(() => {
+        nameHeader.dispatchEvent(
+          new MouseEvent("pointermove", { clientX: 200, clientY: 10, buttons: 1, bubbles: true }),
+        );
+      });
+      act(() => {
+        nameHeader.dispatchEvent(
+          new MouseEvent("pointerup", { clientX: 200, clientY: 10, bubbles: true }),
+        );
+      });
+      assert.deepEqual(columnOrders, [["score", "name"]]);
+      assert.ok(
+        tree.getByTestId("ord-live").textContent.includes('Moved column "Name" to position 2 of 2'),
+      );
     } finally {
       tree.unmount();
     }

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { HoverCard } from "../../../../dist/components/hover-card/index.js";
@@ -79,5 +79,50 @@ await describe("HoverCard", async () => {
       ),
     );
     assert.ok(html.includes("Author"));
+  });
+
+  await it("reports only real open-state changes and dismisses on Escape when focus is outside", () => {
+    const changes: boolean[] = [];
+
+    const renderCard = (openDelayMs: number, testId: string) =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(HoverCard, {
+          trigger: createElement("span", null, "@voloux"),
+          content: createElement("div", null, "Universal Design System"),
+          openDelayMs,
+          closeDelayMs: 0,
+          testId,
+          onOpenChange: (nextOpen: boolean) => {
+            changes.push(nextOpen);
+          },
+        }),
+      );
+
+    const pending = renderWeb(renderCard(5000, "pending-card"));
+    try {
+      const trigger = pending.getByTestId("pending-card-trigger");
+      // Leaving before the open delay elapses never opened the card: nothing to report.
+      dispatchPointer(trigger, "pointerover");
+      dispatchPointer(trigger, "pointerout");
+      assert.deepEqual(changes, []);
+    } finally {
+      pending.unmount();
+    }
+
+    const tree = renderWeb(renderCard(0, "esc-card"));
+    try {
+      const trigger = tree.getByTestId("esc-card-trigger");
+      dispatchPointer(trigger, "pointerover");
+      assert.ok(document.body.querySelector('[data-testid="esc-card-content"]') !== null);
+      assert.deepEqual(changes, [true]);
+
+      dispatchKey(document.body, "Escape");
+      assert.equal(document.body.querySelector('[data-testid="esc-card-content"]'), null);
+      assert.deepEqual(changes, [true, false]);
+    } finally {
+      tree.unmount();
+    }
   });
 });

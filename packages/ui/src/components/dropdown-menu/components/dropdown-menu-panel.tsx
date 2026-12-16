@@ -35,6 +35,12 @@ interface MenuPointerEvent {
   readonly clientY: number;
 }
 
+interface TypeaheadSession {
+  readonly controller: ReturnType<typeof createTypeaheadController>;
+  readonly labels: readonly string[];
+  lastMatchIndex: number;
+}
+
 const SUBMENU_OFFSET_X = 180;
 const SUBMENU_HALF_HEIGHT = 120;
 
@@ -78,17 +84,21 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
   );
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
   const menuRef = useRef<unknown>(null);
+  const itemRefs = useRef<Map<number, unknown>>(new Map());
   const pointerOriginRef = useRef<CartesianPoint | null>(null);
   const lastPointerRef = useRef<CartesianPoint | null>(null);
+  const typeaheadRef = useRef<TypeaheadSession | null>(null);
 
-  useEffect(() => {
-    focusDomElement(menuRef.current);
+  const focusItem = useCallback((focusableIdx: number): void => {
+    const node = itemRefs.current.get(focusableIdx);
+    focusDomElement(node ?? menuRef.current);
   }, []);
 
-  const typeahead = useMemo(
-    () => createTypeaheadController({ items: focusMap.labels, activeIndex: activeFocusableIndex }),
-    [focusMap.labels, activeFocusableIndex],
-  );
+  // Menu items own DOM focus (APG menu pattern) so assistive tech announces the active item.
+  const initialFocusIndexRef = useRef(activeFocusableIndex);
+  useEffect(() => {
+    focusItem(initialFocusIndexRef.current);
+  }, [focusItem]);
 
   const handlePointerMove = useCallback((event: MenuPointerEvent): void => {
     lastPointerRef.current = { x: event.clientX, y: event.clientY };
@@ -97,7 +107,9 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
   const handleCloseSubmenu = useCallback((): void => {
     setOpenSubmenuId(null);
     pointerOriginRef.current = null;
-  }, []);
+    // The submenu held focus and is about to unmount; hand focus back to its parent item.
+    focusItem(activeFocusableIndex);
+  }, [activeFocusableIndex, focusItem]);
 
   const activateItem = useCallback(
     (item: DropdownMenuItem): void => {
@@ -127,12 +139,13 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
         lastPointerRef.current !== null
       ) {
         const origin = pointerOriginRef.current;
+        const submenuOffsetX = isRtl ? -SUBMENU_OFFSET_X : SUBMENU_OFFSET_X;
         const vertexB: CartesianPoint = {
-          x: origin.x + SUBMENU_OFFSET_X,
+          x: origin.x + submenuOffsetX,
           y: origin.y - SUBMENU_HALF_HEIGHT,
         };
         const vertexC: CartesianPoint = {
-          x: origin.x + SUBMENU_OFFSET_X,
+          x: origin.x + submenuOffsetX,
           y: origin.y + SUBMENU_HALF_HEIGHT,
         };
         if (isPointInSafeTriangle(lastPointerRef.current, origin, vertexB, vertexC)) {
@@ -142,6 +155,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
 
       const nextIdx = roving.setActiveIndex(focusableIdx);
       setActiveFocusableIndex(nextIdx);
+      focusItem(nextIdx);
 
       const hasSubmenu = item.children !== undefined && item.children.length > 0;
       if (hasSubmenu) {
@@ -152,13 +166,20 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
         pointerOriginRef.current = null;
       }
     },
-    [openSubmenuId, roving],
+    [focusItem, isRtl, openSubmenuId, roving],
   );
 
   const handleKeyDown = useCallback(
     (event: MenuPanelKeyEvent): void => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
+        onCloseAll();
+        return;
+      }
+
+      if (event.key === "Tab") {
+        // Close without preventing default: focus returns to the opener and Tab continues from it.
         event.stopPropagation();
         onCloseAll();
         return;
@@ -186,6 +207,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
         event.stopPropagation();
         const nextIndex = roving.move(event.key);
         setActiveFocusableIndex(nextIndex);
+        focusItem(nextIndex);
         return;
       }
 
@@ -216,10 +238,31 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
       }
 
       if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        const matched = typeahead.pushChar(event.key, Date.now());
+        event.stopPropagation();
+        // Keep one controller across keystrokes so the buffer accumulates ("ex" -> "Export");
+        // start a new one only when the active item moved by other means or the labels changed.
+        let session = typeaheadRef.current;
+        if (
+          session === null ||
+          session.labels !== focusMap.labels ||
+          session.lastMatchIndex !== activeFocusableIndex
+        ) {
+          session = {
+            controller: createTypeaheadController({
+              items: focusMap.labels,
+              activeIndex: activeFocusableIndex,
+            }),
+            labels: focusMap.labels,
+            lastMatchIndex: activeFocusableIndex,
+          };
+          typeaheadRef.current = session;
+        }
+        const matched = session.controller.pushChar(event.key, Date.now());
         if (matched >= 0) {
           const nextIdx = roving.setActiveIndex(matched);
+          session.lastMatchIndex = nextIdx;
           setActiveFocusableIndex(nextIdx);
+          focusItem(nextIdx);
         }
       }
     },
@@ -229,12 +272,26 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
       onCloseLevel,
       roving,
       focusMap.focusableToItemIndex,
+      focusMap.labels,
       activeFocusableIndex,
       items,
       activateItem,
-      typeahead,
+      focusItem,
       isRtl,
     ],
+  );
+
+  const handleItemKeyDown = useCallback(
+    (event: MenuPanelKeyEvent): void => {
+      if (event.key === "Enter" || event.key === " ") {
+        // The focused item's own press handler activates it; do not activate a second time here
+        // or when the event reaches the menu container.
+        event.stopPropagation();
+        return;
+      }
+      handleKeyDown(event);
+    },
+    [handleKeyDown],
   );
 
   const panelPadding = tokens.spacing["1.5"] ?? 6;
@@ -347,9 +404,19 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                     handleItemHover(item, focusableIdx);
                   }
                 }}
-                onKeyDown={handleKeyDown}
+                onKeyDown={handleItemKeyDown}
                 onPress={() => {
                   activateItem(item);
+                }}
+                ref={(node) => {
+                  if (focusableIdx < 0) {
+                    return;
+                  }
+                  if (node === null) {
+                    itemRefs.current.delete(focusableIdx);
+                  } else {
+                    itemRefs.current.set(focusableIdx, node);
+                  }
                 }}
                 role={role}
                 style={{

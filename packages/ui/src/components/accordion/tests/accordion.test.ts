@@ -25,6 +25,7 @@ await describe("Accordion", async () => {
         createElement(Accordion, {
           items: ITEMS,
           defaultOpenIds: ["billing"],
+          ariaLabel: "Frequently asked questions",
           testId: "faq",
           onOpenChange: (ids) => {
             history.push(ids);
@@ -48,6 +49,21 @@ await describe("Accordion", async () => {
         );
       });
       assert.equal(document.activeElement, securityTrigger);
+      // Keyboard focus draws the ring; the label sits on an element that exposes it.
+      assert.notEqual(securityTrigger.style.boxShadow, "");
+      assert.ok(
+        tree.container.querySelector('[role="group"][aria-label="Frequently asked questions"]') !==
+          null,
+      );
+
+      // Pointer focus does not draw the ring under the default "keyboard-only" visibility.
+      act(() => {
+        billingTrigger.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        billingTrigger.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        billingTrigger.focus();
+      });
+      assert.equal(document.activeElement, billingTrigger);
+      assert.equal(billingTrigger.style.boxShadow, "");
 
       // Clicking security opens security and closes billing (single mode)
       act(() => {

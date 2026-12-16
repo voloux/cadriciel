@@ -403,14 +403,14 @@ export function PinPad(props: PinPadProps): ReactElement {
       display: "inline-flex",
       flexDirection: "column",
       alignItems: "center",
-      gap: 20,
+      gap: tokens.spacing["5"] ?? 20,
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily, config.typography.roles.ui, props.style]);
+  }, [config.typography.fontFamily, config.typography.roles.ui, props.style, tokens.spacing]);
 
   const topDigits = digits.slice(0, 9);
   const lastDigit = digits[9] ?? "0";
@@ -432,18 +432,33 @@ export function PinPad(props: PinPadProps): ReactElement {
       testId={props.testId}
     >
       <Box
-        ariaLabel={`${String(currentValue.length)} of ${String(length)} digits entered`}
         ariaLive="polite"
         role="status"
         style={{
+          position: "relative",
           display: "flex",
           flexDirection: "row",
           alignItems: "center",
-          gap: 12,
+          gap: tokens.spacing["3"] ?? 12,
           animation: shakeAnimation,
         }}
         testId={props.testId !== undefined ? `${props.testId}-dots` : undefined}
       >
+        {/* Live regions announce text changes, not aria-label changes, so the progress
+            has to be real (visually hidden) text for it to be spoken. */}
+        <TextPrimitive
+          as="span"
+          style={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            overflow: "hidden",
+            opacity: 0,
+            pointerEvents: "none",
+          }}
+        >
+          {`${String(currentValue.length)} of ${String(length)} digits entered`}
+        </TextPrimitive>
         {dotSlots.map((slot) => {
           const filled = slot.index < currentValue.length;
           return (
@@ -460,7 +475,7 @@ export function PinPad(props: PinPadProps): ReactElement {
                 style={{
                   width: 14,
                   height: 14,
-                  borderRadius: 9999,
+                  borderRadius: tokens.radii.full,
                   backgroundColor: filled ? dotActiveColor : schemeTokens.ramps.neutral.step5,
                   transition: reducedMotion
                     ? undefined
@@ -477,7 +492,13 @@ export function PinPad(props: PinPadProps): ReactElement {
         })}
       </Box>
 
-      <Box style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
+      <Box
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, 1fr)",
+          gap: tokens.spacing["3"] ?? 12,
+        }}
+      >
         {topDigits.map((digit) => {
           const keyId = `digit-${digit}`;
           return (

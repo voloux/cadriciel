@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { BottomSheet } from "../../../../dist/components/bottom-sheet/index.js";
@@ -51,6 +51,11 @@ await describe("BottomSheet", async () => {
       const handle = document.querySelector('[data-testid="filter-sheet-handle"]');
       assert.ok(handle instanceof HTMLElement);
       assert.equal(handle.getAttribute("aria-label"), "Resize sheet (30%)");
+
+      // A press without movement is not a drag: it must not re-commit the current detent.
+      dispatchPointer(handle, "pointerdown");
+      dispatchPointer(handle, "pointerup");
+      assert.deepEqual(detentChanges, []);
 
       dispatchKey(handle, "ArrowUp");
       assert.deepEqual(detentChanges, [1]);
@@ -113,5 +118,63 @@ await describe("BottomSheet", async () => {
     );
     assert.ok(html.includes('role="dialog"'));
     assert.ok(html.includes("SSR Sheet"));
+  });
+
+  await it("keeps the grab handle usable after the sheet was dragged", async () => {
+    const detentChanges: number[] = [];
+
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          BottomSheet,
+          {
+            open: true,
+            title: "Drag me",
+            detents: [0.3, 0.6, 0.9],
+            initialDetentIndex: 0,
+            testId: "drag-sheet",
+            onDetentChange: (idx) => {
+              detentChanges.push(idx);
+            },
+          },
+          "Sheet body",
+        ),
+      ),
+    );
+
+    try {
+      const handle = document.querySelector('[data-testid="drag-sheet-handle"]');
+      assert.ok(handle instanceof HTMLElement);
+
+      // Drag upwards by the handle; the drag itself settles on a detent.
+      for (const [type, clientY] of [
+        ["pointerdown", 400],
+        ["pointermove", 380],
+        ["pointermove", 360],
+        ["pointerup", 360],
+      ] as const) {
+        act(() => {
+          handle.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientY }));
+        });
+      }
+      const changesAfterDrag = detentChanges.length;
+      assert.ok(changesAfterDrag > 0);
+
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 10);
+        });
+      });
+
+      // A later activation of the handle is a real request, not the tail of that drag.
+      act(() => {
+        handle.click();
+      });
+      assert.equal(detentChanges.length, changesAfterDrag + 1);
+    } finally {
+      tree.unmount();
+    }
   });
 });

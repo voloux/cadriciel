@@ -163,6 +163,18 @@ await describe("@voloux/storybook complete 126-component and configuration cover
         resolved.geometry.radiusMultiplier,
         `Expected radiusMultiplier round-trip fidelity for preset "${preset}"`,
       );
+      assert.equal(
+        reResolved.surface.refraction.fresnelEdge,
+        resolved.surface.refraction.fresnelEdge,
+        `Expected fresnelEdge round-trip fidelity for preset "${preset}"`,
+      );
+      assert.ok(
+        reResolved.surface.refraction.fresnelEdge >= 0 &&
+          reResolved.surface.refraction.fresnelEdge <= 2,
+        `Expected fresnelEdge within [0, 2] for preset "${preset}"`,
+      );
+      assert.equal(reResolved.interaction.haptics, resolved.interaction.haptics);
+      assert.equal(reResolved.interaction.audio, resolved.interaction.audio);
       assert.equal(reResolved.defaults.switch.shape, resolved.defaults.switch.shape);
       assert.equal(reResolved.defaults.input.borderless, resolved.defaults.input.borderless);
       assert.deepEqual(reResolved.color.foregroundMuted, resolved.color.foregroundMuted);
@@ -178,6 +190,8 @@ await describe("@voloux/storybook complete 126-component and configuration cover
         foregroundMuted: { light: "#475569", dark: "#94A3B8" },
       },
       geometryScale: { radiusMultiplier: 1.5 },
+      surface: { refraction: { fresnelEdge: 1.2325 } },
+      interaction: { haptics: "crisp", audio: "tactile" },
       defaults: { input: { borderless: true }, switch: { shape: "sharp" } },
     });
 
@@ -185,6 +199,9 @@ await describe("@voloux/storybook complete 126-component and configuration cover
     assert.equal(flat.defaultSwitchShape, "sharp");
     assert.equal(flat.defaultInputBorderless, true);
     assert.equal(flat.radiusMultiplier, 1.5);
+    assert.equal(flat.fresnelEdge, 1.2325);
+    assert.equal(flat.hapticsIntensity, "crisp");
+    assert.equal(flat.audioProfile, "tactile");
     assert.equal(flat.foregroundMutedLight, "#475569");
     assert.equal(flat.foregroundMutedDark, "#94A3B8");
 
@@ -193,6 +210,11 @@ await describe("@voloux/storybook complete 126-component and configuration cover
     assert.ok(reconstructed.geometryScale !== undefined);
     assert.ok(reconstructed.color !== undefined);
     assert.ok(reconstructed.color.foregroundMuted !== undefined);
+    assert.ok(reconstructed.surface !== undefined);
+    assert.ok(reconstructed.interaction !== undefined);
+    assert.equal(reconstructed.surface.refraction?.fresnelEdge, 1.2325);
+    assert.equal(reconstructed.interaction.haptics, "crisp");
+    assert.equal(reconstructed.interaction.audio, "tactile");
     assert.equal(reconstructed.defaults.switch?.shape, "sharp");
     assert.equal(reconstructed.defaults.input?.borderless, true);
     assert.equal(reconstructed.geometryScale.radiusMultiplier, 1.5);
@@ -209,6 +231,9 @@ await describe("@voloux/storybook complete 126-component and configuration cover
     const reResolved = resolveConfig(reconstructed);
     assert.equal(reResolved.geometry.radiusBase, customResolved.geometry.radiusBase);
     assert.equal(reResolved.geometry.radiusMultiplier, 1.5);
+    assert.equal(reResolved.surface.refraction.fresnelEdge, 1.2325);
+    assert.equal(reResolved.interaction.haptics, "crisp");
+    assert.equal(reResolved.interaction.audio, "tactile");
     assert.equal(reResolved.defaults.switch.shape, "sharp");
     assert.equal(reResolved.defaults.input.borderless, true);
     assert.deepEqual(reResolved.color.foregroundMuted, { light: "#475569", dark: "#94A3B8" });

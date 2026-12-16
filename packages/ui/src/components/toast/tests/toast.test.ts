@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Toast } from "../../../../dist/components/toast/index.js";
@@ -150,6 +150,49 @@ await describe("Toast", async () => {
 
       const widthAfterResume = Number.parseFloat(progress.style.width);
       assert.ok(widthAfterResume < widthBeforePause);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("keeps warnings polite, dismisses on Escape, and shows a re-added id again", () => {
+    const warningHtml = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat" } },
+        createElement(Toast, { title: "Disk almost full", tone: "warning" }),
+      ),
+    );
+    assert.ok(warningHtml.includes('aria-live="polite"'));
+    assert.equal(warningHtml.includes('role="alert"'), false);
+
+    const dismissed: string[] = [];
+    const renderStack = (
+      items: ReadonlyArray<{ readonly id: string; readonly title: string }>,
+    ): ReturnType<typeof createElement> =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Toast, {
+          testId: "requeue",
+          portalDisabled: true,
+          items,
+          onDismiss: (id) => {
+            dismissed.push(id);
+          },
+        }),
+      );
+
+    const view = renderWeb(renderStack([{ id: "net", title: "Offline" }]));
+
+    try {
+      dispatchKey(view.getByTestId("requeue-dismiss-net"), "Escape");
+      assert.deepEqual(dismissed, ["net"]);
+      assert.equal(view.container.querySelector('[data-testid="requeue-item-net"]'), null);
+
+      view.rerender(renderStack([]));
+      view.rerender(renderStack([{ id: "net", title: "Offline again" }]));
+      assert.ok(view.getByTestId("requeue-item-net").textContent.includes("Offline again"));
     } finally {
       view.unmount();
     }

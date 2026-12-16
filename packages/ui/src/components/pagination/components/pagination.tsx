@@ -64,6 +64,7 @@ export function Pagination(props: PaginationProps): ReactElement {
   const currentAriaValue = props.ariaCurrent ?? "page";
 
   const [jumpDraft, setJumpDraft] = useState("");
+  const [jumpFocused, setJumpFocused] = useState(false);
 
   const { onPageChange, onPageSizeChange } = props;
 
@@ -133,6 +134,12 @@ export function Pagination(props: PaginationProps): ReactElement {
   const prevChevron = isRtl ? "chevron-right" : "chevron-left";
   const nextChevron = isRtl ? "chevron-left" : "chevron-right";
   const buttonSize = tokens.controlHeights.sm;
+  let jumpState: "disabled" | "focus" | "rest" = "rest";
+  if (isDisabled) {
+    jumpState = "disabled";
+  } else if (jumpFocused) {
+    jumpState = "focus";
+  }
   const canGoPrev = !isDisabled && clampedPage > 1;
   const canGoNext = !isDisabled && clampedPage < safeTotalPages;
   const pageSizeOptions = props.pageSizeOptions ?? [];
@@ -509,8 +516,9 @@ export function Pagination(props: PaginationProps): ReactElement {
           </TextPrimitive>
           <SurfaceFrame
             emphasis={config.defaults.input.emphasis}
+            focused={jumpFocused}
             radius={tokens.radii.sm}
-            state={isDisabled ? "disabled" : "rest"}
+            state={jumpState}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -526,7 +534,13 @@ export function Pagination(props: PaginationProps): ReactElement {
               ariaLabel="Jump to page"
               disabled={isDisabled}
               inputMode="numeric"
+              onBlur={() => {
+                setJumpFocused(false);
+              }}
               onChangeText={setJumpDraft}
+              onFocus={() => {
+                setJumpFocused(true);
+              }}
               onSubmit={handleJumpSubmit}
               placeholder={String(clampedPage)}
               style={{

@@ -13,8 +13,10 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { formatColorWithAlpha, parseColorToOklch } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useLongPress } from "../../../hooks/use-long-press.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
 import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
@@ -28,6 +30,10 @@ import type { VideoPlayerProps } from "../types/video-player-props.js";
 
 interface VideoKeyEvent {
   readonly key: string;
+  readonly defaultPrevented?: boolean | undefined;
+  readonly metaKey?: boolean | undefined;
+  readonly ctrlKey?: boolean | undefined;
+  readonly altKey?: boolean | undefined;
   readonly preventDefault: () => void;
   readonly stopPropagation: () => void;
 }
@@ -46,6 +52,7 @@ interface ScrubPointerEvent {
 
 const SKIP_SECONDS = 10;
 const VOLUME_STEP = 0.1;
+const FALLBACK_DURATION_SEC = 120;
 const VIDEO_RATES: readonly number[] = [1, 1.25, 1.5, 2];
 
 function getHostDocument(): Document | null | undefined {
@@ -75,10 +82,13 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
     src,
     poster,
     title,
-    durationSec = 120,
+    durationSec,
     initialTimeSec = 0,
     captionsEnabled: initialCaptions = false,
     captionText,
+    captionsSrc,
+    captionsLabel,
+    captionsLang,
     playbackRate: initialRate = 1,
     muted: initialMuted = false,
     onPlayChange,
@@ -101,10 +111,17 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
 
-  const safeDuration = Math.max(1, durationSec);
+  // Without an explicit duration the timeline follows the media's own metadata; a fixed guess
+  // would truncate the clock and make everything past it unreachable.
+  const [mediaDurationSec, setMediaDurationSec] = useState<number | null>(null);
+  const requestedDuration = durationSec ?? mediaDurationSec ?? FALLBACK_DURATION_SEC;
+  const safeDuration = Number.isFinite(requestedDuration) ? Math.max(1, requestedDuration) : 1;
   const rootNodeRef = useRef<unknown>(null);
   const isScrubbingRef = useRef<boolean>(false);
+  const pointerSeekHandledRef = useRef<boolean>(false);
   const isDraggingVolumeRef = useRef<boolean>(false);
   const lastVolumeRef = useRef<number>(1);
   const seekFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -112,12 +129,34 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
 
   const [playing, setPlaying] = useState<boolean>(false);
   const [currentTime, setCurrentTime] = useState<number>(
-    Math.min(safeDuration, Math.max(0, initialTimeSec)),
+    Number.isFinite(initialTimeSec) ? Math.min(safeDuration, Math.max(0, initialTimeSec)) : 0,
   );
   const [muted, setMuted] = useState<boolean>(initialMuted);
   const [volume, setVolume] = useState<number>(initialMuted ? 0 : 1);
   const [captionsOn, setCaptionsOn] = useState<boolean>(initialCaptions);
   const [rate, setRate] = useState<number>(initialRate);
+  // `muted`, `captionsEnabled` and `playbackRate` seed the state and are followed again
+  // whenever the parent changes them (for example a page-level "mute all").
+  const [syncedMutedProp, setSyncedMutedProp] = useState<boolean>(initialMuted);
+  if (syncedMutedProp !== initialMuted) {
+    setSyncedMutedProp(initialMuted);
+    setMuted(initialMuted);
+    if (!initialMuted && volume === 0) {
+      setVolume(1);
+    }
+  }
+  const [syncedCaptionsProp, setSyncedCaptionsProp] = useState<boolean>(initialCaptions);
+  if (syncedCaptionsProp !== initialCaptions) {
+    setSyncedCaptionsProp(initialCaptions);
+    setCaptionsOn(initialCaptions);
+  }
+  const [syncedRateProp, setSyncedRateProp] = useState<number>(initialRate);
+  if (!Object.is(syncedRateProp, initialRate)) {
+    setSyncedRateProp(initialRate);
+    setRate(initialRate);
+  }
+  const [scrubFocused, setScrubFocused] = useState<boolean>(false);
+  const [volumeFocused, setVolumeFocused] = useState<boolean>(false);
   const [isSpeedBoost, setIsSpeedBoost] = useState<boolean>(false);
   const [seekFlash, setSeekFlash] = useState<"back" | "forward" | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -164,18 +203,26 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
 
   const togglePlay = useCallback((): void => {
     tactile.trigger("impactLight");
-    setPlaying((prev) => {
-      const next = !prev;
-      if (onPlayChange !== undefined) {
-        onPlayChange(next);
-      }
-      return next;
-    });
-  }, [onPlayChange, tactile]);
+    // Notify outside the state updater: updaters may run twice (StrictMode) or during render.
+    const next = !playing;
+    setPlaying(next);
+    if (onPlayChange !== undefined) {
+      onPlayChange(next);
+    }
+  }, [playing, onPlayChange, tactile]);
+
+  const handleEnded = useCallback((): void => {
+    setPlaying(false);
+    if (onPlayChange !== undefined) {
+      onPlayChange(false);
+    }
+  }, [onPlayChange]);
 
   const seekTo = useCallback(
     (nextSeconds: number): void => {
-      const clamped = Math.min(safeDuration, Math.max(0, Math.round(nextSeconds)));
+      const clamped = Number.isFinite(nextSeconds)
+        ? Math.min(safeDuration, Math.max(0, Math.round(nextSeconds)))
+        : 0;
       setCurrentTime(clamped);
       if (onTimeChange !== undefined) {
         onTimeChange(clamped);
@@ -184,18 +231,38 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
     [safeDuration, onTimeChange],
   );
 
+  const handleMediaTimeUpdate = useCallback(
+    (nextTime: number): void => {
+      const mediaTime = Math.round(nextTime);
+      if (Number.isNaN(mediaTime) || mediaTime < 0) {
+        return;
+      }
+      const clamped = Math.min(safeDuration, mediaTime);
+      if (clamped === currentTime) {
+        return;
+      }
+      setCurrentTime(clamped);
+      // Playback progress is a time change too; without this a parent only ever hears about
+      // manual seeks and cannot track or persist the position.
+      if (onTimeChange !== undefined) {
+        onTimeChange(clamped);
+      }
+    },
+    [safeDuration, currentTime, onTimeChange],
+  );
+
+  const handleMediaDurationChange = useCallback((nextDuration: number): void => {
+    if (Number.isFinite(nextDuration) && nextDuration > 0) {
+      setMediaDurationSec(nextDuration);
+    }
+  }, []);
+
   const skipBy = useCallback(
     (delta: number): void => {
       tactile.trigger("selection");
-      setCurrentTime((prev) => {
-        const clamped = Math.min(safeDuration, Math.max(0, Math.round(prev + delta)));
-        if (onTimeChange !== undefined) {
-          onTimeChange(clamped);
-        }
-        return clamped;
-      });
+      seekTo(currentTime + delta);
     },
-    [safeDuration, onTimeChange, tactile],
+    [currentTime, seekTo, tactile],
   );
 
   const viewportDoubleTap = useDoubleTap({
@@ -230,21 +297,39 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
     setIsSpeedBoost(false);
   }, []);
 
+  // Logical (inline-start based) position of the pointer on a track, mirrored in RTL to match
+  // the fill and thumb, which are laid out with logical properties.
+  const resolvePointerRatio = useCallback(
+    (event: ScrubPointerEvent): number | null => {
+      const rect = event.currentTarget?.getBoundingClientRect?.();
+      if (rect === undefined || rect.width <= 0) {
+        return null;
+      }
+      const physical = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      return isRtl ? 1 - physical : physical;
+    },
+    [isRtl],
+  );
+
   const seekFromPointer = useCallback(
     (event: ScrubPointerEvent): boolean => {
-      const rect = event.currentTarget?.getBoundingClientRect?.();
-      if (rect !== undefined && rect.width > 0) {
-        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      const ratio = resolvePointerRatio(event);
+      if (ratio !== null) {
         seekTo(ratio * safeDuration);
         return true;
       }
       return false;
     },
-    [safeDuration, seekTo],
+    [resolvePointerRatio, safeDuration, seekTo],
   );
 
   const handleScrubClick = useCallback(
     (event: ScrubPointerEvent): void => {
+      if (pointerSeekHandledRef.current) {
+        // pointerdown already sought to this position; do not report the same seek twice.
+        pointerSeekHandledRef.current = false;
+        return;
+      }
       if (!seekFromPointer(event)) {
         seekTo(Math.min(safeDuration, currentTime + SKIP_SECONDS));
       }
@@ -257,7 +342,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
       isScrubbingRef.current = true;
       safeSetPointerCapture(event.currentTarget, event.pointerId);
       tactile.trigger("selection");
-      seekFromPointer(event);
+      pointerSeekHandledRef.current = seekFromPointer(event);
     },
     [seekFromPointer, tactile],
   );
@@ -332,13 +417,12 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
 
   const updateVolumeFromPointer = useCallback(
     (event: ScrubPointerEvent): void => {
-      const rect = event.currentTarget?.getBoundingClientRect?.();
-      if (rect !== undefined && rect.width > 0) {
-        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      const ratio = resolvePointerRatio(event);
+      if (ratio !== null) {
         commitVolume(ratio);
       }
     },
-    [commitVolume],
+    [commitVolume, resolvePointerRatio],
   );
 
   const handleVolumePointerDown = useCallback(
@@ -412,7 +496,10 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
     if (doc === undefined || doc === null) {
       return;
     }
-    if (doc.fullscreenElement !== null) {
+    const el = rootNodeRef.current;
+    // Only leave fullscreen when this player owns it; another element (a second player, a
+    // fullscreen app shell) being fullscreen is not ours to exit.
+    if (doc.fullscreenElement !== null && doc.fullscreenElement === el) {
       if (typeof doc.exitFullscreen === "function") {
         void runFullscreenOp(async () => {
           await doc.exitFullscreen();
@@ -421,12 +508,17 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
       setIsFullscreen(false);
       return;
     }
-    const el = rootNodeRef.current;
     if (hasRequestFullscreen(el)) {
-      void runFullscreenOp(async () => {
-        await el.requestFullscreen();
-      });
       setIsFullscreen(true);
+      void runFullscreenOp(async () => {
+        try {
+          await el.requestFullscreen();
+        } finally {
+          // A rejected request (for example an iframe without allowfullscreen) must not leave
+          // the button stuck on "Exit fullscreen".
+          setIsFullscreen(doc.fullscreenElement !== null && doc.fullscreenElement === el);
+        }
+      });
     }
   }, []);
 
@@ -436,7 +528,9 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
       return undefined;
     }
     const onFullscreenChange = (): void => {
-      setIsFullscreen(doc.fullscreenElement !== null);
+      setIsFullscreen(
+        doc.fullscreenElement !== null && doc.fullscreenElement === rootNodeRef.current,
+      );
     };
     doc.addEventListener("fullscreenchange", onFullscreenChange);
     return (): void => {
@@ -449,29 +543,35 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
   }, []);
 
   const toggleCaptions = useCallback((): void => {
-    setCaptionsOn((prev) => {
-      const next = !prev;
-      if (onCaptionsChange !== undefined) {
-        onCaptionsChange(next);
-      }
-      return next;
-    });
-  }, [onCaptionsChange]);
+    const next = !captionsOn;
+    setCaptionsOn(next);
+    if (onCaptionsChange !== undefined) {
+      onCaptionsChange(next);
+    }
+  }, [captionsOn, onCaptionsChange]);
 
   const cycleRate = useCallback((): void => {
-    setRate((prev) => {
-      const idx = VIDEO_RATES.indexOf(prev);
-      const next = VIDEO_RATES[(idx + 1) % VIDEO_RATES.length] ?? 1;
-      if (onPlaybackRateChange !== undefined) {
-        onPlaybackRateChange(next);
-      }
-      return next;
-    });
-  }, [onPlaybackRateChange]);
+    const idx = VIDEO_RATES.indexOf(rate);
+    const next = VIDEO_RATES[(idx + 1) % VIDEO_RATES.length] ?? 1;
+    setRate(next);
+    if (onPlaybackRateChange !== undefined) {
+      onPlaybackRateChange(next);
+    }
+  }, [rate, onPlaybackRateChange]);
 
   const handleKeyDown = useCallback(
     (event: VideoKeyEvent): void => {
-      if (event.key === " " || event.key === "Spacebar") {
+      // A focused control that already consumed the key (buttons activate on Space) must not
+      // also toggle playback, and browser/app chords such as Ctrl/Cmd+F are not ours.
+      if (
+        event.defaultPrevented === true ||
+        event.metaKey === true ||
+        event.ctrlKey === true ||
+        event.altKey === true
+      ) {
+        return;
+      }
+      if (event.key === " " || event.key === "Spacebar" || event.key === "k" || event.key === "K") {
         event.preventDefault();
         event.stopPropagation();
         togglePlay();
@@ -508,19 +608,26 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
 
   const progressPercent = Math.min(100, Math.max(0, (currentTime / safeDuration) * 100));
 
-  const onMediaText = "#FAFAFA";
+  // The chrome sits on top of arbitrary video frames, so it is always light-on-dark; take both
+  // sides from the dark scheme's tokens so it keeps the brand's neutral tint and stays legible
+  // in the light scheme (whose scrim is too thin to carry light text).
+  const onMediaText = tokens.dark.foreground;
   const mediaSurfaceBg =
     scheme === "dark" ? schemeTokens.canvas : schemeTokens.ramps.neutral.step12;
-  const mediaControlBg = schemeTokens.scrim;
+  const mediaControlBg = tokens.dark.scrim;
+  const mediaShadeSource = tokens.dark.canvas;
 
   const mediaOverlayColors = useMemo(() => {
     const oklch = parseColorToOklch(onMediaText);
+    const shade = parseColorToOklch(mediaShadeSource);
     return {
       buttonHoverBg: formatColorWithAlpha(oklch, 0.16),
       trackBg: formatColorWithAlpha(oklch, 0.28),
       timeText: formatColorWithAlpha(oklch, 0.92),
+      controlsShade: formatColorWithAlpha(shade, 0.78),
+      thumbShadow: formatColorWithAlpha(shade, 0.45),
     };
-  }, [onMediaText]);
+  }, [onMediaText, mediaShadeSource]);
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -584,14 +691,14 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
         >
           <VideoPrimitive
             captionsEnabled={captionsOn}
+            captionsLabel={captionsLabel}
+            captionsLang={captionsLang}
+            captionsSrc={captionsSrc}
             currentTime={currentTime}
             muted={isMuted}
-            onTimeUpdate={(nextTime) => {
-              const mediaTime = Math.round(nextTime);
-              if (!Number.isNaN(mediaTime) && mediaTime >= 0) {
-                setCurrentTime(Math.min(safeDuration, mediaTime));
-              }
-            }}
+            onDurationChange={durationSec === undefined ? handleMediaDurationChange : undefined}
+            onEnded={handleEnded}
+            onTimeUpdate={handleMediaTimeUpdate}
             playbackRate={isSpeedBoost ? 2 : rate}
             playing={playing}
             playsInline
@@ -615,7 +722,12 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
               viewportLongPress.handlers.onPointerCancel(event);
               endSpeedBoost();
             }}
-            onPointerDown={viewportLongPress.handlers.onPointerDown}
+            onPointerDown={(event) => {
+              // A long press that ended off the layer never produced the click that clears this
+              // flag; a new gesture must not inherit it and lose its tap.
+              suppressNextTapRef.current = false;
+              viewportLongPress.handlers.onPointerDown(event);
+            }}
             onPointerLeave={() => {
               viewportLongPress.handlers.onPointerLeave();
               endSpeedBoost();
@@ -730,7 +842,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
             </Box>
           ) : null}
 
-          {captionsOn ? (
+          {captionsOn && (captionText !== undefined || captionsSrc === undefined) ? (
             <Box
               ariaLive="polite"
               role="status"
@@ -772,7 +884,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
               paddingTop: 28,
               paddingInline: tokens.spacing["3"] ?? 12,
               paddingBottom: tokens.spacing["2.5"] ?? 10,
-              backgroundImage: "linear-gradient(to top, rgba(0, 0, 0, 0.78), transparent)",
+              backgroundImage: `linear-gradient(to top, ${mediaOverlayColors.controlsShade}, transparent)`,
             }}
           >
             <Box
@@ -781,7 +893,13 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
               ariaValueMin={0}
               ariaValueNow={currentTime}
               ariaValueText={formatAccessibleDuration(currentTime)}
+              onBlur={() => {
+                setScrubFocused(false);
+              }}
               onClick={handleScrubClick}
+              onFocus={() => {
+                setScrubFocused(shouldShowFocusRing());
+              }}
               onKeyDown={handleScrubKeyDown}
               onPointerCancel={handleScrubPointerUp}
               onPointerDown={handleScrubPointerDown}
@@ -802,6 +920,9 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                 alignItems: "center",
                 cursor: "pointer",
                 touchAction: "none",
+                borderRadius: tokens.radii.full,
+                outline: "none",
+                boxShadow: scrubFocused ? focusRingShadow : undefined,
               }}
               tabIndex={0}
               testId={testId !== undefined ? `${testId}-scrub` : undefined}
@@ -838,9 +959,9 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   height: 12,
                   borderRadius: tokens.radii.full,
                   backgroundColor: onMediaText,
-                  boxShadow: "0 1px 4px rgba(0, 0, 0, 0.45)",
-                  transform: "translate(-50%, -50%)",
-                  opacity: seekHovered ? 1 : 0,
+                  boxShadow: `0 1px 4px ${mediaOverlayColors.thumbShadow}`,
+                  transform: isRtl ? "translate(50%, -50%)" : "translate(-50%, -50%)",
+                  opacity: seekHovered || scrubFocused ? 1 : 0,
                   pointerEvents: "none",
                   transition: reducedMotion
                     ? undefined
@@ -872,7 +993,10 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   }}
                   style={{
                     ...iconBtnStyle,
-                    transform: playPressed && !reducedMotion ? "scale(0.92)" : undefined,
+                    transform:
+                      playPressed && !reducedMotion && config.interaction.press.scale !== 1
+                        ? `scale(${String(config.interaction.press.scale)})`
+                        : undefined,
                     transition: reducedMotion
                       ? undefined
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -980,7 +1104,13 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   ariaValueMin={0}
                   ariaValueNow={effectiveVolume}
                   ariaValueText={`${String(Math.round(effectiveVolume * 100))}%`}
+                  onBlur={() => {
+                    setVolumeFocused(false);
+                  }}
                   onClick={updateVolumeFromPointer}
+                  onFocus={() => {
+                    setVolumeFocused(shouldShowFocusRing());
+                  }}
                   onKeyDown={handleVolumeKeyDown}
                   onPointerCancel={handleVolumePointerUp}
                   onPointerDown={handleVolumePointerDown}
@@ -988,12 +1118,15 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   onPointerUp={handleVolumePointerUp}
                   role="slider"
                   style={{
+                    // The 6px track alone is too thin to hit; the slider box is the pointer target.
                     position: "relative",
                     width: 64,
-                    height: 6,
+                    height: 16,
+                    display: "flex",
+                    alignItems: "center",
                     borderRadius: tokens.radii.full,
-                    backgroundColor: mediaOverlayColors.trackBg,
-                    overflow: "hidden",
+                    outline: "none",
+                    boxShadow: volumeFocused ? focusRingShadow : undefined,
                     cursor: "pointer",
                     touchAction: "none",
                   }}
@@ -1002,12 +1135,22 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                 >
                   <Box
                     style={{
-                      width: `${String(Math.round(effectiveVolume * 100))}%`,
-                      height: "100%",
-                      backgroundColor: schemeTokens.ramps.brand.step9,
+                      width: "100%",
+                      height: 6,
                       borderRadius: tokens.radii.full,
+                      backgroundColor: mediaOverlayColors.trackBg,
+                      overflow: "hidden",
                     }}
-                  />
+                  >
+                    <Box
+                      style={{
+                        width: `${String(Math.round(effectiveVolume * 100))}%`,
+                        height: "100%",
+                        backgroundColor: schemeTokens.ramps.brand.step9,
+                        borderRadius: tokens.radii.full,
+                      }}
+                    />
+                  </Box>
                 </Box>
 
                 <PressablePrimitive

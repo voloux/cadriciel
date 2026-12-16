@@ -8,6 +8,27 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { DatePicker } from "../../../../dist/components/date-picker/index.js";
 
+function setInputValue(element: HTMLElement, nextValue: string): void {
+  if (!(element instanceof HTMLInputElement)) {
+    throw new TypeError("Expected HTMLInputElement");
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  descriptor?.set?.call(element, nextValue);
+  const propsKey = Object.keys(element).find((key) => key.startsWith("__reactProps$"));
+  if (propsKey === undefined) {
+    throw new Error("React props not found on element");
+  }
+  const reactProps: unknown = Reflect.get(element, propsKey);
+  if (typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps) {
+    const handler: unknown = Reflect.get(reactProps, "onChange");
+    if (typeof handler === "function") {
+      act(() => {
+        Reflect.apply(handler, undefined, [{ target: element, currentTarget: element }]);
+      });
+    }
+  }
+}
+
 await describe("DatePicker", async () => {
   await it("opens anchored calendar, selects date, and supports Today/Clear actions", () => {
     const changes: Array<string | null> = [];
@@ -131,5 +152,39 @@ await describe("DatePicker", async () => {
       ),
     );
     assert.ok(html.includes("2026-05-01"));
+  });
+
+  await it("opens with Enter on the trigger and rejects typed disabled dates", () => {
+    const changes: Array<string | null> = [];
+    const tree = renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DatePicker, {
+          defaultValue: "2026-03-10",
+          disabledDates: ["2026-03-12"],
+          testId: "en-dp",
+          onChange: (next) => {
+            changes.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("en-dp-trigger");
+      dispatchKey(trigger, "Enter");
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      dispatchKey(trigger, "Escape");
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+
+      const input = tree.getByTestId("en-dp-input");
+      setInputValue(input, "2026-03-12");
+      assert.deepEqual(changes, []);
+      setInputValue(input, "2026-03-13");
+      assert.deepEqual(changes, ["2026-03-13"]);
+    } finally {
+      tree.unmount();
+    }
   });
 });

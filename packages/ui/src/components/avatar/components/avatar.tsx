@@ -8,6 +8,7 @@ import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { avatarSizeMap } from "../constants/avatar-size-map.js";
 import { deriveAvatarInitials } from "../utils/derive-avatar-initials.js";
 import { deriveAvatarTone } from "../utils/derive-avatar-tone.js";
+import { resolveAvatarRadius } from "../utils/resolve-avatar-radius.js";
 
 import type { ReactElement } from "react";
 
@@ -64,14 +65,7 @@ export function Avatar(props: AvatarProps): ReactElement {
 
   const resolvedShape = shape ?? config.defaults.avatar.shape;
   const metrics = avatarSizeMap[size];
-  let borderRadius: number;
-  if (resolvedShape === "circle") {
-    borderRadius = tokens.radii.full;
-  } else if (resolvedShape === "square") {
-    borderRadius = 0;
-  } else {
-    borderRadius = Math.max(4, Math.round(metrics.dimension * 0.26));
-  }
+  const borderRadius = resolveAvatarRadius(resolvedShape, size, tokens.radii);
   const showImage = src !== undefined && src.length > 0 && failedSrc !== src;
   const isImageLoaded = showImage && loadedSrc === src;
   const hasName = name.trim().length > 0;
@@ -93,14 +87,10 @@ export function Avatar(props: AvatarProps): ReactElement {
   }, [src]);
 
   const outerDimension = storyRing ? metrics.dimension + 6 : metrics.dimension;
-  let outerRadius: number;
-  if (resolvedShape === "circle") {
-    outerRadius = tokens.radii.full;
-  } else if (resolvedShape === "square") {
-    outerRadius = 0;
-  } else {
-    outerRadius = borderRadius + 3;
-  }
+  const outerRadius =
+    resolvedShape === "circle" || resolvedShape === "square"
+      ? borderRadius
+      : Math.min(tokens.radii.full, borderRadius + 3);
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -144,8 +134,13 @@ export function Avatar(props: AvatarProps): ReactElement {
     resolvedLabel = ariaLabel;
   } else if (alt !== undefined && alt.length > 0) {
     resolvedLabel = alt;
-  } else if (name.length > 0) {
-    resolvedLabel = name;
+  } else if (hasName) {
+    resolvedLabel = name.trim();
+  }
+  // Children of role="img" are presentational, so the presence dot's own label never reaches
+  // assistive tech; fold the status into the image's name unless the caller supplied one.
+  if (presence !== undefined && ariaLabel === undefined) {
+    resolvedLabel = `${resolvedLabel}, ${presence}`;
   }
 
   const presenceColor =

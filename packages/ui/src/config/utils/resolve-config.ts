@@ -2,98 +2,81 @@ import { defaultBreakpoints } from "../constants/default-breakpoints.js";
 import { defaultMotionProfiles } from "../constants/default-motion-profiles.js";
 import { defaultZIndex } from "../constants/default-z-index.js";
 import { presetDefinitions } from "../constants/preset-definitions.js";
+import { validPresets } from "../constants/valid-presets.js";
+import { mergeConfig } from "./merge-config.js";
+import { normalizeFontStack } from "./normalize-font-stack.js";
 
 import type { PartialVolouxConfig } from "../types/partial-voloux-config.js";
 import type { ResolvedVolouxConfig } from "../types/resolved-voloux-config.js";
 import type { VolouxConfig } from "../types/voloux-config.js";
 
-function isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function deepMerge<T extends object>(base: T | undefined, override: T | undefined): Partial<T> {
-  const result: Partial<T> = {};
-  if (base !== undefined) {
-    const baseEntries: ReadonlyArray<readonly [string, unknown]> = Object.entries(base);
-    for (const [key, value] of baseEntries) {
-      if (value !== undefined) {
-        Object.assign(result, { [key]: value });
-      }
-    }
-  }
-  if (override !== undefined) {
-    const record: Readonly<Record<string, unknown>> = result;
-    const overrideEntries: ReadonlyArray<readonly [string, unknown]> = Object.entries(override);
-    for (const [key, value] of overrideEntries) {
-      if (value === undefined) {
-        continue;
-      }
-      const existing = record[key];
-      if (isPlainObject(existing) && isPlainObject(value)) {
-        Object.assign(result, { [key]: deepMerge(existing, value) });
-      } else {
-        Object.assign(result, { [key]: value });
-      }
-    }
-  }
-  return result;
-}
-
 export function resolveConfig(
   config: VolouxConfig,
   override?: PartialVolouxConfig,
 ): ResolvedVolouxConfig {
-  const presetName = override?.preset ?? config.preset;
+  const source = override === undefined ? config : mergeConfig(config, override);
+  const presetName = source.preset;
+  if (!Object.hasOwn(presetDefinitions, presetName)) {
+    throw new TypeError(
+      `[voloux] Unknown preset ${JSON.stringify(presetName)}. Expected one of: ${validPresets.join(", ")}.`,
+    );
+  }
   const preset = presetDefinitions[presetName];
 
-  const colorAxis = deepMerge(config.color, override?.color);
-  const surfaceAxis = deepMerge(config.surface, override?.surface);
-  const typographyScale = deepMerge(config.typographyScale, override?.typographyScale);
-  const geometryScale = deepMerge(config.geometryScale, override?.geometryScale);
-  const motionAxis = deepMerge(config.motion, override?.motion);
-  const interactionAxis = deepMerge(config.interaction, override?.interaction);
-  const layoutAxis = deepMerge(config.layout, override?.layout);
-  const iconsAxis = deepMerge(config.icons, override?.icons);
-  const defaultsAxis = deepMerge(config.defaults, override?.defaults);
+  const colorAxis = source.color ?? {};
+  const surfaceAxis = source.surface ?? {};
+  const typographyScale = source.typographyScale ?? {};
+  const geometryScale = source.geometryScale ?? {};
+  const motionAxis = source.motion ?? {};
+  const interactionAxis = source.interaction ?? {};
+  const layoutAxis = source.layout ?? {};
+  const iconsAxis = source.icons ?? {};
+  const defaultsAxis = source.defaults ?? {};
 
   const presetType = preset.typography;
-  const sansFonts = override?.typography?.fontFamily?.sans ?? config.typography.fontFamily.sans;
-  const resolvedSans =
+  const sansFonts = source.typography.fontFamily.sans;
+  const resolvedSans = normalizeFontStack(
     sansFonts.length > 0
       ? sansFonts
-      : (presetType?.defaultFontStacks?.sans ?? ["system-ui", "sans-serif"]);
-  const motionProfile = motionAxis.profile ?? preset.motionProfile;
+      : (presetType?.defaultFontStacks?.sans ?? ["system-ui", "sans-serif"]),
+  );
+  const requestedMotionProfile = motionAxis.profile ?? preset.motionProfile;
+  const motionProfile = Object.hasOwn(defaultMotionProfiles, requestedMotionProfile)
+    ? requestedMotionProfile
+    : preset.motionProfile;
   const profileDefaults = defaultMotionProfiles[motionProfile];
 
-  const baseRadius = override?.geometry?.radiusBase ?? config.geometry.radiusBase;
+  const baseRadius = source.geometry.radiusBase;
   const radiusMultiplier = geometryScale.radiusMultiplier ?? preset.radiusMultiplier;
   const effectiveRadius = radiusMultiplier === 0 ? 0 : Math.round(baseRadius * radiusMultiplier);
 
   return {
     version: "1.0",
     preset: presetName,
-    palette: {
-      brand: override?.palette?.brand ?? config.palette.brand,
-      neutral: override?.palette?.neutral ?? config.palette.neutral,
-    },
+    palette: { brand: source.palette.brand, neutral: source.palette.neutral },
     typography: {
       fontFamily: {
         sans: resolvedSans,
-        display:
+        display: normalizeFontStack(
           typographyScale.fontFamily?.display ??
-          presetType?.defaultFontStacks?.display ??
-          resolvedSans,
-        serif: typographyScale.fontFamily?.serif ??
-          presetType?.defaultFontStacks?.serif ?? ["Georgia", "serif"],
-        mono: typographyScale.fontFamily?.mono ??
-          presetType?.defaultFontStacks?.mono ?? ["ui-monospace", "SFMono-Regular", "monospace"],
+            presetType?.defaultFontStacks?.display ??
+            resolvedSans,
+        ),
+        serif: normalizeFontStack(
+          typographyScale.fontFamily?.serif ??
+            presetType?.defaultFontStacks?.serif ?? ["Georgia", "serif"],
+        ),
+        mono: normalizeFontStack(
+          typographyScale.fontFamily?.mono ??
+            presetType?.defaultFontStacks?.mono ?? ["ui-monospace", "SFMono-Regular", "monospace"],
+        ),
       },
       roles: {
         body: typographyScale.roles?.body ?? presetType?.bodyRole ?? "sans",
         heading: typographyScale.roles?.heading ?? presetType?.headingRole ?? "sans",
         ui: typographyScale.roles?.ui ?? presetType?.uiRole ?? "sans",
       },
-      baseSize: override?.typography?.baseSize ?? config.typography.baseSize,
+      baseSize: source.typography.baseSize,
       scaleRatio: typographyScale.scaleRatio ?? presetType?.scaleRatio ?? 1.2,
       weights: {
         regular: typographyScale.weights?.regular ?? presetType?.weights?.regular ?? 400,
@@ -112,7 +95,7 @@ export function resolveConfig(
       maxFontScale: typographyScale.maxFontScale ?? 2,
     },
     geometry: {
-      spacingUnit: override?.geometry?.spacingUnit ?? config.geometry.spacingUnit,
+      spacingUnit: source.geometry.spacingUnit,
       radiusBase: effectiveRadius,
       radiusMultiplier,
       density: geometryScale.density ?? "comfortable",
@@ -159,13 +142,9 @@ export function resolveConfig(
           surfaceAxis.translucency?.tintStrength ?? preset.surface.translucency.tintStrength,
       },
       refraction: {
-        index: surfaceAxis.refraction?.index ?? preset.surface.refraction.index,
         specularIntensity:
           surfaceAxis.refraction?.specularIntensity ?? preset.surface.refraction.specularIntensity,
         fresnelEdge: surfaceAxis.refraction?.fresnelEdge ?? preset.surface.refraction.fresnelEdge,
-        chromaticAberration:
-          surfaceAxis.refraction?.chromaticAberration ??
-          preset.surface.refraction.chromaticAberration,
         lightAngle: surfaceAxis.refraction?.lightAngle ?? preset.surface.refraction.lightAngle,
       },
       border: {
@@ -219,14 +198,8 @@ export function resolveConfig(
         visibility:
           interactionAxis.focusRing?.visibility ?? preset.interaction.focusRing.visibility,
       },
-      haptics: {
-        enabled: interactionAxis.haptics?.enabled ?? true,
-        intensity: interactionAxis.haptics?.intensity ?? "standard",
-      },
-      audio: {
-        enabled: interactionAxis.audio?.enabled ?? false,
-        profile: interactionAxis.audio?.profile ?? "none",
-      },
+      haptics: interactionAxis.haptics ?? "standard",
+      audio: interactionAxis.audio ?? "none",
       gestures: {
         enabled: interactionAxis.gestures?.enabled ?? true,
         swipeThresholdPx: interactionAxis.gestures?.swipeThresholdPx ?? 48,

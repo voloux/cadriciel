@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { dispatchKey, dispatchPointer, renderWeb } from "@voloux/test-utils";
+import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { SplitPane } from "../../../../dist/components/split-pane/index.js";
@@ -65,11 +65,18 @@ await describe("SplitPane", async () => {
       dispatchKey(handle, "ArrowRight");
       assert.equal(handle.getAttribute("aria-valuenow"), "50");
 
+      assert.equal(handle.getAttribute("aria-orientation"), "vertical");
+      const primary = view.getByTestId("collapsible-split-primary");
+      assert.equal(primary.style.visibility, "");
+
       dispatchKey(handle, "Enter");
       assert.equal(handle.getAttribute("aria-valuenow"), "0");
+      // Collapsed content leaves the tab order and the accessibility tree.
+      assert.equal(primary.style.visibility, "hidden");
 
       dispatchKey(handle, "Enter");
       assert.equal(handle.getAttribute("aria-valuenow"), "50");
+      assert.equal(primary.style.visibility, "");
 
       dispatchPointer(handle, "click");
       dispatchPointer(handle, "click");
@@ -77,5 +84,22 @@ await describe("SplitPane", async () => {
     } finally {
       view.unmount();
     }
+  });
+  await it("renders a non-interactive divider when resizing is disabled in config", () => {
+    const html = renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { interaction: { resizing: { enabled: false } } } },
+        createElement(SplitPane, {
+          primary: createElement("div", null, "Primary"),
+          secondary: createElement("div", null, "Secondary"),
+          testId: "locked-split",
+        }),
+      ),
+    );
+    const handleMarkup = /<[^>]*data-testid="locked-split-handle"[^>]*>/u.exec(html)?.[0] ?? "";
+    assert.ok(handleMarkup.includes('aria-orientation="vertical"'));
+    assert.ok(!handleMarkup.includes("tabindex"));
+    assert.ok(!handleMarkup.includes("ew-resize"));
   });
 });

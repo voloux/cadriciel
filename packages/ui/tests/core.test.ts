@@ -180,6 +180,15 @@ await describe("@voloux/ui/core", async () => {
     assert.deepEqual(range.setThumbValue(0, 72), [60, 70]);
     assert.deepEqual(range.panTrack(50), [90, 100]);
     assert.equal(range.shouldMergeTooltips(200, 30), true);
+
+    // A NaN input (pointer ratio against a zero-width track) must not poison the thumbs
+    assert.deepEqual(range.setThumbValue(1, Number.NaN), [90, 100]);
+    assert.deepEqual(range.panTrack(Number.NaN), [90, 100]);
+    assert.deepEqual(range.setThumbValue(0, Number.POSITIVE_INFINITY), [90, 100]);
+    assert.deepEqual(range.getPercentages(), [0.9, 1]);
+    const single = createRangeMachine({ min: 10, max: 20, initialValues: [Number.NaN] });
+    assert.deepEqual(single.getValues(), [10]);
+    assert.deepEqual(single.setThumbValue(0, Number.NaN), [10]);
   });
 
   await it("formats currency minor units, normalizes E.164 phones, and manages OTP cells", () => {
@@ -522,5 +531,135 @@ await describe("@voloux/ui/core", async () => {
       maxSpeedPxPerFrame: 20,
     });
     assert.equal(bottomHalfScroll, 5);
+  });
+
+  await it("keeps paging, grid columns, typeahead cycling, and collapsed-branch focus on reachable items", () => {
+    // PageUp/PageDown onto a disabled boundary item must not wrap to the other end of the list
+    const list = createRovingFocusController({
+      count: 10,
+      orientation: "vertical",
+      disabledIndices: [0, 9],
+      initialIndex: 3,
+    });
+    assert.equal(list.move("PageUp"), 1);
+    list.setActiveIndex(6);
+    assert.equal(list.move("PageDown"), 8);
+
+    // Ragged grid (8 cells, 3 columns): vertical moves and wraps stay inside the column
+    const ragged = createRovingFocusController({
+      count: 8,
+      orientation: "grid",
+      columns: 3,
+      initialIndex: 7,
+    });
+    assert.equal(ragged.move("ArrowDown"), 1);
+    assert.equal(ragged.move("ArrowUp"), 7);
+    ragged.setActiveIndex(5);
+    assert.equal(ragged.move("ArrowDown"), 2);
+    assert.equal(ragged.move("ArrowUp"), 5);
+
+    // Pressing the same key repeatedly cycles through the items that start with it
+    const cycle = createTypeaheadController({ items: ["Save", "Send", "Share", "Open"] });
+    assert.equal(cycle.pushChar("s", 0), 0);
+    assert.equal(cycle.pushChar("s", 100), 1);
+    assert.equal(cycle.pushChar("s", 200), 2);
+    assert.equal(cycle.pushChar("s", 300), 0);
+    // A literal multi-character prefix still wins over cycling
+    const literal = createTypeaheadController({ items: ["Apple", "Aardvark"] });
+    assert.equal(literal.pushChar("a", 0), 0);
+    assert.equal(literal.pushChar("a", 100), 1);
+
+    // Collapsing a branch moves the active node off its now-hidden descendants
+    const deepTree = createTreeController({
+      nodes: [
+        { id: "root", children: [{ id: "branch", children: [{ id: "leaf" }] }] },
+        { id: "second" },
+      ],
+      initialExpandedIds: ["root", "branch"],
+    });
+    assert.equal(deepTree.moveFocus("ArrowDown"), "branch");
+    assert.equal(deepTree.moveFocus("ArrowDown"), "leaf");
+    deepTree.collapse("root");
+    assert.equal(deepTree.getActiveId(), "root");
+    assert.ok(deepTree.getVisibleNodes().some((node) => node.id === deepTree.getActiveId()));
+    // Collapsing an unrelated branch leaves the active node alone
+    deepTree.collapse("second");
+    assert.equal(deepTree.getActiveId(), "root");
+  });
+
+  await it("keeps toast durations, optional history snapshots, surrogate pairs, and swipe direction intact", () => {
+    // A text-only morph must not put a loading toast on the auto-dismiss timer
+    const toasts = createToastQueueMachine({ defaultDurationMs: 3000 });
+    const loading = toasts.enqueue({ title: "Uploading 1/3", tone: "loading" });
+    toasts.morph(loading.id, { title: "Uploading 2/3" });
+    toasts.advanceTime(10_000);
+    assert.equal(toasts.getVisibleToasts()[0]?.title, "Uploading 2/3");
+    // ...while a tone change without a duration restarts on the default duration
+    toasts.morph(loading.id, { title: "Uploaded", tone: "success" });
+    toasts.advanceTime(3000);
+    assert.equal(toasts.getVisibleToasts().length, 0);
+    // ...and a text-only morph keeps a custom duration
+    const custom = toasts.enqueue({ title: "Copied", durationMs: 10_000 });
+    toasts.morph(custom.id, { description: "Link copied" });
+    assert.equal(toasts.getVisibleToasts()[0]?.durationMs, 10_000);
+
+    // undefined is a legitimate snapshot when T includes it
+    const optional = createUndoRedoHistory<string | undefined>({ initial: undefined });
+    optional.push("draft");
+    assert.equal(optional.undo(), undefined);
+    assert.equal(optional.canUndo(), false);
+    assert.equal(optional.canRedo(), true);
+    assert.equal(optional.redo(), "draft");
+    optional.push(undefined);
+    assert.equal(optional.undo(), "draft");
+    assert.equal(optional.redo(), undefined);
+    assert.equal(optional.canRedo(), false);
+
+    // A flush boundary never splits a surrogate pair
+    const emoji = createStreamingBuffer({ defaultFlushSize: 3 });
+    emoji.append("ab\u{1F600}cd");
+    assert.equal(emoji.flush(), "ab\u{1F600}");
+    assert.equal(emoji.flush(), "ab\u{1F600}cd");
+
+    // Dragged past the threshold, then flicked back: cancel, never commit the opposite way
+    assert.deepEqual(resolveSwipeCommit({ offset: 120, velocity: -900 }), {
+      committed: false,
+      direction: "none",
+    });
+    assert.deepEqual(resolveSwipeCommit({ offset: 20, velocity: 900 }), {
+      committed: true,
+      direction: "positive",
+    });
+    assert.deepEqual(resolveSwipeCommit({ offset: 120, velocity: -100 }), {
+      committed: true,
+      direction: "positive",
+    });
+
+    // Minor-unit exponent defaults to the currency's own (JPY has none), explicit value wins
+    assert.equal(formatCurrencyMinorUnits({ minorUnits: 500, currency: "JPY" }), "¥500");
+    assert.equal(
+      formatCurrencyMinorUnits({ minorUnits: 500, currency: "JPY", minorUnitExponent: 2 }),
+      "¥5.00",
+    );
+
+    // scrollTop past the end (list shrank while scrolled) still yields the last page
+    const tail = createVirtualWindow({
+      totalCount: 10,
+      itemHeight: 40,
+      viewportHeight: 200,
+      scrollTop: 400,
+      overscan: 0,
+    });
+    assert.equal(tail.startIndex, 5);
+    assert.equal(tail.endIndex, 9);
+    assert.equal(tail.items.length, 5);
+
+    // CSV cells containing a bare carriage return are quoted
+    const table = createDataTableController({
+      rows: [{ id: "1", note: "line one\rline two" }],
+      columns: [{ id: "note", header: "Note" }],
+      getRowId: (row) => row.id,
+    });
+    assert.equal(table.exportCsv(), 'Note\n"line one\rline two"');
   });
 });

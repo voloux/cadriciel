@@ -4,6 +4,7 @@ import { useVolouxConfig } from "@voloux/ui/surface";
 
 import { safeReleasePointerCapture } from "../utils/safe-release-pointer-capture.js";
 import { safeSetPointerCapture } from "../utils/safe-set-pointer-capture.js";
+import { watchPointerRelease } from "../utils/watch-pointer-release.js";
 import { useTactileFeedback } from "./use-tactile-feedback.js";
 
 interface ScrubPointerEvent {
@@ -28,14 +29,17 @@ interface ScrubDragOptions {
 
 interface ScrubSession {
   readonly pointerId: number;
+  readonly startCoord: number;
   lastCoord: number;
   stepRemainder: number;
   currentValue: number;
   atBoundary: boolean;
+  pointerCaptured: boolean;
 }
 
 const DEFAULT_STEP = 1;
 const DEFAULT_PIXELS_PER_STEP = 8;
+const CAPTURE_SLOP_PX = 3;
 
 function clampNumeric(
   value: number,
@@ -85,6 +89,7 @@ export function useScrubDrag(options: ScrubDragOptions): {
   const [isScrubbing, setIsScrubbing] = useState(false);
 
   const sessionRef = useRef<ScrubSession | null>(null);
+  const stopReleaseWatchRef = useRef<(() => void) | null>(null);
   const holdDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const onValueChangeRef = useRef(options.onValueChange);
@@ -109,6 +114,18 @@ export function useScrubDrag(options: ScrubDragOptions): {
       stopHoldRepeat();
     },
     [stopHoldRepeat],
+  );
+
+  const stopReleaseWatch = useCallback((): void => {
+    stopReleaseWatchRef.current?.();
+    stopReleaseWatchRef.current = null;
+  }, []);
+
+  useEffect(
+    () => (): void => {
+      stopReleaseWatch();
+    },
+    [stopReleaseWatch],
   );
 
   const startHoldRepeat = useCallback(
@@ -148,17 +165,34 @@ export function useScrubDrag(options: ScrubDragOptions): {
         (options.min !== undefined && options.value <= options.min) ||
         (options.max !== undefined && options.value >= options.max);
 
-      sessionRef.current = {
+      // The pointer is NOT captured here: capturing on pointerdown retargets pointerup/click to
+      // this element, so taps on descendant buttons would never reach them. Capture is taken in
+      // onPointerMove once the pointer travelled past the tap slop along the scrub axis.
+      const session: ScrubSession = {
         pointerId: event.pointerId ?? 0,
+        startCoord,
         lastCoord: startCoord,
         stepRemainder: 0,
         currentValue: options.value,
         atBoundary: initialBoundary,
+        pointerCaptured: false,
       };
-      safeSetPointerCapture(event.currentTarget, event.pointerId ?? 0);
+      sessionRef.current = session;
       setIsScrubbing(true);
+
+      // Without capture a release outside this element never reaches onPointerUp; end the
+      // session then so later hover moves of the same pointer do not keep scrubbing.
+      stopReleaseWatch();
+      stopReleaseWatchRef.current = watchPointerRelease(session.pointerId, () => {
+        stopReleaseWatchRef.current = null;
+        if (sessionRef.current !== session) {
+          return;
+        }
+        sessionRef.current = null;
+        setIsScrubbing(false);
+      });
     },
-    [axis, isEnabled, options.max, options.min, options.value],
+    [axis, isEnabled, options.max, options.min, options.value, stopReleaseWatch],
   );
 
   const onPointerMove = useCallback(
@@ -169,6 +203,14 @@ export function useScrubDrag(options: ScrubDragOptions): {
       }
 
       const currentCoord = axis === "vertical" ? event.clientY : event.clientX;
+      if (
+        !session.pointerCaptured &&
+        Math.abs(currentCoord - session.startCoord) >= CAPTURE_SLOP_PX
+      ) {
+        session.pointerCaptured = true;
+        safeSetPointerCapture(event.currentTarget, session.pointerId);
+      }
+
       const deltaPx =
         axis === "vertical" ? session.lastCoord - currentCoord : currentCoord - session.lastCoord;
       session.lastCoord = currentCoord;
@@ -220,16 +262,20 @@ export function useScrubDrag(options: ScrubDragOptions): {
     ],
   );
 
-  const endScrub = useCallback((event: ScrubPointerEvent): void => {
-    const session = sessionRef.current;
-    if (session === null || session.pointerId !== (event.pointerId ?? 0)) {
-      return;
-    }
+  const endScrub = useCallback(
+    (event: ScrubPointerEvent): void => {
+      const session = sessionRef.current;
+      if (session === null || session.pointerId !== (event.pointerId ?? 0)) {
+        return;
+      }
 
-    sessionRef.current = null;
-    safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
-    setIsScrubbing(false);
-  }, []);
+      stopReleaseWatch();
+      sessionRef.current = null;
+      safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
+      setIsScrubbing(false);
+    },
+    [stopReleaseWatch],
+  );
 
   const handlers = useMemo(
     () => ({

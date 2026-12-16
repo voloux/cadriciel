@@ -286,8 +286,10 @@ export function Button(props: ButtonProps): ReactElement {
     tokens.radii.full,
   ]);
 
-  const nativeDisabled = isEffectivelyDisabled && !isFocusableWhenDisabled;
-  const ariaDisabled = isEffectivelyDisabled && isFocusableWhenDisabled;
+  // A loading button stays in the tab order (aria-disabled) so focus is not dropped
+  // to <body> when a focused button enters its pending state.
+  const nativeDisabled = isDisabled && !isFocusableWhenDisabled;
+  const ariaDisabled = isEffectivelyDisabled && !nativeDisabled;
 
   return (
     <Box
@@ -309,6 +311,7 @@ export function Button(props: ButtonProps): ReactElement {
         translateY={pressMotion.translateY + magnetic.offsetY}
       >
         <PressablePrimitive
+          ariaBusy={isLoading ? true : undefined}
           ariaControls={props.ariaControls}
           ariaDescribedBy={props.ariaDescribedBy}
           ariaDisabled={ariaDisabled ? true : undefined}

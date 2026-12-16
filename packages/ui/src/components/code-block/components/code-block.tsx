@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -13,8 +13,10 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
+import { focusDomElement } from "../../../utils/focus-dom-element.js";
 import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
 import { tokenizeCodeLine } from "../../../utils/tokenize-code-line.js";
+import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
 import { resolveCodeLineStyle } from "../styles/resolve-code-line-style.js";
 import { parseCodeLines } from "../utils/parse-code-lines.js";
 
@@ -78,6 +80,25 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
   const anchorLineRef = useRef<number | null>(null);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
+  // `wordWrap` seeds the toggle; follow later changes of the prop instead of ignoring them.
+  const [wordWrapProp, setWordWrapProp] = useState(props.wordWrap);
+  if (props.wordWrap !== wordWrapProp) {
+    setWordWrapProp(props.wordWrap);
+    setWrapped(props.wordWrap === true);
+  }
+
+  // Line numbers form one tab stop with arrow-key roving, so the gutter is keyboard operable
+  // without adding a tab stop per line.
+  const [rovingLine, setRovingLine] = useState<number | null>(null);
+  const lineTabStopRef = useRef<unknown>(null);
+  const pendingLineFocusRef = useRef(false);
+  useEffect(() => {
+    if (pendingLineFocusRef.current) {
+      pendingLineFocusRef.current = false;
+      focusDomElement(lineTabStopRef.current);
+    }
+  }, [rovingLine]);
+
   const reducedMotion =
     systemReducedMotion ||
     config.motion.reducedMotion === "instant" ||
@@ -101,6 +122,23 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
     }
     return lines.slice(0, props.maxLines);
   }, [canCollapse, expanded, lines, props.maxLines]);
+
+  // Tokenised once per code/language change; hovering a line re-renders every row.
+  const tokensByLineKey = useMemo(() => {
+    const byKey = new Map<string, readonly CodeSyntaxToken[]>();
+    for (const line of lines) {
+      if (line.text.length > 0) {
+        byKey.set(line.key, tokenizeCodeLine(line.text, props.language));
+      }
+    }
+    return byKey;
+  }, [lines, props.language]);
+
+  const tabStopCandidate = rovingLine ?? selectedRange?.start ?? null;
+  const tabStopLine =
+    tabStopCandidate !== null && visibleLines.some((line) => line.number === tabStopCandidate)
+      ? tabStopCandidate
+      : (visibleLines[0]?.number ?? null);
 
   const handleLineNumberClick = useCallback(
     (lineNumber: number, shiftKey: boolean): void => {
@@ -247,7 +285,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                   fontFamily: bodyFont,
                   fontSize: tokens.typography.xs.fontSize,
                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                  fontWeight: 500,
+                  fontWeight: resolveFontWeight(config.typography.weights.medium),
                   color: schemeTokens.foreground,
                 }}
               >
@@ -406,6 +444,24 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                 </TextPrimitive>
               </PressablePrimitive>
             ) : null}
+            {copyable ? (
+              // Always mounted so the confirmation is announced when its text appears.
+              <Box
+                ariaLive="polite"
+                role="status"
+                style={{
+                  position: "absolute",
+                  width: 1,
+                  height: 1,
+                  overflow: "hidden",
+                  opacity: 0,
+                  pointerEvents: "none",
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-copy-status` : undefined}
+              >
+                {copied ? copiedLabel : ""}
+              </Box>
+            ) : null}
           </Box>
         </Box>
       ) : null}
@@ -413,6 +469,9 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
       <Box
         ariaLabel={props.ariaLabel}
         as="pre"
+        // Code is always left-to-right; without this an RTL layout reorders punctuation and
+        // flips the gutter.
+        dir="ltr"
         style={{
           margin: 0,
           paddingBlock: tokens.spacing["3"] ?? 12,
@@ -488,6 +547,26 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                         event.shiftKey;
                       handleLineNumberClick(line.number, shift);
                     }}
+                    onFocus={() => {
+                      setRovingLine(line.number);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        handleLineNumberClick(line.number, event.shiftKey);
+                        return;
+                      }
+                      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+                        return;
+                      }
+                      const targetLine = line.number + (event.key === "ArrowDown" ? 1 : -1);
+                      if (visibleLines.some((candidate) => candidate.number === targetLine)) {
+                        event.preventDefault();
+                        pendingLineFocusRef.current = true;
+                        setRovingLine(targetLine);
+                      }
+                    }}
+                    ref={line.number === tabStopLine ? lineTabStopRef : undefined}
                     role="button"
                     style={{
                       display: "inline-block",
@@ -502,6 +581,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                       userSelect: "none",
                       flexShrink: 0,
                     }}
+                    tabIndex={line.number === tabStopLine ? 0 : -1}
                     testId={
                       props.testId !== undefined
                         ? `${props.testId}-line-number-${String(line.number)}`
@@ -534,7 +614,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                   }}
                 >
                   {line.text.length > 0
-                    ? tokenizeCodeLine(line.text, props.language).map((token, tokenIndex) => {
+                    ? (tokensByLineKey.get(line.key) ?? []).map((token, tokenIndex) => {
                         const tokenColor = resolveSyntaxTokenColor(token.kind, schemeTokens);
                         if (tokenColor === undefined) {
                           return token.value;
@@ -613,7 +693,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                 fontFamily: bodyFont,
                 fontSize: tokens.typography.xs.fontSize,
                 lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                fontWeight: 500,
+                fontWeight: resolveFontWeight(config.typography.weights.medium),
                 color: schemeTokens.ramps.brand.step11,
               }}
             >

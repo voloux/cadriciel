@@ -56,6 +56,10 @@ function resolveContextMenuOrigin(placement: string, isRtl: boolean): string {
   return `${vertical} ${horizontal}`;
 }
 
+function getHostDocument(): Document | null | undefined {
+  return "document" in globalThis ? globalThis.document : undefined;
+}
+
 export function ContextMenu(props: ContextMenuProps): ReactElement {
   const {
     trigger,
@@ -85,6 +89,8 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
   const menuRef = useRef<unknown>(null);
+  const itemRefs = useRef<Map<number, unknown>>(new Map());
+  const restoreFocusRef = useRef<unknown>(null);
   const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
   const openedByLongPressRef = useRef(false);
 
@@ -180,11 +186,19 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     padding: 8,
   });
 
+  // Menu items own DOM focus (APG menu pattern) so assistive tech announces the active item.
   useEffect(() => {
     if (isOpen) {
-      focusDomElement(menuRef.current);
+      focusDomElement(itemRefs.current.get(activeFocusableIndex) ?? menuRef.current);
     }
-  }, [isOpen]);
+  }, [isOpen, activeFocusableIndex]);
+
+  // Closing from inside the menu (Escape, Tab, selection) unmounts the focused item, so hand
+  // focus back to where it was. Outside presses keep the focus the user just chose.
+  const closeMenuAndRestoreFocus = useCallback((): void => {
+    closeMenu();
+    focusDomElement(restoreFocusRef.current);
+  }, [closeMenu]);
 
   const openAt = useCallback(
     (x: number, y: number, fromLongPress: boolean): void => {
@@ -192,6 +206,9 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
         return;
       }
       openedByLongPressRef.current = fromLongPress;
+      if (!isOpen) {
+        restoreFocusRef.current = getHostDocument()?.activeElement ?? null;
+      }
       setAnchorPoint({ x, y });
       if (!fromLongPress) {
         tactile.trigger("impactMedium");
@@ -199,7 +216,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
       setActiveFocusableIndex(roving.move("Home"));
       setOpenState(true);
     },
-    [isDisabled, roving, setOpenState, tactile],
+    [isDisabled, isOpen, roving, setOpenState, tactile],
   );
 
   const longPress = useLongPress({
@@ -236,6 +253,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
         onSelect(item.id);
       }
       setOpenState(false);
+      focusDomElement(restoreFocusRef.current);
     },
     [onSelect, setOpenState, tactile],
   );
@@ -245,7 +263,14 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        closeMenu();
+        closeMenuAndRestoreFocus();
+        return;
+      }
+
+      if (event.key === "Tab") {
+        // Close without preventing default: focus returns to the opener and Tab continues from it.
+        event.stopPropagation();
+        closeMenuAndRestoreFocus();
         return;
       }
 
@@ -271,7 +296,27 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
         }
       }
     },
-    [closeMenu, roving, actionMeta.focusableToItem, activeFocusableIndex, items, handleSelectItem],
+    [
+      closeMenuAndRestoreFocus,
+      roving,
+      actionMeta.focusableToItem,
+      activeFocusableIndex,
+      items,
+      handleSelectItem,
+    ],
+  );
+
+  const handleItemKeyDown = useCallback(
+    (event: ContextKeyEvent): void => {
+      if (event.key === "Enter" || event.key === " ") {
+        // The focused item's own press handler selects it; do not select a second time here or
+        // when the event reaches the menu container.
+        event.stopPropagation();
+        return;
+      }
+      handleKeyDown(event);
+    },
+    [handleKeyDown],
   );
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
@@ -316,7 +361,11 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
       </Box>
 
       {presence.isMounted ? (
-        <PortalPrimitive disabled={portalDisabled ?? false} visible={presence.isMounted}>
+        <PortalPrimitive
+          disabled={portalDisabled ?? false}
+          layer={config.layout.zIndex.dropdown}
+          visible={presence.isMounted}
+        >
           <Box
             style={{
               position: "fixed",
@@ -440,9 +489,19 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                                 setActiveFocusableIndex(roving.setActiveIndex(focusableIdx));
                               }
                             }}
-                            onKeyDown={handleKeyDown}
+                            onKeyDown={handleItemKeyDown}
                             onPress={() => {
                               handleSelectItem(item);
+                            }}
+                            ref={(node) => {
+                              if (focusableIdx < 0) {
+                                return;
+                              }
+                              if (node === null) {
+                                itemRefs.current.delete(focusableIdx);
+                              } else {
+                                itemRefs.current.set(focusableIdx, node);
+                              }
                             }}
                             role="menuitem"
                             style={{

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
@@ -11,22 +11,6 @@ import type { ReactElement } from "react";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { DividerProps } from "../types/divider-props.js";
-
-interface AttributeNode {
-  readonly setAttribute: (name: string, value: string) => void;
-  readonly removeAttribute: (name: string) => void;
-}
-
-function isAttributeNode(node: unknown): node is AttributeNode {
-  return (
-    node !== null &&
-    typeof node === "object" &&
-    "setAttribute" in node &&
-    typeof node.setAttribute === "function" &&
-    "removeAttribute" in node &&
-    typeof node.removeAttribute === "function"
-  );
-}
 
 export function Divider(props: DividerProps): ReactElement {
   const tokens = useVolouxTokens();
@@ -111,32 +95,19 @@ export function Divider(props: DividerProps): ReactElement {
     return lineStyle;
   }, [lineStyle, props.style]);
 
-  const { ref } = props;
-  const assignRef = useCallback(
-    (node: unknown): void => {
-      if (isAttributeNode(node)) {
-        if (isDecorative) {
-          node.removeAttribute("aria-orientation");
-        } else {
-          node.setAttribute("aria-orientation", orientation);
-        }
-      }
-      if (typeof ref === "function") {
-        ref(node);
-      } else if (ref !== null && ref !== undefined) {
-        ref.current = node;
-      }
-    },
-    [isDecorative, orientation, ref],
-  );
+  // A separator's children are presentational, so a visible text label only reaches
+  // assistive technology as the separator's name.
+  const labelledName =
+    props.ariaLabel ?? (typeof props.label === "string" ? props.label : undefined);
 
   if (hasLabel && orientation === "horizontal") {
     return (
       <Box
         ariaHidden={isDecorative ? true : undefined}
-        ariaLabel={props.ariaLabel}
+        ariaLabel={isDecorative ? props.ariaLabel : labelledName}
+        ariaOrientation={isDecorative ? undefined : orientation}
         id={props.id}
-        ref={assignRef}
+        ref={props.ref}
         role={isDecorative ? "none" : "separator"}
         style={labelWrapperStyle}
         testId={props.testId}
@@ -154,8 +125,9 @@ export function Divider(props: DividerProps): ReactElement {
     <Box
       ariaHidden={isDecorative ? true : undefined}
       ariaLabel={props.ariaLabel}
+      ariaOrientation={isDecorative ? undefined : orientation}
       id={props.id}
-      ref={assignRef}
+      ref={props.ref}
       role={isDecorative ? "none" : "separator"}
       style={standaloneStyle}
       testId={props.testId}
