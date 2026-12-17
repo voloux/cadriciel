@@ -1,6 +1,17 @@
+[Voloux Documentation Hub](../README.md) / [Server Platform](./README.md) / API Reference
+
 # Voloux Server API Reference
 
-This reference documents every public builder, runtime class, option interface, and return contract across the `@voloux/server` cross-layer substrate and six architectural layers. Every signature reflects the compiled declarations in `packages/server/dist/`.
+This reference documents every public builder, runtime class, option interface, and return contract across the `@voloux/server` cross-layer substrate and six architectural layers. Every signature reflects the canonical TypeScript sources in `packages/server/src/`.
+
+| Field              | Value                                          |
+| ------------------ | ---------------------------------------------- |
+| Package Version    | `0.1.0`                                        |
+| Scope              | Cross-layer substrates and Layers 1–6          |
+| Runtime Target     | Node.js `>=24.7.0` (OpenSSL 3.5+) / ES2024     |
+| Normative Standard | RFC 2119 (`MUST`, `MUST NOT`, `SHOULD`, `MAY`) |
+
+_Source: `packages/server/package.json`._
 
 ## 1. Schema Engine (`@voloux/server/schema-engine`)
 
@@ -26,14 +37,14 @@ Build object, primitive, collection, and union schemas through the frozen `schem
 | `schema.record(value)`      | `Readonly<Record<string, TValue>>` | Validates every value in a plain object map                                          |
 | `schema.union(variants)`    | Union of variant outputs           | Matches the first passing branch in order                                            |
 
-_Source: `packages/server/dist/schema-engine/builders/schema.d.ts` and `packages/server/dist/schema-engine/types/*.d.ts`._
+_Source: `packages/server/src/schema-engine/builders/schema.ts` and `packages/server/src/schema-engine/types/*.ts`._
 
 Every `SchemaNode` supports universal lifecycle and security modifiers. Downstream observability, persistence, and client compiler subsystems inspect these metadata tags automatically.
 
 - **Optionality and defaults:** `.optional()`, `.nullable()`, and `.default(value)`.
 - **Security tags:** `.pii()` (replaces values with `[REDACTED:PII]` in telemetry), `.secret()` (replaces values with `[REDACTED:SECRET]`), `.encrypted()` (enables Layer 5 envelope encryption), and `.blindIndexed()` (generates keyed HMAC lookup tokens for exact-match queries).
 - **Lifecycle tags:** `.immutable()`, `.deprecated(sunsetDate)`, and `.describe(description)`.
-- **Validation execution:** Call `.parse(value, path?)` for one-off validation or `.compile()` once at startup to obtain a reusable `CompiledValidator<TOutput>`. Object validators strip undeclared keys by default unless `.passthrough("audited reason")` is attached.
+- **Validation execution:** Call `.parse(value, path?)` for one-off validation or `.compile()` once at startup to obtain a reusable `CompiledValidator<TOutput>`. Object validators strip undeclared keys by default unless callers attach `.passthrough("audited reason")`.
 
 ```ts
 import { schema } from "@voloux/server/schema-engine";
@@ -71,7 +82,7 @@ Emit standards-compliant specifications and detect breaking contract changes fro
 | `ProtobufGenerator`    | `generate({ packageName, serviceName, contracts })`                | Protobuf `proto3` service and message source string             |
 | `ContractDiffAnalyzer` | `diffSchemas(prev, next, direction?)`, `diffContracts(prev, next)` | `SchemaDiffReport` with `breaking` boolean and `issues[]`       |
 
-_Source: `packages/server/dist/schema-engine/generators/*.d.ts` and `packages/server/dist/schema-engine/diff/contract_diff_analyzer.d.ts`._
+_Source: `packages/server/src/schema-engine/generators/*.ts` and `packages/server/src/schema-engine/diff/contract_diff_analyzer.ts`._
 
 ## 2. Typed Result Pipeline (`@voloux/server/result-pipeline`)
 
@@ -98,9 +109,9 @@ Every platform error classifies into one of five canonical fault classes carryin
 | `transientFault(code, message, retryAfterMs?)` | `TransientInfrastructureFault` | `503` (or `429` for rate limits) | `UNAVAILABLE`                            | `true`            |
 | `internalFault(correlationId?)`                | `InternalFault`                | `500`                            | `INTERNAL`                               | `false`           |
 
-_Source: `packages/server/dist/result-pipeline/builders/*.d.ts` and `packages/server/src/controller/protocol/protocol_error_mapper.ts`._
+_Source: `packages/server/src/result-pipeline/builders/*.ts` and `packages/server/src/controller/protocol/protocol_error_mapper.ts`._
 
-Wrap untrusted third-party driver or callback boundaries with `BoundaryContainmentRunner.run(options, fn)`. Any unexpected exception is caught, scrubbed through `options.redactMessage`, reported to `options.onUnhandledException`, and returned as a sanitized `InternalFault`.
+Wrap untrusted third-party driver or callback boundaries with `BoundaryContainmentRunner.run(options, fn)`. The runner catches any unexpected exception, scrubs it through `options.redactMessage`, reports it to `options.onUnhandledException`, and returns a sanitized `InternalFault`.
 
 ```ts
 import { BoundaryContainmentRunner, ok, SchemaRedactor } from "@voloux/server";
@@ -131,7 +142,7 @@ Use `ValueObject`, `Entity`, and `AggregateRoot` with private constructors and s
 | `AggregateRoot<TId, TProps, TEvent>` | Identity equality plus version and event buffer | `version`, `protected incrementVersion()`, `protected recordEvent(e)`, `peekEvents()`, `pullEvents()`, `clearEvents()` |
 | `createBrandedId(tag, value)`        | Nominal TypeScript `EntityId<TTag>` token       | Prevents mixing `AccountId` and `PayoutId` at compile time                                                             |
 
-_Source: `packages/server/dist/domain/primitives/*.d.ts` and `packages/server/dist/domain/types/*.d.ts`._
+_Source: `packages/server/src/domain/primitives/*.ts` and `packages/server/src/domain/types/*.ts`._
 
 ### Deterministic Time and Identity Ports
 
@@ -156,7 +167,7 @@ Three cross-cutting Node.js subsystems propagate request state, validate the dep
 | `recordWrite`                         | `recordWrite(scopeKey, monotonicMs)`                   | Records a write timestamp for `readYourWrites` replica routing         |
 | `setFencingToken` / `getFencingToken` | `setFencingToken(key, token)` / `getFencingToken(key)` | Attaches monotonic lock fencing tokens to downstream writes            |
 
-_Source: `packages/server/dist/execution-context/runtime/ambient_context_store.d.ts` and `packages/server/dist/execution-context/types/execution_context_frame.d.ts`._
+_Source: `packages/server/src/execution-context/runtime/ambient_context_store.ts` and `packages/server/src/execution-context/types/execution_context_frame.ts`._
 
 Use `TraceContextPropagator.parseInbound(headers, defaultTimeoutMs)` and `TraceContextPropagator.serialize(frame)` to parse and emit W3C `traceparent`, `tracestate`, `x-correlation-id`, `x-tenant-id`, `x-deadline-ms`, and `grpc-timeout` headers.
 
@@ -201,7 +212,7 @@ Pass a `ContractDef` to `defineContract(...)`. The `const TErrors` and `const TP
 | `input` / `output` | `AnySchemaNode`                                                                                                         | Enforced with unknown-field stripping at ingress and egress                              |
 | `errors`           | `readonly string[]`                                                                                                     | Exhaustive compile-time domain error union                                               |
 
-_Source: `packages/server/dist/api-contract/types/contract_def.d.ts` and `packages/server/dist/api-contract/types/*.d.ts`._
+_Source: `packages/server/src/api-contract/types/contract_def.ts` and `packages/server/src/api-contract/types/*.ts`._
 
 ### Service Catalogs, Versioning, and Wire Framing
 
@@ -265,9 +276,9 @@ Declare a service with `defineService({ name, inject, requiredCapabilities?, met
 | `resilience`     | `ResiliencePipeline`            | Timeouts, idempotent retries, circuit breakers, bulkheads, and hedged reads                     |
 | `clock` / `ids`  | `ClockPort` / `IdGeneratorPort` | Deterministic time and UUIDv7 generation                                                        |
 
-_Source: `packages/server/dist/service/types/service_context.d.ts`._
+_Source: `packages/server/src/service/types/service_context.ts`._
 
-Use `defineAclMapper({ toDomain, toDto })` to isolate wire DTO shapes from internal domain models cleanly. Returning `Err` or throwing inside `tx.run(...)` rolls back the transaction and discards staged outbox events and deferred cache invalidations automatically. Nested `tx.run(...)` calls reuse the active transaction via SQL savepoints unless `{ propagation: "requiresNew" }` is set.
+Use `defineAclMapper({ toDomain, toDto })` to isolate wire DTO shapes from internal domain models cleanly. Returning `Err` or throwing inside `tx.run(...)` rolls back the transaction and discards staged outbox events and deferred cache invalidations automatically. Nested `tx.run(...)` calls reuse the active transaction via SQL savepoints unless callers pass `{ propagation: "requiresNew" }`.
 
 ### Outbox Relay, Inbox Deduplication, and Resilience Primitives
 
@@ -291,13 +302,13 @@ Declare an internal service with `defineInternalService({ name, inject, auditMet
 | `audit`          | `AuditLedger`                   | Direct access to structured audit recording and verification                                  |
 | `clock` / `ids`  | `ClockPort` / `IdGeneratorPort` | Deterministic time and identity injection                                                     |
 
-_Source: `packages/server/dist/internal-service/types/internal_service_context.d.ts`._
+_Source: `packages/server/src/internal-service/types/internal_service_context.ts`._
 
 Use `locks.withLock(resourceKey, { ttlMs?, renewIntervalMs?, acquireTimeoutMs?, retryDelayMs? }, async (lock) => ...)` to guard critical sections. While the callback executes, the runtime binds `lock.fencingToken` into the active `AmbientContextStore` so Layer 5 writes reject stale updates from paused workers automatically.
 
 ## 9. Layer 5: Persistence (`@voloux/server/persistence`)
 
-Layer 5 abstracts storage and multi-tier caching behind domain repositories while enforcing tenant isolation, soft-delete defaults, envelope encryption, blind indexes, read-your-writes routing, and query ceilings.
+Layer 5 abstracts storage and multi-tier caching behind domain repositories while enforcing tenant isolation, soft-delete defaults, envelope encryption, blind indexes, read-after-write consistency routing, and query ceilings.
 
 ### `defineRepository` and `TypedStore<TRecord>`
 
@@ -316,7 +327,7 @@ Pass a plain record `type` or `interface` as `TRecord` to `defineRepository<TRec
 | `saveAggregate(aggregate, record, options?)` | Saves record, stages buffered `AggregateRoot` domain events in the active transaction outbox, and clears events only on commit      |
 | `withNative(options, fn)`                    | Governed native driver callback requiring `vendor`, `operation`, and `tenantScopeAttested: true` with active span and deadline      |
 
-_Source: `packages/server/dist/persistence/types/typed_store.d.ts` and `packages/server/dist/persistence/types/repository_config.d.ts`._
+_Source: `packages/server/src/persistence/types/typed_store.ts` and `packages/server/src/persistence/types/repository_config.ts`._
 
 ### Multi-Tier Caching, Consistency, and Query Guardrails
 
@@ -339,6 +350,6 @@ Layer 6 implements the universal storage, cache, lock, broker, and transport por
 | `standardAdapters`                                                                                                                              | `AdapterRegistry`                       | Pre-registered map (`memory`, `postgres`, `valkey`, `nats`, `http`, `kms-pqc`) for `bootstrapPlatform`                                             |
 | `inMemoryDatabase()`, `inMemoryCache()`, `inMemoryBroker()`, `inMemoryTransport()`, `inMemorySecrets()`, `inMemoryBucket()`, `inMemorySearch()` | Certified test adapters                 | Full transactional savepoint rollback, fencing tokens, singleflight, DLQ, and zero-Docker speed                                                    |
 
-_Source: `packages/server/dist/database-cache/factories/*.d.ts` and `packages/server/dist/database-cache/adapters/*.d.ts`._
+_Source: `packages/server/src/database-cache/factories/*.ts` and `packages/server/src/database-cache/adapters/*.ts`._
 
 Inspect Layer 6 runtime helpers when building custom drivers. `ConnectionPoolManager` enforces bounded pool sizing and dynamic credential rotation, while `ReplicaFailoverRouter` ejects unhealthy or lagging replicas. `SchemaDriftGuard` verifies migration checksums on boot, and `DriverTelemetryScrubber` strips bound parameters from SQL and cache command logs.

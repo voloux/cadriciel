@@ -24,6 +24,6 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@voloux/style": "workspace:*"
+    "@voloux/quality": "workspace:*"
   }
 }

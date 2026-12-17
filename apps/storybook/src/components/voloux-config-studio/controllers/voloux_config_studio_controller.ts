@@ -9,7 +9,7 @@ import type { VolouxConfig } from "@voloux/ui/config";
 import type { CompiledTokenSet, ContrastAuditEntry, SchemeTokenSet } from "@voloux/ui/tokens";
 
 import type { FlatConfigControls } from "../../../types/flat_config_controls.js";
-import type { StudioBrandTheme } from "../../../types/studio_brand_theme.js";
+import type { StudioThemeProfile } from "../../../types/studio_theme_profile.js";
 import type { AuditFilter } from "../types/audit_filter.js";
 import type { StringControlKey } from "../types/string_control_key.js";
 import type { StudioTab } from "../types/studio_tab.js";
@@ -114,9 +114,9 @@ export class VolouxConfigStudioController extends BaseController<
     this.#props.onChangeControls({ ...this.#props.controls, [key]: value });
   }
 
-  selectBrandTheme(theme: StudioBrandTheme): void {
-    this.model.setActiveBrandId(theme.id);
-    this.#props.onApplyJsonConfig(theme.config);
+  selectThemeProfile(profile: StudioThemeProfile): void {
+    this.model.setActiveProfileId(profile.id);
+    this.#props.onApplyJsonConfig(profile.config);
   }
 
   resetPreset(): void {

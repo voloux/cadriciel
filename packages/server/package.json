@@ -115,7 +115,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
-    "@voloux/style": "workspace:*"
+    "@voloux/quality": "workspace:*"
   },
   "engines": {
     "node": ">=22.0.0"

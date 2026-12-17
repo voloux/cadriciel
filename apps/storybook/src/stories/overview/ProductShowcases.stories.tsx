@@ -867,7 +867,7 @@ const VOLOUX_CONFIG_BEFORE = `{
   "$schema": "https://voloux.dev/schemas/config-v1.json",
   "version": "1.0",
   "preset": "elevated",
-  "palette": { "brand": "#2563EB", "neutral": "#64748B" },
+  "palette": { "brand": "#122645", "neutral": "#56606D" },
   "geometry": { "spacingUnit": 4, "radiusBase": 8 },
   "color": { "scheme": "system", "contrast": "standard" },
   "surface": {
@@ -879,11 +879,11 @@ const VOLOUX_CONFIG_AFTER = `{
   "$schema": "https://voloux.dev/schemas/config-v1.json",
   "version": "1.0",
   "preset": "elevated",
-  "palette": { "brand": "#2563EB", "neutral": "#64748B" },
-  "geometry": { "spacingUnit": 4, "radiusBase": 10 },
+  "palette": { "brand": "#122645", "neutral": "#56606D" },
+  "geometry": { "spacingUnit": 4, "radiusBase": 8 },
   "color": { "scheme": "system", "contrast": "apca-strict" },
   "surface": {
-    "elevation": { "model": "layered-shadow", "intensity": 0.85, "shadowTint": "brand" }
+    "elevation": { "model": "layered-shadow", "intensity": 1, "shadowTint": "neutral" }
   },
   "motion": { "profile": "snappy" }
 }`;
@@ -941,7 +941,7 @@ const INITIAL_COPILOT_MESSAGES: readonly ChatMessage[] = [
     senderName: "Voloux Copilot",
     avatarText: "VC",
     timestamp: "10:12",
-    body: "Completed schema validation and OKLCH ramp audit across all 8 semantic tones. Upgrading contrast to apca-strict eliminates 2 low-contrast warning pairs in dark mode while keeping your exact #2563EB brand seed.",
+    body: "Completed schema validation and OKLCH ramp audit across all 8 semantic tones. Upgrading contrast to apca-strict verifies all 40 Light and Dark pairs while preserving your exact #122645 brand seed.",
   },
 ];
 

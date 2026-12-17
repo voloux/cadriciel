@@ -6,7 +6,7 @@
 
 Verify these runtime and compiler requirements before adding `@voloux/server` to a service package.
 
-- **Node.js runtime:** Production deployments target Node.js `>=24.7.0` (OpenSSL 3.5+ LTS) for native `ML-KEM-768`, `ML-DSA-65`, `SLH-DSA-SHA2-128s`, and hybrid TLS 1.3 (`X25519MLKEM768`). Node.js `>=22.20.0` is supported for development via `allowNode22Shim: true`.
+- **Node.js runtime:** Production deployments target Node.js `>=24.7.0` (OpenSSL 3.5+ LTS) for native `ML-KEM-768`, `ML-DSA-65`, `SLH-DSA-SHA2-128s`, and hybrid TLS 1.3 (`X25519MLKEM768`). Node.js `>=22.20.0` works for local development when configured with `allowNode22Shim: true`.
 - **TypeScript compiler:** Enable `strict: true`, `exactOptionalPropertyTypes: true`, and `noUncheckedIndexedAccess: true` in `tsconfig.json`.
 
 ## Documentation Suite
@@ -15,7 +15,8 @@ Use the full documentation suite under `docs/server/` for guided walkthroughs, e
 
 | Guide                                                                             | Topics Covered                                                                                               |
 | :-------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
-| [API Usage Guide and Quick Start](../../docs/server/README.md)                    | Prerequisites, 21-subpath export map, architectural flowchart, and five-minute quick start                   |
+| [Voloux Documentation Hub](../../docs/README.md)                                  | Repository-wide architecture specification, governance policies, and cross-package guide hub                 |
+| [API Usage Guide and Quick Start](../../docs/server/README.md)                    | Prerequisites, 22-export map, architectural flowchart, and five-minute quick start                           |
 | [API Reference](../../docs/server/api-reference.md)                               | Complete signatures, options, defaults, and examples for substrates and Layers 1–6                           |
 | [Configuration and Operations](../../docs/server/configuration-and-operations.md) | Six-tier config, zero-hardcoding cloud bootstrap, post-quantum cryptography, preflight, shutdown, and CLI    |
 | [Infrastructure and RPC Clients](../../docs/server/infrastructure-and-rpc.md)     | Ten cloud-agnostic resource primitives, provisioner drivers, zero-Node RPC compiler, and east-west transport |
@@ -102,7 +103,7 @@ Run the workspace verification scripts and the bundled `voloux-server` CLI from 
 ```bash
 pnpm --filter @voloux/server run build
 pnpm --filter @voloux/server run check-types
-pnpm exec voloux-style check packages/server
+pnpm exec voloux-quality check packages/server
 pnpm --filter @voloux/server run test
 npx voloux-server audit runtime
 npx voloux-server audit boundaries packages/server/src
@@ -110,3 +111,7 @@ npx voloux-server audit native packages/server/src
 ```
 
 Every command returns exit code `0` when types, style rules, layer boundaries, and conformance suites pass.
+
+## License
+
+MIT. See [LICENSE](../../LICENSE).

@@ -16,6 +16,7 @@ Use the full documentation suite under `docs/agents/` for guided walkthroughs, e
 
 | Guide                                                                                           | Topics Covered                                                                                                          |
 | :---------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| [Voloux Documentation Hub](../../docs/README.md)                                                | Repository-wide architecture specification, governance policies, and cross-package guide hub                            |
 | [API Usage Guide and Quick Start](../../docs/agents/README.md)                                  | Prerequisites, eight-plane architecture, 13-subpath export map, protocol boundaries, and four-step quick start          |
 | [API Reference](../../docs/agents/api-reference.md)                                             | Exhaustive signatures, options, defaults, Section 4.2 interfaces, and all 23 `AgentErrorCode` entries across 12 modules |
 | [Protocols, Capabilities, and Memory](../../docs/agents/protocols-capabilities-and-memory.md)   | Model Gateway failover, AG-UI, WebRTC voice, four-tier bitemporal memory, hybrid RAG, MCP 2026-07-28, Skills, sandboxes |
@@ -110,10 +111,14 @@ Run workspace verification and the bundled `voloux-agents` CLI from the reposito
 ```bash
 pnpm --filter @voloux/agents run build
 pnpm --filter @voloux/agents run check-types
-pnpm exec voloux-style check packages/agents
+pnpm exec voloux-quality check packages/agents
 pnpm --filter @voloux/agents run test
 node packages/agents/bin/voloux-agents.mjs verify
 node packages/agents/bin/voloux-agents.mjs audit boundaries packages/agents/src
 ```
 
 Every command returns exit code `0` when TypeScript types, style rules, plane boundaries, and all nine Section 6 verification gates pass.
+
+## License
+
+MIT. See [LICENSE](../../LICENSE).

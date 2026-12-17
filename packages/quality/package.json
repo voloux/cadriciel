@@ -1,0 +1,67 @@
+{
+  "name": "@voloux/quality",
+  "version": "0.1.0",
+  "description": "Publishable TypeScript quality enforcement suite with Oxlint, oxlint-tsgolint, Oxfmt, strict TypeScript presets, custom architecture AST rules, and the voloux-quality CLI.",
+  "license": "MIT",
+  "bin": {
+    "voloux-quality": "./bin/voloux-quality.mjs"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "tsconfig",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./oxlint": {
+      "types": "./dist/oxlint/index.d.ts",
+      "default": "./dist/oxlint/index.js"
+    },
+    "./oxfmt": {
+      "types": "./dist/oxfmt/index.d.ts",
+      "default": "./dist/oxfmt/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin/index.d.ts",
+      "default": "./dist/plugin/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli/index.d.ts",
+      "default": "./dist/cli/index.js"
+    },
+    "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/electron-react.json": "./tsconfig/electron-react.json",
+    "./tsconfig/native-react.json": "./tsconfig/native-react.json",
+    "./tsconfig/node.json": "./tsconfig/node.json",
+    "./tsconfig/universal-react.json": "./tsconfig/universal-react.json",
+    "./tsconfig/web.json": "./tsconfig/web.json",
+    "./tsconfig/web-react.json": "./tsconfig/web-react.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "check-types": "tsc --project tsconfig.build.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
+    "test": "node --test ./tests/*.test.ts"
+  },
+  "dependencies": {
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

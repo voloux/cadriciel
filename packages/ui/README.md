@@ -36,9 +36,9 @@ Running the bundled `voloux-ui` CLI requires Node.js `>=22.0.0`.
    export function App() {
      return (
        <VolouxProvider config={config}>
-         <Stack direction="row" gap="md" align="center">
+         <Stack direction="horizontal" gap="3" align="center">
            <Icon name="check-circle" size="md" tone="success" />
-           <Button variant="solid">Save Changes</Button>
+           <Button emphasis="solid">Save Changes</Button>
          </Stack>
        </VolouxProvider>
      );
@@ -62,9 +62,11 @@ Running the bundled `voloux-ui` CLI requires Node.js `>=22.0.0`.
 | `@voloux/ui/config`     | `ConfigController`, `ConfigModel`, `ConfigSchemaModel`, `configSchema`, `presetDefinitions`, and `validPresets`                                                              |
 | `@voloux/ui/tokens`     | `TokenCompilerController`, `ContrastAuditController`, `ColorSpaceController`, `ContrastGuardModel`, `WebCssView`, `TailwindThemeCssView`, and `NativeTokenModuleView`        |
 | `@voloux/ui/core`       | Shared MVC base classes (`BaseModel`, `BaseController`, `BaseView`, `BaseStyleResolver`, `useMvcController`), `ElectronBridgeController`, and state machine modules          |
+| `@voloux/ui/i18n`       | `VolouxI18nProvider`, `useVolouxMessages`, `formatMessage`, `enMessages`, and 10 tree-shakeable locale bundles (`@voloux/ui/i18n/locales/{en,es,fr,de,ja,zh,ar,he,pt,ko}`)   |
 | `@voloux/ui/motion`     | `SpringSolverController`, `MotionTimingController`, `HapticsController`, `MotionView`, `useSpringValue`, `useHaptics`, and `useTactileAudio`                                 |
 | `@voloux/ui/surface`    | `VolouxProvider`, `SurfaceFrame`, `InteractiveSurface`, `ThemeController`, `BreakpointController`, `useVolouxConfig`, `useVolouxTokens`, and `useColorScheme`                |
 | `@voloux/ui/primitives` | Cross-platform primitives (`Box`, `TextPrimitive`, `Icon`, `VectorCanvas`), `IconRegistryController`, and Web, React Native, and Electron adapter contexts                   |
+| `@voloux/ui/testing`    | First-party semantic testing harnesses (`ButtonHarness`, `ModalHarness`, `SelectHarness`, `ComboboxHarness`, `DataTableHarness`, and seven more) plus `HarnessDomController` |
 | `@voloux/ui/cli`        | Programmatic MVC CLI controllers (`VolouxCliController`, `InitCommandController`, `ValidateCommandController`, `CompileCommandController`, `AuditContrastCommandController`) |
 | `@voloux/ui/<domain>`   | 12 domain barrels: `layout`, `typography`, `actions`, `forms`, `selection`, `temporal`, `navigation`, `overlays`, `feedback`, `collections`, `media`, `surfaces`             |
 
@@ -87,6 +89,7 @@ Every command exits with code `1` and writes a readable message to stderr when t
 
 Read the full documentation set in the repository:
 
+- [Voloux Documentation Hub](../../docs/README.md)
 - [UI Documentation Index](../../docs/ui/README.md)
 - [Configuration Reference](../../docs/ui/configuration-reference.md)
 - [Presets and Recipes](../../docs/ui/presets-and-recipes.md)

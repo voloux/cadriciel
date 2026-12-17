@@ -4,13 +4,19 @@ import type { StorybookConfig } from "@storybook/react-vite";
 
 const STORY_SORT_ORDER = [
   "Getting Started",
-  ["Welcome", "Configuration & CLI", "Architecture, Tokens & Presets", "Accessibility & Contrast"],
+  [
+    "Welcome",
+    "Using the Library",
+    "Foundations & Tokens",
+    "Configuration Reference",
+    "Architecture & Presets",
+    "Accessibility & Standards",
+  ],
   "Design Labs",
   [
-    "Product Showcases",
     "Configuration Playground",
-    "Brand Fidelity Benchmark",
     "Design Tokens & Contrast Matrix",
+    "Product Showcases",
     "Motion Physics Lab",
     "Advanced Interactions Lab",
     "All 126 Components Gallery",

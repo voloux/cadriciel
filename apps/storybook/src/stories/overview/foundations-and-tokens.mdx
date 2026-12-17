@@ -1,0 +1,464 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Getting Started/Foundations & Tokens" />
+
+# Foundations & Design Tokens
+
+**Voloux Uniform** is Voloux's canonical enterprise visual language. Every color, surface elevation, typographic step, spacing interval, control height, and corner radius is compiled deterministically from `voloux.config.json` into layered CSS custom properties (`--vx-*`), Tailwind v4 `@theme` variables, and React Native token modules.
+
+---
+
+## Three-Tier Token Architecture
+
+Voloux enforces strict separation across three token tiers so Light Mode, Dark Mode, High Contrast, and product themes require zero component source edits:
+
+1. **Tier 1 — Primitive Scales:** 8 semantic tones (`neutral`, `brand`, `secondary`, `accent`, `success`, `warning`, `danger`, `info`) × 12 perceptually uniform OKLCH lightness steps (`--vx-<tone>-1` through `--vx-<tone>-12`, plus `--vx-<tone>-on-solid`), with wide-gamut Display-P3 progression inside `@supports` and `@media (color-gamut: p3)`.
+2. **Tier 2 — Semantic Aliases:** Role-bound tokens (`--vx-canvas`, `--vx-surface`, `--vx-surface-recessed`, `--vx-fg`, `--vx-fg-muted`, `--vx-border-subtle`, `--vx-border-strong`, `--vx-action-primary`, `--vx-focus-ring`, `--vx-scrim`) mapped per color scheme.
+3. **Tier 3 — Component Overrides:** Optional targeted overrides declared in `defaults.tokens` (`--vx-comp-button-radius`, `--vx-comp-input-radius`, `--vx-comp-card-radius`, `--vx-comp-modal-radius`, `--vx-comp-popover-radius`, `--vx-comp-toast-radius`).
+
+---
+
+## Voloux Uniform Semantic Color Tokens
+
+Voloux Uniform pairs cool steel-slate surfaces with warm charcoal and parchment inks, anchored by deep Voloux Navy (`#122645`) in Light Mode, luminous Steel Blue (`#95B0D9`) in Dark Mode, and calibrated Gold (`#D6A021`) accents.
+
+### Surfaces & Backgrounds
+
+<table>
+  <thead>
+    <tr>
+      <th>Semantic Role</th>
+      <th>CSS Custom Property</th>
+      <th>Light Mode</th>
+      <th>Dark Mode</th>
+      <th>Usage</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Canvas</td>
+      <td>
+        <code>--vx-canvas</code>
+      </td>
+      <td>
+        <code>#E2E9F2</code>
+      </td>
+      <td>
+        <code>#161B23</code>
+      </td>
+      <td>Primary application backdrop and page frame</td>
+    </tr>
+    <tr>
+      <td>Surface</td>
+      <td>
+        <code>--vx-surface</code>
+      </td>
+      <td>
+        <code>#F7FAFE</code>
+      </td>
+      <td>
+        <code>#2B333E</code>
+      </td>
+      <td>Section containers, cards, panels, and navigation bars</td>
+    </tr>
+    <tr>
+      <td>Surface Recessed</td>
+      <td>
+        <code>--vx-surface-recessed</code>
+      </td>
+      <td>
+        <code>#CCD5DF</code>
+      </td>
+      <td>
+        <code>#0C1015</code>
+      </td>
+      <td>Sunken wells, inset code blocks, and dark-mode input fields</td>
+    </tr>
+    <tr>
+      <td>Border Subtle</td>
+      <td>
+        <code>--vx-border-subtle</code>
+      </td>
+      <td>
+        <code>#CCD5DF</code>
+      </td>
+      <td>
+        <code>#3E4753</code>
+      </td>
+      <td>Hairline dividers, table rules, and resting surface strokes</td>
+    </tr>
+    <tr>
+      <td>Border Strong</td>
+      <td>
+        <code>--vx-border-strong</code>
+      </td>
+      <td>
+        <code>#B0B9C4</code>
+      </td>
+      <td>
+        <code>#56606D</code>
+      </td>
+      <td>Interactive control borders, hover/active edges, and high-contrast outlines</td>
+    </tr>
+  </tbody>
+</table>
+
+### Actions, Typography & Status Semantics
+
+<table>
+  <thead>
+    <tr>
+      <th>Semantic Role</th>
+      <th>CSS Custom Property</th>
+      <th>Light Mode</th>
+      <th>Dark Mode</th>
+      <th>Contrast Verification</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Primary Action</td>
+      <td>
+        <code>--vx-brand-9</code> / <code>--vx-action-primary</code>
+      </td>
+      <td>
+        <code>#122645</code>
+      </td>
+      <td>
+        <code>#95B0D9</code>
+      </td>
+      <td>
+        15.12:1 (Light) / 9.38:1 (Dark) against <code>onSolid</code>
+      </td>
+    </tr>
+    <tr>
+      <td>Secondary Tone</td>
+      <td>
+        <code>--vx-secondary-9</code>
+      </td>
+      <td>
+        <code>#375583</code>
+      </td>
+      <td>
+        <code>#375583</code>
+      </td>
+      <td>7.53:1 against white</td>
+    </tr>
+    <tr>
+      <td>Accent Tone</td>
+      <td>
+        <code>--vx-accent-9</code>
+      </td>
+      <td>
+        <code>#D6A021</code>
+      </td>
+      <td>
+        <code>#D6A021</code>
+      </td>
+      <td>8.81:1 against dark ink</td>
+    </tr>
+    <tr>
+      <td>Primary Ink</td>
+      <td>
+        <code>--vx-fg</code> / <code>--vx-ink-primary</code>
+      </td>
+      <td>
+        <code>#4C453A</code>
+      </td>
+      <td>
+        <code>#F5F1EB</code>
+      </td>
+      <td>7.74:1 (Light) / 15.36:1 (Dark) on canvas</td>
+    </tr>
+    <tr>
+      <td>Muted Ink</td>
+      <td>
+        <code>--vx-fg-muted</code> / <code>--vx-ink-secondary</code>
+      </td>
+      <td>
+        <code>#6B6357</code>
+      </td>
+      <td>
+        <code>#B5ADA2</code>
+      </td>
+      <td>4.84:1 (Light) / 7.79:1 (Dark) on canvas</td>
+    </tr>
+    <tr>
+      <td>Success</td>
+      <td>
+        <code>--vx-success-9</code>
+      </td>
+      <td>
+        <code>#3B6E5C</code>
+      </td>
+      <td>
+        <code>#3B6E5C</code>
+      </td>
+      <td>5.88:1 against white</td>
+    </tr>
+    <tr>
+      <td>Info</td>
+      <td>
+        <code>--vx-info-9</code>
+      </td>
+      <td>
+        <code>#547184</code>
+      </td>
+      <td>
+        <code>#547184</code>
+      </td>
+      <td>5.16:1 against white</td>
+    </tr>
+    <tr>
+      <td>Warning</td>
+      <td>
+        <code>--vx-warning-9</code>
+      </td>
+      <td>
+        <code>#A67C46</code>
+      </td>
+      <td>
+        <code>#A67C46</code>
+      </td>
+      <td>APCA Lc 70.5 against white</td>
+    </tr>
+    <tr>
+      <td>Danger</td>
+      <td>
+        <code>--vx-danger-9</code>
+      </td>
+      <td>
+        <code>#994B43</code>
+      </td>
+      <td>
+        <code>#994B43</code>
+      </td>
+      <td>6.10:1 against white</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Typography Scale
+
+Voloux Uniform pairs three disciplined font roles: **Audiowide** for geometric display titles and section headings, **Inter** for high-legibility UI copy and labels (`14px` default base), and **JetBrains Mono** for code, metrics, and tabular telemetry.
+
+<table>
+  <thead>
+    <tr>
+      <th>Token Step</th>
+      <th>Font Role</th>
+      <th>Compiled Size / Line Height</th>
+      <th>Primary Application</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>displayLg</code>
+      </td>
+      <td>
+        Display (<code>Audiowide</code>)
+      </td>
+      <td>
+        <code>52px / 58px</code>
+      </td>
+      <td>Executive hero headlines and brand banners</td>
+    </tr>
+    <tr>
+      <td>
+        <code>displayMd</code>
+      </td>
+      <td>
+        Display (<code>Audiowide</code>)
+      </td>
+      <td>
+        <code>37px / 42px</code>
+      </td>
+      <td>Page-level titles and primary workspace headers</td>
+    </tr>
+    <tr>
+      <td>
+        <code>displaySm</code>
+      </td>
+      <td>
+        Display / Mono (<code>28px / 34px</code>)
+      </td>
+      <td>
+        <code>28px / 34px</code>
+      </td>
+      <td>
+        Section titles and KPI figures (<code>tabular-nums</code>)
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>xl</code>
+      </td>
+      <td>
+        Display (<code>Audiowide</code>)
+      </td>
+      <td>
+        <code>21px / 26px</code>
+      </td>
+      <td>Card group headers and sub-section headings</td>
+    </tr>
+    <tr>
+      <td>
+        <code>lg</code>
+      </td>
+      <td>
+        Sans (<code>Inter</code>)
+      </td>
+      <td>
+        <code>16px / 24px</code>
+      </td>
+      <td>Lead prose, modal titles, and elevated descriptions</td>
+    </tr>
+    <tr>
+      <td>
+        <code>md</code> (Default)
+      </td>
+      <td>
+        Sans (<code>Inter</code>)
+      </td>
+      <td>
+        <code>14px / 20px</code>
+      </td>
+      <td>Default body copy, form inputs, and standard buttons</td>
+    </tr>
+    <tr>
+      <td>
+        <code>sm</code>
+      </td>
+      <td>
+        Sans (<code>Inter</code>)
+      </td>
+      <td>
+        <code>12px / 16px</code>
+      </td>
+      <td>Helper text, captions, table metadata, and compact labels</td>
+    </tr>
+    <tr>
+      <td>
+        <code>xs</code>
+      </td>
+      <td>Sans / Mono</td>
+      <td>
+        <code>10px / 12px</code>
+      </td>
+      <td>Overline metadata, micro badges, and keycaps</td>
+    </tr>
+  </tbody>
+</table>
+
+- **Tabular Numerals:** `typographyScale.tabularNumerals: true` enforces `font-variant-numeric: tabular-nums` across KPI cards, tables, pagination, and numeric inputs.
+- **Zero Weight-Shift Jitter:** `typographyScale.preventWeightShift: true` reserves bold label geometry on active tabs and segmented controls so horizontal navigation never shifts on hover or selection.
+- **Optical Wrapping:** Headings apply `text-wrap: balance`; multi-line descriptions apply `text-wrap: pretty`.
+
+---
+
+## Spacing Grid & Uniform Control Height Contract
+
+Spacing derives from a `4px` atomic grid (`geometry.spacingUnit: 4`), scaled deterministically by `geometryScale.density` (`compact: 0.85×`, `comfortable: 1.0×`, `spacious: 1.2×`). Control heights align across buttons, inputs, selects, and segmented controls via `geometryScale.controlHeightRatio: 0.9`:
+
+<table>
+  <thead>
+    <tr>
+      <th>Size Token</th>
+      <th>CSS Variable</th>
+      <th>Compiled Height (Comfortable)</th>
+      <th>Coarse-Pointer Touch Target</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>xs</code>
+      </td>
+      <td>
+        <code>--vx-height-xs</code>
+      </td>
+      <td>
+        <code>25px</code>
+      </td>
+      <td>
+        Expanded to <code>44px × 44px</code> on coarse pointers
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>sm</code>
+      </td>
+      <td>
+        <code>--vx-height-sm</code>
+      </td>
+      <td>
+        <code>31px</code>
+      </td>
+      <td>
+        Expanded to <code>44px × 44px</code> on coarse pointers
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>md</code> (Default)
+      </td>
+      <td>
+        <code>--vx-height-md</code>
+      </td>
+      <td>
+        <code>36px</code>
+      </td>
+      <td>
+        Expanded to <code>44px × 44px</code> on coarse pointers
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>lg</code>
+      </td>
+      <td>
+        <code>--vx-height-lg</code>
+      </td>
+      <td>
+        <code>43px</code>
+      </td>
+      <td>
+        Expanded to <code>44px × 44px</code> on coarse pointers
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>xl</code>
+      </td>
+      <td>
+        <code>--vx-height-xl</code>
+      </td>
+      <td>
+        <code>50px</code>
+      </td>
+      <td>
+        Exceeds <code>44px</code> minimum natively
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Border Radius, Concentric Geometry & Elevation
+
+With `geometry.radiusBase: 8`, `radiusMultiplier: 1`, and `borderRadiusCap: 999`, Voloux compiles six core radii (`none: 0px`, `xs: 4px`, `sm: 6px`, `md: 8px`, `lg: 12px`, `xl: 16px`, `full: 999px`) and applies Tier-3 component radii (`buttonRadius: "10px"`, `inputRadius: "10px"`, `popoverRadius: "12px"`, `toastRadius: "12px"`, `cardRadius: "16px"`, `modalRadius: "16px"`).
+
+When `geometryScale.concentricRadius` is enabled, nested containers compute child corner radii automatically from outer container geometry:
+
+```ts
+innerRadius = Math.min(
+  outerRadius,
+  Math.max(concentricRadiusFloor, Math.round(outerRadius - padding)),
+);
+```
+
+Elevated surfaces pair a `1px` solid border with multi-layer neutral umbra and penumbra shadows (`surface.elevation.model: "layered-shadow"`), while focusable controls render a radius-hugging `2px` glow focus ring strictly on keyboard focus (`interaction.focusRing.visibility: "keyboard-only"`).

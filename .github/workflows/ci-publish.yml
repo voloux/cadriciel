@@ -1,0 +1,165 @@
+name: CI and Publish Packages
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run pnpm publish with --dry-run without uploading to npm
+        required: false
+        default: false
+        type: boolean
+      tag:
+        description: npm dist-tag to publish under (for example, latest or next)
+        required: false
+        default: latest
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Build and Check Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Type-check workspace
+        run: pnpm check-types
+
+      - name: Run quality checks
+        run: pnpm check-quality
+
+      - name: Run test suites
+        run: pnpm test
+
+      - name: Dry-run package publish
+        run: pnpm -r --filter './packages/*' publish --dry-run --no-git-checks --access public
+
+  publish:
+    name: Publish Packages to npm
+    needs: verify
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build publishable packages
+        run: pnpm exec turbo run build --filter='./packages/*'
+
+      - name: Publish packages to npm
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          DIST_TAG: ${{ inputs.tag || 'latest' }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "${DIST_TAG}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::Invalid npm dist-tag: ${DIST_TAG}"
+            exit 1
+          fi
+
+          publish_args=(
+            -r
+            --filter "./packages/*"
+            publish
+            --no-git-checks
+            --access public
+            --report-summary
+          )
+
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            publish_args+=(--dry-run)
+          else
+            if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+              echo "::error::NPM_TOKEN secret is not set. Add NPM_TOKEN in GitHub repository secrets before publishing."
+              exit 1
+            fi
+
+            auth_file="${RUNNER_TEMP}/pnpm-publish.npmrc"
+            (
+              umask 077
+              printf '%s\n' \
+                '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' \
+                'registry=https://registry.npmjs.org/' \
+                > "${auth_file}"
+            )
+            trap 'rm -f "${auth_file}"' EXIT
+            publish_args+=(--npmrc-auth-file "${auth_file}")
+          fi
+
+          if [[ -n "${DIST_TAG}" && "${DIST_TAG}" != "latest" ]]; then
+            publish_args+=(--tag "${DIST_TAG}")
+          fi
+
+          pnpm "${publish_args[@]}"
+
+      - name: Write publish summary
+        if: always()
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+            if (!summaryPath) {
+              process.exit(0);
+            }
+            const reportPath = "pnpm-publish-summary.json";
+            if (!fs.existsSync(reportPath)) {
+              fs.appendFileSync(summaryPath, "### npm Publish Summary\n\nNo publish summary file was generated.\n");
+              process.exit(0);
+            }
+            const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+            const published = Array.isArray(report.publishedPackages) ? report.publishedPackages : [];
+            if (published.length === 0) {
+              fs.appendFileSync(summaryPath, "### npm Publish Summary\n\nNo new package versions were published.\n");
+              process.exit(0);
+            }
+            const rows = published.map((pkg) => `| \`${pkg.name}\` | \`${pkg.version}\` |`).join("\n");
+            fs.appendFileSync(
+              summaryPath,
+              `### npm Publish Summary\n\n| Package | Version |\n| --- | --- |\n${rows}\n`,
+            );
+          '

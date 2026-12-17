@@ -391,6 +391,11 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "range", min: -0.05, max: 0.1, step: 0.005 },
     table: { category: "4. Typography Scale" },
   },
+  headingLetterSpacing: {
+    description: "Dedicated letter-spacing adjustment for headings in em units.",
+    control: { type: "range", min: -0.1, max: 0.2, step: 0.005 },
+    table: { category: "4. Typography Scale" },
+  },
   headingTransform: {
     description: "Text transform applied to Heading typography.",
     control: { type: "inline-radio" },
@@ -437,13 +442,13 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     table: { category: "5. Geometry Scale" },
   },
   controlHeightRatio: {
-    description: "Ratio of standard control height to base font size.",
-    control: { type: "range", min: 1.5, max: 4, step: 0.1 },
+    description: "Scale factor applied to the uniform control height ladder (xs–xl).",
+    control: { type: "range", min: 0.5, max: 2, step: 0.05 },
     table: { category: "5. Geometry Scale" },
   },
   borderRadiusCap: {
     description: "Maximum computed border radius in pixels before full pills.",
-    control: { type: "range", min: 0, max: 120, step: 2 },
+    control: { type: "range", min: 0, max: 999, step: 1 },
     table: { category: "5. Geometry Scale" },
   },
   radiusMultiplier: {
@@ -961,6 +966,36 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
       },
     },
     options: [0, 1, 2, 3, 4, 5, 6],
+    table: { category: "10. Component Defaults" },
+  },
+  tokenButtonRadius: {
+    description: "Tier-3 CSS radius override for Button surfaces (for example, 10px).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  tokenInputRadius: {
+    description: "Tier-3 CSS radius override for Input surfaces (for example, 10px).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  tokenCardRadius: {
+    description: "Tier-3 CSS radius override for Card containers (for example, 16px).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  tokenModalRadius: {
+    description: "Tier-3 CSS radius override for Modal surfaces (for example, 16px).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  tokenPopoverRadius: {
+    description: "Tier-3 CSS radius override for Popover surfaces (for example, 12px).",
+    control: { type: "text" },
+    table: { category: "10. Component Defaults" },
+  },
+  tokenToastRadius: {
+    description: "Tier-3 CSS radius override for Toast notifications (for example, 12px).",
+    control: { type: "text" },
     table: { category: "10. Component Defaults" },
   },
 };

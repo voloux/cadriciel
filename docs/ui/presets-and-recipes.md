@@ -1,10 +1,12 @@
+[Voloux Documentation Hub](../README.md) / [UI Library](./README.md) / Presets and Recipes
+
 # Voloux Presets and Configuration Recipes
 
 Voloux ships 16 built-in presets in `presetDefinitions` keyed by a single `preset` field. Each preset configures surface material, translucency, border geometry, elevation, motion pacing, press feedback, component emphasis, radius scaling, and typographic role mapping. Applications can use any preset verbatim or layer targeted axis overrides on top without duplicating unchanged defaults.
 
 ## Complete 16-Preset Specification Matrix
 
-The matrix below enumerates every `VolouxPreset` literal and its exact baseline values resolved by `resolveConfig`. Unlisted typography roles default to `sans`; `borderRadiusCap` defaults to `9999` unless noted alongside `radiusMultiplier`.
+The matrix below enumerates every `VolouxPreset` literal and its exact baseline values resolved by `ConfigController.resolve`. Unlisted typography roles default to `sans`; `borderRadiusCap` defaults to `9999` unless noted alongside `radiusMultiplier`.
 
 | Preset            | Material       | Translucency (`opacity` / `blur`) | Border (`width` / `style` / `colorMode`) | Elevation (`model` / `shadowTint`) | Motion Profile | Press Effect     | Defaults (`button` / `input`) | Radius Multiplier | Typography Roles (`body` / `heading` / `ui`) | Target Use Case                                                       |
 | ----------------- | -------------- | --------------------------------- | ---------------------------------------- | ---------------------------------- | -------------- | ---------------- | ----------------------------- | ----------------- | -------------------------------------------- | --------------------------------------------------------------------- |
@@ -25,11 +27,11 @@ The matrix below enumerates every `VolouxPreset` literal and its exact baseline 
 | `editorial`       | `paper`        | `1` / `0`                         | `1` / `solid` / `subtle`                 | `none` / `neutral`                 | `calm`         | `tint`           | `solid` / `outline`           | `0.25`            | `serif` / `serif` / `sans`                   | Long-form journalism, digital magazines, and print-inspired readers   |
 | `terminal`        | `crt-matte`    | `1` / `0`                         | `1` / `solid` / `subtle`                 | `none` / `neutral`                 | `snappy`       | `tint`           | `outline` / `outline`         | `0.15` (cap `3`)  | `mono` / `mono` / `mono`                     | Developer CLIs, observability log viewers, and operations consoles    |
 
-_Source: `packages/ui/src/config/constants/preset-definitions.ts` and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/constants/preset_definitions.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Validated Configuration Recipes
 
-Each JSON recipe below satisfies `validateConfig()` with `ok: true` and zero validation issues. Copy any JSON recipe directly into `voloux.config.json`, or use Recipe 11 inside React or React Native trees to scope partial overrides.
+Each JSON recipe below satisfies `ConfigController.validate()` with `ok: true` and zero validation issues. Copy any JSON recipe directly into `voloux.config.json`, or use Recipe 11 inside React or React Native trees to scope partial overrides.
 
 ### Recipe 1: Minimal Enterprise SaaS
 
@@ -230,7 +232,7 @@ This configuration uses the `terminal` preset—assigning `mono` to `body`, `hea
 
 ### Recipe 8: Monochrome Dark and Light Inverter
 
-This Vercel-inspired configuration uses scheme-specific `color.brand`, `color.canvas`, `color.surface`, `color.surfaceRecessed`, `color.foreground`, and `color.border` pairs with `preserveBrandSeed: true` and `chromaScale: 0`. In dark mode, anchoring the neutral ramp to `#000000` prevents elevated surfaces from washing out while tight heading tracking and `outline` cards maintain stark hairline separation.
+This high-contrast monochrome configuration uses scheme-specific `color.brand`, `color.canvas`, `color.surface`, `color.surfaceRecessed`, `color.foreground`, and `color.border` pairs with `preserveBrandSeed: true` and `chromaScale: 0`. In dark mode, anchoring the neutral ramp to `#000000` prevents elevated surfaces from washing out while tight heading tracking and `outline` cards maintain stark hairline separation.
 
 ```json
 {
@@ -283,7 +285,7 @@ This Vercel-inspired configuration uses scheme-specific `color.brand`, `color.ca
 
 ### Recipe 9: Borderless Dark Media Player
 
-This Spotify-inspired configuration locks `color.scheme` to `"dark"`, preserves an exact green brand fill with `preserveBrandSeed: true`, and removes surface borders in favor of tonal surface stepping (`#121212` canvas, `#181818` raised cards, `#0B0B0B` recessed wells). Pill controls across buttons, inputs, badges, and tabs unify media navigation.
+This dark-first media configuration locks `color.scheme` to `"dark"`, preserves an exact green brand fill with `preserveBrandSeed: true`, and removes surface borders in favor of tonal surface stepping (`#121212` canvas, `#181818` raised cards, `#0B0B0B` recessed wells). Pill controls across buttons, inputs, badges, and tabs unify media navigation.
 
 ```json
 {
@@ -332,7 +334,7 @@ This Spotify-inspired configuration locks `color.scheme` to `"dark"`, preserves 
 
 ### Recipe 10: Tactile 3D Bottom-Lip Learning App
 
-This Duolingo-inspired configuration combines thick `"strong"` borders with the `"bottom-lip"` elevation model so raised controls project a crisp 3D vertical edge that depresses to `0px` on press. Bold uppercase button and UI labels pair with playful spring physics and segmented tab controls.
+This tactile interactive configuration combines thick `"strong"` borders with the `"bottom-lip"` elevation model so raised controls project a crisp 3D vertical edge that depresses to `0px` on press. Bold uppercase button and UI labels pair with playful spring physics and segmented tab controls.
 
 ```json
 {

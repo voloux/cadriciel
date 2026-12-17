@@ -1,5 +1,5 @@
 {
-  "extends": "@voloux/style/tsconfig/universal-react.json",
+  "extends": "@voloux/quality/tsconfig/universal-react.json",
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",

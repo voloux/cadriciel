@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / [Server Platform](./README.md) / Configuration and Operations
+
 # Configuration, Post-Quantum Security, and Operations
 
 Configure `@voloux/server` without hardcoding credentials or cloud endpoints, negotiate adapter capabilities before serving traffic, enforce post-quantum cryptography, and operate services safely through preflight, load shedding, and graceful shutdown.
@@ -19,7 +21,7 @@ Higher tiers override lower tiers recursively across nested objects. Secret valu
 | 5           | `envVars`                             | Process environment variables (`VOLOUX_*` mapped to nested paths)         |
 | 6 (Highest) | `dynamicOverrides`                    | Signed control-plane runtime overrides                                    |
 
-_Source: `packages/server/dist/config/types/layered_config_sources.d.ts` and `packages/server/src/config/loaders/layered_config_loader.ts`._
+_Source: `packages/server/src/config/types/layered_config_sources.ts` and `packages/server/src/config/loaders/layered_config_loader.ts`._
 
 When `environment === "production"`, `LayeredConfigLoader.load` scans `baseFile` and `envOverlay` for sensitive key names (`password`, `secret`, `apikey`, `token`, or `privatekey`). Startup fails if any sensitive key holds a plaintext string instead of a `secretRef` pointer.
 
@@ -53,7 +55,7 @@ Structural bindings such as active adapters, TLS certificates, and root KMS keys
 
 ## Zero-Hardcoding Bootstrap Versus Static Composition Root
 
-`@voloux/server` supports two composition patterns depending on your portability and tree-shaking objectives. Both paths enforce identical preflight checks and dependency injection validation.
+`@voloux/server` supports two composition patterns depending on portability and tree-shaking objectives. Both paths enforce identical preflight checks and dependency injection validation.
 
 ### Zero-Hardcoding Cloud Bootstrap (`bootstrapPlatform`)
 
@@ -96,7 +98,7 @@ if (!started.ok) {
 
 ### Static Composition Root (`createPlatform`)
 
-Use `createPlatform` when you want concrete adapter types wired explicitly for minimal single-cloud bundles and compile-time capability assertions via `AssertCapabilities`.
+Use `createPlatform` when services wire concrete adapter types explicitly for minimal single-cloud bundles and compile-time capability assertions via `AssertCapabilities`.
 
 ```ts
 import {
@@ -173,7 +175,7 @@ Application code never imports `node:crypto` or hardcodes algorithm names. All o
 Call `PqcRuntimeInspector.inspect()` (or run `npx voloux-server audit runtime`) to inspect native OpenSSL 3.5 post-quantum primitives. Every `kmsPqcCryptoProvider` supports three declarative modes:
 
 - **`hybrid`:** Combines classical and post-quantum protection during migration windows.
-- **`pqc-preferred`:** Uses native NIST FIPS 203 (`ML-KEM-768`), FIPS 204 (`ML-DSA-65`), and FIPS 205 (`SLH-DSA-SHA2-128s`) primitives when available, permitting the audited Node.js 22 shim only when `allowNode22Shim: true` is set.
+- **`pqc-preferred`:** Uses native NIST FIPS 203 (`ML-KEM-768`), FIPS 204 (`ML-DSA-65`), and FIPS 205 (`SLH-DSA-SHA2-128s`) primitives when available, permitting the audited Node.js 22 shim only when callers enable `allowNode22Shim: true`.
 - **`pqc-only`:** Requires native OpenSSL 3.5 post-quantum primitives and blocks startup if the runtime requires a shim.
 
 ### Hybrid TLS 1.3 Policy Validation

@@ -1,16 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <defs>
-    <linearGradient id="vx-bg" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2563EB" />
-      <stop offset="100%" stop-color="#4F46E5" />
-    </linearGradient>
-    <linearGradient id="vx-facet" x1="16" y1="8" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#DBEAFE" />
-      <stop offset="100%" stop-color="#93C5FD" />
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#vx-bg)" />
-  <rect x="1.5" y="1.5" width="29" height="29" rx="7.5" stroke="#FFFFFF" stroke-opacity="0.18" />
-  <path d="M8.5 9.5H13.1L16 17.8L18.9 9.5H23.5L17.9 23.5H14.1L8.5 9.5Z" fill="#FFFFFF" />
-  <path d="M16 17.8L18.9 9.5H23.5L17.9 23.5H16V17.8Z" fill="url(#vx-facet)" fill-opacity="0.78" />
+  <rect x="1" y="1" width="30" height="30" rx="8" fill="#122645" />
+  <rect x="1.5" y="1.5" width="29" height="29" rx="7.5" stroke="#D6A021" stroke-opacity="0.45" stroke-width="1" />
+  <image x="3" y="10.7" width="26" height="10.52" href="data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjIyNC41IiBoZWlnaHQ9IjkwLjg3NSIgdmlld0JveD0iMCAwIDIyNC41IDkwLjg3NSIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgaWQ9IlZvbG91eCBMb2dvIj4KPGcgaWQ9IlZlY3RvciI+CjxwYXRoIGQ9Ik01Ni40Mzc1IDExLjMxMjVMMTkuMTg3NSA0NC42ODc1TDU2LjQzNzUgNzcuMzEyNUgzM0wyLjgxMjUgNTAuODEyNUMwLjkzNzUgNDkuMjcwOCAwIDQ3LjIyOTIgMCA0NC42ODc1QzAgNDMuNTIwOCAwLjIyOTE2NyA0Mi40MTY3IDAuNjg3NSA0MS4zNzVDMS4xODc1IDQwLjMzMzMgMS44NTQxNyAzOS40Mzc1IDIuNjg3NSAzOC42ODc1TDMzLjI1IDExLjMxMjVINTYuNDM3NVoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0xNjEuOTM4IDBMMTE5LjUgODYuNDM3NUMxMTguODMzIDg3Ljc3MDggMTE3LjgzMyA4OC44MzMzIDExNi41IDg5LjYyNUMxMTUuMjA4IDkwLjQ1ODMgMTEzLjc3MSA5MC44NzUgMTEyLjE4OCA5MC44NzVDMTEwLjY0NiA5MC44NzUgMTA5LjIwOCA5MC40NTgzIDEwNy44NzUgODkuNjI1QzEwNi41ODMgODguODMzMyAxMDUuNTgzIDg3Ljc3MDggMTA0Ljg3NSA4Ni40Mzc1TDYyLjUgMEg4MC42ODc1TDExMi4xODggNjQuNTYyNUwxNDMuODEyIDBIMTYxLjkzOFoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0xOTEuMTg4IDExLjMxMjVMMjIxLjgxMiAzOC42ODc1QzIyMi42NDYgMzkuNDM3NSAyMjMuMjkyIDQwLjMzMzMgMjIzLjc1IDQxLjM3NUMyMjQuMjUgNDIuNDE2NyAyMjQuNSA0My41MjA4IDIyNC41IDQ0LjY4NzVDMjI0LjUgNDUuODk1OCAyMjQuMjUgNDcuMDQxNyAyMjMuNzUgNDguMTI1QzIyMy4yNSA0OS4xNjY3IDIyMi41NjIgNTAuMDYyNSAyMjEuNjg4IDUwLjgxMjVMMTkxLjQzOCA3Ny4zMTI1SDE2OC4wNjJMMjA1LjMxMiA0NC42ODc1TDE2OC4wNjIgMTEuMzEyNUgxOTEuMTg4WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTY5IDQ1QzY5IDUxLjYyNzQgNjMuNjI3NCA1NyA1NyA1N0M1MC4zNzI2IDU3IDQ1IDUxLjYyNzQgNDUgNDVDNDUgMzguMzcyNiA1MC4zNzI2IDMzIDU3IDMzQzYzLjYyNzQgMzMgNjkgMzguMzcyNiA2OSA0NVoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik0xNzkgNDVDMTc5IDUxLjYyNzQgMTczLjYyNyA1NyAxNjcgNTdDMTYwLjM3MyA1NyAxNTUgNTEuNjI3NCAxNTUgNDVDMTU1IDM4LjM3MjYgMTYwLjM3MyAzMyAxNjcgMzNDMTczLjYyNyAzMyAxNzkgMzguMzcyNiAxNzkgNDVaIiBmaWxsPSJ3aGl0ZSIvPgo8L2c+CjwvZz4KPC9zdmc+Cg==" />
 </svg>

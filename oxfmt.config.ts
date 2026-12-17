@@ -1,1 +1,3 @@
-export { formatConfig as default } from "@voloux/style/oxfmt";
+import { FormatConfigController } from "@voloux/quality/oxfmt";
+
+export default FormatConfigController.create({ internalPatterns: ["@voloux/"] });

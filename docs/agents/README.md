@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / Agents Platform
+
 # Voloux Agents API Usage Guide
 
 `@voloux/agents` is an enterprise, provider-agnostic TypeScript AI agent platform for Node.js with zero external runtime dependencies. It implements the Enterprise Provider-Agnostic AI Agent Platform Specification (`SPEC-AGP-001 v1.0.0`) across eight decoupled planes so teams can author portable `AgentSpec` manifests, typed tools, and modular `SKILL.md` bundles. The runtime automates multi-provider inference failover, durable checkpointing, hybrid RAG with pre-context ACLs, and MCP 2026-07-28 federation. It also enforces isolated microVM sandboxes, OWASP Agentic Top 10 defenses, EU AI Act compliance, and OpenTelemetry GenAI observability.
@@ -337,7 +339,7 @@ Run the workspace build, type checks, style gate, test suites, and bundled `volo
 ```bash
 pnpm --filter @voloux/agents run build
 pnpm --filter @voloux/agents run check-types
-pnpm exec voloux-style check packages/agents
+pnpm exec voloux-quality check packages/agents
 pnpm --filter @voloux/agents run test
 node packages/agents/bin/voloux-agents.mjs verify
 node packages/agents/bin/voloux-agents.mjs audit boundaries packages/agents/src

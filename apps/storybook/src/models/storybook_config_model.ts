@@ -36,17 +36,43 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
   }
 
   static buildToolbarControls(values: StorybookToolbarValues): FlatConfigControls {
-    const baseConfig: VolouxConfig = {
-      ...defaultStorybookConfig,
-      preset: values.preset,
-      color: {
-        scheme: values.scheme,
-        ...(values.contrast === "preset" ? {} : { contrast: values.contrast }),
-      },
-      geometryScale: { density: values.density },
-      layout: { direction: values.direction },
-      ...(values.motionProfile === "preset" ? {} : { motion: { profile: values.motionProfile } }),
-    };
+    const isDefaultPreset = values.preset === defaultStorybookConfig.preset;
+    const baseConfig: VolouxConfig = isDefaultPreset
+      ? {
+          ...defaultStorybookConfig,
+          color: {
+            ...defaultStorybookConfig.color,
+            scheme: values.scheme,
+            ...(values.contrast === "preset" ? {} : { contrast: values.contrast }),
+          },
+          geometryScale: { ...defaultStorybookConfig.geometryScale, density: values.density },
+          layout: { ...defaultStorybookConfig.layout, direction: values.direction },
+          ...(values.motionProfile === "preset"
+            ? {}
+            : { motion: { profile: values.motionProfile } }),
+        }
+      : {
+          $schema: defaultStorybookConfig.$schema,
+          version: "1.0",
+          preset: values.preset,
+          palette: defaultStorybookConfig.palette,
+          typography: defaultStorybookConfig.typography,
+          typographyScale: defaultStorybookConfig.typographyScale,
+          geometry: defaultStorybookConfig.geometry,
+          color: {
+            scheme: values.scheme,
+            ...(values.contrast === "preset" ? {} : { contrast: values.contrast }),
+            ...(defaultStorybookConfig.color?.semantic !== undefined
+              ? { semantic: defaultStorybookConfig.color.semantic }
+              : {}),
+            preserveBrandSeed: true,
+          },
+          geometryScale: { density: values.density },
+          layout: { direction: values.direction },
+          ...(values.motionProfile === "preset"
+            ? {}
+            : { motion: { profile: values.motionProfile } }),
+        };
     return StorybookConfigModel.toFlatControls(ConfigController.resolve(baseConfig));
   }
 
@@ -63,16 +89,16 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
         ? { contrast: toolbarContrast }
         : {}),
       ...(preserved.color?.semantic !== undefined ? { semantic: preserved.color.semantic } : {}),
-      ...(preserved.color?.canvas !== undefined ? { canvas: preserved.color.canvas } : {}),
-      ...(preserved.color?.foregroundMuted !== undefined
-        ? { foregroundMuted: preserved.color.foregroundMuted }
-        : {}),
+      preserveBrandSeed: preserved.color?.preserveBrandSeed ?? true,
     };
 
     const resolved = ConfigController.resolve({
-      ...defaultStorybookConfig,
+      $schema: defaultStorybookConfig.$schema,
+      version: "1.0",
       preset: nextPreset,
       palette: preserved.palette,
+      typography: defaultStorybookConfig.typography,
+      typographyScale: defaultStorybookConfig.typographyScale,
       geometry: defaultStorybookConfig.geometry,
       geometryScale: { density: current.density },
       color: colorConfig,
@@ -209,6 +235,7 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       weightBold: resolved.typography.weights.bold,
       lineHeightScale: resolved.typography.lineHeightScale,
       letterSpacingOffset: resolved.typography.letterSpacingOffset,
+      headingLetterSpacing: resolved.typography.headingLetterSpacing ?? 0,
       headingTransform: resolved.typography.headingTransform,
       uiTransform: resolved.typography.uiTransform,
       tabularNumerals: resolved.typography.tabularNumerals,
@@ -318,16 +345,42 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       defaultToastPosition: resolved.defaults.toast.position,
       defaultSwitchShape: resolved.defaults.switch.shape,
       defaultFirstDayOfWeek: resolved.defaults.date.firstDayOfWeek,
+      tokenButtonRadius: resolved.defaults.tokens.buttonRadius ?? "",
+      tokenInputRadius: resolved.defaults.tokens.inputRadius ?? "",
+      tokenCardRadius: resolved.defaults.tokens.cardRadius ?? "",
+      tokenModalRadius: resolved.defaults.tokens.modalRadius ?? "",
+      tokenPopoverRadius: resolved.defaults.tokens.popoverRadius ?? "",
+      tokenToastRadius: resolved.defaults.tokens.toastRadius ?? "",
     };
   }
 
   static fromFlatControls(controls: FlatConfigControls): VolouxConfig {
     const brand = ConfigController.isValidColorInput(controls.brandColor)
       ? controls.brandColor
-      : "#2563EB";
+      : "#122645";
     const neutral = ConfigController.isValidColorInput(controls.neutralColor)
       ? controls.neutralColor
-      : "#64748B";
+      : "#56606D";
+    const componentTokens = {
+      ...(StorybookConfigModel.#optionalToken(controls.tokenButtonRadius) !== undefined
+        ? { buttonRadius: StorybookConfigModel.#optionalToken(controls.tokenButtonRadius) }
+        : {}),
+      ...(StorybookConfigModel.#optionalToken(controls.tokenInputRadius) !== undefined
+        ? { inputRadius: StorybookConfigModel.#optionalToken(controls.tokenInputRadius) }
+        : {}),
+      ...(StorybookConfigModel.#optionalToken(controls.tokenCardRadius) !== undefined
+        ? { cardRadius: StorybookConfigModel.#optionalToken(controls.tokenCardRadius) }
+        : {}),
+      ...(StorybookConfigModel.#optionalToken(controls.tokenModalRadius) !== undefined
+        ? { modalRadius: StorybookConfigModel.#optionalToken(controls.tokenModalRadius) }
+        : {}),
+      ...(StorybookConfigModel.#optionalToken(controls.tokenPopoverRadius) !== undefined
+        ? { popoverRadius: StorybookConfigModel.#optionalToken(controls.tokenPopoverRadius) }
+        : {}),
+      ...(StorybookConfigModel.#optionalToken(controls.tokenToastRadius) !== undefined
+        ? { toastRadius: StorybookConfigModel.#optionalToken(controls.tokenToastRadius) }
+        : {}),
+    };
 
     return {
       $schema: "https://voloux.dev/schemas/config-v1.json",
@@ -452,6 +505,7 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
         },
         lineHeightScale: controls.lineHeightScale,
         letterSpacingOffset: controls.letterSpacingOffset,
+        headingLetterSpacing: Math.max(-0.1, Math.min(0.2, controls.headingLetterSpacing)),
         headingTransform: controls.headingTransform,
         uiTransform: controls.uiTransform,
         tabularNumerals: controls.tabularNumerals,
@@ -603,8 +657,14 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
         toast: { position: controls.defaultToastPosition },
         switch: { shape: controls.defaultSwitchShape },
         date: { firstDayOfWeek: controls.defaultFirstDayOfWeek },
+        ...(Object.keys(componentTokens).length > 0 ? { tokens: componentTokens } : {}),
       },
     };
+  }
+
+  static #optionalToken(value: string): string | undefined {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
   }
 
   static #splitFonts(value: string, fallback: readonly string[]): readonly string[] {

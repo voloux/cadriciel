@@ -16,7 +16,7 @@ export class VolouxConfigStudioModel extends BaseModel<VolouxConfigStudioState> 
       open: false,
       dockCorner: "right",
       activeTab: "core",
-      activeBrandId: undefined,
+      activeProfileId: undefined,
       auditFilter: "all",
       jsonDraft: "",
       jsonDirty: false,
@@ -111,10 +111,10 @@ export class VolouxConfigStudioModel extends BaseModel<VolouxConfigStudioState> 
     this.updateState((prev) => (prev.activeTab === activeTab ? prev : { ...prev, activeTab }));
   }
 
-  setActiveBrandId(activeBrandId: string | undefined): void {
+  setActiveProfileId(activeProfileId: string | undefined): void {
     this.updateState((prev) => ({
       ...prev,
-      activeBrandId,
+      activeProfileId,
       jsonDirty: false,
       jsonError: undefined,
     }));
@@ -137,7 +137,7 @@ export class VolouxConfigStudioModel extends BaseModel<VolouxConfigStudioState> 
   clearJsonEditState(): void {
     this.updateState((prev) => ({
       ...prev,
-      activeBrandId: undefined,
+      activeProfileId: undefined,
       jsonDirty: false,
       jsonError: undefined,
     }));

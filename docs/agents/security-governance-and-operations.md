@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / [Agents Platform](./README.md) / Security, Governance, and Operations
+
 # Security, Governance, Regulatory Compliance, and Enterprise Operations
 
 This guide covers Control Plane GitOps governance, five-level monotonic configuration inheritance, managed Non-Human Identity (NHI), and deterministic out-of-band policy enforcement. It also documents OWASP Agentic Top 10 mitigations, EU AI Act Article 12 and Article 50 controls, FinOps chargeback, multi-region High Availability, and the `voloux-agents` CLI.
@@ -18,7 +20,7 @@ The Control Plane eliminates configuration sprawl by treating every agent manife
 | 4                | `agentSpec`        | Applies manifest-level ceilings, allowlists, and additional human-approval triggers                                                    |
 | 5 (Highest)      | `runOverride`      | Per-run caller tightening only; cannot disable `zdrProvidersOnly`, `requireCitations`, `deny-all` egress, or weaken `piiRedactionMode` |
 
-_Source: `packages/agents/dist/control-plane/config/layered_config_resolver.d.ts` and `packages/agents/src/control-plane/config/layered_config_resolver.ts`._
+_Source: `packages/agents/src/control-plane/config/layered_config_resolver.ts`._
 
 ```ts
 import { ArtifactRegistry, LayeredConfigResolver, PromotionController } from "@voloux/agents";

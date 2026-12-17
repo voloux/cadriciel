@@ -1,93 +1,648 @@
 import { Meta } from "@storybook/addon-docs/blocks";
 
-<Meta title="Getting Started/Configuration & CLI" />
+<Meta title="Getting Started/Configuration Reference" />
 
-# Configuration & CLI Guide
+# Configuration Reference (`voloux.config.json` v1.0)
 
-Every Voloux workspace is driven by a single declarative `voloux.config.json` file. The same file validates in CI, compiles CSS and React Native token modules via `voloux-ui`, and powers `<VolouxProvider>` at runtime with zero CSS-in-JS runtime overhead.
+Every Voloux application is governed by a single declarative `voloux.config.json` file. The same file validates in CI, compiles CSS custom properties, Tailwind v4 `@theme` rules, and React Native token modules via `voloux-ui`, and configures `<VolouxProvider>` at runtime with zero CSS-in-JS runtime drift.
 
 ---
 
-## Schema Structure: 5 Required + 10 Optional Axes
+## Schema Contract & Precedence Rules
 
-The root schema separates five mandatory design foundations from ten progressive override axes:
+A valid `voloux.config.json` document MUST declare `version: "1.0"` and accepts **exactly 15 root keys**: five required axes and ten optional specialization axes. `ConfigController.validate()` enforces strict key allowlisting at every nesting level and reports unknown keys or invalid enums with JSON Pointer paths and closest-match suggestions.
 
-- **5 Required Axes:** `version`, `preset`, `palette`, `typography`, and `geometry`.
-- **10 Optional Axes:** `$schema`, `color`, `surface`, `typographyScale`, `geometryScale`, `motion`, `interaction`, `layout`, `icons`, and `defaults`.
+Every color field accepts valid CSS color strings in four formats: hexadecimal (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`), `rgb()` / `rgba()`, `hsl()` / `hsla()`, or `oklch()`. Named CSS colors are rejected to guarantee deterministic perceptual compilation.
 
-Any omitted optional axis inherits calibrated defaults from the selected `preset`.
+### Four-Layer Resolution Precedence
 
-### Minimal Configuration
+Configuration resolves deterministically from lowest to highest priority:
 
-Five keys plus `$schema` are enough to compile all 126 components for both Light and Dark schemes:
+1. **Preset Defaults:** Calibrated values defined in `presetDefinitions[preset]` for the selected `VolouxPreset`.
+2. **Base Configuration:** Explicit properties supplied in the root `VolouxConfig`.
+3. **Nested Partial Override:** Recursive key-by-key deep merges supplied by descendant `<VolouxProvider>` scopes (`undefined` keys are ignored; primitives and arrays replace inherited values).
+4. **Component Instance Props:** Explicit props passed directly to a component call site.
+
+> **Preset Switching Inside Nested Providers:** When a descendant `<VolouxProvider>` changes `preset`, Voloux automatically drops preset-specific look-and-feel overrides (`surface`, motion profile/springs/easings, press/hover/focus feedback, and button/input emphasis) so the new preset applies cleanly while retaining brand palette, typography, geometry, layout, and interaction preferences.
+
+---
+
+## 5 Required Root Axes
+
+<table>
+  <thead>
+    <tr>
+      <th>Property Path</th>
+      <th>Type / Allowed Values</th>
+      <th>Bounds</th>
+      <th>Effect</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>version</code>
+      </td>
+      <td>
+        <code>"1.0"</code>
+      </td>
+      <td>Exact literal</td>
+      <td>Locks compatibility to the v1.0 configuration contract</td>
+    </tr>
+    <tr>
+      <td>
+        <code>preset</code>
+      </td>
+      <td>
+        16 <code>VolouxPreset</code> literals (<code>flat</code>, <code>elevated</code>,{" "}
+        <code>liquid-glass</code>, <code>outlined</code>, <code>soft</code>, <code>neumorphic</code>
+        , <code>brutalist</code>, <code>high-contrast</code>, <code>claymorphic</code>,{" "}
+        <code>neo-brutalist</code>, <code>bento</code>, <code>frosted-acrylic</code>,{" "}
+        <code>skeuomorphic</code>, <code>cyber-neon</code>, <code>editorial</code>,{" "}
+        <code>terminal</code>)
+      </td>
+      <td>
+        Member of <code>validPresets</code>
+      </td>
+      <td>
+        Selects baseline material, elevation, border, dark model, motion profile, and control
+        emphasis
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>palette.brand</code>
+      </td>
+      <td>
+        <code>ColorInput</code>
+      </td>
+      <td>Valid CSS color</td>
+      <td>Seeds primary brand OKLCH tonal ramp and interactive accent tokens</td>
+    </tr>
+    <tr>
+      <td>
+        <code>palette.neutral</code>
+      </td>
+      <td>
+        <code>ColorInput</code>
+      </td>
+      <td>Valid CSS color</td>
+      <td>Seeds neutral surface, border, scrim, and foreground ramps</td>
+    </tr>
+    <tr>
+      <td>
+        <code>typography.fontFamily.sans</code>
+      </td>
+      <td>
+        <code>readonly string[]</code>
+      </td>
+      <td>Non-empty array</td>
+      <td>Primary sans-serif font stack and fallback for display text</td>
+    </tr>
+    <tr>
+      <td>
+        <code>typography.baseSize</code>
+      </td>
+      <td>
+        <code>number</code>
+      </td>
+      <td>
+        <code>10</code>–<code>32</code> px
+      </td>
+      <td>Root body font size driving the optical modular type scale</td>
+    </tr>
+    <tr>
+      <td>
+        <code>geometry.spacingUnit</code>
+      </td>
+      <td>
+        <code>number</code>
+      </td>
+      <td>
+        <code>2</code>–<code>16</code> px
+      </td>
+      <td>
+        Atomic grid multiplier for spacing tokens (<code>--vx-space-*</code>)
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>geometry.radiusBase</code>
+      </td>
+      <td>
+        <code>number</code>
+      </td>
+      <td>
+        <code>0</code>–<code>9999</code> px
+      </td>
+      <td>
+        Base corner radius scaled by <code>geometryScale.radiusMultiplier</code>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## 10 Optional Specialization Axes
+
+### `$schema` & `color`
+
+<table>
+  <thead>
+    <tr>
+      <th>Property Path</th>
+      <th>Allowed Values / Range</th>
+      <th>Default</th>
+      <th>Effect</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>$schema</code>
+      </td>
+      <td>JSON Schema URI string</td>
+      <td>
+        <code>undefined</code>
+      </td>
+      <td>
+        Enables editor autocomplete and schema validation (
+        <code>https://voloux.dev/schemas/config-v1.json</code>)
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.scheme</code>
+      </td>
+      <td>
+        <code>"system" | "light" | "dark"</code>
+      </td>
+      <td>
+        <code>"system"</code>
+      </td>
+      <td>Active color scheme or OS preference tracking</td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.contrast</code>
+      </td>
+      <td>
+        <code>"standard" | "high" | "apca-strict"</code>
+      </td>
+      <td>Preset default</td>
+      <td>WCAG 2.2 and APCA Lc enforcement tier</td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.darkModel</code>
+      </td>
+      <td>
+        <code>"tonal-lift" | "hairline" | "shadow" | "glass-luminance"</code>
+      </td>
+      <td>Preset default</td>
+      <td>Elevation separation model in Dark Mode</td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.semantic.*</code>
+      </td>
+      <td>
+        <code>secondary</code>, <code>accent</code>, <code>success</code>, <code>warning</code>,{" "}
+        <code>danger</code>, <code>info</code> (<code>ColorInput</code>)
+      </td>
+      <td>Derived from brand</td>
+      <td>Overrides semantic seed colors compiled into 12-step OKLCH ramps</td>
+    </tr>
+    <tr>
+      <td>
+        <code>
+          color.&#123;canvas,brand,surface,surfaceRecessed,foreground,foregroundMuted,border,borderStrong&#125;.&#123;light,dark&#125;
+        </code>
+      </td>
+      <td>
+        Scheme pairs of <code>ColorInput</code>
+      </td>
+      <td>Derived from neutral / brand</td>
+      <td>
+        Explicit per-scheme overrides; custom dark canvas anchors dark neutral ramp steps
+        automatically
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.preserveBrandSeed</code>
+      </td>
+      <td>
+        <code>boolean</code>
+      </td>
+      <td>
+        <code>false</code>
+      </td>
+      <td>Keeps exact configured brand and semantic hexes on solid fills when contrast passes</td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.chromaScale</code>
+      </td>
+      <td>
+        <code>0</code>–<code>1.5</code>
+      </td>
+      <td>Preset default</td>
+      <td>Global OKLCH chroma multiplier across generated ramps</td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.wideGamut</code>
+      </td>
+      <td>
+        <code>boolean</code>
+      </td>
+      <td>
+        <code>true</code>
+      </td>
+      <td>
+        Emits Display-P3 overrides inside <code>@media (color-gamut: p3)</code> with sRGB fallbacks
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.respectSystemContrast</code>
+      </td>
+      <td>
+        <code>boolean</code>
+      </td>
+      <td>
+        <code>true</code>
+      </td>
+      <td>
+        Strengthens borders and focus rings under <code>prefers-contrast: more</code> and{" "}
+        <code>forced-colors: active</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>color.hueTintedNeutrals</code>
+      </td>
+      <td>
+        <code>boolean</code>
+      </td>
+      <td>
+        <code>true</code>
+      </td>
+      <td>Blends subtle surface hue into neutral borders, scrims, and shadows</td>
+    </tr>
+  </tbody>
+</table>
+
+### `surface`
+
+<table>
+  <thead>
+    <tr>
+      <th>Property Path</th>
+      <th>Allowed Values / Range</th>
+      <th>Effect</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>surface.material</code>
+      </td>
+      <td>
+        <code>
+          "matte" | "frosted" | "liquid-glass" | "metallic" | "paper" | "clay" | "crt-matte"
+        </code>
+      </td>
+      <td>Selects primary surface shader and optical treatment</td>
+    </tr>
+    <tr>
+      <td>
+        <code>surface.translucency.*</code>
+      </td>
+      <td>
+        <code>opacity</code> (<code>0</code>–<code>1</code>), <code>blur</code> (<code>0</code>–
+        <code>80</code> px), <code>saturation</code> (<code>0</code>–<code>3</code>),{" "}
+        <code>tintStrength</code> (<code>0</code>–<code>1</code>)
+      </td>
+      <td>Configures backdrop blur and translucency on glass/frosted surfaces</td>
+    </tr>
+    <tr>
+      <td>
+        <code>surface.refraction.*</code>
+      </td>
+      <td>
+        <code>specularIntensity</code> (<code>0</code>–<code>2</code>), <code>fresnelEdge</code> (
+        <code>0</code>–<code>2</code>), <code>lightAngle</code> (degrees or{" "}
+        <code>"pointer-reactive"</code>)
+      </td>
+      <td>Controls specular highlight intensity and Fresnel rim falloff</td>
+    </tr>
+    <tr>
+      <td>
+        <code>surface.border.*</code>
+      </td>
+      <td>
+        <code>width</code> (<code>0</code>–<code>16</code> px; <code>0</code> for borderless),{" "}
+        <code>style</code> (<code>solid</code>, <code>hairline</code>, <code>inner-glow</code>,{" "}
+        <code>gradient-rim</code>, <code>top-highlight</code>, <code>neon-edge</code>,{" "}
+        <code>bevel</code>), <code>opacity</code> (<code>0</code>–<code>1</code>),{" "}
+        <code>colorMode</code> (<code>subtle</code>, <code>strong</code>, <code>foreground</code>,{" "}
+        <code>tone</code>)
+      </td>
+      <td>Defines structural border width, style, and semantic color source</td>
+    </tr>
+    <tr>
+      <td>
+        <code>surface.elevation.*</code>
+      </td>
+      <td>
+        <code>model</code> (<code>none</code>, <code>layered-shadow</code>, <code>hover-lift</code>,{" "}
+        <code>ambient-glow</code>, <code>neumorphic-dual</code>, <code>hard-offset</code>,{" "}
+        <code>clay-puff</code>, <code>bevel-tactile</code>, <code>neon-glow</code>,{" "}
+        <code>bottom-lip</code>), <code>intensity</code> (<code>0</code>–<code>4</code>),{" "}
+        <code>offsetScale</code> (<code>0</code>–<code>4</code>), <code>shadowTint</code> (
+        <code>neutral</code>, <code>tone</code>, <code>foreground</code>, <code>brand</code>)
+      </td>
+      <td>Selects multi-layer elevation physics and shadow tinting</td>
+    </tr>
+    <tr>
+      <td>
+        <code>surface.texture.*</code>
+      </td>
+      <td>
+        <code>noiseOpacity</code> (<code>0</code>–<code>0.15</code>), <code>grainScale</code> (
+        <code>0.1</code>–<code>8</code>)
+      </td>
+      <td>Controls procedural surface grain on tactile presets</td>
+    </tr>
+  </tbody>
+</table>
+
+### `typographyScale`, `geometryScale` & `motion`
+
+<table>
+  <thead>
+    <tr>
+      <th>Axis</th>
+      <th>Key Properties</th>
+      <th>Defaults / Bounds</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>typographyScale</code>
+      </td>
+      <td>
+        <code>fontFamily.&#123;display,serif,mono&#125;</code>,{" "}
+        <code>roles.&#123;body,heading,ui&#125;</code>, <code>scaleRatio</code> (<code>1</code>–
+        <code>2</code>), <code>weights</code>, <code>lineHeightScale</code> (<code>0.8</code>–
+        <code>3</code>), <code>letterSpacingOffset</code>, <code>headingLetterSpacing</code> (
+        <code>-0.1</code>–<code>0.2</code>), <code>headingTransform</code>, <code>uiTransform</code>
+        , <code>tabularNumerals</code>, <code>opticalSizing</code>, <code>maxFontScale</code> (
+        <code>1</code>–<code>5</code>), <code>preventWeightShift</code>,{" "}
+        <code>textWrapHeadings</code> (<code>balance|wrap</code>), <code>textWrapBody</code> (
+        <code>pretty|wrap</code>)
+      </td>
+      <td>
+        <code>tabularNumerals: true</code>, <code>preventWeightShift: true</code>,{" "}
+        <code>textWrapHeadings: "balance"</code>, <code>textWrapBody: "pretty"</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>geometryScale</code>
+      </td>
+      <td>
+        <code>density</code> (<code>compact|comfortable|spacious</code>),{" "}
+        <code>concentricRadius</code>, <code>concentricRadiusFloor</code> (<code>0</code>–
+        <code>16</code> px), <code>opticalIconPadding</code>, <code>touchTargetMin</code> (
+        <code>0</code>–<code>96</code> px), <code>controlHeightRatio</code> (<code>0.5</code>–
+        <code>2</code>), <code>radiusMultiplier</code> (<code>0</code>–<code>3</code>),{" "}
+        <code>borderRadiusCap</code> (<code>0</code>–<code>9999</code> px)
+      </td>
+      <td>
+        <code>density: "comfortable"</code>, <code>concentricRadius: true</code>,{" "}
+        <code>concentricRadiusFloor: 4</code>, <code>touchTargetMin: 44</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>motion</code>
+      </td>
+      <td>
+        <code>profile</code> (<code>snappy|fluid|playful|calm|instant</code>),{" "}
+        <code>durationScale</code> (<code>0</code>–<code>4</code>),{" "}
+        <code>springs.&#123;micro,standard,expressive&#125;</code> (<code>stiffness</code>,{" "}
+        <code>damping</code>, <code>mass</code>),{" "}
+        <code>easing.&#123;enter,exit,standard&#125;</code>, <code>reducedMotion</code> (
+        <code>system|fade|instant</code>), <code>layoutTransitions</code>,{" "}
+        <code>atomicThemeSwitch</code>, <code>pauseOffscreenAnimations</code>
+      </td>
+      <td>
+        <code>reducedMotion: "system"</code>, <code>atomicThemeSwitch: true</code>,{" "}
+        <code>pauseOffscreenAnimations: true</code>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+### `interaction`, `layout`, `icons` & `defaults`
+
+<table>
+  <thead>
+    <tr>
+      <th>Axis</th>
+      <th>Key Properties</th>
+      <th>Defaults</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>interaction</code>
+      </td>
+      <td>
+        <code>press</code> (<code>scale</code>, <code>opacity</code>, <code>effect</code>,{" "}
+        <code>dragSlopPx</code>, <code>touchSyntheticMouseDelayMs</code>), <code>hover</code> (
+        <code>lift</code>, <code>glow</code>, <code>magnetism</code>), <code>focusRing</code> (
+        <code>width</code>, <code>offset</code>, <code>style</code>, <code>visibility</code>),{" "}
+        <code>haptics</code>, <code>audio</code>, <code>gestures</code>, <code>dragAndDrop</code>,{" "}
+        <code>resizing</code>, <code>scrubbing</code>, <code>menuOpenOnPointerDown</code>,{" "}
+        <code>overlayOutsidePressMode</code> (<code>pass-through|consume</code>),{" "}
+        <code>shortcuts.&#123;enabled,chordTimeoutMs&#125;</code>, <code>diagnostics</code>
+      </td>
+      <td>
+        <code>dragSlopPx: 6</code>, <code>menuOpenOnPointerDown: true</code>,{" "}
+        <code>overlayOutsidePressMode: "pass-through"</code>, <code>diagnostics: true</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>layout</code>
+      </td>
+      <td>
+        <code>breakpoints.&#123;sm,md,lg,xl,xxl&#125;</code>, <code>direction</code> (
+        <code>ltr|rtl|auto</code>), <code>safeArea</code>, <code>zIndex</code> (<code>sticky</code>–
+        <code>tooltip</code>), <code>scrollbar</code> (<code>native|overlay-thin|hidden</code>),{" "}
+        <code>adaptivePresentation</code>, <code>cssLayer</code>, <code>topLayer</code>,{" "}
+        <code>anchorPositioning</code> (<code>hybrid|js-only</code>), <code>containerQueries</code>
+      </td>
+      <td>
+        <code>cssLayer: "voloux"</code>, <code>topLayer: true</code>,{" "}
+        <code>anchorPositioning: "hybrid"</code>, <code>containerQueries: true</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>icons</code>
+      </td>
+      <td>
+        <code>strokeWidth</code> (<code>0.5</code>–<code>4</code>), <code>lineCap</code> (
+        <code>round|square</code>), <code>opticalWeightMatch</code>, <code>defaultSize</code> (
+        <code>8</code>–<code>96</code> px), <code>autoMirrorDirectionalIcons</code>
+      </td>
+      <td>
+        <code>opticalWeightMatch: true</code>, <code>defaultSize: 20</code>,{" "}
+        <code>autoMirrorDirectionalIcons: true</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>defaults</code>
+      </td>
+      <td>
+        <code>button</code>, <code>input</code> (<code>emphasis</code>, <code>shape</code>,{" "}
+        <code>borderless</code>, <code>fill</code>), <code>card</code> (<code>emphasis</code>,{" "}
+        <code>tier</code>, <code>radius</code>), <code>badge</code>, <code>tabs</code>,{" "}
+        <code>avatar</code>, <code>sheet</code>, <code>toast</code> (<code>position</code>,{" "}
+        <code>stacked</code>, <code>hotkey</code>), <code>switch</code>, <code>date</code> (
+        <code>firstDayOfWeek</code>, <code>segmented</code>, <code>calendar</code>,{" "}
+        <code>timeZone</code>), <code>tooltip</code> (<code>warmupDelayMs</code>,{" "}
+        <code>cooldownMs</code>), <code>select.nativeProgressive</code>,{" "}
+        <code>formField.validationMode</code>, and Tier-3 <code>tokens</code> (<code>buttonBg</code>
+        , <code>buttonRadius</code>, <code>cardBg</code>, <code>cardRadius</code>,{" "}
+        <code>inputBg</code>, <code>inputRadius</code>, <code>modalRadius</code>,{" "}
+        <code>popoverRadius</code>, <code>toastRadius</code>)
+      </td>
+      <td>
+        <code>toast.hotkey: "F6"</code>, <code>tooltip.warmupDelayMs: 400</code>,{" "}
+        <code>formField.validationMode: "onBlur"</code>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Reference Configuration: Voloux Uniform
+
+Copy this validated configuration directly into `voloux.config.json` to match Voloux Uniform Light and Dark Mode with zero shifted seeds and 40/40 passing contrast checks:
 
 ```json
 {
   "$schema": "https://voloux.dev/schemas/config-v1.json",
   "version": "1.0",
   "preset": "elevated",
-  "palette": { "brand": "#2563EB", "neutral": "#64748B" },
-  "typography": { "fontFamily": { "sans": ["Inter", "system-ui", "sans-serif"] }, "baseSize": 16 },
-  "geometry": { "spacingUnit": 4, "radiusBase": 10 }
-}
-```
-
-### Full Brand Configuration
-
-High-fidelity product themes layer explicit canvas, surface, foreground, elevation, typography, interaction, and component defaults on top of a baseline preset:
-
-```json
-{
-  "$schema": "https://voloux.dev/schemas/config-v1.json",
-  "version": "1.0",
-  "preset": "elevated",
-  "palette": { "brand": "#635BFF", "neutral": "#425466" },
-  "typography": { "fontFamily": { "sans": ["Inter", "system-ui", "sans-serif"] }, "baseSize": 15 },
+  "palette": { "brand": "#122645", "neutral": "#56606D" },
+  "typography": {
+    "fontFamily": { "sans": ["Inter", "system-ui", "-apple-system", "sans-serif"] },
+    "baseSize": 14
+  },
   "geometry": { "spacingUnit": 4, "radiusBase": 8 },
   "color": {
     "scheme": "system",
     "contrast": "standard",
-    "preserveBrandSeed": true,
-    "canvas": { "light": "#F6F9FC", "dark": "#0B111E" },
-    "surface": { "light": "#FFFFFF", "dark": "#121A2B" },
-    "surfaceRecessed": { "light": "#EEF3F8", "dark": "#0E1524" },
-    "foreground": { "light": "#0A2540", "dark": "#F8FAFC" },
-    "foregroundMuted": { "light": "#425466", "dark": "#94A3B8" },
-    "border": { "light": "#E3E8EE", "dark": "#23304A" }
+    "darkModel": "tonal-lift",
+    "semantic": {
+      "secondary": "#375583",
+      "accent": "#D6A021",
+      "success": "#3B6E5C",
+      "warning": "#A67C46",
+      "danger": "#994B43",
+      "info": "#547184"
+    },
+    "canvas": { "light": "#E2E9F2", "dark": "#161B23" },
+    "brand": { "light": "#122645", "dark": "#95B0D9" },
+    "surface": { "light": "#F7FAFE", "dark": "#2B333E" },
+    "surfaceRecessed": { "light": "#CCD5DF", "dark": "#0C1015" },
+    "foreground": { "light": "#4C453A", "dark": "#F5F1EB" },
+    "foregroundMuted": { "light": "#6B6357", "dark": "#B5ADA2" },
+    "border": { "light": "#CCD5DF", "dark": "#3E4753" },
+    "borderStrong": { "light": "#B0B9C4", "dark": "#56606D" },
+    "preserveBrandSeed": true
   },
   "surface": {
-    "elevation": { "model": "layered-shadow", "intensity": 0.9, "shadowTint": "brand" },
-    "border": { "width": 1, "style": "hairline" }
+    "material": "matte",
+    "refraction": { "specularIntensity": 0, "fresnelEdge": 0, "lightAngle": 135 },
+    "border": { "width": 1, "style": "solid", "opacity": 1, "colorMode": "subtle" },
+    "elevation": {
+      "model": "layered-shadow",
+      "intensity": 1,
+      "offsetScale": 1,
+      "shadowTint": "neutral"
+    }
   },
-  "typographyScale": { "headingLetterSpacing": -0.025, "tabularNumerals": true },
+  "typographyScale": {
+    "fontFamily": {
+      "display": ["Audiowide", "Inter", "system-ui", "sans-serif"],
+      "mono": ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"]
+    },
+    "roles": { "body": "sans", "heading": "display", "ui": "sans" },
+    "scaleRatio": 1.25,
+    "lineHeightScale": 1.43,
+    "headingLetterSpacing": -0.01,
+    "tabularNumerals": true
+  },
   "geometryScale": {
     "density": "comfortable",
     "concentricRadius": true,
+    "controlHeightRatio": 0.9,
     "radiusMultiplier": 1,
-    "touchTargetMin": 44
+    "borderRadiusCap": 999
   },
-  "motion": { "profile": "fluid", "reducedMotion": "system" },
-  "interaction": { "haptics": "subtle", "audio": "none" },
-  "layout": { "direction": "ltr", "adaptivePresentation": "auto" },
+  "interaction": {
+    "focusRing": { "width": 2, "offset": 1, "style": "glow", "visibility": "keyboard-only" }
+  },
   "defaults": {
-    "button": { "emphasis": "solid", "shape": "pill", "fontWeight": "semibold" },
-    "input": { "emphasis": "outline", "shape": "rounded", "borderless": false },
-    "card": { "emphasis": "outline", "radius": "lg" },
-    "badge": { "emphasis": "soft", "shape": "pill", "textTransform": "none" },
-    "switch": { "shape": "pill" },
-    "tabs": { "variant": "underline" },
-    "avatar": { "shape": "circle" }
+    "button": { "emphasis": "solid", "shape": "rounded", "fontWeight": "semibold" },
+    "input": { "emphasis": "outline", "shape": "rounded", "fill": "recessed" },
+    "card": { "emphasis": "soft", "tier": "raised", "radius": "xl" },
+    "badge": { "emphasis": "soft", "shape": "rounded" },
+    "tokens": {
+      "buttonRadius": "10px",
+      "inputRadius": "10px",
+      "cardRadius": "16px",
+      "modalRadius": "16px",
+      "popoverRadius": "12px",
+      "toastRadius": "12px"
+    }
   }
 }
 ```
 
-> **Borderless surfaces:** Set `surface.border.width` to `0` instead of a separate style token. Valid `surface.border.style` values are `solid`, `hairline`, `inner-glow`, `gradient-rim`, `top-highlight`, `neon-edge`, and `bevel`.
+### Minimal Starter Configuration
+
+Five required keys plus `$schema` are sufficient to compile all 126 components with preset-calibrated defaults:
+
+```json
+{
+  "$schema": "https://voloux.dev/schemas/config-v1.json",
+  "version": "1.0",
+  "preset": "elevated",
+  "palette": { "brand": "#122645", "neutral": "#56606D" },
+  "typography": { "fontFamily": { "sans": ["Inter", "system-ui", "sans-serif"] }, "baseSize": 14 },
+  "geometry": { "spacingUnit": 4, "radiusBase": 8 }
+}
+```
 
 ---
 
-## The `voloux-ui` CLI
+## The `voloux-ui` CLI & Programmatic API
 
-Installing `@voloux/ui` provides the `voloux-ui` binary with four focused commands:
+Installing `@voloux/ui` provides the `voloux-ui` binary for CI validation, contrast auditing, and static artifact generation:
 
 <table>
   <thead>
@@ -106,8 +661,8 @@ Installing `@voloux/ui` provides the `voloux-ui` binary with four focused comman
         <code>--preset &lt;name&gt;</code>, <code>--out &lt;path&gt;</code>, <code>--force</code>
       </td>
       <td>
-        Writes a starter <code>voloux.config.json</code> (defaults to <code>liquid-glass</code> and
-        refuses to overwrite existing files unless <code>--force</code> is passed)
+        Scaffolds a starter <code>voloux.config.json</code> without overwriting existing files
+        unless <code>--force</code> is set
       </td>
     </tr>
     <tr>
@@ -118,8 +673,8 @@ Installing `@voloux/ui` provides the `voloux-ui` binary with four focused comman
         <code>[path]</code>
       </td>
       <td>
-        Validates JSON syntax and every schema constraint; exits non-zero with exact field paths on
-        error
+        Validates JSON syntax and every schema constraint; exits non-zero with exact JSON Pointer
+        paths on error
       </td>
     </tr>
     <tr>
@@ -131,8 +686,7 @@ Installing `@voloux/ui` provides the `voloux-ui` binary with four focused comman
       </td>
       <td>
         Emits <code>voloux.css</code>, <code>voloux.tokens.native.ts</code>,{" "}
-        <code>voloux.schema.json</code>, and (with <code>--tailwind</code>){" "}
-        <code>voloux.tailwind.css</code> into <code>voloux-generated/</code>
+        <code>voloux.schema.json</code>, and optional <code>voloux.tailwind.css</code>
       </td>
     </tr>
     <tr>
@@ -143,79 +697,31 @@ Installing `@voloux/ui` provides the `voloux-ui` binary with four focused comman
         <code>[path]</code>
       </td>
       <td>
-        Runs WCAG 2.2 + APCA contrast checks across all eight semantic tones in Light and Dark
-        schemes, and warns if any configured brand seed had to shift for legibility
+        Runs WCAG 2.2 + APCA contrast checks across all 40 Light and Dark pairs and reports any
+        shifted brand seeds
       </td>
     </tr>
   </tbody>
 </table>
 
 ```bash
-# Scaffold, validate, audit, and emit static CSS + Tailwind v4 + React Native tokens
-pnpm exec voloux-ui init --preset bento
 pnpm exec voloux-ui validate voloux.config.json
 pnpm exec voloux-ui audit-contrast voloux.config.json
 pnpm exec voloux-ui compile voloux.config.json --out-dir src/generated --tailwind
 ```
 
----
+```ts
+import { ConfigController } from "@voloux/ui/config";
+import { ContrastAuditController, TokenCompilerController, WebCssView } from "@voloux/ui/tokens";
+import rawConfig from "./voloux.config.json";
 
-## Nested `<VolouxProvider>` Scoping
-
-`<VolouxProvider>` supports arbitrary nesting. Pass a full `VolouxConfig` at the application root and a `PartialVolouxConfig` inside any subtree to override a preset, color scheme, brand palette, or density without affecting sibling subtrees.
-
-```tsx
-import { Button, Card, Stack, VolouxProvider } from "@voloux/ui";
-import rootConfig from "./voloux.config.json";
-
-export function WorkspaceShell() {
-  return (
-    <VolouxProvider config={rootConfig} injectGlobalCss>
-      <Stack direction="vertical" gap="6">
-        <Card header="Primary Workspace">
-          <Button emphasis="solid">Inherits Root Config</Button>
-        </Card>
-
-        {/* Nested provider deep-merges partial overrides onto the parent config */}
-        <VolouxProvider
-          config={{
-            preset: "cyber-neon",
-            color: { scheme: "dark" },
-            palette: { brand: "#06B6D4" },
-          }}
-        >
-          <Card header="Isolated Preview Pane">
-            <Button emphasis="outline">Scoped CSS Variables</Button>
-          </Card>
-        </VolouxProvider>
-      </Stack>
-    </VolouxProvider>
-  );
+const validation = ConfigController.validate(rawConfig);
+if (!validation.ok) {
+  throw new Error(validation.issues.map((issue) => `${issue.path}: ${issue.message}`).join("\n"));
 }
+
+const tokens = TokenCompilerController.compile(validation.config);
+const audit = ContrastAuditController.audit(tokens);
+const shiftedSeeds = TokenCompilerController.findAdjustedSeedColors(tokens);
+const css = WebCssView.render(tokens);
 ```
-
-### Provider Props
-
-- `config?: VolouxConfig | PartialVolouxConfig` — Full root config or partial override merged with parent context.
-- `scheme?: "system" | "light" | "dark"` — Explicit scheme override (takes precedence over `config.color.scheme`).
-- `reducedTransparency?: boolean` — Forces opaque surfaces and disables backdrop blur (falls back to OS preference).
-- `injectGlobalCss?: boolean` — Emits root `:root` CSS custom properties and runtime utility rules once at the top level.
-
----
-
-## React Web & React Native / Expo Entry Points
-
-`@voloux/ui` ships conditional exports in `package.json` (`browser`, `react-native`, and `default`), so Vite, Next.js, Metro, and Expo resolve the matching platform implementation automatically:
-
-```tsx
-// Identical imports on React Web, React Native, and Expo
-import { Button, Card, Stack, VolouxProvider } from "@voloux/ui";
-
-// Tree-shakeable domain subpaths
-import { DataTable, KanbanBoard } from "@voloux/ui/collections";
-import { validateConfig, resolveConfig } from "@voloux/ui/config";
-import { compileTokens, auditTokenContrast } from "@voloux/ui/tokens";
-```
-
-- **Web (`browser` / `default`):** Uses `@voloux/ui/primitives`, `@voloux/ui/surface`, and `@voloux/ui/motion` `.web.js` entry points—emitting scoped CSS custom properties, `backdrop-filter` glass optics, and RK4 spring `linear()` curves.
-- **React Native & Expo (`react-native`):** Resolves `.native.js` entry points using React Native `View`, `Text`, `Pressable`, native accessibility props (`accessibilityRole`, `accessibilityState`, `accessibilityValue`), and spring-driven animation hooks.

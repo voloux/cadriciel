@@ -1,5 +1,5 @@
 {
-  "extends": "@voloux/style/tsconfig/web-react.json",
+  "extends": "@voloux/quality/tsconfig/web-react.json",
   "compilerOptions": {
     "noEmit": true,
     "allowImportingTsExtensions": true,

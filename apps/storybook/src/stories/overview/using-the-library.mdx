@@ -1,0 +1,435 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Getting Started/Using the Library" />
+
+# Using the Voloux Component Library
+
+`@voloux/ui` provides 126 production UI components, 16 visual surface presets, perceptual OKLCH tokens, RK4 spring physics, and 2,078 embedded Bootstrap Icons in a single zero-runtime-dependency package targeting **React Web**, **React Native**, and **Electron Desktop**.
+
+---
+
+## System Requirements & Installation
+
+- **Node.js:** `>= 22.0.0`
+- **React:** `>= 19.0.0`
+- **Platform Peers (Optional):** `react-dom >= 19.0.0` for Web and Electron renderers, or `react-native >= 0.76.0` for mobile applications. Both peer dependencies are marked optional in `package.json` so single-platform repositories install only their target runtime.
+
+```bash
+# Install with pnpm (recommended)
+pnpm add @voloux/ui
+
+# Or npm / yarn / bun
+npm install @voloux/ui
+yarn add @voloux/ui
+bun add @voloux/ui
+```
+
+---
+
+## Subpath Exports & Tree-Shaking
+
+`@voloux/ui` declares `"sideEffects": false` and exposes granular subpath exports. Import from `@voloux/ui` for convenience or import from a domain or infrastructure subpath to keep bundle boundaries minimal.
+
+<table>
+  <thead>
+    <tr>
+      <th>Subpath Export</th>
+      <th>Primary Exports</th>
+      <th>Target Runtime</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>@voloux/ui</code>
+      </td>
+      <td>
+        All 126 components, <code>VolouxProvider</code>, <code>VolouxThemeScript</code>, interaction
+        hooks, and primary controllers
+      </td>
+      <td>Web, Native, Electron</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/config</code>
+      </td>
+      <td>
+        <code>ConfigController</code>, <code>ConfigModel</code>, <code>ConfigSchemaModel</code>,{" "}
+        <code>configSchema</code>, <code>presetDefinitions</code>, <code>validPresets</code>
+      </td>
+      <td>Universal</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/tokens</code>
+      </td>
+      <td>
+        <code>TokenCompilerController</code>, <code>ContrastAuditController</code>,{" "}
+        <code>ColorSpaceController</code>, <code>WebCssView</code>,{" "}
+        <code>TailwindThemeCssView</code>, <code>NativeTokenModuleView</code>
+      </td>
+      <td>Universal</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/core</code>
+      </td>
+      <td>
+        Headless state machines, <code>ShortcutRegistryController</code>,{" "}
+        <code>OverlayStackController</code>, <code>InputModalityController</code>,{" "}
+        <code>UrlSanitizer</code>, <code>UnicodeTextHelper</code>
+      </td>
+      <td>Universal</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/i18n</code>
+      </td>
+      <td>
+        <code>VolouxI18nProvider</code>, <code>useVolouxMessages</code>, <code>formatMessage</code>,
+        plus 10 locale bundles at <code>@voloux/ui/i18n/locales/&lt;lang&gt;</code>
+      </td>
+      <td>Universal</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/surface</code>
+      </td>
+      <td>
+        <code>VolouxProvider</code>, <code>VolouxThemeScript</code>,{" "}
+        <code>LiveAnnouncerRegion</code>, <code>SurfaceFrame</code>, <code>InteractiveSurface</code>
+        , <code>useVolouxConfig</code>, <code>useColorScheme</code>
+      </td>
+      <td>Web, Native, Electron</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/motion</code>
+      </td>
+      <td>
+        <code>SpringSolverController</code>, <code>usePresence</code>,{" "}
+        <code>useAnimationPaused</code>, <code>useSpringValue</code>, <code>useDragSpring</code>,{" "}
+        <code>useHaptics</code>
+      </td>
+      <td>Web, Native, Electron</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/primitives</code>
+      </td>
+      <td>
+        <code>Box</code>, <code>TextPrimitive</code>, <code>Icon</code>, <code>SlotPrimitive</code>,{" "}
+        <code>FocusScopePrimitive</code>, <code>PortalPrimitive</code>,{" "}
+        <code>LandmarkPrimitive</code>, <code>VisuallyHidden</code>
+      </td>
+      <td>Web, Native, Electron</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/testing</code>
+      </td>
+      <td>
+        First-party behavioral test harnesses (<code>ButtonHarness</code>, <code>ModalHarness</code>
+        , <code>SelectHarness</code>, <code>DataTableHarness</code>, <code>FormFieldHarness</code>,
+        and more)
+      </td>
+      <td>Universal</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/cli</code>
+      </td>
+      <td>
+        Programmatic CLI controllers and the <code>voloux-ui</code> binary
+      </td>
+      <td>Node.js</td>
+    </tr>
+    <tr>
+      <td>
+        <code>@voloux/ui/&lt;domain&gt;</code>
+      </td>
+      <td>
+        12 domain barrels: <code>layout</code>, <code>typography</code>, <code>actions</code>,{" "}
+        <code>forms</code>, <code>selection</code>, <code>temporal</code>, <code>navigation</code>,{" "}
+        <code>overlays</code>, <code>feedback</code>, <code>collections</code>, <code>media</code>,{" "}
+        <code>surfaces</code>
+      </td>
+      <td>Universal</td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## Platform Setup
+
+### React Web & SSR (Vite, Next.js, Remix)
+
+Mount `VolouxProvider` once at the application root with `injectGlobalCss`. In server-rendered applications, render `VolouxThemeScript` inside `<head>` so the resolved color scheme applies before first paint and eliminates dark-mode Flash of Unstyled Content (FOUC).
+
+```tsx
+import { Button, Card, Heading, Stack, VolouxProvider } from "@voloux/ui";
+import { VolouxThemeScript } from "@voloux/ui/surface";
+import config from "./voloux.config.json";
+
+export function RootDocument({ children }: { readonly children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <VolouxThemeScript defaultScheme="system" />
+      </head>
+      <body>
+        <VolouxProvider config={config} injectGlobalCss>
+          {children}
+        </VolouxProvider>
+      </body>
+    </html>
+  );
+}
+
+export function WorkspaceHeader() {
+  return (
+    <Card header={<Heading level={2}>Operations Console</Heading>}>
+      <Stack direction="horizontal" gap="3">
+        <Button emphasis="solid">Deploy Release</Button>
+        <Button emphasis="outline">Audit Tokens</Button>
+      </Stack>
+    </Card>
+  );
+}
+```
+
+> **CSS Cascade Isolation:** Compiled styles live inside `@layer voloux.tokens, voloux.base, voloux.runtime, voloux.components;`. Unlayered consumer CSS or utility classes win deterministically without `!important`.
+
+### React Native & Expo
+
+Metro and Expo resolve the `"react-native"` export condition automatically, swapping primitives, layout metrics, and spring hooks for native implementations while keeping component imports identical.
+
+```tsx
+import { Button, Card, Stack, VolouxProvider } from "@voloux/ui";
+import config from "./voloux.config.json";
+
+export function NativeWorkspace() {
+  return (
+    <VolouxProvider config={config} scheme="system">
+      <Stack direction="vertical" gap="4">
+        <Card header="Mobile Approvals">
+          <Button emphasis="solid">Approve Deployment</Button>
+        </Card>
+      </Stack>
+    </VolouxProvider>
+  );
+}
+```
+
+### Electron Desktop Renderer
+
+Enable the `"electron"` export condition in Vite or `electron-vite`, pass your `contextBridge`-backed `electronAdapter`, and supply a `styleNonce` when enforcing strict Content Security Policy headers.
+
+```tsx
+import { Button, Stack, TopAppBar, VolouxProvider } from "@voloux/ui";
+import config from "./voloux.config.json";
+
+import type { ElectronAdapter } from "@voloux/ui";
+
+export function DesktopShell({
+  adapter,
+  cspNonce,
+}: {
+  readonly adapter: ElectronAdapter;
+  readonly cspNonce: string;
+}) {
+  return (
+    <VolouxProvider config={config} electronAdapter={adapter} styleNonce={cspNonce} injectGlobalCss>
+      <Stack direction="vertical" gap="4">
+        <TopAppBar title="Voloux Desktop" />
+        <Button emphasis="solid">Sync Workspace</Button>
+      </Stack>
+    </VolouxProvider>
+  );
+}
+```
+
+---
+
+## `<VolouxProvider>` API & Nested Scoping
+
+`VolouxProvider` accepts either a full `VolouxConfig` (identified by `version: "1.0"`) or a `PartialVolouxConfig` that deep-merges onto the nearest ancestor provider without recomputing sibling subtrees.
+
+<table>
+  <thead>
+    <tr>
+      <th>Prop</th>
+      <th>Type</th>
+      <th>Behavior</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>
+        <code>config</code>
+      </td>
+      <td>
+        <code>VolouxConfig | PartialVolouxConfig</code>
+      </td>
+      <td>
+        Full root contract or partial subtree override; structurally memoized to prevent redundant
+        token compilation
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>scheme</code>
+      </td>
+      <td>
+        <code>"system" | "light" | "dark"</code>
+      </td>
+      <td>
+        Overrides <code>config.color.scheme</code> for the provider subtree
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>reducedTransparency</code>
+      </td>
+      <td>
+        <code>boolean</code>
+      </td>
+      <td>
+        Forces opaque surfaces and removes backdrop blur; defaults to OS{" "}
+        <code>prefers-reduced-transparency</code>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>injectGlobalCss</code>
+      </td>
+      <td>
+        <code>boolean</code>
+      </td>
+      <td>
+        Emits layered <code>:root</code> CSS custom properties and runtime rules once at the
+        document level
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>styleNonce</code>
+      </td>
+      <td>
+        <code>string</code>
+      </td>
+      <td>
+        Applies a Content Security Policy nonce to injected <code>&lt;style&gt;</code> tags
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <code>electronAdapter</code>
+      </td>
+      <td>
+        <code>ElectronAdapter</code>
+      </td>
+      <td>
+        Connects native window controls, vibrancy, and OS theme listeners inside Electron renderers
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+```tsx
+<VolouxProvider config={rootConfig} injectGlobalCss>
+  <MainDashboard />
+  {/* Nested partial override scopes a dark preview island cleanly */}
+  <VolouxProvider config={{ color: { scheme: "dark" }, geometryScale: { density: "compact" } }}>
+    <TelemetryInspector />
+  </VolouxProvider>
+</VolouxProvider>
+```
+
+---
+
+## Component Ergonomics & Composition
+
+### Controlled and Uncontrolled Symmetry
+
+Every stateful component (`Select`, `Tabs`, `Switch`, `Checkbox`, `Modal`, `Drawer`, `Accordion`, `Combobox`, `DataTable`) supports both uncontrolled (`defaultValue` / `defaultOpen`) and controlled (`value` / `open` paired with `onChange` / `onOpenChange`) modes. Development builds emit a diagnostic warning if an instance switches modes mid-lifecycle.
+
+### Polymorphic Composition & Cancellation
+
+Primitives support element replacement via `render` props and `SlotPrimitive`, merging `ref`, `className`, `style`, `aria-*`, and event handlers onto the child element without wrapper-node bloat. Consumer-supplied event handlers execute before internal library handlers and abort default library behavior when `event.preventDefault()` is invoked. Overlay callbacks receive structured `eventDetails` identifying the exact trigger reason (`escape-key`, `outside-press`, `trigger-press`, `item-press`).
+
+### Declarative State Attributes
+
+Interactive controls reflect runtime state through CSS-addressable attributes (`data-open`, `data-pressed`, `data-focus-visible`, `data-disabled`, `data-side`, `data-align`, `data-starting-style`, `data-ending-style`, `data-instant`), enabling custom styling with zero runtime JavaScript subscriptions.
+
+---
+
+## Icons & Embedded Bootstrap Icons
+
+`@voloux/ui` embeds **2,078 Bootstrap Icons** natively with zero external network fetches. `Icon` inherits optical stroke alignment and automatic RTL directional mirroring from `voloux.config.json`.
+
+```tsx
+import { Button, Icon, Stack } from "@voloux/ui";
+
+export function ActionToolbar() {
+  return (
+    <Stack direction="horizontal" gap="3" align="center">
+      <Icon name="shield-check" size="md" tone="success" />
+      <Button emphasis="solid" leadingIcon={<Icon name="cloud-upload" size="xs" />}>
+        Publish Artifacts
+      </Button>
+    </Stack>
+  );
+}
+```
+
+---
+
+## Forms, Collections & Enterprise Surfaces
+
+- **Unified Form Orchestration:** Wrap inputs in `FormField` to coordinate labels, descriptions, native Constraint Validation, Zod/Valibot errors, and reward-early/punish-late timing (`defaults.formField.validationMode`: `"onBlur"`, `"onChange"`, `"onSubmit"`, or `"eager"`).
+- **High-Density Data Grids:** `DataTable` supports virtualized scrolling beyond 100,000 rows, sticky headers, pinned columns, keyboard cell navigation and inline editing (`Enter`/`F2`, `Escape`, `Tab`), and multi-cell TSV clipboard copy/paste.
+- **Command & Hierarchical Surfaces:** `CommandPalette` (`Mod+K`) supports fuzzy scoring, nested sub-page stacks, and blended local plus async groups; `TreeView` implements full WAI-ARIA tree keyboarding (`ArrowRight`, `ArrowLeft`, `*` sibling expansion) and lazy async nodes.
+
+---
+
+## Internationalization & Localization
+
+Wrap your application in `VolouxI18nProvider` from `@voloux/ui/i18n` and import only the locale bundles you ship from `@voloux/ui/i18n/locales/{en,es,fr,de,ja,zh,ar,he,pt,ko}`.
+
+```tsx
+import { VolouxI18nProvider } from "@voloux/ui/i18n";
+import { frMessages } from "@voloux/ui/i18n/locales/fr";
+
+export function LocalizedApp({ children }: { readonly children: React.ReactNode }) {
+  return (
+    <VolouxI18nProvider locale="fr" messages={frMessages}>
+      {children}
+    </VolouxI18nProvider>
+  );
+}
+```
+
+All internal accessible labels resolve through this provider with zero hardcoded strings, character counters segment grapheme clusters via `Intl.Segmenter`, and text inputs guard against premature `Enter`/`Escape` triggers during CJK/Hangul IME composition.
+
+---
+
+## Testing with First-Party Harnesses
+
+`@voloux/ui/testing` exports semantic behavioral harnesses so product test suites exercise accessible contracts instead of brittle CSS selectors or internal DOM structures.
+
+```ts
+import { ButtonHarness, ModalHarness, SelectHarness } from "@voloux/ui/testing";
+
+// Behavioral assertions stay resilient across preset and visual changes
+const trigger = new ButtonHarness(container.querySelector('[data-testid="open-region"]')!);
+trigger.press();
+
+const regionSelect = new SelectHarness(container.querySelector('[data-testid="region-select"]')!);
+regionSelect.open();
+regionSelect.selectOption("eu-central-1");
+
+const modal = new ModalHarness(document.body);
+modal.pressEscape();
+```

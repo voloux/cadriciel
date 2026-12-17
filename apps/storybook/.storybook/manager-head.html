@@ -1,17 +1,17 @@
-<title>Voloux Design System — 126 Cross-Platform Components &amp; 16 Surface Presets</title>
+<title>Voloux Design System — Enterprise UI Architecture &amp; Component Library</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 <meta
   name="description"
-  content="Voloux Design System: 126 cross-platform React Web and React Native components, 16 visual surface presets, perceptual OKLCH tokens, and one JSON configuration."
+  content="Voloux Design System: 126 cross-platform React Web, React Native, and Electron components governed by a single voloux.config.json contract, OKLCH tokens, and WCAG 2.2 / APCA contrast verification."
 />
-<meta name="theme-color" content="#2563EB" />
+<meta name="theme-color" content="#122645" />
 <meta
   property="og:title"
-  content="Voloux Design System — 126 Cross-Platform Components &amp; 16 Surface Presets"
+  content="Voloux Design System — Enterprise UI Architecture &amp; Component Library"
 />
 <meta
   property="og:description"
-  content="Explore 126 cross-platform UI components across 16 visual surface presets, OKLCH color tokens, WCAG 2.2 / APCA contrast tiers, and spring motion profiles."
+  content="Explore 126 cross-platform UI components, 16 visual surface presets, OKLCH color tokens, WCAG 2.2 / APCA contrast tiers, and RK4 spring motion profiles."
 />
 <meta property="og:type" content="website" />
 <meta property="og:image" content="./og-card.svg" />
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link
-  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+  href="https://fonts.googleapis.com/css2?family=Audiowide&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
   rel="stylesheet"
 />
 <style>
@@ -30,27 +30,74 @@
     text-rendering: optimizeLegibility;
   }
 
+  .sidebar-header a {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: #122645;
+    border: 1px solid #233c62;
+    box-shadow:
+      0 1px 2px rgba(12, 16, 21, 0.16),
+      0 1px 3px rgba(12, 16, 21, 0.1);
+    text-decoration: none;
+    transition: background-color 140ms ease;
+  }
+
+  .sidebar-header a:hover {
+    background: #233c62;
+  }
+
+  .sidebar-header a:focus-visible {
+    outline: 2px solid #375583;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(55, 85, 131, 0.25);
+  }
+
   .sidebar-header img {
-    max-height: 28px;
+    height: 15px;
+    max-height: 15px;
     width: auto;
     display: block;
+    flex-shrink: 0;
+  }
+
+  .sidebar-header a::after {
+    content: "VOLOUX";
+    font-family: "Audiowide", "Inter", system-ui, sans-serif;
+    color: #ffffff;
+    font-size: 13.5px;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    font-weight: 400;
+    padding-left: 9px;
+    border-left: 1px solid rgba(214, 160, 33, 0.55);
   }
 
   .sidebar-subheading {
-    letter-spacing: 0.08em !important;
+    letter-spacing: 0.09em !important;
     font-size: 11px !important;
-    font-weight: 700 !important;
+    font-weight: 600 !important;
     text-transform: uppercase !important;
+    color: #624c21 !important;
   }
 
   .sidebar-item {
-    border-radius: 7px;
+    border-radius: 8px;
     font-weight: 500;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  #storybook-explorer-searchfield {
+    border-radius: 10px;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+    scrollbar-color: rgba(176, 185, 196, 0.7) transparent;
   }
 
   *::-webkit-scrollbar {
@@ -63,13 +110,13 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: rgba(148, 163, 184, 0.42);
+    background-color: rgba(176, 185, 196, 0.7);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(100, 116, 139, 0.62);
+    background-color: rgba(86, 96, 109, 0.75);
   }
 </style>

@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / Server Platform
+
 # Voloux Server API Usage Guide
 
 `@voloux/server` is a provider-agnostic, six-layer TypeScript backend platform for Node.js with zero external runtime dependencies. Application engineers declare schemas, domain invariants, business rules, and cloud-neutral resource intents. The platform runtime executes transport framing, authentication, authorization, transactions, caching, observability, and post-quantum cryptography across replaceable adapters.
@@ -6,7 +8,7 @@
 
 Verify your runtime and compiler settings before building services with `@voloux/server`. Production deployments require native post-quantum primitives, while local development can run on the audited Node.js 22 compatibility path.
 
-- **Node.js runtime:** Use Node.js `>=24.7.0` linked against OpenSSL 3.5 LTS or newer for native `ML-KEM-768`, `ML-DSA-65`, `SLH-DSA-SHA2-128s`, and hybrid TLS 1.3 (`X25519MLKEM768`). Node.js `>=22.20.0` works for development or staged rollouts when `allowNode22Shim: true` is configured explicitly.
+- **Node.js runtime:** Use Node.js `>=24.7.0` linked against OpenSSL 3.5 LTS or newer for native `ML-KEM-768`, `ML-DSA-65`, `SLH-DSA-SHA2-128s`, and hybrid TLS 1.3 (`X25519MLKEM768`). Node.js `>=22.20.0` works for development or staged rollouts when services set `allowNode22Shim: true` explicitly.
 - **TypeScript compiler:** Enable `strict: true`, `exactOptionalPropertyTypes: true`, and `noUncheckedIndexedAccess: true` in `tsconfig.json` to preserve end-to-end contract, domain, and repository type safety.
 - **Root of trust:** Supply production cryptographic roots from a cloud KMS or HSM via `secretRef(...)` rather than static repository key files.
 

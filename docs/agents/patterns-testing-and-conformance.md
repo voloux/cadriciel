@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / [Agents Platform](./README.md) / Patterns, Testing, and Conformance
+
 # Patterns, Testing, and Conformance
 
 This guide covers production recipes across all six agent archetypes, OpenTelemetry GenAI observability, trajectory evaluation, and governed offline self-improvement. It also details time-travel replay debugging, zero-mocking test harnesses, Section 6 conformance gates, and an error-code troubleshooting runbook.

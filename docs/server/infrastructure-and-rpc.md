@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / [Server Platform](./README.md) / Infrastructure and RPC
+
 # Cloud-Agnostic Infrastructure and Typed RPC Clients
 
 Declare cloud-agnostic databases, caches, buckets, queues, topics, schedules, search indices, workflows, cryptographic keys, and secrets without vendor SDKs. Compile Layer 1 contracts into standalone zero-Node TypeScript RPC clients.
@@ -24,11 +26,11 @@ Ten built-in resource primitives plus `defineCustomResourcePort` cover standard 
 | `defineSecret(name, cfg)`             | `rotationDays`, `classification` (`"secret" \| "pii"`)                                | Secrets Manager         | Secret Manager                  | Key Vault Secrets     | Vault KV / Local Profile    |
 | `defineCustomResourcePort(name, cfg)` | Arbitrary typed config object (`kind: "custom"`)                                      | Profile mapped          | Profile mapped                  | Profile mapped        | Profile mapped              |
 
-_Source: `packages/server/dist/infrastructure/primitives/*.d.ts` and `packages/server/src/infrastructure/provisioners/*.ts`._
+_Source: `packages/server/src/infrastructure/primitives/*.ts` and `packages/server/src/infrastructure/provisioners/*.ts`._
 
 ### Declaring Resources and Least-Privilege Grants
 
-Every `ResourceDefinition` exposes `.grant(...actions)` accepting typed `ResourceAction` literals (`"read"`, `"write"`, `"delete"`, `"publish"`, `"subscribe"`, `"enqueue"`, `"consume"`, `"encrypt"`, `"decrypt"`, `"sign"`, `"verify"`, `"invoke"`, `"admin"`). `TopologyCompiler.extract` turns declared resources and grants into a deterministic `TopologyManifest` with exact least-privilege IAM policies.
+Every `ResourceDefinition` exposes `.grant(...actions)`, which accepts typed `ResourceAction` literals (`"read"`, `"write"`, `"delete"`, `"publish"`, `"subscribe"`, `"enqueue"`, `"consume"`, `"encrypt"`, `"decrypt"`, `"sign"`, `"verify"`, `"invoke"`, `"admin"`). `TopologyCompiler.extract` turns declared resources and grants into a deterministic `TopologyManifest` with exact least-privilege IAM policies.
 
 ```ts
 import {
@@ -257,7 +259,7 @@ For contracts declaring `idempotency: { required: true }`, `WebFetchRpcTransport
 
 ### East-West Service-to-Service Transport (`platformRpcTransport`)
 
-When one `@voloux/server` microservice invokes another, inject `platformRpcTransport` into `createRpcClient`. It reads the active `AmbientContextStore` automatically, forwards W3C `traceparent`, `x-correlation-id`, `x-tenant-id`, and remaining deadline budget (`x-deadline-ms`), attaches workload identity tokens, and runs every outbound call through your `ResiliencePipeline` circuit breaker and bulkhead.
+When one `@voloux/server` microservice invokes another, inject `platformRpcTransport` into `createRpcClient`. It reads the active `AmbientContextStore` automatically, forwards W3C `traceparent`, `x-correlation-id`, `x-tenant-id`, and remaining deadline budget (`x-deadline-ms`), attaches workload identity tokens, and runs every outbound call through the configured `ResiliencePipeline` circuit breaker and bulkhead.
 
 ```ts
 import { createRpcClient, platformRpcTransport } from "@voloux/server/rpc-client";

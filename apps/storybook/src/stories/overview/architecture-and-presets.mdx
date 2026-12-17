@@ -1,230 +1,24 @@
 import { Meta } from "@storybook/addon-docs/blocks";
 
-<Meta title="Getting Started/Architecture, Tokens & Presets" />
+<Meta title="Getting Started/Architecture & Presets" />
 
-# Voloux Architecture, Tokens & Presets
+# Architecture & Surface Presets
 
-Voloux is a configuration-driven, cross-platform design system built for **React Web** and **React Native**. Shipped as a single zero-runtime-dependency package (`@voloux/ui`), one declarative `voloux.config.json` file compiles deterministic OKLCH color ramps, contrast-verified foreground pairs, concentric geometry, optical surface recipes, and RK4 spring physics uniformly across all 126 UI components and 2,078 embedded Bootstrap Icons.
-
----
-
-## Declarative Configuration: 5 Required + 10 Optional Axes
-
-Every Voloux workspace starts with five required root keys and can progressively override up to ten optional specialization axes without modifying component code.
-
-### 5 Required Root Axes
-
-<table>
-  <thead>
-    <tr>
-      <th>Axis</th>
-      <th>Purpose</th>
-      <th>Example</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>
-        <code>version</code>
-      </td>
-      <td>Schema compatibility version</td>
-      <td>
-        <code>"1.0"</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>preset</code>
-      </td>
-      <td>Baseline surface, elevation, border, and optics recipe</td>
-      <td>
-        <code>"elevated"</code>, <code>"liquid-glass"</code>, <code>"bento"</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>palette</code>
-      </td>
-      <td>
-        Primary <code>brand</code> and <code>neutral</code> seed colors compiled into 12-step OKLCH
-        ramps
-      </td>
-      <td>
-        <code>&#123; "brand": "#2563EB", "neutral": "#64748B" &#125;</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>typography</code>
-      </td>
-      <td>
-        Base sans-serif <code>fontFamily</code> stack and root <code>baseSize</code> in px
-      </td>
-      <td>
-        <code>
-          &#123; "fontFamily": &#123; "sans": ["Inter", "system-ui"] &#125;, "baseSize": 16 &#125;
-        </code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>geometry</code>
-      </td>
-      <td>
-        Foundational <code>spacingUnit</code> (px) and <code>radiusBase</code> (px)
-      </td>
-      <td>
-        <code>&#123; "spacingUnit": 4, "radiusBase": 12 &#125;</code>
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-### 10 Optional Specialization Axes
-
-<table>
-  <thead>
-    <tr>
-      <th>Axis</th>
-      <th>Controls</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>
-        <code>$schema</code>
-      </td>
-      <td>
-        JSON Schema URI for IDE autocomplete and validation (
-        <code>https://voloux.dev/schemas/config-v1.json</code>)
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>color</code>
-      </td>
-      <td>
-        <code>scheme</code> (<code>system</code>/<code>light</code>/<code>dark</code>),{" "}
-        <code>contrast</code> (<code>standard</code>/<code>high</code>/<code>apca-strict</code>),{" "}
-        <code>darkModel</code> (<code>tonal-lift</code>/<code>hairline</code>/<code>shadow</code>/
-        <code>glass-luminance</code>), <code>chromaScale</code>, <code>preserveBrandSeed</code>,
-        semantic overrides (<code>secondary</code>, <code>accent</code>, <code>success</code>,{" "}
-        <code>warning</code>, <code>danger</code>, <code>info</code>), and explicit light/dark
-        overrides for <code>canvas</code>, <code>brand</code>, <code>surface</code>,{" "}
-        <code>surfaceRecessed</code>, <code>foreground</code>, <code>foregroundMuted</code>, and{" "}
-        <code>border</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>surface</code>
-      </td>
-      <td>
-        Material (<code>matte</code>, <code>frosted</code>, <code>liquid-glass</code>,{" "}
-        <code>metallic</code>, <code>paper</code>, <code>clay</code>, <code>crt-matte</code>),
-        translucency (<code>opacity</code>, <code>blur</code>, <code>saturation</code>,{" "}
-        <code>tintStrength</code>), optical refraction (<code>specularIntensity</code>,{" "}
-        <code>fresnelEdge</code>, <code>lightAngle</code>), border (<code>width</code>—set{" "}
-        <code>0</code> for borderless surfaces, <code>style</code>: <code>solid</code>,{" "}
-        <code>hairline</code>, <code>inner-glow</code>, <code>gradient-rim</code>,{" "}
-        <code>top-highlight</code>, <code>neon-edge</code>, <code>bevel</code>; <code>opacity</code>
-        , <code>colorMode</code>), elevation model (<code>none</code>, <code>layered-shadow</code>,{" "}
-        <code>ambient-glow</code>, <code>neumorphic-dual</code>, <code>hard-offset</code>,{" "}
-        <code>clay-puff</code>, <code>bevel-tactile</code>, <code>neon-glow</code>,{" "}
-        <code>bottom-lip</code>) with <code>intensity</code>, <code>offsetScale</code>, and{" "}
-        <code>shadowTint</code>, plus tactile noise grain (<code>texture.noiseOpacity</code>,{" "}
-        <code>texture.grainScale</code>)
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>typographyScale</code>
-      </td>
-      <td>
-        <code>display</code>/<code>serif</code>/<code>mono</code> stacks, role assignments (
-        <code>body</code>, <code>heading</code>, <code>ui</code>), modular <code>scaleRatio</code>,
-        font weights, <code>lineHeightScale</code>, <code>letterSpacingOffset</code>,{" "}
-        <code>headingLetterSpacing</code>, <code>headingTransform</code>, <code>uiTransform</code>,{" "}
-        <code>tabularNumerals</code>, <code>opticalSizing</code>, and <code>maxFontScale</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>geometryScale</code>
-      </td>
-      <td>
-        <code>density</code> (<code>compact</code>/<code>comfortable</code>/<code>spacious</code>),{" "}
-        <code>concentricRadius</code>, <code>touchTargetMin</code>, <code>controlHeightRatio</code>,{" "}
-        <code>borderRadiusCap</code>, and <code>radiusMultiplier</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>motion</code>
-      </td>
-      <td>
-        Physics <code>profile</code> (<code>snappy</code>/<code>fluid</code>/<code>playful</code>/
-        <code>calm</code>/<code>instant</code>), <code>durationScale</code>, <code>micro</code>/
-        <code>standard</code>/<code>expressive</code> spring stiffness/damping/mass, cubic-bezier
-        easings, <code>reducedMotion</code>, and <code>layoutTransitions</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>interaction</code>
-      </td>
-      <td>
-        Press scale/opacity/effect (<code>ripple</code>/<code>tint</code>/
-        <code>specular-shift</code>/<code>indent</code>/<code>none</code>), hover
-        lift/glow/magnetism, focus ring width/offset/style/visibility, scalar <code>haptics</code> (
-        <code>none</code>/<code>subtle</code>/<code>standard</code>/<code>crisp</code>), scalar{" "}
-        <code>audio</code> (<code>none</code>/<code>subtle</code>/<code>tactile</code>), plus{" "}
-        <code>gestures</code>, <code>dragAndDrop</code>, <code>resizing</code>, and{" "}
-        <code>scrubbing</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>layout</code>
-      </td>
-      <td>
-        Responsive breakpoints (<code>sm</code>–<code>xxl</code>), reading <code>direction</code> (
-        <code>ltr</code>/<code>rtl</code>/<code>auto</code>), <code>safeArea</code>, semantic{" "}
-        <code>zIndex</code> layers, scrollbar style, and <code>adaptivePresentation</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>icons</code>
-      </td>
-      <td>
-        Structural icon <code>strokeWidth</code>, <code>lineCap</code>,{" "}
-        <code>opticalWeightMatch</code>, and <code>defaultSize</code>
-      </td>
-    </tr>
-    <tr>
-      <td>
-        <code>defaults</code>
-      </td>
-      <td>
-        Component defaults for <code>button</code> (<code>emphasis</code>, <code>shape</code>,{" "}
-        <code>fontWeight</code>, <code>textTransform</code>), <code>input</code> (
-        <code>emphasis</code>, <code>shape</code>, <code>borderless</code>), <code>card</code> (
-        <code>emphasis</code>, <code>tier</code>, <code>radius</code>), <code>badge</code> (
-        <code>emphasis</code>, <code>shape</code>, <code>textTransform</code>), <code>tabs</code> (
-        <code>variant</code>), <code>avatar</code> (<code>shape</code>), <code>switch</code> (
-        <code>shape</code>), <code>sheet</code> (<code>backdropBlur</code>), <code>toast</code> (
-        <code>position</code>), and <code>date</code> (<code>firstDayOfWeek</code>)
-      </td>
-    </tr>
-  </tbody>
-</table>
+`@voloux/ui` decouples interaction correctness from visual styling across three architectural layers so enterprise teams can switch presets, customize tokens, or compose custom layouts without introducing accessibility regressions.
 
 ---
 
-## The 16 Design Presets
+## Three-Layer Decoupled Architecture
 
-Switching `preset` swaps surface materials, borders, elevation models, dark-mode treatment, and default emphases while preserving your brand palette, custom semantic colors, typography, and geometry overrides.
+1. **Headless Interaction Kernel (`@voloux/ui/core`, `@voloux/ui/motion`, `@voloux/ui/i18n`):** Pure TypeScript state machines, unified press and input modality tracking, roving focus, multi-character typeahead, LIFO overlay stacks, safe hover corridors, RK4 spring solvers, URL sanitization, and grapheme-safe Unicode utilities.
+2. **Unstyled Cross-Platform Primitives (`@voloux/ui/primitives`):** Composable Web, React Native, and Electron primitives (`Box`, `TextPrimitive`, `SlotPrimitive`, `FocusScopePrimitive`, `PortalPrimitive`, `LandmarkPrimitive`, `VisuallyHidden`, `NativeSelectPrimitive`) exposing declarative `data-*` state attributes and polymorphic `render` composition.
+3. **Styled Surface & Token Engine (`@voloux/ui/config`, `@voloux/ui/tokens`, `@voloux/ui/surface`):** Perceptual OKLCH ramp compilation, WCAG 2.2 + APCA `ContrastGuard`, CSS `@layer` cascade isolation, Top Layer overlays with hybrid CSS Anchor Positioning, optical material shaders, concentric radius propagation, and 126 production components.
+
+---
+
+## The 16 Surface Presets
+
+Switching `preset` in `voloux.config.json` transforms material rendering, border treatment, elevation physics, dark-mode separation, and motion cadence while preserving your brand palette, custom semantic colors, typography, and geometry rules.
 
 <table>
   <thead>
@@ -233,10 +27,25 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
       <th>Material</th>
       <th>Border Style</th>
       <th>Elevation Model</th>
-      <th>Visual Character</th>
+      <th>Recommended Use Case</th>
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td>
+        <code>elevated</code>
+      </td>
+      <td>
+        <code>paper</code> / <code>matte</code>
+      </td>
+      <td>
+        <code>hairline</code> / <code>solid</code> (1px)
+      </td>
+      <td>
+        <code>layered-shadow</code>
+      </td>
+      <td>Default enterprise applications and Voloux Uniform foundations</td>
+    </tr>
     <tr>
       <td>
         <code>flat</code>
@@ -250,37 +59,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
       <td>
         <code>none</code>
       </td>
-      <td>Crisp, zero-shadow planar hierarchy</td>
-    </tr>
-    <tr>
-      <td>
-        <code>elevated</code>
-      </td>
-      <td>
-        <code>paper</code>
-      </td>
-      <td>
-        <code>hairline</code> (1px)
-      </td>
-      <td>
-        <code>layered-shadow</code>
-      </td>
-      <td>Balanced multi-layer shadow depth on warm paper cards</td>
-    </tr>
-    <tr>
-      <td>
-        <code>liquid-glass</code>
-      </td>
-      <td>
-        <code>liquid-glass</code>
-      </td>
-      <td>
-        <code>gradient-rim</code> (1px)
-      </td>
-      <td>
-        <code>ambient-glow</code>
-      </td>
-      <td>Refractive translucent glass with specular Fresnel rim</td>
+      <td>Zero-shadow planar workspaces and high-density data tables</td>
     </tr>
     <tr>
       <td>
@@ -295,97 +74,7 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
       <td>
         <code>none</code>
       </td>
-      <td>High-clarity structural borders with minimal fill</td>
-    </tr>
-    <tr>
-      <td>
-        <code>soft</code>
-      </td>
-      <td>
-        <code>paper</code>
-      </td>
-      <td>
-        <code>solid</code> (<code>width: 0</code>)
-      </td>
-      <td>
-        <code>ambient-glow</code>
-      </td>
-      <td>Borderless low-contrast tonal fills with gentle warmth</td>
-    </tr>
-    <tr>
-      <td>
-        <code>neumorphic</code>
-      </td>
-      <td>
-        <code>matte</code>
-      </td>
-      <td>
-        <code>solid</code> (<code>width: 0</code>)
-      </td>
-      <td>
-        <code>neumorphic-dual</code>
-      </td>
-      <td>Borderless extruded dual-light tactile surfaces</td>
-    </tr>
-    <tr>
-      <td>
-        <code>brutalist</code>
-      </td>
-      <td>
-        <code>matte</code>
-      </td>
-      <td>
-        <code>solid</code> (2px)
-      </td>
-      <td>
-        <code>hard-offset</code>
-      </td>
-      <td>Sharp geometry, thick borders, hard offset shadows</td>
-    </tr>
-    <tr>
-      <td>
-        <code>high-contrast</code>
-      </td>
-      <td>
-        <code>matte</code>
-      </td>
-      <td>
-        <code>solid</code> (2px)
-      </td>
-      <td>
-        <code>none</code>
-      </td>
-      <td>Maximum WCAG AAA / APCA legibility for assistive needs</td>
-    </tr>
-    <tr>
-      <td>
-        <code>claymorphic</code>
-      </td>
-      <td>
-        <code>clay</code>
-      </td>
-      <td>
-        <code>inner-glow</code> (1px)
-      </td>
-      <td>
-        <code>clay-puff</code>
-      </td>
-      <td>Inflated 3D soft-sculpted clay with pillowy inner highlights</td>
-    </tr>
-    <tr>
-      <td>
-        <code>neo-brutalist</code>
-      </td>
-      <td>
-        <code>matte</code>
-      </td>
-      <td>
-        <code>solid</code> (2.5px)
-      </td>
-      <td>
-        <code>hard-offset</code>
-      </td>
-      <td>Vivid rounded neo-brutalism with crisp ink borders and tinted offsets</td>
+      <td>High-clarity structural interfaces with crisp borders and minimal fill</td>
     </tr>
     <tr>
       <td>
@@ -400,7 +89,22 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
       <td>
         <code>layered-shadow</code>
       </td>
-      <td>Modular dashboard precision with top-lit 1px specular hairlines</td>
+      <td>Modular dark dashboards with top-lit specular rim separation</td>
+    </tr>
+    <tr>
+      <td>
+        <code>liquid-glass</code>
+      </td>
+      <td>
+        <code>liquid-glass</code>
+      </td>
+      <td>
+        <code>gradient-rim</code> (1px)
+      </td>
+      <td>
+        <code>ambient-glow</code>
+      </td>
+      <td>Spatial translucent surfaces with pointer-reactive Fresnel rims</td>
     </tr>
     <tr>
       <td>
@@ -415,37 +119,22 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
       <td>
         <code>layered-shadow</code>
       </td>
-      <td>Calm desktop-class frosted translucency with tactile acrylic grain</td>
+      <td>Desktop-class translucent chrome with calibrated acrylic grain</td>
     </tr>
     <tr>
       <td>
-        <code>skeuomorphic</code>
+        <code>soft</code>
       </td>
       <td>
-        <code>metallic</code>
+        <code>paper</code>
       </td>
       <td>
-        <code>bevel</code> (1px)
+        <code>solid</code> (<code>width: 0</code>)
       </td>
       <td>
-        <code>bevel-tactile</code>
+        <code>ambient-glow</code>
       </td>
-      <td>Machined hardware bevels with recessed mechanical press detents</td>
-    </tr>
-    <tr>
-      <td>
-        <code>cyber-neon</code>
-      </td>
-      <td>
-        <code>matte</code>
-      </td>
-      <td>
-        <code>neon-edge</code> (1.5px)
-      </td>
-      <td>
-        <code>neon-glow</code>
-      </td>
-      <td>Luminous high-chroma HUD surfaces with dual-radius chromatic glow</td>
+      <td>Borderless tonal separation with restrained ambient depth</td>
     </tr>
     <tr>
       <td>
@@ -460,7 +149,22 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
       <td>
         <code>none</code>
       </td>
-      <td>Warm archival Swiss print minimalism with crisp structural rules</td>
+      <td>Knowledge bases, documentation portals, and archival print layouts</td>
+    </tr>
+    <tr>
+      <td>
+        <code>high-contrast</code>
+      </td>
+      <td>
+        <code>matte</code>
+      </td>
+      <td>
+        <code>solid</code> (2px)
+      </td>
+      <td>
+        <code>none</code>
+      </td>
+      <td>WCAG AAA assistive interfaces with always-visible focus rings</td>
     </tr>
     <tr>
       <td>
@@ -475,46 +179,132 @@ Switching `preset` swaps surface materials, borders, elevation models, dark-mode
       <td>
         <code>none</code>
       </td>
-      <td>High-contrast developer console aesthetic with subtle scanline texture</td>
+      <td>Developer consoles, log viewers, and operational command tools</td>
+    </tr>
+    <tr>
+      <td>
+        <code>neumorphic</code>
+      </td>
+      <td>
+        <code>matte</code>
+      </td>
+      <td>
+        <code>solid</code> (<code>width: 0</code>)
+      </td>
+      <td>
+        <code>neumorphic-dual</code>
+      </td>
+      <td>Softly extruded dual-light tactile surfaces</td>
+    </tr>
+    <tr>
+      <td>
+        <code>claymorphic</code>
+      </td>
+      <td>
+        <code>clay</code>
+      </td>
+      <td>
+        <code>inner-glow</code> (1px)
+      </td>
+      <td>
+        <code>clay-puff</code>
+      </td>
+      <td>Sculpted 3D soft-inflated surfaces with pillowy inner highlights</td>
+    </tr>
+    <tr>
+      <td>
+        <code>skeuomorphic</code>
+      </td>
+      <td>
+        <code>metallic</code>
+      </td>
+      <td>
+        <code>bevel</code> (1px)
+      </td>
+      <td>
+        <code>bevel-tactile</code>
+      </td>
+      <td>Hardware-inspired machined bevels and recessed press detents</td>
+    </tr>
+    <tr>
+      <td>
+        <code>brutalist</code>
+      </td>
+      <td>
+        <code>matte</code>
+      </td>
+      <td>
+        <code>solid</code> (2px)
+      </td>
+      <td>
+        <code>hard-offset</code>
+      </td>
+      <td>Zero-radius sharp geometry with thick ink borders and offset shadows</td>
+    </tr>
+    <tr>
+      <td>
+        <code>neo-brutalist</code>
+      </td>
+      <td>
+        <code>matte</code>
+      </td>
+      <td>
+        <code>solid</code> (2.5px)
+      </td>
+      <td>
+        <code>hard-offset</code>
+      </td>
+      <td>Rounded high-chroma editorial surfaces with tinted offset shadows</td>
+    </tr>
+    <tr>
+      <td>
+        <code>cyber-neon</code>
+      </td>
+      <td>
+        <code>matte</code>
+      </td>
+      <td>
+        <code>neon-edge</code> (1.5px)
+      </td>
+      <td>
+        <code>neon-glow</code>
+      </td>
+      <td>Luminous dark HUD surfaces with dual-radius chromatic edges</td>
     </tr>
   </tbody>
 </table>
 
 ---
 
-## Concentric Radius Formula
+## Top Layer Overlays & Hybrid Positioning
 
-Nested containers never look misaligned when `geometryScale.concentricRadius` is enabled. Voloux propagates outer container radius and padding through `ConcentricRadiusContext` and computes child radii deterministically:
+Modals, drawers, popovers, dropdown menus, and tooltips eliminate z-index stacking defects and `overflow: hidden` clipping structurally:
+
+- **Native Top Layer (`layout.topLayer: true`):** Renders overlays in the browser Top Layer (`<dialog>` / HTML `popover`) managed above document stacking contexts, with automatic deterministic portal fallback.
+- **Hybrid CSS Anchor Positioning (`layout.anchorPositioning: "hybrid"`):** Uses progressive CSS Anchor Positioning (`anchor()`, `position-try-fallbacks`) inside `@supports` blocks paired with a collision-aware JavaScript positioning engine that computes `--available-width`, `--available-height`, `--anchor-width`, and synchronized `--transform-origin`.
+- **Strict LIFO Stack & Zero-Shift Scroll Lock:** Pressing `Escape` dismisses only the topmost layer; blocking modals compensate for scrollbar width (`scrollbar-gutter: stable`) to keep layout shift at `0.00`.
+
+---
+
+## Concentric Radius Propagation
+
+When `geometryScale.concentricRadius` is enabled, nested containers propagate outer corner radius and interior padding through `ConcentricRadiusContext` so child surfaces share a single optical center:
 
 ```ts
-innerRadius = Math.max(0, Math.min(borderRadiusCap, outerRadius - containerPadding));
+innerRadius = Math.min(
+  outerRadius,
+  Math.max(concentricRadiusFloor, Math.round(outerRadius - containerPadding)),
+);
 ```
 
-When a `Surface` with `radiusBase = 16` wraps a `Card` inside `padding = 12`, nested controls automatically tighten their corner radii so every arc shares a common geometric center.
+When a `Card` with `16px` radius wraps controls inside `12px` padding, nested inputs and buttons tighten automatically down to the configured `concentricRadiusFloor` (`4px` in Voloux Uniform).
 
 ---
 
-## Dual React Web + React Native Parity
+## Cross-Platform Parity & Strict Package Invariants
 
-`@voloux/ui` consolidates every architectural layer into a single zero-runtime-dependency package with tree-shakeable subpath exports and explicit `.web.tsx` / `.native.tsx` entry points:
+`@voloux/ui` compiles identical component APIs across **React Web**, **React Native**, and **Electron** using package export conditions (`browser`, `react-native`, `electron`, `default`). Every source module enforces automated architectural governance through `@voloux/quality`:
 
-- **`@voloux/ui`** — Root entry point exporting all 126 components (including `Icon` backed by 2,078 embedded Bootstrap Icons), gesture hooks, `VolouxProvider`, and primary config/token helpers.
-- **`@voloux/ui/config`** — Pure TypeScript schema validation, preset resolution, and config merging.
-- **`@voloux/ui/tokens`** — Perceptual OKLCH tonal ramp generator, WCAG 2.2 + APCA `ContrastGuard`, and multi-target emitters (`emitWebCss`, `emitTailwindThemeCss`, `emitNativeTokenModule`).
-- **`@voloux/ui/core`** — Headless state machines, roving focus, typeahead, date math, and ARIA/accessibility state contracts.
-- **`@voloux/ui/motion`** — RK4 spring solver (`computeSpringKeyframes`, `computeSpringDuration`, `solveSpringStep`), CSS `linear()` output on web, and spring-driven hooks on native.
-- **`@voloux/ui/surface`** — Unified `SurfaceFrame`, `InteractiveSurface`, `VolouxProvider`, optical specular recipes, and concentric radius propagation.
-- **`@voloux/ui/primitives`** — Cross-platform rendering primitives, icon adapters, vector canvas, and 2,078 embedded Bootstrap Icon paths.
-- **`@voloux/ui/cli`** — Programmatic CLI and `voloux-ui` binary for config initialization, validation, token compilation, and contrast auditing.
-- **12 Domain Subpaths** — `@voloux/ui/layout`, `@voloux/ui/typography`, `@voloux/ui/actions`, `@voloux/ui/forms`, `@voloux/ui/selection`, `@voloux/ui/temporal`, `@voloux/ui/navigation`, `@voloux/ui/overlays`, `@voloux/ui/feedback`, `@voloux/ui/collections`, `@voloux/ui/media`, and `@voloux/ui/surfaces`.
-
----
-
-## Strict Single-Unit Architecture
-
-Voloux enforces automated structural invariants across every `packages/*/src/` module via `@voloux/style`:
-
-1. **`voloux/single-exported-unit`** — Each source file exports at most one symbol (barrel `index.ts` / `index.web.ts` / `index.native.ts` files are the sole exception).
-2. **`voloux/file-matches-export`** — Every filename in `kebab-case` matches its exported symbol name verbatim.
-3. **`voloux/folder-role-cohesion`** — Files live in dedicated role directories (`components/`, `hooks/`, `utils/`, `types/`, `constants/`, `styles/`, `context/`, `classes/`).
-4. **Strict ESM & Type Safety** — Explicit `.js` import extensions, `exactOptionalPropertyTypes: true`, zero enums, and zero unsafe type assertions.
+1. **Single Exported Unit:** Each module exports at most one symbol (barrel `index.ts` files are the sole exception).
+2. **Filename-to-Export Parity:** Module filenames match their exported symbol verbatim.
+3. **Strict ESM & Type Safety:** Explicit `.js` extensions, `exactOptionalPropertyTypes: true`, zero enums, and zero unsafe type assertions.

@@ -98,6 +98,7 @@ export interface FlatConfigControls {
   readonly weightBold: number;
   readonly lineHeightScale: number;
   readonly letterSpacingOffset: number;
+  readonly headingLetterSpacing: number;
   readonly headingTransform: "none" | "uppercase";
   readonly uiTransform: "none" | "uppercase";
   readonly tabularNumerals: boolean;
@@ -219,4 +220,10 @@ export interface FlatConfigControls {
     | "bottom-end";
   readonly defaultSwitchShape: "pill" | "rounded" | "sharp";
   readonly defaultFirstDayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  readonly tokenButtonRadius: string;
+  readonly tokenInputRadius: string;
+  readonly tokenCardRadius: string;
+  readonly tokenModalRadius: string;
+  readonly tokenPopoverRadius: string;
+  readonly tokenToastRadius: string;
 }

@@ -28,6 +28,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { ambientMeshBackground } from "../../../constants/ambient_mesh_background.js";
 import { welcomeShowcasePresets } from "../../../constants/welcome_showcase_presets.js";
 import { welcomeDesignLabs } from "../constants/welcome_design_labs.js";
+import { welcomeDocumentationGuides } from "../constants/welcome_documentation_guides.js";
 import { welcomeDomainDirectory } from "../constants/welcome_domain_directory.js";
 import { welcomePackageManagerOptions } from "../constants/welcome_package_manager_options.js";
 import { welcomeReactUsageSnippet } from "../constants/welcome_react_usage_snippet.js";
@@ -84,7 +85,7 @@ export function WelcomeHeroShowcase(): ReactElement {
               size="sm"
             />
             <Checkbox
-              label="Enforce APCA + WCAG contrast guard"
+              label="Enforce WCAG 2.2 + APCA contrast guard"
               checked={state.apcaGuardEnabled}
               onCheckedChange={(checked) => {
                 controller.setApcaGuardEnabled(checked);
@@ -101,18 +102,18 @@ export function WelcomeHeroShowcase(): ReactElement {
           <Stack direction="vertical" gap="3" style={{ paddingTop: 12 }}>
             <Grid columns={2} gap="3">
               <StatCard
-                label="Contrast Pass"
-                value={state.apcaGuardEnabled ? "100%" : "94%"}
+                label="Contrast Audit"
+                value={state.apcaGuardEnabled ? "40/40" : "38/40"}
                 delta="WCAG + APCA"
                 deltaTone="success"
               />
-              <StatCard label="Bundle Deps" value="0" delta="Zero runtime" deltaTone="brand" />
+              <StatCard label="Runtime Deps" value="0" delta="Tree-shakeable" deltaTone="brand" />
             </Grid>
             <Surface tier="recessed" padding="3" radius="md">
               <Stack direction="horizontal" align="center" justify="between" gap="3">
                 <Stack direction="vertical" gap="1">
                   <Text size="xs" weight="semibold">
-                    {activeCard.label} Token Parity
+                    {activeCard.label} Token Contract
                   </Text>
                   <Text size="xs" muted>
                     Preset: {effectiveConfig.preset} · Base {effectiveConfig.geometry.radiusBase}px
@@ -152,7 +153,7 @@ export function WelcomeHeroShowcase(): ReactElement {
           style={{ maxWidth: 1240, margin: "0 auto", padding: "36px 24px 72px" }}
         >
           <Stack direction="vertical" gap="8">
-            {/* Section 1: Editorial Hero + Live Interactive Preview */}
+            {/* Section 1: Executive Voloux Masthead + Live Interactive Preview */}
             <Stack direction="vertical" gap="5">
               <div
                 style={{
@@ -162,48 +163,70 @@ export function WelcomeHeroShowcase(): ReactElement {
                   alignItems: "start",
                 }}
               >
-                {/* Left Column: Brand Value Proposition & CTAs */}
+                {/* Left Column: Voloux Brand Lockup, Positioning & CTAs */}
                 <Stack direction="vertical" gap="5">
-                  <Stack direction="horizontal" align="center" gap="2" wrap>
-                    <Surface
-                      tier="raised"
-                      emphasis="soft"
-                      tone="brand"
-                      radius="full"
-                      padding="2"
+                  <Stack direction="horizontal" align="center" gap="3" wrap>
+                    <div
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        gap: 8,
-                        paddingInline: 12,
+                        gap: 10,
+                        padding: "7px 14px",
+                        borderRadius: 10,
+                        backgroundColor: "#122645",
+                        border: "1px solid #233C62",
+                        boxShadow:
+                          "0 1px 2px rgba(12, 16, 21, 0.16), 0 1px 3px rgba(12, 16, 21, 0.1)",
                       }}
                     >
-                      <Icon name="gem" size="xs" />
-                      <Text size="xs" weight="semibold">
-                        @voloux/ui · v1.0
-                      </Text>
-                    </Surface>
-                    <Badge label="React Web + React Native" emphasis="outline" tone="neutral" />
-                    <Badge label="Zero Runtime Deps" emphasis="soft" tone="success" />
+                      <img
+                        src="./voloux-logo.svg"
+                        alt="Voloux"
+                        style={{ height: 18, width: "auto", display: "block", flexShrink: 0 }}
+                      />
+                      <span
+                        style={{
+                          fontFamily: '"Audiowide", "Inter", system-ui, sans-serif',
+                          fontSize: 15,
+                          letterSpacing: "0.08em",
+                          lineHeight: 1,
+                          color: "#FFFFFF",
+                          paddingLeft: 10,
+                          borderLeft: "1px solid rgba(214, 160, 33, 0.55)",
+                        }}
+                      >
+                        VOLOUX
+                      </span>
+                    </div>
+                    <Badge label="@voloux/ui · v1.0" emphasis="soft" tone="brand" />
+                    <Badge label="Voloux Uniform" emphasis="outline" tone="neutral" />
                   </Stack>
 
                   <Stack direction="vertical" gap="3">
-                    <Heading level={1} size="displayMd" style={{ lineHeight: 1.08 }}>
-                      One JSON config. 126 components. 16 visual languages.
+                    <Text
+                      variant="overline"
+                      weight="semibold"
+                      style={{ color: "#624C21", letterSpacing: "0.1em" }}
+                    >
+                      VOLOUX DESIGN SYSTEM · ENTERPRISE UI ARCHITECTURE
+                    </Text>
+                    <Heading level={1} size="displayMd" style={{ lineHeight: 1.15 }}>
+                      Enterprise UI Architecture, Unified Under One Configuration.
                     </Heading>
-                    <Text size="md" muted style={{ maxWidth: 560, lineHeight: 1.6 }}>
-                      Voloux compiles a single declarative <code>voloux.config.json</code> into
-                      perceptually uniform OKLCH ramps, WCAG 2.2 + APCA contrast pairs, concentric
-                      radii, optical surface recipes, and RK4 spring physics—uniformly across Web
-                      and React Native.
+                    <Text size="md" muted style={{ maxWidth: 560, lineHeight: 1.65 }}>
+                      Voloux compiles a single declarative <code>voloux.config.json</code> contract
+                      into perceptually uniform OKLCH color ramps, WCAG 2.2 and APCA contrast pairs,
+                      concentric radii, optical surface recipes, and RK4 spring physics across React
+                      Web, React Native, and Electron.
                     </Text>
                   </Stack>
 
                   <Stack direction="horizontal" gap="2" wrap>
                     <Badge label="126 Components" emphasis="soft" tone="brand" />
                     <Badge label="16 Surface Presets" emphasis="soft" tone="secondary" />
-                    <Badge label="2,078 Bootstrap Icons" emphasis="soft" tone="info" />
-                    <Badge label="99.84% · 76-Brand Fidelity" emphasis="soft" tone="success" />
+                    <Badge label="2,078 Embedded Icons" emphasis="soft" tone="info" />
+                    <Badge label="WCAG 2.2 AA+ / APCA" emphasis="soft" tone="success" />
+                    <Badge label="Zero Runtime Deps" emphasis="outline" tone="neutral" />
                   </Stack>
 
                   <Stack direction="horizontal" gap="3" wrap>
@@ -212,14 +235,23 @@ export function WelcomeHeroShowcase(): ReactElement {
                       tone="brand"
                       trailingIcon={<Icon name="arrow-right" size="xs" />}
                       onPress={() => {
-                        controller.navigateToStory("design-labs-product-showcases");
+                        controller.navigateToStory("getting-started-using-the-library--docs");
                       }}
                     >
-                      Explore Product Showcases
+                      Using the Library
                     </Button>
                     <Button
                       emphasis="soft"
                       tone="brand"
+                      leadingIcon={<Icon name="file-code" size="xs" />}
+                      onPress={() => {
+                        controller.navigateToStory("getting-started-configuration-reference--docs");
+                      }}
+                    >
+                      Configuration Reference
+                    </Button>
+                    <Button
+                      emphasis="outline"
                       leadingIcon={<Icon name="sliders" size="xs" />}
                       onPress={() => {
                         controller.navigateToStory(
@@ -227,10 +259,10 @@ export function WelcomeHeroShowcase(): ReactElement {
                         );
                       }}
                     >
-                      Open Config Playground
+                      Config Playground
                     </Button>
                     <Button
-                      emphasis="outline"
+                      emphasis="ghost"
                       onPress={() => {
                         controller.navigateToStory(
                           "design-labs-all-126-components-gallery--complete-catalog",
@@ -238,16 +270,6 @@ export function WelcomeHeroShowcase(): ReactElement {
                       }}
                     >
                       All 126 Components
-                    </Button>
-                    <Button
-                      emphasis="ghost"
-                      onPress={() => {
-                        controller.navigateToStory(
-                          "design-labs-brand-fidelity-benchmark--all-sixteen-brands",
-                        );
-                      }}
-                    >
-                      76-Brand Benchmark
                     </Button>
                   </Stack>
                 </Stack>
@@ -278,7 +300,7 @@ export function WelcomeHeroShowcase(): ReactElement {
                               <Avatar name="Elena Vance" presence="online" size="md" />
                               <Stack direction="vertical" gap="1">
                                 <Heading level={4} size="sm">
-                                  Release Readiness
+                                  Release Governance
                                 </Heading>
                                 <Text size="xs" muted>
                                   {activeCard.label} ·{" "}
@@ -289,7 +311,9 @@ export function WelcomeHeroShowcase(): ReactElement {
                             </Stack>
                             <Badge
                               label={
-                                activeCard.category === "brand" ? "Brand Profile" : "Surface Preset"
+                                activeCard.category === "foundation"
+                                  ? "Voloux Foundation"
+                                  : "Surface Preset"
                               }
                               tone="brand"
                             />
@@ -347,13 +371,13 @@ export function WelcomeHeroShowcase(): ReactElement {
                 </Surface>
               </div>
 
-              {/* Live Preset & Brand Switcher Pill Bar + Light/Dark Toggle */}
-              <Surface tier="raised" radius="lg" padding="4">
+              {/* Live Foundation & Preset Switcher Pill Bar + Light/Dark Toggle */}
+              <Surface tier="raised" radius="xl" padding="4">
                 <Stack direction="vertical" gap="3">
                   <Stack direction="horizontal" align="center" justify="between" gap="3" wrap>
                     <Stack direction="vertical" gap="1">
                       <Text size="sm" weight="semibold">
-                        Live Preset & Brand Switcher
+                        Live Configuration &amp; Preset Switcher
                       </Text>
                       <Text size="xs" muted>
                         {activeCard.label}: {activeCard.tagline}
@@ -376,8 +400,8 @@ export function WelcomeHeroShowcase(): ReactElement {
                         key={card.id}
                         label={card.label}
                         selected={card.id === activeCard.id}
-                        variant={card.category === "brand" ? "filter" : "choice"}
-                        tone={card.category === "brand" ? "secondary" : "brand"}
+                        variant={card.category === "foundation" ? "filter" : "choice"}
+                        tone={card.category === "foundation" ? "brand" : "secondary"}
                         onPress={() => {
                           controller.selectPreset(card);
                         }}
@@ -388,10 +412,75 @@ export function WelcomeHeroShowcase(): ReactElement {
               </Surface>
             </Stack>
 
-            {/* Section 2: 3-Step Interactive Quick Start */}
+            {/* Section 2: Documentation Hub */}
             <Stack direction="vertical" gap="4">
               <Stack direction="vertical" gap="1">
-                <Text variant="overline" tone="brand" weight="semibold">
+                <Text
+                  variant="overline"
+                  weight="semibold"
+                  style={{ color: "#624C21", letterSpacing: "0.1em" }}
+                >
+                  Documentation Hub
+                </Text>
+                <Heading level={2} size="lg">
+                  Specifications, integration guides, and governance standards
+                </Heading>
+                <Text size="sm" muted>
+                  Comprehensive reference manuals for engineering teams adopting{" "}
+                  <code>@voloux/ui</code> and authoring <code>voloux.config.json</code>.
+                </Text>
+              </Stack>
+
+              <Grid minColumnWidth={300} gap="4">
+                {welcomeDocumentationGuides.map((guide) => (
+                  <Card
+                    key={guide.title}
+                    interactive
+                    onPress={() => {
+                      controller.navigateToStory(guide.storyId);
+                    }}
+                    ariaLabel={`Read ${guide.title}`}
+                  >
+                    <Stack direction="vertical" gap="3">
+                      <Stack direction="horizontal" align="center" justify="between" gap="2">
+                        <Surface
+                          tier="recessed"
+                          tone="brand"
+                          emphasis="soft"
+                          radius="md"
+                          padding="2"
+                          style={{ display: "inline-flex", alignItems: "center" }}
+                        >
+                          <Icon name={guide.icon} size="sm" />
+                        </Surface>
+                        <Badge label={guide.badge} tone="brand" emphasis="soft" />
+                      </Stack>
+                      <Heading level={3} size="sm">
+                        {guide.title}
+                      </Heading>
+                      <Text size="xs" muted style={{ lineHeight: 1.55 }}>
+                        {guide.description}
+                      </Text>
+                      <Stack direction="horizontal" align="center" gap="1">
+                        <Text size="xs" weight="semibold" tone="brand">
+                          Read guide
+                        </Text>
+                        <Icon name="arrow-right" size="xs" />
+                      </Stack>
+                    </Stack>
+                  </Card>
+                ))}
+              </Grid>
+            </Stack>
+
+            {/* Section 3: 3-Step Interactive Quick Start */}
+            <Stack direction="vertical" gap="4">
+              <Stack direction="vertical" gap="1">
+                <Text
+                  variant="overline"
+                  weight="semibold"
+                  style={{ color: "#624C21", letterSpacing: "0.1em" }}
+                >
                   Quick Start
                 </Text>
                 <Heading level={2} size="lg">
@@ -404,7 +493,7 @@ export function WelcomeHeroShowcase(): ReactElement {
               </Stack>
 
               <Grid minColumnWidth={320} gap="4">
-                <Surface tier="raised" radius="lg" padding="5">
+                <Surface tier="raised" radius="xl" padding="5">
                   <Stack direction="vertical" gap="3">
                     <Stack direction="horizontal" align="center" justify="between" gap="2">
                       <Badge label="Step 1" tone="brand" emphasis="soft" />
@@ -419,7 +508,7 @@ export function WelcomeHeroShowcase(): ReactElement {
                       />
                     </Stack>
                     <Heading level={3} size="sm">
-                      Install & Initialize
+                      Install &amp; Initialize
                     </Heading>
                     <Text size="xs" muted>
                       Add <code>@voloux/ui</code>, scaffold a starter config for the active preset,
@@ -429,7 +518,7 @@ export function WelcomeHeroShowcase(): ReactElement {
                   </Stack>
                 </Surface>
 
-                <Surface tier="raised" radius="lg" padding="5">
+                <Surface tier="raised" radius="xl" padding="5">
                   <Stack direction="vertical" gap="3">
                     <Stack direction="horizontal" align="center" justify="between" gap="2">
                       <Badge label="Step 2" tone="brand" emphasis="soft" />
@@ -451,11 +540,11 @@ export function WelcomeHeroShowcase(): ReactElement {
                   </Stack>
                 </Surface>
 
-                <Surface tier="raised" radius="lg" padding="5">
+                <Surface tier="raised" radius="xl" padding="5">
                   <Stack direction="vertical" gap="3">
                     <Stack direction="horizontal" align="center" justify="between" gap="2">
                       <Badge label="Step 3" tone="brand" emphasis="soft" />
-                      <Badge label="Web + Native" tone="success" emphasis="soft" />
+                      <Badge label="Web · Native · Electron" tone="success" emphasis="soft" />
                     </Stack>
                     <Heading level={3} size="sm">
                       Wrap With VolouxProvider
@@ -476,11 +565,15 @@ export function WelcomeHeroShowcase(): ReactElement {
               </Grid>
             </Stack>
 
-            {/* Section 3: 12-Domain Component Explorer Grid */}
+            {/* Section 4: 12-Domain Component Explorer Grid */}
             <Stack direction="vertical" gap="4">
               <Stack direction="horizontal" align="end" justify="between" gap="3" wrap>
                 <Stack direction="vertical" gap="1">
-                  <Text variant="overline" tone="brand" weight="semibold">
+                  <Text
+                    variant="overline"
+                    weight="semibold"
+                    style={{ color: "#624C21", letterSpacing: "0.1em" }}
+                  >
                     Component Directory
                   </Text>
                   <Heading level={2} size="lg">
@@ -549,18 +642,22 @@ export function WelcomeHeroShowcase(): ReactElement {
               </Grid>
             </Stack>
 
-            {/* Section 4: Design Labs Launchpad */}
+            {/* Section 5: Interactive Design Labs Launchpad */}
             <Stack direction="vertical" gap="4">
               <Stack direction="vertical" gap="1">
-                <Text variant="overline" tone="brand" weight="semibold">
+                <Text
+                  variant="overline"
+                  weight="semibold"
+                  style={{ color: "#624C21", letterSpacing: "0.1em" }}
+                >
                   Interactive Design Labs
                 </Text>
                 <Heading level={2} size="lg">
-                  Stress-test tokens, physics, optics, and brand fidelity
+                  Verify tokens, physics, optics, and enterprise workflows
                 </Heading>
                 <Text size="sm" muted>
-                  Open any lab below or click <strong>Voloux Config Studio</strong> in the
-                  bottom-right of any story canvas to tune every axis live.
+                  Open any lab below or click <strong>Config Studio</strong> in the bottom-right of
+                  any story canvas to inspect and tune every configuration axis live.
                 </Text>
               </Stack>
 

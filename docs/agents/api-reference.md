@@ -1,6 +1,17 @@
+[Voloux Documentation Hub](../README.md) / [Agents Platform](./README.md) / API Reference
+
 # Voloux Agents API Reference
 
-This reference documents every public class, factory, interface, option object, error code, and return contract across all 12 submodules of `@voloux/agents`. Every signature matches the compiled declarations in `packages/agents/dist/`.
+This reference documents every public class, factory, interface, option object, error code, and return contract across all 12 submodules of `@voloux/agents`. Every signature matches the canonical TypeScript sources in `packages/agents/src/`.
+
+| Field              | Value                                          |
+| ------------------ | ---------------------------------------------- |
+| Package Version    | `0.1.0`                                        |
+| Specification      | `SPEC-AGP-001 v1.0.0`                          |
+| Scope              | Universal contracts, Planes 1–8, Ops, and CLI  |
+| Normative Standard | RFC 2119 (`MUST`, `MUST NOT`, `SHOULD`, `MAY`) |
+
+_Source: `packages/agents/package.json`._
 
 ## 1. Universal Contracts (`@voloux/agents/contracts`)
 
@@ -17,7 +28,7 @@ Public methods return a discriminated `Result<TValue, TError>` union (`Ok<TValue
 | `isOk` / `isErr`   | `isOk(result)` / `isErr(result)`            | Type predicates narrowing `Result<TValue, TError>`                                                        |
 | `createAgentError` | `createAgentError(code, message, options?)` | Builds `AgentPlatformError`; defaults `retryable: true` only for `RETRYABLE_TRANSIENT` and `RATE_LIMITED` |
 
-_Source: `packages/agents/dist/contracts/factories/*.d.ts` and `packages/agents/dist/contracts/guards/*.d.ts`._
+_Source: `packages/agents/src/contracts/factories/*.ts` and `packages/agents/src/contracts/guards/*.ts`._
 
 ### Canonical `AgentErrorCode` Taxonomy (23 Codes)
 
@@ -49,7 +60,7 @@ Every plane emits structured `AgentPlatformError` objects carrying one of 23 can
 | `MCP_TASK_ABANDONED`       | `false`           | MCP Gateway                               | Async MCP Task missed heartbeat timeout and received formal cancel         |
 | `NEEDS_RECONCILIATION`     | `false`           | Execution (Idempotency)                   | Uncertain crash during a `nonIdempotentWrite` tool call; escalate to human |
 
-_Source: `packages/agents/dist/contracts/types/agent_error_code.d.ts` and `packages/agents/dist/contracts/factories/create_agent_error.d.ts`._
+_Source: `packages/agents/src/contracts/types/agent_error_code.ts` and `packages/agents/src/contracts/factories/create_agent_error.ts`._
 
 ### Section 4.2 Provider-Agnostic Boundary Interfaces
 
@@ -63,7 +74,7 @@ Five strict interfaces isolate agent business logic from providers, tools, stora
 | `MemoryAndRagFabric` | `recallMemory(query)`, `enqueueConsolidation(runId, tenantId)`, `retrieveGrounded(query, callerPrincipal)`                                                                                 | Tenant-scoped persistent memory and ACL-filtered hybrid RAG   |
 | `HandoffEnvelope`    | `parentRunId`, `delegationDepth`, `visitedAgents`, `objective`, `artifactUris`, `remainingBudgetUsd`, `deadlineEpochMs`, `attenuatedScopes`                                                | Bounded, attenuated multi-agent task delegation contract      |
 
-_Source: `packages/agents/dist/contracts/types/*.d.ts`._
+_Source: `packages/agents/src/contracts/types/*.ts`._
 
 ### Clocks, ID Generators, and YAML Parser
 
@@ -76,7 +87,7 @@ Inject `ClockPort` and `IdGeneratorPort` for deterministic testing and replay. P
 | `DeterministicIdGenerator` | `nextId(prefix?)`                                                                    | Emits sequential `${prefix}_000001` IDs                    |
 | `AgentSpecYamlParser`      | `static parse(source: string)`                                                       | Pure ES2024 JSON and YAML subset parser returning `Result` |
 
-_Source: `packages/agents/dist/contracts/clocks/*.d.ts` and `packages/agents/dist/contracts/parsers/agent_spec_yaml_parser.d.ts`._
+_Source: `packages/agents/src/contracts/clocks/*.ts` and `packages/agents/src/contracts/parsers/agent_spec_yaml_parser.ts`._
 
 ## 2. Plane 1: Control and Configuration (`@voloux/agents/control-plane`)
 
@@ -90,7 +101,7 @@ Plane 1 validates declarative manifests, merges five-level policies with monoton
 | `PromotionController`   | `promote(...)`, `routeRequest(agentName, env, runId)`, `dispatchWithShadow(...)`, `rollback(agentName, env, targetDigest?)`, `getShadowStats(digest)`         | Deterministic canary bucketing, async shadow mirroring, and instant rollback with elapsed time                                              |
 | `SecretBroker`          | `storeSecret(name, value)`, `grantUserOAuthConsent(userId, server, scopes)`, `acquireWorkloadLease(...)`, `exchangeUserOAuthToken(...)`, `scrubSecrets(text)` | Enforces `spiffe://` or `oidc://` NHI, caps lease TTLs, verifies user OAuth consent, and scrubs leaked values                               |
 
-_Source: `packages/agents/dist/control-plane/**/*.d.ts`._
+_Source: `packages/agents/src/control-plane/**/*.ts`._
 
 ## 3. Plane 2: Model and Inference Gateway (`@voloux/agents/model-gateway`)
 
@@ -105,7 +116,7 @@ Plane 2 routes logical capability profiles to pinned dated model snapshots, trac
 | `MockModelProviderAdapter`        | `constructor({ providerId, modelFamily, handler?, failHttpStatus?, failMidStream?, delayMs? })`, `setFault(...)`, `setHandler(...)`, `getReceivedRequests()` | Deterministic local and chaos testing provider                                                                                    |
 | `AsyncBatchInferenceQueue`        | `constructor({ gateway, clock?, discountFactor? })`, `enqueue(...)`, `processJob(jobId)`, `getJob(jobId)`                                                    | Defaults `discountFactor: 0.5` for asynchronous offline jobs                                                                      |
 
-_Source: `packages/agents/dist/model-gateway/**/*.d.ts`._
+_Source: `packages/agents/src/model-gateway/**/*.ts`._
 
 ## 4. Plane 3: Interaction and Media (`@voloux/agents/interaction`)
 
@@ -120,7 +131,7 @@ Plane 3 handles AG-UI event streams, declarative generative UI validation, clien
 | `SemanticTurnDetector`       | `constructor(minSilenceMs?)`, `evaluateTurnEnd(frames, partialTranscript)`                                                                               | Defaults `minSilenceMs: 450`; distinguishes mid-clause pauses (`"and"`, `"but"`, `","`, `"..."`) from completed utterances                                    |
 | `VoiceSessionController`     | `processVoiceTurn(input)`, `triggerBargeIn()`, `getWorkingContext()`, `getComplianceAudioLog()`                                                          | Supports `"cascaded"` (STT -> `ModelGateway` -> TTS) and `"native-speech-to-speech"`, logging audio transcripts and truncating unplayed text on barge-in      |
 
-_Source: `packages/agents/dist/interaction/**/*.d.ts`._
+_Source: `packages/agents/src/interaction/**/*.ts`._
 
 ## 5. Plane 4: Execution and Orchestration (`@voloux/agents/execution`)
 
@@ -135,7 +146,7 @@ Plane 4 schedules stateless fast-path and durable checkpointed runs across six a
 | `TriggerScheduler`        | `scheduleTrigger(...)`, `deliverSignal(signalName)`, `pollDueJobs()`, `getJob(jobId)`                                                                                                            | Supports durable sleeps and external signal waits up to `MAX_DURABLE_WAIT_MS` (30 days)                                                        |
 | `A2aProtocolBus`          | `signAgentCard(unsigned)`, `registerAgent(card, handler)`, `verifyAgentCard(card)`, `discoverAgents(capability?)`, `delegateTask(...)`, `cascadeCancelParentRun(parentRunId)`, `getTask(taskId)` | Enforces mTLS/NHI signed cards, strict-subset scope/budget/deadline attenuation, cycle detection, and cascading parent cancellation            |
 
-_Source: `packages/agents/dist/execution/**/*.d.ts`._
+_Source: `packages/agents/src/execution/**/*.ts`._
 
 ## 6. Plane 5: Knowledge and Memory Fabric (`@voloux/agents/knowledge-memory`)
 
@@ -150,7 +161,7 @@ Plane 5 separates working, episodic, semantic, and procedural memory from ACL-en
 | `HybridRagEngine`           | `createCollection(spec)`, `ingestDocument(collectionId, doc)`, `startShadowReindex(...)`, `swapShadowIndex(...)`, `revokePrincipalAclCache(tenantId, userId)`, `retrieve(query, principal)`, `buildAgenticRagTools(collectionId)` | Combines dense cosine + BM25 via RRF, optional reranker, 1-hop entity graph boost, pre-context ACLs (`MAX_ACL_CACHE_TTL_MS = 60_000`), and recall-gated shadow swaps |
 | `InlineCitationVerifier`    | `static verify(responseText, retrievedChunks)`                                                                                                                                                                                    | Validates `[cite:chunkId]` tags against retrieved chunks and computes `groundednessScore`                                                                            |
 
-_Source: `packages/agents/dist/knowledge-memory/**/*.d.ts`._
+_Source: `packages/agents/src/knowledge-memory/**/*.ts`._
 
 ## 7. Plane 6: Capability and Sandbox (`@voloux/agents/capabilities`)
 
@@ -168,7 +179,7 @@ Plane 6 unifies internal, OpenAPI, sandbox, and MCP tools behind strict schemas,
 | `SharedWorkspaceDrive`                                  | `createWorkspace(id, tenantId, agents)`, `writeFile(...)`, `readFile(...)`                                                                                                                                                                                                 | Versioned multi-agent workspace with tenant/agent authorization and path-traversal prevention                                                         |
 | `BrowserSandboxSession`                                 | `navigate(url)`, `performAction(...)`, `requestHumanTakeover(reason)`, `releaseHumanTakeover(token)`, `storeEncryptedAuthProfile(...)`, `getReadOnlyLiveStreamUrl()`, `getActionRecording()`                                                                               | Enforces egress proxy on navigation, pauses agent clicks during takeover, and tags recordings with OTel `traceId`                                     |
 
-_Source: `packages/agents/dist/capabilities/**/*.d.ts`._
+_Source: `packages/agents/src/capabilities/**/*.ts`._
 
 ## 8. Plane 7: Security and Compliance (`@voloux/agents/security-compliance`)
 
@@ -185,7 +196,7 @@ Plane 7 executes deterministically out of band with zero dependencies on runtime
 | `DataResidencyGuard`        | `static validateEndpoint(endpoint, policy)`                                                                                           | Enforces `allowedRegions`, `zdrProvidersOnly`, and `cmekKeyId` support                                                                 |
 | `GlobalKillSwitch`          | `trigger(...)`, `release(scope, targetId, by)`, `checkBlocked(targets)`, `subscribe(listener)`, `listActive()`                        | Immediate pub/sub halt across `"run"`, `"agentSpec"`, `"mcpServer"`, and `"tenant"` scopes                                             |
 
-_Source: `packages/agents/dist/security-compliance/**/*.d.ts`._
+_Source: `packages/agents/src/security-compliance/**/*.ts`._
 
 ## 9. Plane 8: Observability, Evaluation, and Improvement (`@voloux/agents/observability-eval`)
 
@@ -199,7 +210,7 @@ Plane 8 instruments every step with OpenTelemetry GenAI spans, validates telemet
 | `TrajectoryEvaluator`       | `evaluate(input)`, `evaluatePromotionGate(input)`                                                                                                  | Evaluates six dimensions across four grader classes; rejects same-family LLM judges to prevent self-preference bias                                                                |
 | `GovernedImprovementEngine` | `rejectLiveSelfMutation()`, `ingestFeedback(signal)`, `generateCandidateDiff(...)`, `evaluateAndStageCanary(...)`, `evaluateLiveCanaryHealth(...)` | Constrains diffs to four bounded surfaces (`procedural-memory`, `skills`, `routing-weights`, `retrieval-tuning`) with automatic canary rollback                                    |
 
-_Source: `packages/agents/dist/observability-eval/**/*.d.ts`._
+_Source: `packages/agents/src/observability-eval/**/*.ts`._
 
 ## 10. Operations, Conformance, and CLI
 
@@ -215,4 +226,4 @@ Three operational modules assemble local environments, enforce tenancy and FinOp
 | `@voloux/agents/conformance`                            | `runAllVerificationSuites()` plus nine individual `run*Suite()` functions                                                                               | Black-box verification of all Section 6 quantitative acceptance targets                               |
 | `@voloux/agents/cli`                                    | `AgentsCliRunner.run(args)`, `PlaneBoundaryAuditor.auditSrcDirectory(srcDir)`                                                                           | CLI commands (`help`, `lint`, `schema`, `skill inspect`, `verify`, `audit boundaries`)                |
 
-_Source: `packages/agents/dist/operations/**/*.d.ts`, `packages/agents/dist/conformance/**/*.d.ts`, and `packages/agents/dist/cli/**/*.d.ts`._
+_Source: `packages/agents/src/operations/**/*.ts`, `packages/agents/src/conformance/**/*.ts`, and `packages/agents/src/cli/**/*.ts`._

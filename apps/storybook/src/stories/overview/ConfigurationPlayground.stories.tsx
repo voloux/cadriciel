@@ -241,16 +241,28 @@ function AllSixteenPresetsComparisonView(): ReactElement {
   return (
     <Grid minColumnWidth={300} gap="5">
       {validPresets.map((preset) => {
-        const resolved = ConfigController.resolve({
-          ...defaultStorybookConfig,
+        const presetConfig = {
+          $schema: defaultStorybookConfig.$schema,
+          version: "1.0" as const,
           preset,
-          color: { scheme },
-        });
+          palette: defaultStorybookConfig.palette,
+          typography: defaultStorybookConfig.typography,
+          typographyScale: defaultStorybookConfig.typographyScale,
+          geometry: defaultStorybookConfig.geometry,
+          color: {
+            scheme,
+            ...(defaultStorybookConfig.color?.semantic !== undefined
+              ? { semantic: defaultStorybookConfig.color.semantic }
+              : {}),
+            preserveBrandSeed: true,
+          },
+        };
+        const resolved = ConfigController.resolve(presetConfig);
         const usesTranslucentBackdrop = preset === "liquid-glass" || preset === "frosted-acrylic";
         const footerSummary = `${resolved.surface.material} · ${resolved.surface.border.style} · ${resolved.surface.elevation.model}`;
 
         return (
-          <VolouxProvider key={preset} config={{ preset, color: { scheme } }}>
+          <VolouxProvider key={preset} config={presetConfig}>
             <div
               style={{
                 padding: 16,

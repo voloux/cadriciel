@@ -1,6 +1,16 @@
+[Voloux Documentation Hub](../README.md) / [UI Library](./README.md) / Configuration Reference
+
 # Voloux Configuration Reference
 
-Voloux compiles a single declarative `voloux.config.json` document into a complete `ResolvedVolouxConfig` object that governs color, surface optics, typography, geometry, motion, interaction, layout, icons, and component defaults across web and React Native targets. Every runtime token, CSS variable, and native style object derives deterministically from this configuration contract.
+Voloux compiles a single declarative `voloux.config.json` document into a complete `ResolvedVolouxConfig` object across web, React Native, and Electron targets. That resolved object governs color, surface optics, typography, geometry, motion, interaction, layout, icons, and component defaults. Every runtime token, CSS variable, and native style object derives deterministically from this configuration contract.
+
+| Field              | Value                                          |
+| ------------------ | ---------------------------------------------- |
+| Schema Version     | `1.0`                                          |
+| Package Scope      | `@voloux/ui/config` and `@voloux/ui/tokens`    |
+| Normative Standard | RFC 2119 (`MUST`, `MUST NOT`, `SHOULD`, `MAY`) |
+
+_Source: `packages/ui/src/config/constants/config_schema.ts`._
 
 ## Scope and Schema Contract
 
@@ -9,48 +19,48 @@ A valid Voloux configuration document MUST be a JSON object with `version` set t
 - **Required root keys:** `version`, `preset`, `palette`, `typography`, and `geometry`.
 - **Optional root keys:** `$schema`, `color`, `surface`, `typographyScale`, `geometryScale`, `motion`, `interaction`, `layout`, `icons`, and `defaults`.
 
-`validateConfig` enforces strict key allowlisting at every nesting level. Any root property outside those 15 keys fails validation with `Unknown configuration property "<key>".` at JSON Pointer path `/<key>`, and an unknown nested key fails the same way with its dotted name and pointer path (for example `Unknown configuration property "surface.borderr". Did you mean "border"?` at `/surface/borderr`). Unknown keys and unknown enum literals include a `Did you mean "<closest>"?` hint when a close match exists.
+`ConfigController.validate` enforces strict key allowlisting at every nesting level. Any unknown root key fails with `Unknown configuration property "<key>".` at JSON Pointer path `/<key>`. Nested unknown keys fail with their dotted name and pointer path (for example, `Unknown configuration property "surface.borderr". Did you mean "border"?` at `/surface/borderr`). Unknown keys and unknown enum literals include a `Did you mean "<closest>"?` suggestion whenever a close match exists.
 
-Every accepted key, enum literal, numeric bound, and documented default lives in one declarative tree, `configSchema` (`packages/ui/src/config/constants/config-schema.ts`). `validateConfig` and `generateConfigJsonSchema` both walk that tree, so runtime validation and the emitted JSON Schema cannot drift apart.
+Every accepted key, enum literal, numeric bound, and documented default lives in one declarative tree: `configSchema` (`packages/ui/src/config/constants/config_schema.ts`). Both `ConfigController.validate` and `ConfigController.generateJsonSchema` walk that tree, preventing drift between runtime validation and the emitted JSON Schema.
 
-Every `ColorInput` field MUST pass `isValidColorInput`, which accepts trimmed CSS color strings in four formats: hexadecimal (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`), `rgb()` or `rgba()`, `hsl()` or `hsla()`, and `oklch()`. `isValidColorInput` rejects named CSS colors and unquoted tokens.
+Every `ColorInput` field MUST pass `ConfigController.isValidColorInput`, which accepts trimmed CSS color strings in four formats: hexadecimal (`#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA`), `rgb()` or `rgba()`, `hsl()` or `hsla()`, and `oklch()`. `ConfigController.isValidColorInput` rejects named CSS colors and unquoted tokens.
 
 ## Precedence and Merge Semantics
 
 Voloux resolves configuration in four deterministic layers from lowest to highest precedence:
 
 1. **Preset defaults:** Values defined in `presetDefinitions[preset]` for the active `VolouxPreset`.
-2. **Base configuration:** Explicit values provided in the root `VolouxConfig` object passed to `resolveConfig(config, override?)`.
-3. **Partial override:** Explicit values provided in `override` (`PartialVolouxConfig`), merged recursively per optional axis via `deepMerge`. Plain objects merge key by key; primitives, arrays, and non-plain objects replace prior values; `deepMerge` ignores `undefined` fields.
+2. **Base configuration:** Explicit values in the root `VolouxConfig` object passed to `ConfigController.resolve(config, override?)`.
+3. **Partial override:** Explicit values in `override` (`PartialVolouxConfig`), merged recursively per optional axis by `ConfigController`. Plain objects merge key by key; primitives, arrays, and non-plain objects replace prior values; recursive merging ignores `undefined` fields.
 4. **Component props:** Per-instance props supplied directly to rendered components at call sites.
 
 ### Axis-Specific Resolution Rules
 
-Four derived properties follow specialized resolution rules inside `resolveConfig`:
+Four derived properties follow specialized resolution rules inside `ConfigController.resolve`:
 
 - **Effective base radius:** `geometry.radiusMultiplier` resolves as `geometryScale.radiusMultiplier ?? preset.radiusMultiplier`. `geometry.radiusBase` resolves to `0` whenever `radiusMultiplier === 0` (as in `brutalist` or when `geometryScale.radiusMultiplier` is `0`); otherwise it resolves to `Math.round((override?.geometry?.radiusBase ?? config.geometry.radiusBase) * radiusMultiplier)`.
-- **Border radius cap:** `geometry.borderRadiusCap` resolves in order as `geometryScale.borderRadiusCap ?? preset.borderRadiusCap ?? 9999`. Inside `compileTokens`, `tokens.radii.full` resolves to `Math.min(borderRadiusCap, 9999)` regardless of whether `geometry.radiusBase` is `0`, allowing sharp `0px` cards to coexist with pill controls and circular avatars unless `borderRadiusCap` equals `0` (as in `brutalist`).
+- **Border radius cap:** `geometry.borderRadiusCap` resolves in order as `geometryScale.borderRadiusCap ?? preset.borderRadiusCap ?? 9999`. Inside `TokenCompilerController.compile`, `tokens.radii.full` resolves to `Math.min(borderRadiusCap, 9999)` regardless of whether `geometry.radiusBase` is `0`, allowing sharp `0px` cards to coexist with pill controls and circular avatars unless `borderRadiusCap` equals `0` (as in `brutalist`).
 - **Typography roles:** `typography.roles` (`body`, `heading`, `ui`) resolves per role as `typographyScale.roles?.<role> ?? preset.typography?.<role>Role ?? "sans"`. Explicit overrides in `typographyScale.roles` take precedence over the active preset role mapping.
-- **Sans font fallback and motion profiles:** If `typography.fontFamily.sans` is empty after override resolution, `resolveConfig` falls back to `preset.typography?.defaultFontStacks?.sans ?? ["system-ui", "sans-serif"]`. Similarly, `motion.profile` resolves to `motionAxis.profile ?? preset.motionProfile`, and every omitted `durationScale`, `springs.*`, or `easing.*` property inherits from `defaultMotionProfiles[motionProfile]`.
+- **Sans font fallback and motion profiles:** If `typography.fontFamily.sans` is empty after override resolution, `ConfigController.resolve` falls back to `preset.typography?.defaultFontStacks?.sans ?? ["system-ui", "sans-serif"]`. Similarly, `motion.profile` resolves to `motionAxis.profile ?? preset.motionProfile`, and every omitted `durationScale`, `springs.*`, or `easing.*` property inherits from `defaultMotionProfiles[motionProfile]`.
 
 ### Nested Provider Resolution
 
-`<VolouxProvider>` keeps two views of its configuration in context: `sourceConfig`, the explicit unresolved `VolouxConfig` the application supplied (each provider's `config` merged over its ancestors' with `mergeConfig`), and `config`, the `ResolvedVolouxConfig` produced by `resolveConfig(sourceConfig)`. Nested providers always inherit from the parent's `sourceConfig`, never from its resolved `config`, so derived values are recomputed from the exact values the application wrote. `geometry.radiusBase: 5` under `cyber-neon` (multiplier `0.45`, resolved radius `2`) therefore resolves to `9` under a nested `claymorphic` provider (multiplier `1.8`), and a base radius configured under `brutalist` (multiplier `0`) is still available to a nested rounded preset.
+`<VolouxProvider>` keeps two views of its configuration in context: `sourceConfig` (the unresolved `VolouxConfig` merged over ancestor providers with `ConfigController.merge`) and `config` (the `ResolvedVolouxConfig` produced by `ConfigController.resolve(sourceConfig)`). Nested providers always inherit from the parent `sourceConfig`, never from the resolved `config`, so derived values recompute from explicit inputs. For example, `geometry.radiusBase: 5` under `cyber-neon` (multiplier `0.45`, resolved radius `2`) resolves to `9` under a nested `claymorphic` provider (multiplier `1.8`). A base radius configured under `brutalist` (multiplier `0`) also remains available to a nested rounded preset.
 
-Calling `<VolouxProvider>` without a `config` prop inherits the parent's source config, resolved config, and compiled tokens unchanged (no recompilation), or falls back at the root to the built-in `elevated` default (`palette: { brand: "#2563EB", neutral: "#64748B" }`, `typography: { fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] }, baseSize: 16 }`, `geometry: { spacingUnit: 4, radiusBase: 10 }`). Passing a full `VolouxConfig` (identified by the presence of `version`) replaces the subtree configuration completely. Passing a `PartialVolouxConfig` merges it over the parent's source config.
+Calling `<VolouxProvider>` without a `config` prop inherits the parent source config, resolved config, and compiled tokens unchanged without recompilation. At the root, omitting `config` falls back to the built-in `elevated` default (`palette: { brand: "#2563EB", neutral: "#64748B" }`, `typography: { fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] }, baseSize: 16 }`, `geometry: { spacingUnit: 4, radiusBase: 10 }`). Passing a full `VolouxConfig` (identified by the presence of `version`) replaces the subtree configuration completely, whereas passing a `PartialVolouxConfig` merges over the parent source config.
 
-When a partial override names a different `preset` than the parent, the explicit parent overrides that describe a preset's look and feel are dropped so the new preset's own values apply: the whole `surface` axis except `surface.border.colorMode` and `surface.elevation.shadowTint`, `motion.profile`/`durationScale`/`springs`/`easing`, `interaction.press`/`hover`/`focusRing`, `defaults.button.emphasis`, `defaults.input.emphasis`, and `defaults.sheet`. Everything else the application set explicitly keeps flowing down: `palette`, `typography`, `geometry`, `color`, `typographyScale`, `geometryScale`, `layout`, `icons`, `motion.reducedMotion`, `motion.layoutTransitions`, haptics, audio, gestures, drag-and-drop, resizing, scrubbing, and the remaining `defaults.*` fields.
+When a partial override names a different `preset` than the parent, `<VolouxProvider>` drops parent look-and-feel overrides so the new preset takes effect cleanly. Dropped fields include `surface` (except `surface.border.colorMode` and `surface.elevation.shadowTint`), `motion.profile`, `motion.durationScale`, `motion.springs`, `motion.easing`, `interaction.press`, `interaction.hover`, `interaction.focusRing`, `defaults.button.emphasis`, `defaults.input.emphasis`, and `defaults.sheet`. All other explicit overrides continue flowing down: `palette`, `typography`, `geometry`, `color`, `typographyScale`, `geometryScale`, `layout`, `icons`, `motion.reducedMotion`, `motion.layoutTransitions`, haptics, audio, gestures, drag-and-drop, resizing, scrubbing, and remaining `defaults.*` fields.
 
-The `config` prop is compared structurally (by its serialized form), so an inline object literal that is re-created on every render does not recompile tokens or re-render context consumers.
+`<VolouxProvider>` compares the `config` prop structurally by its serialized form. Recreating an identical inline object literal across renders therefore avoids unnecessary token recompilation and context updates.
 
 ### Invalid Provider Configuration
 
-`<VolouxProvider>` validates its `config` prop with `collectConfigIssues` (`"full"` mode when `version` is present, `"partial"` otherwise) and never throws on bad input:
+`<VolouxProvider>` validates its `config` prop with `ConfigController.collectIssues` (`"full"` mode when `version` is present, `"partial"` otherwise) and never throws on invalid input:
 
-- Values that are merely outside the supported range (issue codes `out-of-range` and `inconsistent`) are still applied, and the provider logs one `console.warn` listing each JSON Pointer path.
-- Unusable values (wrong type, unknown enum literal, invalid color string, unknown key, or an object missing a required member such as a spring without `damping`) are removed, the inherited or preset default is used instead, and the provider logs one `console.error` listing each path. A full config that loses a required root member this way is applied as a partial override of the inherited configuration.
+- **Range and consistency warnings:** Values outside numeric bounds (`out-of-range`) or non-ascending breakpoints (`inconsistent`) still apply. The provider emits one `console.warn` listing each JSON Pointer path.
+- **Unusable value fallbacks:** Wrong types, unknown enum literals, invalid colors, unknown keys, and incomplete required objects (such as a spring missing `damping`) drop to inherited or preset defaults. The provider emits one `console.error` listing each path. If a full configuration loses a required root field this way, `<VolouxProvider>` applies the remaining fields as a partial override.
 
-Run `validateConfig` (or the `voloux-ui validate` CLI command) in CI to fail the build on these issues instead of discovering them at runtime.
+Run `ConfigController.validate` (or the `voloux-ui validate` CLI command) in CI to fail builds on schema violations rather than catching them at runtime.
 
 ## Required Root Axes
 
@@ -67,7 +77,7 @@ Every `voloux.config.json` document MUST declare all five required root axes lis
 | `geometry.spacingUnit`       | `number`                                                                                                                                                                                                                                                                            | `2`–`16` (px)                             | Required | Sets atomic spacing grid multiplier in pixels                                                                                       |
 | `geometry.radiusBase`        | `number`                                                                                                                                                                                                                                                                            | `0`–`9999` (px)                           | Required | Sets unscaled corner radius multiplied by `geometry.radiusMultiplier` (`geometryScale.radiusMultiplier ?? preset.radiusMultiplier`) |
 
-_Source: `packages/ui/src/config/types/voloux-config.ts`, `packages/ui/src/config/utils/validate-config.ts`, and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/voloux_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Schema and Color Axis
 
@@ -107,15 +117,22 @@ The optional `$schema` key enables editor autocomplete, while the `color` axis c
 | `color.respectSystemContrast` | `boolean`                                                     | Boolean            | `true`                     | Upgrades border contrast and focus-ring thickness automatically under `prefers-contrast: more` and `forced-colors: active`                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `color.hueTintedNeutrals`     | `boolean`                                                     | Boolean            | `true`                     | Blends subtle brand or preset surface hue into neutral surfaces, borders, and shadows rather than flat achromatic grays                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-_Source: `packages/ui/src/config/types/color-axis-config.ts`, `packages/ui/src/config/utils/validate-config.ts`, `packages/ui/src/config/utils/resolve-config.ts`, `packages/ui/src/tokens/utils/compile-tokens.ts`, and `packages/ui/src/tokens/utils/generate-tonal-ramp.ts`._
+_Source: `packages/ui/src/config/types/color_axis_config.ts`, `packages/ui/src/config/controllers/config_controller.ts`, and `packages/ui/src/tokens/controllers/token_compiler_controller.ts`._
 
 ### Custom Canvas, Border, and Brand Compilation Rules
 
-Inside `compileTokens` and `generateTonalRamp`, three token-compilation rules govern custom dark canvases, custom borders, and brand fills:
+Inside `TokenCompilerController.compile` and `TokenCompilerController.generateTonalRamp`, three compilation rules govern custom dark canvases, custom borders, and brand fills:
 
-- **Dark neutral canvas anchoring:** Whenever a configuration defines `color.canvas.dark`, `compileTokens` extracts its OKLCH lightness `L` and passes `canvasLightness: L` into `generateTonalRamp` for the dark `neutral` ramp. `buildCanvasAnchoredDarkNeutralSteps` computes dark neutral surface steps `step1` through `step8` relative to `L` (`step1` at `max(0.02, L - 0.025)`, `step2` at `min(0.45, L + 0.03)`, `step3` at `min(0.5, L + 0.065)`, stepping progressively up to `step8`) instead of using the fixed default dark neutral lightness curve. This prevents elevated neutral surfaces and borders from washing out or jumping abruptly over pure-black (`#000000`) or custom charcoal canvases.
-- **Custom border alpha preservation:** Whenever a configuration defines `color.border.light` or `color.border.dark`, `compileTokens` converts the input to opaque `exactBorderHex` for `borderStrong` unless `color.borderStrong.light` or `color.borderStrong.dark` overrides `borderStrong` explicitly. For `borderSubtle`, opaque custom hex values preserve full alpha (`exactBorderHex`) rather than multiplying by the preset `surface.border.opacity`, whereas translucent custom values (`rgba(...)` or `oklch(... / alpha)`) preserve their explicit alpha channel.
-- **Exact brand-seed preservation:** When `color.preserveBrandSeed` is `true`, `ramps.brand.step9` keeps the exact brand hex on solid resting and selected controls (checked `Switch`, `Checkbox`, and active `ToggleButton`) when `onSolid` passes. Likewise, `ramps.brand.step11` keeps that hex for active `Tabs`, brand text, and links when `step1` text contrast passes; failing pairs fall back to tonal search. "Passes" is judged by the active `color.contrast` mode, and most presets default to a strict mode: `apca-strict` and `high` require both the WCAG and the APCA threshold, `standard` requires either. A mid-lightness brand color such as `#FF6363` or `#007AFF` therefore renders slightly darker than configured under `apca-strict` and exactly as configured under `standard`. The shift is silent at runtime; `voloux-ui audit-contrast` prints a `NOTE` line for every configured seed it changed, and `findAdjustedSeedColors(tokens)` from `@voloux/ui/tokens` returns the same list for use in tests. To reproduce a brand color exactly, set `color.contrast` to `"standard"` alongside `preserveBrandSeed: true`.
+- **Dark neutral canvas anchoring:** Whenever a configuration defines `color.canvas.dark`, `TokenCompilerController.compile` extracts its OKLCH lightness `L` and passes `canvasLightness: L` into `TokenCompilerController.generateTonalRamp` for the dark `neutral` ramp. The canvas-anchored neutral step builder computes `step1` through `step8` relative to `L` (`step1` at `max(0.02, L - 0.025)`, `step2` at `min(0.45, L + 0.03)`, `step3` at `min(0.5, L + 0.065)`, stepping progressively up to `step8`). This prevents elevated neutral surfaces and borders from washing out over pure-black (`#000000`) or custom charcoal canvases.
+- **Custom border alpha preservation:** Whenever a configuration defines `color.border.light` or `color.border.dark`, `TokenCompilerController.compile` converts the input to opaque `exactBorderHex` for `borderStrong` unless `color.borderStrong.light` or `color.borderStrong.dark` overrides `borderStrong` explicitly. For `borderSubtle`, opaque custom hex values preserve full alpha rather than multiplying by `surface.border.opacity`, whereas translucent inputs (`rgba(...)` or `oklch(... / alpha)`) preserve their explicit alpha channel.
+
+#### Exact Brand-Seed Preservation
+
+When `color.preserveBrandSeed` is `true`, `ramps.brand.step9` keeps the exact brand hex on solid resting and selected controls (checked `Switch`, `Checkbox`, and active `ToggleButton`) whenever `onSolid` passes contrast. Likewise, `ramps.brand.step11` keeps that hex for active `Tabs`, brand text, and links whenever `step1` text contrast passes; failing pairs fall back to tonal search.
+
+The active `color.contrast` mode determines whether a pair passes. Both `apca-strict` and `high` require WCAG and APCA thresholds simultaneously, whereas `standard` requires either threshold. A mid-lightness brand color such as `#FF6363` or `#007AFF` therefore renders darker under `apca-strict` and exact under `standard`.
+
+Runtime adjustment occurs silently. `voloux-ui audit-contrast` prints a `NOTE` line for each adjusted seed, and `TokenCompilerController.findAdjustedSeedColors(tokens)` from `@voloux/ui/tokens` returns the same list for automated tests. Set `color.contrast` to `"standard"` alongside `preserveBrandSeed: true` whenever a design system requires exact brand-seed reproduction.
 
 ## Surface Axis
 
@@ -142,7 +159,7 @@ The `surface` axis governs physical material rendering, backdrop translucency, o
 | `surface.texture.noiseOpacity`         | `number`                                                                                                                                                              | `0`–`0.15`                                      | `preset.surface.texture.noiseOpacity`         | Controls procedural surface grain overlay opacity                                                                                                                                                                                                                                  |
 | `surface.texture.grainScale`           | `number`                                                                                                                                                              | `0.1`–`8`                                       | `preset.surface.texture.grainScale`           | Scales procedural grain tile frequency                                                                                                                                                                                                                                             |
 
-_Source: `packages/ui/src/config/types/surface-axis-config.ts`, `packages/ui/src/config/utils/validate-config.ts`, and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/surface_axis_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Typography Scale Axis
 
@@ -173,7 +190,7 @@ The `typographyScale` axis extends the required `typography` root object with se
 | `typographyScale.textWrapHeadings`     | `"balance" \| "wrap"`                      | Listed literal                       | `"balance"`                                                                                     | Applies CSS `text-wrap: balance` to headings and modal titles                                                   |
 | `typographyScale.textWrapBody`         | `"pretty" \| "wrap"`                       | Listed literal                       | `"pretty"`                                                                                      | Applies CSS `text-wrap: pretty` to multi-line descriptions and toast bodies                                     |
 
-_Source: `packages/ui/src/config/types/typography-scale-config.ts`, `packages/ui/src/config/utils/validate-config.ts`, and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/typography_scale_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Geometry Scale Axis
 
@@ -190,7 +207,7 @@ The `geometryScale` axis refines spacing density, nested corner geometry, touch 
 | `geometryScale.borderRadiusCap`       | `number`                                   | `0`–`9999`       | `preset.borderRadiusCap ?? 9999` (px) | Clamps maximum rendered corner radius across all components (including `tokens.radii.full`, which resolves to `Math.min(borderRadiusCap, 9999)` independent of `radiusBase`) |
 | `geometryScale.radiusMultiplier`      | `number`                                   | `0`–`3`          | `preset.radiusMultiplier`             | Overrides the active style preset corner-radius multiplier (`preset.radiusMultiplier`); inherits the active style preset multiplier when omitted                             |
 
-_Source: `packages/ui/src/config/types/geometry-scale-config.ts`, `packages/ui/src/config/utils/validate-config.ts`, and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/geometry_scale_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Motion Axis
 
@@ -211,11 +228,11 @@ The `motion` axis configures animation pacing, spring physics, cubic-bezier easi
 | `motion.atomicThemeSwitch`        | `boolean`                                                 | Boolean                                                                              | `true`                               | Suppresses CSS transitions for one animation frame during light/dark theme switches to prevent staggered repaints   |
 | `motion.pauseOffscreenAnimations` | `boolean`                                                 | Boolean                                                                              | `true`                               | Pauses infinite shimmers and ambient animations when clipped outside the viewport or when `document.hidden` is true |
 
-_Source: `packages/ui/src/config/types/motion-axis-config.ts` and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/motion_axis_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ### Default Motion Profiles
 
-Whenever a configuration omits `motion.durationScale`, `motion.springs.*`, or `motion.easing.*`, `resolveConfig` populates exact values from `defaultMotionProfiles`.
+Whenever a configuration omits `motion.durationScale`, `motion.springs.*`, or `motion.easing.*`, `ConfigController.resolve` populates exact values from `defaultMotionProfiles`.
 
 | Profile   | Duration Scale | Micro Spring (`stiffness`, `damping`, `mass`) | Standard Spring (`stiffness`, `damping`, `mass`) | Expressive Spring (`stiffness`, `damping`, `mass`) | Enter Easing            | Exit Easing         | Standard Easing        |
 | --------- | -------------- | --------------------------------------------- | ------------------------------------------------ | -------------------------------------------------- | ----------------------- | ------------------- | ---------------------- |
@@ -225,7 +242,7 @@ Whenever a configuration omits `motion.durationScale`, `motion.springs.*`, or `m
 | `calm`    | `1.25`         | `340, 36, 1`                                  | `220, 30, 1.1`                                   | `150, 26, 1.2`                                     | `[0.25, 0.8, 0.25, 1]`  | `[0.4, 0, 1, 1]`    | `[0.4, 0, 0.2, 1]`     |
 | `instant` | `0`            | `1000, 100, 0.5`                              | `1000, 100, 0.5`                                 | `1000, 100, 0.5`                                   | `[0, 0, 1, 1]`          | `[0, 0, 1, 1]`      | `[0, 0, 1, 1]`         |
 
-_Source: `packages/ui/src/config/constants/default-motion-profiles.ts`._
+_Source: `packages/ui/src/config/constants/default_motion_profiles.ts`._
 
 ## Interaction Axis
 
@@ -250,11 +267,11 @@ The `interaction` axis separates into three structured feedback sub-axes (`press
 | `interaction.haptics`                          | `"none" \| "subtle" \| "standard" \| "crisp"`                  | Listed literal   | `"standard"`                              | Selects tactile haptic feedback amplitude profile (`"none"` disables haptic triggers)                                   |
 | `interaction.audio`                            | `"none" \| "subtle" \| "tactile"`                              | Listed literal   | `"none"`                                  | Selects synthesized UI audio cue profile (`"none"` disables audio cues)                                                 |
 
-_Source: `packages/ui/src/config/types/interaction-axis-config.ts` and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/interaction_axis_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ### Direct-Manipulation Sub-Axes
 
-`validateConfig` validates every numeric threshold and enum literal in `gestures`, `dragAndDrop`, `resizing`, and `scrubbing` against strict inclusive bounds.
+`ConfigController.validate` validates every numeric threshold and enum literal in `gestures`, `dragAndDrop`, `resizing`, and `scrubbing` against strict inclusive bounds.
 
 | Property Path                                  | Type / Allowed Values         | Validated Range     | Default          | Effect                                                                                                             |
 | ---------------------------------------------- | ----------------------------- | ------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -288,7 +305,7 @@ _Source: `packages/ui/src/config/types/interaction-axis-config.ts` and `packages
 | `interaction.shortcuts.chordTimeoutMs`         | `number`                      | `200`–`3000` (ms)   | `1000`           | Maximum window between keys in sequential keyboard chords (such as `g` then `i`)                                   |
 | `interaction.diagnostics`                      | `boolean`                     | Boolean             | `true`           | Emits deduplicated development-only ergonomic diagnostics (stripped in production)                                 |
 
-_Source: `packages/ui/src/config/types/interaction-axis-config.ts`, `packages/ui/src/config/utils/validate-config.ts`, and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/interaction_axis_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Layout Axis
 
@@ -317,7 +334,7 @@ The `layout` axis defines responsive viewport breakpoints, text direction, safe-
 | `layout.anchorPositioning`    | `"hybrid" \| "js-only"`                   | Listed literal             | `"hybrid"`       | Enables progressive CSS Anchor Positioning paired with JavaScript collision fallback       |
 | `layout.containerQueries`     | `boolean`                                 | Boolean                    | `true`           | Enables CSS Container Queries (`@container`) on adaptive cards, toolbars, and form rows    |
 
-_Source: `packages/ui/src/config/types/layout-axis-config.ts`, `packages/ui/src/config/constants/default-breakpoints.ts`, `packages/ui/src/config/constants/default-z-index.ts`, and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/layout_axis_config.ts`, `packages/ui/src/config/constants/default_breakpoints.ts`, `packages/ui/src/config/constants/default_z_index.ts`, and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Icons Axis
 
@@ -331,7 +348,7 @@ The `icons` axis standardizes SVG icon stroke weight, line cap geometry, optical
 | `icons.defaultSize`                | `number`              | `8`–`96`         | `20` (px)                                | Sets default icon width and height in pixels                                                                            |
 | `icons.autoMirrorDirectionalIcons` | `boolean`             | Boolean          | `true`                                   | Mirrors directional icons (chevrons and arrows) automatically under `dir="rtl"` while preserving non-directional glyphs |
 
-_Source: `packages/ui/src/config/types/icons-axis-config.ts` and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/icons_axis_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Component Defaults Axis
 
@@ -370,15 +387,15 @@ The `defaults` axis assigns global default visual emphasis, corner geometry, typ
 | `defaults.formField.validationMode` | `"onBlur" \| "onChange" \| "onSubmit" \| "eager"`                                                                                      | Listed literal                              | `"onBlur"`                           | Sets default validation timing strategy for `FormField` (including reward-early, punish-late clearance)                                                                                                           |
 | `defaults.tokens.*`                 | `buttonBg`, `buttonRadius`, `cardBg`, `cardRadius`, `inputBg`, `inputRadius`, `modalRadius`, `popoverRadius`, `toastRadius` (`string`) | CSS token value                             | `undefined`                          | Tier-three component override tokens emitted as `--vx-comp-*` custom properties                                                                                                                                   |
 
-_Source: `packages/ui/src/config/types/component-defaults-config.ts`, `packages/ui/src/config/utils/validate-config.ts`, and `packages/ui/src/config/utils/resolve-config.ts`._
+_Source: `packages/ui/src/config/types/component_defaults_config.ts` and `packages/ui/src/config/controllers/config_controller.ts`._
 
 ## Validation and JSON Schema
 
-`@voloux/ui/config` exports the contract utilities for build-time and runtime validation: `validateConfig`, `collectConfigIssues`, and `generateConfigJsonSchema`, all driven by the single `configSchema` tree. It also exports `mergeConfig(base, override)`, which merges a `PartialVolouxConfig` into a `VolouxConfig` without resolving it, and `normalizeFontStack(stack)`.
+`@voloux/ui/config` exports `ConfigController` for build-time and runtime schema orchestration: `ConfigController.validate`, `ConfigController.collectIssues`, and `ConfigController.generateJsonSchema` all walk the single `configSchema` tree. `ConfigController.merge(base, override)` merges a `PartialVolouxConfig` into a `VolouxConfig` without resolving, and `ConfigController.normalizeFontStack(stack)` normalizes font stacks.
 
 ### Runtime Validation Contract
 
-`validateConfig(input: unknown): ConfigValidationResult` parses an untrusted JSON payload, checks all required fields, key allowlists at every nesting level, color formats, enum sets, numeric bounds on every axis (including `motion`, `layout`, and `icons`), spring triplets, cubic-bezier tuples, and ascending `layout.breakpoints`, and returns a discriminated union:
+`ConfigController.validate(input: unknown): ConfigValidationResult` parses an untrusted JSON payload and returns a discriminated union. It enforces required fields, recursive key allowlists, color formats, enum sets, numeric bounds across every axis, spring triplets, cubic-bezier tuples, and ascending `layout.breakpoints`:
 
 ```ts
 export interface ConfigValidationIssue {
@@ -402,16 +419,16 @@ export type ConfigValidationResult =
     };
 ```
 
-When `ok` is `true`, `config` contains the fully resolved `ResolvedVolouxConfig` produced by `resolveConfig(input)` and `issues` is an empty array. When `ok` is `false`, `config` is `null` and `issues` lists every violation with its JSON Pointer `path`, human-readable `message`, and machine-readable `code`. `out-of-range` (a finite number outside its bounds) and `inconsistent` (non-ascending breakpoints) mark values that still resolve; every other code marks a value that cannot be used.
+When `ok` is `true`, `config` contains the fully resolved `ResolvedVolouxConfig` produced by `ConfigController.resolve(input)` and `issues` is empty. When `ok` is `false`, `config` is `null` and `issues` lists every violation with its JSON Pointer `path`, human-readable `message`, and machine-readable `code`. Issue codes `out-of-range` (a finite number outside bounds) and `inconsistent` (non-ascending breakpoints) mark values that still resolve; every other code marks an unusable value.
 
-`collectConfigIssues(input: unknown, mode: "full" | "partial" = "full"): ConfigValidationIssue[]` returns the same issue list without resolving. `"partial"` mode validates a `PartialVolouxConfig` override, where the five root axes and their direct members may be omitted; nested required members (`typography.fontFamily.sans`, each spring's `stiffness`/`damping`/`mass`) are enforced in both modes because those objects replace the inherited value wholesale.
+`ConfigController.collectIssues(input: unknown, mode: "full" | "partial" = "full"): ConfigValidationIssue[]` returns the issue list without resolving. In `"partial"` mode, callers may omit the five root axes and their direct members. Nested required members (`typography.fontFamily.sans` and each spring's `stiffness`, `damping`, and `mass`) still apply in both modes because those objects replace inherited values wholesale.
 
-`resolveConfig` throws `TypeError: [voloux] Unknown preset "<name>". Expected one of: ...` when given a preset that is not in `validPresets`, and falls back to the preset's own motion profile when `motion.profile` is not a known profile.
+`ConfigController.resolve` throws `TypeError: [voloux] Unknown preset "<name>". Expected one of: ...` when given a preset outside `validPresets`. It falls back to the preset motion profile when `motion.profile` names an unknown profile.
 
 ### Font Family Normalization
 
-`resolveConfig` passes every font stack through `normalizeFontStack`, so `typography.fontFamily.*.join(", ")` is always a valid CSS `font-family` value. Family names that are not a sequence of CSS identifiers (for example `Source Sans 3` or `Exo 2`, whose numeric tokens would invalidate the whole declaration when left unquoted) are wrapped in double quotes; generic keywords, already-quoted names, and functional values such as `var(--font-inter)` pass through untouched; an entry that contains a whole comma-separated stack is split into individual families. React Native strips the quotes again when it picks the first concrete family.
+`ConfigController.resolve` passes every font stack through `ConfigController.normalizeFontStack`, ensuring `typography.fontFamily.*.join(", ")` always forms a valid CSS `font-family` value. The normalizer wraps non-identifier family names (such as `Source Sans 3` or `Exo 2`, whose numeric tokens would invalidate an unquoted CSS declaration) in double quotes. Generic keywords, pre-quoted names, and functional values such as `var(--font-inter)` pass through unchanged, while comma-separated stack entries split into individual families. React Native strips surrounding quotes when selecting the first concrete family.
 
 ### JSON Schema Generation
 
-`generateConfigJsonSchema(): Record<string, unknown>` emits a JSON Schema Draft 2020-12 document (`$schema: "https://json-schema.org/draft/2020-12/schema"`, `$id: "https://voloux.dev/schemas/config-v1.json"`, `title: "Voloux Uniform Configuration"`). The schema is generated from `configSchema`, so it covers every key on every axis (including `motion`, `layout`, `icons`, `surface.translucency`, `surface.texture`, and the full `typographyScale` and `geometryScale` axes) with the same enum literals, `minimum`/`maximum` bounds, and `default` annotations that `validateConfig` enforces. Every object node sets `additionalProperties: false`, numeric fields that also accept a literal use `oneOf` (for example `surface.refraction.lightAngle`), font stacks are non-empty string arrays, springs require `stiffness`, `damping`, and `mass`, and easing curves are four-item `prefixItems` tuples.
+`ConfigController.generateJsonSchema(): Record<string, unknown>` emits a JSON Schema Draft 2020-12 document (`$schema: "https://json-schema.org/draft/2020-12/schema"`, `$id: "https://voloux.dev/schemas/config-v1.json"`, `title: "Voloux Uniform Configuration"`). Because the generator walks `configSchema` directly, the schema mirrors every key, enum literal, `minimum` and `maximum` bound, and `default` annotation enforced by `ConfigController.validate`. Every object node sets `additionalProperties: false`, hybrid numeric-literal fields (such as `surface.refraction.lightAngle`) emit `oneOf`, font stacks require non-empty string arrays, springs require `stiffness`, `damping`, and `mass`, and easing curves emit four-item `prefixItems` tuples.

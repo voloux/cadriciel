@@ -4,7 +4,7 @@ import { Icon } from "@voloux/ui";
 import { useMvcController } from "@voloux/ui/core";
 import { useColorScheme } from "@voloux/ui/surface";
 
-import { studioBrandThemes } from "../../../constants/studio_brand_themes.js";
+import { studioThemeProfiles } from "../../../constants/studio_theme_profiles.js";
 import { studioFocusCss } from "../constants/studio_focus_css.js";
 import { studioInlineStyles } from "../constants/studio_inline_styles.js";
 import { studioPresetShortLabels } from "../constants/studio_preset_short_labels.js";
@@ -432,7 +432,7 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
         </div>
       </div>
 
-      {/* 1-click Brand Themes + Presets Quick-Switcher + Light/Dark + Mesh strip */}
+      {/* 1-click Reference Profiles + Presets Quick-Switcher + Light/Dark + Mesh strip */}
       <div
         style={{
           display: "flex",
@@ -453,18 +453,18 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
               color: "var(--vx-fg-muted)",
             }}
           >
-            Brand Themes
+            Reference Profiles
           </span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-            {studioBrandThemes.map((theme) => {
-              const isActive = state.activeBrandId === theme.id;
+            {studioThemeProfiles.map((profile) => {
+              const isActive = state.activeProfileId === profile.id;
               return (
                 <button
-                  key={theme.id}
+                  key={profile.id}
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => {
-                    controller.selectBrandTheme(theme);
+                    controller.selectThemeProfile(profile);
                   }}
                   style={{
                     display: "inline-flex",
@@ -487,12 +487,12 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
                       width: 7,
                       height: 7,
                       borderRadius: 999,
-                      backgroundColor: theme.config.palette.brand,
+                      backgroundColor: profile.config.palette.brand,
                       border: "1px solid rgba(128, 128, 128, 0.35)",
                       flexShrink: 0,
                     }}
                   />
-                  <span>{theme.label}</span>
+                  <span>{profile.label}</span>
                 </button>
               );
             })}
@@ -513,7 +513,8 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
           </span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
             {studioPresets.map((presetName) => {
-              const isActive = controls.preset === presetName && state.activeBrandId === undefined;
+              const isActive =
+                controls.preset === presetName && state.activeProfileId === undefined;
               return (
                 <button
                   key={presetName}

@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / [UI Library](./README.md) / Usage and Patterns
+
 # Voloux UI Usage and Patterns
 
 Import components across all 12 domains, render the 2,078 Bootstrap Icons, configure global interaction physics, compile design tokens with the `voloux-ui` CLI, and integrate React Native and Electron desktop renderers.
@@ -119,7 +121,7 @@ Fine-tune brand color fidelity, secondary ink contrast, and global corner roundi
 ```
 
 - **`color.foregroundMuted` (`{ light?: ColorInput; dark?: ColorInput }`):** Supply optional light and dark muted secondary foreground ink tokens. Voloux preserves the exact configured color when it passes active-scheme text contrast against the canvas and falls back to contrast-adjusted ink when needed.
-- **`color.preserveBrandSeed` (`boolean`, default `false`):** Preserve the exact brand hex on `step9` across solid resting and solid selected states, including checked `Switch`, checked `Checkbox`, and active `ToggleButton`. The exact hex also applies to `step11` (active `Tabs`, brand text, and links) whenever it passes text contrast against the surface (`step1`). Contrast is judged by `color.contrast`, which most presets default to a strict mode; if `voloux-ui audit-contrast` prints a `NOTE` that your brand color was shifted, set `color.contrast` to `"standard"` to keep it exact.
+- **`color.preserveBrandSeed` (`boolean`, default `false`):** Preserve the exact brand hex on `step9` across solid resting and solid selected states, including checked `Switch`, checked `Checkbox`, and active `ToggleButton`. The exact hex also applies to `step11` (active `Tabs`, brand text, and links) whenever it passes text contrast against the surface (`step1`). The active `color.contrast` setting determines compliance, and most presets default to a strict mode; if `voloux-ui audit-contrast` prints a `NOTE` showing a shifted brand color, set `color.contrast` to `"standard"` to preserve it verbatim.
 - **`geometryScale.radiusMultiplier` (`number`, range `0`–`3`, optional):** Override the active style preset's default corner-radius multiplier (`preset.radiusMultiplier`) directly in configuration. Omit this field to inherit the active style preset's multiplier.
 
 ## Configurable Advanced Interactions
@@ -162,7 +164,7 @@ Use the bundled `voloux-ui` binary to scaffold configs, validate schemas, compil
 
 ### CLI Commands
 
-1. **Initialize a starter configuration:** Generate `voloux.config.json` with a chosen preset (defaults to `"liquid-glass"`). The command exits with code `1` instead of replacing an existing file unless `--force` is passed, and rejects unknown preset names.
+1. **Initialize a starter configuration:** Generate `voloux.config.json` with a chosen preset (defaults to `"liquid-glass"`). The command exits with code `1` instead of replacing an existing file unless you pass `--force`, and it rejects unknown preset names.
 
    ```bash
    npx voloux-ui init --preset liquid-glass --out voloux.config.json
@@ -272,7 +274,7 @@ export function AppRoot({ children }: { readonly children: React.ReactNode }) {
 }
 ```
 
-3. **Provide a clipboard adapter:** React Native has no built-in clipboard module, so components that copy (`CopyButton`, `CodeBlock`, `InlineCode`, `KeyValueList`, `ColorPicker`, `StreamingMessage`) report a failed copy until the app supplies one through `ClipboardAdapterContext`. On web the browser clipboard is used automatically; an adapter, when provided, takes precedence.
+3. **Provide a clipboard adapter:** React Native has no built-in clipboard module, so components that copy (`CopyButton`, `CodeBlock`, `InlineCode`, `KeyValueList`, `ColorPicker`, and `StreamingMessage`) report a failed copy until the app supplies one through `ClipboardAdapterContext`. On web, components use the browser clipboard automatically; a provided adapter takes precedence.
 
 ```tsx
 import * as Clipboard from "expo-clipboard";
@@ -290,12 +292,54 @@ export function ClipboardRoot({ children }: { readonly children: React.ReactNode
 
 `@voloux/ui` exports a dedicated `"electron"` package condition across `@voloux/ui`, `@voloux/ui/motion`, `@voloux/ui/surface`, and `@voloux/ui/primitives`. All 126 components run cleanly under Electron's security defaults (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`) and over `file://` or custom protocol origins.
 
-1. **Enable the `"electron"` condition:** Add `"electron"` ahead of `"browser"` in your bundler's `resolve.conditions` and extend `@voloux/style/tsconfig/electron-react.json` in `tsconfig.json`.
+1. **Enable the `"electron"` condition:** Add `"electron"` ahead of `"browser"` in your bundler's `resolve.conditions` and extend `@voloux/quality/tsconfig/electron-react.json` in `tsconfig.json`.
 2. **Bridge preload capabilities with `ElectronAdapter`:** Pass an `ElectronAdapter` to `<VolouxProvider electronAdapter={adapter} styleNonce={cspNonce}>` (or provide `ElectronAdapterContext`) to connect optional desktop capabilities exposed by your preload script.
    - **External links:** `openExternal(url)` lets `Link` and `PressablePrimitive` open external `http:`/`https:` URLs in the OS browser instead of navigating the Electron window.
    - **Clipboard and file dialogs:** `clipboard.writeText`, `openFileDialog`, and `getFilePath` connect `CopyButton`, `CodeBlock`, `FileUpload`, and `FilePickerPrimitive` to Electron native dialogs and `webUtils.getPathForFile`.
-   - **Window chrome, theme, and menus:** `nativeTheme` synchronizes `scheme="system"` with OS appearance changes, `windowControls` supplies `titleBarInsets` and focus state (`data-vx-window-focused`), `desktopDragRegion` applies `-webkit-app-region: drag` on `TopAppBar` and `Sidebar`, `contextMenu.showNativeMenu` bridges `ContextMenu` to native Electron menus, and `haptics.performFeedback` bridges tactile feedback on macOS.
+   - **Window chrome, theme, and menus:** `nativeTheme` synchronizes `scheme="system"` with OS appearance changes, while `windowControls` supplies `titleBarInsets` and focus state (`data-vx-window-focused`). `desktopDragRegion` applies `-webkit-app-region: drag` on `TopAppBar` and `Sidebar`, `contextMenu.showNativeMenu` bridges `ContextMenu` to native Electron menus, and `haptics.performFeedback` bridges tactile feedback on macOS.
    - **Strict CSP styling:** Pass `styleNonce` to `VolouxProvider` so injected `<style>` elements include the active `nonce` attribute without `unsafe-inline`.
+
+## Internationalization and RTL Layout
+
+`@voloux/ui/i18n` eliminates hardcoded internal accessibility strings across modals, inputs, calendars, and menus. Import `VolouxI18nProvider`, `useVolouxMessages`, `formatMessage`, and `enMessages` from `@voloux/ui/i18n`, and load only the locale bundles your product requires from `@voloux/ui/i18n/locales/{en,es,fr,de,ja,zh,ar,he,pt,ko}`.
+
+```tsx
+import { VolouxI18nProvider } from "@voloux/ui/i18n";
+import { arMessages } from "@voloux/ui/i18n/locales/ar";
+import { VolouxProvider } from "@voloux/ui/surface";
+
+import config from "./voloux.config.json";
+
+export function LocalizedApp({ children }: { readonly children: React.ReactNode }) {
+  return (
+    <VolouxI18nProvider locale="ar" messages={arMessages}>
+      <VolouxProvider config={{ ...config, layout: { ...config.layout, direction: "rtl" } }}>
+        {children}
+      </VolouxProvider>
+    </VolouxI18nProvider>
+  );
+}
+```
+
+Setting `layout.direction` to `"rtl"` (or `"auto"` with `dir="rtl"`) flips horizontal keyboard navigation across tabs, menus, sliders, trees, and calendars, mirrors directional icons when `icons.autoMirrorDirectionalIcons` is `true`, and relies on CSS logical properties throughout.
+
+## Semantic Testing Harnesses
+
+`@voloux/ui/testing` exports `HarnessDomController` and 12 first-party component harnesses (`AlertDialogHarness`, `ButtonHarness`, `ComboboxHarness`, `CommandPaletteHarness`, `DataTableHarness`, `DropdownMenuHarness`, `FormFieldHarness`, `ModalHarness`, `SelectHarness`, `TabsHarness`, `ToastHarness`, and `TreeViewHarness`). Use harnesses to test user interactions through ARIA roles and semantic states rather than brittle internal DOM selectors.
+
+```ts
+import { ButtonHarness, SelectHarness } from "@voloux/ui/testing";
+
+export function runCheckoutSmoke(root: HTMLElement): void {
+  const regionSelect = new SelectHarness(root, "region-select");
+  regionSelect.selectOptionByText("United States");
+
+  const submitButton = new ButtonHarness(root, "submit-order");
+  if (!submitButton.isDisabled()) {
+    submitButton.press();
+  }
+}
+```
 
 ## Verification
 
@@ -311,15 +355,15 @@ Both commands exit with status `0` when the schema and every audited light and d
 
 Consult this table to diagnose common integration failures quickly.
 
-| Symptom or Error                                                    | Root Cause                                                                                                                                                            | Resolution                                                                                                                                               |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Unknown configuration property "<key>"`                            | `ConfigController.validate` rejects any key that `configSchema` does not define, at any nesting level                                                                 | Fix the typo (the message suggests the closest key) or move custom metadata outside `voloux.config.json`                                                 |
-| Unexpected spacing or type error on layout `gap` or `padding` props | Raw numeric pixel values passed where semantic spacing tokens (`"xs"`, `"sm"`, `"md"`, `"lg"`, `"xl"`) are expected, or `geometry.spacingUnit` out of `[2, 16]` range | Pass spacing scale tokens on layout components and keep `geometry.spacingUnit` within `2`–`16`                                                           |
-| `ReferenceError: window is not defined` during SSR                  | Application code accesses browser globals directly instead of reading `@voloux/ui/surface` hooks                                                                      | Use `useBreakpoint`, `useColorScheme`, and `VolouxProvider` with `injectGlobalCss` (SSR-safe without accessing `window` during initial render)           |
-| `FAIL light <pair>: WCAG=..., APCA=...` from `audit-contrast`       | Brand, neutral, or semantic override color fails the configured contrast target                                                                                       | Adjust `palette.brand`, `palette.neutral`, or `color.semantic.*`, or tune `color.contrast` in `voloux.config.json` and re-run `voloux-ui audit-contrast` |
-| `useVolouxContext must be used inside a <VolouxProvider>.`          | A component or hook (`useVolouxConfig`, `useVolouxTokens`, `useColorScheme`) rendered outside `VolouxProvider`                                                        | Wrap the root application or test harness in `<VolouxProvider config={config}>`                                                                          |
-| Icons render as empty boxes on React Native                         | Neither `VectorRendererAdapterContext` nor `IconAdapterContext` is provided                                                                                           | Provide a `VectorRendererAdapter` backed by `react-native-svg` at the app root                                                                           |
-| Copy buttons never show "Copied" on React Native                    | No `ClipboardAdapterContext` is provided, so the copy is reported as failed                                                                                           | Provide a `{ writeText }` adapter backed by `expo-clipboard` or `@react-native-clipboard/clipboard` at the app root                                      |
-| CSP blocks injected styles in Electron                              | Strict `style-src` Content Security Policy omits `unsafe-inline` and `VolouxProvider` has no `styleNonce`                                                             | Pass the per-document CSP nonce via `<VolouxProvider styleNonce={nonce}>`                                                                                |
+| Symptom or Error                                                    | Root Cause                                                                                                                                                                                                                                                                                         | Resolution                                                                                                                                               |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Unknown configuration property "<key>"`                            | `ConfigController.validate` rejects any key that `configSchema` does not define, at any nesting level                                                                                                                                                                                              | Fix the typo (the message suggests the closest key) or move custom metadata outside `voloux.config.json`                                                 |
+| Unexpected spacing or type error on layout `gap` or `padding` props | Unrecognized string token passed to `gap` instead of a compiled `tokens.spacing` key (`"0"`, `"0.5"`, `"1"`, `"1.5"`, `"2"`, `"2.5"`, `"3"`, `"3.5"`, `"4"`, `"5"`, `"6"`, `"8"`, `"10"`, `"12"`, `"16"`, `"20"`, `"24"`) or numeric pixel value, or `geometry.spacingUnit` out of `[2, 16]` range | Pass compiled spacing scale keys (such as `"3"` or `"4"`) or pixel numbers on layout components and keep `geometry.spacingUnit` within `2`–`16`          |
+| `ReferenceError: window is not defined` during SSR                  | Application code accesses browser globals directly instead of reading `@voloux/ui/surface` hooks                                                                                                                                                                                                   | Use `useBreakpoint`, `useColorScheme`, and `VolouxProvider` with `injectGlobalCss` (SSR-safe without accessing `window` during initial render)           |
+| `FAIL light <pair>: WCAG=..., APCA=...` from `audit-contrast`       | Brand, neutral, or semantic override color fails the configured contrast target                                                                                                                                                                                                                    | Adjust `palette.brand`, `palette.neutral`, or `color.semantic.*`, or tune `color.contrast` in `voloux.config.json` and re-run `voloux-ui audit-contrast` |
+| `useVolouxContext must be used inside a <VolouxProvider>.`          | A component or hook (`useVolouxConfig`, `useVolouxTokens`, `useColorScheme`) rendered outside `VolouxProvider`                                                                                                                                                                                     | Wrap the root application or test harness in `<VolouxProvider config={config}>`                                                                          |
+| Icons render as empty boxes on React Native                         | Neither `VectorRendererAdapterContext` nor `IconAdapterContext` is provided                                                                                                                                                                                                                        | Provide a `VectorRendererAdapter` backed by `react-native-svg` at the app root                                                                           |
+| Copy buttons never show "Copied" on React Native                    | No `ClipboardAdapterContext` is provided, so the copy is reported as failed                                                                                                                                                                                                                        | Provide a `{ writeText }` adapter backed by `expo-clipboard` or `@react-native-clipboard/clipboard` at the app root                                      |
+| CSP blocks injected styles in Electron                              | Strict `style-src` Content Security Policy omits `unsafe-inline` and `VolouxProvider` has no `styleNonce`                                                                                                                                                                                          | Pass the per-document CSP nonce via `<VolouxProvider styleNonce={nonce}>`                                                                                |
 
 _Source: `packages/ui/src/config/controllers/config_controller.ts`, `packages/ui/src/surface/hooks/use_voloux_context.ts`, and `packages/ui/src/primitives/components/icon/components/Icon.native.tsx`._

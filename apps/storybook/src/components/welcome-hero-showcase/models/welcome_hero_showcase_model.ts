@@ -14,7 +14,7 @@ export class WelcomeHeroShowcaseModel extends BaseModel<WelcomeHeroShowcaseState
   constructor() {
     const initialCard = welcomeShowcasePresets[0];
     super({
-      selectedId: initialCard?.id ?? "elevated",
+      selectedId: initialCard?.id ?? "voloux-uniform",
       previewScheme:
         initialCard !== undefined
           ? WelcomeHeroShowcaseModel.getDefaultScheme(initialCard)
@@ -61,10 +61,11 @@ export class WelcomeHeroShowcaseModel extends BaseModel<WelcomeHeroShowcaseState
     }
     return (
       welcomeShowcasePresets[0] ?? {
-        id: "elevated",
-        label: "Elevated",
-        category: "preset",
-        tagline: "Layered shadows, paper material, and subtle hairlines",
+        id: "voloux-uniform",
+        label: "Voloux Uniform",
+        category: "foundation",
+        tagline:
+          "Official Voloux Light foundation: cool slate surfaces, deep navy actions, and warm gold accents",
         config: welcomeShellConfig,
       }
     );

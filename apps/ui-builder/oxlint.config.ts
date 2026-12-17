@@ -1,9 +1,10 @@
-import { LintConfigController } from "@voloux/style/oxlint";
+import { LintConfigController } from "@voloux/quality/oxlint";
 
 export default LintConfigController.create({
   target: "web-react",
   root: false,
-  strictArchitecture: true,
+  preset: "voloux",
+  architecture: { groupedContainers: ["src/components"] },
   ignores: [".next/**", "out/**", "next-env.d.ts"],
   overrides: [
     {

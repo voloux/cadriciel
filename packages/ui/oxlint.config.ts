@@ -1,9 +1,18 @@
-import { LintConfigController, nodeConfig } from "@voloux/style/oxlint";
+import { LintConfigController, nodeConfig } from "@voloux/quality/oxlint";
 
 export default LintConfigController.create({
   target: "universal-react",
   root: false,
-  strictArchitecture: true,
+  preset: "voloux",
+  architecture: {
+    groupedContainers: [
+      "src/components",
+      "src/primitives/components",
+      "src/surface/components",
+      "src/motion/components",
+    ],
+    barrelPatterns: ["src/domains/*.ts"],
+  },
   overrides: [
     { files: ["src/cli/**/*.ts", "bin/**/*.mjs"], ...nodeConfig },
     {

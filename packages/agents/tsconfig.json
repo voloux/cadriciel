@@ -1,5 +1,5 @@
 {
-  "extends": "@voloux/style/tsconfig/node.json",
+  "extends": "@voloux/quality/tsconfig/node.json",
   "compilerOptions": { "noEmit": true },
   "include": ["src", "tests"]
 }

@@ -1,10 +1,12 @@
+[Voloux Documentation Hub](../README.md) / [Server Platform](./README.md) / Patterns and Testing
+
 # Production Patterns, Testing, and Adapter Conformance
 
 Apply `@voloux/server` to real distributed workloads using verified patterns for concurrency, sagas, outbox messaging, encrypted queries, native escape hatches, zero-mocking unit tests, and adapter conformance certification.
 
 ## Compile-Time Type Safety Across All Six Layers
 
-`@voloux/server` catches four common backend bugs inside your IDE before code executes. TypeScript enforces each guarantee automatically when `strict`, `exactOptionalPropertyTypes`, and `noUncheckedIndexedAccess` are enabled.
+`@voloux/server` catches four common backend bugs inside your IDE before code executes. TypeScript enforces each guarantee automatically when `tsconfig.json` enables `strict`, `exactOptionalPropertyTypes`, and `noUncheckedIndexedAccess`.
 
 | Bug Class                   | How `@voloux/server` Catches It at Compile Time                                                               | Example Failure                                                                            |
 | :-------------------------- | :------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------- |
@@ -221,7 +223,7 @@ Every custom Layer 6 database, cache, broker, or crypto adapter must pass the pl
 | `runRedactionFuzzSuite(iterations?)`        | `SchemaRedactor`                        | Zero PII or secret leakage across randomized payloads and raw error strings                    |
 | `runRpcConformanceSuite(input)`             | `PlatformRuntime` + `ServiceCatalogDef` | Typed client round-trips, Result and throw modes, header propagation, zero-Node bundle audit   |
 
-_Source: `packages/server/dist/conformance/suites/*.d.ts`._
+_Source: `packages/server/src/conformance/suites/*.ts`._
 
 ```ts
 import {

@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / UI Library
+
 # Voloux UI Documentation Index
 
 `@voloux/ui` is a configuration-driven React Web, React Native, and Electron desktop component library with 126 components, 16 visual presets, OKLCH color tokens, spring physics motion, and 2,078 embedded Bootstrap Icons. Use this index to locate the exact documentation file, subpath export, and setup sequence for your task.
@@ -11,17 +13,17 @@
 
 Route each engineering task to the matching guide and `@voloux/ui` subpath export.
 
-| Engineering Task                                          | Documentation Guide                                     | Primary Subpath Exports                              |
-| --------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
-| Author or validate `voloux.config.json` axes              | [Configuration Reference](./configuration-reference.md) | `@voloux/ui/config`                                  |
-| Choose a visual preset or customize surfaces              | [Presets and Recipes](./presets-and-recipes.md)         | `@voloux/ui/config`, `@voloux/ui/surface`            |
-| Import UI components by domain                            | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui` or `@voloux/ui/<domain>`                |
-| Render embedded icons or custom icon adapters             | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui`, `@voloux/ui/primitives`                |
-| Configure gestures, resizing, scrubbing, or tactile hooks | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui`, `@voloux/ui/motion`, `@voloux/ui/core` |
-| Compile CSS, Tailwind themes, or native token modules     | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui/tokens`, `@voloux/ui/cli`                |
-| Wire React Native and Electron desktop adapters           | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui/primitives`, `@voloux/ui/surface`        |
-| Localize internal labels and configure RTL direction      | [Configuration Reference](./configuration-reference.md) | `@voloux/ui/i18n`, `@voloux/ui/i18n/locales/<lang>`  |
-| Test components with semantic behavior harnesses          | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui/testing`                                 |
+| Engineering Task                                          | Documentation Guide                                                                                                                           | Primary Subpath Exports                              |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Author or validate `voloux.config.json` axes              | [Configuration Reference](./configuration-reference.md)                                                                                       | `@voloux/ui/config`                                  |
+| Choose a visual preset or customize surfaces              | [Presets and Recipes](./presets-and-recipes.md)                                                                                               | `@voloux/ui/config`, `@voloux/ui/surface`            |
+| Import UI components by domain                            | [Usage and Patterns](./usage-and-patterns.md)                                                                                                 | `@voloux/ui` or `@voloux/ui/<domain>`                |
+| Render embedded icons or custom icon adapters             | [Usage and Patterns](./usage-and-patterns.md)                                                                                                 | `@voloux/ui`, `@voloux/ui/primitives`                |
+| Configure gestures, resizing, scrubbing, or tactile hooks | [Usage and Patterns](./usage-and-patterns.md)                                                                                                 | `@voloux/ui`, `@voloux/ui/motion`, `@voloux/ui/core` |
+| Compile CSS, Tailwind themes, or native token modules     | [Usage and Patterns](./usage-and-patterns.md)                                                                                                 | `@voloux/ui/tokens`, `@voloux/ui/cli`                |
+| Wire React Native and Electron desktop adapters           | [Usage and Patterns](./usage-and-patterns.md)                                                                                                 | `@voloux/ui/primitives`, `@voloux/ui/surface`        |
+| Localize internal labels and configure RTL direction      | [Usage and Patterns](./usage-and-patterns.md#internationalization-and-rtl-layout) and [Configuration Reference](./configuration-reference.md) | `@voloux/ui/i18n`, `@voloux/ui/i18n/locales/<lang>`  |
+| Test components with semantic behavior harnesses          | [Usage and Patterns](./usage-and-patterns.md#semantic-testing-harnesses)                                                                      | `@voloux/ui/testing`                                 |
 
 _Source: `@voloux/ui` package manifest (`packages/ui/package.json`) and root barrel (`packages/ui/src/index.ts`)._
 
@@ -76,9 +78,9 @@ import config from "./voloux.config.json";
 export function App() {
   return (
     <VolouxProvider config={config}>
-      <Stack direction="row" gap="md" align="center">
+      <Stack direction="horizontal" gap="3" align="center">
         <Icon name="stars" size="md" tone="brand" />
-        <Button variant="solid">Continue</Button>
+        <Button emphasis="solid">Continue</Button>
       </Stack>
     </VolouxProvider>
   );
@@ -97,8 +99,8 @@ import config from "./voloux.config.json";
 export function NativeApp() {
   return (
     <VolouxProvider config={config} scheme="system">
-      <Stack direction="column" gap="md">
-        <Button variant="solid">Continue</Button>
+      <Stack direction="vertical" gap="3">
+        <Button emphasis="solid">Continue</Button>
       </Stack>
     </VolouxProvider>
   );
@@ -126,8 +128,8 @@ export function DesktopApp({
   return (
     <VolouxProvider config={config} electronAdapter={adapter} styleNonce={nonce}>
       <TopAppBar title="Voloux Desktop" desktopDragRegion />
-      <Stack direction="row" gap="md">
-        <Button variant="solid">Open Workspace</Button>
+      <Stack direction="horizontal" gap="3">
+        <Button emphasis="solid">Open Workspace</Button>
       </Stack>
     </VolouxProvider>
   );
@@ -145,7 +147,7 @@ export function TerminalPreview() {
   return (
     <VolouxProvider config={{ preset: "terminal" }} scheme="dark">
       <Card>
-        <Button variant="solid">Run Diagnostics</Button>
+        <Button emphasis="solid">Run Diagnostics</Button>
       </Card>
     </VolouxProvider>
   );

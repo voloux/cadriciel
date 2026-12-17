@@ -1,9 +1,9 @@
-import { LintConfigController } from "@voloux/style/oxlint";
+import { LintConfigController } from "@voloux/quality/oxlint";
 
 export default LintConfigController.create({
   target: "web-react",
   root: false,
-  strictArchitecture: true,
+  preset: "voloux",
   overrides: [
     {
       files: ["tests/**/*.ts"],

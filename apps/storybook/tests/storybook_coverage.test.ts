@@ -5,9 +5,10 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { ConfigController, validPresets } from "@voloux/ui/config";
+import { ContrastAuditController, TokenCompilerController } from "@voloux/ui/tokens";
 
 import { defaultStorybookConfig } from "../src/constants/default_storybook_config.ts";
-import { studioBrandThemes } from "../src/constants/studio_brand_themes.ts";
+import { studioThemeProfiles } from "../src/constants/studio_theme_profiles.ts";
 import { welcomeShowcasePresets } from "../src/constants/welcome_showcase_presets.ts";
 import { StorybookConfigController } from "../src/controllers/storybook_config_controller.ts";
 
@@ -247,10 +248,28 @@ await describe("@voloux/storybook complete 126-component and configuration cover
     assert.deepEqual(reResolved.color.foregroundMuted, { light: "#475569", dark: "#94A3B8" });
   });
 
-  await it("validates every curated Welcome showcase preset and Config Studio brand theme", () => {
+  await it("validates every curated Welcome showcase preset and Voloux reference profile with zero third-party brands", () => {
     assert.ok(welcomeShowcasePresets.length >= 10);
-    assert.ok(studioBrandThemes.length >= 10);
+    assert.ok(studioThemeProfiles.length >= 10);
+    const disallowedBrandIds = new Set([
+      "apple",
+      "apple-tahoe",
+      "linear",
+      "stripe",
+      "vercel",
+      "spotify",
+      "duolingo",
+      "obsidian",
+      "wise",
+      "resklar",
+    ]);
+
     for (const item of welcomeShowcasePresets) {
+      assert.equal(
+        disallowedBrandIds.has(item.id),
+        false,
+        `Unexpected third-party brand preset "${item.id}" in welcomeShowcasePresets`,
+      );
       const validation = ConfigController.validate(item.config);
       assert.equal(
         validation.ok,
@@ -258,51 +277,81 @@ await describe("@voloux/storybook complete 126-component and configuration cover
         `Invalid welcomeShowcasePresets entry "${item.id}": ${JSON.stringify(validation.issues)}`,
       );
     }
-    for (const theme of studioBrandThemes) {
-      const validation = ConfigController.validate(theme.config);
+    for (const profile of studioThemeProfiles) {
+      assert.equal(
+        disallowedBrandIds.has(profile.id),
+        false,
+        `Unexpected third-party brand profile "${profile.id}" in studioThemeProfiles`,
+      );
+      const validation = ConfigController.validate(profile.config);
       assert.equal(
         validation.ok,
         true,
-        `Invalid studioBrandThemes entry "${theme.id}": ${JSON.stringify(validation.issues)}`,
+        `Invalid studioThemeProfiles entry "${profile.id}": ${JSON.stringify(validation.issues)}`,
       );
     }
 
-    const resklarTheme = studioBrandThemes.find((theme) => theme.id === "resklar");
-    assert.ok(resklarTheme !== undefined, 'Expected "resklar" in studioBrandThemes');
-    const resklarResolved = ConfigController.resolve(resklarTheme.config);
-    const resklarFlat = StorybookConfigController.toFlatControls(resklarResolved);
-    assert.equal(resklarFlat.elevationModel, "hover-lift");
-    assert.equal(resklarFlat.defaultInputFill, "surface");
-    assert.equal(resklarFlat.headingFontRole, "display");
-    assert.equal(resklarFlat.borderLight, "#DED2C8");
-    assert.equal(resklarFlat.borderStrongLight, "#C7B8AC");
-    assert.equal(resklarFlat.borderDark, "#403A3B");
-    assert.equal(resklarFlat.borderStrongDark, "#5B5254");
+    const uniformProfile = studioThemeProfiles.find((profile) => profile.id === "voloux-uniform");
+    assert.ok(uniformProfile !== undefined, 'Expected "voloux-uniform" in studioThemeProfiles');
+    const uniformResolved = ConfigController.resolve(uniformProfile.config);
+    const uniformFlat = StorybookConfigController.toFlatControls(uniformResolved);
+    assert.equal(uniformFlat.brandColor, "#122645");
+    assert.equal(uniformFlat.neutralColor, "#56606D");
+    assert.equal(uniformFlat.elevationModel, "layered-shadow");
+    assert.equal(uniformFlat.focusRingStyle, "glow");
+    assert.equal(uniformFlat.controlHeightRatio, 0.9);
+    assert.equal(uniformFlat.headingFontRole, "display");
+    assert.equal(uniformFlat.headingLetterSpacing, -0.01);
+    assert.equal(uniformFlat.borderLight, "#CCD5DF");
+    assert.equal(uniformFlat.borderStrongLight, "#B0B9C4");
+    assert.equal(uniformFlat.borderDark, "#3E4753");
+    assert.equal(uniformFlat.borderStrongDark, "#56606D");
+    assert.equal(uniformFlat.tokenButtonRadius, "10px");
+    assert.equal(uniformFlat.tokenInputRadius, "10px");
+    assert.equal(uniformFlat.tokenCardRadius, "16px");
+    assert.equal(uniformFlat.tokenModalRadius, "16px");
+    assert.equal(uniformFlat.tokenPopoverRadius, "12px");
+    assert.equal(uniformFlat.tokenToastRadius, "12px");
 
-    const resklarRoundTrip = StorybookConfigController.fromFlatControls(resklarFlat);
-    const resklarRoundTripValidation = ConfigController.validate(resklarRoundTrip);
+    const uniformRoundTrip = StorybookConfigController.fromFlatControls(uniformFlat);
+    const uniformRoundTripValidation = ConfigController.validate(uniformRoundTrip);
     assert.equal(
-      resklarRoundTripValidation.ok,
+      uniformRoundTripValidation.ok,
       true,
-      JSON.stringify(resklarRoundTripValidation.issues),
+      JSON.stringify(uniformRoundTripValidation.issues),
     );
-    const resklarReResolved = ConfigController.resolve(resklarRoundTrip);
-    assert.deepEqual(resklarReResolved.color.canvas, resklarResolved.color.canvas);
-    assert.deepEqual(resklarReResolved.color.surface, resklarResolved.color.surface);
+    const uniformReResolved = ConfigController.resolve(uniformRoundTrip);
+    assert.deepEqual(uniformReResolved.color.canvas, uniformResolved.color.canvas);
+    assert.deepEqual(uniformReResolved.color.brand, uniformResolved.color.brand);
+    assert.deepEqual(uniformReResolved.color.surface, uniformResolved.color.surface);
     assert.deepEqual(
-      resklarReResolved.color.surfaceRecessed,
-      resklarResolved.color.surfaceRecessed,
+      uniformReResolved.color.surfaceRecessed,
+      uniformResolved.color.surfaceRecessed,
     );
-    assert.deepEqual(resklarReResolved.color.foreground, resklarResolved.color.foreground);
+    assert.deepEqual(uniformReResolved.color.foreground, uniformResolved.color.foreground);
     assert.deepEqual(
-      resklarReResolved.color.foregroundMuted,
-      resklarResolved.color.foregroundMuted,
+      uniformReResolved.color.foregroundMuted,
+      uniformResolved.color.foregroundMuted,
     );
-    assert.deepEqual(resklarReResolved.color.border, resklarResolved.color.border);
-    assert.deepEqual(resklarReResolved.color.borderStrong, resklarResolved.color.borderStrong);
-    assert.equal(resklarReResolved.surface.elevation.model, "hover-lift");
-    assert.equal(resklarReResolved.defaults.input.fill, "surface");
-    assert.equal(resklarReResolved.typography.roles.heading, "display");
+    assert.deepEqual(uniformReResolved.color.border, uniformResolved.color.border);
+    assert.deepEqual(uniformReResolved.color.borderStrong, uniformResolved.color.borderStrong);
+    assert.equal(uniformReResolved.surface.elevation.model, "layered-shadow");
+    assert.equal(uniformReResolved.interaction.focusRing.style, "glow");
+    assert.equal(uniformReResolved.geometry.controlHeightRatio, 0.9);
+    assert.equal(uniformReResolved.typography.roles.heading, "display");
+    assert.equal(uniformReResolved.typography.headingLetterSpacing, -0.01);
+    assert.deepEqual(uniformReResolved.defaults.tokens, uniformResolved.defaults.tokens);
+
+    const uniformTokens = TokenCompilerController.compile(uniformReResolved);
+    const shiftedSeeds = TokenCompilerController.findAdjustedSeedColors(uniformTokens);
+    assert.deepEqual(shiftedSeeds, []);
+    const contrastAudit = ContrastAuditController.audit(uniformTokens);
+    const contrastFailures = contrastAudit.filter((entry) => !entry.passed);
+    assert.equal(
+      contrastFailures.length,
+      0,
+      `Expected 0 contrast failures for Voloux Uniform, found: ${JSON.stringify(contrastFailures)}`,
+    );
   });
 
   await it("builds storybook-static/index.json indexing Overview, public assets, and all 126 component titles", () => {
@@ -310,7 +359,7 @@ await describe("@voloux/storybook complete 126-component and configuration cover
       existsSync(indexJsonPath),
       "Expected apps/storybook/storybook-static/index.json to exist (run pnpm run build-storybook first)",
     );
-    for (const assetName of ["favicon.svg", "voloux-wordmark-light.svg", "og-card.svg"]) {
+    for (const assetName of ["favicon.svg", "voloux-logo.svg", "og-card.svg"]) {
       assert.ok(
         existsSync(resolve(storybookRoot, "storybook-static", assetName)),
         `Expected public static asset "${assetName}" in apps/storybook/storybook-static/`,
@@ -342,27 +391,33 @@ await describe("@voloux/storybook complete 126-component and configuration cover
       "getting-started-welcome--docs",
       `Expected Getting Started/Welcome to be the first indexed entry (found ${String(entryIds[0])})`,
     );
-    const productShowcasesIndex = entryIds.indexOf(
-      "design-labs-product-showcases--saa-s-analytics-dashboard",
+    const configPlaygroundIndex = entryIds.indexOf(
+      "design-labs-configuration-playground--all-config-inputs",
     );
     const firstComponentIndex = entryIds.findIndex((id) => id.startsWith("components-"));
-    assert.ok(productShowcasesIndex > 0, "Expected Product Showcases entry in index.json");
+    assert.ok(configPlaygroundIndex > 0, "Expected Configuration Playground entry in index.json");
     assert.ok(
-      firstComponentIndex > productShowcasesIndex,
+      firstComponentIndex > configPlaygroundIndex,
       "Expected Design Labs to appear before Components in sorted sidebar order",
     );
 
     assert.ok(uniqueTitles.has("Getting Started/Welcome"));
-    assert.ok(uniqueTitles.has("Getting Started/Configuration & CLI"));
-    assert.ok(uniqueTitles.has("Getting Started/Architecture, Tokens & Presets"));
-    assert.ok(uniqueTitles.has("Getting Started/Accessibility & Contrast"));
-    assert.ok(uniqueTitles.has("Design Labs/Product Showcases"));
+    assert.ok(uniqueTitles.has("Getting Started/Using the Library"));
+    assert.ok(uniqueTitles.has("Getting Started/Foundations & Tokens"));
+    assert.ok(uniqueTitles.has("Getting Started/Configuration Reference"));
+    assert.ok(uniqueTitles.has("Getting Started/Architecture & Presets"));
+    assert.ok(uniqueTitles.has("Getting Started/Accessibility & Standards"));
     assert.ok(uniqueTitles.has("Design Labs/Configuration Playground"));
-    assert.ok(uniqueTitles.has("Design Labs/Brand Fidelity Benchmark"));
     assert.ok(uniqueTitles.has("Design Labs/Design Tokens & Contrast Matrix"));
+    assert.ok(uniqueTitles.has("Design Labs/Product Showcases"));
     assert.ok(uniqueTitles.has("Design Labs/Motion Physics Lab"));
     assert.ok(uniqueTitles.has("Design Labs/Advanced Interactions Lab"));
     assert.ok(uniqueTitles.has("Design Labs/All 126 Components Gallery"));
+    assert.equal(
+      uniqueTitles.has("Design Labs/Brand Fidelity Benchmark"),
+      false,
+      "Expected Design Labs/Brand Fidelity Benchmark to be removed",
+    );
 
     const componentTitles = [...uniqueTitles].filter((title) => title.startsWith("Components/"));
     assert.equal(

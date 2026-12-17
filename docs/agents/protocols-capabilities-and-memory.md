@@ -1,3 +1,5 @@
+[Voloux Documentation Hub](../README.md) / [Agents Platform](./README.md) / Protocols, Capabilities, and Memory
+
 # Model Gateway, Open Protocols, Memory Fabric, and Sandboxes
 
 This guide details how to integrate commercial and self-hosted LLM providers and stream AG-UI and WebRTC voice sessions. It also covers four-tier bitemporal memory, ACL-enforced hybrid RAG, MCP 2026-07-28 federation, modular `SKILL.md` bundles, and isolated microVM sandboxes.
@@ -8,7 +10,7 @@ This guide details how to integrate commercial and self-hosted LLM providers and
 
 ### Snapshot Pinning, Health Scoring, and Cross-Provider Failover
 
-`CapabilityProfileRegistry.registerProfile` rejects rolling vendor aliases such as `-latest`, `-stable`, `-preview`, or `-edge` and requires explicit dated (`-2026-06-15`) or semver (`v2.1.0`) pins. During inference, `NormalizedModelGateway` filters candidates by `DataResidencyGuard` (`dataResidencyRegions` and `zdrProvidersOnly`), prioritizes sticky prompt-cache endpoints, and ranks healthy endpoints via `ProviderHealthTracker`.
+`CapabilityProfileRegistry.registerProfile` rejects rolling vendor aliases (`-latest`, `-stable`, `-preview`, and `-edge`). Every registered profile MUST pin an explicit dated (`-2026-06-15`) or semver (`v2.1.0`) snapshot. During inference, `NormalizedModelGateway` filters candidates by `DataResidencyGuard` (`dataResidencyRegions` and `zdrProvidersOnly`), prioritizes sticky prompt-cache endpoints, and ranks healthy endpoints via `ProviderHealthTracker`.
 
 ```mermaid
 sequenceDiagram
@@ -155,7 +157,7 @@ Choose the voice architecture based on latency, auditability, and tool-execution
 | Barge-in cancellation   | `<= 150 ms`; truncates unplayed LLM text in working context                        | `<= 150 ms`; aborts realtime stream and truncates context           |
 | Best fit                | Regulated compliance audio logging, provider portability, complex multi-step tools | Expressive consumer voice prioritizing sub-300 ms vocal prosody     |
 
-_Source: `SPEC-AGP-001` Sections 3.3, 5.3, and 6; `packages/agents/dist/interaction/voice/voice_session_controller.d.ts`._
+_Source: `SPEC-AGP-001` Sections 3.3, 5.3, and 6; `packages/agents/src/interaction/voice/voice_session_controller.ts`._
 
 Combine `WebRtcSfuRoomAdapter` (preserving human SIP/WebRTC participants across agent worker crashes), `SemanticTurnDetector` (preventing premature interrupts during mid-clause pauses), and `VoiceSessionController`:
 

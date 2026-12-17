@@ -6,7 +6,7 @@ export interface VolouxConfigStudioState {
   readonly open: boolean;
   readonly dockCorner: DockCorner;
   readonly activeTab: StudioTab;
-  readonly activeBrandId: string | undefined;
+  readonly activeProfileId: string | undefined;
   readonly auditFilter: AuditFilter;
   readonly jsonDraft: string;
   readonly jsonDirty: boolean;
