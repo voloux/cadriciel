@@ -353,4 +353,67 @@ await describe("DataTable", async () => {
     assert.ok(csv.includes("Name,Team,Score"));
     assert.ok(csv.includes("Ada,Core,95"));
   });
+
+  await it("supports spreadsheet gridNavigation, TreeGrid subRows, separator resize handles, and F2 inline edit commit", () => {
+    const commits: Array<{ rowId: string; columnId: string; value: string }> = [];
+    interface GridRow extends Readonly<Record<string, unknown>> {
+      readonly id: string;
+      readonly name: string;
+      readonly role: string;
+      readonly subRows?: readonly GridRow[] | undefined;
+    }
+
+    const rows: readonly GridRow[] = [
+      {
+        id: "1",
+        name: "Ada",
+        role: "Engineer",
+        subRows: [{ id: "1a", name: "Ada Jr", role: "Intern" }],
+      },
+      { id: "2", name: "Grace", role: "Architect" },
+    ];
+
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DataTable<GridRow>, {
+          testId: "grid",
+          rows,
+          getRowId: (r) => r.id,
+          getSubRows: (r) => r.subRows,
+          gridNavigation: true,
+          columns: [
+            { id: "name", header: "Name", widthPx: 160, editable: true },
+            { id: "role", header: "Role", widthPx: 160, editable: true },
+          ],
+          onCellCommit: (rowId, columnId, value) => {
+            commits.push({ rowId, columnId, value });
+          },
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(tree.query('[role="treegrid"]') !== null);
+      assert.ok(tree.queryAll('[role="separator"]').length > 0);
+
+      const firstCell = tree.queryAll('[role="gridcell"]')[0];
+      assert.ok(firstCell !== undefined);
+      act(() => {
+        firstCell.focus();
+      });
+      DomTestController.dispatchKey(firstCell, "F2");
+      const editInput = tree.container.querySelector("input");
+      assert.ok(editInput !== null);
+      DomTestController.dispatchKey(editInput, "Enter");
+      assert.equal(commits.length, 1);
+      const [firstCommit] = commits;
+      assert.ok(firstCommit !== undefined);
+      assert.equal(firstCommit.rowId, "1");
+      assert.equal(firstCommit.columnId, "name");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

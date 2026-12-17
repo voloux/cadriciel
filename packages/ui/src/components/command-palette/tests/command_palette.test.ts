@@ -282,4 +282,20 @@ await describe("CommandPalette", async () => {
     assert.equal(controller.getState().filteredItems.length, 1);
     assert.equal(controller.getState().filteredItems[0]?.item.id, "theme");
   });
+
+  await it("escapes XSS payloads safely in item labels without raw HTML injection", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: [{ id: "xss", label: '<img src=x onerror="alert(1)">' }],
+        }),
+      ),
+    );
+    assert.equal(html.includes("<img src=x"), false);
+    assert.ok(html.includes("&lt;img"));
+  });
 });

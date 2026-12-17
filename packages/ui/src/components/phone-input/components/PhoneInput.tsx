@@ -12,7 +12,7 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
   DomInteractionController,
   FontWeightStyleResolver,

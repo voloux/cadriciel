@@ -4,6 +4,7 @@ import type { AdapterCapabilities } from "../types/adapter_capabilities.js";
 export interface CryptoProviderPort {
   readonly name: string;
   readonly capabilities: AdapterCapabilities;
+  readonly ping?: (signal?: AbortSignal) => Promise<Result<void, PlatformFault>>;
   readonly encryptEnvelope: (
     profile: string,
     plaintext: Uint8Array,
@@ -47,4 +48,5 @@ export interface CryptoProviderPort {
     readonly algorithm: string;
     readonly shimActive: boolean;
   };
+  readonly dispose?: () => Promise<void> | void;
 }

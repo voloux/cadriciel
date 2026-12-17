@@ -1,10 +1,10 @@
 import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useLongPress } from "../../../hooks/use_long_press.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";

@@ -18,6 +18,7 @@ export interface ComboboxProps {
   readonly creatable?: boolean | undefined;
   readonly onCreateOption?: ((query: string) => void) | undefined;
   readonly loading?: boolean | undefined;
+  readonly shape?: "rounded" | "pill" | "sharp" | undefined;
   readonly emptyMessage?: string | undefined;
   readonly loadingSlot?: ReactNode | undefined;
   readonly emptySlot?: ReactNode | undefined;

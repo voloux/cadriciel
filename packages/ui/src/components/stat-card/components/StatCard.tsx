@@ -12,9 +12,9 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { Text } from "../../text/index.js";
 import { SPARKLINE_HEIGHT } from "../constants/sparkline_height.js";
 import { StatCardController } from "../controllers/stat_card_controller.js";
@@ -202,11 +202,16 @@ export function StatCard(props: StatCardProps): ReactElement {
     [controller, onPress, tactile.trigger],
   );
 
-  const cardStyle = useMemo(
-    () =>
-      StatCardStyleResolver.resolveCardStyle({ interactive: onPress !== undefined, tokens, style }),
-    [onPress, tokens, style],
-  );
+  const cardStyle = useMemo(() => {
+    const tokenCardBg = ComponentTokenOverrideResolver.resolveColorToken(
+      config.defaults.tokens.cardBg,
+    );
+    return StatCardStyleResolver.resolveCardStyle({
+      interactive: onPress !== undefined,
+      tokens,
+      style: tokenCardBg !== undefined ? { backgroundColor: tokenCardBg, ...style } : style,
+    });
+  }, [config.defaults.tokens.cardBg, onPress, tokens, style]);
 
   let sparklineCursor: PrimitiveStyle["cursor"];
   if (scrubbingEnabled) {
@@ -243,7 +248,10 @@ export function StatCard(props: StatCardProps): ReactElement {
       <SurfaceFrame
         emphasis={config.defaults.card.emphasis}
         focused={state.cardFocused}
-        radius={tokens.radii[config.defaults.card.radius]}
+        radius={ComponentTokenOverrideResolver.parseRadiusToken(
+          config.defaults.tokens.cardRadius,
+          tokens.radii[config.defaults.card.radius],
+        )}
         style={cardStyle}
         tier={config.defaults.card.tier}
         tilt={tilt}

@@ -130,6 +130,7 @@ export {
   OtlpTelemetryAdapter,
   otlpTelemetry,
   SchemaRedactor,
+  TelemetrySanitizer,
   UNBOUNDED_METRIC_LABELS,
 } from "./observability/index.js";
 export {
@@ -187,6 +188,8 @@ export {
 } from "./service/index.js";
 
 export type {
+  CborDecodeOptions,
+  CborEncodeOptions,
   ContractAuthPolicy,
   ContractDef,
   ContractDeprecationPolicy,
@@ -196,11 +199,14 @@ export type {
   ContractRateLimitPolicy,
   HttpMethod,
   ServiceCatalogDef,
+  WireDeserializeOptions,
   WireEncoding,
 } from "./api-contract/index.js";
 export type {
   BootstrapPlatformOptions,
+  EventLoopLagSnapshot,
   PlatformConfig,
+  PlatformRuntimeState,
   PreflightReport,
   WorkloadIdentityInfo,
 } from "./bootstrap/index.js";
@@ -210,12 +216,19 @@ export type {
   AssertCapabilities,
   CapabilityRequirementMap,
   CapabilityVerificationReport,
+  CapabilityViolation,
   HotReloadPolicies,
+  HotReloadPolicyPatch,
+  LayeredConfigLoadOptions,
   LayeredConfigSources,
   SecretRef,
   SettingsDefinition,
 } from "./config/index.js";
-export type { ConformanceCaseResult, ConformanceSuiteResult } from "./conformance/index.js";
+export type {
+  ConformanceCaseResult,
+  ConformanceSuiteOptions,
+  ConformanceSuiteResult,
+} from "./conformance/index.js";
 export type {
   AuthVerificationOptions,
   ControllerContext,
@@ -246,14 +259,23 @@ export type {
 } from "./database-cache/index.js";
 export type {
   DiBinding,
+  DiContainerOptions,
   DiGraphValidationResult,
   DiLifecycle,
+  DiOverrideOptions,
   InjectionToken,
   ModuleDescriptor,
   ResolveDeps,
 } from "./di/index.js";
 export type { Brand, ClockPort, DomainEvent, EntityId, IdGeneratorPort } from "./domain/index.js";
-export type { ExecutionContextFrame, TraceHeaders } from "./execution-context/index.js";
+export type {
+  AmbientContextStoreOptions,
+  ExecutionContextFrame,
+  ParsedInboundTrace,
+  ParseInboundTraceOptions,
+  SerializeTraceOptions,
+  TraceHeaders,
+} from "./execution-context/index.js";
 export type {
   BoundaryAuditReport,
   CloudMappingProfile,
@@ -267,15 +289,32 @@ export type {
   TopologyManifest,
 } from "./infrastructure/index.js";
 export type {
+  DistributedLockManagerOptions,
   DistributedLockOptions,
+  EntityAuthorizationPredicate,
+  EntityAuthorizationRuleOptions,
+  InMemoryEntityAuthorizationOptions,
+  InternalServiceAuditOptions,
   InternalServiceConfig,
   InternalServiceContext,
   InternalServiceDescriptor,
   InternalServiceRuntimeDeps,
 } from "./internal-service/index.js";
-export type { LogEntry, MetricRecord, SpanRecord, TelemetryPort } from "./observability/index.js";
+export type {
+  AuditLedgerOptions,
+  BoundaryInstrumentorOptions,
+  InMemoryTelemetryConfig,
+  LogEntry,
+  MetricRecord,
+  OtlpTelemetryConfig,
+  RedactionOptions,
+  RedactionRule,
+  SpanRecord,
+  TelemetryPort,
+} from "./observability/index.js";
 export type {
   NumericKeys,
+  QueryGuardrailsConfig,
   RepositoryCachePolicy,
   RepositoryConfig,
   RepositoryDescriptor,
@@ -332,6 +371,8 @@ export type {
   RpcClientConfig,
   RpcError,
   RpcOperationMethod,
+  RpcRequestInterceptorContext,
+  RpcResponseInterceptorContext,
   RpcResult,
   RpcTransport,
 } from "./rpc-client/index.js";
@@ -350,7 +391,9 @@ export type {
   SchemaKind,
   SchemaMetadata,
   SchemaNode,
+  SchemaParseOptions,
   SchemaParseResult,
+  SchemaRefinement,
   SchemaShape,
   StringSchemaNode,
 } from "./schema-engine/index.js";

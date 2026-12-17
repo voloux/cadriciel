@@ -6,7 +6,7 @@ Apply `@voloux/server` to real distributed workloads using verified patterns for
 
 ## Compile-Time Type Safety Across All Six Layers
 
-`@voloux/server` catches four common backend bugs inside your IDE before code executes. TypeScript enforces each guarantee automatically when `tsconfig.json` enables `strict`, `exactOptionalPropertyTypes`, and `noUncheckedIndexedAccess`.
+`@voloux/server` catches four common backend bugs in the editor before code executes. TypeScript enforces each guarantee automatically when `tsconfig.json` enables `strict`, `exactOptionalPropertyTypes`, and `noUncheckedIndexedAccess`.
 
 | Bug Class                   | How `@voloux/server` Catches It at Compile Time                                                               | Example Failure                                                                            |
 | :-------------------------- | :------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------- |
@@ -208,7 +208,16 @@ void describe("Notes API", () => {
 });
 ```
 
-To replace a single port with a custom fault-injecting fake while keeping all other bindings intact, register your override via `env.runtime.container.override(token, customFake)` before `start()`.
+To replace a single port with a custom fault-injecting fake while keeping all other bindings intact, register the override via `env.runtime.container.override(token, customFake)` before `start()`.
+
+### Scoped Element Suites Versus System-Wide Suites
+
+Tests inside `@voloux/server` split across two scopes so CI runs only changed elements and interacting system flows:
+
+- **Scoped element suites (`packages/server/src/<element>/tests/*.test.ts`):** Twenty element-level suites test each layer and substrate in isolation against compiled `dist/` outputs.
+- **System-wide suites (`packages/server/tests/*.test.ts`):** Four package-root suites validate multi-layer behavior across the platform. These cover `six_layer_end_to_end.test.ts`, `rpc_platform_end_to_end.test.ts`, `adapter_conformance_system.test.ts`, and `type_inference.test.ts`.
+
+Three security defaults apply across all tests: `InMemoryEntityAuthorization` enforces default-deny tenant isolation, `FieldEncryptionTransform` rejects unconfigured `CryptoProviderPort` encryption, and `ControllerExecutionPipeline.executeStream` enforces authentication, authorization, and rate limits on streaming routes.
 
 ## Certifying Custom Adapters With Conformance Suites (`@voloux/server/conformance`)
 

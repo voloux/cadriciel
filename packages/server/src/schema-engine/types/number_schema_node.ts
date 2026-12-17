@@ -11,4 +11,9 @@ export interface NumberSchemaNode extends SchemaNode<number> {
   readonly immutable: () => NumberSchemaNode;
   readonly deprecated: (sunsetDate: string) => NumberSchemaNode;
   readonly describe: (description: string) => NumberSchemaNode;
+  readonly refine: (
+    predicate: (value: number) => boolean,
+    message?: string,
+    code?: string,
+  ) => NumberSchemaNode;
 }

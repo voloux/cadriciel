@@ -12,6 +12,7 @@ export interface SurfaceProps {
   readonly interactive?: boolean | undefined;
   readonly radius?: keyof CompiledTokenSet["radii"] | number | undefined;
   readonly padding?: number | string | undefined;
+  readonly containerQuery?: boolean | undefined;
   readonly pointerAngle?: number | undefined;
   readonly tilt?: boolean | undefined;
   readonly sheen?: boolean | undefined;

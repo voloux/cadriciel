@@ -17,7 +17,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { usePullToRefresh } from "../../../hooks/use_pull_to_refresh.js";
+import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
 import { DomInteractionController, FontWeightStyleResolver } from "../../../shared/index.js";
 import { ListController } from "../controllers/list_controller.js";
 import { ListStyleResolver } from "../styles/list_style_resolver.js";

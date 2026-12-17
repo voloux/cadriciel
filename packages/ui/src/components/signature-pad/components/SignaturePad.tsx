@@ -5,8 +5,8 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { SignaturePadController } from "../controllers/signature_pad_controller.js";

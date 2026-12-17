@@ -5,7 +5,7 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { TimelineController } from "../controllers/timeline_controller.js";
 import { TimelineStyleResolver } from "../styles/timeline_style_resolver.js";
 import { TimelineItemRow } from "./TimelineItemRow.js";

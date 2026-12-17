@@ -3,7 +3,11 @@ import type { IsolationLevel } from "../types/isolation_level.js";
 import type { TransactionHandle } from "../types/transaction_handle.js";
 
 export interface TransactionPort {
-  readonly begin: (isolation: IsolationLevel) => Promise<Result<TransactionHandle, PlatformFault>>;
+  readonly ping?: (signal?: AbortSignal) => Promise<Result<void, PlatformFault>>;
+  readonly begin: (
+    isolation: IsolationLevel,
+    options?: { readonly signal?: AbortSignal | undefined },
+  ) => Promise<Result<TransactionHandle, PlatformFault>>;
   readonly commit: (handle: TransactionHandle) => Promise<Result<void, PlatformFault>>;
   readonly rollback: (handle: TransactionHandle) => Promise<Result<void, PlatformFault>>;
   readonly savepoint: (
@@ -18,4 +22,5 @@ export interface TransactionPort {
     handle: TransactionHandle,
     name: string,
   ) => Promise<Result<void, PlatformFault>>;
+  readonly dispose?: () => Promise<void> | void;
 }

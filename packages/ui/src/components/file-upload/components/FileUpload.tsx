@@ -11,9 +11,9 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { FileUploadController } from "../controllers/file_upload_controller.js";

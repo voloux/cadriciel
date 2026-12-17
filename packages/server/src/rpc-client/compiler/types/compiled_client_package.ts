@@ -4,4 +4,9 @@ export interface CompiledClientPackage {
   readonly files: Readonly<Record<string, string>>;
   readonly exportedDtoNames: readonly string[];
   readonly zeroNodeAuditPassed: boolean;
+  readonly zeroNodeViolations: ReadonlyArray<{
+    readonly file: string;
+    readonly line: number;
+    readonly reason: string;
+  }>;
 }

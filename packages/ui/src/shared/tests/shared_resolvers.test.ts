@@ -1,0 +1,219 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
+import { TokenCompilerController } from "@voloux/ui/tokens";
+
+import {
+  BodyScrollLockController,
+  CodeTokenizer,
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../dist/shared/index.js";
+
+function compileTestTokens(overrides?: {
+  readonly inputBg?: string;
+  readonly inputRadius?: string;
+  readonly inputFill?: "recessed" | "surface";
+}) {
+  const config = ConfigController.resolve({
+    version: "1.0",
+    preset: "flat",
+    palette: { brand: "#2563EB", neutral: "#64748B" },
+    typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+    geometry: { spacingUnit: 4, radiusBase: 8 },
+    defaults: {
+      input: overrides?.inputFill !== undefined ? { fill: overrides.inputFill } : undefined,
+      tokens: { inputBg: overrides?.inputBg, inputRadius: overrides?.inputRadius },
+    },
+  });
+  return TokenCompilerController.compile(config);
+}
+
+await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
+  await it("parses radius and color token overrides in ComponentTokenOverrideResolver", () => {
+    assert.equal(ComponentTokenOverrideResolver.parseRadiusToken("12px", 8), 12);
+    assert.equal(ComponentTokenOverrideResolver.parseRadiusToken("6", 8), 6);
+    assert.equal(ComponentTokenOverrideResolver.parseRadiusToken("-4px", 8), 0);
+    assert.equal(ComponentTokenOverrideResolver.parseRadiusToken("invalid", 8), 8);
+    assert.equal(ComponentTokenOverrideResolver.parseRadiusToken(undefined, 8), 8);
+    assert.equal(ComponentTokenOverrideResolver.resolveColorToken("  #ffffff  "), "#ffffff");
+    assert.equal(ComponentTokenOverrideResolver.resolveColorToken("   "), undefined);
+
+    const resolver = new ComponentTokenOverrideResolver();
+    assert.deepEqual(
+      resolver.resolve({ radiusToken: "14px", fallbackRadius: 8, colorToken: "#f8fafc" }),
+      { borderRadius: 14, backgroundColor: "#f8fafc" },
+    );
+  });
+
+  await it("resolves InputSurfaceStyleResolver fill, inputBg, border states, and inputRadius overrides", () => {
+    const defaultTokens = compileTestTokens({ inputFill: "surface" });
+    const light = defaultTokens.light;
+
+    const restSurface = InputSurfaceStyleResolver.resolveSurfaceStyle(defaultTokens.config, light, {
+      emphasis: "outline",
+      state: "rest",
+      invalid: false,
+      borderless: false,
+    });
+    assert.equal(restSurface.backgroundColor, light.surface);
+    assert.equal(restSurface.borderColor, light.borderStrong);
+
+    const focusSurface = InputSurfaceStyleResolver.resolveSurfaceStyle(
+      defaultTokens.config,
+      light,
+      { emphasis: "outline", state: "focus", invalid: false, borderless: false },
+    );
+    assert.equal(focusSurface.borderColor, light.foregroundMuted);
+
+    const invalidSurface = InputSurfaceStyleResolver.resolveSurfaceStyle(
+      defaultTokens.config,
+      light,
+      { emphasis: "outline", state: "rest", invalid: true, borderless: false },
+    );
+    assert.equal(invalidSurface.backgroundColor, light.surface);
+    assert.equal(Object.hasOwn(invalidSurface, "borderColor"), false);
+
+    const customTokens = compileTestTokens({
+      inputBg: "#f1f5f9",
+      inputRadius: "16px",
+      inputFill: "recessed",
+    });
+    const recessedWithBg = InputSurfaceStyleResolver.resolveSurfaceStyle(
+      customTokens.config,
+      customTokens.light,
+      { emphasis: "outline", state: "rest", invalid: false, borderless: false },
+    );
+    assert.deepEqual(recessedWithBg, { backgroundColor: "#f1f5f9" });
+
+    const ghostStyle = InputSurfaceStyleResolver.resolveSurfaceStyle(
+      customTokens.config,
+      customTokens.light,
+      { emphasis: "ghost", state: "rest", invalid: false, borderless: false },
+    );
+    assert.deepEqual(ghostStyle, {});
+
+    // inputRadius applies when shape is not explicitly overridden; explicitShape bypasses token override
+    assert.equal(InputSurfaceStyleResolver.resolveRadius(customTokens, "rounded"), 16);
+    assert.equal(
+      InputSurfaceStyleResolver.resolveRadius(customTokens, "rounded", false, true),
+      customTokens.radii.md,
+    );
+    assert.equal(InputSurfaceStyleResolver.resolveRadius(customTokens, "sharp", false, true), 0);
+    assert.equal(
+      InputSurfaceStyleResolver.resolveRadius(customTokens, "pill", true, true),
+      customTokens.radii.xl,
+    );
+    assert.equal(
+      InputSurfaceStyleResolver.resolveRadius(customTokens, "pill", false, true),
+      customTokens.radii.full,
+    );
+  });
+
+  await it("resolves backdrop blur and solid, glow, and double focus ring shadows in SurfaceEffectsResolver", () => {
+    const blurred = SurfaceEffectsResolver.resolveBackdropBlurStyle({
+      scrim: "rgba(0, 0, 0, 0.5)",
+      backdropBlur: true,
+      reducedTransparency: false,
+      blurPx: 12,
+    });
+    assert.equal(blurred.backdropFilter, "blur(12px)");
+    assert.equal(blurred.WebkitBackdropFilter, "blur(12px)");
+
+    const reduced = SurfaceEffectsResolver.resolveBackdropBlurStyle({
+      scrim: "rgba(0, 0, 0, 0.5)",
+      backdropBlur: true,
+      reducedTransparency: true,
+    });
+    assert.deepEqual(reduced, { backgroundColor: "rgba(0, 0, 0, 0.5)" });
+
+    const tokens = compileTestTokens();
+    const light = tokens.light;
+
+    const solidRing = SurfaceEffectsResolver.resolveFocusRingShadow(
+      { width: 2, offset: 2, style: "solid", visibility: "keyboard-only" },
+      light,
+    );
+    assert.equal(solidRing, `0 0 0 2px ${light.canvas}, 0 0 0 4px ${light.focusRing}`);
+
+    const glowRing = SurfaceEffectsResolver.resolveFocusRingShadow(
+      { width: 2, offset: 0, style: "glow", visibility: "keyboard-only" },
+      light,
+    );
+    assert.ok(glowRing.includes("0 0 8px"));
+
+    const doubleRing = SurfaceEffectsResolver.resolveFocusRingShadow(
+      { width: 2, offset: 1, style: "double", visibility: "keyboard-only" },
+      light,
+    );
+    assert.equal(doubleRing.split(", ").length, 4);
+  });
+
+  await it("quantizes numeric font weights in FontWeightStyleResolver and tokenizes code lines", () => {
+    const resolver = new FontWeightStyleResolver();
+    assert.equal(resolver.resolve(120), 100);
+    assert.equal(resolver.resolve(440), 400);
+    assert.equal(resolver.resolve(580), 600);
+    assert.equal(resolver.resolve(720), 700);
+    assert.equal(resolver.resolve(950), 900);
+
+    assert.deepEqual(CodeTokenizer.tokenizeCodeLine("", "ts"), []);
+    assert.deepEqual(CodeTokenizer.tokenizeCodeLine("plain text"), [
+      { kind: "plain", value: "plain text" },
+    ]);
+
+    const tsTokens = CodeTokenizer.tokenizeCodeLine("const count: number = 42; // ok", "ts");
+    assert.ok(tsTokens.some((token) => token.kind === "keyword" && token.value === "const"));
+    assert.ok(tsTokens.some((token) => token.kind === "type" && token.value === "number"));
+    assert.ok(tsTokens.some((token) => token.kind === "number" && token.value === "42"));
+    assert.ok(tsTokens.some((token) => token.kind === "comment" && token.value === "// ok"));
+
+    const cssTokens = CodeTokenizer.tokenizeCodeLine("color: #2563eb; /* brand */", "css");
+    assert.ok(cssTokens.some((token) => token.kind === "type" && token.value === "color"));
+    assert.ok(cssTokens.some((token) => token.kind === "number" && token.value === "#2563eb"));
+    assert.ok(cssTokens.some((token) => token.kind === "comment"));
+
+    const htmlTokens = CodeTokenizer.tokenizeCodeLine('<button type="submit">Go</button>', "html");
+    assert.ok(htmlTokens.some((token) => token.kind === "keyword" && token.value === "button"));
+    assert.ok(htmlTokens.some((token) => token.kind === "type" && token.value === "type"));
+    assert.ok(htmlTokens.some((token) => token.kind === "string" && token.value === '"submit"'));
+  });
+
+  await it("manages ref-counted BodyScrollLockController and Shadow DOM composedPath/activeElement helpers", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      env.document.body.style.overflow = "auto";
+      const release1 = BodyScrollLockController.acquire();
+      const release2 = BodyScrollLockController.acquire();
+      assert.equal(BodyScrollLockController.getActiveLockCount(), 2);
+      assert.equal(env.document.body.style.overflow, "hidden");
+      assert.equal(env.document.body.style.overscrollBehavior, "none");
+
+      release1();
+      assert.equal(BodyScrollLockController.getActiveLockCount(), 1);
+      release2();
+      assert.equal(BodyScrollLockController.getActiveLockCount(), 0);
+      assert.equal(env.document.body.style.overflow, "auto");
+
+      const host = env.document.createElement("div");
+      const innerBtn = env.document.createElement("button");
+      host.append(innerBtn);
+      env.document.body.append(host);
+      const path = DomInteractionController.getEventPath({
+        target: innerBtn,
+        currentTarget: host,
+        composedPath: (): readonly unknown[] => [innerBtn, host, env.document.body],
+      });
+      assert.equal(path.includes(host), true);
+      innerBtn.focus();
+      assert.equal(DomInteractionController.getActiveElement(host), innerBtn);
+    } finally {
+      env.dispose();
+    }
+  });
+});

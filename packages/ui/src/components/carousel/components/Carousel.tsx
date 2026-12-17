@@ -5,8 +5,8 @@ import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion"
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { SurfaceEffectsResolver } from "../../../shared/index.js";
 import { CAROUSEL_SNAP_TRANSITION } from "../constants/carousel_snap_transition.js";
 import { CarouselController } from "../controllers/carousel_controller.js";

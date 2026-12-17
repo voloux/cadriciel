@@ -8,5 +8,6 @@
       "@voloux/ui/tokens": ["./src/tokens/index.ts"]
     }
   },
-  "include": ["src/cli"]
+  "include": ["src/cli"],
+  "exclude": ["src/cli/tests/**"]
 }

@@ -1,0 +1,13 @@
+{
+  "extends": "@voloux/quality/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "typeRoots": [
+      "../../packages/server/node_modules/@types",
+      "../../packages/ui/node_modules/@types",
+      "../../node_modules/@types"
+    ]
+  },
+  "include": ["./**/*.ts"]
+}

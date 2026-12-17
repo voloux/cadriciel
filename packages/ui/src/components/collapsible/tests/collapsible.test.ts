@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
+import { Button } from "../../../../dist/components/button/index.js";
 import {
   Collapsible,
   CollapsibleController,
@@ -120,5 +121,36 @@ await describe("Collapsible", async () => {
       controller.toggle((open) => changes.push(open)),
       null,
     );
+  });
+
+  await it("toggles cleanly and exposes ARIA attributes when given a Voloux Button trigger", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Collapsible,
+          {
+            testId: "btn-collapsible",
+            trigger: createElement(Button, { emphasis: "outline" }, "Toggle details"),
+          },
+          "Expanded details",
+        ),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("btn-collapsible-trigger");
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      act(() => {
+        trigger.click();
+      });
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      const content = tree.getByTestId("btn-collapsible-content");
+      assert.equal(trigger.getAttribute("aria-controls"), content.getAttribute("id"));
+      assert.ok(content.textContent.includes("Expanded details"));
+    } finally {
+      tree.unmount();
+    }
   });
 });

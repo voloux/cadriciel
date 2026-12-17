@@ -19,9 +19,9 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
   DomInteractionController,
   FontWeightStyleResolver,

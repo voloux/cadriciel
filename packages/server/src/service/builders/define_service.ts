@@ -38,8 +38,33 @@ export function defineService<
         typeof val.ok === "boolean" &&
         config.name.length > 0;
 
+      const isPromiseLike = (val: unknown): val is PromiseLike<unknown> =>
+        (typeof val === "object" || typeof val === "function") &&
+        val !== null &&
+        "then" in val &&
+        typeof val.then === "function" &&
+        config.name.length > 0;
+      const suppressRejection = async (promise: Promise<unknown>): Promise<void> => {
+        if (config.name.length === 0) {
+          return;
+        }
+        try {
+          await promise;
+        } catch {
+          // Rejection is propagated synchronously to the caller.
+        }
+      };
+
       const depsRecord: Record<string, unknown> = {};
       for (const [key, descriptor] of Object.entries(config.inject)) {
+        if (
+          !Object.hasOwn(resolvedDeps, descriptor.name) ||
+          resolvedDeps[descriptor.name] === undefined
+        ) {
+          throw new Error(
+            `Missing required dependency "${descriptor.name}" (injected as "${key}") for Service "${config.name}".`,
+          );
+        }
         depsRecord[key] = resolvedDeps[descriptor.name];
       }
       if (!isTypedDeps(depsRecord)) {
@@ -84,22 +109,61 @@ export function defineService<
           wrapped[methodName] = member;
           continue;
         }
-        wrapped[methodName] = async (...args: readonly unknown[]): Promise<unknown> => {
-          if (runtimeDeps.instrumentor !== undefined) {
-            let captured: unknown;
-            await runtimeDeps.instrumentor.traceResult(
-              { layer: "service", operation: `${config.name}.${methodName}` },
-              async () => {
-                captured = await member(...args);
-                if (isResultLike(captured)) {
-                  return captured;
-                }
-                return { ok: true, value: captured };
-              },
-            );
-            return captured;
+        wrapped[methodName] = (...args: readonly unknown[]): unknown => {
+          const instrumentor = runtimeDeps.instrumentor;
+          if (instrumentor === undefined) {
+            return member(...args);
           }
-          return member(...args);
+
+          const syncState: { settled: boolean; failed: boolean; value: unknown; error: unknown } = {
+            settled: false,
+            failed: false,
+            value: undefined,
+            error: undefined,
+          };
+
+          const resolveAsyncOutcome = async (
+            pending: PromiseLike<unknown>,
+          ): Promise<Result<unknown, unknown>> => {
+            const resolved = await pending;
+            syncState.value = resolved;
+            return isResultLike(resolved) ? resolved : { ok: true, value: resolved };
+          };
+
+          const tracePromise = instrumentor.traceResult(
+            { layer: "service", operation: `${config.name}.${methodName}` },
+            (): Promise<Result<unknown, unknown>> | Result<unknown, unknown> => {
+              try {
+                const outcome = member(...args);
+                if (isPromiseLike(outcome)) {
+                  return resolveAsyncOutcome(outcome);
+                }
+                syncState.value = outcome;
+                syncState.settled = true;
+                return isResultLike(outcome) ? outcome : { ok: true, value: outcome };
+              } catch (error) {
+                syncState.failed = true;
+                syncState.error = error;
+                throw error;
+              }
+            },
+          );
+
+          if (syncState.failed) {
+            void suppressRejection(tracePromise);
+            throw syncState.error instanceof Error
+              ? syncState.error
+              : new Error(String(syncState.error));
+          }
+          if (syncState.settled) {
+            void suppressRejection(tracePromise);
+            return syncState.value;
+          }
+          const awaitTraced = async (): Promise<unknown> => {
+            await tracePromise;
+            return syncState.value;
+          };
+          return awaitTraced();
         };
       }
 

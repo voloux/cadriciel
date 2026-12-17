@@ -144,6 +144,7 @@ await describe("CodeBlock", async () => {
     assert.ok(html.includes("<pre"));
     assert.ok(html.includes("return"));
     assert.ok(html.includes("42"));
+    assert.ok(html.includes('translate="no"'));
   });
 
   await it("manages line selection, wrap toggle, and copy text via CodeBlockModel and CodeBlockController", () => {

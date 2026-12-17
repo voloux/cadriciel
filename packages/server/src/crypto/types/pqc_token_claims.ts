@@ -5,6 +5,9 @@ export interface PqcTokenClaims {
   readonly roles: readonly string[];
   readonly iat: number;
   readonly exp: number;
-  readonly jti?: string;
-  readonly custom?: Readonly<Record<string, unknown>>;
+  readonly nbf?: number | undefined;
+  readonly iss?: string | undefined;
+  readonly aud?: string | readonly string[] | undefined;
+  readonly jti?: string | undefined;
+  readonly custom?: Readonly<Record<string, unknown>> | undefined;
 }

@@ -25,8 +25,8 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useMagneticHover } from "../../../hooks/use_magnetic_hover.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import {
   FontWeightStyleResolver,
   IconSlot,

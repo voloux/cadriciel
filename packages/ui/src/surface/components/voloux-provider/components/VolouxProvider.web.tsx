@@ -12,11 +12,11 @@ import { WebCssView } from "@voloux/ui/tokens";
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
-import { usePrefersContrast } from "../../../hooks/use_prefers_contrast.web.js";
-import { useProviderTheme } from "../../../hooks/use_provider_theme.js";
-import { useReducedTransparency } from "../../../hooks/use_reduced_transparency.web.js";
-import { useResolvedDirection } from "../../../hooks/use_resolved_direction.web.js";
-import { useSystemScheme } from "../../../hooks/use_system_scheme.web.js";
+import { usePrefersContrast } from "../../../hooks/use-prefers-contrast/index.web.js";
+import { useProviderTheme } from "../../../hooks/use-provider-theme/index.js";
+import { useReducedTransparency } from "../../../hooks/use-reduced-transparency/index.web.js";
+import { useResolvedDirection } from "../../../hooks/use-resolved-direction/index.web.js";
+import { useSystemScheme } from "../../../hooks/use-system-scheme/index.web.js";
 import { ScopedCssVarsView } from "../../../views/scoped_css_vars_view.js";
 import { LiveAnnouncerRegion } from "../../live-announcer-region/components/LiveAnnouncerRegion.web.js";
 import { VolouxProviderController } from "../controllers/voloux_provider_controller.js";
@@ -45,7 +45,7 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     sourceConfig,
     config: resolvedConfig,
     tokens,
-  } = useProviderTheme(props.config, parentCtx);
+  } = useProviderTheme(props.config, parentCtx, prefersContrastMore);
 
   const scheme = VolouxProviderController.resolveScheme(
     providerState,
@@ -157,6 +157,7 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     <div
       className={props.className}
       data-testid={props.testID}
+      data-vx-contrast={resolvedConfig.color.contrast}
       data-vx-density={resolvedConfig.geometry.density}
       data-vx-preset={resolvedConfig.preset}
       data-vx-scheme={scheme}

@@ -11,9 +11,9 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { SliderController } from "../controllers/slider_controller.js";

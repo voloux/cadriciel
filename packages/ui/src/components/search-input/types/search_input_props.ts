@@ -18,6 +18,7 @@ export interface SearchInputProps {
   readonly disabled?: boolean | undefined;
   readonly invalid?: boolean | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
+  readonly shape?: "rounded" | "pill" | "sharp" | undefined;
   readonly name?: string | undefined;
   readonly id?: string | undefined;
   readonly ariaLabel?: string | undefined;

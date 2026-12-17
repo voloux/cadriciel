@@ -1,3 +1,5 @@
+import { URLSearchParams } from "node:url";
+
 import { ok } from "../../result-pipeline/index.js";
 
 import type {
@@ -27,6 +29,7 @@ export class InMemoryTransportAdapter implements TransportPort {
     readonly segments: readonly string[];
     readonly handler: StreamRouteHandler;
   }> = [];
+  #started = false;
   #ready = false;
 
   registerRoute(
@@ -35,22 +38,30 @@ export class InMemoryTransportAdapter implements TransportPort {
     path: string,
     handler: RouteHandler,
   ): void {
+    const cleanPath = InMemoryTransportAdapter.#stripQuery(path).pathname;
     this.#routes.push({
       protocol,
       method: method.toUpperCase(),
-      path,
-      segments: path.split("/").filter((part) => part.length > 0),
+      path: cleanPath,
+      segments: cleanPath.split("/").filter((part) => part.length > 0),
       handler,
     });
+    this.#routes.sort((left, right) =>
+      InMemoryTransportAdapter.#compareRouteSpecificity(left.segments, right.segments),
+    );
   }
 
   registerStreamRoute(protocol: "ws" | "sse", path: string, handler: StreamRouteHandler): void {
+    const cleanPath = InMemoryTransportAdapter.#stripQuery(path).pathname;
     this.#streamRoutes.push({
       protocol,
-      path,
-      segments: path.split("/").filter((part) => part.length > 0),
+      path: cleanPath,
+      segments: cleanPath.split("/").filter((part) => part.length > 0),
       handler,
     });
+    this.#streamRoutes.sort((left, right) =>
+      InMemoryTransportAdapter.#compareRouteSpecificity(left.segments, right.segments),
+    );
   }
 
   setReadiness(ready: boolean): void {
@@ -59,28 +70,63 @@ export class InMemoryTransportAdapter implements TransportPort {
 
   async start(): Promise<Result<void, PlatformFault>> {
     await Promise.resolve();
+    this.#started = true;
     this.#ready = true;
     return ok(undefined);
   }
 
   async stop(): Promise<void> {
     await Promise.resolve();
+    this.#started = false;
     this.#ready = false;
   }
 
   getAddress(): { readonly host: string; readonly port: number } | null {
-    return { host: "in-memory", port: 0 };
+    return this.#started ? { host: "in-memory", port: 0 } : null;
   }
 
   async dispatch(request: TransportRequest): Promise<TransportResponse> {
-    if (request.path === "/livez") {
+    const { pathname, query: pathQuery } = InMemoryTransportAdapter.#stripQuery(request.path);
+    const upperMethod = request.method.toUpperCase();
+
+    if (pathname === "/livez") {
+      if (upperMethod !== "GET" && upperMethod !== "HEAD") {
+        return {
+          statusCode: 405,
+          headers: { "content-type": "application/problem+json", allow: "GET, HEAD" },
+          body: {
+            type: "https://voloux.dev/problems/method_not_allowed",
+            title: "Method Not Allowed",
+            status: 405,
+            detail: "Only GET and HEAD methods are allowed on this endpoint.",
+            code: "METHOD_NOT_ALLOWED",
+            faultClass: "ValidationFault",
+            retryable: false,
+          },
+        };
+      }
       return {
         statusCode: 200,
         headers: { "content-type": "application/json" },
         body: { status: "live" },
       };
     }
-    if (request.path === "/readyz") {
+    if (pathname === "/readyz") {
+      if (upperMethod !== "GET" && upperMethod !== "HEAD") {
+        return {
+          statusCode: 405,
+          headers: { "content-type": "application/problem+json", allow: "GET, HEAD" },
+          body: {
+            type: "https://voloux.dev/problems/method_not_allowed",
+            title: "Method Not Allowed",
+            status: 405,
+            detail: "Only GET and HEAD methods are allowed on this endpoint.",
+            code: "METHOD_NOT_ALLOWED",
+            faultClass: "ValidationFault",
+            retryable: false,
+          },
+        };
+      }
       return {
         statusCode: this.#ready ? 200 : 503,
         headers: { "content-type": "application/json" },
@@ -88,17 +134,41 @@ export class InMemoryTransportAdapter implements TransportPort {
       };
     }
 
-    const reqSegments = request.path.split("/").filter((part) => part.length > 0);
+    const normalizedHeaders = InMemoryTransportAdapter.#normalizeHeaders(request.headers);
+    const mergedQuery = InMemoryTransportAdapter.#mergeNullProto(pathQuery, request.query);
+    const reqSegments = pathname.split("/").filter((part) => part.length > 0);
     for (const route of this.#routes) {
       if (route.protocol !== request.protocol) {
         continue;
       }
-      if (request.protocol === "http" && route.method !== request.method.toUpperCase()) {
+      if (request.protocol === "http" && route.method !== upperMethod) {
         continue;
       }
-      const matchedParams = InMemoryTransportAdapter.#matchPath(route.segments, reqSegments);
-      if (matchedParams !== null) {
-        return route.handler({ ...request, params: { ...matchedParams, ...request.params } });
+      const match = InMemoryTransportAdapter.#matchPath(route.segments, reqSegments);
+      if (match.kind === "bad-encoding") {
+        return {
+          statusCode: 400,
+          headers: { "content-type": "application/problem+json" },
+          body: {
+            type: "https://voloux.dev/problems/invalid_path_encoding",
+            title: "Bad Request",
+            status: 400,
+            detail: "Malformed percent-encoding in request path.",
+            code: "INVALID_PATH_ENCODING",
+            faultClass: "ValidationFault",
+            retryable: false,
+          },
+        };
+      }
+      if (match.kind === "match") {
+        const mergedParams = InMemoryTransportAdapter.#mergeNullProto(match.params, request.params);
+        return route.handler({
+          ...request,
+          path: pathname,
+          headers: normalizedHeaders,
+          query: mergedQuery,
+          params: mergedParams,
+        });
       }
     }
 
@@ -109,7 +179,7 @@ export class InMemoryTransportAdapter implements TransportPort {
         type: "https://voloux.dev/problems/not_found",
         title: "Not Found",
         status: 404,
-        detail: `No route matched ${request.method} ${request.path}.`,
+        detail: "The requested route was not found.",
         code: "NOT_FOUND",
         faultClass: "ValidationFault",
         retryable: false,
@@ -118,16 +188,26 @@ export class InMemoryTransportAdapter implements TransportPort {
   }
 
   async *dispatchStream(request: TransportRequest): AsyncIterable<unknown> {
-    const reqSegments = request.path.split("/").filter((part) => part.length > 0);
+    const { pathname, query: pathQuery } = InMemoryTransportAdapter.#stripQuery(request.path);
+    const normalizedHeaders = InMemoryTransportAdapter.#normalizeHeaders(request.headers);
+    const mergedQuery = InMemoryTransportAdapter.#mergeNullProto(pathQuery, request.query);
+    const reqSegments = pathname.split("/").filter((part) => part.length > 0);
     for (const route of this.#streamRoutes) {
       if (route.protocol !== request.protocol) {
         continue;
       }
-      const matchedParams = InMemoryTransportAdapter.#matchPath(route.segments, reqSegments);
-      if (matchedParams !== null) {
+      const match = InMemoryTransportAdapter.#matchPath(route.segments, reqSegments);
+      if (match.kind === "bad-encoding") {
+        return;
+      }
+      if (match.kind === "match") {
+        const mergedParams = InMemoryTransportAdapter.#mergeNullProto(match.params, request.params);
         const iterable = route.handler({
           ...request,
-          params: { ...matchedParams, ...request.params },
+          path: pathname,
+          headers: normalizedHeaders,
+          query: mergedQuery,
+          params: mergedParams,
         });
         yield* iterable;
         return;
@@ -135,25 +215,94 @@ export class InMemoryTransportAdapter implements TransportPort {
     }
   }
 
+  static #createNullProtoRecord(): Record<string, string> {
+    const record: Record<string, string> = {};
+    Object.setPrototypeOf(record, null);
+    return record;
+  }
+
+  static #normalizeHeaders(headers: Readonly<Record<string, string>>): Record<string, string> {
+    const normalized = InMemoryTransportAdapter.#createNullProtoRecord();
+    for (const [key, value] of Object.entries(headers)) {
+      normalized[key.toLowerCase()] = value;
+    }
+    return normalized;
+  }
+
+  static #mergeNullProto(
+    base: Readonly<Record<string, string>>,
+    overrides: Readonly<Record<string, string>>,
+  ): Record<string, string> {
+    const merged = InMemoryTransportAdapter.#createNullProtoRecord();
+    for (const [key, value] of Object.entries(base)) {
+      merged[key] = value;
+    }
+    for (const [key, value] of Object.entries(overrides)) {
+      merged[key] = value;
+    }
+    return merged;
+  }
+
+  static #stripQuery(rawPath: string): {
+    readonly pathname: string;
+    readonly query: Record<string, string>;
+  } {
+    const queryIdx = rawPath.indexOf("?");
+    if (queryIdx === -1) {
+      return { pathname: rawPath, query: InMemoryTransportAdapter.#createNullProtoRecord() };
+    }
+    const pathname = rawPath.slice(0, queryIdx);
+    const query = InMemoryTransportAdapter.#createNullProtoRecord();
+    const searchParams = new URLSearchParams(rawPath.slice(queryIdx + 1));
+    for (const [key, value] of searchParams.entries()) {
+      query[key] = value;
+    }
+    return { pathname, query };
+  }
+
+  static #compareRouteSpecificity(left: readonly string[], right: readonly string[]): number {
+    const leftStatic = left.filter((seg) => !seg.startsWith(":")).length;
+    const rightStatic = right.filter((seg) => !seg.startsWith(":")).length;
+    if (leftStatic !== rightStatic) {
+      return rightStatic - leftStatic;
+    }
+    const minLen = Math.min(left.length, right.length);
+    for (let i = 0; i < minLen; i += 1) {
+      const lParam = left[i]?.startsWith(":") ?? false;
+      const rParam = right[i]?.startsWith(":") ?? false;
+      if (lParam !== rParam) {
+        return lParam ? 1 : -1;
+      }
+    }
+    return 0;
+  }
+
   static #matchPath(
     patternSegments: readonly string[],
     actualSegments: readonly string[],
-  ): Record<string, string> | null {
+  ):
+    | { readonly kind: "match"; readonly params: Record<string, string> }
+    | { readonly kind: "no-match" }
+    | { readonly kind: "bad-encoding" } {
     if (patternSegments.length !== actualSegments.length) {
-      return null;
+      return { kind: "no-match" };
     }
-    const params: Record<string, string> = {};
+    const params = InMemoryTransportAdapter.#createNullProtoRecord();
     for (const [index, patternSeg] of patternSegments.entries()) {
       const actualSeg = actualSegments[index];
       if (actualSeg === undefined) {
-        return null;
+        return { kind: "no-match" };
       }
       if (patternSeg.startsWith(":")) {
-        params[patternSeg.slice(1)] = decodeURIComponent(actualSeg);
+        try {
+          params[patternSeg.slice(1)] = decodeURIComponent(actualSeg);
+        } catch {
+          return { kind: "bad-encoding" };
+        }
       } else if (patternSeg !== actualSeg) {
-        return null;
+        return { kind: "no-match" };
       }
     }
-    return params;
+    return { kind: "match", params };
   }
 }

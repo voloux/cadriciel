@@ -1,0 +1,224 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+
+import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
+import { PressablePrimitive } from "../../../../../dist/primitives/components/pressable-primitive/index.web.js";
+
+await describe("PressablePrimitive", async () => {
+  await it("handles click, keyboard Enter/Space, ariaDisabled, and href", () => {
+    let pressCount = 0;
+    let disabledPressCount = 0;
+
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        null,
+        createElement(
+          PressablePrimitive,
+          {
+            testId: "btn-active",
+            ariaLabel: "Submit action",
+            onPress: () => {
+              pressCount += 1;
+            },
+          },
+          "Submit",
+        ),
+        createElement(
+          PressablePrimitive,
+          {
+            testId: "btn-aria-disabled",
+            ariaDisabled: true,
+            onPress: () => {
+              disabledPressCount += 1;
+            },
+          },
+          "Soft disabled",
+        ),
+        createElement(
+          PressablePrimitive,
+          { testId: "link-external", href: "https://example.com", target: "_blank" },
+          "Visit",
+        ),
+      ),
+    );
+
+    try {
+      const activeBtn = tree.getByTestId("btn-active");
+      assert.equal(activeBtn.tagName, "BUTTON");
+      assert.equal(activeBtn.getAttribute("type"), "button");
+
+      act(() => {
+        activeBtn.click();
+      });
+      assert.equal(pressCount, 1);
+
+      DomTestController.dispatchKey(activeBtn, "Enter");
+      assert.equal(pressCount, 2);
+
+      DomTestController.dispatchKey(activeBtn, " ");
+      assert.equal(pressCount, 3);
+
+      const softDisabled = tree.getByTestId("btn-aria-disabled");
+      assert.equal(softDisabled.getAttribute("aria-disabled"), "true");
+      assert.equal(softDisabled.hasAttribute("disabled"), false);
+
+      act(() => {
+        softDisabled.click();
+      });
+      DomTestController.dispatchKey(softDisabled, "Enter");
+      DomTestController.dispatchKey(softDisabled, " ");
+      assert.equal(disabledPressCount, 0);
+
+      const link = tree.getByTestId("link-external");
+      assert.equal(link.tagName, "A");
+      assert.equal(link.getAttribute("href"), "https://example.com");
+      assert.equal(link.getAttribute("rel"), "noopener noreferrer");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("handles pointer cancel/leave, emits data-vx-pressable conditionally, and resets button UA styles", () => {
+    let pressOutCount = 0;
+
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        null,
+        createElement(
+          PressablePrimitive,
+          {
+            testId: "press-cancel-btn",
+            style: { lineHeight: 21, padding: 8 },
+            onPressOut: () => {
+              pressOutCount += 1;
+            },
+          },
+          "Press",
+        ),
+        createElement(
+          PressablePrimitive,
+          { testId: "p-suppressed", suppressDefaultFocusRing: true },
+          "Suppressed",
+        ),
+        createElement(
+          PressablePrimitive,
+          { testId: "p-custom-outline", style: { outline: "2px solid red" } },
+          "Custom",
+        ),
+      ),
+    );
+
+    try {
+      const btn = tree.getByTestId("press-cancel-btn");
+      assert.equal(btn.getAttribute("data-vx-pressable"), "true");
+      assert.equal(btn.style.outlineStyle, "");
+      assert.equal(btn.style.lineHeight, "21px");
+      assert.equal(btn.style.appearance, "none");
+      assert.equal(btn.style.margin, "0px");
+      assert.equal(btn.style.padding, "8px");
+
+      DomTestController.dispatchPointer(btn, "pointerdown");
+      act(() => {
+        btn.dispatchEvent(new Event("pointerout", { bubbles: true }));
+      });
+      assert.equal(pressOutCount, 1);
+
+      DomTestController.dispatchPointer(btn, "pointerdown");
+      act(() => {
+        btn.dispatchEvent(new Event("pointercancel", { bubbles: true }));
+      });
+      assert.equal(pressOutCount, 2);
+
+      const pSuppressed = tree.getByTestId("p-suppressed");
+      assert.equal(pSuppressed.getAttribute("data-vx-pressable"), null);
+      assert.equal(pSuppressed.style.outlineStyle, "none");
+
+      const pCustom = tree.getByTestId("p-custom-outline");
+      assert.equal(pCustom.getAttribute("data-vx-pressable"), null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("ignores non-primary buttons and held Space, and leaves submit buttons to native activation", () => {
+    let pressIns = 0;
+    let presses = 0;
+    let submitPresses = 0;
+
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        null,
+        createElement(
+          PressablePrimitive,
+          {
+            testId: "press-guard",
+            onPressIn: () => {
+              pressIns += 1;
+            },
+            onPress: () => {
+              presses += 1;
+            },
+          },
+          "Guarded",
+        ),
+        createElement(
+          PressablePrimitive,
+          {
+            testId: "press-submit",
+            type: "submit",
+            onPress: () => {
+              submitPresses += 1;
+            },
+          },
+          "Send",
+        ),
+      ),
+    );
+
+    try {
+      const guard = tree.getByTestId("press-guard");
+
+      act(() => {
+        guard.dispatchEvent(
+          new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 2 }),
+        );
+      });
+      assert.equal(pressIns, 0);
+      DomTestController.dispatchPointer(guard, "pointerdown");
+      assert.equal(pressIns, 1);
+      DomTestController.dispatchPointer(guard, "pointerup");
+
+      DomTestController.dispatchKey(guard, " ");
+      assert.equal(presses, 1);
+      act(() => {
+        guard.dispatchEvent(
+          new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true, repeat: true }),
+        );
+      });
+      assert.equal(presses, 1);
+
+      const submit = tree.getByTestId("press-submit");
+      let spacePrevented = true;
+      act(() => {
+        const event = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+        submit.dispatchEvent(event);
+        spacePrevented = event.defaultPrevented;
+      });
+      assert.equal(spacePrevented, false);
+      assert.equal(submitPresses, 0);
+      act(() => {
+        submit.click();
+      });
+      assert.equal(submitPresses, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+});

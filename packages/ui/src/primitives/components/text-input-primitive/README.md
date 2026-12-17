@@ -1,0 +1,70 @@
+# `TextInputPrimitive`
+
+`TextInputPrimitive` renders a cross-platform low-level primitive for `@voloux/ui`. Exported from `@voloux/ui/primitives`.
+
+## Usage
+
+```tsx
+import { TextInputPrimitive } from "@voloux/ui/primitives";
+
+export function Example() {
+  return <TextInputPrimitive />;
+}
+```
+
+## Props
+
+| Name                   | Type                                                                               | Default     | Description                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
+| `ref`                  | `Ref<unknown>`                                                                     | `undefined` | Forwarded reference to the underlying host element                       |
+| `value`                | `string`                                                                           | `undefined` | Controlled value of the component                                        |
+| `defaultValue`         | `string`                                                                           | `""`        | Initial value used in uncontrolled mode                                  |
+| `placeholder`          | `string`                                                                           | `undefined` | Hint text shown while the input value is empty                           |
+| `disabled`             | `boolean`                                                                          | `undefined` | Disables interaction and applies muted visual styling when `true`        |
+| `readOnly`             | `boolean`                                                                          | `undefined` | Prevents edits while keeping value focusable and selectable              |
+| `multiline`            | `boolean`                                                                          | `undefined` | Configures multiline behavior                                            |
+| `rows`                 | `number`                                                                           | `undefined` | Row dataset rendered by the table or collection                          |
+| `secureTextEntry`      | `boolean`                                                                          | `undefined` | Configures secure text entry behavior                                    |
+| `inputType`            | `\| "text" \| "email" \| "password" \| "search" \| "tel" \| "url" \| "number"`     | `undefined` | Configures input type behavior                                           |
+| `inputMode`            | `\| "none" \| "text" \| "tel" \| "url" \| "email" \| "numeric" \| "decimal" \|...` | `undefined` | Configures input mode behavior                                           |
+| `autoComplete`         | `string`                                                                           | `undefined` | Configures auto complete behavior                                        |
+| `maxLength`            | `number`                                                                           | `undefined` | Configures max length behavior                                           |
+| `minLength`            | `number`                                                                           | `undefined` | Configures min length behavior                                           |
+| `required`             | `boolean`                                                                          | `undefined` | Marks the control as required for form validation and assistive tech     |
+| `pattern`              | `string`                                                                           | `undefined` | Configures pattern behavior                                              |
+| `min`                  | `number \| string`                                                                 | `undefined` | Minimum allowed numeric value                                            |
+| `max`                  | `number \| string`                                                                 | `undefined` | Maximum allowed numeric value                                            |
+| `step`                 | `number \| string`                                                                 | `undefined` | Numeric increment step for pointer and keyboard adjustments              |
+| `name`                 | `string`                                                                           | `undefined` | Form field or icon identifier name                                       |
+| `id`                   | `string`                                                                           | `undefined` | Explicit element identifier used for label association and DOM targeting |
+| `className`            | `string`                                                                           | `undefined` | Optional CSS class name forwarded on web renderers                       |
+| `dataAttributes`       | `Readonly<Record<string, string>>`                                                 | `undefined` | Configures data attributes behavior                                      |
+| `translate`            | `"yes" \| "no"`                                                                    | `undefined` | Configures translate behavior                                            |
+| `role`                 | `string`                                                                           | `undefined` | Explicit `ARIA` role override for the root element                       |
+| `ariaLabel`            | `string`                                                                           | `undefined` | Accessible label exposed to assistive technologies                       |
+| `ariaLabelledBy`       | `string`                                                                           | `undefined` | Identifier of the element that labels this control                       |
+| `ariaInvalid`          | `boolean`                                                                          | `undefined` | Configures aria invalid behavior                                         |
+| `ariaRequired`         | `boolean`                                                                          | `undefined` | Configures aria required behavior                                        |
+| `ariaDescribedBy`      | `string`                                                                           | `undefined` | Identifier of the element that describes this control                    |
+| `ariaErrorMessage`     | `string`                                                                           | `undefined` | Configures aria error message behavior                                   |
+| `ariaControls`         | `string`                                                                           | `undefined` | Identifier of the element controlled by this trigger                     |
+| `ariaActiveDescendant` | `string`                                                                           | `undefined` | Configures aria active descendant behavior                               |
+| `ariaExpanded`         | `boolean`                                                                          | `undefined` | Expanded state announced for disclosure triggers                         |
+| `testId`               | `string`                                                                           | `undefined` | Stable `data-testid` selector for automated tests                        |
+| `style`                | `PrimitiveStyle`                                                                   | `undefined` | Inline style overrides merged onto the root element                      |
+| `onChangeText`         | `((value: string) => void)`                                                        | `undefined` | Callback invoked on change text                                          |
+| `onFocus`              | `(() => void)`                                                                     | `undefined` | Callback invoked when the control receives focus                         |
+| `onBlur`               | `(() => void)`                                                                     | `undefined` | Callback invoked when the control loses focus                            |
+| `onKeyDown`            | `((event: TextInputKeyEvent) => void)`                                             | `undefined` | Callback invoked on keyboard keydown events                              |
+| `onPaste`              | `\| ((event: { readonly pastedText: string; readonly preventDefault: ()...`        | `undefined` | Callback invoked on paste                                                |
+| `onCompositionStart`   | `(() => void)`                                                                     | `undefined` | Callback invoked on composition start                                    |
+| `onCompositionEnd`     | `((data: string) => void)`                                                         | `undefined` | Callback invoked on composition end                                      |
+| `onInvalid`            | `((validationMessage: string) => void)`                                            | `undefined` | Callback invoked on invalid                                              |
+| `onSubmit`             | `((value: string) => void)`                                                        | `undefined` | Callback invoked when the user confirms input submission                 |
+
+_Source: `packages/ui/src/primitives/components/text-input-primitive/types/text_input_primitive_props.ts`._
+
+## Responsibilities
+
+- **Architecture and state:** Separates state in `TextInputPrimitiveModel` and behavior in `TextInputPrimitiveController` under unidirectional `MVC` layer rules.
+- **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

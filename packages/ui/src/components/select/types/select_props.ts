@@ -19,6 +19,7 @@ export interface SelectProps<TValue extends string = string> {
   readonly name?: string | undefined;
   readonly nativeProgressive?: boolean | undefined;
   readonly size?: "sm" | "md" | "lg" | undefined;
+  readonly shape?: "rounded" | "pill" | "sharp" | undefined;
   readonly tone?: SemanticTone | undefined;
   readonly ariaLabel?: string | undefined;
   readonly id?: string | undefined;

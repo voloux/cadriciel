@@ -9,7 +9,7 @@ import type { CSSProperties, ReactElement } from "react";
 import type { MeasuredViewProps } from "../types/measured_view_props.js";
 
 export function MeasuredView(props: MeasuredViewProps): ReactElement {
-  const { ref, style, id, testId, onMeasure, children } = props;
+  const { ref, style, id, testId, measureKey, onMeasure, children } = props;
   const nodeRef = useRef<HTMLDivElement | null>(null);
   const onMeasureRef = useRef(onMeasure);
   const hasOnMeasure = onMeasure !== undefined;
@@ -87,6 +87,18 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
       }
     };
   }, [controller, hasOnMeasure]);
+
+  useEffect(() => {
+    const node = nodeRef.current;
+    if (node === null || !hasOnMeasure || measureKey === undefined) {
+      return;
+    }
+    const rect = node.getBoundingClientRect();
+    controller.recordMeasurement(
+      { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      onMeasureRef.current,
+    );
+  }, [controller, hasOnMeasure, measureKey]);
 
   const cssStyle: CSSProperties | undefined = style;
 

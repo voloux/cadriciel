@@ -11,5 +11,15 @@ export function defineSearchIndex(
     readonly consistency?: ConsistencyTier;
   },
 ): ResourceDefinition<"searchIndex", typeof config> {
+  if (
+    config.vectorDimensions !== undefined &&
+    (!Number.isFinite(config.vectorDimensions) ||
+      !Number.isInteger(config.vectorDimensions) ||
+      config.vectorDimensions <= 0)
+  ) {
+    throw new RangeError(
+      `SearchIndex "${name}" vectorDimensions must be a finite integer greater than 0.`,
+    );
+  }
   return createResourceDefinition("searchIndex", name, config);
 }

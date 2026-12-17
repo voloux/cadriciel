@@ -11,8 +11,8 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -69,7 +69,12 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
   const currentValue = state.value;
   const { revealed, focused, detectedCapsLock } = state;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
-  const inputRadius = InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape);
+  const inputRadius = InputSurfaceStyleResolver.resolveRadius(
+    tokens,
+    props.shape ?? config.defaults.input.shape,
+    false,
+    props.shape !== undefined,
+  );
   const inputId = props.id ?? formField?.fieldId ?? `vx-password-input-${generatedId}`;
   const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
 

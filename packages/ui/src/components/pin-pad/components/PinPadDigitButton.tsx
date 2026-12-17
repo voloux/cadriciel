@@ -2,7 +2,7 @@ import { MotionView, usePressMotion } from "@voloux/ui/motion";
 import { PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame } from "@voloux/ui/surface";
 
-import { usePressRipple } from "../../../hooks/use_press_ripple.js";
+import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
 
 import type { ReactElement } from "react";
 

@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
+import { Button } from "../../../../dist/components/button/index.js";
 import {
   Popover,
   PopoverArrowStyleResolver,
@@ -166,5 +167,68 @@ await describe("Popover", async () => {
     });
     assert.equal(arrow.top, -4);
     assert.equal(arrow.left, 56);
+  });
+
+  await it("applies config.defaults.tokens.popoverRadius to the floating panel", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { tokens: { popoverRadius: "12px" } } } },
+        createElement(
+          Popover,
+          {
+            defaultOpen: true,
+            portalDisabled: true,
+            testId: "token-pop",
+            trigger: createElement("button", { type: "button" }, "Open"),
+          },
+          "Details",
+        ),
+      ),
+    );
+
+    try {
+      const content = tree.getByTestId("token-pop-content");
+      const surface = content.querySelector("[data-vx-surface]");
+      assert.ok(surface instanceof HTMLElement);
+      assert.equal(surface.getAttribute("data-vx-radius"), "12");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("toggles cleanly and wires ARIA attributes when given a Voloux Button trigger", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Popover,
+          {
+            portalDisabled: true,
+            testId: "btn-pop",
+            trigger: createElement(Button, { tone: "brand" }, "Open Popover"),
+          },
+          "Button-triggered body",
+        ),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("btn-pop-trigger");
+      assert.equal(trigger.getAttribute("aria-haspopup"), "dialog");
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+
+      act(() => {
+        trigger.click();
+      });
+
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      const content = tree.getByTestId("btn-pop-content");
+      assert.equal(trigger.getAttribute("aria-controls"), content.getAttribute("id"));
+      assert.ok(content.textContent.includes("Button-triggered body"));
+    } finally {
+      tree.unmount();
+    }
   });
 });

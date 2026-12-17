@@ -2,8 +2,8 @@ import { useMvcController } from "@voloux/ui/core";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { ScheduleEventBlockController } from "../controllers/schedule_event_block_controller.js";
 import { formatScheduleTime } from "../utils/format_schedule_time.js";
@@ -305,7 +305,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
             paddingInline: 6,
             paddingBlock: 2,
             borderRadius: tokens.radii.sm,
-            backgroundColor: schemeTokens.scrim,
+            backgroundColor: schemeTokens.ramps.neutral.step12,
             pointerEvents: "none",
             whiteSpace: "nowrap",
             zIndex: 6,
@@ -318,7 +318,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
               fontFamily: config.typography.fontFamily.mono.join(", "),
               fontSize: 10,
               fontVariantNumeric: "tabular-nums",
-              color: "#FAFAFA",
+              color: schemeTokens.ramps.neutral.step1,
             }}
           >
             {`${formatScheduleTime(activeStart)}–${formatScheduleTime(activeEnd)}`}

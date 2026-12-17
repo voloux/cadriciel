@@ -4,7 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { Box, Icon, ScrollViewPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { usePullToRefresh } from "../../../hooks/use_pull_to_refresh.js";
+import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
 import { ScrollAreaController } from "../controllers/scroll_area_controller.js";
 import { ScrollAreaStyleResolver } from "../styles/scroll_area_style_resolver.js";
 

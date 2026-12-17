@@ -13,10 +13,10 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useLongPress } from "../../../hooks/use_long_press.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
 import { ReactionPickerController } from "../controllers/reaction_picker_controller.js";
 

@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+
+import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
+
+import type { ReactElement } from "react";
+
+function dispatchWheel(element: Element): boolean {
+  const event = new Event("wheel", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "deltaY", { value: 40 });
+  act(() => {
+    element.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+}
+
+await describe("Box", async () => {
+  await it("renders semantic element, ARIA attributes, dir, and content", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        {
+          as: "section",
+          id: "main-section",
+          role: "region",
+          ariaLabel: "Primary content",
+          ariaExpanded: true,
+          ariaBusy: false,
+          dir: "rtl",
+          testId: "box-el",
+          style: { display: "flex", padding: 12 },
+        },
+        "Box content",
+      ),
+    );
+
+    try {
+      const el = tree.getByTestId("box-el");
+      assert.equal(el.tagName, "SECTION");
+      assert.equal(el.id, "main-section");
+      assert.equal(el.getAttribute("role"), "region");
+      assert.equal(el.getAttribute("aria-label"), "Primary content");
+      assert.equal(el.getAttribute("aria-expanded"), "true");
+      assert.equal(el.getAttribute("dir"), "rtl");
+      assert.equal(el.textContent, "Box content");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("forwards extended ARIA hierarchy, set, sort, and orientation attributes", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        {
+          testId: "aria-extra-box",
+          ariaLevel: 2,
+          ariaPosInSet: 1,
+          ariaSetSize: 3,
+          ariaSort: "ascending",
+          ariaOrientation: "horizontal",
+        },
+        "Item",
+      ),
+    );
+
+    try {
+      const box = tree.getByTestId("aria-extra-box");
+      assert.equal(box.getAttribute("aria-level"), "2");
+      assert.equal(box.getAttribute("aria-posinset"), "1");
+      assert.equal(box.getAttribute("aria-setsize"), "3");
+      assert.equal(box.getAttribute("aria-sort"), "ascending");
+      assert.equal(box.getAttribute("aria-orientation"), "horizontal");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("normalizes numeric lineHeight > 4 to px and keeps unitless ratio <= 4", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        null,
+        createElement(Box, { style: { lineHeight: 22 }, testId: "box-lh-px" }, "Box px"),
+        createElement(Box, { style: { lineHeight: 1.4 }, testId: "box-lh-unitless" }, "Box ratio"),
+      ),
+    );
+
+    try {
+      assert.equal(tree.getByTestId("box-lh-px").style.lineHeight, "22px");
+      assert.equal(tree.getByTestId("box-lh-unitless").style.lineHeight, "1.4");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("lets onWheel cancel scroll, invokes the latest handler, and detaches when removed", () => {
+    const calls: string[] = [];
+
+    const renderBox = (label: string | null): ReactElement =>
+      createElement(
+        Box,
+        {
+          testId: "wheel-box",
+          ...(label === null
+            ? {}
+            : {
+                onWheel: (event: { readonly preventDefault: () => void }) => {
+                  calls.push(label);
+                  event.preventDefault();
+                },
+              }),
+        },
+        "Wheel",
+      );
+
+    const tree = DomTestController.renderWeb(renderBox("first"));
+    try {
+      assert.equal(dispatchWheel(tree.getByTestId("wheel-box")), true);
+      tree.rerender(renderBox("second"));
+      assert.equal(dispatchWheel(tree.getByTestId("wheel-box")), true);
+      assert.deepEqual(calls, ["first", "second"]);
+
+      tree.rerender(renderBox(null));
+      assert.equal(dispatchWheel(tree.getByTestId("wheel-box")), false);
+      assert.deepEqual(calls, ["first", "second"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+});

@@ -10,8 +10,8 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { DomInteractionController } from "../../../shared/index.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { ComponentTokenOverrideResolver, DomInteractionController } from "../../../shared/index.js";
 import { defaultHoverCardAnchorRect } from "../constants/default_hover_card_anchor_rect.js";
 import { defaultHoverCardCloseDelayMs } from "../constants/default_hover_card_close_delay_ms.js";
 import { defaultHoverCardFloatingRect } from "../constants/default_hover_card_floating_rect.js";
@@ -266,26 +266,35 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     return { position: "absolute", left: -cardOffset, top: 0, bottom: 0, width: cardOffset };
   }, [floatingPosition.placement, cardOffset]);
 
+  const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
   const triggerIsInteractive =
     isValidElement(trigger) &&
-    (typeof trigger.type !== "string" || trigger.type === "button" || trigger.type === "a");
+    (!triggerIsDomElement || trigger.type === "button" || trigger.type === "a");
+  const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
+  const triggerDescribedBy = disclosure.isOpen ? cardId : undefined;
+  const triggerSlotProps = triggerIsDomElement
+    ? { "aria-describedby": triggerDescribedBy, "data-testid": triggerTestId }
+    : {
+        ariaDescribedBy: triggerDescribedBy,
+        testId: triggerTestId,
+        "aria-describedby": triggerDescribedBy,
+        "data-testid": triggerTestId,
+      };
 
   return (
     <Box id={id} onKeyDown={handleKeyDown} ref={ref} style={containerStyle} testId={testId}>
-      <MeasuredView onMeasure={handleAnchorMeasure}>
+      <MeasuredView measureKey={open} onMeasure={handleAnchorMeasure}>
         {triggerIsInteractive ? (
-          <SlotPrimitive
-            slotProps={{
-              "aria-describedby": disclosure.isOpen ? cardId : undefined,
-              "data-testid": testId !== undefined ? `${testId}-trigger` : undefined,
-              onBlur: disclosure.handleBlur,
-              onFocus: disclosure.handleFocus,
-              onPointerEnter: disclosure.handleTriggerPointerEnter,
-              onPointerLeave: handleTriggerPointerLeave,
-            }}
+          <Box
+            as="span"
+            onBlur={disclosure.handleBlur}
+            onFocus={disclosure.handleFocus}
+            onPointerEnter={disclosure.handleTriggerPointerEnter}
+            onPointerLeave={handleTriggerPointerLeave}
+            style={{ display: "inline-flex" }}
           >
-            {trigger}
-          </SlotPrimitive>
+            <SlotPrimitive slotProps={triggerSlotProps}>{trigger}</SlotPrimitive>
+          </Box>
         ) : (
           <Box
             ariaDescribedBy={disclosure.isOpen ? cardId : undefined}
@@ -327,7 +336,10 @@ export function HoverCard(props: HoverCardProps): ReactElement {
               <SurfaceFrame
                 emphasis="soft"
                 padding={tokens.spacing["3"] ?? 12}
-                radius={tokens.radii.lg}
+                radius={ComponentTokenOverrideResolver.parseRadiusToken(
+                  config.defaults.tokens.popoverRadius,
+                  tokens.radii.lg,
+                )}
                 style={{
                   minWidth: 240,
                   maxWidth: 340,

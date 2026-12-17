@@ -15,5 +15,19 @@ export interface HttpTransportConfig {
     readonly maxBodyBytes?: number;
     readonly maxHeaderBytes?: number;
     readonly maxConcurrency?: number;
+    readonly maxWebSocketPayloadBytes?: number;
+    readonly maxRequestsPerSocket?: number;
   };
+  readonly timeouts?: {
+    readonly headersTimeoutMs?: number;
+    readonly requestTimeoutMs?: number;
+    readonly keepAliveTimeoutMs?: number;
+  };
+  readonly headersTimeoutMs?: number;
+  readonly requestTimeoutMs?: number;
+  readonly keepAliveTimeoutMs?: number;
+  readonly maxRequestsPerSocket?: number;
+  readonly maxWebSocketPayloadBytes?: number;
+  readonly allowedWsOrigins?: readonly string[];
+  readonly sseHeartbeatMs?: number;
 }

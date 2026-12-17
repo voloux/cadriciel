@@ -8,6 +8,8 @@ export { GracefulShutdownCoordinator } from "./runtime/graceful_shutdown_coordin
 export { PlatformRuntime } from "./runtime/platform_runtime.js";
 
 export type { BootstrapPlatformOptions } from "./types/bootstrap_platform_options.js";
+export type { EventLoopLagSnapshot } from "./types/event_loop_lag_snapshot.js";
 export type { PlatformConfig } from "./types/platform_config.js";
+export type { PlatformRuntimeState } from "./types/platform_runtime_state.js";
 export type { PreflightReport } from "./types/preflight_report.js";
 export type { WorkloadIdentityInfo } from "./types/workload_identity_info.js";

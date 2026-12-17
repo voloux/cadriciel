@@ -11,7 +11,7 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useStaggerDelay } from "../../../hooks/use_stagger_delay.js";
+import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 import { CommentItemController } from "../controllers/comment_item_controller.js";
 import { CommentItemStyleResolver } from "../styles/comment_item_style_resolver.js";
 import { countNestedReplies } from "../utils/count_nested_replies.js";

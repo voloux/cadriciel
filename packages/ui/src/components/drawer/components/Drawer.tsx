@@ -20,11 +20,11 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useBodyScrollLock } from "../../../hooks/use_body_scroll_lock.js";
-import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
-import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
+import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { DrawerController } from "../controllers/drawer_controller.js";
 import { DrawerLayoutStyleResolver } from "../styles/drawer_layout_style_resolver.js";
@@ -300,14 +300,15 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     return base;
   }, [layout.physicalSide, schemeTokens.borderSubtle, tokens.spacing, props.style]);
 
+  const shouldBlurBackdrop = props.backdropBlur ?? config.defaults.sheet.backdropBlur;
   const backdropBlurStyle = useMemo(
     () =>
       SurfaceEffectsResolver.resolveBackdropBlurStyle({
         scrim: schemeTokens.scrim,
-        backdropBlur: config.defaults.sheet.backdropBlur,
+        backdropBlur: shouldBlurBackdrop,
         reducedTransparency,
       }),
-    [schemeTokens.scrim, config.defaults.sheet.backdropBlur, reducedTransparency],
+    [schemeTokens.scrim, shouldBlurBackdrop, reducedTransparency],
   );
 
   const resolvedWidth = isHorizontalDrawer && resizable ? currentDimension : layout.width;

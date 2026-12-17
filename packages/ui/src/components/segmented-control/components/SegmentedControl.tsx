@@ -12,8 +12,8 @@ import {
 } from "@voloux/ui/surface";
 import { TokenCompilerController } from "@voloux/ui/tokens";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { SurfaceEffectsResolver } from "../../../shared/index.js";
 import { SegmentedControlController } from "../controllers/segmented_control_controller.js";
 import { SegmentButton } from "./SegmentButton.js";

@@ -56,6 +56,16 @@ await describe("Link", async () => {
     );
     assert.ok(html.includes('href="/pricing"'));
     assert.ok(html.includes("Pricing"));
+
+    const jsPrefix = ["java", "script:"].join("");
+    const unsafeHtml = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Link, { href: `${jsPrefix}alert(1)` }, "Blocked"),
+      ),
+    );
+    assert.equal(unsafeHtml.includes(jsPrefix), false);
   });
 
   await it("manages hover, focus, and underline visibility via LinkModel and LinkController", () => {

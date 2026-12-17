@@ -11,32 +11,47 @@ export class JsonSchemaGenerator {
   }
 
   static fromIr(ir: SchemaIrNode): Readonly<Record<string, unknown>> {
-    const base = JsonSchemaGenerator.#convertCore(ir);
+    const annotations = JsonSchemaGenerator.#extractAnnotations(ir);
+    const core = JsonSchemaGenerator.#convertCore(ir);
     if (ir.nullable) {
-      return { anyOf: [base, { type: "null" }] };
+      return { ...annotations, anyOf: [core, { type: "null" }] };
     }
-    return base;
+    return { ...annotations, ...core };
   }
 
   static generateDocument(title: string, node: AnySchemaNode): Readonly<Record<string, unknown>> {
     return {
       $schema: "https://json-schema.org/draft/2020-12/schema",
-      title,
       ...JsonSchemaGenerator.fromNode(node),
+      title,
     };
   }
 
-  static #convertCore(ir: SchemaIrNode): Record<string, unknown> {
-    const common: Record<string, unknown> = {
+  static #extractAnnotations(ir: SchemaIrNode): Record<string, unknown> {
+    return {
       ...(ir.name === undefined ? {} : { title: ir.name }),
       ...(ir.description === undefined ? {} : { description: ir.description }),
-      ...(ir.deprecatedSunsetDate === undefined ? {} : { deprecated: true }),
+      ...(ir.hasDefault === true ? { default: ir.defaultValue } : {}),
+      ...(ir.immutable === true ? { readOnly: true } : {}),
+      ...(ir.deprecatedSunsetDate === undefined
+        ? {}
+        : { deprecated: true, "x-sunset": ir.deprecatedSunsetDate }),
     };
+  }
 
+  static #setSafeProperty(target: Record<string, unknown>, key: string, value: unknown): void {
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+
+  static #convertCore(ir: SchemaIrNode): Record<string, unknown> {
     switch (ir.kind) {
       case "string": {
         return {
-          ...common,
           type: "string",
           ...(ir.min === undefined ? {} : { minLength: ir.min }),
           ...(ir.max === undefined ? {} : { maxLength: ir.max }),
@@ -49,32 +64,30 @@ export class JsonSchemaGenerator {
       case "number":
       case "integer": {
         return {
-          ...common,
           type: ir.kind,
           ...(ir.min === undefined ? {} : { minimum: ir.min }),
           ...(ir.max === undefined ? {} : { maximum: ir.max }),
         };
       }
       case "boolean": {
-        return { ...common, type: "boolean" };
+        return { type: "boolean" };
       }
       case "literal": {
-        return { ...common, const: ir.literalValue };
+        return { const: ir.literalValue };
       }
       case "enum": {
-        return { ...common, type: "string", enum: ir.enumValues ?? [] };
+        return { type: "string", enum: ir.enumValues ?? [] };
       }
       case "object": {
         const properties: Record<string, unknown> = {};
         const required: string[] = [];
         for (const [key, propIr] of Object.entries(ir.properties ?? {})) {
-          properties[key] = JsonSchemaGenerator.fromIr(propIr);
+          JsonSchemaGenerator.#setSafeProperty(properties, key, JsonSchemaGenerator.fromIr(propIr));
           if (!propIr.optional) {
             required.push(key);
           }
         }
         return {
-          ...common,
           type: "object",
           properties,
           ...(required.length > 0 ? { required } : {}),
@@ -83,7 +96,6 @@ export class JsonSchemaGenerator {
       }
       case "array": {
         return {
-          ...common,
           type: "array",
           ...(ir.element === undefined ? {} : { items: JsonSchemaGenerator.fromIr(ir.element) }),
           ...(ir.min === undefined ? {} : { minItems: ir.min }),
@@ -92,17 +104,13 @@ export class JsonSchemaGenerator {
       }
       case "record": {
         return {
-          ...common,
           type: "object",
           additionalProperties:
             ir.valueSchema === undefined ? true : JsonSchemaGenerator.fromIr(ir.valueSchema),
         };
       }
       case "union": {
-        return {
-          ...common,
-          anyOf: (ir.variants ?? []).map((variant) => JsonSchemaGenerator.fromIr(variant)),
-        };
+        return { anyOf: (ir.variants ?? []).map((variant) => JsonSchemaGenerator.fromIr(variant)) };
       }
     }
   }

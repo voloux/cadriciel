@@ -5,9 +5,9 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useScrubDrag } from "../../../hooks/use_scrub_drag.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { formatTimeSegment } from "../../time-picker/index.js";
 import { defaultDurationPresets } from "../constants/default_duration_presets.js";

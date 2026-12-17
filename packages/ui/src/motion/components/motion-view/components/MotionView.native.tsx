@@ -4,7 +4,7 @@ import { Animated } from "react-native";
 import { useMvcController } from "@voloux/ui/core";
 
 import { MotionConfigContext } from "../../../context/motion_config_context.js";
-import { useReducedMotion } from "../../../hooks/use_reduced_motion.native.js";
+import { useReducedMotion } from "../../../hooks/use-reduced-motion/index.native.js";
 import { MotionViewController } from "../controllers/motion_view_controller.js";
 
 import type { ReactElement } from "react";

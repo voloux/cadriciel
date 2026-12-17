@@ -1,5 +1,5 @@
 export { IconSlot, IconSlotController, IconSlotModel } from "./components/icon-slot/index.js";
-export { NoJitterLabel } from "./components/NoJitterLabel.js";
+export { NoJitterLabel } from "./components/no-jitter-label/index.js";
 export { TextSlot, TextSlotController, TextSlotModel } from "./components/text-slot/index.js";
 export { AdaptivePresentationController } from "./controllers/adaptive_presentation_controller.js";
 export { BodyScrollLockController } from "./controllers/body_scroll_lock_controller.js";
@@ -16,6 +16,7 @@ export { ScrubDragController } from "./controllers/scrub_drag_controller.js";
 export { ShakeOnInvalidController } from "./controllers/shake_on_invalid_controller.js";
 export { StaggerDelayController } from "./controllers/stagger_delay_controller.js";
 export { SwipeGestureController } from "./controllers/swipe_gesture_controller.js";
+export { ComponentTokenOverrideResolver } from "./styles/component_token_override_resolver.js";
 export { FontWeightStyleResolver } from "./styles/font_weight_style_resolver.js";
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";
 export { SurfaceEffectsResolver } from "./styles/surface_effects_resolver.js";
@@ -26,6 +27,7 @@ export type { TextSlotProps, TextSlotState } from "./components/text-slot/index.
 export type { AdaptivePresentationInput } from "./types/adaptive_presentation_input.js";
 export type { AdaptivePresentationMode } from "./types/adaptive_presentation_mode.js";
 export type { CodeSyntaxToken } from "./types/code_syntax_token.js";
+export type { ComponentTokenOverrideInput } from "./types/component_token_override_input.js";
 export type { DoubleTapEvent } from "./types/double_tap_event.js";
 export type { DoubleTapOptions } from "./types/double_tap_options.js";
 export type { DoubleTapPoint } from "./types/double_tap_point.js";

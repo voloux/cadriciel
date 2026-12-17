@@ -10,6 +10,7 @@ export interface ButtonProps {
   readonly emphasis?: SurfaceEmphasis | undefined;
   readonly tone?: SemanticTone | undefined;
   readonly size?: ButtonSize | undefined;
+  readonly shape?: "rounded" | "pill" | "sharp" | undefined;
   readonly leadingIcon?: ReactNode | undefined;
   readonly trailingIcon?: ReactNode | undefined;
   readonly fullWidth?: boolean | undefined;

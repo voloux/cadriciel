@@ -7,10 +7,16 @@ on:
   pull_request:
     branches:
       - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - converted_to_draft
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Run pnpm publish with --dry-run without uploading to npm
+        description: Run package publish with --dry-run without uploading to npm
         required: false
         default: false
         type: boolean
@@ -22,14 +28,91 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
-    name: Build and Check Suite
+  detect-changes:
+    name: Detect Changed Projects and Affected Elements
+    runs-on: ubuntu-latest
+    outputs:
+      is_main: ${{ steps.detect.outputs.is_main }}
+      is_draft: ${{ steps.detect.outputs.is_draft }}
+      root_config_changed: ${{ steps.detect.outputs.root_config_changed }}
+      scripts_ci_changed: ${{ steps.detect.outputs.scripts_ci_changed }}
+      run_all_builds: ${{ steps.detect.outputs.run_all_builds }}
+      run_all_quality: ${{ steps.detect.outputs.run_all_quality }}
+      has_format_targets: ${{ steps.detect.outputs.has_format_targets }}
+      has_lint_targets: ${{ steps.detect.outputs.has_lint_targets }}
+      has_build_targets: ${{ steps.detect.outputs.has_build_targets }}
+      has_publishable_changes: ${{ steps.detect.outputs.has_publishable_changes }}
+      has_tests: ${{ steps.plan-tests.outputs.has_tests }}
+      format_targets_json: ${{ steps.detect.outputs.format_targets_json }}
+      lint_targets_json: ${{ steps.detect.outputs.lint_targets_json }}
+      quality_build_filters_json: ${{ steps.detect.outputs.quality_build_filters_json }}
+      build_filters_json: ${{ steps.detect.outputs.build_filters_json }}
+      changed_publishable_json: ${{ steps.detect.outputs.changed_publishable_json }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Detect changed workspace projects
+        id: detect
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before || '') }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          IS_DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/change_detector.ts \
+            --event "${EVENT_NAME}" \
+            --base "${BASE_SHA}" \
+            --head "${HEAD_SHA}" \
+            --draft "${IS_DRAFT}" \
+            --github-output "${GITHUB_OUTPUT}"
+
+      - name: Compute affected element and system test plan
+        id: plan-tests
+        shell: bash
+        env:
+          CHANGED_FILES_JSON: ${{ steps.detect.outputs.changed_files_json }}
+          IS_MAIN: ${{ steps.detect.outputs.is_main }}
+          IS_DRAFT: ${{ steps.detect.outputs.is_draft }}
+          DIFF_UNAVAILABLE: ${{ steps.detect.outputs.diff_unavailable }}
+          ROOT_CONFIG_CHANGED: ${{ steps.detect.outputs.root_config_changed }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/affected_test_selector.ts \
+            --is-main "${IS_MAIN}" \
+            --is-draft "${IS_DRAFT}" \
+            --diff-unavailable "${DIFF_UNAVAILABLE}" \
+            --root-config-changed "${ROOT_CONFIG_CHANGED}" \
+            --plan-output-file "${RUNNER_TEMP}/test-plan.json" \
+            --github-output "${GITHUB_OUTPUT}"
+
+      - name: Upload affected test plan artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-test-plan
+          path: ${{ runner.temp }}/test-plan.json
+          retention-days: 1
+
+  quality:
+    name: Quality Checks
+    needs:
+      - detect-changes
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -47,25 +130,229 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build workspace
-        run: pnpm build
+      - name: Restore Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: ${{ runner.os }}-turbo-quality-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-quality-
+            ${{ runner.os }}-turbo-
 
-      - name: Type-check workspace
-        run: pnpm check-types
+      - name: Build @voloux/quality CLI
+        if: ${{ needs.detect-changes.outputs.has_format_targets == 'true' || needs.detect-changes.outputs.has_lint_targets == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm --filter @voloux/quality run build
 
-      - name: Run quality checks
-        run: pnpm check-quality
+      - name: Check formatting (fail-fast)
+        shell: bash
+        env:
+          FORMAT_TARGETS_JSON: ${{ needs.detect-changes.outputs.format_targets_json }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const { spawnSync } = require("node:child_process");
+            const targets = JSON.parse(process.env.FORMAT_TARGETS_JSON || "[]");
+            if (targets.length === 0) {
+              console.log("No changed files require formatting checks.");
+              process.exit(0);
+            }
+            const res = spawnSync("pnpm", ["exec", "voloux-quality", "format", "--check", ...targets], { stdio: "inherit" });
+            process.exit(res.status ?? 1);
+          '
 
-      - name: Run test suites
-        run: pnpm test
+      - name: Build type dependencies for lint
+        if: ${{ needs.detect-changes.outputs.has_lint_targets == 'true' }}
+        shell: bash
+        env:
+          QUALITY_BUILD_FILTERS_JSON: ${{ needs.detect-changes.outputs.quality_build_filters_json }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const { spawnSync } = require("node:child_process");
+            const filters = JSON.parse(process.env.QUALITY_BUILD_FILTERS_JSON || "[]");
+            if (filters.length === 0) {
+              process.exit(0);
+            }
+            const res = spawnSync("pnpm", ["exec", "turbo", "run", "build", "--continue=never", ...filters], { stdio: "inherit" });
+            process.exit(res.status ?? 1);
+          '
 
-      - name: Dry-run package publish
-        run: pnpm -r --filter './packages/*' publish --dry-run --no-git-checks --access public
+      - name: Run quality lint checks
+        if: ${{ needs.detect-changes.outputs.has_lint_targets == 'true' }}
+        shell: bash
+        env:
+          LINT_TARGETS_JSON: ${{ needs.detect-changes.outputs.lint_targets_json }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const { spawnSync } = require("node:child_process");
+            const targets = JSON.parse(process.env.LINT_TARGETS_JSON || "[]");
+            if (targets.length === 0) {
+              console.log("No changed code files require linting.");
+              process.exit(0);
+            }
+            const res = spawnSync("pnpm", ["exec", "voloux-quality", "lint", ...targets], { stdio: "inherit" });
+            process.exit(res.status ?? 1);
+          '
 
-  publish:
-    name: Publish Packages to npm
-    needs: verify
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+  build:
+    name: Build
+    needs:
+      - detect-changes
+    runs-on: ubuntu-latest
+    outputs:
+      has_dist_archive: ${{ steps.archive-dist.outputs.has_dist_archive }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Restore Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: ${{ runner.os }}-turbo-build-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-build-
+            ${{ runner.os }}-turbo-
+
+      - name: Build and type-check target projects
+        shell: bash
+        env:
+          RUN_ALL_BUILDS: ${{ needs.detect-changes.outputs.run_all_builds }}
+          HAS_BUILD_TARGETS: ${{ needs.detect-changes.outputs.has_build_targets }}
+          BUILD_FILTERS_JSON: ${{ needs.detect-changes.outputs.build_filters_json }}
+        run: |
+          set -euo pipefail
+          if [[ "${RUN_ALL_BUILDS}" == "true" ]]; then
+            pnpm exec turbo run build --continue=never
+            pnpm exec turbo run check-types --continue=never
+            pnpm exec tsc --project scripts/ci/tsconfig.json --noEmit
+          elif [[ "${HAS_BUILD_TARGETS}" == "true" ]]; then
+            node -e '
+              const { spawnSync } = require("node:child_process");
+              const filters = JSON.parse(process.env.BUILD_FILTERS_JSON || "[]");
+              for (const task of ["build", "check-types"]) {
+                const res = spawnSync("pnpm", ["exec", "turbo", "run", task, "--continue=never", ...filters], { stdio: "inherit" });
+                if (res.status !== 0 || res.signal !== null) {
+                  process.exit(res.status ?? 1);
+                }
+              }
+            '
+          else
+            echo "No affected projects require building."
+          fi
+
+      - name: Run @voloux/server architecture and native audits
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f packages/server/dist/cli/index.js ]]; then
+            node packages/server/bin/voloux-server.mjs audit boundaries packages/server/src
+            node packages/server/bin/voloux-server.mjs audit native packages/server/src
+          fi
+
+      - name: Archive built package outputs
+        id: archive-dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          dist_dirs=(packages/*/dist internal/*/dist)
+          if (( ${#dist_dirs[@]} > 0 )); then
+            tar -czf "${RUNNER_TEMP}/workspace-dist.tar.gz" "${dist_dirs[@]}"
+            echo "has_dist_archive=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has_dist_archive=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Upload built package outputs
+        if: ${{ steps.archive-dist.outputs.has_dist_archive == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace-dist
+          path: ${{ runner.temp }}/workspace-dist.tar.gz
+          retention-days: 1
+
+  test:
+    name: Test Suites
+    needs:
+      - detect-changes
+      - quality
+      - build
+    if: ${{ needs.detect-changes.outputs.is_draft != 'true' && needs.quality.result == 'success' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download affected test plan
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-test-plan
+          path: ${{ runner.temp }}
+
+      - name: Download built package outputs
+        if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: workspace-dist
+          path: ${{ runner.temp }}
+
+      - name: Extract built package outputs
+        if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf "${RUNNER_TEMP}/workspace-dist.tar.gz" -C .
+
+      - name: Run CI orchestration tests
+        if: ${{ needs.detect-changes.outputs.root_config_changed == 'true' || needs.detect-changes.outputs.scripts_ci_changed == 'true' || needs.detect-changes.outputs.is_main == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/ci/tests/ci_scripts.test.ts
+
+      - name: Run affected element and wider system tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ci/affected_test_runner.ts --plan-file "${RUNNER_TEMP}/test-plan.json"
+
+  publish-beta:
+    name: Publish Beta Packages
+    needs:
+      - detect-changes
+      - quality
+      - build
+      - test
+    if: ${{ github.event_name == 'pull_request' && needs.detect-changes.outputs.has_publishable_changes == 'true' && needs.quality.result == 'success' && needs.build.result == 'success' && (needs.test.result == 'success' || (needs.detect-changes.outputs.is_draft == 'true' && needs.test.result == 'skipped')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -84,10 +371,75 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build publishable packages
-        run: pnpm exec turbo run build --filter='./packages/*'
+      - name: Download built package outputs
+        if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: workspace-dist
+          path: ${{ runner.temp }}
 
-      - name: Publish packages to npm
+      - name: Extract built package outputs
+        if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf "${RUNNER_TEMP}/workspace-dist.tar.gz" -C .
+
+      - name: Publish PR beta packages to npm
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          CHANGED_PUBLISHABLE_JSON: ${{ needs.detect-changes.outputs.changed_publishable_json }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork == true || github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/package_publisher.ts --mode beta
+
+  publish:
+    name: Publish Packages and Clean Up Betas
+    needs:
+      - detect-changes
+      - quality
+      - build
+      - test
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.quality.result == 'success' && needs.build.result == 'success' && needs.test.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download built package outputs
+        if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: workspace-dist
+          path: ${{ runner.temp }}
+
+      - name: Extract built package outputs
+        if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf "${RUNNER_TEMP}/workspace-dist.tar.gz" -C .
+
+      - name: Publish bumped packages to npm
         shell: bash
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -95,71 +447,17 @@ jobs:
           DIST_TAG: ${{ inputs.tag || 'latest' }}
         run: |
           set -euo pipefail
+          node scripts/ci/package_publisher.ts --mode release
 
-          if [[ ! "${DIST_TAG}" =~ ^[A-Za-z0-9._-]+$ ]]; then
-            echo "::error::Invalid npm dist-tag: ${DIST_TAG}"
-            exit 1
-          fi
-
-          publish_args=(
-            -r
-            --filter "./packages/*"
-            publish
-            --no-git-checks
-            --access public
-            --report-summary
-          )
-
-          if [[ "${DRY_RUN}" == "true" ]]; then
-            publish_args+=(--dry-run)
-          else
-            if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
-              echo "::error::NPM_TOKEN secret is not set. Add NPM_TOKEN in GitHub repository secrets before publishing."
-              exit 1
-            fi
-
-            auth_file="${RUNNER_TEMP}/pnpm-publish.npmrc"
-            (
-              umask 077
-              printf '%s\n' \
-                '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' \
-                'registry=https://registry.npmjs.org/' \
-                > "${auth_file}"
-            )
-            trap 'rm -f "${auth_file}"' EXIT
-            publish_args+=(--npmrc-auth-file "${auth_file}")
-          fi
-
-          if [[ -n "${DIST_TAG}" && "${DIST_TAG}" != "latest" ]]; then
-            publish_args+=(--tag "${DIST_TAG}")
-          fi
-
-          pnpm "${publish_args[@]}"
-
-      - name: Write publish summary
-        if: always()
+      - name: Clean up merged PR beta packages
+        if: ${{ github.event_name == 'push' && inputs.dry_run != true }}
         shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          node -e '
-            const fs = require("node:fs");
-            const summaryPath = process.env.GITHUB_STEP_SUMMARY;
-            if (!summaryPath) {
-              process.exit(0);
-            }
-            const reportPath = "pnpm-publish-summary.json";
-            if (!fs.existsSync(reportPath)) {
-              fs.appendFileSync(summaryPath, "### npm Publish Summary\n\nNo publish summary file was generated.\n");
-              process.exit(0);
-            }
-            const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-            const published = Array.isArray(report.publishedPackages) ? report.publishedPackages : [];
-            if (published.length === 0) {
-              fs.appendFileSync(summaryPath, "### npm Publish Summary\n\nNo new package versions were published.\n");
-              process.exit(0);
-            }
-            const rows = published.map((pkg) => `| \`${pkg.name}\` | \`${pkg.version}\` |`).join("\n");
-            fs.appendFileSync(
-              summaryPath,
-              `### npm Publish Summary\n\n| Package | Version |\n| --- | --- |\n${rows}\n`,
-            );
-          '
+          set -euo pipefail
+          node scripts/ci/beta_package_cleaner.ts \
+            --before "${{ github.event.before }}" \
+            --sha "${{ github.sha }}" \
+            --repo "${{ github.repository }}"

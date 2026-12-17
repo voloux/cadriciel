@@ -1,0 +1,30 @@
+# Core Module: `Interaction`
+
+Tracks pointer hover, press, focus-visible, loading, disabled, and input-modality state machines. Exported from `@voloux/ui/core`.
+
+## Usage
+
+```ts
+import {
+  InputModalityController,
+  InputModalityModel,
+  InteractionController,
+  InteractionModel,
+} from "@voloux/ui/core";
+```
+
+## Public Exports
+
+| Export                    | Category   |
+| ------------------------- | ---------- |
+| `InputModalityController` | Controller |
+| `InputModalityModel`      | Model      |
+| `InteractionController`   | Controller |
+| `InteractionModel`        | Model      |
+
+_Source: `packages/ui/src/core/interaction/index.ts`._
+
+## Responsibilities
+
+- **Architecture and state:** Separates state in `InputModalityModel`, `InteractionModel` and behavior in `InputModalityController`, `InteractionController` under unidirectional `MVC` layer rules.
+- **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

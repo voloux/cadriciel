@@ -1,4 +1,4 @@
-import { ok } from "../../result-pipeline/index.js";
+import { err, ok, transientFault } from "../../result-pipeline/index.js";
 
 import type { AdapterCapabilities, BucketPort } from "../../ports/index.js";
 import type { PlatformFault, Result } from "../../result-pipeline/index.js";
@@ -21,6 +21,14 @@ export class InMemoryBucketAdapter implements BucketPort {
   >();
   #versionSeq = 0;
 
+  async ping(signal?: AbortSignal): Promise<Result<void, PlatformFault>> {
+    await Promise.resolve();
+    if (signal?.aborted === true) {
+      return err(transientFault("BUCKET_ABORTED", "Bucket ping aborted."));
+    }
+    return ok(undefined);
+  }
+
   async putObject(
     bucket: string,
     key: string,
@@ -28,9 +36,13 @@ export class InMemoryBucketAdapter implements BucketPort {
     options?: {
       readonly contentType?: string;
       readonly metadata?: Readonly<Record<string, string>>;
+      readonly signal?: AbortSignal | undefined;
     },
   ): Promise<Result<{ readonly versionId: string; readonly byteLength: number }, PlatformFault>> {
     await Promise.resolve();
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("BUCKET_ABORTED", "Bucket putObject aborted."));
+    }
     this.#versionSeq += 1;
     const versionId = `v${this.#versionSeq}`;
     let store = this.#buckets.get(bucket);
@@ -56,6 +68,7 @@ export class InMemoryBucketAdapter implements BucketPort {
     bucket: string,
     key: string,
     versionId?: string,
+    options?: { readonly signal?: AbortSignal | undefined },
   ): Promise<
     Result<
       {
@@ -68,6 +81,9 @@ export class InMemoryBucketAdapter implements BucketPort {
     >
   > {
     await Promise.resolve();
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("BUCKET_ABORTED", "Bucket getObject aborted."));
+    }
     const versions = this.#buckets.get(bucket)?.get(key);
     if (versions === undefined || versions.length === 0) {
       return ok(null);
@@ -87,21 +103,71 @@ export class InMemoryBucketAdapter implements BucketPort {
     });
   }
 
-  async deleteObject(bucket: string, key: string): Promise<Result<boolean, PlatformFault>> {
+  async deleteObject(
+    bucket: string,
+    key: string,
+    options?: {
+      readonly versionId?: string | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
+  ): Promise<Result<boolean, PlatformFault>> {
     await Promise.resolve();
-    return ok(this.#buckets.get(bucket)?.delete(key) ?? false);
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("BUCKET_ABORTED", "Bucket deleteObject aborted."));
+    }
+    const store = this.#buckets.get(bucket);
+    if (store === undefined) {
+      return ok(false);
+    }
+    if (options?.versionId === undefined) {
+      return ok(store.delete(key));
+    }
+    const versions = store.get(key);
+    if (versions === undefined) {
+      return ok(false);
+    }
+    const idx = versions.findIndex((entry) => entry.versionId === options.versionId);
+    if (idx === -1) {
+      return ok(false);
+    }
+    versions.splice(idx, 1);
+    if (versions.length === 0) {
+      store.delete(key);
+    }
+    return ok(true);
   }
 
   async listObjects(
     bucket: string,
     prefix?: string,
+    options?: {
+      readonly limit?: number | undefined;
+      readonly cursor?: string | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ): Promise<Result<readonly string[], PlatformFault>> {
     await Promise.resolve();
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("BUCKET_ABORTED", "Bucket listObjects aborted."));
+    }
     const store = this.#buckets.get(bucket);
     if (store === undefined) {
       return ok([]);
     }
-    const keys = [...store.keys()].filter((key) => prefix === undefined || key.startsWith(prefix));
-    return ok(keys.toSorted());
+    const sorted = [...store.keys()]
+      .filter((key) => prefix === undefined || key.startsWith(prefix))
+      .toSorted();
+    const cursor = options?.cursor;
+    const afterCursor = cursor === undefined ? sorted : sorted.filter((key) => key > cursor);
+    if (options?.limit === undefined) {
+      return ok(afterCursor);
+    }
+    const limit = Number.isFinite(options.limit) ? Math.max(0, Math.floor(options.limit)) : 0;
+    return ok(afterCursor.slice(0, limit));
+  }
+
+  async dispose(): Promise<void> {
+    await Promise.resolve();
+    this.#buckets.clear();
   }
 }

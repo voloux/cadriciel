@@ -5,7 +5,7 @@ import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@volou
 import { Box, Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { CheckboxController } from "../controllers/checkbox_controller.js";

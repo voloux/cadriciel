@@ -5,8 +5,8 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, SafeAreaPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { StickyHeaderController } from "../controllers/sticky_header_controller.js";
 import { StickyHeaderStyleResolver } from "../styles/sticky_header_style_resolver.js";
 

@@ -128,4 +128,15 @@ await describe("Badge", async () => {
     assert.equal(controller.getState().isBumping, true);
     controller.unmount();
   });
+
+  await it("allows per-instance shape prop to override config.defaults.badge.shape", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { badge: { shape: "pill" } } } },
+        createElement(Badge, { label: "Beta", shape: "sharp" }),
+      ),
+    );
+    assert.ok(html.includes('data-vx-radius="0"'));
+  });
 });

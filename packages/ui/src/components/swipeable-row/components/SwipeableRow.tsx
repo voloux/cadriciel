@@ -10,7 +10,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { EMPTY_SWIPE_ACTIONS } from "../constants/empty_swipe_actions.js";
 import { SWIPE_REBOUND_TRANSITION } from "../constants/swipe_rebound_transition.js";

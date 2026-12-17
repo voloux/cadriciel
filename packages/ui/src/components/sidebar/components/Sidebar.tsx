@@ -11,9 +11,9 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { SidebarController } from "../controllers/sidebar_controller.js";
 import { SidebarStyleResolver } from "../styles/sidebar_style_resolver.js";
 import { formatSidebarBadge } from "../utils/format_sidebar_badge.js";

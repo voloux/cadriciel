@@ -16,6 +16,7 @@ export interface DrawerProps {
   readonly description?: ReactNode | undefined;
   readonly footer?: ReactNode | undefined;
   readonly closeOnBackdrop?: boolean | undefined;
+  readonly backdropBlur?: boolean | undefined;
   readonly closeOnEscape?: boolean | undefined;
   readonly showCloseButton?: boolean | undefined;
   readonly swipeToDismiss?: boolean | undefined;

@@ -158,4 +158,45 @@ await describe("List", async () => {
     assert.equal(endReachedCalls, 1);
     assert.ok(controller.getState().virtualWindow.endIndex === 49);
   });
+
+  await it("supports multiple selectionMode with Mod+A select-all", () => {
+    const selectedLists: Array<readonly string[]> = [];
+    interface SimpleListItem {
+      readonly id: string;
+      readonly title: string;
+    }
+
+    const listTree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(List<SimpleListItem>, {
+          testId: "sel-list",
+          items: [
+            { id: "a", title: "Alpha" },
+            { id: "b", title: "Beta" },
+            { id: "c", title: "Gamma" },
+          ],
+          getItemKey: (item) => item.id,
+          selectionMode: "multiple",
+          onSelectionChange: (keys) => {
+            selectedLists.push(keys);
+          },
+          renderItem: (item) => createElement("span", null, item.title),
+        }),
+      ),
+    );
+
+    try {
+      const firstItem =
+        listTree.query('[role="option"]') ??
+        listTree.query('[role="listitem"]') ??
+        listTree.getByTestId("sel-list");
+      DomTestController.dispatchKey(firstItem, "a", { metaKey: true });
+      assert.equal(selectedLists.length, 1);
+      assert.deepEqual(selectedLists[0], ["a", "b", "c"]);
+    } finally {
+      listTree.unmount();
+    }
+  });
 });

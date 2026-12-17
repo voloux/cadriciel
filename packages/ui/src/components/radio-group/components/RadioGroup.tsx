@@ -10,7 +10,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { RadioGroupController } from "../controllers/radio_group_controller.js";

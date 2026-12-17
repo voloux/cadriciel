@@ -5,10 +5,10 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { TextAreaController } from "../controllers/text_area_controller.js";
@@ -64,8 +64,9 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const inputRadius = InputSurfaceStyleResolver.resolveRadius(
     tokens,
-    config.defaults.input.shape,
+    props.shape ?? config.defaults.input.shape,
     true,
+    props.shape !== undefined,
   );
   const inputId = props.id ?? formField?.fieldId ?? `vx-text-area-${generatedId}`;
   const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);

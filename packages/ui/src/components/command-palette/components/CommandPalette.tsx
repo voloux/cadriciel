@@ -30,11 +30,11 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useBodyScrollLock } from "../../../hooks/use_body_scroll_lock.js";
-import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
-import { useKeyboardShortcut } from "../../../hooks/use_keyboard_shortcut.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
+import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
+import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { Highlight } from "../../highlight/index.js";
 import { Kbd } from "../../kbd/index.js";
 import { CommandPaletteController } from "../controllers/command_palette_controller.js";

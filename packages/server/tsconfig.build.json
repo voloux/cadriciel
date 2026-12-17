@@ -1,5 +1,6 @@
 {
   "extends": "@voloux/quality/tsconfig/node.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/**/tests/**"]
 }

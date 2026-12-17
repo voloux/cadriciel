@@ -4,7 +4,7 @@ export { FormFieldController } from "./controllers/form_field_controller.js";
 export { MediaPlaybackController } from "./controllers/media_playback_controller.js";
 export { PresentationController } from "./controllers/presentation_controller.js";
 export { TemporalController } from "./controllers/temporal_controller.js";
-export { useMvcController } from "./hooks/use_mvc_controller.js";
+export { useMvcController } from "./hooks/use-mvc-controller/index.js";
 export { BaseModel } from "./models/base_model.js";
 export { CollectionModel } from "./models/collection_model.js";
 export { FormFieldModel } from "./models/form_field_model.js";

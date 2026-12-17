@@ -19,6 +19,7 @@ export interface AlertDialogProps {
   readonly cancelLabel?: string | undefined;
   readonly confirmDisabled?: boolean | undefined;
   readonly confirmLoading?: boolean | undefined;
+  readonly backdropBlur?: boolean | undefined;
   readonly tone?: SemanticTone | undefined;
   readonly initialFocusRef?: RefObject<unknown> | undefined;
   readonly finalFocusRef?: RefObject<unknown> | undefined;

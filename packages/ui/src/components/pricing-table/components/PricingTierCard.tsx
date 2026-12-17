@@ -3,7 +3,7 @@ import { MotionView, useAnimatedNumber, usePressMotion } from "@voloux/ui/motion
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { PricingTierCardController } from "../controllers/pricing_tier_card_controller.js";
 import { PricingTierCardStyleResolver } from "../styles/pricing_tier_card_style_resolver.js";
 

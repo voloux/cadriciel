@@ -6,7 +6,7 @@
 
 ## Prerequisites
 
-Verify your runtime and compiler settings before building services with `@voloux/server`. Production deployments require native post-quantum primitives, while local development can run on the audited Node.js 22 compatibility path.
+Verify runtime and compiler settings before building services with `@voloux/server`. Production deployments require native post-quantum primitives, while local development can run on the audited Node.js 22 compatibility path.
 
 - **Node.js runtime:** Use Node.js `>=24.7.0` linked against OpenSSL 3.5 LTS or newer for native `ML-KEM-768`, `ML-DSA-65`, `SLH-DSA-SHA2-128s`, and hybrid TLS 1.3 (`X25519MLKEM768`). Node.js `>=22.20.0` works for development or staged rollouts when services set `allowNode22Shim: true` explicitly.
 - **TypeScript compiler:** Enable `strict: true`, `exactOptionalPropertyTypes: true`, and `noUncheckedIndexedAccess: true` in `tsconfig.json` to preserve end-to-end contract, domain, and repository type safety.
@@ -322,4 +322,4 @@ pnpm --filter @voloux/server run check-types
 pnpm --filter @voloux/server run test
 ```
 
-A zero exit code on every command confirms clean strict compilation, zero layer-boundary violations, and passing conformance across all eight test suites.
+A zero exit code on every command confirms clean strict compilation, zero layer-boundary violations, and passing verification across all 20 scoped element suites and four system-wide suites. Each element folder under `packages/server/src/<element>/README.md` provides a local reference for its exports, options, and scoped test command.

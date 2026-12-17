@@ -12,8 +12,8 @@ import {
 } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxContext, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { defaultDropdownMenuAnchorRect } from "../constants/default_dropdown_menu_anchor_rect.js";
 import { defaultDropdownMenuFloatingRect } from "../constants/default_dropdown_menu_floating_rect.js";
 import { DropdownMenuController } from "../controllers/dropdown_menu_controller.js";
@@ -249,13 +249,35 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
     isRtl,
   ]);
 
+  const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
   const triggerIsInteractive =
     isValidElement(trigger) &&
-    (typeof trigger.type !== "string" || trigger.type === "button" || trigger.type === "a");
+    (!triggerIsDomElement || trigger.type === "button" || trigger.type === "a");
+  const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
+  const triggerSlotProps = triggerIsDomElement
+    ? {
+        "aria-controls": menuId,
+        "aria-expanded": isOpen,
+        "aria-haspopup": "menu",
+        "data-testid": triggerTestId,
+        onClick: handleToggle,
+      }
+    : {
+        ariaControls: menuId,
+        ariaExpanded: isOpen,
+        ariaHasPopup: "menu",
+        testId: triggerTestId,
+        onPress: handleToggle,
+        "aria-controls": menuId,
+        "aria-expanded": isOpen,
+        "aria-haspopup": "menu",
+        "data-testid": triggerTestId,
+        onClick: handleToggle,
+      };
 
   return (
     <Box id={id} ref={containerRef} style={containerStyle} testId={testId}>
-      <MeasuredView onMeasure={handleAnchorMeasure}>
+      <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure}>
         {triggerIsInteractive ? (
           <Box
             as="span"
@@ -263,21 +285,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
             onPointerDown={handleTriggerPointerDown}
             style={{ display: "inline-flex" }}
           >
-            <SlotPrimitive
-              ref={ref}
-              slotProps={{
-                ariaControls: menuId,
-                ariaExpanded: isOpen,
-                ariaHasPopup: "menu",
-                testId: testId !== undefined ? `${testId}-trigger` : undefined,
-                onPress: handleToggle,
-                "aria-controls": menuId,
-                "aria-expanded": isOpen,
-                "aria-haspopup": "menu",
-                "data-testid": testId !== undefined ? `${testId}-trigger` : undefined,
-                onClick: handleToggle,
-              }}
-            >
+            <SlotPrimitive ref={ref} slotProps={triggerSlotProps}>
               {trigger}
             </SlotPrimitive>
           </Box>

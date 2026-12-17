@@ -11,8 +11,8 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -78,18 +78,21 @@ export function TextField(props: TextFieldProps): ReactElement {
   const { focused } = fieldState;
   const isFloated = controller.isFloated(props.placeholder);
 
+  const resolvedShape = props.shape ?? config.defaults.input.shape;
   const metrics = useMemo(
     () =>
       TextFieldMetricsStyleResolver.resolve({
         tokens,
         size,
         baseSize: config.typography.baseSize,
-        shape: config.defaults.input.shape,
+        shape: resolvedShape,
+        explicitShape: props.shape !== undefined,
       }),
-    [tokens, size, config.typography.baseSize, config.defaults.input.shape],
+    [tokens, size, config.typography.baseSize, resolvedShape, props.shape],
   );
   const surfaceState = controller.deriveSurfaceState();
-  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
+  const isBorderless =
+    (props.borderless ?? config.defaults.input.borderless) && !isInvalid && !focused;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const floatingLabelTransition = reducedMotion
     ? undefined
@@ -223,6 +226,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             state: surfaceState,
             invalid: isInvalid,
             borderless: isBorderless,
+            fill: props.fill,
           }),
         }}
         tier="recessed"

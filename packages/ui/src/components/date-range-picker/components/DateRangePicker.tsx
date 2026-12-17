@@ -13,9 +13,9 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { Calendar, CalendarLocaleFormatter } from "../../calendar/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { DateRangePickerController } from "../controllers/date_range_picker_controller.js";
@@ -38,6 +38,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
   const { locale: contextLocale, messages } = useVolouxMessages();
   const formField = useContext(FormFieldContext);
   const resolvedLocale = props.locale ?? contextLocale;
+  const resolvedCalendar = props.calendar ?? config.defaults.date.calendar;
+  const resolvedTimeZone = props.timeZone ?? config.defaults.date.timeZone;
   const isRtl = direction === "rtl";
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
@@ -117,8 +119,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
     month: state.leftMonth,
     view: state.leftView,
     locale: resolvedLocale,
-    calendar: props.calendar,
-    timeZone: props.timeZone,
+    calendar: resolvedCalendar,
+    timeZone: resolvedTimeZone,
     fallback: state.leftTitle,
   });
   const formattedRightTitle = CalendarLocaleFormatter.formatHeaderLabel({
@@ -126,8 +128,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
     month: state.rightMonth,
     view: state.rightView,
     locale: resolvedLocale,
-    calendar: props.calendar,
-    timeZone: props.timeZone,
+    calendar: resolvedCalendar,
+    timeZone: resolvedTimeZone,
     fallback: state.rightTitle,
   });
 
@@ -543,7 +545,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
           }}
         >
           <Calendar
-            calendar={props.calendar}
+            calendar={resolvedCalendar}
             disableSwipe
             embedded
             firstDayOfWeek={props.firstDayOfWeek}
@@ -590,7 +592,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             rangeEnd={state.dragPreview !== null ? state.dragPreview.end : state.range.end}
             rangeStart={state.dragPreview !== null ? state.dragPreview.start : state.range.start}
             testId={prefix !== undefined ? `${prefix}left` : undefined}
-            timeZone={props.timeZone}
+            timeZone={resolvedTimeZone}
             todayDate={state.todayIso}
             tone={tone}
             view={state.leftView}
@@ -599,7 +601,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
 
           {isCompact ? null : (
             <Calendar
-              calendar={props.calendar}
+              calendar={resolvedCalendar}
               disableSwipe
               embedded
               firstDayOfWeek={props.firstDayOfWeek}
@@ -646,7 +648,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               rangeEnd={state.dragPreview !== null ? state.dragPreview.end : state.range.end}
               rangeStart={state.dragPreview !== null ? state.dragPreview.start : state.range.start}
               testId={prefix !== undefined ? `${prefix}right` : undefined}
-              timeZone={props.timeZone}
+              timeZone={resolvedTimeZone}
               todayDate={state.todayIso}
               tone={tone}
               view={state.rightView}

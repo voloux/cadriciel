@@ -13,6 +13,7 @@ export interface BadgeProps {
   readonly pulse?: boolean | undefined;
   readonly tone?: SemanticTone | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
+  readonly shape?: "pill" | "rounded" | "sharp" | undefined;
   readonly children?: ReactNode | undefined;
   readonly ariaLabel?: string | undefined;
   readonly id?: string | undefined;

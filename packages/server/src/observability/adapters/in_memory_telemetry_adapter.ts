@@ -1,6 +1,7 @@
-import { UNBOUNDED_METRIC_LABELS } from "../constants/unbounded_metric_labels.js";
 import { SchemaRedactor } from "../redaction/schema_redactor.js";
+import { TelemetrySanitizer } from "../telemetry/telemetry_sanitizer.js";
 
+import type { InMemoryTelemetryConfig } from "../types/in_memory_telemetry_config.js";
 import type { LogEntry } from "../types/log_entry.js";
 import type { MetricRecord } from "../types/metric_record.js";
 import type { SpanRecord } from "../types/span_record.js";
@@ -11,23 +12,18 @@ export class InMemoryTelemetryAdapter implements TelemetryPort {
   readonly #spans: SpanRecord[] = [];
   readonly #metrics: MetricRecord[] = [];
   readonly #logs: LogEntry[] = [];
+  readonly #unboundedLabels: ReadonlySet<string>;
+  readonly #maxLabelValueLength: number;
+
+  constructor(config?: InMemoryTelemetryConfig) {
+    this.#unboundedLabels = TelemetrySanitizer.buildNormalizedUnboundedSet(config?.unboundedLabels);
+    this.#maxLabelValueLength = TelemetrySanitizer.resolveMaxLabelValueLength(
+      config?.maxLabelValueLength,
+    );
+  }
 
   recordSpan(span: SpanRecord): void {
-    const sanitizedAttrs: Record<string, string | number | boolean> = {};
-    for (const [key, value] of Object.entries(span.attributes)) {
-      sanitizedAttrs[key] =
-        typeof value === "string" ? SchemaRedactor.redactFreeformString(value) : value;
-    }
-    this.#spans.push({
-      ...span,
-      attributes: sanitizedAttrs,
-      ...(span.exceptionMessage === undefined
-        ? {}
-        : { exceptionMessage: SchemaRedactor.redactFreeformString(span.exceptionMessage) }),
-      ...(span.exceptionStack === undefined
-        ? {}
-        : { exceptionStack: SchemaRedactor.redactFreeformString(span.exceptionStack) }),
-    });
+    this.#spans.push(TelemetrySanitizer.sanitizeSpan(span));
   }
 
   recordHistogram(name: string, value: number, labels: Readonly<Record<string, string>>): void {
@@ -35,7 +31,11 @@ export class InMemoryTelemetryAdapter implements TelemetryPort {
       kind: "histogram",
       name,
       value,
-      labels: InMemoryTelemetryAdapter.#sanitizeLabels(labels),
+      labels: TelemetrySanitizer.sanitizeLabels(
+        labels,
+        this.#unboundedLabels,
+        this.#maxLabelValueLength,
+      ),
       timestampMs: Date.now(),
     });
   }
@@ -45,7 +45,11 @@ export class InMemoryTelemetryAdapter implements TelemetryPort {
       kind: "counter",
       name,
       value,
-      labels: InMemoryTelemetryAdapter.#sanitizeLabels(labels),
+      labels: TelemetrySanitizer.sanitizeLabels(
+        labels,
+        this.#unboundedLabels,
+        this.#maxLabelValueLength,
+      ),
       timestampMs: Date.now(),
     });
   }
@@ -89,15 +93,5 @@ export class InMemoryTelemetryAdapter implements TelemetryPort {
     this.#spans.length = 0;
     this.#metrics.length = 0;
     this.#logs.length = 0;
-  }
-
-  static #sanitizeLabels(labels: Readonly<Record<string, string>>): Record<string, string> {
-    const safe: Record<string, string> = {};
-    for (const [key, value] of Object.entries(labels)) {
-      if (!UNBOUNDED_METRIC_LABELS.has(key)) {
-        safe[key] = SchemaRedactor.redactFreeformString(value);
-      }
-    }
-    return safe;
   }
 }

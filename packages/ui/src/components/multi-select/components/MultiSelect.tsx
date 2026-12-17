@@ -14,8 +14,8 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { MultiSelectController } from "../controllers/multi_select_controller.js";

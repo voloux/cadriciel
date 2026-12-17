@@ -9,6 +9,7 @@ export interface MeasuredViewProps {
   readonly style?: PrimitiveStyle | undefined;
   readonly id?: string | undefined;
   readonly testId?: string | undefined;
+  readonly measureKey?: string | number | boolean | undefined;
   readonly onMeasure?: ((rect: BoundingRect) => void) | undefined;
   readonly children?: ReactNode | undefined;
 }

@@ -11,7 +11,7 @@ import {
 } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { ImageController } from "../controllers/image_controller.js";
 import { ImageStyleResolver } from "../styles/image_style_resolver.js";
 

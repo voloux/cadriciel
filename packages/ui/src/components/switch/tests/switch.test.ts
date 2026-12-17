@@ -216,4 +216,15 @@ await describe("Switch", async () => {
     assert.equal(SwitchController.resolveTranslateSign("rtl"), -1);
     assert.equal(typeof SwitchMetricsStyleResolver.resolve, "function");
   });
+
+  await it("allows per-instance shape prop to override config.defaults.switch.shape", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { switch: { shape: "pill" } } } },
+        createElement(Switch, { ariaLabel: "Mode", shape: "sharp" }),
+      ),
+    );
+    assert.ok(html.includes('data-vx-radius="0"'));
+  });
 });

@@ -23,7 +23,7 @@ Higher tiers override lower tiers recursively across nested objects. Secret valu
 
 _Source: `packages/server/src/config/types/layered_config_sources.ts` and `packages/server/src/config/loaders/layered_config_loader.ts`._
 
-When `environment === "production"`, `LayeredConfigLoader.load` scans `baseFile` and `envOverlay` for sensitive key names (`password`, `secret`, `apikey`, `token`, or `privatekey`). Startup fails if any sensitive key holds a plaintext string instead of a `secretRef` pointer.
+When `environment === "production"`, `LayeredConfigLoader.load` scans `baseFile`, `envOverlay`, `envVars`, and `dynamicOverrides`—along with nested arrays and credentialed URLs—for sensitive key names (`password`, `secret`, `apikey`, `token`, or `privatekey`) and schema-tagged `.secret()` paths. Startup fails if any sensitive entry holds a plaintext value instead of a `secretRef` pointer.
 
 ### Declaring Typed Module Settings (`defineSettings`)
 
@@ -49,8 +49,9 @@ const hydrated = await LayeredConfigLoader.hydrateSettings(
 
 Structural bindings such as active adapters, TLS certificates, and root KMS keys freeze at boot. Operational thresholds hot-reload atomically through `runtime.policies` (`HotReloadPolicyStore`) without dropping active requests:
 
-- **`getSnapshot()`:** Returns the frozen `HotReloadPolicies` object (`rateLimitMultiplier`, `circuitBreakerThreshold`, `defaultCacheTtlMs`, `logSampleRate`, `featureFlags`).
-- **`applyAtomicUpdate(patch)`:** Publishes a new frozen snapshot and notifies subscribers atomically.
+- **`getSnapshot()` and `version`:** Returns the frozen `HotReloadPolicies` object (`rateLimitMultiplier`, `circuitBreakerThreshold`, `defaultCacheTtlMs`, `logSampleRate`, `featureFlags`) and its monotonic revision counter.
+- **`applyAtomicUpdate(patch)` and `tryApplyAtomicUpdate(patch)`:** Validates bounds, publishes a new frozen snapshot, isolates subscriber errors, and notifies listeners atomically. Passing `undefined` or `null` for a flag key removes that flag.
+- **`rollback()`:** Restores the previous policy snapshot from history, increments `version`, and notifies subscribers.
 - **`subscribe(listener)`:** Registers a policy change callback and returns an unsubscribe function.
 
 ## Zero-Hardcoding Bootstrap Versus Static Composition Root
@@ -61,13 +62,13 @@ Structural bindings such as active adapters, TLS certificates, and root KMS keys
 
 Use `bootstrapPlatform` when deploying one cloud-agnostic binary across AWS, GCP, Azure, Kubernetes, and local laptops. `WorkloadIdentityDetector.detect(env)` inspects standard workload environment markers automatically and hydrates adapters and settings from the cloud config document.
 
-| Environment        | Detected Marker Variables                                                                           | Native Auth Mechanism                          |
-| :----------------- | :-------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
-| AWS                | `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`, `AWS_LAMBDA_FUNCTION_NAME` | EKS Pod Identity, IRSA, IMDSv2, or Lambda Role |
-| GCP                | `GOOGLE_CLOUD_PROJECT`, `K_SERVICE`, `GCE_METADATA_HOST`                                            | Workload Identity Federation or GCE Metadata   |
-| Azure              | `AZURE_FEDERATED_TOKEN_FILE`, `IDENTITY_ENDPOINT`                                                   | AKS Workload Identity or Managed Identity      |
-| Kubernetes / Vault | `VAULT_ADDR`, `KUBERNETES_SERVICE_HOST`                                                             | Projected OIDC ServiceAccount or Vault Transit |
-| Local              | Fallback when no cloud marker is set                                                                | Developer CLI session or in-memory adapters    |
+| Environment        | Detected Marker Variables                                                                                                                                                           | Native Auth Mechanism                          |
+| :----------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
+| AWS                | `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`, `AWS_CONTAINER_CREDENTIALS_FULL_URI`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`, `AWS_LAMBDA_FUNCTION_NAME` | EKS Pod Identity, IRSA, IMDSv2, or Lambda Role |
+| GCP                | `K_SERVICE`, `CLOUD_RUN_JOB`, `GCE_METADATA_HOST`, `GOOGLE_CLOUD_PROJECT` (ignored when `strictWorkloadMarkers: true`)                                                              | Workload Identity Federation or GCE Metadata   |
+| Azure              | `AZURE_FEDERATED_TOKEN_FILE`, `MSI_ENDPOINT`, `IDENTITY_ENDPOINT`, `CONTAINER_APP_NAME`                                                                                             | AKS Workload Identity or Managed Identity      |
+| Kubernetes / Vault | `VAULT_ADDR`, `KUBERNETES_SERVICE_HOST`                                                                                                                                             | Projected OIDC ServiceAccount or Vault Transit |
+| Local              | Fallback when no non-empty cloud marker is set                                                                                                                                      | Developer CLI session or in-memory adapters    |
 
 _Source: `packages/server/src/bootstrap/identity/workload_identity_detector.ts`._
 
@@ -239,11 +240,11 @@ _Source: `packages/server/src/` runtime pipeline, persistence layer, and `packag
 
 Invoke the bundled binary with `npx voloux-server <command>` or programmatically through `ServerCliRunner.run(args)` from `@voloux/server/cli`.
 
-| Command                                   | Exit Codes                     | Output                                                                                                      |
-| :---------------------------------------- | :----------------------------- | :---------------------------------------------------------------------------------------------------------- |
-| `voloux-server help`                      | `0`                            | Usage summary                                                                                               |
-| `voloux-server audit runtime`             | `0`                            | JSON `PqcRuntimeReport` (Node.js version, OpenSSL version, native ML-KEM/ML-DSA/SLH-DSA flags, shim status) |
-| `voloux-server audit boundaries [srcDir]` | `0` (pass) or `1` (violations) | JSON `BoundaryAuditReport` verifying unidirectional layer import rules                                      |
-| `voloux-server audit native [srcDir]`     | `0`                            | JSON `NativeAuditReport` listing every `withNative` escape hatch grouped by vendor                          |
+| Command                                                                                          | Exit Codes                                     | Output                                                                                                 |
+| :----------------------------------------------------------------------------------------------- | :--------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| `voloux-server help` / `--help` / `--version`                                                    | `0`                                            | Usage summary or package version                                                                       |
+| `voloux-server audit runtime [--format json\|text] [--strict]`                                   | `0` (pass), `1` (strict failure), or `2` (CLI) | `PqcRuntimeReport` (Node.js version, OpenSSL version, native ML-KEM/ML-DSA/SLH-DSA flags, shim status) |
+| `voloux-server audit boundaries [srcDir] [--format json\|text] [--exclude <path>]`               | `0` (pass), `1` (violations), or `2` (CLI)     | `BoundaryAuditReport` verifying unidirectional layer import rules                                      |
+| `voloux-server audit native [srcDir] [--format json\|text] [--max-sites <n>] [--exclude <path>]` | `0` (pass), `1` (over budget), or `2` (CLI)    | `NativeAuditReport` listing every `withNative` escape hatch grouped by vendor                          |
 
 _Source: `packages/server/src/cli/cli-commands/server_cli_runner.ts`._

@@ -11,8 +11,8 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { SwitchController } from "../controllers/switch_controller.js";
@@ -174,7 +174,7 @@ export function Switch(props: SwitchProps): ReactElement {
     ? schemeTokens.ramps.neutral.step5
     : schemeTokens.ramps.neutral.step4;
 
-  const switchShape = config.defaults.switch.shape;
+  const switchShape = props.shape ?? config.defaults.switch.shape;
   let trackRadius = tokens.radii.full;
   let thumbRadius = tokens.radii.full;
   if (switchShape === "rounded") {

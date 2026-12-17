@@ -196,4 +196,29 @@ await describe("Combobox", async () => {
     controller.triggerCreate();
     assert.deepEqual(created, ["Solid"]);
   });
+
+  await it("renders a custom loadingSlot while loading", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Combobox, {
+          options: [],
+          loading: true,
+          testId: "loading-combo",
+          loadingSlot: createElement("span", null, "Fetching records..."),
+        }),
+      ),
+    );
+    try {
+      act(() => {
+        tree.getByTestId("loading-combo-toggle").click();
+      });
+      assert.ok(
+        tree.getByTestId("loading-combo-loading").textContent.includes("Fetching records..."),
+      );
+    } finally {
+      tree.unmount();
+    }
+  });
 });

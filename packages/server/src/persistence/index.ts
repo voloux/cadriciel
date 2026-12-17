@@ -8,6 +8,7 @@ export { QueryGuardrails } from "./query/query_guardrails.js";
 export { RepositoryTypedStore } from "./runtime/repository_typed_store.js";
 
 export type { NumericKeys } from "./types/numeric_keys.js";
+export type { QueryGuardrailsConfig } from "./types/query_guardrails_config.js";
 export type { RepositoryCachePolicy } from "./types/repository_cache_policy.js";
 export type { RepositoryConfig } from "./types/repository_config.js";
 export type { RepositoryDescriptor } from "./types/repository_descriptor.js";

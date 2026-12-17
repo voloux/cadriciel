@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { TextInputPrimitive } from "@voloux/ui/primitives";
@@ -13,6 +13,7 @@ import {
   FormFieldModel,
   mergeDescribedBy,
 } from "../../../../dist/components/form-field/index.js";
+import { TextField } from "../../../../dist/components/text-field/index.js";
 
 await describe("FormField", async () => {
   await it("binds label htmlFor, aria-labelledby, aria-describedby, and error alert", () => {
@@ -116,5 +117,109 @@ await describe("FormField", async () => {
       "danger",
     );
     assert.equal(mergeDescribedBy("a b", "b c", undefined), "a b c");
+  });
+
+  await it("defaults validationMode from config.defaults.formField.validationMode including eager", async () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { formField: { validationMode: "eager" } } } },
+        createElement(
+          FormField,
+          {
+            label: "Email",
+            value: "",
+            validate: (val) => (String(val).length === 0 ? "Email required" : undefined),
+            testId: "eager-field",
+          },
+          createElement("input", { type: "text" }),
+        ),
+      ),
+    );
+
+    try {
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      const field = tree.getByTestId("eager-field");
+      assert.ok(field.textContent.includes("Email required"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("coordinates compound FormField.Root parts, onBlurThenChange schema validation, and serverError", async () => {
+    const schema = {
+      "~standard": {
+        version: 1 as const,
+        vendor: "test",
+        validate: (value: unknown) => {
+          const str = typeof value === "string" ? value : "";
+          return str.includes("@")
+            ? { value: str }
+            : { issues: [{ message: "Enter a valid email address" }] };
+        },
+      },
+    };
+
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          FormField.Root,
+          { testId: "email-field", schema, value: "invalid", validationMode: "onBlurThenChange" },
+          createElement(FormField.Label, null, "Email"),
+          createElement(
+            FormField.Control,
+            null,
+            createElement(TextField, { testId: "email-input", value: "invalid" }),
+          ),
+          createElement(FormField.Description, null, "We never share your email."),
+          createElement(FormField.Error, null),
+        ),
+      ),
+    );
+
+    try {
+      assert.equal(tree.query('[role="alert"]'), null);
+      const input =
+        tree.getByTestId("email-input").querySelector("input") ?? tree.getByTestId("email-input");
+      await act(async () => {
+        input.focus();
+        input.blur();
+        await Promise.resolve();
+      });
+      const errNode = tree.query('[role="alert"]');
+      assert.ok(errNode?.textContent.includes("Enter a valid email address") === true);
+
+      tree.rerender(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(
+            FormField.Root,
+            {
+              testId: "email-field",
+              schema,
+              value: "ok@voloux.dev",
+              serverError: "Email already taken",
+            },
+            createElement(FormField.Label, null, "Email"),
+            createElement(
+              FormField.Control,
+              null,
+              createElement(TextField, { testId: "email-input", value: "ok@voloux.dev" }),
+            ),
+            createElement(FormField.Error, null),
+          ),
+        ),
+      );
+      const serverErr = tree.query('[role="alert"]');
+      assert.ok(serverErr?.textContent.includes("Email already taken") === true);
+    } finally {
+      tree.unmount();
+    }
   });
 });

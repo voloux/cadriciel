@@ -4,7 +4,7 @@ import { Pressable } from "react-native";
 import { useMvcController } from "@voloux/ui/core";
 import { useHaptics } from "@voloux/ui/motion";
 
-import { useVolouxContext } from "../../../hooks/use_voloux_context.js";
+import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { SurfaceFrame } from "../../surface-frame/components/SurfaceFrame.native.js";
 import { InteractiveSurfaceController } from "../controllers/interactive_surface_controller.js";
 

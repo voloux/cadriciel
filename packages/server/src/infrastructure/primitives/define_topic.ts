@@ -10,6 +10,16 @@ export function defineTopic(
     readonly retentionHours?: number;
     readonly schema?: AnySchemaNode;
   },
-): ResourceDefinition<"topic", typeof config> {
-  return createResourceDefinition("topic", name, config, config.schema);
+): ResourceDefinition<
+  "topic",
+  { readonly ordering?: "per-key" | "unordered"; readonly retentionHours?: number }
+> {
+  if (
+    config.retentionHours !== undefined &&
+    (!Number.isFinite(config.retentionHours) || config.retentionHours <= 0)
+  ) {
+    throw new RangeError(`Topic "${name}" retentionHours must be a finite number greater than 0.`);
+  }
+  const { schema: topicSchema, ...serializableConfig } = config;
+  return createResourceDefinition("topic", name, serializableConfig, topicSchema);
 }

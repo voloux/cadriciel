@@ -5,7 +5,7 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { LinkController } from "../controllers/link_controller.js";
 

@@ -11,8 +11,8 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   FontWeightStyleResolver,
   IconSlot,

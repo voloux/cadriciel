@@ -12,16 +12,30 @@ import type { SchemaIrNode } from "../types/schema_ir_node.js";
 import type { SchemaKind } from "../types/schema_kind.js";
 import type { SchemaMetadata } from "../types/schema_metadata.js";
 import type { SchemaNode } from "../types/schema_node.js";
+import type { SchemaParseOptions } from "../types/schema_parse_options.js";
 import type { SchemaParseResult } from "../types/schema_parse_result.js";
+import type { SchemaRefinement } from "../types/schema_refinement.js";
 import type { SchemaShape } from "../types/schema_shape.js";
 import type { StringSchemaNode } from "../types/string_schema_node.js";
 
 export class SchemaNodeEngine {
-  static readonly #EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  static readonly #DEFAULT_MAX_DEPTH = 64;
+  static readonly #DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
   static readonly #UUID_REGEX =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   static readonly #ISO_DATE_TIME_REGEX =
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|([+-])(\d{2}):(\d{2}))$/;
+  static readonly #DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+  static readonly #INTERNAL_COMPILERS = new WeakMap<
+    AnySchemaNode,
+    () => (
+      value: unknown,
+      path: string,
+      depth: number,
+      maxDepth: number,
+      maxRecordKeys: number | undefined,
+    ) => SchemaParseResult<unknown>
+  >();
 
   static string(): StringSchemaNode {
     return SchemaNodeEngine.#createStringNode(SchemaNodeEngine.#baseMetadata());
@@ -61,22 +75,24 @@ export class SchemaNodeEngine {
   ): SchemaNode<TValues[number]> {
     return SchemaNodeEngine.#createBaseNode<TValues[number]>("enum", {
       ...SchemaNodeEngine.#baseMetadata(),
-      enumValues: [...values],
+      enumValues: Object.freeze([...values]),
     });
   }
 
   static object<TShape extends SchemaShape>(shape: TShape): ObjectSchemaNode<TShape> {
-    return SchemaNodeEngine.#createObjectNode(shape, {
+    const frozenShape: TShape = Object.freeze({ ...shape });
+    return SchemaNodeEngine.#createObjectNode(frozenShape, {
       ...SchemaNodeEngine.#baseMetadata(),
-      shape,
+      shape: frozenShape,
     });
   }
 
   static named<TShape extends SchemaShape>(name: string, shape: TShape): ObjectSchemaNode<TShape> {
-    return SchemaNodeEngine.#createObjectNode(shape, {
+    const frozenShape: TShape = Object.freeze({ ...shape });
+    return SchemaNodeEngine.#createObjectNode(frozenShape, {
       ...SchemaNodeEngine.#baseMetadata(),
       name,
-      shape,
+      shape: frozenShape,
     });
   }
 
@@ -101,7 +117,7 @@ export class SchemaNodeEngine {
   ): SchemaNode<Infer<TVariants[number]>> {
     return SchemaNodeEngine.#createBaseNode<Infer<TVariants[number]>>("union", {
       ...SchemaNodeEngine.#baseMetadata(),
-      variants,
+      variants: Object.freeze([...variants]),
     });
   }
 
@@ -114,8 +130,19 @@ export class SchemaNodeEngine {
     let properties: Record<string, SchemaIrNode> | undefined;
     if (metadata.shape !== undefined) {
       properties = {};
-      for (const [key, fieldNode] of Object.entries(metadata.shape)) {
-        properties[key] = SchemaNodeEngine.toIr(fieldNode, options);
+      for (const key of Object.keys(metadata.shape)) {
+        if (!Object.hasOwn(metadata.shape, key)) {
+          continue;
+        }
+        const fieldNode = metadata.shape[key];
+        if (fieldNode === undefined) {
+          continue;
+        }
+        SchemaNodeEngine.#setSafeProperty(
+          properties,
+          key,
+          SchemaNodeEngine.toIr(fieldNode, options),
+        );
       }
     }
     const element =
@@ -135,7 +162,13 @@ export class SchemaNodeEngine {
       ...(metadata.description === undefined ? {} : { description: metadata.description }),
       optional: metadata.optional,
       nullable: metadata.nullable,
+      ...(metadata.hasDefault
+        ? { hasDefault: true, defaultValue: SchemaNodeEngine.#cloneValue(metadata.defaultValue) }
+        : {}),
       ...(metadata.passthrough ? { passthrough: true } : {}),
+      ...(metadata.passthroughAuditReason === undefined
+        ? {}
+        : { passthroughAuditReason: metadata.passthroughAuditReason }),
       ...(!strip && metadata.pii ? { pii: true } : {}),
       ...(!strip && metadata.secret ? { secret: true } : {}),
       ...(!strip && metadata.encrypted ? { encrypted: true } : {}),
@@ -148,6 +181,7 @@ export class SchemaNodeEngine {
       ...(metadata.min === undefined ? {} : { min: metadata.min }),
       ...(metadata.max === undefined ? {} : { max: metadata.max }),
       ...(metadata.pattern === undefined ? {} : { pattern: metadata.pattern }),
+      ...(metadata.patternFlags === undefined ? {} : { patternFlags: metadata.patternFlags }),
       ...(metadata.literalValue === undefined ? {} : { literalValue: metadata.literalValue }),
       ...(metadata.enumValues === undefined ? {} : { enumValues: [...metadata.enumValues] }),
       ...(properties === undefined ? {} : { properties }),
@@ -171,39 +205,466 @@ export class SchemaNodeEngine {
     };
   }
 
-  static #isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
+  static #freezeMetadata(metadata: SchemaMetadata): SchemaMetadata {
+    const normalized: SchemaMetadata = {
+      ...metadata,
+      ...(metadata.enumValues === undefined || Object.isFrozen(metadata.enumValues)
+        ? {}
+        : { enumValues: Object.freeze([...metadata.enumValues]) }),
+      ...(metadata.variants === undefined || Object.isFrozen(metadata.variants)
+        ? {}
+        : { variants: Object.freeze([...metadata.variants]) }),
+      ...(metadata.refinements === undefined || Object.isFrozen(metadata.refinements)
+        ? {}
+        : { refinements: Object.freeze([...metadata.refinements]) }),
+    };
+    return Object.freeze(normalized);
   }
 
-  static #compileValidator<TOutput>(
+  static #isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
+    if (typeof value !== "object" || value === null) {
+      return false;
+    }
+    const proto: unknown = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+  }
+
+  static #setSafeProperty(target: Record<string, unknown>, key: string, value: unknown): void {
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+
+  static #assertValidBounds(
+    kind: "string" | "array" | "number",
+    min: number | undefined,
+    max: number | undefined,
+  ): void {
+    if (min !== undefined) {
+      if (Number.isNaN(min)) {
+        throw new RangeError("Schema min bound cannot be NaN.");
+      }
+      if ((kind === "string" || kind === "array") && min < 0) {
+        throw new RangeError(`Schema ${kind} min length cannot be negative.`);
+      }
+    }
+    if (max !== undefined) {
+      if (Number.isNaN(max)) {
+        throw new RangeError("Schema max bound cannot be NaN.");
+      }
+      if ((kind === "string" || kind === "array") && max < 0) {
+        throw new RangeError(`Schema ${kind} max length cannot be negative.`);
+      }
+    }
+    if (min !== undefined && max !== undefined && min > max) {
+      throw new RangeError(`Schema min bound (${min}) cannot exceed max bound (${max}).`);
+    }
+  }
+
+  static #resolveMaxDepth(option: number | undefined, fallback: number): number {
+    if (option === undefined) {
+      return fallback;
+    }
+    if (!Number.isFinite(option) || !Number.isInteger(option) || option < 0) {
+      throw new RangeError("maxDepth must be a non-negative finite integer.");
+    }
+    return option;
+  }
+
+  static #resolveMaxRecordKeys(
+    option: number | undefined,
+    fallback: number | undefined,
+  ): number | undefined {
+    if (option === undefined) {
+      return fallback;
+    }
+    if (!Number.isFinite(option) || !Number.isInteger(option) || option < 0) {
+      throw new RangeError("maxRecordKeys must be a non-negative finite integer.");
+    }
+    return option;
+  }
+
+  static #cloneValue(value: unknown, seen = new WeakMap<object, unknown>()): unknown {
+    if (value === null || typeof value !== "object") {
+      return value;
+    }
+    const existing = seen.get(value);
+    if (existing !== undefined) {
+      return existing;
+    }
+    if (value instanceof Date) {
+      return new Date(value);
+    }
+    if (value instanceof Uint8Array) {
+      return new Uint8Array(value);
+    }
+    if (Array.isArray(value)) {
+      const copy: unknown[] = [];
+      seen.set(value, copy);
+      for (const item of value) {
+        copy.push(SchemaNodeEngine.#cloneValue(item, seen));
+      }
+      return copy;
+    }
+    if (SchemaNodeEngine.#isPlainObject(value)) {
+      const copy: Record<string, unknown> = {};
+      seen.set(value, copy);
+      for (const key of Object.keys(value)) {
+        if (Object.hasOwn(value, key)) {
+          SchemaNodeEngine.#setSafeProperty(
+            copy,
+            key,
+            SchemaNodeEngine.#cloneValue(value[key], seen),
+          );
+        }
+      }
+      return copy;
+    }
+    return value;
+  }
+
+  static #isLocalEmailChar(code: number): boolean {
+    if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
+      return true;
+    }
+    switch (code) {
+      case 33: // !
+      case 35: // #
+      case 36: // $
+      case 37: // %
+      case 38: // &
+      case 39: // '
+      case 42: // *
+      case 43: // +
+      case 45: // -
+      case 47: // /
+      case 61: // =
+      case 63: // ?
+      case 94: // ^
+      case 95: // _
+      case 96: // `
+      case 123: // {
+      case 124: // |
+      case 125: // }
+      case 126: {
+        // ~
+        return true;
+      }
+      default: {
+        return false;
+      }
+    }
+  }
+
+  static #isAsciiAlpha(code: number): boolean {
+    return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+  }
+
+  static #isAsciiDigit(code: number): boolean {
+    return code >= 48 && code <= 57;
+  }
+
+  static #isValidEmail(value: string): boolean {
+    const len = value.length;
+    if (len < 6 || len > 254) {
+      return false;
+    }
+    const atIndex = value.indexOf("@");
+    if (atIndex <= 0 || atIndex > 64 || atIndex !== value.lastIndexOf("@")) {
+      return false;
+    }
+    if (value.charCodeAt(0) === 46 || value.charCodeAt(atIndex - 1) === 46) {
+      return false;
+    }
+    let prevDot = false;
+    for (let i = 0; i < atIndex; i += 1) {
+      const code = value.charCodeAt(i);
+      if (code === 46) {
+        if (prevDot) {
+          return false;
+        }
+        prevDot = true;
+      } else {
+        if (!SchemaNodeEngine.#isLocalEmailChar(code)) {
+          return false;
+        }
+        prevDot = false;
+      }
+    }
+
+    const domainStart = atIndex + 1;
+    const domainLen = len - domainStart;
+    if (domainLen < 4 || domainLen > 253) {
+      return false;
+    }
+    if (value.charCodeAt(domainStart) === 46 || value.charCodeAt(len - 1) === 46) {
+      return false;
+    }
+
+    let labelStart = domainStart;
+    let labelCount = 0;
+    let lastLabelStart = domainStart;
+    let lastLabelEnd = len;
+
+    for (let i = domainStart; i <= len; i += 1) {
+      const isDot = i === len || value.charCodeAt(i) === 46;
+      if (isDot) {
+        const labelLen = i - labelStart;
+        if (labelLen < 1 || labelLen > 63) {
+          return false;
+        }
+        if (value.charCodeAt(labelStart) === 45 || value.charCodeAt(i - 1) === 45) {
+          return false;
+        }
+        labelCount += 1;
+        lastLabelStart = labelStart;
+        lastLabelEnd = i;
+        labelStart = i + 1;
+      } else {
+        const code = value.charCodeAt(i);
+        if (
+          !SchemaNodeEngine.#isAsciiAlpha(code) &&
+          !SchemaNodeEngine.#isAsciiDigit(code) &&
+          code !== 45
+        ) {
+          return false;
+        }
+      }
+    }
+
+    if (labelCount < 2) {
+      return false;
+    }
+
+    const tldLen = lastLabelEnd - lastLabelStart;
+    if (tldLen < 2) {
+      return false;
+    }
+    let allAlpha = true;
+    for (let i = lastLabelStart; i < lastLabelEnd; i += 1) {
+      if (!SchemaNodeEngine.#isAsciiAlpha(value.charCodeAt(i))) {
+        allAlpha = false;
+        break;
+      }
+    }
+    if (allAlpha) {
+      return true;
+    }
+    const tld = value.slice(lastLabelStart, lastLabelEnd).toLowerCase();
+    return tld.startsWith("xn--") && tld.length >= 6;
+  }
+
+  static #isValidIsoDateTime(value: string): boolean {
+    if (value.length < 20 || value.length > 35) {
+      return false;
+    }
+    const match = SchemaNodeEngine.#ISO_DATE_TIME_REGEX.exec(value);
+    if (match === null) {
+      return false;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = Number(match[6]);
+
+    if (month < 1 || month > 12) {
+      return false;
+    }
+    let maxDay: number = SchemaNodeEngine.#DAYS_IN_MONTH[month] ?? 0;
+    if (month === 2 && ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0)) {
+      maxDay = 29;
+    }
+    if (day < 1 || day > maxDay) {
+      return false;
+    }
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 60) {
+      return false;
+    }
+    if (match[7] !== undefined) {
+      const tzHour = Number(match[8]);
+      const tzMinute = Number(match[9]);
+      if (tzHour < 0 || tzHour > 23 || tzMinute < 0 || tzMinute > 59) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static #resolveChildInternal(
+    child: AnySchemaNode,
+  ): (
+    value: unknown,
+    path: string,
+    depth: number,
+    maxDepth: number,
+    maxRecordKeys: number | undefined,
+  ) => SchemaParseResult<unknown> {
+    const internalFactory = SchemaNodeEngine.#INTERNAL_COMPILERS.get(child);
+    if (internalFactory !== undefined) {
+      return internalFactory();
+    }
+    const compiled = child.compile();
+    return (
+      value: unknown,
+      path: string,
+      depth: number,
+      maxDepth: number,
+      maxRecordKeys: number | undefined,
+    ): SchemaParseResult<unknown> => {
+      if (depth > maxDepth) {
+        return err([
+          {
+            path,
+            code: "max_depth_exceeded",
+            message: `Maximum nesting depth of ${maxDepth} exceeded at "${path}".`,
+          },
+        ]);
+      }
+      return compiled(value, path, {
+        maxDepth: maxDepth - depth,
+        ...(maxRecordKeys === undefined ? {} : { maxRecordKeys }),
+      });
+    };
+  }
+
+  static #runRefinements(
+    value: unknown,
+    path: string,
+    refinements: readonly SchemaRefinement[],
+    mode: "value" | "undefined" | "null",
+  ): readonly FieldValidationIssue[] | null {
+    let issues: FieldValidationIssue[] | null = null;
+    for (const refinement of refinements) {
+      if (mode === "undefined" && refinement.runOnUndefined !== true) {
+        continue;
+      }
+      if (mode === "null" && refinement.runOnNull !== true) {
+        continue;
+      }
+      if (!refinement.predicate(value)) {
+        issues ??= [];
+        issues.push({
+          path,
+          code: refinement.code ?? "custom_refinement",
+          message: refinement.message ?? `Value at "${path}" failed validation refinement.`,
+        });
+      }
+    }
+    return issues;
+  }
+
+  static #compileInternal<TOutput>(
     kind: SchemaKind,
     metadata: SchemaMetadata,
-  ): CompiledValidator<TOutput> {
-    const compiledPattern = metadata.pattern === undefined ? null : new RegExp(metadata.pattern);
-    const compiledEntries: ReadonlyArray<readonly [string, CompiledValidator<unknown>]> | null =
+  ): (
+    value: unknown,
+    path: string,
+    depth: number,
+    maxDepth: number,
+    maxRecordKeys: number | undefined,
+  ) => SchemaParseResult<TOutput> {
+    const compiledPattern =
+      metadata.pattern === undefined ? null : new RegExp(metadata.pattern, metadata.patternFlags);
+    const compiledEntries: ReadonlyArray<
+      readonly [
+        string,
+        (
+          value: unknown,
+          path: string,
+          depth: number,
+          maxDepth: number,
+          maxRecordKeys: number | undefined,
+        ) => SchemaParseResult<unknown>,
+        boolean,
+      ]
+    > | null =
       metadata.shape === undefined
         ? null
-        : Object.entries(metadata.shape).map(([key, field]) => [key, field.compile()]);
-    const compiledElement = metadata.element === undefined ? null : metadata.element.compile();
+        : Object.entries(metadata.shape).map(([key, field]) => [
+            key,
+            SchemaNodeEngine.#resolveChildInternal(field),
+            SchemaNodeEngine.#DANGEROUS_KEYS.has(key),
+          ]);
+    const knownKeys =
+      metadata.passthrough && compiledEntries !== null
+        ? new Set(compiledEntries.map(([key]) => key))
+        : null;
+    const compiledElement =
+      metadata.element === undefined
+        ? null
+        : SchemaNodeEngine.#resolveChildInternal(metadata.element);
     const compiledValueSchema =
-      metadata.valueSchema === undefined ? null : metadata.valueSchema.compile();
+      metadata.valueSchema === undefined
+        ? null
+        : SchemaNodeEngine.#resolveChildInternal(metadata.valueSchema);
     const compiledVariants =
       metadata.variants === undefined
         ? null
-        : metadata.variants.map((variant) => variant.compile());
+        : metadata.variants.map((variant) => SchemaNodeEngine.#resolveChildInternal(variant));
     const enumSet = metadata.enumValues === undefined ? null : new Set(metadata.enumValues);
+    const refinements =
+      metadata.refinements !== undefined && metadata.refinements.length > 0
+        ? metadata.refinements
+        : null;
+    const shouldTrim = metadata.trim === true;
     const accept = (_candidate: unknown): _candidate is TOutput => kind.length > 0;
 
-    return (value: unknown, path = "$"): SchemaParseResult<TOutput> => {
+    return (
+      value: unknown,
+      path: string,
+      depth: number,
+      maxDepth: number,
+      maxRecordKeys: number | undefined,
+    ): SchemaParseResult<TOutput> => {
+      if (depth > maxDepth) {
+        return err([
+          {
+            path,
+            code: "max_depth_exceeded",
+            message: `Maximum nesting depth of ${maxDepth} exceeded at "${path}".`,
+          },
+        ]);
+      }
+
       if (value === undefined) {
         if (metadata.hasDefault) {
-          const fallback = metadata.defaultValue;
+          const fallback =
+            typeof metadata.defaultValue === "object" && metadata.defaultValue !== null
+              ? SchemaNodeEngine.#cloneValue(metadata.defaultValue)
+              : metadata.defaultValue;
+          if (refinements !== null) {
+            const refIssues = SchemaNodeEngine.#runRefinements(
+              fallback,
+              path,
+              refinements,
+              "value",
+            );
+            if (refIssues !== null) {
+              return err(refIssues);
+            }
+          }
           if (accept(fallback)) {
             return ok(fallback);
           }
         }
         const undefValue: unknown = undefined;
         if (metadata.optional && accept(undefValue)) {
+          if (refinements !== null) {
+            const refIssues = SchemaNodeEngine.#runRefinements(
+              undefValue,
+              path,
+              refinements,
+              "undefined",
+            );
+            if (refIssues !== null) {
+              return err(refIssues);
+            }
+          }
           return ok(undefValue);
         }
         return err([{ path, code: "required", message: `Field at "${path}" is required.` }]);
@@ -212,84 +673,108 @@ export class SchemaNodeEngine {
       if (value === null) {
         const nullValue: unknown = null;
         if (metadata.nullable && accept(nullValue)) {
+          if (refinements !== null) {
+            const refIssues = SchemaNodeEngine.#runRefinements(
+              nullValue,
+              path,
+              refinements,
+              "null",
+            );
+            if (refIssues !== null) {
+              return err(refIssues);
+            }
+          }
           return ok(nullValue);
         }
         return err([{ path, code: "non_nullable", message: `Field at "${path}" cannot be null.` }]);
       }
+
+      let resolvedValue: unknown;
 
       switch (kind) {
         case "string": {
           if (typeof value !== "string") {
             return err([{ path, code: "invalid_type", message: `Expected string at "${path}".` }]);
           }
-          const issues: FieldValidationIssue[] = [];
-          if (metadata.min !== undefined && value.length < metadata.min) {
+          const str = shouldTrim ? value.trim() : value;
+          if (metadata.max !== undefined && str.length > metadata.max) {
+            return err([
+              {
+                path,
+                code: "too_big",
+                message: `String at "${path}" must be at most ${metadata.max} characters.`,
+              },
+            ]);
+          }
+          let issues: FieldValidationIssue[] | null = null;
+          if (metadata.min !== undefined && str.length < metadata.min) {
+            issues ??= [];
             issues.push({
               path,
               code: "too_small",
               message: `String at "${path}" must be at least ${metadata.min} characters.`,
             });
           }
-          if (metadata.max !== undefined && value.length > metadata.max) {
-            issues.push({
-              path,
-              code: "too_big",
-              message: `String at "${path}" must be at most ${metadata.max} characters.`,
-            });
-          }
-          if (metadata.format === "email" && !SchemaNodeEngine.#EMAIL_REGEX.test(value)) {
+          if (metadata.format === "email" && !SchemaNodeEngine.#isValidEmail(str)) {
+            issues ??= [];
             issues.push({
               path,
               code: "invalid_email",
               message: `String at "${path}" must be a valid email address.`,
             });
           }
-          if (metadata.format === "uuid" && !SchemaNodeEngine.#UUID_REGEX.test(value)) {
+          if (
+            metadata.format === "uuid" &&
+            (str.length !== 36 || !SchemaNodeEngine.#UUID_REGEX.test(str))
+          ) {
+            issues ??= [];
             issues.push({
               path,
               code: "invalid_uuid",
               message: `String at "${path}" must be a valid UUID.`,
             });
           }
-          if (
-            metadata.format === "iso-date-time" &&
-            !SchemaNodeEngine.#ISO_DATE_TIME_REGEX.test(value)
-          ) {
+          if (metadata.format === "iso-date-time" && !SchemaNodeEngine.#isValidIsoDateTime(str)) {
+            issues ??= [];
             issues.push({
               path,
               code: "invalid_iso_datetime",
               message: `String at "${path}" must be a valid ISO-8601 date-time.`,
             });
           }
-          if (compiledPattern !== null && !compiledPattern.test(value)) {
-            issues.push({
-              path,
-              code: "invalid_pattern",
-              message: `String at "${path}" does not match required pattern.`,
-            });
+          if (compiledPattern !== null) {
+            compiledPattern.lastIndex = 0;
+            if (!compiledPattern.test(str)) {
+              issues ??= [];
+              issues.push({
+                path,
+                code: "invalid_pattern",
+                message: `String at "${path}" does not match required pattern.`,
+              });
+            }
           }
-          if (issues.length > 0) {
+          if (issues !== null) {
             return err(issues);
           }
-          if (accept(value)) {
-            return ok(value);
-          }
-          return err([{ path, code: "invalid_type", message: `Expected string at "${path}".` }]);
+          resolvedValue = str;
+          break;
         }
         case "number":
         case "integer": {
           if (typeof value !== "number" || !Number.isFinite(value)) {
             return err([{ path, code: "invalid_type", message: `Expected number at "${path}".` }]);
           }
-          const issues: FieldValidationIssue[] = [];
-          if (kind === "integer" && !Number.isInteger(value)) {
+          let issues: FieldValidationIssue[] | null = null;
+          if (kind === "integer" && !Number.isSafeInteger(value)) {
+            issues ??= [];
             issues.push({
               path,
               code: "invalid_integer",
-              message: `Number at "${path}" must be an integer.`,
+              message: `Number at "${path}" must be a safe integer.`,
             });
           }
           if (metadata.min !== undefined && value < metadata.min) {
+            issues ??= [];
             issues.push({
               path,
               code: "too_small",
@@ -297,31 +782,28 @@ export class SchemaNodeEngine {
             });
           }
           if (metadata.max !== undefined && value > metadata.max) {
+            issues ??= [];
             issues.push({
               path,
               code: "too_big",
               message: `Number at "${path}" must be at most ${metadata.max}.`,
             });
           }
-          if (issues.length > 0) {
+          if (issues !== null) {
             return err(issues);
           }
-          if (accept(value)) {
-            return ok(value);
-          }
-          return err([{ path, code: "invalid_type", message: `Expected number at "${path}".` }]);
+          resolvedValue = value;
+          break;
         }
         case "boolean": {
           if (typeof value !== "boolean") {
             return err([{ path, code: "invalid_type", message: `Expected boolean at "${path}".` }]);
           }
-          if (accept(value)) {
-            return ok(value);
-          }
-          return err([{ path, code: "invalid_type", message: `Expected boolean at "${path}".` }]);
+          resolvedValue = value;
+          break;
         }
         case "literal": {
-          if (value !== metadata.literalValue) {
+          if (value !== metadata.literalValue && !Object.is(value, metadata.literalValue)) {
             return err([
               {
                 path,
@@ -330,10 +812,8 @@ export class SchemaNodeEngine {
               },
             ]);
           }
-          if (accept(value)) {
-            return ok(value);
-          }
-          return err([{ path, code: "invalid_literal", message: `Invalid literal at "${path}".` }]);
+          resolvedValue = value;
+          break;
         }
         case "enum": {
           if (typeof value !== "string" || enumSet === null || !enumSet.has(value)) {
@@ -345,266 +825,560 @@ export class SchemaNodeEngine {
               },
             ]);
           }
-          if (accept(value)) {
-            return ok(value);
-          }
-          return err([{ path, code: "invalid_enum", message: `Invalid enum value at "${path}".` }]);
+          resolvedValue = value;
+          break;
         }
         case "object": {
           if (!SchemaNodeEngine.#isPlainObject(value)) {
             return err([{ path, code: "invalid_type", message: `Expected object at "${path}".` }]);
           }
-          const issues: FieldValidationIssue[] = [];
+          let issues: FieldValidationIssue[] | null = null;
           const sanitized: Record<string, unknown> = {};
-          const knownKeys = new Set<string>();
-          for (const [key, fieldValidator] of compiledEntries ?? []) {
-            knownKeys.add(key);
-            const fieldPath = path === "$" ? key : `${path}.${key}`;
-            const fieldResult = fieldValidator(value[key], fieldPath);
-            if (!fieldResult.ok) {
-              issues.push(...fieldResult.error);
-            } else if (fieldResult.value !== undefined) {
-              sanitized[key] = fieldResult.value;
-            }
-          }
-          if (metadata.passthrough) {
-            for (const [rawKey, rawVal] of Object.entries(value)) {
-              if (!knownKeys.has(rawKey)) {
-                sanitized[rawKey] = rawVal;
+          const nextDepth = depth + 1;
+          const isRoot = path === "$";
+          if (compiledEntries !== null) {
+            for (const entry of compiledEntries) {
+              const key = entry[0];
+              const fieldValidator = entry[1];
+              const isDangerous = entry[2];
+              const fieldPath = isRoot ? key : `${path}.${key}`;
+              const rawField = Object.hasOwn(value, key) ? value[key] : undefined;
+              const fieldResult = fieldValidator(
+                rawField,
+                fieldPath,
+                nextDepth,
+                maxDepth,
+                maxRecordKeys,
+              );
+              if (!fieldResult.ok) {
+                issues ??= [];
+                issues.push(...fieldResult.error);
+              } else if (fieldResult.value !== undefined) {
+                if (isDangerous) {
+                  Object.defineProperty(sanitized, key, {
+                    value: fieldResult.value,
+                    enumerable: true,
+                    writable: true,
+                    configurable: true,
+                  });
+                } else {
+                  sanitized[key] = fieldResult.value;
+                }
               }
             }
           }
-          if (issues.length > 0) {
+          if (metadata.passthrough) {
+            for (const rawKey of Object.keys(value)) {
+              if (SchemaNodeEngine.#DANGEROUS_KEYS.has(rawKey) || knownKeys?.has(rawKey) === true) {
+                continue;
+              }
+              if (Object.hasOwn(value, rawKey)) {
+                sanitized[rawKey] = value[rawKey];
+              }
+            }
+          }
+          if (issues !== null) {
             return err(issues);
           }
-          if (accept(sanitized)) {
-            return ok(sanitized);
-          }
-          return err([{ path, code: "invalid_type", message: `Expected object at "${path}".` }]);
+          resolvedValue = sanitized;
+          break;
         }
         case "array": {
           if (!Array.isArray(value)) {
             return err([{ path, code: "invalid_type", message: `Expected array at "${path}".` }]);
           }
-          const issues: FieldValidationIssue[] = [];
+          if (metadata.max !== undefined && value.length > metadata.max) {
+            return err([
+              {
+                path,
+                code: "too_big",
+                message: `Array at "${path}" must contain at most ${metadata.max} items.`,
+              },
+            ]);
+          }
+          let issues: FieldValidationIssue[] | null = null;
           if (metadata.min !== undefined && value.length < metadata.min) {
+            issues ??= [];
             issues.push({
               path,
               code: "too_small",
               message: `Array at "${path}" must contain at least ${metadata.min} items.`,
             });
           }
-          if (metadata.max !== undefined && value.length > metadata.max) {
-            issues.push({
-              path,
-              code: "too_big",
-              message: `Array at "${path}" must contain at most ${metadata.max} items.`,
-            });
-          }
+          const len = value.length;
           const outputItems: unknown[] = [];
           if (compiledElement !== null) {
-            for (const [index, item] of value.entries()) {
-              const itemResult = compiledElement(item, `${path}[${index}]`);
+            const nextDepth = depth + 1;
+            for (let index = 0; index < len; index += 1) {
+              const itemResult = compiledElement(
+                value[index],
+                `${path}[${index}]`,
+                nextDepth,
+                maxDepth,
+                maxRecordKeys,
+              );
               if (!itemResult.ok) {
+                issues ??= [];
                 issues.push(...itemResult.error);
               } else {
                 outputItems.push(itemResult.value);
               }
             }
           }
-          if (issues.length > 0) {
+          if (issues !== null) {
             return err(issues);
           }
-          if (accept(outputItems)) {
-            return ok(outputItems);
-          }
-          return err([{ path, code: "invalid_type", message: `Expected array at "${path}".` }]);
+          resolvedValue = outputItems;
+          break;
         }
         case "record": {
           if (!SchemaNodeEngine.#isPlainObject(value)) {
             return err([{ path, code: "invalid_type", message: `Expected record at "${path}".` }]);
           }
-          const issues: FieldValidationIssue[] = [];
+          const keys = Object.keys(value);
+          if (maxRecordKeys !== undefined && keys.length > maxRecordKeys) {
+            return err([
+              {
+                path,
+                code: "too_big",
+                message: `Record at "${path}" must contain at most ${maxRecordKeys} keys.`,
+              },
+            ]);
+          }
+          let issues: FieldValidationIssue[] | null = null;
           const sanitized: Record<string, unknown> = {};
+          const nextDepth = depth + 1;
+          const isRoot = path === "$";
           if (compiledValueSchema !== null) {
-            for (const [key, entryValue] of Object.entries(value)) {
-              const entryPath = path === "$" ? key : `${path}.${key}`;
-              const entryResult = compiledValueSchema(entryValue, entryPath);
+            for (const key of keys) {
+              if (SchemaNodeEngine.#DANGEROUS_KEYS.has(key) || !Object.hasOwn(value, key)) {
+                continue;
+              }
+              const entryPath = isRoot ? key : `${path}.${key}`;
+              const entryResult = compiledValueSchema(
+                value[key],
+                entryPath,
+                nextDepth,
+                maxDepth,
+                maxRecordKeys,
+              );
               if (!entryResult.ok) {
+                issues ??= [];
                 issues.push(...entryResult.error);
-              } else {
+              } else if (entryResult.value !== undefined) {
                 sanitized[key] = entryResult.value;
               }
             }
           }
-          if (issues.length > 0) {
+          if (issues !== null) {
             return err(issues);
           }
-          if (accept(sanitized)) {
-            return ok(sanitized);
-          }
-          return err([{ path, code: "invalid_type", message: `Expected record at "${path}".` }]);
+          resolvedValue = sanitized;
+          break;
         }
         case "union": {
-          for (const validator of compiledVariants ?? []) {
-            const candidate = validator(value, path);
-            if (candidate.ok && accept(candidate.value)) {
-              return ok(candidate.value);
+          let matched = false;
+          if (compiledVariants !== null) {
+            for (const validator of compiledVariants) {
+              const candidate = validator(value, path, depth, maxDepth, maxRecordKeys);
+              if (candidate.ok) {
+                resolvedValue = candidate.value;
+                matched = true;
+                break;
+              }
             }
           }
-          return err([
-            {
-              path,
-              code: "invalid_union",
-              message: `Value at "${path}" did not match any union variant.`,
-            },
-          ]);
+          if (!matched) {
+            return err([
+              {
+                path,
+                code: "invalid_union",
+                message: `Value at "${path}" did not match any union variant.`,
+              },
+            ]);
+          }
+          break;
         }
       }
+
+      if (refinements !== null) {
+        const refIssues = SchemaNodeEngine.#runRefinements(
+          resolvedValue,
+          path,
+          refinements,
+          "value",
+        );
+        if (refIssues !== null) {
+          return err(refIssues);
+        }
+      }
+
+      if (accept(resolvedValue)) {
+        return ok(resolvedValue);
+      }
+      return err([{ path, code: "invalid_type", message: `Invalid value at "${path}".` }]);
     };
   }
 
-  static #createBaseNode<TOutput>(kind: SchemaKind, metadata: SchemaMetadata): SchemaNode<TOutput> {
-    let cachedValidator: CompiledValidator<TOutput> | null = null;
-    const compile = (): CompiledValidator<TOutput> => {
-      cachedValidator ??= SchemaNodeEngine.#compileValidator<TOutput>(kind, metadata);
-      return cachedValidator;
+  static #appendRefinement(
+    metadata: SchemaMetadata,
+    predicate: (candidate: unknown) => boolean,
+    message: string | undefined,
+    code: string | undefined,
+  ): readonly SchemaRefinement[] {
+    const entry: SchemaRefinement = {
+      predicate,
+      ...(message === undefined ? {} : { message }),
+      ...(code === undefined ? {} : { code }),
+      ...(metadata.optional ? { runOnUndefined: true } : {}),
+      ...(metadata.nullable ? { runOnNull: true } : {}),
     };
-    return {
+    return Object.freeze([...(metadata.refinements ?? []), entry]);
+  }
+
+  static #createBaseNode<TOutput>(kind: SchemaKind, metadata: SchemaMetadata): SchemaNode<TOutput> {
+    const frozenMetadata = SchemaNodeEngine.#freezeMetadata(metadata);
+    let cachedInternal:
+      | ((
+          value: unknown,
+          path: string,
+          depth: number,
+          maxDepth: number,
+          maxRecordKeys: number | undefined,
+        ) => SchemaParseResult<TOutput>)
+      | null = null;
+    let cachedDefaultValidator: CompiledValidator<TOutput> | null = null;
+
+    const getInternal = (): ((
+      value: unknown,
+      path: string,
+      depth: number,
+      maxDepth: number,
+      maxRecordKeys: number | undefined,
+    ) => SchemaParseResult<TOutput>) => {
+      cachedInternal ??= SchemaNodeEngine.#compileInternal<TOutput>(kind, frozenMetadata);
+      return cachedInternal;
+    };
+
+    const compile = (options?: SchemaParseOptions): CompiledValidator<TOutput> => {
+      if (options === undefined) {
+        cachedDefaultValidator ??= (
+          value: unknown,
+          path = "$",
+          runtimeOptions?: SchemaParseOptions,
+        ): SchemaParseResult<TOutput> => {
+          const internal = getInternal();
+          if (runtimeOptions === undefined) {
+            return internal(value, path, 0, SchemaNodeEngine.#DEFAULT_MAX_DEPTH, undefined);
+          }
+          const maxDepth = SchemaNodeEngine.#resolveMaxDepth(
+            runtimeOptions.maxDepth,
+            SchemaNodeEngine.#DEFAULT_MAX_DEPTH,
+          );
+          const maxRecordKeys = SchemaNodeEngine.#resolveMaxRecordKeys(
+            runtimeOptions.maxRecordKeys,
+            undefined,
+          );
+          return internal(value, path, 0, maxDepth, maxRecordKeys);
+        };
+        return cachedDefaultValidator;
+      }
+
+      const defaultMaxDepth = SchemaNodeEngine.#resolveMaxDepth(
+        options.maxDepth,
+        SchemaNodeEngine.#DEFAULT_MAX_DEPTH,
+      );
+      const defaultMaxRecordKeys = SchemaNodeEngine.#resolveMaxRecordKeys(
+        options.maxRecordKeys,
+        undefined,
+      );
+      const internal = getInternal();
+      return (
+        value: unknown,
+        path = "$",
+        runtimeOptions?: SchemaParseOptions,
+      ): SchemaParseResult<TOutput> => {
+        if (runtimeOptions === undefined) {
+          return internal(value, path, 0, defaultMaxDepth, defaultMaxRecordKeys);
+        }
+        const maxDepth = SchemaNodeEngine.#resolveMaxDepth(
+          runtimeOptions.maxDepth,
+          defaultMaxDepth,
+        );
+        const maxRecordKeys = SchemaNodeEngine.#resolveMaxRecordKeys(
+          runtimeOptions.maxRecordKeys,
+          defaultMaxRecordKeys,
+        );
+        return internal(value, path, 0, maxDepth, maxRecordKeys);
+      };
+    };
+
+    const node: SchemaNode<TOutput> = {
       kind,
-      metadata,
+      metadata: frozenMetadata,
       compile,
-      parse: (value: unknown, path?: string): SchemaParseResult<TOutput> => compile()(value, path),
+      parse: (
+        value: unknown,
+        path?: string,
+        options?: SchemaParseOptions,
+      ): SchemaParseResult<TOutput> => compile()(value, path, options),
       optional: (): SchemaNode<TOutput | undefined> =>
         SchemaNodeEngine.#createBaseNode<TOutput | undefined>(kind, {
-          ...metadata,
+          ...frozenMetadata,
           optional: true,
         }),
       nullable: (): SchemaNode<TOutput | null> =>
-        SchemaNodeEngine.#createBaseNode<TOutput | null>(kind, { ...metadata, nullable: true }),
-      default: (value: TOutput): SchemaNode<TOutput> =>
-        SchemaNodeEngine.#createBaseNode<TOutput>(kind, {
-          ...metadata,
-          hasDefault: true,
-          defaultValue: value,
+        SchemaNodeEngine.#createBaseNode<TOutput | null>(kind, {
+          ...frozenMetadata,
+          nullable: true,
         }),
+      default: (value: TOutput): SchemaNode<TOutput> => {
+        const validation = compile()(value, "$");
+        if (!validation.ok) {
+          throw new TypeError(
+            `Invalid default value: ${validation.error.map((issue) => issue.message).join("; ")}`,
+          );
+        }
+        return SchemaNodeEngine.#createBaseNode<TOutput>(kind, {
+          ...frozenMetadata,
+          hasDefault: true,
+          defaultValue: SchemaNodeEngine.#cloneValue(validation.value),
+        });
+      },
       pii: (): SchemaNode<TOutput> =>
-        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...metadata, pii: true }),
+        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...frozenMetadata, pii: true }),
       secret: (): SchemaNode<TOutput> =>
-        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...metadata, secret: true }),
+        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...frozenMetadata, secret: true }),
       encrypted: (): SchemaNode<TOutput> =>
-        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...metadata, encrypted: true }),
+        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...frozenMetadata, encrypted: true }),
       blindIndexed: (): SchemaNode<TOutput> =>
-        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...metadata, blindIndexed: true }),
+        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...frozenMetadata, blindIndexed: true }),
       immutable: (): SchemaNode<TOutput> =>
-        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...metadata, immutable: true }),
+        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...frozenMetadata, immutable: true }),
       deprecated: (sunsetDate: string): SchemaNode<TOutput> =>
         SchemaNodeEngine.#createBaseNode<TOutput>(kind, {
-          ...metadata,
+          ...frozenMetadata,
           deprecatedSunsetDate: sunsetDate,
         }),
       describe: (description: string): SchemaNode<TOutput> =>
-        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...metadata, description }),
+        SchemaNodeEngine.#createBaseNode<TOutput>(kind, { ...frozenMetadata, description }),
+      refine: (
+        predicate: (value: TOutput) => boolean,
+        message?: string,
+        code?: string,
+      ): SchemaNode<TOutput> => {
+        const accept = (_candidate: unknown): _candidate is TOutput => kind.length > 0;
+        return SchemaNodeEngine.#createBaseNode<TOutput>(kind, {
+          ...frozenMetadata,
+          refinements: SchemaNodeEngine.#appendRefinement(
+            frozenMetadata,
+            (candidate: unknown): boolean => (accept(candidate) ? predicate(candidate) : false),
+            message,
+            code,
+          ),
+        });
+      },
     };
+
+    SchemaNodeEngine.#INTERNAL_COMPILERS.set(node, getInternal);
+    return node;
+  }
+
+  static #registerSpecializedInternal(specialized: AnySchemaNode, base: AnySchemaNode): void {
+    const internalFactory = SchemaNodeEngine.#INTERNAL_COMPILERS.get(base);
+    if (internalFactory !== undefined) {
+      SchemaNodeEngine.#INTERNAL_COMPILERS.set(specialized, internalFactory);
+    }
   }
 
   static #createStringNode(metadata: SchemaMetadata): StringSchemaNode {
     const base = SchemaNodeEngine.#createBaseNode<string>("string", metadata);
-    return {
+    const frozenMetadata = base.metadata;
+    const node: StringSchemaNode = {
       ...base,
-      min: (length: number): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, min: length }),
-      max: (length: number): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, max: length }),
+      min: (length: number): StringSchemaNode => {
+        SchemaNodeEngine.#assertValidBounds("string", length, frozenMetadata.max);
+        return SchemaNodeEngine.#createStringNode({ ...frozenMetadata, min: length });
+      },
+      max: (length: number): StringSchemaNode => {
+        SchemaNodeEngine.#assertValidBounds("string", frozenMetadata.min, length);
+        return SchemaNodeEngine.#createStringNode({ ...frozenMetadata, max: length });
+      },
+      trim: (): StringSchemaNode =>
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, trim: true }),
       email: (): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, format: "email" }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, format: "email" }),
       uuid: (): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, format: "uuid" }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, format: "uuid" }),
       isoDateTime: (): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, format: "iso-date-time" }),
-      pattern: (regex: RegExp): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, pattern: regex.source }),
-      pii: (): StringSchemaNode => SchemaNodeEngine.#createStringNode({ ...metadata, pii: true }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, format: "iso-date-time" }),
+      pattern: (regex: RegExp): StringSchemaNode => {
+        const { patternFlags: _previousFlags, ...rest } = frozenMetadata;
+        return SchemaNodeEngine.#createStringNode({
+          ...rest,
+          pattern: regex.source,
+          ...(regex.flags.length > 0 ? { patternFlags: regex.flags } : {}),
+        });
+      },
+      pii: (): StringSchemaNode =>
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, pii: true }),
       secret: (): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, secret: true }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, secret: true }),
       encrypted: (): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, encrypted: true }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, encrypted: true }),
       blindIndexed: (): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, blindIndexed: true }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, blindIndexed: true }),
       immutable: (): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, immutable: true }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, immutable: true }),
       deprecated: (sunsetDate: string): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, deprecatedSunsetDate: sunsetDate }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, deprecatedSunsetDate: sunsetDate }),
       describe: (description: string): StringSchemaNode =>
-        SchemaNodeEngine.#createStringNode({ ...metadata, description }),
+        SchemaNodeEngine.#createStringNode({ ...frozenMetadata, description }),
+      refine: (
+        predicate: (value: string) => boolean,
+        message?: string,
+        code?: string,
+      ): StringSchemaNode =>
+        SchemaNodeEngine.#createStringNode(base.refine(predicate, message, code).metadata),
     };
+    SchemaNodeEngine.#registerSpecializedInternal(node, base);
+    return node;
   }
 
   static #createNumberNode(kind: "number" | "integer", metadata: SchemaMetadata): NumberSchemaNode {
     const base = SchemaNodeEngine.#createBaseNode<number>(kind, metadata);
-    return {
+    const frozenMetadata = base.metadata;
+    const node: NumberSchemaNode = {
       ...base,
-      min: (value: number): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, min: value }),
-      max: (value: number): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, max: value }),
-      int: (): NumberSchemaNode => SchemaNodeEngine.#createNumberNode("integer", metadata),
+      min: (value: number): NumberSchemaNode => {
+        SchemaNodeEngine.#assertValidBounds("number", value, frozenMetadata.max);
+        return SchemaNodeEngine.#createNumberNode(kind, { ...frozenMetadata, min: value });
+      },
+      max: (value: number): NumberSchemaNode => {
+        SchemaNodeEngine.#assertValidBounds("number", frozenMetadata.min, value);
+        return SchemaNodeEngine.#createNumberNode(kind, { ...frozenMetadata, max: value });
+      },
+      int: (): NumberSchemaNode => SchemaNodeEngine.#createNumberNode("integer", frozenMetadata),
       pii: (): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, pii: true }),
+        SchemaNodeEngine.#createNumberNode(kind, { ...frozenMetadata, pii: true }),
       secret: (): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, secret: true }),
+        SchemaNodeEngine.#createNumberNode(kind, { ...frozenMetadata, secret: true }),
       encrypted: (): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, encrypted: true }),
+        SchemaNodeEngine.#createNumberNode(kind, { ...frozenMetadata, encrypted: true }),
       blindIndexed: (): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, blindIndexed: true }),
+        SchemaNodeEngine.#createNumberNode(kind, { ...frozenMetadata, blindIndexed: true }),
       immutable: (): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, immutable: true }),
+        SchemaNodeEngine.#createNumberNode(kind, { ...frozenMetadata, immutable: true }),
       deprecated: (sunsetDate: string): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, deprecatedSunsetDate: sunsetDate }),
+        SchemaNodeEngine.#createNumberNode(kind, {
+          ...frozenMetadata,
+          deprecatedSunsetDate: sunsetDate,
+        }),
       describe: (description: string): NumberSchemaNode =>
-        SchemaNodeEngine.#createNumberNode(kind, { ...metadata, description }),
+        SchemaNodeEngine.#createNumberNode(kind, { ...frozenMetadata, description }),
+      refine: (
+        predicate: (value: number) => boolean,
+        message?: string,
+        code?: string,
+      ): NumberSchemaNode =>
+        SchemaNodeEngine.#createNumberNode(kind, base.refine(predicate, message, code).metadata),
     };
+    SchemaNodeEngine.#registerSpecializedInternal(node, base);
+    return node;
   }
 
   static #createObjectNode<TShape extends SchemaShape>(
     shape: TShape,
     metadata: SchemaMetadata,
   ): ObjectSchemaNode<TShape> {
-    const base = SchemaNodeEngine.#createBaseNode<InferObjectShape<TShape>>("object", metadata);
-    return {
+    const frozenShape: TShape = Object.isFrozen(shape) ? shape : Object.freeze({ ...shape });
+    const base = SchemaNodeEngine.#createBaseNode<InferObjectShape<TShape>>("object", {
+      ...metadata,
+      shape: frozenShape,
+    });
+    const frozenMetadata = base.metadata;
+    const node: ObjectSchemaNode<TShape> = {
       ...base,
-      shape,
+      shape: frozenShape,
       passthrough: (auditReason: string): ObjectSchemaNode<TShape> => {
         if (auditReason.trim().length === 0) {
           throw new TypeError("Object passthrough requires a non-empty audit justification.");
         }
-        return SchemaNodeEngine.#createObjectNode(shape, { ...metadata, passthrough: true });
+        return SchemaNodeEngine.#createObjectNode(frozenShape, {
+          ...frozenMetadata,
+          passthrough: true,
+          passthroughAuditReason: auditReason,
+        });
       },
+      pii: (): ObjectSchemaNode<TShape> =>
+        SchemaNodeEngine.#createObjectNode(frozenShape, { ...frozenMetadata, pii: true }),
+      secret: (): ObjectSchemaNode<TShape> =>
+        SchemaNodeEngine.#createObjectNode(frozenShape, { ...frozenMetadata, secret: true }),
+      encrypted: (): ObjectSchemaNode<TShape> =>
+        SchemaNodeEngine.#createObjectNode(frozenShape, { ...frozenMetadata, encrypted: true }),
+      blindIndexed: (): ObjectSchemaNode<TShape> =>
+        SchemaNodeEngine.#createObjectNode(frozenShape, { ...frozenMetadata, blindIndexed: true }),
+      immutable: (): ObjectSchemaNode<TShape> =>
+        SchemaNodeEngine.#createObjectNode(frozenShape, { ...frozenMetadata, immutable: true }),
       describe: (description: string): ObjectSchemaNode<TShape> =>
-        SchemaNodeEngine.#createObjectNode(shape, { ...metadata, description }),
+        SchemaNodeEngine.#createObjectNode(frozenShape, { ...frozenMetadata, description }),
       deprecated: (sunsetDate: string): ObjectSchemaNode<TShape> =>
-        SchemaNodeEngine.#createObjectNode(shape, {
-          ...metadata,
+        SchemaNodeEngine.#createObjectNode(frozenShape, {
+          ...frozenMetadata,
           deprecatedSunsetDate: sunsetDate,
         }),
+      refine: (
+        predicate: (value: InferObjectShape<TShape>) => boolean,
+        message?: string,
+        code?: string,
+      ): ObjectSchemaNode<TShape> =>
+        SchemaNodeEngine.#createObjectNode(
+          frozenShape,
+          base.refine(predicate, message, code).metadata,
+        ),
     };
+    SchemaNodeEngine.#registerSpecializedInternal(node, base);
+    return node;
   }
 
   static #createArrayNode<TElement>(metadata: SchemaMetadata): ArraySchemaNode<TElement> {
     const base = SchemaNodeEngine.#createBaseNode<readonly TElement[]>("array", metadata);
-    return {
+    const frozenMetadata = base.metadata;
+    const node: ArraySchemaNode<TElement> = {
       ...base,
-      min: (length: number): ArraySchemaNode<TElement> =>
-        SchemaNodeEngine.#createArrayNode<TElement>({ ...metadata, min: length }),
-      max: (length: number): ArraySchemaNode<TElement> =>
-        SchemaNodeEngine.#createArrayNode<TElement>({ ...metadata, max: length }),
+      min: (length: number): ArraySchemaNode<TElement> => {
+        SchemaNodeEngine.#assertValidBounds("array", length, frozenMetadata.max);
+        return SchemaNodeEngine.#createArrayNode<TElement>({ ...frozenMetadata, min: length });
+      },
+      max: (length: number): ArraySchemaNode<TElement> => {
+        SchemaNodeEngine.#assertValidBounds("array", frozenMetadata.min, length);
+        return SchemaNodeEngine.#createArrayNode<TElement>({ ...frozenMetadata, max: length });
+      },
+      pii: (): ArraySchemaNode<TElement> =>
+        SchemaNodeEngine.#createArrayNode<TElement>({ ...frozenMetadata, pii: true }),
+      secret: (): ArraySchemaNode<TElement> =>
+        SchemaNodeEngine.#createArrayNode<TElement>({ ...frozenMetadata, secret: true }),
+      encrypted: (): ArraySchemaNode<TElement> =>
+        SchemaNodeEngine.#createArrayNode<TElement>({ ...frozenMetadata, encrypted: true }),
+      blindIndexed: (): ArraySchemaNode<TElement> =>
+        SchemaNodeEngine.#createArrayNode<TElement>({ ...frozenMetadata, blindIndexed: true }),
+      immutable: (): ArraySchemaNode<TElement> =>
+        SchemaNodeEngine.#createArrayNode<TElement>({ ...frozenMetadata, immutable: true }),
       describe: (description: string): ArraySchemaNode<TElement> =>
-        SchemaNodeEngine.#createArrayNode<TElement>({ ...metadata, description }),
+        SchemaNodeEngine.#createArrayNode<TElement>({ ...frozenMetadata, description }),
       deprecated: (sunsetDate: string): ArraySchemaNode<TElement> =>
         SchemaNodeEngine.#createArrayNode<TElement>({
-          ...metadata,
+          ...frozenMetadata,
           deprecatedSunsetDate: sunsetDate,
         }),
+      refine: (
+        predicate: (value: readonly TElement[]) => boolean,
+        message?: string,
+        code?: string,
+      ): ArraySchemaNode<TElement> =>
+        SchemaNodeEngine.#createArrayNode<TElement>(base.refine(predicate, message, code).metadata),
     };
+    SchemaNodeEngine.#registerSpecializedInternal(node, base);
+    return node;
   }
 }

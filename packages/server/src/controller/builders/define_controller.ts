@@ -15,11 +15,12 @@ export function defineController<
   readonly name?: string;
   readonly contract: ContractDef<TInput, TOutput, TErrors>;
   readonly inject: TDeps;
+  readonly successStatusCode?: number;
   readonly authorize?: (ctx: {
     readonly actor: ControllerContext<Infer<TInput>, ResolveDeps<TDeps>>["context"]["actor"];
     readonly tenantId: string | null;
     readonly input: Infer<TInput>;
-  }) => boolean;
+  }) => Promise<boolean> | boolean;
   readonly handle: (
     ctx: ControllerContext<Infer<TInput>, ResolveDeps<TDeps>>,
   ) => Promise<Result<Infer<TOutput>, ControllerErrorUnion<TErrors>>>;
@@ -27,13 +28,50 @@ export function defineController<
     ctx: ControllerContext<Infer<TInput>, ResolveDeps<TDeps>>,
   ) => AsyncIterable<Infer<TOutput>>;
 }): ControllerDefinition<TInput, TOutput, TErrors, TDeps> {
-  const name =
+  const rawName =
     config.name ?? config.contract.name ?? `${config.contract.protocol}:${config.contract.path}`;
-  const isTypedInput = (_val: unknown): _val is Infer<TInput> => name.length > 0;
-  const isTypedDeps = (_val: unknown): _val is ResolveDeps<TDeps> => name.length > 0;
+  const name = rawName.trim();
+  if (name.length === 0) {
+    throw new RangeError("Controller name must be a non-empty string.");
+  }
 
+  if (
+    config.successStatusCode !== undefined &&
+    (!Number.isInteger(config.successStatusCode) ||
+      config.successStatusCode < 100 ||
+      config.successStatusCode > 599)
+  ) {
+    throw new RangeError(
+      "Controller successStatusCode must be an integer HTTP status code between 100 and 599.",
+    );
+  }
+
+  const requiredDepKeys = Object.keys(config.inject);
+  const inputAllowsUndefined =
+    config.contract.input.metadata.optional || config.contract.input.metadata.hasDefault;
+
+  const isTypedInput = (val: unknown): val is Infer<TInput> =>
+    val !== undefined || inputAllowsUndefined;
+
+  const isTypedDeps = (val: unknown): val is ResolveDeps<TDeps> => {
+    if (typeof val !== "object" || val === null) {
+      return false;
+    }
+    for (const key of requiredDepKeys) {
+      if (!Object.hasOwn(val, key)) {
+        return false;
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(val, key);
+      if (descriptor?.value === undefined) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const authorizeFn = config.authorize;
   const authorize =
-    config.authorize === undefined
+    authorizeFn === undefined
       ? undefined
       : (ctx: {
           readonly actor: ControllerContext<
@@ -42,14 +80,11 @@ export function defineController<
           >["context"]["actor"];
           readonly tenantId: string | null;
           readonly input: unknown;
-        }): boolean => {
+        }): Promise<boolean> | boolean => {
           if (!isTypedInput(ctx.input)) {
             return false;
           }
-          return (
-            config.authorize?.({ actor: ctx.actor, tenantId: ctx.tenantId, input: ctx.input }) ??
-            true
-          );
+          return authorizeFn({ actor: ctx.actor, tenantId: ctx.tenantId, input: ctx.input });
         };
 
   const handle = async (
@@ -66,14 +101,14 @@ export function defineController<
     });
   };
 
+  const streamFn = config.stream;
   const stream =
-    config.stream === undefined
+    streamFn === undefined
       ? undefined
       : (
           ctx: ControllerContext<unknown, Readonly<Record<string, unknown>>>,
         ): AsyncIterable<Infer<TOutput>> => {
-          const streamFn = config.stream;
-          if (streamFn === undefined || !isTypedInput(ctx.input) || !isTypedDeps(ctx.deps)) {
+          if (!isTypedInput(ctx.input) || !isTypedDeps(ctx.deps)) {
             throw new Error(`Invalid controller stream context for "${name}".`);
           }
           return streamFn({
@@ -88,6 +123,9 @@ export function defineController<
     name,
     contract: config.contract,
     inject: config.inject,
+    ...(config.successStatusCode === undefined
+      ? {}
+      : { successStatusCode: config.successStatusCode }),
     ...(authorize === undefined ? {} : { authorize }),
     handle,
     ...(stream === undefined ? {} : { stream }),

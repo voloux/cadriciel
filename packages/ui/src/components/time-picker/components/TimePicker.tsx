@@ -11,9 +11,9 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useScrubDrag } from "../../../hooks/use_scrub_drag.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { TimePickerController } from "../controllers/time_picker_controller.js";
 import { TimePickerStyleResolver } from "../styles/time_picker_style_resolver.js";

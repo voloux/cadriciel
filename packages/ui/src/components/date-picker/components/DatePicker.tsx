@@ -18,9 +18,9 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useAdaptivePresentation } from "../../../hooks/use_adaptive_presentation.js";
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { Calendar } from "../../calendar/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { DatePickerController } from "../controllers/date_picker_controller.js";
@@ -41,6 +41,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const { direction } = useVolouxContext();
   const { locale: contextLocale, messages } = useVolouxMessages();
   const resolvedLocale = props.locale ?? contextLocale;
+  const resolvedCalendar = props.calendar ?? config.defaults.date.calendar;
+  const resolvedTimeZone = props.timeZone ?? config.defaults.date.timeZone;
+  const isSegmented = props.segmented ?? config.defaults.date.segmented;
   const schemeTokens = tokens[scheme];
   const formField = useContext(FormFieldContext);
   const reducedMotion = useReducedMotion();
@@ -141,7 +144,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
       >
-        {props.segmented === true ? (
+        {isSegmented ? (
           <DatePickerSegmentedInput
             activeBg={schemeTokens.ramps[tone].step3}
             activeColor={schemeTokens.ramps[tone].step11}
@@ -408,7 +411,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               ) : null}
 
               <Calendar
-                calendar={props.calendar}
+                calendar={resolvedCalendar}
                 disabledDates={props.disabledDates}
                 embedded
                 firstDayOfWeek={props.firstDayOfWeek}
@@ -430,7 +433,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   formField?.notifyChange();
                 }}
                 testId={prefix !== undefined ? `${prefix}calendar` : undefined}
-                timeZone={props.timeZone}
+                timeZone={resolvedTimeZone}
                 todayDate={todayDate}
                 tone={tone}
                 value={state.selectedIso}

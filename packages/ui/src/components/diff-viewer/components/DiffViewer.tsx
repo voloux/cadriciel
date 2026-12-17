@@ -5,8 +5,8 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { DiffViewerController } from "../controllers/diff_viewer_controller.js";
 import { DiffViewerStyleResolver } from "../styles/diff_viewer_style_resolver.js";
 

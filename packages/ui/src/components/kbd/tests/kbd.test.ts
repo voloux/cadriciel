@@ -100,6 +100,7 @@ await describe("Kbd", async () => {
     );
     assert.ok(html.includes("<kbd"));
     assert.ok(html.includes("⌘"));
+    assert.ok(html.includes('translate="no"'));
   });
 
   await it("resolves platform and sequence state via KbdModel and KbdController", () => {

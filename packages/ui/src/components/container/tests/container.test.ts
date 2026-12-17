@@ -84,4 +84,26 @@ await describe("Container", async () => {
     assert.deepEqual(ContainerController.HORIZONTAL_SAFE_EDGES, ["left", "right"]);
     assert.equal(typeof ContainerStyleResolver.resolve, "function");
   });
+
+  await it("respects config.layout.containerQueries and containerQuery/containerName props", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", layout: { containerQueries: true } } },
+        createElement(Container, { testId: "cq-on", containerName: "page" }, "On"),
+        createElement(Container, { testId: "cq-off", containerQuery: false }, "Off"),
+      ),
+    );
+
+    try {
+      const onEl = tree.getByTestId("cq-on");
+      assert.equal(onEl.style.containerType, "inline-size");
+      assert.equal(onEl.style.containerName, "page");
+
+      const offEl = tree.getByTestId("cq-off");
+      assert.equal(offEl.style.containerType, "");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

@@ -12,10 +12,10 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { usePinchPanZoom } from "../../../hooks/use_pinch_pan_zoom.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { mapSurfaceDefaults } from "../constants/map_surface_defaults.js";
 import { MapSurfaceController } from "../controllers/map_surface_controller.js";
 import { MapSurfaceStyleResolver } from "../styles/map_surface_style_resolver.js";

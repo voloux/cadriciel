@@ -4,7 +4,7 @@
 
 ## Prerequisites and Installation
 
-Install `@voloux/ui` alongside React `>=19.0.0` and your target platform runtime (`react-dom >=19.0.0` for Web and Electron renderers or `react-native >=0.76.0` for mobile; both platform peers are optional).
+Install `@voloux/ui` alongside React `>=19.0.0` and the target platform runtime (`react-dom >=19.0.0` for Web and Electron renderers or `react-native >=0.76.0` for mobile; both platform peers are optional).
 
 ```bash
 pnpm add @voloux/ui react react-dom
@@ -26,7 +26,7 @@ Running the bundled `voloux-ui` CLI requires Node.js `>=22.0.0`.
    npx voloux-ui init --preset liquid-glass
    ```
 
-2. **Wrap your app in `VolouxProvider`:** Pass the configuration and render any of the 126 components or 2,078 embedded icons.
+2. **Wrap the application in `VolouxProvider`:** Pass the configuration and render any of the 126 components or 2,078 embedded icons.
 
    ```tsx
    import { Button, Icon, Stack, VolouxProvider } from "@voloux/ui";
@@ -45,7 +45,7 @@ Running the bundled `voloux-ui` CLI requires Node.js `>=22.0.0`.
    }
    ```
 
-3. **Verify your configuration and contrast:** Run both CLI checks before shipping.
+3. **Verify configuration and contrast:** Run both CLI checks before shipping.
 
    ```bash
    npx voloux-ui validate voloux.config.json
@@ -58,7 +58,7 @@ Running the bundled `voloux-ui` CLI requires Node.js `>=22.0.0`.
 
 | Subpath                 | Contents                                                                                                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@voloux/ui`            | Root barrel with all 126 components, eight interaction hooks, `VolouxProvider`, `ElectronAdapterContext`, token controllers, and config controllers                          |
+| `@voloux/ui`            | Root barrel with all 126 components, nine interaction hooks, `VolouxProvider`, `ElectronAdapterContext`, token controllers, and config controllers                           |
 | `@voloux/ui/config`     | `ConfigController`, `ConfigModel`, `ConfigSchemaModel`, `configSchema`, `presetDefinitions`, and `validPresets`                                                              |
 | `@voloux/ui/tokens`     | `TokenCompilerController`, `ContrastAuditController`, `ColorSpaceController`, `ContrastGuardModel`, `WebCssView`, `TailwindThemeCssView`, and `NativeTokenModuleView`        |
 | `@voloux/ui/core`       | Shared MVC base classes (`BaseModel`, `BaseController`, `BaseView`, `BaseStyleResolver`, `useMvcController`), `ElectronBridgeController`, and state machine modules          |

@@ -14,6 +14,7 @@ export interface ToggleButtonProps {
   readonly tone?: SemanticTone | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
   readonly size?: ButtonSize | undefined;
+  readonly shape?: "rounded" | "pill" | "sharp" | undefined;
   readonly disabled?: boolean | undefined;
   readonly accessibleDisabled?: boolean | undefined;
   readonly leadingIcon?: ReactNode | undefined;

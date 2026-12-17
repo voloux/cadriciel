@@ -5,4 +5,5 @@ export interface PoolConfig {
   readonly idleTimeoutMs?: number;
   readonly maxLifetimeMs?: number;
   readonly healthProbeIntervalMs?: number;
+  readonly leakDetectionThresholdMs?: number;
 }

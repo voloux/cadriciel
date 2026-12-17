@@ -9,11 +9,11 @@ import { ConcentricRadiusContext } from "../../../context/concentric_radius_cont
 import { InheritedTextStyleContext } from "../../../context/inherited_text_style_context.js";
 import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
-import { usePrefersContrast } from "../../../hooks/use_prefers_contrast.native.js";
-import { useProviderTheme } from "../../../hooks/use_provider_theme.js";
-import { useReducedTransparency } from "../../../hooks/use_reduced_transparency.native.js";
-import { useResolvedDirection } from "../../../hooks/use_resolved_direction.native.js";
-import { useSystemScheme } from "../../../hooks/use_system_scheme.native.js";
+import { usePrefersContrast } from "../../../hooks/use-prefers-contrast/index.native.js";
+import { useProviderTheme } from "../../../hooks/use-provider-theme/index.js";
+import { useReducedTransparency } from "../../../hooks/use-reduced-transparency/index.native.js";
+import { useResolvedDirection } from "../../../hooks/use-resolved-direction/index.native.js";
+import { useSystemScheme } from "../../../hooks/use-system-scheme/index.native.js";
 import { LiveAnnouncerRegion } from "../../live-announcer-region/components/LiveAnnouncerRegion.native.js";
 import { VolouxProviderController } from "../controllers/voloux_provider_controller.js";
 
@@ -41,7 +41,7 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     sourceConfig,
     config: resolvedConfig,
     tokens,
-  } = useProviderTheme(props.config, parentCtx);
+  } = useProviderTheme(props.config, parentCtx, prefersContrastMore);
 
   const scheme = VolouxProviderController.resolveScheme(
     providerState,

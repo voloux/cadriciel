@@ -7,7 +7,7 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useStaggerDelay } from "../../../hooks/use_stagger_delay.js";
+import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { FileUploadController } from "../controllers/file_upload_controller.js";
 import { formatFileSize } from "../utils/format_file_size.js";

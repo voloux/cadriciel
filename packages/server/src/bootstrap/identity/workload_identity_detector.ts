@@ -5,11 +5,16 @@ import type { WorkloadIdentityInfo } from "../types/workload_identity_info.js";
 export class WorkloadIdentityDetector {
   static detect(
     env: Readonly<Record<string, string | undefined>> = processEnv,
+    options?: { readonly strictWorkloadMarkers?: boolean | undefined },
   ): WorkloadIdentityInfo {
+    const strict = options?.strictWorkloadMarkers === true;
+
     if (
-      env["AWS_WEB_IDENTITY_TOKEN_FILE"] !== undefined ||
-      env["AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"] !== undefined ||
-      env["AWS_LAMBDA_FUNCTION_NAME"] !== undefined
+      WorkloadIdentityDetector.#hasNonEmpty(env, "AWS_WEB_IDENTITY_TOKEN_FILE") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "AWS_CONTAINER_CREDENTIALS_FULL_URI") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "AWS_LAMBDA_FUNCTION_NAME")
     ) {
       return {
         provider: "aws",
@@ -21,9 +26,10 @@ export class WorkloadIdentityDetector {
     }
 
     if (
-      env["GOOGLE_CLOUD_PROJECT"] !== undefined ||
-      env["K_SERVICE"] !== undefined ||
-      env["GCE_METADATA_HOST"] !== undefined
+      WorkloadIdentityDetector.#hasNonEmpty(env, "K_SERVICE") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "CLOUD_RUN_JOB") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "GCE_METADATA_HOST") ||
+      (!strict && WorkloadIdentityDetector.#hasNonEmpty(env, "GOOGLE_CLOUD_PROJECT"))
     ) {
       return {
         provider: "gcp",
@@ -35,9 +41,10 @@ export class WorkloadIdentityDetector {
     }
 
     if (
-      env["AZURE_FEDERATED_TOKEN_FILE"] !== undefined ||
-      env["MSI_ENDPOINT"] !== undefined ||
-      env["IDENTITY_ENDPOINT"] !== undefined
+      WorkloadIdentityDetector.#hasNonEmpty(env, "AZURE_FEDERATED_TOKEN_FILE") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "MSI_ENDPOINT") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "IDENTITY_ENDPOINT") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "CONTAINER_APP_NAME")
     ) {
       return {
         provider: "azure",
@@ -48,7 +55,10 @@ export class WorkloadIdentityDetector {
       };
     }
 
-    if (env["VAULT_ADDR"] !== undefined || env["KUBERNETES_SERVICE_HOST"] !== undefined) {
+    if (
+      WorkloadIdentityDetector.#hasNonEmpty(env, "VAULT_ADDR") ||
+      WorkloadIdentityDetector.#hasNonEmpty(env, "KUBERNETES_SERVICE_HOST")
+    ) {
       return {
         provider: "kubernetes-vault",
         mechanism: "Projected OIDC ServiceAccount JWT / SPIFFE",
@@ -65,5 +75,10 @@ export class WorkloadIdentityDetector {
       secretSource: "Local In-Memory / Dev Vault",
       dbAuthMode: "Local Container / IAM Proxy",
     };
+  }
+
+  static #hasNonEmpty(env: Readonly<Record<string, string | undefined>>, key: string): boolean {
+    const val = env[key];
+    return typeof val === "string" && val.trim().length > 0;
   }
 }

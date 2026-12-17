@@ -2,7 +2,7 @@ import { MotionView } from "@voloux/ui/motion";
 import { TextPrimitive } from "@voloux/ui/primitives";
 import { InteractiveSurface } from "@voloux/ui/surface";
 
-import { useStaggerDelay } from "../../../hooks/use_stagger_delay.js";
+import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 import { IconSlot } from "../../../shared/index.js";
 import { FloatingActionButtonController } from "../controllers/floating_action_button_controller.js";
 

@@ -20,6 +20,7 @@ export interface PasswordInputProps {
   readonly required?: boolean | undefined;
   readonly autoComplete?: string | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
+  readonly shape?: "rounded" | "pill" | "sharp" | undefined;
   readonly name?: string | undefined;
   readonly id?: string | undefined;
   readonly ariaLabel?: string | undefined;

@@ -109,10 +109,10 @@ export { NativeStyleNormalizerController } from "./controllers/native_style_norm
 export { OutsidePressController } from "./controllers/outside_press_controller.js";
 export { PlatformDetectorController } from "./controllers/platform_detector_controller.electron.js";
 export { ViewportController } from "./controllers/viewport_controller.js";
-export { useClipboard } from "./hooks/use_clipboard.electron.js";
-export { useKeyboardHeight } from "./hooks/use_keyboard_height.electron.js";
-export { useOutsidePress } from "./hooks/use_outside_press.electron.js";
-export { useViewport } from "./hooks/use_viewport.electron.js";
+export { useClipboard } from "./hooks/use-clipboard/index.electron.js";
+export { useKeyboardHeight } from "./hooks/use-keyboard-height/index.electron.js";
+export { useOutsidePress } from "./hooks/use-outside-press/index.electron.js";
+export { useViewport } from "./hooks/use-viewport/index.electron.js";
 export { ClipboardModel } from "./models/clipboard_model.js";
 export { KeyboardHeightModel } from "./models/keyboard_height_model.js";
 export { OutsidePressModel } from "./models/outside_press_model.js";

@@ -14,10 +14,11 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useAdaptivePresentation } from "../../../hooks/use_adaptive_presentation.js";
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
@@ -245,11 +246,18 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     lg: tokens.radii.lg,
   };
   const triggerPaddingInline = triggerPaddingBySize[size];
+  const resolvedInputShape = props.shape ?? config.defaults.input.shape;
   let triggerRadius = triggerRadiusBySize[size];
-  if (config.defaults.input.shape === "pill") {
+  if (resolvedInputShape === "pill") {
     triggerRadius = tokens.radii.full;
-  } else if (config.defaults.input.shape === "sharp") {
+  } else if (resolvedInputShape === "sharp") {
     triggerRadius = 0;
+  }
+  if (props.shape === undefined) {
+    triggerRadius = ComponentTokenOverrideResolver.parseRadiusToken(
+      config.defaults.tokens.inputRadius,
+      triggerRadius,
+    );
   }
 
   const wrapperStyle: PrimitiveStyle = useMemo(() => {

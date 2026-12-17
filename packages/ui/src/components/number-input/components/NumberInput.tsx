@@ -6,10 +6,10 @@ import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion"
 import { Box, Icon, PressablePrimitive, TextInputPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useScrubDrag } from "../../../hooks/use_scrub_drag.js";
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { InputSurfaceStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { NumberInputController } from "../controllers/number_input_controller.js";
@@ -36,7 +36,12 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const isControlled = props.value !== undefined;
   const step = props.step ?? 1;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
-  const inputRadius = InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape);
+  const inputRadius = InputSurfaceStyleResolver.resolveRadius(
+    tokens,
+    props.shape ?? config.defaults.input.shape,
+    false,
+    props.shape !== undefined,
+  );
   const isInvalid = props.invalid === true || formField?.invalid === true;
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;

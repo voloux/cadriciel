@@ -115,14 +115,15 @@ export const Playground: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
     const trigger = canvas.getByRole("button", { name: "Open Popover" });
     await userEvent.click(trigger);
     await waitFor(async () => {
-      await expect(canvas.getByText("Sync Status")).toBeVisible();
+      await expect(body.getByText("Sync Status")).toBeVisible();
     });
     await userEvent.click(trigger);
     await waitFor(async () => {
-      await expect(canvas.queryByText("Sync Status")).toBeNull();
+      await expect(body.queryByText("Sync Status")).toBeNull();
     });
   },
 };

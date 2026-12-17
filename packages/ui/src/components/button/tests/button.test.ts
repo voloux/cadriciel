@@ -197,4 +197,82 @@ await describe("Button", async () => {
     assert.equal(typeof ButtonMetricsStyleResolver.resolve, "function");
     assert.equal(typeof ButtonTextStyleResolver.resolve, "function");
   });
+
+  await it("applies config.defaults.tokens.buttonRadius and buttonBg while explicit shape overrides win", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            defaults: { tokens: { buttonRadius: "10px", buttonBg: "#123456" } },
+          },
+        },
+        createElement(Button, { testId: "token-btn" }, "Token"),
+        createElement(Button, { shape: "sharp", testId: "shape-btn" }, "Sharp"),
+      ),
+    );
+
+    try {
+      const tokenBtn = tree.getByTestId("token-btn");
+      assert.ok(tokenBtn.innerHTML.includes('data-vx-radius="10"'));
+      const tokenSurface = tokenBtn.querySelector("[data-vx-surface]");
+      assert.ok(tokenSurface instanceof HTMLElement);
+      assert.ok(tokenSurface.style.backgroundColor.length > 0);
+
+      const shapeBtn = tree.getByTestId("shape-btn");
+      assert.ok(shapeBtn.innerHTML.includes('data-vx-radius="0"'));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps accessibleDisabled focusable without activation and blocks duplicate submits while loading", () => {
+    let pressed = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Button,
+          {
+            testId: "acc-disabled-btn",
+            accessibleDisabled: true,
+            onPress: () => {
+              pressed += 1;
+            },
+          },
+          "Restricted",
+        ),
+        createElement(
+          Button,
+          {
+            testId: "loading-submit-btn",
+            loading: true,
+            onPress: () => {
+              pressed += 1;
+            },
+          },
+          "Deploy",
+        ),
+      ),
+    );
+
+    try {
+      const disabledBtn = tree.getByTestId("acc-disabled-btn");
+      assert.equal(disabledBtn.getAttribute("aria-disabled"), "true");
+      assert.equal(disabledBtn.getAttribute("disabled"), null);
+      disabledBtn.focus();
+      assert.equal(tree.container.ownerDocument.activeElement, disabledBtn);
+      disabledBtn.click();
+      DomTestController.dispatchKey(disabledBtn, "Enter");
+
+      const loadingBtn = tree.getByTestId("loading-submit-btn");
+      assert.equal(loadingBtn.getAttribute("aria-busy"), "true");
+      loadingBtn.click();
+      assert.equal(pressed, 0);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

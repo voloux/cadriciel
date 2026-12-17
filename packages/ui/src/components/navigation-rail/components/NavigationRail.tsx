@@ -5,8 +5,8 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { IconSlot } from "../../../shared/index.js";
 import { NavigationRailController } from "../controllers/navigation_rail_controller.js";
 import { NavigationRailStyleResolver } from "../styles/navigation_rail_style_resolver.js";

@@ -109,10 +109,10 @@ export { NativeStyleNormalizerController } from "./controllers/native_style_norm
 export { OutsidePressController } from "./controllers/outside_press_controller.js";
 export { PlatformDetectorController } from "./controllers/platform_detector_controller.web.js";
 export { ViewportController } from "./controllers/viewport_controller.js";
-export { useClipboard } from "./hooks/use_clipboard.web.js";
-export { useKeyboardHeight } from "./hooks/use_keyboard_height.web.js";
-export { useOutsidePress } from "./hooks/use_outside_press.web.js";
-export { useViewport } from "./hooks/use_viewport.web.js";
+export { useClipboard } from "./hooks/use-clipboard/index.web.js";
+export { useKeyboardHeight } from "./hooks/use-keyboard-height/index.web.js";
+export { useOutsidePress } from "./hooks/use-outside-press/index.web.js";
+export { useViewport } from "./hooks/use-viewport/index.web.js";
 export { ClipboardModel } from "./models/clipboard_model.js";
 export { KeyboardHeightModel } from "./models/keyboard_height_model.js";
 export { OutsidePressModel } from "./models/outside_press_model.js";

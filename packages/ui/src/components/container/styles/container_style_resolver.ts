@@ -11,12 +11,17 @@ export class ContainerStyleResolver extends BaseStyleResolver<ContainerStyleInpu
   static resolve(input: ContainerStyleInput): PrimitiveStyle {
     const { props, tokens, config, reducedMotion } = input;
     const isCentered = props.centered !== false;
+    const enableContainerQuery = config.layout.containerQueries && props.containerQuery !== false;
     const baseStyle: PrimitiveStyle = {
       width: "100%",
       boxSizing: "border-box",
       maxWidth: ContainerStyleResolver.#resolveMaxWidth(props.maxWidth, config),
       paddingInline: ContainerStyleResolver.#resolveGutter(props.padding, tokens),
       marginInline: isCentered ? "auto" : undefined,
+      ...(enableContainerQuery ? { containerType: "inline-size" } : {}),
+      ...(enableContainerQuery && props.containerName !== undefined
+        ? { containerName: props.containerName }
+        : {}),
     };
 
     const mergedStyle: PrimitiveStyle =

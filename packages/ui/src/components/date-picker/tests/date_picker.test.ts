@@ -213,4 +213,15 @@ await describe("DatePicker", async () => {
     controller.closeOverlay();
     assert.equal(controller.getState().open, false);
   });
+
+  await it("defaults segmented input mode from config.defaults.date.segmented", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { date: { segmented: true } } } },
+        createElement(DatePicker, { defaultValue: "2026-03-15", testId: "cfg-seg" }),
+      ),
+    );
+    assert.ok(html.includes('role="spinbutton"'));
+  });
 });

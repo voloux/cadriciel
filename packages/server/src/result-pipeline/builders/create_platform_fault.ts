@@ -7,19 +7,38 @@ export function createPlatformFault<const TCode extends string>(input: {
   readonly faultClass: FaultClass;
   readonly message: string;
   readonly retryable: boolean;
-  readonly retryAfterMs?: number;
-  readonly correlationId?: string;
-  readonly fieldErrors?: readonly FieldValidationIssue[];
-  readonly details?: Readonly<Record<string, unknown>>;
+  readonly retryAfterMs?: number | undefined;
+  readonly correlationId?: string | undefined;
+  readonly fieldErrors?: readonly FieldValidationIssue[] | undefined;
+  readonly details?: Readonly<Record<string, unknown>> | undefined;
 }): PlatformFault<TCode> {
-  return {
+  let validRetryAfterMs: number | undefined;
+  if (
+    input.retryAfterMs !== undefined &&
+    Number.isFinite(input.retryAfterMs) &&
+    input.retryAfterMs >= 0
+  ) {
+    validRetryAfterMs = input.retryAfterMs === 0 ? 0 : input.retryAfterMs;
+  }
+  const frozenFieldErrors =
+    input.fieldErrors === undefined
+      ? undefined
+      : Object.freeze(
+          input.fieldErrors.map((issue) =>
+            Object.freeze({ path: issue.path, code: issue.code, message: issue.message }),
+          ),
+        );
+  const frozenDetails =
+    input.details === undefined ? undefined : Object.freeze({ ...input.details });
+
+  return Object.freeze({
     code: input.code,
     faultClass: input.faultClass,
     message: input.message,
     retryable: input.retryable,
-    ...(input.retryAfterMs === undefined ? {} : { retryAfterMs: input.retryAfterMs }),
+    ...(validRetryAfterMs === undefined ? {} : { retryAfterMs: validRetryAfterMs }),
     ...(input.correlationId === undefined ? {} : { correlationId: input.correlationId }),
-    ...(input.fieldErrors === undefined ? {} : { fieldErrors: input.fieldErrors }),
-    ...(input.details === undefined ? {} : { details: input.details }),
-  };
+    ...(frozenFieldErrors === undefined ? {} : { fieldErrors: frozenFieldErrors }),
+    ...(frozenDetails === undefined ? {} : { details: frozenDetails }),
+  });
 }

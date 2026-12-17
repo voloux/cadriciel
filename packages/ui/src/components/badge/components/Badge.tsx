@@ -41,11 +41,12 @@ export function Badge(props: BadgeProps): ReactElement | null {
       : config.typography.uiTransform;
   const isUppercase = effectiveTransform === "uppercase";
 
+  const resolvedShape = props.shape ?? config.defaults.badge.shape;
   let badgeRadius = tokens.radii.full;
   if (!isDot) {
-    if (config.defaults.badge.shape === "rounded") {
+    if (resolvedShape === "rounded") {
       badgeRadius = tokens.radii.sm;
-    } else if (config.defaults.badge.shape === "sharp") {
+    } else if (resolvedShape === "sharp") {
       badgeRadius = 0;
     }
   }

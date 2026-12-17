@@ -252,4 +252,51 @@ await describe("TreeView", async () => {
     controller.selectNode("utils-ts", true);
     assert.deepEqual(controller.getState().selectedIds, ["index-ts", "utils-ts"]);
   });
+
+  await it("supports '*' sibling expansion and lazy onLoadChildren on ArrowRight", async () => {
+    let loadedFor = "";
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(TreeView, {
+          testId: "ent-tree",
+          nodes: [
+            { id: "p1", label: "Parent 1", children: [{ id: "c1", label: "Child 1" }] },
+            { id: "p2", label: "Parent 2", children: [{ id: "c2", label: "Child 2" }] },
+            { id: "lazy", label: "Lazy Branch", hasChildren: true },
+          ],
+          onLoadChildren: async (node) => {
+            await Promise.resolve();
+            loadedFor = node.id;
+            return [{ id: `${node.id}-child`, label: "Loaded Child" }];
+          },
+        }),
+      ),
+    );
+
+    try {
+      const p1 = tree.getByTestId("ent-tree-item-p1");
+      act(() => {
+        p1.focus();
+      });
+      DomTestController.dispatchKey(p1, "*");
+      assert.equal(tree.getByTestId("ent-tree-item-p1").getAttribute("aria-expanded"), "true");
+      assert.equal(tree.getByTestId("ent-tree-item-p2").getAttribute("aria-expanded"), "true");
+
+      const lazyItem = tree.getByTestId("ent-tree-item-lazy");
+      act(() => {
+        lazyItem.focus();
+      });
+      DomTestController.dispatchKey(lazyItem, "ArrowRight");
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 25);
+        });
+      });
+      assert.equal(loadedFor, "lazy");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

@@ -2,9 +2,9 @@ import { useMvcController } from "@voloux/ui/core";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useStaggerDelay } from "../../../hooks/use_stagger_delay.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { NotificationRowController } from "../controllers/notification_row_controller.js";
 import { NotificationRowStyleResolver } from "../styles/notification_row_style_resolver.js";
 

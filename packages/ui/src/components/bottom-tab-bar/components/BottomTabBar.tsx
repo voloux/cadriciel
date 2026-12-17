@@ -5,8 +5,8 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, SafeAreaPrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useLongPress } from "../../../hooks/use_long_press.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { IconSlot } from "../../../shared/index.js";
 import { bottomSafeEdges } from "../constants/bottom_safe_edges.js";
 import { BottomTabBarController } from "../controllers/bottom_tab_bar_controller.js";

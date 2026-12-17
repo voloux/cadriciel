@@ -1,4 +1,4 @@
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 
@@ -135,8 +135,11 @@ export class TabsStyleResolver {
     let badgeColor = textColor;
     if (isSelected) {
       if (variant === "segmented") {
-        badgeBg = "rgba(255, 255, 255, 0.2)";
         badgeColor = schemeTokens.ramps[tone].onSolid;
+        badgeBg = ColorSpaceController.formatWithAlpha(
+          ColorSpaceController.parseToOklch(badgeColor),
+          0.2,
+        );
       } else {
         badgeBg = schemeTokens.ramps[tone].step4;
         badgeColor = schemeTokens.ramps[tone].step11;

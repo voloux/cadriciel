@@ -6,7 +6,7 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { SkipLinkController } from "../controllers/skip_link_controller.js";
 import { SkipLinkStyleResolver } from "../styles/skip_link_style_resolver.js";
 

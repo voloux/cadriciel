@@ -9,4 +9,5 @@ export interface InputSurfaceStyleInput {
   readonly state: SurfaceInteractionState;
   readonly invalid: boolean;
   readonly borderless: boolean;
+  readonly fill?: "recessed" | "surface" | undefined;
 }

@@ -3,6 +3,9 @@ export abstract class Entity<TId extends string, TProps extends Readonly<Record<
   protected readonly props: Readonly<TProps>;
 
   protected constructor(id: TId, props: TProps) {
+    if (id.trim().length === 0) {
+      throw new RangeError("Entity identifier must be a non-empty, non-whitespace string.");
+    }
     this.id = id;
     this.props = Object.freeze({ ...props });
   }

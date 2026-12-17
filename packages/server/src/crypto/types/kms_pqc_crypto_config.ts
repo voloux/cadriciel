@@ -6,6 +6,17 @@ export interface KmsPqcCryptoConfig {
   readonly rootKeyId: string | { readonly secretPath: string };
   readonly mode?: PqcSecurityMode;
   readonly allowNode22Shim?: boolean;
+  readonly maxRetainedKeyVersions?: number;
+  readonly dekCache?: {
+    readonly maxEntries?: number;
+    readonly ttlMs?: number;
+    readonly maxEncryptionsPerDek?: number;
+    readonly envelopeVersion?: 1 | 2;
+  };
+  readonly blindIndex?: {
+    readonly normalization?: "NFC" | "NFKC" | "none";
+    readonly caseFolding?: boolean;
+  };
   readonly profiles: {
     readonly tokenSigning?: CryptoProfileConfig;
     readonly auditSigning?: CryptoProfileConfig;

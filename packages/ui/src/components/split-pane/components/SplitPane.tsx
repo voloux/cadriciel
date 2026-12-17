@@ -5,9 +5,9 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { SplitPaneController } from "../controllers/split_pane_controller.js";
 import { SplitPaneStyleResolver } from "../styles/split_pane_style_resolver.js";
 

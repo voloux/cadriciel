@@ -10,7 +10,7 @@ import {
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { StreamingMessageController } from "../controllers/streaming_message_controller.js";
 import { StreamingMessageStyleResolver } from "../styles/streaming_message_style_resolver.js";
 import { resolveToolStatusLabel } from "../utils/resolve_tool_status_label.js";

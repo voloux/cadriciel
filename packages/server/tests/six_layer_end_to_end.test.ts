@@ -5,6 +5,7 @@ import {
   AggregateRoot,
   createBrandedId,
   createTestRuntime,
+  createToken,
   defineAclMapper,
   defineContract,
   defineController,
@@ -13,16 +14,8 @@ import {
   defineRepository,
   defineService,
   err,
-  HttpTransportAdapter,
-  InMemoryEntityAuthorization,
   ok,
-  PostgresAdapter,
-  ProtocolErrorMapper,
-  ResiliencePipeline,
-  SagaCoordinator,
   schema,
-  SchemaDriftGuard,
-  transientFault,
 } from "../dist/index.js";
 
 import type { EntityId, Result } from "../dist/index.js";
@@ -548,156 +541,121 @@ void describe("Six-Layer Microservice Platform End-to-End (Sections 4.1–4.6 & 
     ]);
   });
 
-  void it("runs Saga reverse compensation, CircuitBreaker/Bulkhead resilience, ReBAC, live HTTP/SSE drain, and Postgres SQL/Drift", async () => {
-    const env = createTestRuntime({ controllers: [] });
+  void it("preserves requestScoped DI across nested spans and enforces Layer 2 security on streaming controllers", async () => {
+    const reqToken = createToken<{ readonly instanceId: string }>("reqScopeProbe");
+    let createdCount = 0;
 
-    const saga = new SagaCoordinator({ clock: env.clock, ids: env.ids });
-    const compLog: string[] = [];
-    const sagaRes = await saga.execute("settlement-saga", { step: 0 }, [
-      {
-        name: "debit-ledger",
-        execute: async (s) => {
-          await Promise.resolve();
-          return ok({ step: s.step + 1 });
-        },
-        compensate: async () => {
-          await Promise.resolve();
-          compLog.push("compensate:debit-ledger");
-          return ok(undefined);
-        },
+    const streamContract = defineContract({
+      name: "watchPayouts",
+      protocol: "sse",
+      path: "/v1/payouts/:accountId/stream",
+      auth: { required: true, scopes: ["payouts:read"] },
+      input: schema.object({ accountId: schema.string().min(3) }),
+      output: schema.object({ accountId: schema.string(), seq: schema.int() }),
+      errors: [] as const,
+    });
+
+    const streamController = defineController({
+      contract: streamContract,
+      inject: {},
+      handle: async ({ input }) => {
+        await Promise.resolve();
+        return ok({ accountId: input.accountId, seq: 0 });
       },
-      {
-        name: "reserve-fx",
-        execute: async (s) => {
-          await Promise.resolve();
-          return ok({ step: s.step + 1 });
-        },
-        compensate: async () => {
-          await Promise.resolve();
-          compLog.push("compensate:reserve-fx");
-          return ok(undefined);
-        },
+      async *stream({ input }) {
+        await Promise.resolve();
+        yield { accountId: input.accountId, seq: 1 };
       },
-      {
-        name: "external-bank-wire",
-        execute: async () => {
-          await Promise.resolve();
-          return err(transientFault("BANK_DOWN", "Partner bank unavailable"));
-        },
-        compensate: async () => {
-          await Promise.resolve();
-          compLog.push("compensate:external-bank-wire");
-          return ok(undefined);
-        },
+    });
+
+    const env = createTestRuntime({ controllers: [streamController] });
+    env.runtime.container.register({
+      token: reqToken,
+      lifecycle: "requestScoped",
+      factory: () => {
+        createdCount += 1;
+        return { instanceId: `req-${createdCount}` };
       },
-    ]);
-    assert.equal(sagaRes.ok, false);
-    assert.deepEqual(compLog, ["compensate:reserve-fx", "compensate:debit-ledger"]);
-
-    const resilience = new ResiliencePipeline({
-      clock: env.clock,
-      ambientContext: env.runtime.ambientContext,
     });
-    resilience.configureCircuitBreaker("partner", { failureThreshold: 2, openDurationMs: 5000 });
-    await resilience.execute({ circuitBreakerKey: "partner" }, async () => {
-      await Promise.resolve();
-      return err(transientFault("DOWN", "fail 1"));
-    });
-    await resilience.execute({ circuitBreakerKey: "partner" }, async () => {
-      await Promise.resolve();
-      return err(transientFault("DOWN", "fail 2"));
-    });
-    const opened = await resilience.execute({ circuitBreakerKey: "partner" }, async () => {
-      await Promise.resolve();
-      return ok("should-not-run");
-    });
-    assert.equal(opened.ok, false);
-    assert.equal(opened.error.code, "CIRCUIT_BREAKER_OPEN");
+    const started = await env.runtime.start();
+    assert.equal(started.ok, true);
 
-    const authz = new InMemoryEntityAuthorization();
-    authz.registerRule("Payout", "approve", ({ actor }) => actor?.subjectId === "approver-1");
-    const denied = await authz.authorize({
-      actor: { subjectId: "other", scopes: [], roles: [], authMethod: "api-key", attributes: {} },
-      tenantId: "t1",
-      action: "approve",
-      entityType: "Payout",
-      entityId: "p1",
-      resource: {},
-    });
-    assert.equal(denied.ok, false);
-    assert.equal(denied.error.code, "ENTITY_ACCESS_DENIED");
+    try {
+      env.runtime.ambientContext.run(
+        {
+          correlationId: "corr-scope",
+          traceId: "11111111111111111111111111111111",
+          spanId: "2222222222222222",
+          tenantId: "tenant-alpha",
+          tenantTier: "enterprise",
+          actor: null,
+          deadlineSignal: new AbortController().signal,
+          deadlineAtMonotonicMs: env.clock.monotonicMs() + 5000,
+          idempotencyKey: null,
+          activeTransaction: null,
+          isPublicRoute: false,
+          recentWrites: new Map(),
+          fencingTokens: new Map(),
+        },
+        () => {
+          const outer = env.runtime.container.resolve(reqToken);
+          const inner = env.runtime.ambientContext.withSpan("3333333333333333", () =>
+            env.runtime.container.resolve(reqToken),
+          );
+          assert.equal(outer.instanceId, inner.instanceId);
+          assert.equal(createdCount, 1);
+        },
+      );
 
-    const grpcErr = ProtocolErrorMapper.toResponse({
-      error: "UserNotFound",
-      protocol: "grpc",
-      path: "/v1/users/1",
-      correlationId: "c-grpc",
-      securityHeaders: {},
-    });
-    assert.equal(grpcErr.grpcStatusCode, 9);
-    const wsErr = ProtocolErrorMapper.toResponse({
-      error: "UserNotFound",
-      protocol: "ws",
-      path: "/v1/users/1/status",
-      correlationId: "c-ws",
-      securityHeaders: {},
-    });
-    assert.equal(asRecord(wsErr.body)["type"], "error");
+      // Unauthenticated stream call fails closed through ControllerExecutionPipeline.executeStream
+      const unauthEvents: unknown[] = [];
+      for await (const evt of env.transport.dispatchStream({
+        protocol: "sse",
+        method: "GET",
+        path: "/v1/payouts/acc-1/stream",
+        headers: {},
+        query: {},
+        params: { accountId: "acc-1" },
+        body: undefined,
+        rawBodyBytes: 0,
+        remoteIp: "127.0.0.1",
+        signal: new AbortController().signal,
+      })) {
+        unauthEvents.push(evt);
+      }
+      assert.equal(unauthEvents.length, 1);
+      assert.equal(asRecord(unauthEvents[0])["status"], 401);
 
-    const pg = new PostgresAdapter({ primaryUrl: "postgres://localhost/ledger" });
-    const compiled = pg.compileSelectSql("payouts", {
-      tenantId: "tenant-1",
-      where: { accountId: "acc-1; DROP TABLE payouts;--" },
-      limit: 25,
-    });
-    assert.ok(compiled.sql.includes("$1") && compiled.sql.includes("$2"));
-    assert.equal(compiled.sql.includes("DROP TABLE"), false);
+      // Authenticated stream call succeeds with valid PQC token
+      const nowSec = Math.floor(env.clock.nowMs() / 1000);
+      const tokRes = await env.runtime.tokenCodec.issue({
+        sub: "reader-1",
+        tenantId: "tenant-alpha",
+        scopes: ["payouts:read"],
+        roles: ["viewer"],
+        iat: nowSec,
+        exp: nowSec + 600,
+      });
+      assert.equal(tokRes.ok, true);
 
-    const driftFail = SchemaDriftGuard.verify(
-      { "001_init": SchemaDriftGuard.computeChecksum("CREATE TABLE payouts (id UUID);") },
-      { "001_init": SchemaDriftGuard.computeChecksum("CREATE TABLE payouts (id TEXT);") },
-    );
-    assert.equal(driftFail.ok, false);
-    await pg.dispose();
-
-    const transport = new HttpTransportAdapter({ port: 0, host: "127.0.0.1" });
-    transport.registerRoute("http", "GET", "/v1/ping/:name", async (req) => {
-      await Promise.resolve();
-      return {
-        statusCode: 200,
-        headers: { "content-type": "application/json" },
-        body: { pong: req.params["name"] },
-      };
-    });
-    transport.registerStreamRoute("sse", "/v1/events", async function* () {
-      await Promise.resolve();
-      yield { seq: 1 };
-      yield { seq: 2 };
-    });
-
-    const startRes = await transport.start();
-    assert.equal(startRes.ok, true);
-    const addr = transport.getAddress();
-    assert.ok(addr !== null && addr.port > 0);
-    const base = `http://127.0.0.1:${addr.port}`;
-
-    const livez = await fetch(`${base}/livez`);
-    assert.equal(livez.status, 200);
-    const readyz = await fetch(`${base}/readyz`);
-    assert.equal(readyz.status, 200);
-
-    const pingRes = await fetch(`${base}/v1/ping/voloux`);
-    assert.equal(pingRes.status, 200);
-    assert.deepEqual(await pingRes.json(), { pong: "voloux" });
-
-    const sseRes = await fetch(`${base}/v1/events`, { headers: { accept: "text/event-stream" } });
-    assert.equal(sseRes.status, 200);
-    const sseText = await sseRes.text();
-    assert.ok(sseText.includes('data: {"seq":1}') && sseText.includes('data: {"seq":2}'));
-
-    transport.setReadiness(false);
-    const drainingReadyz = await fetch(`${base}/readyz`);
-    assert.equal(drainingReadyz.status, 503);
-    await transport.stop(2000);
+      const authEvents: unknown[] = [];
+      for await (const evt of env.transport.dispatchStream({
+        protocol: "sse",
+        method: "GET",
+        path: "/v1/payouts/acc-1/stream",
+        headers: { authorization: `Bearer ${tokRes.value.token}` },
+        query: {},
+        params: { accountId: "acc-1" },
+        body: undefined,
+        rawBodyBytes: 0,
+        remoteIp: "127.0.0.1",
+        signal: new AbortController().signal,
+      })) {
+        authEvents.push(evt);
+      }
+      assert.deepEqual(authEvents, [{ accountId: "acc-1", seq: 1 }]);
+    } finally {
+      await env.runtime.stop();
+    }
   });
 });

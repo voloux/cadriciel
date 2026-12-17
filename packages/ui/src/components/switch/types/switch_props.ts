@@ -14,6 +14,7 @@ export interface SwitchProps {
   readonly loading?: boolean | undefined;
   readonly disabled?: boolean | undefined;
   readonly size?: SwitchSize | undefined;
+  readonly shape?: "pill" | "rounded" | "sharp" | undefined;
   readonly tone?: SemanticTone | undefined;
   readonly ariaLabel?: string | undefined;
   readonly ariaDescribedBy?: string | undefined;

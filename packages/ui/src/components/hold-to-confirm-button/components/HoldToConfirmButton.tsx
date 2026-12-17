@@ -5,7 +5,7 @@ import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@volou
 import { Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { HoldToConfirmButtonController } from "../controllers/hold_to_confirm_button_controller.js";
 import { useHoldProgress } from "../hooks/use_hold_progress.js";

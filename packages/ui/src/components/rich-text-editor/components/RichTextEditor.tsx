@@ -5,7 +5,7 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, RichTextInputPrimitive, richTextInputMode } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { InputSurfaceStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { defaultSlashCommands } from "../constants/default_slash_commands.js";

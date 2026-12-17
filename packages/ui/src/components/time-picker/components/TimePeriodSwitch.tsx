@@ -4,7 +4,7 @@ import { useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useVolouxConfig } from "@voloux/ui/surface";
 
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";

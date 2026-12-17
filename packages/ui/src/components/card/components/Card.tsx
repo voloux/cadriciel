@@ -13,10 +13,11 @@ import {
 } from "@voloux/ui/surface";
 import { TokenCompilerController } from "@voloux/ui/tokens";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useLongPress } from "../../../hooks/use_long_press.js";
-import { usePressRipple } from "../../../hooks/use_press_ripple.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { CardController } from "../controllers/card_controller.js";
 import { CardStyleResolver } from "../styles/card_style_resolver.js";
 
@@ -67,15 +68,23 @@ export function Card(props: CardProps): ReactElement {
   const tier = props.tier ?? config.defaults.card.tier;
   const resolvedPadding = props.padding ?? tokens.spacing["4"] ?? 16;
   const concentricRadius = useConcentricRadius(0);
-  const defaultCardRadius = tokens.radii[config.defaults.card.radius];
+  const defaultCardRadius = ComponentTokenOverrideResolver.parseRadiusToken(
+    config.defaults.tokens.cardRadius,
+    tokens.radii[config.defaults.card.radius],
+  );
   let resolvedRadius: number;
   if (props.radius !== undefined) {
     resolvedRadius = props.radius;
-  } else if (config.defaults.card.radius === "none") {
+  } else if (
+    config.defaults.card.radius === "none" &&
+    config.defaults.tokens.cardRadius === undefined
+  ) {
     resolvedRadius = 0;
   } else {
     resolvedRadius =
-      (config.geometry.concentricRadius ? concentricRadius : undefined) ?? defaultCardRadius;
+      (config.geometry.concentricRadius && config.defaults.tokens.cardRadius === undefined
+        ? concentricRadius
+        : undefined) ?? defaultCardRadius;
   }
   const innerRadius = TokenCompilerController.computeConcentricRadius(
     resolvedRadius,
@@ -108,10 +117,33 @@ export function Card(props: CardProps): ReactElement {
     [controller, isInteractive, onPress, tactile.trigger],
   );
 
-  const surfaceStyle = useMemo(
-    () => CardStyleResolver.resolveSurfaceStyle({ isInteractive, isDisabled, style: props.style }),
-    [isInteractive, isDisabled, props.style],
-  );
+  const surfaceStyle = useMemo(() => {
+    const tokenCardBg =
+      emphasis !== "ghost"
+        ? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.cardBg)
+        : undefined;
+    const containerQueryStyle =
+      props.containerQuery === true && config.layout.containerQueries
+        ? ({ containerType: "inline-size" } as const)
+        : undefined;
+    return CardStyleResolver.resolveSurfaceStyle({
+      isInteractive,
+      isDisabled,
+      style: {
+        ...(tokenCardBg !== undefined ? { backgroundColor: tokenCardBg } : {}),
+        ...containerQueryStyle,
+        ...props.style,
+      },
+    });
+  }, [
+    config.defaults.tokens.cardBg,
+    config.layout.containerQueries,
+    emphasis,
+    isDisabled,
+    isInteractive,
+    props.containerQuery,
+    props.style,
+  ]);
 
   const bodyContent = (
     <ConcentricRadiusContext value={innerRadius}>

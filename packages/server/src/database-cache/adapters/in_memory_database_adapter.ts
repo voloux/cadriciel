@@ -1,4 +1,11 @@
-import { domainConflict, err, ok, transientFault } from "../../result-pipeline/index.js";
+import {
+  domainConflict,
+  err,
+  internalFault,
+  ok,
+  transientFault,
+  validationFault,
+} from "../../result-pipeline/index.js";
 import { SchemaDriftGuard } from "../migrations/schema_drift_guard.js";
 
 import type {
@@ -21,6 +28,9 @@ import type { PlatformFault, Result } from "../../result-pipeline/index.js";
 export class InMemoryDatabaseAdapter
   implements RelationalStorePort, DocumentStorePort, TransactionPort
 {
+  static readonly #ISO_DATE_PATTERN =
+    /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+
   readonly name: string;
   readonly capabilities: AdapterCapabilities = Object.freeze({
     acidTransactions: true,
@@ -33,28 +43,40 @@ export class InMemoryDatabaseAdapter
     outboxCdc: true,
   });
 
-  #collections = new Map<string, Map<string, Record<string, unknown>>>();
-  #fencingWatermarks = new Map<string, number>();
-  #outbox: OutboxMessageRecord[] = [];
+  readonly #collections = new Map<string, Map<string, Record<string, unknown>>>();
+  readonly #fencingWatermarks = new Map<string, number>();
+  readonly #outbox: OutboxMessageRecord[] = [];
   readonly #schemaChecksums = new Map<string, string>();
-  readonly #txSnapshots = new Map<
+  readonly #txStates = new Map<
     string,
     {
-      readonly collections: Map<string, Map<string, Record<string, unknown>>>;
-      readonly fencingWatermarks: Map<string, number>;
-      readonly outbox: OutboxMessageRecord[];
+      readonly id: string;
+      readonly isolation: IsolationLevel;
+      readonly baseCollections: Map<string, Map<string, Record<string, unknown>>> | null;
+      rowDeltas: Map<string, Map<string, Record<string, unknown> | null>>;
+      fencingDeltas: Map<string, number>;
+      outboxAppends: OutboxMessageRecord[];
+      outboxPatches: Map<string, Partial<OutboxMessageRecord>>;
+      readonly stagedOutbox: OutboxMessageRecord[];
+      readonly stagedAudit: AuditEntryRecord[];
+      readonly commitHooks: Array<() => Promise<void> | void>;
+      readonly rollbackHooks: Array<() => Promise<void> | void>;
       readonly savepoints: Map<
         string,
         {
-          readonly collections: Map<string, Map<string, Record<string, unknown>>>;
-          readonly fencingWatermarks: Map<string, number>;
-          readonly outbox: OutboxMessageRecord[];
+          readonly rowDeltas: Map<string, Map<string, Record<string, unknown> | null>>;
+          readonly fencingDeltas: Map<string, number>;
+          readonly outboxAppends: OutboxMessageRecord[];
+          readonly outboxPatches: Map<string, Partial<OutboxMessageRecord>>;
+          readonly stagedOutbox: OutboxMessageRecord[];
+          readonly stagedAudit: AuditEntryRecord[];
+          readonly commitHooks: Array<() => Promise<void> | void>;
+          readonly rollbackHooks: Array<() => Promise<void> | void>;
         }
       >;
-      readonly commitHooks: Array<() => Promise<void> | void>;
-      readonly rollbackHooks: Array<() => Promise<void> | void>;
     }
   >();
+  readonly #txStack: string[] = [];
   #txCounter = 0;
   #replicaLagMs = 0;
   #lastConsistencyUsed: ConsistencyTier = "primary";
@@ -68,7 +90,7 @@ export class InMemoryDatabaseAdapter
   }
 
   setSimulatedReplicaLagMs(lagMs: number): void {
-    this.#replicaLagMs = Math.max(0, lagMs);
+    this.#replicaLagMs = Number.isFinite(lagMs) ? Math.max(0, lagMs) : 0;
   }
 
   getLastConsistencyUsed(): ConsistencyTier {
@@ -98,28 +120,44 @@ export class InMemoryDatabaseAdapter
     return SchemaDriftGuard.verify(expected, actual);
   }
 
-  async begin(isolation: IsolationLevel): Promise<Result<TransactionHandle, PlatformFault>> {
+  async begin(
+    isolation: IsolationLevel,
+    options?: { readonly signal?: AbortSignal | undefined },
+  ): Promise<Result<TransactionHandle, PlatformFault>> {
     await Promise.resolve();
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("QUERY_ABORTED", "Database transaction begin aborted."));
+    }
     this.#txCounter += 1;
     const id = `tx_${this.#txCounter}`;
     const commitHooks: Array<() => Promise<void> | void> = [];
     const rollbackHooks: Array<() => Promise<void> | void> = [];
     const stagedOutbox: OutboxMessageRecord[] = [];
     const stagedAudit: AuditEntryRecord[] = [];
+    const needsSnapshot = isolation === "repeatableRead" || isolation === "serializable";
 
-    this.#txSnapshots.set(id, {
-      collections: InMemoryDatabaseAdapter.#cloneCollections(this.#collections),
-      fencingWatermarks: new Map(this.#fencingWatermarks),
-      outbox: structuredClone(this.#outbox),
-      savepoints: new Map(),
+    this.#txStates.set(id, {
+      id,
+      isolation,
+      baseCollections: needsSnapshot
+        ? InMemoryDatabaseAdapter.#cloneCollections(this.#collections)
+        : null,
+      rowDeltas: new Map(),
+      fencingDeltas: new Map(),
+      outboxAppends: [],
+      outboxPatches: new Map(),
+      stagedOutbox,
+      stagedAudit,
       commitHooks,
       rollbackHooks,
+      savepoints: new Map(),
     });
+    this.#txStack.push(id);
 
     const handle: TransactionHandle = {
       id,
       isolation,
-      depth: this.#txSnapshots.size,
+      depth: this.#txStates.size,
       onCommit: (hook) => {
         commitHooks.push(hook);
       },
@@ -127,60 +165,110 @@ export class InMemoryDatabaseAdapter
         rollbackHooks.push(hook);
       },
       stageOutboxMessage: (record) => {
-        stagedOutbox.push(record);
+        stagedOutbox.push(structuredClone(record));
       },
       stageAuditRecord: (record) => {
-        stagedAudit.push(record);
+        stagedAudit.push(structuredClone(record));
       },
-      getStagedOutboxMessages: () => [...stagedOutbox],
-      getStagedAuditRecords: () => [...stagedAudit],
+      getStagedOutboxMessages: () => stagedOutbox.map((item) => structuredClone(item)),
+      getStagedAuditRecords: () => stagedAudit.map((item) => structuredClone(item)),
     };
     return ok(handle);
   }
 
   async commit(handle: TransactionHandle): Promise<Result<void, PlatformFault>> {
-    const entry = this.#txSnapshots.get(handle.id);
+    const entry = this.#txStates.get(handle.id);
     if (entry === undefined) {
       return err(
         domainConflict("TRANSACTION_NOT_ACTIVE", `Transaction "${handle.id}" is not active.`),
       );
     }
-    this.#txSnapshots.delete(handle.id);
+
+    // Apply per-transaction deltas atomically onto committed state
+    for (const [colName, deltaTable] of entry.rowDeltas) {
+      let table = this.#collections.get(colName);
+      if (table === undefined) {
+        table = new Map();
+        this.#collections.set(colName, table);
+      }
+      for (const [rowId, rowVal] of deltaTable) {
+        if (rowVal === null) {
+          table.delete(rowId);
+        } else {
+          table.set(rowId, structuredClone(rowVal));
+        }
+      }
+    }
+
+    for (const [key, token] of entry.fencingDeltas) {
+      const current = this.#fencingWatermarks.get(key) ?? 0;
+      if (token > current) {
+        this.#fencingWatermarks.set(key, token);
+      }
+    }
+
+    for (const msg of entry.outboxAppends) {
+      this.#outbox.push(structuredClone(msg));
+    }
+
+    for (const [msgId, patch] of entry.outboxPatches) {
+      const idx = this.#outbox.findIndex((item) => item.id === msgId);
+      if (idx !== -1) {
+        const current = this.#outbox[idx];
+        if (current !== undefined) {
+          this.#outbox[idx] = { ...current, ...structuredClone(patch) };
+        }
+      }
+    }
+
+    this.#removeActiveTx(handle.id);
+
+    // Isolate post-commit hook failures so commit remains committed and all hooks run
     await entry.commitHooks.reduce<Promise<void>>(async (chain, hook) => {
       await chain;
-      await hook();
+      try {
+        await hook();
+      } catch {
+        // Post-commit hooks must not fail or mask an already-committed transaction.
+      }
     }, Promise.resolve());
     return ok(undefined);
   }
 
   async rollback(handle: TransactionHandle): Promise<Result<void, PlatformFault>> {
-    const entry = this.#txSnapshots.get(handle.id);
+    const entry = this.#txStates.get(handle.id);
     if (entry === undefined) {
       return ok(undefined);
     }
-    this.#collections = entry.collections;
-    this.#fencingWatermarks = entry.fencingWatermarks;
-    this.#outbox = entry.outbox;
-    this.#txSnapshots.delete(handle.id);
+    this.#removeActiveTx(handle.id);
     await entry.rollbackHooks.reduce<Promise<void>>(async (chain, hook) => {
       await chain;
-      await hook();
+      try {
+        await hook();
+      } catch {
+        // Isolate rollback hook failures so remaining hooks execute.
+      }
     }, Promise.resolve());
     return ok(undefined);
   }
 
   async savepoint(handle: TransactionHandle, name: string): Promise<Result<void, PlatformFault>> {
     await Promise.resolve();
-    const entry = this.#txSnapshots.get(handle.id);
+    const entry = this.#txStates.get(handle.id);
     if (entry === undefined) {
       return err(
         domainConflict("TRANSACTION_NOT_ACTIVE", `Transaction "${handle.id}" is not active.`),
       );
     }
     entry.savepoints.set(name, {
-      collections: InMemoryDatabaseAdapter.#cloneCollections(this.#collections),
-      fencingWatermarks: new Map(this.#fencingWatermarks),
-      outbox: structuredClone(this.#outbox),
+      rowDeltas: InMemoryDatabaseAdapter.#cloneRowDeltas(entry.rowDeltas),
+      fencingDeltas: new Map(entry.fencingDeltas),
+      outboxAppends: structuredClone(entry.outboxAppends),
+      outboxPatches: InMemoryDatabaseAdapter.#cloneOutboxPatches(entry.outboxPatches),
+      stagedOutbox: structuredClone(entry.stagedOutbox),
+      stagedAudit: structuredClone(entry.stagedAudit),
+      commitHooks: [...entry.commitHooks],
+      rollbackHooks: [...entry.rollbackHooks],
     });
     return ok(undefined);
   }
@@ -190,8 +278,11 @@ export class InMemoryDatabaseAdapter
     name: string,
   ): Promise<Result<void, PlatformFault>> {
     await Promise.resolve();
-    const entry = this.#txSnapshots.get(handle.id);
-    entry?.savepoints.delete(name);
+    const entry = this.#txStates.get(handle.id);
+    if (entry === undefined) {
+      return ok(undefined);
+    }
+    InMemoryDatabaseAdapter.#deleteSavepointAndLater(entry.savepoints, name);
     return ok(undefined);
   }
 
@@ -200,15 +291,20 @@ export class InMemoryDatabaseAdapter
     name: string,
   ): Promise<Result<void, PlatformFault>> {
     await Promise.resolve();
-    const entry = this.#txSnapshots.get(handle.id);
+    const entry = this.#txStates.get(handle.id);
     const snap = entry?.savepoints.get(name);
-    if (snap === undefined) {
+    if (entry === undefined || snap === undefined) {
       return err(domainConflict("SAVEPOINT_NOT_FOUND", `Savepoint "${name}" not found.`));
     }
-    this.#collections = snap.collections;
-    this.#fencingWatermarks = snap.fencingWatermarks;
-    this.#outbox = snap.outbox;
-    entry?.savepoints.delete(name);
+    entry.rowDeltas = InMemoryDatabaseAdapter.#cloneRowDeltas(snap.rowDeltas);
+    entry.fencingDeltas = new Map(snap.fencingDeltas);
+    entry.outboxAppends = structuredClone(snap.outboxAppends);
+    entry.outboxPatches = InMemoryDatabaseAdapter.#cloneOutboxPatches(snap.outboxPatches);
+    entry.stagedOutbox.splice(0, entry.stagedOutbox.length, ...structuredClone(snap.stagedOutbox));
+    entry.stagedAudit.splice(0, entry.stagedAudit.length, ...structuredClone(snap.stagedAudit));
+    entry.commitHooks.splice(0, entry.commitHooks.length, ...snap.commitHooks);
+    entry.rollbackHooks.splice(0, entry.rollbackHooks.length, ...snap.rollbackHooks);
+    InMemoryDatabaseAdapter.#deleteSavepointAndLater(entry.savepoints, name);
     return ok(undefined);
   }
 
@@ -219,6 +315,7 @@ export class InMemoryDatabaseAdapter
       readonly tenantId?: string;
       readonly consistency?: ConsistencyTier;
       readonly includeDeleted?: boolean;
+      readonly tx?: TransactionHandle | undefined;
       readonly signal?: AbortSignal;
     },
   ): Promise<Result<Readonly<Record<string, unknown>> | null, PlatformFault>> {
@@ -226,8 +323,12 @@ export class InMemoryDatabaseAdapter
     if (options?.signal?.aborted === true) {
       return err(transientFault("QUERY_ABORTED", "Database query aborted by AbortSignal."));
     }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
     this.#lastConsistencyUsed = options?.consistency ?? "primary";
-    const row = this.#collections.get(collection)?.get(id);
+    const row = this.#readRow(txRes.value, collection, id);
     if (row === undefined) {
       return ok(null);
     }
@@ -252,11 +353,32 @@ export class InMemoryDatabaseAdapter
     if (options?.signal?.aborted === true) {
       return err(transientFault("QUERY_ABORTED", "Database query aborted by AbortSignal."));
     }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    if (options?.cursor !== undefined && !/^\d+$/.test(options.cursor)) {
+      return err(
+        validationFault(
+          [
+            {
+              path: "cursor",
+              code: "INVALID_CURSOR",
+              message: "Pagination cursor must be a non-negative integer string.",
+            },
+          ],
+          "Malformed pagination cursor.",
+        ),
+      );
+    }
     this.#lastConsistencyUsed = options?.consistency ?? "primary";
-    const rows = this.#filterRows(collection, options);
-    const parsedCursor = options?.cursor === undefined ? 0 : Number.parseInt(options.cursor, 10);
-    const offset = Number.isFinite(parsedCursor) ? Math.max(0, parsedCursor) : 0;
-    const limit = options?.limit ?? 100;
+    const rows = this.#filterRows(txRes.value, collection, options);
+    const offset = options?.cursor === undefined ? 0 : Number.parseInt(options.cursor, 10);
+    const rawLimit = options?.limit ?? 100;
+    const limit = Number.isFinite(rawLimit) ? Math.max(0, Math.floor(rawLimit)) : 0;
+    if (limit === 0) {
+      return ok({ items: [], nextCursor: null, hasMore: false });
+    }
     const page = rows.slice(offset, offset + limit).map((row) => structuredClone(row));
     const hasMore = offset + limit < rows.length;
     return ok({ items: page, nextCursor: hasMore ? String(offset + limit) : null, hasMore });
@@ -271,12 +393,16 @@ export class InMemoryDatabaseAdapter
     if (options?.signal?.aborted === true) {
       return err(transientFault("QUERY_ABORTED", "Database sum query aborted."));
     }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
     this.#lastConsistencyUsed = options?.consistency ?? "primary";
-    const rows = this.#filterRows(collection, options);
+    const rows = this.#filterRows(txRes.value, collection, options);
     let total = 0;
     for (const row of rows) {
       const value = row[field];
-      if (typeof value === "number") {
+      if (typeof value === "number" && !Number.isNaN(value)) {
         total += value;
       }
     }
@@ -291,8 +417,12 @@ export class InMemoryDatabaseAdapter
     if (options?.signal?.aborted === true) {
       return err(transientFault("QUERY_ABORTED", "Database count query aborted."));
     }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
     this.#lastConsistencyUsed = options?.consistency ?? "primary";
-    return ok(this.#filterRows(collection, options).length);
+    return ok(this.#filterRows(txRes.value, collection, options).length);
   }
 
   async insert(
@@ -301,6 +431,7 @@ export class InMemoryDatabaseAdapter
     options?: {
       readonly fencingKey?: string;
       readonly fencingToken?: number;
+      readonly tx?: TransactionHandle | undefined;
       readonly signal?: AbortSignal;
     },
   ): Promise<Result<Readonly<Record<string, unknown>>, PlatformFault>> {
@@ -308,7 +439,13 @@ export class InMemoryDatabaseAdapter
     if (options?.signal?.aborted === true) {
       return err(transientFault("QUERY_ABORTED", "Database insert aborted."));
     }
-    const fenceRes = this.#checkFencingToken(options?.fencingKey, options?.fencingToken);
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    const tx = txRes.value;
+
+    const fenceRes = this.#validateFencingToken(tx, options?.fencingKey, options?.fencingToken);
     if (!fenceRes.ok) {
       return err(fenceRes.error);
     }
@@ -316,16 +453,13 @@ export class InMemoryDatabaseAdapter
     if (id.length === 0) {
       return err(domainConflict("MISSING_RECORD_ID", "Inserted record must include string id."));
     }
-    let table = this.#collections.get(collection);
-    if (table === undefined) {
-      table = new Map();
-      this.#collections.set(collection, table);
-    }
-    if (table.has(id)) {
+    if (this.#readRow(tx, collection, id) !== undefined) {
       return err(domainConflict("UNIQUE_CONSTRAINT_VIOLATION", `Record "${id}" already exists.`));
     }
+
     const stored = structuredClone({ ...record });
-    table.set(id, stored);
+    this.#writeRow(tx, collection, id, stored);
+    this.#advanceFencingToken(tx, options?.fencingKey, options?.fencingToken);
     return ok(structuredClone(stored));
   }
 
@@ -338,6 +472,7 @@ export class InMemoryDatabaseAdapter
       readonly expectedVersion?: number;
       readonly fencingKey?: string;
       readonly fencingToken?: number;
+      readonly tx?: TransactionHandle | undefined;
       readonly signal?: AbortSignal;
     },
   ): Promise<Result<Readonly<Record<string, unknown>>, PlatformFault>> {
@@ -345,12 +480,17 @@ export class InMemoryDatabaseAdapter
     if (options?.signal?.aborted === true) {
       return err(transientFault("QUERY_ABORTED", "Database update aborted."));
     }
-    const fenceRes = this.#checkFencingToken(options?.fencingKey, options?.fencingToken);
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    const tx = txRes.value;
+
+    const fenceRes = this.#validateFencingToken(tx, options?.fencingKey, options?.fencingToken);
     if (!fenceRes.ok) {
       return err(fenceRes.error);
     }
-    const table = this.#collections.get(collection);
-    const existing = table?.get(id);
+    const existing = this.#readRow(tx, collection, id);
     if (existing === undefined) {
       return err(
         domainConflict("RECORD_NOT_FOUND", `Record "${id}" not found in "${collection}".`),
@@ -358,6 +498,83 @@ export class InMemoryDatabaseAdapter
     }
     if (options?.tenantId !== undefined && existing["tenantId"] !== options.tenantId) {
       return err(domainConflict("RECORD_NOT_FOUND", `Record "${id}" not found for tenant.`));
+    }
+    if (existing["deletedAt"] !== null && existing["deletedAt"] !== undefined) {
+      return err(domainConflict("RECORD_NOT_FOUND", `Record "${id}" has been soft-deleted.`));
+    }
+    if (Object.hasOwn(patch, "tenantId") && patch["tenantId"] !== existing["tenantId"]) {
+      return err(domainConflict("IMMUTABLE_FIELD", 'Cannot mutate "tenantId" via update().'));
+    }
+    if (Object.hasOwn(patch, "deletedAt") && patch["deletedAt"] !== existing["deletedAt"]) {
+      return err(
+        domainConflict(
+          "IMMUTABLE_FIELD",
+          'Cannot mutate "deletedAt" via update(); use softDelete() instead.',
+        ),
+      );
+    }
+    const currentVersion = typeof existing["version"] === "number" ? existing["version"] : 1;
+    if (options?.expectedVersion !== undefined && currentVersion !== options.expectedVersion) {
+      return err(
+        domainConflict(
+          "CONCURRENCY_CONFLICT",
+          `Optimistic concurrency mismatch on "${id}": expected version ${options.expectedVersion}, found ${currentVersion}.`,
+        ),
+      );
+    }
+
+    const clonedPatch = structuredClone({ ...patch });
+    delete clonedPatch["id"];
+    delete clonedPatch["tenantId"];
+    delete clonedPatch["deletedAt"];
+
+    const updated: Record<string, unknown> = {
+      ...structuredClone(existing),
+      ...clonedPatch,
+      id,
+      version: currentVersion + 1,
+    };
+    this.#writeRow(tx, collection, id, updated);
+    this.#advanceFencingToken(tx, options?.fencingKey, options?.fencingToken);
+    return ok(structuredClone(updated));
+  }
+
+  async softDelete(
+    collection: string,
+    id: string,
+    deletedAtIso: string,
+    options?: {
+      readonly tenantId?: string;
+      readonly expectedVersion?: number | undefined;
+      readonly fencingKey?: string | undefined;
+      readonly fencingToken?: number | undefined;
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal;
+    },
+  ): Promise<Result<boolean, PlatformFault>> {
+    await Promise.resolve();
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("QUERY_ABORTED", "Database softDelete aborted."));
+    }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    const tx = txRes.value;
+
+    const fenceRes = this.#validateFencingToken(tx, options?.fencingKey, options?.fencingToken);
+    if (!fenceRes.ok) {
+      return err(fenceRes.error);
+    }
+    const existing = this.#readRow(tx, collection, id);
+    if (existing === undefined) {
+      return ok(false);
+    }
+    if (options?.tenantId !== undefined && existing["tenantId"] !== options.tenantId) {
+      return ok(false);
+    }
+    if (existing["deletedAt"] !== null && existing["deletedAt"] !== undefined) {
+      return ok(false);
     }
     const currentVersion = typeof existing["version"] === "number" ? existing["version"] : 1;
     if (options?.expectedVersion !== undefined && currentVersion !== options.expectedVersion) {
@@ -369,62 +586,81 @@ export class InMemoryDatabaseAdapter
       );
     }
     const updated: Record<string, unknown> = {
-      ...existing,
-      ...structuredClone({ ...patch }),
-      id,
+      ...structuredClone(existing),
+      deletedAt: deletedAtIso,
+      updatedAt: deletedAtIso,
       version: currentVersion + 1,
     };
-    table?.set(id, updated);
-    return ok(structuredClone(updated));
-  }
-
-  async softDelete(
-    collection: string,
-    id: string,
-    deletedAtIso: string,
-    options?: { readonly tenantId?: string; readonly signal?: AbortSignal },
-  ): Promise<Result<boolean, PlatformFault>> {
-    await Promise.resolve();
-    if (options?.signal?.aborted === true) {
-      return err(transientFault("QUERY_ABORTED", "Database softDelete aborted."));
-    }
-    const existing = this.#collections.get(collection)?.get(id);
-    if (existing === undefined) {
-      return ok(false);
-    }
-    if (options?.tenantId !== undefined && existing["tenantId"] !== options.tenantId) {
-      return ok(false);
-    }
-    existing["deletedAt"] = deletedAtIso;
+    this.#writeRow(tx, collection, id, updated);
+    this.#advanceFencingToken(tx, options?.fencingKey, options?.fencingToken);
     return ok(true);
   }
 
   async hardDelete(
     collection: string,
     id: string,
-    options?: { readonly tenantId?: string; readonly signal?: AbortSignal },
+    options?: {
+      readonly tenantId?: string;
+      readonly expectedVersion?: number | undefined;
+      readonly fencingKey?: string | undefined;
+      readonly fencingToken?: number | undefined;
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal;
+    },
   ): Promise<Result<boolean, PlatformFault>> {
     await Promise.resolve();
     if (options?.signal?.aborted === true) {
       return err(transientFault("QUERY_ABORTED", "Database hardDelete aborted."));
     }
-    const table = this.#collections.get(collection);
-    const existing = table?.get(id);
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    const tx = txRes.value;
+
+    const fenceRes = this.#validateFencingToken(tx, options?.fencingKey, options?.fencingToken);
+    if (!fenceRes.ok) {
+      return err(fenceRes.error);
+    }
+    const existing = this.#readRow(tx, collection, id);
     if (existing === undefined) {
       return ok(false);
     }
     if (options?.tenantId !== undefined && existing["tenantId"] !== options.tenantId) {
       return ok(false);
     }
-    return ok(table?.delete(id) ?? false);
+    const currentVersion = typeof existing["version"] === "number" ? existing["version"] : 1;
+    if (options?.expectedVersion !== undefined && currentVersion !== options.expectedVersion) {
+      return err(
+        domainConflict(
+          "CONCURRENCY_CONFLICT",
+          `Optimistic concurrency mismatch on "${id}": expected version ${options.expectedVersion}, found ${currentVersion}.`,
+        ),
+      );
+    }
+    this.#deleteRow(tx, collection, id);
+    this.#advanceFencingToken(tx, options?.fencingKey, options?.fencingToken);
+    return ok(true);
   }
 
   async appendOutboxMessages(
     messages: readonly OutboxMessageRecord[],
+    options?: {
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ): Promise<Result<void, PlatformFault>> {
     await Promise.resolve();
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("QUERY_ABORTED", "Outbox append aborted."));
+    }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    const target = txRes.value === null ? this.#outbox : txRes.value.outboxAppends;
     for (const msg of messages) {
-      this.#outbox.push(structuredClone(msg));
+      target.push(structuredClone(msg));
     }
     return ok(undefined);
   }
@@ -432,29 +668,73 @@ export class InMemoryDatabaseAdapter
   async fetchPendingOutboxMessages(
     batchSize: number,
     nowMs: number,
+    options?: {
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ): Promise<Result<readonly OutboxMessageRecord[], PlatformFault>> {
     await Promise.resolve();
-    const eligible = this.#outbox
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("QUERY_ABORTED", "Outbox fetch aborted."));
+    }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    const tx = txRes.value;
+    const combined: OutboxMessageRecord[] = this.#outbox.map((msg) => {
+      const patch = tx?.outboxPatches.get(msg.id);
+      return patch === undefined ? msg : { ...msg, ...patch };
+    });
+    if (tx !== null) {
+      for (const msg of tx.outboxAppends) {
+        const patch = tx.outboxPatches.get(msg.id);
+        combined.push(patch === undefined ? msg : { ...msg, ...patch });
+      }
+    }
+    const limit = Number.isFinite(batchSize) ? Math.max(0, Math.floor(batchSize)) : 0;
+    const eligible = combined
       .filter(
         (msg) =>
           msg.status === "pending" &&
           (msg.deliverAfterMs === undefined || msg.deliverAfterMs <= nowMs),
       )
       .toSorted((left, right) => (right.priority ?? 0) - (left.priority ?? 0))
-      .slice(0, batchSize);
+      .slice(0, limit);
     return ok(eligible.map((item) => structuredClone(item)));
   }
 
   async updateOutboxMessage(
     id: string,
     patch: Partial<OutboxMessageRecord>,
+    options?: {
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ): Promise<Result<void, PlatformFault>> {
     await Promise.resolve();
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("QUERY_ABORTED", "Outbox update aborted."));
+    }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    const clonedPatch = structuredClone(patch);
+    const tx = txRes.value;
+    if (tx !== null) {
+      const existingPatch = tx.outboxPatches.get(id);
+      tx.outboxPatches.set(
+        id,
+        existingPatch === undefined ? clonedPatch : { ...existingPatch, ...clonedPatch },
+      );
+      return ok(undefined);
+    }
     const idx = this.#outbox.findIndex((item) => item.id === id);
     if (idx !== -1) {
       const current = this.#outbox[idx];
       if (current !== undefined) {
-        this.#outbox[idx] = { ...current, ...patch };
+        this.#outbox[idx] = { ...current, ...clonedPatch };
       }
     }
     return ok(undefined);
@@ -467,23 +747,43 @@ export class InMemoryDatabaseAdapter
     if (options.signal?.aborted === true) {
       return err(transientFault("QUERY_ABORTED", "Native escape hatch aborted."));
     }
-    const result = await fn(this.#collections);
-    return ok(result);
+    try {
+      const result = await fn(this.#collections);
+      return ok(result);
+    } catch (error) {
+      return err(
+        internalFault(
+          undefined,
+          error instanceof Error ? error.message : "Native database operation failed.",
+        ),
+      );
+    }
   }
 
   async putDocument(
     collection: string,
     id: string,
     document: Readonly<Record<string, unknown>>,
+    options?: {
+      readonly tenantId?: string | undefined;
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ): Promise<Result<Readonly<Record<string, unknown>>, PlatformFault>> {
-    let table = this.#collections.get(collection);
-    if (table === undefined) {
-      table = new Map();
-      this.#collections.set(collection, table);
-    }
-    const stored = structuredClone({ ...document, id });
-    table.set(id, stored);
     await Promise.resolve();
+    if (options?.signal?.aborted === true) {
+      return err(transientFault("QUERY_ABORTED", "Document put aborted."));
+    }
+    const txRes = this.#resolveTx(options?.tx);
+    if (!txRes.ok) {
+      return err(txRes.error);
+    }
+    const stored = structuredClone({
+      ...document,
+      id,
+      ...(options?.tenantId === undefined ? {} : { tenantId: options.tenantId }),
+    });
+    this.#writeRow(txRes.value, collection, id, stored);
     return ok(structuredClone(stored));
   }
 
@@ -491,8 +791,16 @@ export class InMemoryDatabaseAdapter
     collection: string,
     id: string,
     tenantId?: string,
+    options?: {
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ): Promise<Result<Readonly<Record<string, unknown>> | null, PlatformFault>> {
-    return this.findById(collection, id, tenantId === undefined ? {} : { tenantId });
+    return this.findById(collection, id, {
+      ...(tenantId === undefined ? {} : { tenantId }),
+      ...(options?.tx === undefined ? {} : { tx: options.tx }),
+      ...(options?.signal === undefined ? {} : { signal: options.signal }),
+    });
   }
 
   async queryDocuments(
@@ -510,8 +818,16 @@ export class InMemoryDatabaseAdapter
     collection: string,
     id: string,
     tenantId?: string,
+    options?: {
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ): Promise<Result<boolean, PlatformFault>> {
-    return this.hardDelete(collection, id, tenantId === undefined ? {} : { tenantId });
+    return this.hardDelete(collection, id, {
+      ...(tenantId === undefined ? {} : { tenantId }),
+      ...(options?.tx === undefined ? {} : { tx: options.tx }),
+      ...(options?.signal === undefined ? {} : { signal: options.signal }),
+    });
   }
 
   getRawRecord(collection: string, id: string): Readonly<Record<string, unknown>> | undefined {
@@ -521,39 +837,174 @@ export class InMemoryDatabaseAdapter
 
   async dispose(): Promise<void> {
     await Promise.resolve();
-    this.#txSnapshots.clear();
+    this.#txStates.clear();
+    this.#txStack.length = 0;
   }
 
-  #checkFencingToken(
+  #resolveTx(explicitTx: TransactionHandle | undefined) {
+    if (explicitTx !== undefined) {
+      const entry = this.#txStates.get(explicitTx.id);
+      if (entry === undefined) {
+        return err(
+          domainConflict("TRANSACTION_NOT_ACTIVE", `Transaction "${explicitTx.id}" is not active.`),
+        );
+      }
+      return ok(entry);
+    }
+    const topId = this.#txStack.at(-1);
+    if (topId === undefined) {
+      return ok(null);
+    }
+    return ok(this.#txStates.get(topId) ?? null);
+  }
+
+  #removeActiveTx(txId: string): void {
+    this.#txStates.delete(txId);
+    const stackIdx = this.#txStack.lastIndexOf(txId);
+    if (stackIdx !== -1) {
+      this.#txStack.splice(stackIdx, 1);
+    }
+  }
+
+  #readRow(
+    tx: {
+      readonly baseCollections: Map<string, Map<string, Record<string, unknown>>> | null;
+      readonly rowDeltas: Map<string, Map<string, Record<string, unknown> | null>>;
+    } | null,
+    collection: string,
+    id: string,
+  ): Record<string, unknown> | undefined {
+    if (tx !== null) {
+      const deltaTable = tx.rowDeltas.get(collection);
+      if (deltaTable?.has(id) === true) {
+        const deltaRow = deltaTable.get(id);
+        return deltaRow === null ? undefined : deltaRow;
+      }
+      const base = tx.baseCollections ?? this.#collections;
+      return base.get(collection)?.get(id);
+    }
+    return this.#collections.get(collection)?.get(id);
+  }
+
+  #writeRow(
+    tx: { readonly rowDeltas: Map<string, Map<string, Record<string, unknown> | null>> } | null,
+    collection: string,
+    id: string,
+    row: Record<string, unknown>,
+  ): void {
+    if (tx !== null) {
+      let deltaTable = tx.rowDeltas.get(collection);
+      if (deltaTable === undefined) {
+        deltaTable = new Map();
+        tx.rowDeltas.set(collection, deltaTable);
+      }
+      deltaTable.set(id, row);
+      return;
+    }
+    let table = this.#collections.get(collection);
+    if (table === undefined) {
+      table = new Map();
+      this.#collections.set(collection, table);
+    }
+    table.set(id, row);
+  }
+
+  #deleteRow(
+    tx: { readonly rowDeltas: Map<string, Map<string, Record<string, unknown> | null>> } | null,
+    collection: string,
+    id: string,
+  ): void {
+    if (tx !== null) {
+      let deltaTable = tx.rowDeltas.get(collection);
+      if (deltaTable === undefined) {
+        deltaTable = new Map();
+        tx.rowDeltas.set(collection, deltaTable);
+      }
+      deltaTable.set(id, null);
+      return;
+    }
+    this.#collections.get(collection)?.delete(id);
+  }
+
+  #validateFencingToken(
+    tx: { readonly fencingDeltas: Map<string, number> } | null,
     fencingKey: string | undefined,
     fencingToken: number | undefined,
   ): Result<void, PlatformFault> {
     if (fencingKey === undefined || fencingToken === undefined) {
       return ok(undefined);
     }
-    const lastSeen = this.#fencingWatermarks.get(fencingKey) ?? 0;
-    if (fencingToken <= lastSeen) {
+    if (!Number.isFinite(fencingToken)) {
+      return err(
+        domainConflict("STALE_FENCING_TOKEN", `Rejected invalid fencing token on "${fencingKey}".`),
+      );
+    }
+    const committedWatermark = this.#fencingWatermarks.get(fencingKey) ?? 0;
+    const txWatermark = tx?.fencingDeltas.get(fencingKey) ?? 0;
+    const lastSeen = Math.max(committedWatermark, txWatermark);
+    if (fencingToken < lastSeen) {
       return err(
         domainConflict(
           "STALE_FENCING_TOKEN",
-          `Rejected stale write on "${fencingKey}": token ${fencingToken} <= watermark ${lastSeen}.`,
+          `Rejected stale write on "${fencingKey}": token ${fencingToken} < watermark ${lastSeen}.`,
         ),
       );
     }
-    this.#fencingWatermarks.set(fencingKey, fencingToken);
     return ok(undefined);
   }
 
+  #advanceFencingToken(
+    tx: { readonly fencingDeltas: Map<string, number> } | null,
+    fencingKey: string | undefined,
+    fencingToken: number | undefined,
+  ): void {
+    if (fencingKey === undefined || fencingToken === undefined) {
+      return;
+    }
+    if (tx !== null) {
+      const current = tx.fencingDeltas.get(fencingKey) ?? 0;
+      if (fencingToken > current) {
+        tx.fencingDeltas.set(fencingKey, fencingToken);
+      }
+      return;
+    }
+    const current = this.#fencingWatermarks.get(fencingKey) ?? 0;
+    if (fencingToken > current) {
+      this.#fencingWatermarks.set(fencingKey, fencingToken);
+    }
+  }
+
   #filterRows(
+    tx: {
+      readonly baseCollections: Map<string, Map<string, Record<string, unknown>>> | null;
+      readonly rowDeltas: Map<string, Map<string, Record<string, unknown> | null>>;
+    } | null,
     collection: string,
     options?: QueryOptions<Readonly<Record<string, unknown>>> & { readonly tenantId?: string },
   ): Array<Record<string, unknown>> {
-    const table = this.#collections.get(collection);
-    if (table === undefined) {
-      return [];
+    const merged = new Map<string, Record<string, unknown>>();
+    const baseSource = tx === null ? this.#collections : (tx.baseCollections ?? this.#collections);
+    const baseTable = baseSource.get(collection);
+    if (baseTable !== undefined) {
+      for (const [id, row] of baseTable) {
+        merged.set(id, row);
+      }
     }
+    if (tx !== null) {
+      const deltaTable = tx.rowDeltas.get(collection);
+      if (deltaTable !== undefined) {
+        for (const [id, row] of deltaTable) {
+          if (row === null) {
+            merged.delete(id);
+          } else {
+            merged.set(id, row);
+          }
+        }
+      }
+    }
+
     const matched: Array<Record<string, unknown>> = [];
-    for (const row of table.values()) {
+    for (const row of merged.values()) {
       if (options?.tenantId !== undefined && row["tenantId"] !== options.tenantId) {
         continue;
       }
@@ -589,6 +1040,49 @@ export class InMemoryDatabaseAdapter
     return matched;
   }
 
+  static #compareOrdered(left: unknown, right: unknown): number | null {
+    if (typeof left === "number" && typeof right === "number") {
+      if (Number.isNaN(left) || Number.isNaN(right)) {
+        return null;
+      }
+      if (left < right) {
+        return -1;
+      }
+      return left > right ? 1 : 0;
+    }
+    if (typeof left === "string" && typeof right === "string") {
+      if (
+        InMemoryDatabaseAdapter.#ISO_DATE_PATTERN.test(left) &&
+        InMemoryDatabaseAdapter.#ISO_DATE_PATTERN.test(right)
+      ) {
+        const lTime = Date.parse(left);
+        const rTime = Date.parse(right);
+        if (Number.isFinite(lTime) && Number.isFinite(rTime)) {
+          if (lTime < rTime) {
+            return -1;
+          }
+          return lTime > rTime ? 1 : 0;
+        }
+      }
+      if (left < right) {
+        return -1;
+      }
+      return left > right ? 1 : 0;
+    }
+    if (left instanceof Date && right instanceof Date) {
+      const lTime = left.getTime();
+      const rTime = right.getTime();
+      if (Number.isNaN(lTime) || Number.isNaN(rTime)) {
+        return null;
+      }
+      if (lTime < rTime) {
+        return -1;
+      }
+      return lTime > rTime ? 1 : 0;
+    }
+    return null;
+  }
+
   static #matchesWhere(
     row: Readonly<Record<string, unknown>>,
     where: Readonly<Record<string, unknown>>,
@@ -605,40 +1099,34 @@ export class InMemoryDatabaseAdapter
         if (predicate.neq !== undefined && value === predicate.neq) {
           return false;
         }
-        if (
-          predicate.gt !== undefined &&
-          !(typeof value === "number" && typeof predicate.gt === "number" && value > predicate.gt)
-        ) {
-          return false;
+        if (predicate.gt !== undefined) {
+          const cmp = InMemoryDatabaseAdapter.#compareOrdered(value, predicate.gt);
+          if (cmp === null || cmp <= 0) {
+            return false;
+          }
         }
-        if (
-          predicate.gte !== undefined &&
-          !(
-            typeof value === "number" &&
-            typeof predicate.gte === "number" &&
-            value >= predicate.gte
-          )
-        ) {
-          return false;
+        if (predicate.gte !== undefined) {
+          const cmp = InMemoryDatabaseAdapter.#compareOrdered(value, predicate.gte);
+          if (cmp === null || cmp < 0) {
+            return false;
+          }
         }
-        if (
-          predicate.lt !== undefined &&
-          !(typeof value === "number" && typeof predicate.lt === "number" && value < predicate.lt)
-        ) {
-          return false;
+        if (predicate.lt !== undefined) {
+          const cmp = InMemoryDatabaseAdapter.#compareOrdered(value, predicate.lt);
+          if (cmp === null || cmp >= 0) {
+            return false;
+          }
         }
-        if (
-          predicate.lte !== undefined &&
-          !(
-            typeof value === "number" &&
-            typeof predicate.lte === "number" &&
-            value <= predicate.lte
-          )
-        ) {
-          return false;
+        if (predicate.lte !== undefined) {
+          const cmp = InMemoryDatabaseAdapter.#compareOrdered(value, predicate.lte);
+          if (cmp === null || cmp > 0) {
+            return false;
+          }
         }
-        if (predicate.in !== undefined && !predicate.in.includes(value)) {
-          return false;
+        if (predicate.in !== undefined) {
+          if (!Array.isArray(predicate.in) || !predicate.in.includes(value)) {
+            return false;
+          }
         }
         if (
           predicate.contains !== undefined &&
@@ -657,6 +1145,15 @@ export class InMemoryDatabaseAdapter
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return false;
     }
+    if ("in" in value) {
+      const inVal = Reflect.get(value, "in");
+      if (inVal !== undefined && !Array.isArray(inVal)) {
+        return false;
+      }
+      if (Array.isArray(inVal)) {
+        return true;
+      }
+    }
     return (
       "eq" in value ||
       "neq" in value ||
@@ -664,7 +1161,6 @@ export class InMemoryDatabaseAdapter
       "gte" in value ||
       "lt" in value ||
       "lte" in value ||
-      "in" in value ||
       "contains" in value
     );
   }
@@ -681,5 +1177,41 @@ export class InMemoryDatabaseAdapter
       cloned.set(colName, tableClone);
     }
     return cloned;
+  }
+
+  static #cloneRowDeltas(
+    source: Map<string, Map<string, Record<string, unknown> | null>>,
+  ): Map<string, Map<string, Record<string, unknown> | null>> {
+    const cloned = new Map<string, Map<string, Record<string, unknown> | null>>();
+    for (const [colName, table] of source) {
+      const tableClone = new Map<string, Record<string, unknown> | null>();
+      for (const [rowId, row] of table) {
+        tableClone.set(rowId, row === null ? null : structuredClone(row));
+      }
+      cloned.set(colName, tableClone);
+    }
+    return cloned;
+  }
+
+  static #cloneOutboxPatches(
+    source: Map<string, Partial<OutboxMessageRecord>>,
+  ): Map<string, Partial<OutboxMessageRecord>> {
+    const cloned = new Map<string, Partial<OutboxMessageRecord>>();
+    for (const [id, patch] of source) {
+      cloned.set(id, structuredClone(patch));
+    }
+    return cloned;
+  }
+
+  static #deleteSavepointAndLater(savepoints: Map<string, unknown>, targetName: string): void {
+    let deleting = false;
+    for (const key of savepoints.keys()) {
+      if (key === targetName) {
+        deleting = true;
+      }
+      if (deleting) {
+        savepoints.delete(key);
+      }
+    }
   }
 }

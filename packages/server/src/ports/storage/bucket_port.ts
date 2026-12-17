@@ -4,6 +4,7 @@ import type { AdapterCapabilities } from "../types/adapter_capabilities.js";
 export interface BucketPort {
   readonly name: string;
   readonly capabilities: AdapterCapabilities;
+  readonly ping?: (signal?: AbortSignal) => Promise<Result<void, PlatformFault>>;
   readonly putObject: (
     bucket: string,
     key: string,
@@ -11,12 +12,14 @@ export interface BucketPort {
     options?: {
       readonly contentType?: string;
       readonly metadata?: Readonly<Record<string, string>>;
+      readonly signal?: AbortSignal | undefined;
     },
   ) => Promise<Result<{ readonly versionId: string; readonly byteLength: number }, PlatformFault>>;
   readonly getObject: (
     bucket: string,
     key: string,
     versionId?: string,
+    options?: { readonly signal?: AbortSignal | undefined },
   ) => Promise<
     Result<
       {
@@ -28,9 +31,22 @@ export interface BucketPort {
       PlatformFault
     >
   >;
-  readonly deleteObject: (bucket: string, key: string) => Promise<Result<boolean, PlatformFault>>;
+  readonly deleteObject: (
+    bucket: string,
+    key: string,
+    options?: {
+      readonly versionId?: string | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
+  ) => Promise<Result<boolean, PlatformFault>>;
   readonly listObjects: (
     bucket: string,
     prefix?: string,
+    options?: {
+      readonly limit?: number | undefined;
+      readonly cursor?: string | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ) => Promise<Result<readonly string[], PlatformFault>>;
+  readonly dispose?: () => Promise<void> | void;
 }

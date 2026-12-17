@@ -10,7 +10,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { DomInteractionController } from "../../../shared/index.js";
 import { defaultTooltipAnchorRect } from "../constants/default_tooltip_anchor_rect.js";
 import { defaultTooltipFloatingRect } from "../constants/default_tooltip_floating_rect.js";
@@ -174,7 +174,9 @@ export function Tooltip(props: TooltipProps): ReactElement {
       style={wrapperStyle}
       testId={props.testId}
     >
-      <MeasuredView onMeasure={handleAnchorMeasure}>{props.children}</MeasuredView>
+      <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure}>
+        {props.children}
+      </MeasuredView>
       {presence.isMounted ? (
         <PortalPrimitive
           disabled={isInline}

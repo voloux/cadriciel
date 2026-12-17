@@ -97,6 +97,7 @@ export class ThemeController extends BaseController<ProviderTheme, ThemeModel> {
     parentSource: VolouxConfig | null,
     parentConfig: ResolvedVolouxConfig | null,
     parentTokens: CompiledTokenSet | null,
+    prefersContrastMore = false,
   ): ProviderTheme {
     const parsedInput =
       inputKey === null ? undefined : ThemeController.parseProviderConfig(inputKey);
@@ -106,10 +107,31 @@ export class ThemeController extends BaseController<ProviderTheme, ThemeModel> {
       parentConfig !== null &&
       parentTokens !== null
     ) {
+      if (
+        parentConfig.color.respectSystemContrast &&
+        prefersContrastMore &&
+        parentConfig.color.contrast === "standard"
+      ) {
+        const elevatedConfig: ResolvedVolouxConfig = {
+          ...parentConfig,
+          color: { ...parentConfig.color, contrast: "high" },
+        };
+        return {
+          sourceConfig: parentSource,
+          config: elevatedConfig,
+          tokens: TokenCompilerController.compile(elevatedConfig),
+        };
+      }
       return { sourceConfig: parentSource, config: parentConfig, tokens: parentTokens };
     }
     const sourceConfig = ThemeController.resolveProviderSource(parsedInput, parentSource);
-    const config = ConfigController.resolve(sourceConfig);
+    const resolved = ConfigController.resolve(sourceConfig);
+    const config: ResolvedVolouxConfig =
+      resolved.color.respectSystemContrast &&
+      prefersContrastMore &&
+      resolved.color.contrast === "standard"
+        ? { ...resolved, color: { ...resolved.color, contrast: "high" } }
+        : resolved;
     return { sourceConfig, config, tokens: TokenCompilerController.compile(config) };
   }
 

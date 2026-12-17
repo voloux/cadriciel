@@ -13,6 +13,7 @@ export class TransactionalOutboxService {
   readonly #ambientContext: AmbientContextStore;
   readonly #clock: ClockPort;
   readonly #ids: IdGeneratorPort;
+  readonly #defaultMaxAttempts: number;
 
   constructor(options: {
     readonly database: RelationalStorePort;
@@ -20,12 +21,16 @@ export class TransactionalOutboxService {
     readonly ambientContext: AmbientContextStore;
     readonly clock: ClockPort;
     readonly ids: IdGeneratorPort;
+    readonly defaultMaxAttempts?: number;
   }) {
     this.#database = options.database;
     this.#broker = options.broker;
     this.#ambientContext = options.ambientContext;
     this.#clock = options.clock;
     this.#ids = options.ids;
+    const rawDefault = options.defaultMaxAttempts ?? 8;
+    this.#defaultMaxAttempts =
+      Number.isFinite(rawDefault) && rawDefault >= 1 ? Math.floor(rawDefault) : 8;
   }
 
   async publish(
@@ -35,6 +40,7 @@ export class TransactionalOutboxService {
       readonly schema?: AnySchemaNode;
       readonly partitionKey?: string;
       readonly maxAttempts?: number;
+      readonly headers?: Readonly<Record<string, string>>;
     } = {},
   ): Promise<Result<OutboxMessageRecord, PlatformFault>> {
     return this.#stageOrSend("event", topic, payload, options);
@@ -49,6 +55,7 @@ export class TransactionalOutboxService {
       readonly priority?: number;
       readonly delayMs?: number;
       readonly maxAttempts?: number;
+      readonly headers?: Readonly<Record<string, string>>;
     } = {},
   ): Promise<Result<OutboxMessageRecord, PlatformFault>> {
     return this.#stageOrSend("job", jobName, payload, options);
@@ -64,6 +71,7 @@ export class TransactionalOutboxService {
       readonly priority?: number;
       readonly delayMs?: number;
       readonly maxAttempts?: number;
+      readonly headers?: Readonly<Record<string, string>>;
     },
   ): Promise<Result<OutboxMessageRecord, PlatformFault>> {
     let validatedPayload = payload;
@@ -78,9 +86,25 @@ export class TransactionalOutboxService {
     }
 
     const frame = this.#ambientContext.getCurrent();
-    const headers: Record<string, string> =
-      frame === undefined ? {} : { ...TraceContextPropagator.serialize(frame) };
+    const traceHeaders: Readonly<Record<string, string>> =
+      frame === undefined
+        ? {}
+        : { ...TraceContextPropagator.serialize(frame, this.#clock.monotonicMs()) };
+    const headers: Record<string, string> = { ...options.headers, ...traceHeaders };
     const nowMs = this.#clock.nowMs();
+
+    const rawMaxAttempts = options.maxAttempts ?? this.#defaultMaxAttempts;
+    const maxAttempts =
+      Number.isFinite(rawMaxAttempts) && rawMaxAttempts >= 1
+        ? Math.floor(rawMaxAttempts)
+        : this.#defaultMaxAttempts;
+
+    const hasDelay =
+      options.delayMs !== undefined && Number.isFinite(options.delayMs) && options.delayMs > 0;
+    const deliverAfterMs =
+      options.delayMs !== undefined && Number.isFinite(options.delayMs)
+        ? nowMs + Math.max(0, options.delayMs)
+        : undefined;
 
     const record: OutboxMessageRecord = {
       id: this.#ids.nextId(),
@@ -90,9 +114,9 @@ export class TransactionalOutboxService {
       headers,
       ...(options.partitionKey === undefined ? {} : { partitionKey: options.partitionKey }),
       ...(options.priority === undefined ? {} : { priority: options.priority }),
-      ...(options.delayMs === undefined ? {} : { deliverAfterMs: nowMs + options.delayMs }),
+      ...(deliverAfterMs === undefined ? {} : { deliverAfterMs }),
       attempts: 0,
-      maxAttempts: options.maxAttempts ?? 8,
+      maxAttempts,
       status: "pending",
       createdAtMs: nowMs,
     };
@@ -107,11 +131,22 @@ export class TransactionalOutboxService {
     if (!appended.ok) {
       return err(appended.error);
     }
+
+    if (hasDelay) {
+      return ok(record);
+    }
+
     const published = await this.#broker.publish(record);
     if (!published.ok) {
       return ok(record);
     }
-    await this.#database.updateOutboxMessage(record.id, { status: "dispatched", attempts: 1 });
+    const updated = await this.#database.updateOutboxMessage(record.id, {
+      status: "dispatched",
+      attempts: 1,
+    });
+    if (!updated.ok) {
+      return err(updated.error);
+    }
     return ok({ ...record, status: "dispatched", attempts: 1 });
   }
 }

@@ -11,8 +11,8 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useLongPress } from "../../../hooks/use_long_press.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { chatComposerDefaults } from "../constants/chat_composer_defaults.js";
 import { ChatComposerController } from "../controllers/chat_composer_controller.js";
 import { ChatComposerStyleResolver } from "../styles/chat_composer_style_resolver.js";

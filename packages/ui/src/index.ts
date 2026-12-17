@@ -114,15 +114,15 @@ export {
 
 export { Icon } from "./components/icon/index.js";
 
-export { useDoubleTap } from "./hooks/use_double_tap.js";
-export { useKeyboardShortcut } from "./hooks/use_keyboard_shortcut.js";
-export { useLongPress } from "./hooks/use_long_press.js";
-export { usePinchPanZoom } from "./hooks/use_pinch_pan_zoom.js";
-export { usePullToRefresh } from "./hooks/use_pull_to_refresh.js";
-export { useResizeHandle } from "./hooks/use_resize_handle.js";
-export { useScrubDrag } from "./hooks/use_scrub_drag.js";
-export { useSwipeGesture } from "./hooks/use_swipe_gesture.js";
-export { useTactileFeedback } from "./hooks/use_tactile_feedback.js";
+export { useDoubleTap } from "./hooks/use-double-tap/index.js";
+export { useKeyboardShortcut } from "./hooks/use-keyboard-shortcut/index.js";
+export { useLongPress } from "./hooks/use-long-press/index.js";
+export { usePinchPanZoom } from "./hooks/use-pinch-pan-zoom/index.js";
+export { usePullToRefresh } from "./hooks/use-pull-to-refresh/index.js";
+export { useResizeHandle } from "./hooks/use-resize-handle/index.js";
+export { useScrubDrag } from "./hooks/use-scrub-drag/index.js";
+export { useSwipeGesture } from "./hooks/use-swipe-gesture/index.js";
+export { useTactileFeedback } from "./hooks/use-tactile-feedback/index.js";
 
 export {
   ActionBar,

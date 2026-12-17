@@ -1,7 +1,7 @@
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { InteractiveSurface } from "@voloux/ui/surface";
 
-import { useStaggerDelay } from "../../../hooks/use_stagger_delay.js";
+import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 
 import type { ReactElement } from "react";
 

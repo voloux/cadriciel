@@ -113,6 +113,7 @@ await describe("Avatar", async () => {
           testId: "squircle-avatar",
         }),
         createElement(Avatar, { name: "\u{1F600}\u{1F680}\u{1F389}", testId: "emoji-avatar" }),
+        createElement(Avatar, { name: "👩‍💻 Ada", testId: "zwj-emoji-avatar" }),
         createElement(Avatar, { name: "   ", testId: "blank-avatar" }),
       ),
     );
@@ -121,6 +122,7 @@ await describe("Avatar", async () => {
       assert.equal(view.getByTestId("rounded-avatar-disc").style.borderRadius, "3px");
       assert.equal(view.getByTestId("squircle-avatar-disc").style.borderRadius, "3px");
       assert.equal(view.getByTestId("emoji-avatar-initials").textContent, "\u{1F600}\u{1F680}");
+      assert.ok(view.getByTestId("zwj-emoji-avatar-initials").textContent.includes("👩‍💻"));
       assert.equal(view.getByTestId("blank-avatar").getAttribute("aria-label"), "User avatar");
     } finally {
       view.unmount();

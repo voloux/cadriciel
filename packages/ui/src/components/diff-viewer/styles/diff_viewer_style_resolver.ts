@@ -280,7 +280,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         paddingInline: 6,
         paddingBlock: 2,
         borderRadius: tokens.radii.sm,
-        backgroundColor: schemeTokens.scrim,
+        backgroundColor: schemeTokens.ramps.neutral.step12,
         pointerEvents: "none",
         whiteSpace: "nowrap",
       },
@@ -288,7 +288,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         fontFamily: monoFont,
         fontSize: 10,
         fontVariantNumeric: "tabular-nums",
-        color: "#FAFAFA",
+        color: schemeTokens.ramps.neutral.step1,
       },
       foldedRowStyle: {
         display: "flex",

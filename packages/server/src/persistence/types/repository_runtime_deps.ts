@@ -16,4 +16,6 @@ export interface RepositoryRuntimeDeps {
   readonly ids: IdGeneratorPort;
   readonly instrumentor?: BoundaryInstrumentor;
   readonly maxReplicaLagMs?: number;
+  readonly sessionStickinessTtlMs?: number;
+  readonly fallbackToPrimaryOnReplicaError?: boolean;
 }

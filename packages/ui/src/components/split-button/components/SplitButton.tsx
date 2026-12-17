@@ -26,7 +26,7 @@ import {
 } from "@voloux/ui/surface";
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { DomInteractionController, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { SplitButtonController } from "../controllers/split_button_controller.js";

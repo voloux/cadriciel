@@ -11,11 +11,11 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useLongPress } from "../../../hooks/use_long_press.js";
-import { useScrubDrag } from "../../../hooks/use_scrub_drag.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { videoPlayerDefaults } from "../constants/video_player_defaults.js";
 import { VideoPlayerController } from "../controllers/video_player_controller.js";
 import { VideoPlayerStyleResolver } from "../styles/video_player_style_resolver.js";

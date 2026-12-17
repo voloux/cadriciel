@@ -1,6 +1,9 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 
 import type { TextFieldMetrics } from "../types/text_field_metrics.js";
 import type { TextFieldMetricsInput } from "../types/text_field_metrics_input.js";
@@ -20,7 +23,7 @@ export class TextFieldMetricsStyleResolver extends BaseStyleResolver<
   static readonly #ICON_SIZE_BY_SIZE: Record<TextFieldSize, number> = { sm: 14, md: 16, lg: 18 };
 
   static resolve(input: TextFieldMetricsInput): TextFieldMetrics {
-    const { tokens, size, baseSize = 16, shape = "rounded" } = input;
+    const { tokens, size, baseSize = 16, shape = "rounded", explicitShape = false } = input;
     const height = tokens.controlHeights[size];
     const scale = baseSize / 16;
     const fontSize =
@@ -35,7 +38,12 @@ export class TextFieldMetricsStyleResolver extends BaseStyleResolver<
     }
 
     if (shape === "pill" || shape === "sharp") {
-      radius = InputSurfaceStyleResolver.resolveRadius(tokens, shape);
+      radius = InputSurfaceStyleResolver.resolveRadius(tokens, shape, false, explicitShape);
+    } else if (!explicitShape) {
+      radius = ComponentTokenOverrideResolver.parseRadiusToken(
+        tokens.config.defaults.tokens.inputRadius,
+        radius,
+      );
     }
 
     return {

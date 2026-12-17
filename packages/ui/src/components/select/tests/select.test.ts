@@ -181,4 +181,22 @@ await describe("Select", async () => {
     assert.equal(controller.getState().selectedValue, "blueberry");
     assert.deepEqual(observed, ["blueberry"]);
   });
+
+  await it("renders native progressive select opt-in in SSR", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Select, {
+          nativeProgressive: true,
+          options: [
+            { value: "a", label: "Alpha" },
+            { value: "b", label: "Beta" },
+          ],
+          value: "a",
+        }),
+      ),
+    );
+    assert.ok(html.includes('data-vx-native-select="true"'));
+  });
 });

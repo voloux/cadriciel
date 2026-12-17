@@ -69,16 +69,49 @@ export async function bootstrapPlatform(
   const cryptoFactory = options.adapters.crypto[cryptoSpec.type];
   const transportFactory = options.adapters.transport[transportSpec.type];
 
+  const formatRegistered = (
+    category: "database" | "cache" | "broker" | "crypto" | "transport",
+  ): string => {
+    const keys = Object.keys(options.adapters[category]);
+    return keys.length > 0 ? keys.join(", ") : "none";
+  };
+
+  const missingAdapters: string[] = [];
+  if (dbFactory === undefined) {
+    missingAdapters.push(
+      `database adapter type "${dbSpec.type}" (registered: ${formatRegistered("database")})`,
+    );
+  }
+  if (cacheFactory === undefined) {
+    missingAdapters.push(
+      `cache adapter type "${cacheSpec.type}" (registered: ${formatRegistered("cache")})`,
+    );
+  }
+  if (brokerFactory === undefined) {
+    missingAdapters.push(
+      `broker adapter type "${brokerSpec.type}" (registered: ${formatRegistered("broker")})`,
+    );
+  }
+  if (cryptoFactory === undefined) {
+    missingAdapters.push(
+      `crypto adapter type "${cryptoSpec.type}" (registered: ${formatRegistered("crypto")})`,
+    );
+  }
+  if (transportFactory === undefined) {
+    missingAdapters.push(
+      `transport adapter type "${transportSpec.type}" (registered: ${formatRegistered("transport")})`,
+    );
+  }
+
   if (
+    missingAdapters.length > 0 ||
     dbFactory === undefined ||
     cacheFactory === undefined ||
     brokerFactory === undefined ||
     cryptoFactory === undefined ||
     transportFactory === undefined
   ) {
-    throw new Error(
-      `Bootstrap failed: one or more configured adapter types (${dbSpec.type}, ${cacheSpec.type}, ${brokerSpec.type}, ${cryptoSpec.type}, ${transportSpec.type}) are not registered.`,
-    );
+    throw new Error(`Bootstrap failed: unregistered ${missingAdapters.join("; ")}.`);
   }
 
   const runtime = new PlatformRuntime({
@@ -88,11 +121,17 @@ export async function bootstrapPlatform(
     broker: brokerFactory(brokerSpec.cfg),
     crypto: cryptoFactory(cryptoSpec.cfg),
     transport: transportFactory(transportSpec.cfg),
-    telemetry: new InMemoryTelemetryAdapter(),
+    telemetry: options.telemetry ?? new InMemoryTelemetryAdapter(),
     ...(options.secretStore === undefined ? {} : { secrets: options.secretStore }),
+    ...(options.authz === undefined ? {} : { authz: options.authz }),
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.ids === undefined ? {} : { ids: options.ids }),
+    ...(options.ambientContext === undefined ? {} : { ambientContext: options.ambientContext }),
+    ...(options.corsAllowlist === undefined ? {} : { corsAllowlist: options.corsAllowlist }),
     ...(options.requires === undefined ? {} : { requires: options.requires }),
     ...(options.settings === undefined ? {} : { settings: options.settings }),
     configValues: resolvedConfig,
+    ...(options.initialPolicies === undefined ? {} : { initialPolicies: options.initialPolicies }),
     ...(options.repositories === undefined ? {} : { repositories: options.repositories }),
     ...(options.internalServices === undefined
       ? {}
@@ -103,6 +142,10 @@ export async function bootstrapPlatform(
     ...(options.expectedMigrations === undefined
       ? {}
       : { expectedMigrations: options.expectedMigrations }),
+    ...(options.resilience === undefined ? {} : { resilience: options.resilience }),
+    ...(options.outboxRelay === undefined ? {} : { outboxRelay: options.outboxRelay }),
+    ...(options.preflight === undefined ? {} : { preflight: options.preflight }),
+    ...(options.shutdown === undefined ? {} : { shutdown: options.shutdown }),
   });
 
   return { identity, runtime, resolvedConfig };

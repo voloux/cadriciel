@@ -127,4 +127,30 @@ await describe("ActionBar", async () => {
     assert.equal(controller.getState().visible, false);
     assert.equal(controller.getState().clearHovered, false);
   });
+
+  await it("omits fixed center translateX when positioned via custom left/right style", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ActionBar, {
+          selectedCount: 3,
+          testId: "inline-bar",
+          actions: [{ id: "archive", label: "Archive", onPress: () => {} }],
+          onClear: () => {},
+          style: { position: "absolute", left: 8, right: 8, bottom: 8 },
+        }),
+      ),
+    );
+
+    try {
+      const bar = tree.getByTestId("inline-bar");
+      const safeArea = bar.parentElement?.parentElement;
+      assert.ok(safeArea instanceof HTMLElement);
+      assert.equal(safeArea.style.position, "absolute");
+      assert.equal(safeArea.style.transform, "");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

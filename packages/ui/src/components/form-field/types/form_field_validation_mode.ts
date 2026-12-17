@@ -1,1 +1,7 @@
-export type FormFieldValidationMode = "onBlurThenChange" | "onSubmitThenChange" | "onChange";
+export type FormFieldValidationMode =
+  | "onBlur"
+  | "onBlurThenChange"
+  | "onSubmit"
+  | "onSubmitThenChange"
+  | "onChange"
+  | "eager";

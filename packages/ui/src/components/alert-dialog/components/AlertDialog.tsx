@@ -21,10 +21,14 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useBodyScrollLock } from "../../../hooks/use_body_scroll_lock.js";
-import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
+import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver } from "../../button/index.js";
 import { AlertDialogController } from "../controllers/alert_dialog_controller.js";
 import { AlertDialogToneIconStyleResolver } from "../styles/alert_dialog_tone_icon_style_resolver.js";
@@ -167,14 +171,15 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
     [controller],
   );
 
+  const shouldBlurBackdrop = props.backdropBlur ?? config.defaults.sheet.backdropBlur;
   const backdropBlurStyle = useMemo(
     () =>
       SurfaceEffectsResolver.resolveBackdropBlurStyle({
         scrim: schemeTokens.scrim,
-        backdropBlur: config.defaults.sheet.backdropBlur,
+        backdropBlur: shouldBlurBackdrop,
         reducedTransparency,
       }),
-    [schemeTokens.scrim, config.defaults.sheet.backdropBlur, reducedTransparency],
+    [schemeTokens.scrim, shouldBlurBackdrop, reducedTransparency],
   );
 
   if (!presence.isMounted) {
@@ -256,7 +261,10 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
             <SurfaceFrame
               emphasis="soft"
               padding={tokens.spacing["6"] ?? 24}
-              radius={tokens.radii.xl}
+              radius={ComponentTokenOverrideResolver.parseRadiusToken(
+                config.defaults.tokens.modalRadius,
+                tokens.radii.xl,
+              )}
               style={panelStyle}
               tier="overlay"
               tone="neutral"

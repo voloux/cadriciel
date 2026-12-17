@@ -12,8 +12,8 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { TextSlot } from "../../../shared/index.js";
 import { calendarMonthNames } from "../constants/calendar_month_names.js";
 import { CalendarController } from "../controllers/calendar_controller.js";
@@ -40,6 +40,8 @@ export function Calendar(props: CalendarProps): ReactElement {
 
   const tone = props.tone ?? "brand";
   const firstDayOfWeek = props.firstDayOfWeek ?? config.defaults.date.firstDayOfWeek;
+  const resolvedCalendar = props.calendar ?? config.defaults.date.calendar;
+  const resolvedTimeZone = props.timeZone ?? config.defaults.date.timeZone;
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const navHitSlop = Math.max(0, Math.ceil((config.geometry.touchTargetMin - 32) / 2));
   const dayButtonRefs = useRef<Map<string, unknown>>(new Map());
@@ -92,8 +94,8 @@ export function Calendar(props: CalendarProps): ReactElement {
         month: state.viewMonth,
         view: state.activeView,
         locale: resolvedLocale,
-        calendar: props.calendar,
-        timeZone: props.timeZone,
+        calendar: resolvedCalendar,
+        timeZone: resolvedTimeZone,
         fallback: state.headerLabel,
       }),
     [
@@ -102,8 +104,8 @@ export function Calendar(props: CalendarProps): ReactElement {
       state.activeView,
       state.headerLabel,
       resolvedLocale,
-      props.calendar,
-      props.timeZone,
+      resolvedCalendar,
+      resolvedTimeZone,
     ],
   );
 
@@ -397,8 +399,8 @@ export function Calendar(props: CalendarProps): ReactElement {
                     cell.isoDate,
                     cell.day,
                     resolvedLocale,
-                    props.calendar,
-                    props.timeZone,
+                    resolvedCalendar,
+                    resolvedTimeZone,
                   );
                   const cellEvents = eventsByDate.get(cell.isoDate);
                   const hasCellEvents = cellEvents !== undefined && cellEvents.length > 0;
@@ -607,15 +609,14 @@ export function Calendar(props: CalendarProps): ReactElement {
         >
           {state.grid.cells.map((cell) => {
             const label =
-              resolvedLocale.toLowerCase().startsWith("en") &&
-              (props.calendar === undefined || props.calendar === "gregory")
+              resolvedLocale.toLowerCase().startsWith("en") && resolvedCalendar === "gregory"
                 ? (calendarMonthNames[cell.month] ?? "").slice(0, 3)
                 : CalendarLocaleFormatter.formatMonthShort(
                     state.viewYear,
                     cell.month,
                     resolvedLocale,
-                    props.calendar,
-                    props.timeZone,
+                    resolvedCalendar,
+                    resolvedTimeZone,
                   );
             const isCurrent = cell.month === state.viewMonth;
             const periodKey = `month-${String(cell.month)}`;

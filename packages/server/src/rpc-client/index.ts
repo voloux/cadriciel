@@ -12,6 +12,8 @@ export type {
   RpcClientConfig,
   RpcError,
   RpcOperationMethod,
+  RpcRequestInterceptorContext,
+  RpcResponseInterceptorContext,
   RpcResult,
   RpcTransport,
 } from "./runtime/index.js";

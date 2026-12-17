@@ -18,7 +18,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useOverflowMeasure } from "../../../hooks/use_overflow_measure.js";
+import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
 import { TextSlot } from "../../../shared/index.js";
 import { DropdownMenu } from "../../dropdown-menu/index.js";
 import { topBarSafeEdges } from "../constants/top_bar_safe_edges.js";

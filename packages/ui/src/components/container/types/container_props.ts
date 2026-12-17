@@ -7,6 +7,8 @@ export interface ContainerProps {
   readonly padding?: number | string | undefined;
   readonly centered?: boolean | undefined;
   readonly safeArea?: boolean | undefined;
+  readonly containerQuery?: boolean | undefined;
+  readonly containerName?: string | undefined;
   readonly as?: BoxProps["as"];
   readonly role?: string | undefined;
   readonly ariaLabel?: string | undefined;

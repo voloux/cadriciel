@@ -20,12 +20,16 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useBodyScrollLock } from "../../../hooks/use_body_scroll_lock.js";
-import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
-import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
+import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { ModalController } from "../controllers/modal_controller.js";
 import { ModalMaxWidthStyleResolver } from "../styles/modal_max_width_style_resolver.js";
 
@@ -295,14 +299,15 @@ export function Modal(props: ModalProps): ReactElement | null {
     return base;
   }, [keyboardHeight, maxWidth, tokens.spacing, props.style]);
 
+  const shouldBlurBackdrop = props.backdropBlur ?? config.defaults.sheet.backdropBlur;
   const backdropBlurStyle = useMemo(
     () =>
       SurfaceEffectsResolver.resolveBackdropBlurStyle({
         scrim: schemeTokens.scrim,
-        backdropBlur: config.defaults.sheet.backdropBlur,
+        backdropBlur: shouldBlurBackdrop,
         reducedTransparency,
       }),
-    [schemeTokens.scrim, config.defaults.sheet.backdropBlur, reducedTransparency],
+    [schemeTokens.scrim, shouldBlurBackdrop, reducedTransparency],
   );
 
   if (!presence.isMounted) {
@@ -414,7 +419,10 @@ export function Modal(props: ModalProps): ReactElement | null {
               <SurfaceFrame
                 emphasis="soft"
                 padding={tokens.spacing["6"] ?? 24}
-                radius={tokens.radii.xl}
+                radius={ComponentTokenOverrideResolver.parseRadiusToken(
+                  config.defaults.tokens.modalRadius,
+                  tokens.radii.xl,
+                )}
                 style={panelStyle}
                 tier="overlay"
                 tone="neutral"

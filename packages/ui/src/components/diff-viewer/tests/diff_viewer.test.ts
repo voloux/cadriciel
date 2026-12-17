@@ -152,5 +152,6 @@ await describe("DiffViewer", async () => {
       ),
     );
     assert.ok(html.includes("const a = 2;"));
+    assert.ok(html.includes('translate="no"'));
   });
 });

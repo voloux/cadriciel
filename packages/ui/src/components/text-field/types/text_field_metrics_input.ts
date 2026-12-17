@@ -7,4 +7,5 @@ export interface TextFieldMetricsInput {
   readonly size: TextFieldSize;
   readonly baseSize?: number | undefined;
   readonly shape?: "rounded" | "pill" | "sharp" | undefined;
+  readonly explicitShape?: boolean | undefined;
 }

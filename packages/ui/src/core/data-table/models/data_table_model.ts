@@ -14,7 +14,7 @@ export class DataTableModel<T extends Readonly<Record<string, unknown>>> extends
   readonly #sourceRows: readonly T[];
   readonly #columns: readonly DataTableColumn[];
   readonly #getRowId: (row: T) => string;
-  readonly #selectedIds = new Set<string>();
+  #selectedIds = new Set<string>();
   readonly #widths = new Map<string, number>();
   readonly #minWidths = new Map<string, number>();
   #sortDescriptors: DataTableSortDescriptor[] = [];
@@ -181,21 +181,31 @@ export class DataTableModel<T extends Readonly<Record<string, unknown>>> extends
     } else {
       this.#selectedIds.add(rowId);
     }
-    this.#commit();
-    return [...this.#selectedIds];
+    const selectedRowIds = [...this.#selectedIds];
+    this.#commitSelection(selectedRowIds);
+    return selectedRowIds;
   }
 
   setSelectedRowIds(ids: readonly string[]): readonly string[] {
-    this.#selectedIds.clear();
-    for (const id of ids) {
-      this.#selectedIds.add(id);
-    }
-    this.#commit();
-    return [...this.#selectedIds];
+    this.#selectedIds = new Set(ids);
+    const selectedRowIds = [...this.#selectedIds];
+    this.#commitSelection(selectedRowIds);
+    return selectedRowIds;
   }
 
   getSelectedRowIds(): readonly string[] {
     return [...this.#selectedIds];
+  }
+
+  #commitSelection(selectedRowIds: readonly string[]): void {
+    const prev = this.getState();
+    this.setState({
+      rows: prev.rows,
+      sortDescriptors: prev.sortDescriptors,
+      filterQuery: prev.filterQuery,
+      selectedRowIds,
+      columnWidths: prev.columnWidths,
+    });
   }
 
   exportCsv(): string {

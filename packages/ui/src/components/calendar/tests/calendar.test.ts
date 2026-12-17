@@ -143,6 +143,15 @@ await describe("Calendar", async () => {
       ),
     );
     assert.ok(html.includes("January 2026"));
+
+    const nonGregorianHtml = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Calendar, { locale: "ja-JP", calendar: "japanese", value: "2026-06-15" }),
+      ),
+    );
+    assert.ok(nonGregorianHtml.includes('role="grid"'));
   });
 
   await it("selects once per Enter, keeps focus across month edges, and marks today with aria-current", () => {

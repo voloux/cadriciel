@@ -5,8 +5,8 @@ import { MotionView, useCollapsible, useReducedMotion } from "@voloux/ui/motion"
 import { Box, Icon, PressablePrimitive, SlotPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
@@ -107,26 +107,40 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
     durationMs: animateLayout ? undefined : 0,
   });
 
+  const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
   const triggerIsInteractive =
     isValidElement(trigger) &&
-    (typeof trigger.type !== "string" || trigger.type === "button" || trigger.type === "a");
+    (!triggerIsDomElement || trigger.type === "button" || trigger.type === "a");
+  const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
+  const triggerSlotProps = triggerIsDomElement
+    ? {
+        "aria-controls": contentId,
+        "aria-expanded": resolvedAriaExpanded,
+        "aria-label": ariaLabel,
+        "data-testid": triggerTestId,
+        disabled,
+        id: triggerId,
+        onClick: handleToggle,
+      }
+    : {
+        ariaControls: contentId,
+        ariaExpanded: resolvedAriaExpanded,
+        ariaLabel,
+        testId: triggerTestId,
+        onPress: handleToggle,
+        "aria-controls": contentId,
+        "aria-expanded": resolvedAriaExpanded,
+        "aria-label": ariaLabel,
+        "data-testid": triggerTestId,
+        disabled,
+        id: triggerId,
+        onClick: handleToggle,
+      };
 
   return (
     <Box id={id} ref={ref} style={rootStyle} testId={testId}>
       {triggerIsInteractive ? (
-        <SlotPrimitive
-          slotProps={{
-            "aria-controls": contentId,
-            "aria-expanded": resolvedAriaExpanded,
-            "aria-label": ariaLabel,
-            "data-testid": testId !== undefined ? `${testId}-trigger` : undefined,
-            disabled,
-            id: triggerId,
-            onClick: handleToggle,
-          }}
-        >
-          {trigger}
-        </SlotPrimitive>
+        <SlotPrimitive slotProps={triggerSlotProps}>{trigger}</SlotPrimitive>
       ) : (
         <PressablePrimitive
           ariaControls={contentId}

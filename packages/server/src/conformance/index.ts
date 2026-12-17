@@ -6,4 +6,5 @@ export { runRedactionFuzzSuite } from "./suites/run_redaction_fuzz_suite.js";
 export { runRpcConformanceSuite } from "./suites/run_rpc_conformance_suite.js";
 
 export type { ConformanceCaseResult } from "./types/conformance_case_result.js";
+export type { ConformanceSuiteOptions } from "./types/conformance_suite_options.js";
 export type { ConformanceSuiteResult } from "./types/conformance_suite_result.js";

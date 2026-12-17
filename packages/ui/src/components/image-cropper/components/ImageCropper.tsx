@@ -13,11 +13,11 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { usePinchPanZoom } from "../../../hooks/use_pinch_pan_zoom.js";
-import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom/index.js";
+import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { imageCropCorners } from "../constants/image_crop_corners.js";
 import { imageCropperDefaults } from "../constants/image_cropper_defaults.js";
 import { ImageCropperController } from "../controllers/image_cropper_controller.js";

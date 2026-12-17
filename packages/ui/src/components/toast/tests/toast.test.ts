@@ -217,4 +217,64 @@ await describe("Toast", async () => {
     assert.equal(controller.getState().paused, true);
     assert.equal(typeof ToastPositionStyleResolver.resolve, "function");
   });
+
+  await it("applies config.defaults.tokens.toastRadius to rendered toast cards", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", defaults: { tokens: { toastRadius: "12px" } } } },
+        createElement(Toast, {
+          portalDisabled: true,
+          testId: "token-toast",
+          items: [{ id: "t1", title: "Saved", tone: "success" }],
+        }),
+      ),
+    );
+
+    try {
+      const region = tree.getByTestId("token-toast");
+      const surface = region.querySelector("[data-vx-surface]");
+      assert.ok(surface instanceof HTMLElement);
+      assert.equal(surface.getAttribute("data-vx-radius"), "12");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("deduplicates toast items by id and invokes inline onUndo", () => {
+    let undone = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Toast, {
+          portalDisabled: true,
+          items: [
+            { id: "dup-1", title: "Old message" },
+            {
+              id: "dup-1",
+              title: "Archived thread",
+              onUndo: () => {
+                undone += 1;
+              },
+            },
+          ],
+        }),
+      ),
+    );
+
+    try {
+      const html = tree.html();
+      assert.equal(html.includes("Old message"), false);
+      assert.equal(html.includes("Archived thread"), true);
+      const undoBtn = tree.queryAll("button").find((b) => b.textContent.includes("Undo"));
+      assert.ok(undoBtn !== undefined);
+      act(() => {
+        undoBtn.click();
+      });
+      assert.equal(undone, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

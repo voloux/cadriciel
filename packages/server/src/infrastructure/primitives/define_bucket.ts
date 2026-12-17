@@ -11,5 +11,19 @@ export function defineBucket(
     readonly maxObjectBytes?: number;
   },
 ): ResourceDefinition<"bucket", typeof config> {
+  if (
+    config.maxObjectBytes !== undefined &&
+    (!Number.isFinite(config.maxObjectBytes) || config.maxObjectBytes <= 0)
+  ) {
+    throw new RangeError(`Bucket "${name}" maxObjectBytes must be a finite number greater than 0.`);
+  }
+  if (
+    config.lifecycle !== undefined &&
+    (!Number.isFinite(config.lifecycle.deleteAfterDays) || config.lifecycle.deleteAfterDays <= 0)
+  ) {
+    throw new RangeError(
+      `Bucket "${name}" lifecycle.deleteAfterDays must be a finite number greater than 0.`,
+    );
+  }
   return createResourceDefinition("bucket", name, config);
 }

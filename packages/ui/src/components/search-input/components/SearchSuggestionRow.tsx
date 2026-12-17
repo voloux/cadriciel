@@ -1,6 +1,6 @@
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 
-import { useStaggerDelay } from "../../../hooks/use_stagger_delay.js";
+import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 
 import type { ReactElement } from "react";
 

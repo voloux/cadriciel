@@ -19,10 +19,10 @@ import {
 } from "@voloux/ui/surface";
 import { TokenCompilerController } from "@voloux/ui/tokens";
 
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { useLongPress } from "../../../hooks/use_long_press.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { defaultContextMenuFloatingRect } from "../constants/default_context_menu_floating_rect.js";
 import { ContextMenuController } from "../controllers/context_menu_controller.js";
 import { ContextMenuOriginStyleResolver } from "../styles/context_menu_origin_style_resolver.js";
@@ -264,7 +264,10 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                 <SurfaceFrame
                   emphasis="soft"
                   padding={panelPadding}
-                  radius={tokens.radii.md}
+                  radius={ComponentTokenOverrideResolver.parseRadiusToken(
+                    config.defaults.tokens.popoverRadius,
+                    tokens.radii.md,
+                  )}
                   style={{
                     display: "flex",
                     flexDirection: "column",

@@ -7,13 +7,15 @@ export function transientFault<const TCode extends string>(
   message = "Transient infrastructure failure.",
   retryAfterMs?: number,
   correlationId?: string,
+  details?: Readonly<Record<string, unknown>>,
 ): PlatformFault<TCode> {
   return createPlatformFault({
     code,
     faultClass: "TransientInfrastructureFault",
     message,
     retryable: true,
-    ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-    ...(correlationId === undefined ? {} : { correlationId }),
+    retryAfterMs,
+    correlationId,
+    details,
   });
 }

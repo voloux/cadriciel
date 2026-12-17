@@ -4,9 +4,9 @@ import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { Spinner } from "../../spinner/index.js";
 import { ToastController } from "../controllers/toast_controller.js";
 
@@ -181,7 +181,10 @@ export function ToastCard(props: ToastCardProps): ReactElement {
     >
       <SurfaceFrame
         emphasis="soft"
-        radius={tokens.radii.md}
+        radius={ComponentTokenOverrideResolver.parseRadiusToken(
+          config.defaults.tokens.toastRadius,
+          tokens.radii.md,
+        )}
         role={isAlert ? "alert" : "status"}
         style={{
           position: "relative",

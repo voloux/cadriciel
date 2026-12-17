@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
+import { Button } from "../../../../dist/components/button/index.js";
 import {
   HoverCard,
   HoverCardController,
@@ -151,5 +152,34 @@ await describe("HoverCard", async () => {
       HoverCardOriginStyleResolver.resolve({ placement: "top-start", isRtl: false }),
       "bottom left",
     );
+  });
+
+  await it("opens on focus and pointer enter when given a Voloux Button trigger", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(HoverCard, {
+          trigger: createElement(Button, { emphasis: "soft" }, "@voloux"),
+          content: createElement("div", null, "Button hover details"),
+          openDelayMs: 0,
+          closeDelayMs: 0,
+          portalDisabled: true,
+          testId: "btn-hover-card",
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("btn-hover-card-trigger");
+      act(() => {
+        trigger.focus();
+      });
+      const content = tree.getByTestId("btn-hover-card-content");
+      assert.ok(content.textContent.includes("Button hover details"));
+      assert.equal(trigger.getAttribute("aria-describedby"), content.getAttribute("id"));
+    } finally {
+      tree.unmount();
+    }
   });
 });

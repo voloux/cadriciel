@@ -23,9 +23,9 @@ import { ConcentricRadiusContext } from "../../../context/concentric_radius_cont
 import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
 import { ThemeController } from "../../../controllers/theme_controller.js";
-import { usePrefersContrast } from "../../../hooks/use_prefers_contrast.electron.js";
-import { useProviderTheme } from "../../../hooks/use_provider_theme.js";
-import { useResolvedDirection } from "../../../hooks/use_resolved_direction.electron.js";
+import { usePrefersContrast } from "../../../hooks/use-prefers-contrast/index.electron.js";
+import { useProviderTheme } from "../../../hooks/use-provider-theme/index.js";
+import { useResolvedDirection } from "../../../hooks/use-resolved-direction/index.electron.js";
 import { ScopedCssVarsView } from "../../../views/scoped_css_vars_view.js";
 import { LiveAnnouncerRegion } from "../../live-announcer-region/components/LiveAnnouncerRegion.electron.js";
 import { VolouxProviderController } from "../controllers/voloux_provider_controller.js";
@@ -117,7 +117,7 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     sourceConfig,
     config: resolvedConfig,
     tokens,
-  } = useProviderTheme(props.config, parentCtx);
+  } = useProviderTheme(props.config, parentCtx, prefersContrastMore);
 
   const scheme = VolouxProviderController.resolveScheme(
     providerState,
@@ -228,6 +228,7 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     <div
       className={props.className}
       data-testid={props.testID}
+      data-vx-contrast={resolvedConfig.color.contrast}
       data-vx-density={resolvedConfig.geometry.density}
       data-vx-platform="electron"
       data-vx-preset={resolvedConfig.preset}

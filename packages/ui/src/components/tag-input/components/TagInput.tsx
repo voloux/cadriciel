@@ -18,9 +18,9 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   DomInteractionController,
   FontWeightStyleResolver,

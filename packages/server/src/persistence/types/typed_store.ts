@@ -40,11 +40,19 @@ export interface TypedStore<TRecord extends object> {
   ) => Promise<Result<TRecord, PlatformFault>>;
   readonly softDelete: (
     id: string,
-    options?: { readonly signal?: AbortSignal },
+    options?: {
+      readonly expectedVersion?: number;
+      readonly fencingKey?: string;
+      readonly signal?: AbortSignal;
+    },
   ) => Promise<Result<boolean, PlatformFault>>;
   readonly hardDelete: (
     id: string,
-    options?: { readonly signal?: AbortSignal },
+    options?: {
+      readonly expectedVersion?: number;
+      readonly fencingKey?: string;
+      readonly signal?: AbortSignal;
+    },
   ) => Promise<Result<boolean, PlatformFault>>;
   readonly saveAggregate: (
     aggregate: AggregateRoot<string, Readonly<Record<string, unknown>>>,

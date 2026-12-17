@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { InheritedTextStyleContext } from "../../../context/inherited_text_style_context.js";
-import { useVolouxContext } from "../../../hooks/use_voloux_context.js";
+import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
 
 import type { ReactElement } from "react";

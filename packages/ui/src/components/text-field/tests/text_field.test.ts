@@ -296,4 +296,51 @@ await describe("TextField", async () => {
     );
     assert.equal(typeof TextFieldMetricsStyleResolver.resolve, "function");
   });
+
+  await it("applies config.defaults.tokens.inputRadius/inputBg and per-instance shape and borderless overrides", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            defaults: { tokens: { inputRadius: "10px", inputBg: "#f1f5f9" } },
+          },
+        },
+        createElement(TextField, { testId: "token-input", placeholder: "Email" }),
+        createElement(TextField, {
+          testId: "override-input",
+          shape: "sharp",
+          borderless: true,
+          placeholder: "Sharp",
+        }),
+      ),
+    );
+
+    try {
+      const tokenInput = tree.getByTestId("token-input");
+      const tokenSurface = tokenInput.closest("[data-vx-surface]");
+      assert.ok(tokenSurface instanceof HTMLElement);
+      assert.equal(tokenSurface.getAttribute("data-vx-radius"), "10");
+      assert.ok(tokenSurface.style.backgroundColor.length > 0);
+
+      const overrideInput = tree.getByTestId("override-input");
+      const overrideSurface = overrideInput.closest("[data-vx-surface]");
+      assert.ok(overrideSurface instanceof HTMLElement);
+      assert.equal(overrideSurface.getAttribute("data-vx-radius"), "0");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("counts Unicode grapheme clusters accurately in showCharacterCount", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(TextField, { value: "👨‍👩‍👧‍👦a", maxLength: 10, showCharacterCount: true }),
+      ),
+    );
+    assert.ok(html.includes("2/10"));
+  });
 });

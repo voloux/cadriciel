@@ -20,9 +20,9 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { useOverflowMeasure } from "../../../hooks/use_overflow_measure.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { BreadcrumbsController } from "../controllers/breadcrumbs_controller.js";
 import { BreadcrumbsStyleResolver } from "../styles/breadcrumbs_style_resolver.js";
 import { getBreadcrumbItemKey } from "../utils/get_breadcrumb_item_key.js";

@@ -12,8 +12,8 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useOverflowMeasure } from "../../../hooks/use_overflow_measure.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { DropdownMenu } from "../../dropdown-menu/index.js";
 import { ActionBarController } from "../controllers/action_bar_controller.js";
@@ -88,14 +88,20 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
   );
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
+    const usesCustomPlacement =
+      props.style?.position === "static" ||
+      props.style?.position === "relative" ||
+      props.style?.left !== undefined ||
+      props.style?.right !== undefined;
     const base: PrimitiveStyle = {
       position: "fixed",
       bottom: tokens.spacing["5"] ?? 20,
-      left: "50%",
-      transform: "translateX(-50%)",
+      ...(usesCustomPlacement ? {} : { left: "50%", transform: "translateX(-50%)" }),
       zIndex: config.layout.zIndex.overlay,
       display: "flex",
       justifyContent: "center",
+      maxWidth: "100%",
+      boxSizing: "border-box",
     };
 
     if (props.style !== undefined) {
@@ -120,6 +126,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
       <MotionView
         style={{
           display: "inline-flex",
+          maxWidth: "100%",
           animation: reducedMotion
             ? undefined
             : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease) both",
@@ -131,6 +138,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
           id={props.id}
           onKeyDown={handleKeyDown}
           role="toolbar"
+          style={{ maxWidth: "100%" }}
           tabIndex={-1}
           testId={props.testId}
         >
@@ -141,6 +149,8 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
               display: "inline-flex",
               flexDirection: "row",
               alignItems: "center",
+              maxWidth: "100%",
+              boxSizing: "border-box",
               gap: tokens.spacing["2"] ?? 8,
               paddingInline: tokens.spacing["3.5"] ?? 14,
               paddingBlock: tokens.spacing["2"] ?? 8,

@@ -5,7 +5,7 @@ import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { DomInteractionController, FontWeightStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../context/form_field_context.js";
 import { FormFieldController } from "../controllers/form_field_controller.js";
@@ -36,7 +36,15 @@ export function FormField(props: FormFieldProps): ReactElement {
 
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const fieldId = props.fieldId ?? `vx-field-${generatedId}`;
-  const validationMode = props.validationMode ?? "onBlurThenChange";
+  const rawValidationMode = props.validationMode ?? config.defaults.formField.validationMode;
+  let validationMode: "onBlurThenChange" | "onSubmitThenChange" | "onChange" | "eager";
+  if (rawValidationMode === "onBlur" || rawValidationMode === "onBlurThenChange") {
+    validationMode = "onBlurThenChange";
+  } else if (rawValidationMode === "onSubmit" || rawValidationMode === "onSubmitThenChange") {
+    validationMode = "onSubmitThenChange";
+  } else {
+    validationMode = rawValidationMode;
+  }
 
   const [touched, setTouched] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -87,11 +95,22 @@ export function FormField(props: FormFieldProps): ReactElement {
     [schema, validate],
   );
 
+  useEffect(() => {
+    if (validationMode === "eager" && (schema !== undefined || validate !== undefined)) {
+      executeValidation(latestValueRef.current);
+    }
+  }, [executeValidation, props.value, schema, validate, validationMode]);
+
   const notifyBlur = useCallback(
     (value?: unknown, nativeValidity?: unknown): void => {
       const resolvedValue = value !== undefined ? value : latestValueRef.current;
       setTouched(true);
-      if (validationMode === "onBlurThenChange" || validationMode === "onChange" || submitted) {
+      if (
+        validationMode === "onBlurThenChange" ||
+        validationMode === "onChange" ||
+        validationMode === "eager" ||
+        submitted
+      ) {
         executeValidation(resolvedValue, nativeValidity);
       }
     },
@@ -105,6 +124,7 @@ export function FormField(props: FormFieldProps): ReactElement {
       setDirty(true);
       const shouldValidateOnChange =
         validationMode === "onChange" ||
+        validationMode === "eager" ||
         hadVisibleError ||
         (validationMode === "onBlurThenChange" && touched) ||
         (validationMode === "onSubmitThenChange" && submitted);

@@ -85,6 +85,7 @@ await describe("OtpInput", async () => {
     );
     assert.ok(html.includes("Digit 1 of 6"));
     assert.ok(html.includes("Digit 6 of 6"));
+    assert.ok(html.toLowerCase().includes('autocomplete="one-time-code"'));
   });
 
   await it("keeps the cells left-to-right in RTL layouts and labels alphanumeric cells as characters", () => {

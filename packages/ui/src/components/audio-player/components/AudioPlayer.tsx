@@ -13,10 +13,10 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use_double_tap.js";
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useScrubDrag } from "../../../hooks/use_scrub_drag.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { formatMediaClock } from "../../video-player/index.js";
 import { audioPlayerDefaults } from "../constants/audio_player_defaults.js";
 import { AudioPlayerController } from "../controllers/audio_player_controller.js";

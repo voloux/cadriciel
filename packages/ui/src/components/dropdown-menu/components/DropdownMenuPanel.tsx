@@ -13,7 +13,7 @@ import {
 } from "@voloux/ui/surface";
 import { TokenCompilerController } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { DropdownMenuPanelController } from "../controllers/dropdown_menu_panel_controller.js";
 
 import type { ReactElement } from "react";
@@ -121,7 +121,10 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
     <SurfaceFrame
       emphasis="soft"
       padding={panelPadding}
-      radius={tokens.radii.md}
+      radius={ComponentTokenOverrideResolver.parseRadiusToken(
+        config.defaults.tokens.popoverRadius,
+        tokens.radii.md,
+      )}
       style={{
         display: "flex",
         flexDirection: "column",

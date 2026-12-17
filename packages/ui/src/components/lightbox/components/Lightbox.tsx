@@ -20,12 +20,13 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { ColorSpaceController } from "@voloux/ui/tokens";
 
-import { useBodyScrollLock } from "../../../hooks/use_body_scroll_lock.js";
-import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
-import { usePinchPanZoom } from "../../../hooks/use_pinch_pan_zoom.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
+import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
+import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { defaultLightboxMaxZoom } from "../constants/default_lightbox_max_zoom.js";
 import { defaultLightboxMinZoom } from "../constants/default_lightbox_min_zoom.js";
@@ -322,11 +323,14 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   const backdropBlurStyle = useMemo(
     () =>
       SurfaceEffectsResolver.resolveBackdropBlurStyle({
-        scrim: "rgba(9, 9, 11, 0.92)",
+        scrim: ColorSpaceController.formatWithAlpha(
+          ColorSpaceController.parseToOklch(schemeTokens.scrim),
+          0.92,
+        ),
         backdropBlur: config.defaults.sheet.backdropBlur,
         reducedTransparency,
       }),
-    [config.defaults.sheet.backdropBlur, reducedTransparency],
+    [config.defaults.sheet.backdropBlur, reducedTransparency, schemeTokens.scrim],
   );
 
   const rootStyle: PrimitiveStyle = useMemo(() => {

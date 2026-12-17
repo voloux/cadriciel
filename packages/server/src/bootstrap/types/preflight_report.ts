@@ -5,5 +5,6 @@ export interface PreflightReport {
     readonly step: string;
     readonly passed: boolean;
     readonly message: string;
+    readonly durationMs: number;
   }>;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
@@ -143,5 +143,42 @@ await describe("AlertDialog", async () => {
     controller.requestConfirm();
     assert.deepEqual(events, ["confirm", "open:false"]);
     assert.equal(controller.isDialogOpen(), false);
+  });
+
+  await it("disables destructive confirmation until confirmPhrase is satisfied", () => {
+    let confirmed = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(AlertDialog, {
+          open: true,
+          portalDisabled: true,
+          testId: "danger-dlg",
+          title: "Delete cluster",
+          description: "Permanently destroys snapshots.",
+          tone: "danger",
+          confirmPhrase: "DELETE",
+          onConfirm: () => {
+            confirmed += 1;
+          },
+        }),
+      ),
+    );
+
+    try {
+      const confirmBtn = tree.getByTestId("danger-dlg-confirm");
+      assert.equal(
+        confirmBtn.getAttribute("disabled") !== null ||
+          confirmBtn.getAttribute("aria-disabled") === "true",
+        true,
+      );
+      act(() => {
+        confirmBtn.click();
+      });
+      assert.equal(confirmed, 0);
+    } finally {
+      tree.unmount();
+    }
   });
 });

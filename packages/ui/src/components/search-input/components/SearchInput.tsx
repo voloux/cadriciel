@@ -12,7 +12,7 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
+import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { InputSurfaceStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { SearchInputController } from "../controllers/search_input_controller.js";
@@ -61,7 +61,12 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const currentValue = state.value;
   const { focused, listOpen, activeIndex } = state;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
-  const inputRadius = InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape);
+  const inputRadius = InputSurfaceStyleResolver.resolveRadius(
+    tokens,
+    props.shape ?? config.defaults.input.shape,
+    false,
+    props.shape !== undefined,
+  );
   const inputId = props.id ?? formField?.fieldId ?? `vx-search-input-${generatedId}`;
   const listboxId = `${inputId}-recent-list`;
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");

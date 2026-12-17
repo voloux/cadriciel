@@ -26,10 +26,12 @@ export function createTestRuntime(
   readonly transport: InMemoryTransportAdapter;
   readonly secrets: InMemorySecretsAdapter;
 } {
-  const clock = new DeterministicClock();
+  const defaultClock = new DeterministicClock();
+  const effectiveClock = overrides.clock ?? defaultClock;
+  const clock = overrides.clock instanceof DeterministicClock ? overrides.clock : defaultClock;
   const ids = new DeterministicIdGenerator();
   const database = new InMemoryDatabaseAdapter();
-  const cache = new InMemoryCacheAdapter(clock);
+  const cache = new InMemoryCacheAdapter(effectiveClock);
   const broker = new InMemoryBrokerAdapter();
   const crypto = new InMemoryPqcCryptoAdapter();
   const telemetry = new InMemoryTelemetryAdapter();
@@ -45,7 +47,7 @@ export function createTestRuntime(
     crypto: overrides.crypto ?? crypto,
     telemetry: overrides.telemetry ?? telemetry,
     secrets: overrides.secrets ?? secrets,
-    clock: overrides.clock ?? clock,
+    clock: effectiveClock,
     ids: overrides.ids ?? ids,
     ...(overrides.ambientContext === undefined ? {} : { ambientContext: overrides.ambientContext }),
     ...(overrides.authOptions === undefined ? {} : { authOptions: overrides.authOptions }),
@@ -57,6 +59,9 @@ export function createTestRuntime(
     ...(overrides.requires === undefined ? {} : { requires: overrides.requires }),
     ...(overrides.settings === undefined ? {} : { settings: overrides.settings }),
     ...(overrides.configValues === undefined ? {} : { configValues: overrides.configValues }),
+    ...(overrides.initialPolicies === undefined
+      ? {}
+      : { initialPolicies: overrides.initialPolicies }),
     ...(overrides.repositories === undefined ? {} : { repositories: overrides.repositories }),
     ...(overrides.internalServices === undefined
       ? {}
@@ -65,6 +70,8 @@ export function createTestRuntime(
     controllers: overrides.controllers,
     ...(overrides.resilience === undefined ? {} : { resilience: overrides.resilience }),
     ...(overrides.outboxRelay === undefined ? {} : { outboxRelay: overrides.outboxRelay }),
+    ...(overrides.preflight === undefined ? {} : { preflight: overrides.preflight }),
+    ...(overrides.shutdown === undefined ? {} : { shutdown: overrides.shutdown }),
   });
 
   return { runtime, clock, ids, database, cache, broker, crypto, telemetry, transport, secrets };

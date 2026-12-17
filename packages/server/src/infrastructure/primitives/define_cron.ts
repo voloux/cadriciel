@@ -11,5 +11,14 @@ export function defineCron(
     readonly timeoutSeconds: number;
   },
 ): ResourceDefinition<"cron", typeof config> {
+  if (config.schedule.trim().length === 0) {
+    throw new TypeError(`Cron "${name}" schedule must be a non-empty string.`);
+  }
+  if (config.timezone.trim().length === 0) {
+    throw new TypeError(`Cron "${name}" timezone must be a non-empty string.`);
+  }
+  if (!Number.isFinite(config.timeoutSeconds) || config.timeoutSeconds <= 0) {
+    throw new RangeError(`Cron "${name}" timeoutSeconds must be a finite number greater than 0.`);
+  }
   return createResourceDefinition("cron", name, config);
 }

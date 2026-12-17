@@ -1,0 +1,53 @@
+# `InteractiveSurface`
+
+`InteractiveSurface` renders a surface runtime component for `@voloux/ui`. Exported from `@voloux/ui/surface`.
+
+## Usage
+
+```tsx
+import { VolouxProvider } from "@voloux/ui/surface";
+import { InteractiveSurface } from "@voloux/ui/surface";
+
+export function Example() {
+  return (
+    <VolouxProvider config={{ preset: "elevated" }}>
+      <InteractiveSurface>Content</InteractiveSurface>
+    </VolouxProvider>
+  );
+}
+```
+
+## Props
+
+| Name                 | Type                                                                              | Default     | Description                                                                 |
+| -------------------- | --------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------- |
+| `tier`               | `SurfaceTier`                                                                     | `undefined` | Surface elevation tier controlling depth, translucency, and backdrop blur   |
+| `emphasis`           | `SurfaceEmphasis`                                                                 | `undefined` | Surface emphasis tier controlling fill, border, and elevation weight        |
+| `tone`               | `SemanticTone`                                                                    | `undefined` | Semantic color ramp applied to background, border, and foreground tokens    |
+| `radius`             | `number`                                                                          | `undefined` | Corner radius override in pixels or radius token key                        |
+| `padding`            | `number`                                                                          | `undefined` | Inner padding in pixels or spacing token key                                |
+| `disabled`           | `boolean`                                                                         | `undefined` | Disables interaction and applies muted visual styling when `true`           |
+| `accessibleDisabled` | `boolean`                                                                         | `undefined` | Keeps the disabled control focusable via `aria-disabled`                    |
+| `loading`            | `boolean`                                                                         | `undefined` | Displays loading feedback and suppresses duplicate activation while pending |
+| `selected`           | `boolean`                                                                         | `undefined` | Marks the element as actively selected                                      |
+| `invalid`            | `boolean`                                                                         | `undefined` | Applies error tone styling and `aria-invalid` semantics                     |
+| `expandHitTarget`    | `boolean`                                                                         | `undefined` | Configures expand hit target behavior                                       |
+| `onPress`            | `(() => void)`                                                                    | `undefined` | Callback invoked on primary pointer click or keyboard activation            |
+| `onHoverChange`      | `((hovered: boolean) => void)`                                                    | `undefined` | Callback invoked on hover change                                            |
+| `onFocusChange`      | `((focused: boolean) => void)`                                                    | `undefined` | Callback invoked on focus change                                            |
+| `accessibilityLabel` | `string`                                                                          | `undefined` | Configures accessibility label behavior                                     |
+| `accessibilityRole`  | `\| "button" \| "link" \| "tab" \| "menuitem" \| "checkbox" \| "radio" \| "sw...` | `"button"`  | Configures accessibility role behavior                                      |
+| `className`          | `string`                                                                          | `undefined` | Optional CSS class name forwarded on web renderers                          |
+| `style`              | `CSSProperties \| Record<string, unknown>`                                        | `undefined` | Inline style overrides merged onto the root element                         |
+| `id`                 | `string`                                                                          | `undefined` | Explicit element identifier used for label association and DOM targeting    |
+| `testID`             | `string`                                                                          | `undefined` | Stable `data-testid` selector for automated tests                           |
+| `ref`                | `Ref<unknown>`                                                                    | `undefined` | Forwarded reference to the underlying host element                          |
+| `children`           | `ReactNode`                                                                       | `undefined` | Nested content rendered inside the component                                |
+
+_Source: `packages/ui/src/surface/components/interactive-surface/types/interactive_surface_props.ts`._
+
+## Responsibilities
+
+- **Architecture and state:** Separates state in `InteractiveSurfaceModel` and behavior in `InteractiveSurfaceController` under unidirectional `MVC` layer rules.
+- **Configuration integration:** Reads `config.interaction`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.hover`, `config.interaction.press`, `config.motion` from the active `VolouxProvider` context.
+- **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

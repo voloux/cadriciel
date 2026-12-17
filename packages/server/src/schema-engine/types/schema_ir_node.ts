@@ -6,7 +6,10 @@ export interface SchemaIrNode {
   readonly description?: string;
   readonly optional: boolean;
   readonly nullable: boolean;
+  readonly hasDefault?: boolean;
+  readonly defaultValue?: unknown;
   readonly passthrough?: boolean;
+  readonly passthroughAuditReason?: string;
   readonly pii?: boolean;
   readonly secret?: boolean;
   readonly encrypted?: boolean;
@@ -17,6 +20,7 @@ export interface SchemaIrNode {
   readonly min?: number;
   readonly max?: number;
   readonly pattern?: string;
+  readonly patternFlags?: string;
   readonly literalValue?: string | number | boolean;
   readonly enumValues?: readonly string[];
   readonly properties?: Readonly<Record<string, SchemaIrNode>>;

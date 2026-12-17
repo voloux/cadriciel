@@ -10,5 +10,5 @@ export interface InternalServiceRuntimeDeps {
   readonly clock: ClockPort;
   readonly ids: IdGeneratorPort;
   readonly audit: AuditLedger;
-  readonly instrumentor?: BoundaryInstrumentor;
+  readonly instrumentor?: BoundaryInstrumentor | undefined;
 }

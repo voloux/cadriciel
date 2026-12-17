@@ -25,8 +25,8 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { DomInteractionController, TextSlot } from "../../../shared/index.js";
 import { Pagination } from "../../pagination/index.js";
 import { EXPAND_COLUMN_WIDTH } from "../constants/expand_column_width.js";

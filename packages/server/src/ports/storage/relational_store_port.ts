@@ -5,6 +5,7 @@ import type { NativeEscapeHatchOptions } from "../types/native_escape_hatch_opti
 import type { OutboxMessageRecord } from "../types/outbox_message_record.js";
 import type { PaginatedResult } from "../types/paginated_result.js";
 import type { QueryOptions } from "../types/query_options.js";
+import type { TransactionHandle } from "../types/transaction_handle.js";
 
 export interface RelationalStorePort {
   readonly name: string;
@@ -21,6 +22,7 @@ export interface RelationalStorePort {
       readonly tenantId?: string;
       readonly consistency?: ConsistencyTier;
       readonly includeDeleted?: boolean;
+      readonly tx?: TransactionHandle | undefined;
       readonly signal?: AbortSignal;
     },
   ) => Promise<Result<Readonly<Record<string, unknown>> | null, PlatformFault>>;
@@ -43,6 +45,7 @@ export interface RelationalStorePort {
     options?: {
       readonly fencingKey?: string;
       readonly fencingToken?: number;
+      readonly tx?: TransactionHandle | undefined;
       readonly signal?: AbortSignal;
     },
   ) => Promise<Result<Readonly<Record<string, unknown>>, PlatformFault>>;
@@ -55,30 +58,71 @@ export interface RelationalStorePort {
       readonly expectedVersion?: number;
       readonly fencingKey?: string;
       readonly fencingToken?: number;
+      readonly tx?: TransactionHandle | undefined;
       readonly signal?: AbortSignal;
+    },
+  ) => Promise<Result<Readonly<Record<string, unknown>>, PlatformFault>>;
+  readonly increment?: (
+    collection: string,
+    id: string,
+    field: string,
+    delta: number,
+    options?: {
+      readonly tenantId?: string | undefined;
+      readonly expectedVersion?: number | undefined;
+      readonly fencingKey?: string | undefined;
+      readonly fencingToken?: number | undefined;
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
     },
   ) => Promise<Result<Readonly<Record<string, unknown>>, PlatformFault>>;
   readonly softDelete: (
     collection: string,
     id: string,
     deletedAtIso: string,
-    options?: { readonly tenantId?: string; readonly signal?: AbortSignal },
+    options?: {
+      readonly tenantId?: string;
+      readonly expectedVersion?: number | undefined;
+      readonly fencingKey?: string | undefined;
+      readonly fencingToken?: number | undefined;
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal;
+    },
   ) => Promise<Result<boolean, PlatformFault>>;
   readonly hardDelete: (
     collection: string,
     id: string,
-    options?: { readonly tenantId?: string; readonly signal?: AbortSignal },
+    options?: {
+      readonly tenantId?: string;
+      readonly expectedVersion?: number | undefined;
+      readonly fencingKey?: string | undefined;
+      readonly fencingToken?: number | undefined;
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal;
+    },
   ) => Promise<Result<boolean, PlatformFault>>;
   readonly appendOutboxMessages: (
     messages: readonly OutboxMessageRecord[],
+    options?: {
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ) => Promise<Result<void, PlatformFault>>;
   readonly fetchPendingOutboxMessages: (
     batchSize: number,
     nowMs: number,
+    options?: {
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ) => Promise<Result<readonly OutboxMessageRecord[], PlatformFault>>;
   readonly updateOutboxMessage: (
     id: string,
     patch: Partial<OutboxMessageRecord>,
+    options?: {
+      readonly tx?: TransactionHandle | undefined;
+      readonly signal?: AbortSignal | undefined;
+    },
   ) => Promise<Result<void, PlatformFault>>;
   readonly withNative: <TResult>(
     options: NativeEscapeHatchOptions,

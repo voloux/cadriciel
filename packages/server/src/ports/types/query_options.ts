@@ -1,5 +1,6 @@
 import type { ConsistencyTier } from "./consistency_tier.js";
 import type { QueryFilter } from "./query_filter.js";
+import type { TransactionHandle } from "./transaction_handle.js";
 
 export interface QueryOptions<TRecord extends object> {
   readonly where?: QueryFilter<TRecord>;
@@ -9,6 +10,7 @@ export interface QueryOptions<TRecord extends object> {
   readonly orderBy?: { readonly field: keyof TRecord & string; readonly direction: "asc" | "desc" };
   readonly includeDeleted?: boolean;
   readonly allowFullScan?: boolean;
-  readonly signal?: AbortSignal;
+  readonly tx?: TransactionHandle | undefined;
+  readonly signal?: AbortSignal | undefined;
   readonly timeoutMs?: number;
 }

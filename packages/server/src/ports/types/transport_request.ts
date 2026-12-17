@@ -6,6 +6,7 @@ export interface TransportRequest {
   readonly query: Readonly<Record<string, string>>;
   readonly params: Readonly<Record<string, string>>;
   readonly body: unknown;
+  readonly rawBody?: Uint8Array | undefined;
   readonly rawBodyBytes: number;
   readonly remoteIp: string;
   readonly clientCertSubject?: string;

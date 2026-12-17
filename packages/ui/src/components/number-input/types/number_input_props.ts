@@ -21,6 +21,7 @@ export interface NumberInputProps {
   readonly readOnly?: boolean | undefined;
   readonly required?: boolean | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
+  readonly shape?: "rounded" | "pill" | "sharp" | undefined;
   readonly name?: string | undefined;
   readonly id?: string | undefined;
   readonly ariaLabel?: string | undefined;

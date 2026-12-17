@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+
+import {
+  SafeAreaPrimitive,
+  SafeAreaPrimitiveController,
+} from "../../../../../dist/primitives/components/safe-area-primitive/index.web.js";
+
+await describe("SafeAreaPrimitive", async () => {
+  await it("renders container with safe-area edge insets and resolves controller helpers", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        SafeAreaPrimitive,
+        { testId: "safe-area", edges: ["top", "bottom"], style: { display: "flex" } },
+        "Safe content",
+      ),
+    );
+
+    try {
+      const el = tree.getByTestId("safe-area");
+      assert.equal(el.tagName, "DIV");
+      assert.equal(el.textContent, "Safe content");
+      assert.equal(el.style.display, "flex");
+    } finally {
+      tree.unmount();
+    }
+
+    const webStyle = SafeAreaPrimitiveController.resolveWebStyle(["top", "bottom"], undefined);
+    assert.equal(webStyle.paddingTop, "env(safe-area-inset-top, 0px)");
+    assert.equal(webStyle.paddingBottom, "env(safe-area-inset-bottom, 0px)");
+    assert.equal(webStyle.paddingLeft, undefined);
+    assert.equal(webStyle.paddingRight, undefined);
+    assert.equal(SafeAreaPrimitiveController.includesTopEdge(["top", "bottom"]), true);
+    assert.equal(SafeAreaPrimitiveController.includesTopEdge(["bottom"]), false);
+  });
+});

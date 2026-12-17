@@ -174,4 +174,43 @@ await describe("MultiSelect", async () => {
     assert.deepEqual(controller.getState().values, ["ts"]);
     assert.equal(snapshots.length, 2);
   });
+
+  await it("uses two-step Backspace to highlight then remove the last selected chip", () => {
+    const changes: Array<readonly string[]> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          testId: "ms-backspace",
+          options: [
+            { value: "ts", label: "TypeScript" },
+            { value: "rs", label: "Rust" },
+          ],
+          defaultValue: ["ts", "rs"],
+          onChange: (next) => {
+            changes.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("ms-backspace");
+      act(() => {
+        trigger.click();
+      });
+      const input =
+        tree.container.ownerDocument.body.querySelector("input") ??
+        tree.container.querySelector('[role="combobox"]') ??
+        trigger;
+      DomTestController.dispatchKey(input, "Backspace");
+      assert.equal(changes.length, 0);
+      DomTestController.dispatchKey(input, "Backspace");
+      assert.equal(changes.length, 1);
+      assert.deepEqual(changes[0], ["ts"]);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

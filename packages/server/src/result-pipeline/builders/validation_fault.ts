@@ -7,6 +7,7 @@ export function validationFault(
   fieldErrors: readonly FieldValidationIssue[],
   message = "Request validation failed.",
   correlationId?: string,
+  details?: Readonly<Record<string, unknown>>,
 ): PlatformFault<"VALIDATION_FAILED"> {
   return createPlatformFault({
     code: "VALIDATION_FAILED",
@@ -14,6 +15,7 @@ export function validationFault(
     message,
     retryable: false,
     fieldErrors,
-    ...(correlationId === undefined ? {} : { correlationId }),
+    correlationId,
+    details,
   });
 }

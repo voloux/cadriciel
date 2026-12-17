@@ -5,9 +5,18 @@ import type { LockHandle } from "../types/lock_handle.js";
 export interface LockPort {
   readonly name: string;
   readonly capabilities: AdapterCapabilities;
+  readonly ping?: (signal?: AbortSignal) => Promise<Result<void, PlatformFault>>;
   readonly acquire: (
     resourceKey: string,
-    options: { readonly ownerId: string; readonly ttlMs: number },
+    options: {
+      readonly ownerId: string;
+      readonly ttlMs: number;
+      readonly signal?: AbortSignal | undefined;
+    },
   ) => Promise<Result<LockHandle | null, PlatformFault>>;
-  readonly getCurrentFencingToken: (resourceKey: string) => Promise<Result<number, PlatformFault>>;
+  readonly getCurrentFencingToken: (
+    resourceKey: string,
+    options?: { readonly signal?: AbortSignal | undefined },
+  ) => Promise<Result<number, PlatformFault>>;
+  readonly dispose?: () => Promise<void> | void;
 }

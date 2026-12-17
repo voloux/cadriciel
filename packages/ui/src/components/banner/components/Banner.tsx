@@ -4,10 +4,11 @@ import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { ColorSpaceController } from "@voloux/ui/tokens";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { BannerController } from "../controllers/banner_controller.js";
 
@@ -99,11 +100,23 @@ export function Banner(props: BannerProps): ReactElement | null {
 
   let actionBg = "transparent";
   if (hoveredBtn === "action") {
-    actionBg = emphasis === "solid" ? "rgba(255, 255, 255, 0.14)" : ramp.step4;
+    actionBg =
+      emphasis === "solid"
+        ? ColorSpaceController.formatWithAlpha(
+            ColorSpaceController.parseToOklch(ramp.onSolid),
+            0.14,
+          )
+        : ramp.step4;
   }
   let dismissBg = "transparent";
   if (hoveredBtn === "dismiss" || focusedBtn === "dismiss") {
-    dismissBg = emphasis === "solid" ? "rgba(255, 255, 255, 0.16)" : ramp.step4;
+    dismissBg =
+      emphasis === "solid"
+        ? ColorSpaceController.formatWithAlpha(
+            ColorSpaceController.parseToOklch(ramp.onSolid),
+            0.16,
+          )
+        : ramp.step4;
   }
 
   return (

@@ -201,4 +201,84 @@ await describe("Modal", async () => {
     assert.deepEqual(openChanges, [false]);
     assert.equal(controller.isModalOpen(), false);
   });
+
+  await it("applies config.defaults.tokens.modalRadius and explicit backdropBlur override", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            defaults: { sheet: { backdropBlur: true }, tokens: { modalRadius: "16px" } },
+          },
+        },
+        createElement(
+          Modal,
+          {
+            open: true,
+            portalDisabled: true,
+            backdropBlur: false,
+            testId: "token-modal",
+            title: "Title",
+          },
+          "Body",
+        ),
+      ),
+    );
+
+    try {
+      const modal = tree.getByTestId("token-modal");
+      const surface = modal.querySelector("[data-vx-surface]");
+      assert.ok(surface instanceof HTMLElement);
+      assert.equal(surface.getAttribute("data-vx-radius"), "16");
+      const backdrop = tree.getByTestId("token-modal-backdrop");
+      assert.equal(backdrop.style.backdropFilter, "");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("passes structured OpenChangeDetails and honors details.cancel() on Escape", () => {
+    const reasons: string[] = [];
+    let closedCount = 0;
+
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Modal,
+          {
+            defaultOpen: true,
+            portalDisabled: true,
+            testId: "cancel-modal",
+            title: "Unsaved changes",
+            onOpenChange: (nextOpen, details) => {
+              if (details !== undefined) {
+                reasons.push(details.reason);
+                if (details.reason === "escape-key") {
+                  details.cancel();
+                  return;
+                }
+              }
+              if (!nextOpen) {
+                closedCount += 1;
+              }
+            },
+          },
+          "Body text",
+        ),
+      ),
+    );
+
+    try {
+      const dialog = tree.getByTestId("cancel-modal");
+      DomTestController.dispatchKey(dialog, "Escape");
+      assert.ok(reasons.includes("escape-key"));
+      assert.ok(tree.query('[data-testid="cancel-modal"]') !== null);
+      assert.equal(closedCount, 0);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

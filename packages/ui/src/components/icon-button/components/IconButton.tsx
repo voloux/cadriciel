@@ -11,10 +11,10 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
-import { useMagneticHover } from "../../../hooks/use_magnetic_hover.js";
-import { usePressRipple } from "../../../hooks/use_press_ripple.js";
-import { IconSlot } from "../../../shared/index.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
+import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
+import { ComponentTokenOverrideResolver, IconSlot } from "../../../shared/index.js";
 import { ButtonGroupContext } from "../../button-group/index.js";
 import { IconButtonController } from "../controllers/icon_button_controller.js";
 import { IconButtonRadiusStyleResolver } from "../styles/icon_button_radius_style_resolver.js";
@@ -82,6 +82,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
   } else if (props.shape === undefined && configShape === "pill") {
     radius = tokens.radii.full;
   }
+  if (!isAttached && props.shape === undefined) {
+    radius = ComponentTokenOverrideResolver.parseRadiusToken(
+      config.defaults.tokens.buttonRadius,
+      radius,
+    );
+  }
   const minTouchTarget = config.geometry.touchTargetMin;
   const hitSlop = Math.max(0, Math.ceil((minTouchTarget - dimension) / 2));
 
@@ -145,6 +151,10 @@ export function IconButton(props: IconButtonProps): ReactElement {
   }, [controller]);
 
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
+    const tokenButtonBg =
+      emphasis !== "ghost" && emphasis !== "outline"
+        ? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.buttonBg)
+        : undefined;
     const base: PrimitiveStyle = {
       position: "relative",
       overflow: "hidden",
@@ -154,13 +164,14 @@ export function IconButton(props: IconButtonProps): ReactElement {
       width: dimension,
       height: dimension,
       boxSizing: "border-box",
+      ...(tokenButtonBg !== undefined ? { backgroundColor: tokenButtonBg } : {}),
     };
 
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [dimension, props.style]);
+  }, [config.defaults.tokens.buttonBg, dimension, emphasis, props.style]);
 
   const showTooltip =
     props.tooltip !== undefined && props.tooltip.length > 0 && (hovered || focused);

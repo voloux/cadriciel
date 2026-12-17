@@ -22,6 +22,7 @@ export interface CardProps {
   readonly sheen?: boolean | undefined;
   readonly padding?: number | undefined;
   readonly radius?: number | undefined;
+  readonly containerQuery?: boolean | undefined;
   readonly ariaLabel?: string | undefined;
   readonly id?: string | undefined;
   readonly testId?: string | undefined;

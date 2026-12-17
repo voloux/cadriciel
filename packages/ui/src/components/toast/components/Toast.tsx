@@ -12,8 +12,8 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useKeyboardShortcut } from "../../../hooks/use_keyboard_shortcut.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { DomInteractionController, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { ToastController } from "../controllers/toast_controller.js";
 import { ToastPositionStyleResolver } from "../styles/toast_position_style_resolver.js";

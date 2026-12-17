@@ -10,5 +10,10 @@ export function defineCryptoKey(
     readonly hsmBacked?: boolean;
   },
 ): ResourceDefinition<"cryptoKey", typeof config> {
+  if (!Number.isFinite(config.rotationDays) || config.rotationDays <= 0) {
+    throw new RangeError(
+      `CryptoKey "${name}" rotationDays must be a finite number greater than 0.`,
+    );
+  }
   return createResourceDefinition("cryptoKey", name, config);
 }

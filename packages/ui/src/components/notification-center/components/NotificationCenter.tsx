@@ -5,8 +5,8 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { usePullToRefresh } from "../../../hooks/use_pull_to_refresh.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { Spinner } from "../../spinner/index.js";
 import { NotificationCenterController } from "../controllers/notification_center_controller.js";
 import { NotificationCenterStyleResolver } from "../styles/notification_center_style_resolver.js";

@@ -19,9 +19,10 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { defaultPopoverAnchorRect } from "../constants/default_popover_anchor_rect.js";
 import { defaultPopoverFloatingRect } from "../constants/default_popover_floating_rect.js";
 import { PopoverController } from "../controllers/popover_controller.js";
@@ -156,13 +157,17 @@ export function Popover(props: PopoverProps): ReactElement {
   const panelTop = isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y;
 
   const activePlacement = floatingPosition.placement;
+  const resolvedPopoverRadius = ComponentTokenOverrideResolver.parseRadiusToken(
+    config.defaults.tokens.popoverRadius,
+    tokens.radii.lg,
+  );
   const arrowStyle = PopoverArrowStyleResolver.resolve({
     placement: activePlacement,
     arrowX: floatingPosition.arrowX,
     arrowY: floatingPosition.arrowY,
     floatingWidth: floatingRect.width,
     floatingHeight: floatingRect.height,
-    panelRadius: tokens.radii.lg,
+    panelRadius: resolvedPopoverRadius,
     borderWidth: arrowRecipe.borderWidth,
   });
 
@@ -181,11 +186,32 @@ export function Popover(props: PopoverProps): ReactElement {
       : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
   }
 
+  const triggerIsDomElement =
+    isValidElement(props.trigger) && typeof props.trigger.type === "string";
   const triggerIsInteractive =
     isValidElement(props.trigger) &&
-    (typeof props.trigger.type !== "string" ||
-      props.trigger.type === "button" ||
-      props.trigger.type === "a");
+    (!triggerIsDomElement || props.trigger.type === "button" || props.trigger.type === "a");
+  const triggerTestId = props.testId !== undefined ? `${props.testId}-trigger` : undefined;
+  const slotProps = triggerIsDomElement
+    ? {
+        "aria-controls": panelId,
+        "aria-expanded": isOpen,
+        "aria-haspopup": "dialog",
+        "data-testid": triggerTestId,
+        onClick: handleToggle,
+      }
+    : {
+        ariaControls: panelId,
+        ariaExpanded: isOpen,
+        ariaHasPopup: "dialog",
+        testId: triggerTestId,
+        onPress: handleToggle,
+        "aria-controls": panelId,
+        "aria-expanded": isOpen,
+        "aria-haspopup": "dialog",
+        "data-testid": triggerTestId,
+        onClick: handleToggle,
+      };
 
   return (
     <Box
@@ -195,19 +221,9 @@ export function Popover(props: PopoverProps): ReactElement {
       style={wrapperStyle}
       testId={props.testId}
     >
-      <MeasuredView onMeasure={handleAnchorMeasure}>
+      <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure}>
         {triggerIsInteractive ? (
-          <SlotPrimitive
-            slotProps={{
-              "aria-controls": panelId,
-              "aria-expanded": isOpen,
-              "aria-haspopup": "dialog",
-              "data-testid": props.testId !== undefined ? `${props.testId}-trigger` : undefined,
-              onClick: handleToggle,
-            }}
-          >
-            {props.trigger}
-          </SlotPrimitive>
+          <SlotPrimitive slotProps={slotProps}>{props.trigger}</SlotPrimitive>
         ) : (
           <PressablePrimitive
             ariaControls={panelId}
@@ -273,7 +289,7 @@ export function Popover(props: PopoverProps): ReactElement {
                 <SurfaceFrame
                   emphasis="soft"
                   padding={tokens.spacing["3"] ?? 12}
-                  radius={tokens.radii.lg}
+                  radius={resolvedPopoverRadius}
                   style={{
                     display: "flex",
                     flexDirection: "column",

@@ -5,7 +5,7 @@ export function createBrandedId<const TTag extends string>(
   value: string,
 ): Brand<string, TTag> {
   const isBranded = (input: string): input is Brand<string, TTag> =>
-    tag.length > 0 && input.length > 0;
+    tag.trim().length > 0 && input.trim().length > 0;
   if (!isBranded(value)) {
     throw new TypeError("Branded identifier and tag must be non-empty strings.");
   }

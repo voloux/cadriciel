@@ -1,8 +1,9 @@
 import type { SecretRef } from "../types/secret_ref.js";
 
 export function secretRef(secretPath: string): SecretRef {
-  if (secretPath.trim().length === 0) {
+  const trimmed = secretPath.trim();
+  if (trimmed.length === 0) {
     throw new TypeError("SecretRef path must be a non-empty string.");
   }
-  return Object.freeze({ __secretRef: true, secretPath });
+  return Object.freeze({ __secretRef: true, secretPath: trimmed });
 }

@@ -1,0 +1,43 @@
+# `Accordion`
+
+`Accordion` renders a vertically stacked disclosure sections supporting single- or multi-panel expansion, roving keyboard navigation, and reduced-motion transitions. Exported from `@voloux/ui` and `@voloux/ui/collections`.
+
+## Usage
+
+```tsx
+import { Accordion } from "@voloux/ui/collections";
+import { VolouxProvider } from "@voloux/ui/surface";
+
+export function Example() {
+  return (
+    <VolouxProvider config={{ preset: "elevated" }}>
+      <Accordion items={[]} />
+    </VolouxProvider>
+  );
+}
+```
+
+## Props
+
+| Name             | Type                                         | Default       | Description                                                              |
+| ---------------- | -------------------------------------------- | ------------- | ------------------------------------------------------------------------ |
+| `items`          | `readonly AccordionItem[]`                   | Required      | Collection of data items rendered by the component                       |
+| `multiple`       | `boolean`                                    | `undefined`   | Configures multiple behavior                                             |
+| `collapsible`    | `boolean`                                    | `undefined`   | Configures collapsible behavior                                          |
+| `defaultOpenIds` | `readonly string[]`                          | `undefined`   | Initial uncontrolled open ids                                            |
+| `openIds`        | `readonly string[]`                          | `undefined`   | Configures open ids behavior                                             |
+| `onOpenChange`   | `((nextOpenIds: readonly string[]) => void)` | `undefined`   | Callback invoked when open state changes, with `OpenChangeDetails`       |
+| `ariaLabel`      | `string`                                     | `undefined`   | Accessible label exposed to assistive technologies                       |
+| `id`             | `string`                                     | `generatedId` | Explicit element identifier used for label association and DOM targeting |
+| `testId`         | `string`                                     | `undefined`   | Stable `data-testid` selector for automated tests                        |
+| `style`          | `PrimitiveStyle`                             | `undefined`   | Inline style overrides merged onto the root element                      |
+| `ref`            | `Ref<unknown>`                               | `undefined`   | Forwarded reference to the underlying host element                       |
+
+_Source: `packages/ui/src/components/accordion/types/accordion_props.ts`._
+
+## Responsibilities
+
+- **Architecture and state:** Separates state in `AccordionModel`, behavior in `AccordionController`, and style resolution in `AccordionStyleResolver` under unidirectional `MVC` layer rules.
+- **Configuration integration:** Reads `config.interaction.focusRing`, `config.motion.layoutTransitions`, `config.motion.reducedMotion`, `config.surface.border`, `config.typography.fontFamily`, `config.typography.roles` from the active `VolouxProvider` context.
+- **Accessibility and keyboard support:** Automatically exposes `role="region"`.
+- **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

@@ -247,7 +247,11 @@ function AllSixteenPresetsComparisonView(): ReactElement {
           preset,
           palette: defaultStorybookConfig.palette,
           typography: defaultStorybookConfig.typography,
-          typographyScale: defaultStorybookConfig.typographyScale,
+          typographyScale: {
+            fontFamily: defaultStorybookConfig.typographyScale?.fontFamily,
+            tabularNumerals: true,
+            opticalSizing: true,
+          },
           geometry: defaultStorybookConfig.geometry,
           color: {
             scheme,

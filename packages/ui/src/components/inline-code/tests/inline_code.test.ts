@@ -68,6 +68,7 @@ await describe("InlineCode", async () => {
     );
     assert.ok(html.includes("<code"));
     assert.ok(html.includes("npm test"));
+    assert.ok(html.includes('translate="no"'));
   });
 
   await it("manages copyable interaction state via InlineCodeModel and InlineCodeController", () => {

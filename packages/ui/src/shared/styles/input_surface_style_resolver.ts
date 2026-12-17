@@ -1,5 +1,7 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
+import { ComponentTokenOverrideResolver } from "./component_token_override_resolver.js";
+
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SurfaceEmphasis, SurfaceInteractionState } from "@voloux/ui/surface";
@@ -19,18 +21,26 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
       readonly state: SurfaceInteractionState;
       readonly invalid: boolean;
       readonly borderless: boolean;
+      readonly fill?: "recessed" | "surface" | undefined;
     },
   ): PrimitiveStyle {
-    if (config.defaults.input.fill !== "surface" || options.emphasis !== "outline") {
-      return {};
+    const resolvedFill = options.fill ?? config.defaults.input.fill;
+    const tokenBg = ComponentTokenOverrideResolver.resolveColorToken(
+      config.defaults.tokens.inputBg,
+    );
+    const baseBg =
+      tokenBg !== undefined && options.emphasis !== "ghost" ? { backgroundColor: tokenBg } : {};
+
+    if (resolvedFill !== "surface" || options.emphasis !== "outline") {
+      return baseBg;
     }
     if (options.invalid || options.borderless) {
-      return { backgroundColor: schemeTokens.surface };
+      return { backgroundColor: tokenBg ?? schemeTokens.surface };
     }
     const isActiveEdge =
       options.state === "hover" || options.state === "focus" || options.state === "press";
     return {
-      backgroundColor: schemeTokens.surface,
+      backgroundColor: tokenBg ?? schemeTokens.surface,
       borderColor: isActiveEdge ? schemeTokens.foregroundMuted : schemeTokens.borderStrong,
     };
   }
@@ -39,14 +49,24 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
     tokens: CompiledTokenSet,
     shape: "rounded" | "pill" | "sharp",
     multiline?: boolean,
+    explicitShape?: boolean,
   ): number {
+    let baseRadius: number;
     if (shape === "pill") {
-      return multiline === true ? tokens.radii.xl : tokens.radii.full;
+      baseRadius = multiline === true ? tokens.radii.xl : tokens.radii.full;
+    } else if (shape === "sharp") {
+      baseRadius = 0;
+    } else {
+      baseRadius = tokens.radii.md;
     }
-    if (shape === "sharp") {
-      return 0;
+
+    if (explicitShape === true) {
+      return baseRadius;
     }
-    return tokens.radii.md;
+    return ComponentTokenOverrideResolver.parseRadiusToken(
+      tokens.config.defaults.tokens.inputRadius,
+      baseRadius,
+    );
   }
 
   resolve(input: InputSurfaceStyleInput): PrimitiveStyle {
@@ -55,6 +75,7 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
       state: input.state,
       invalid: input.invalid,
       borderless: input.borderless,
+      fill: input.fill,
     });
   }
 }

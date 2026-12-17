@@ -15,6 +15,7 @@ export interface ModalProps {
   readonly size?: ModalSize | undefined;
   readonly nestingDepth?: number | undefined;
   readonly closeOnBackdrop?: boolean | undefined;
+  readonly backdropBlur?: boolean | undefined;
   readonly closeOnEscape?: boolean | undefined;
   readonly showCloseButton?: boolean | undefined;
   readonly resizable?: boolean | undefined;

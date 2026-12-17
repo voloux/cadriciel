@@ -23,7 +23,8 @@ export interface ControllerDefinition<
     >["context"]["actor"];
     readonly tenantId: string | null;
     readonly input: unknown;
-  }) => boolean;
+  }) => Promise<boolean> | boolean;
+  readonly successStatusCode?: number;
   readonly handle: (
     ctx: ControllerContext<unknown, Readonly<Record<string, unknown>>>,
   ) => Promise<Result<Infer<TOutput>, ControllerErrorUnion<TErrors>>>;

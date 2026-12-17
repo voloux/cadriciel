@@ -202,4 +202,29 @@ await describe("Card", async () => {
     controller.syncExternal(true, false);
     assert.equal(controller.resolveSurfaceState(true), "disabled");
   });
+
+  await it("applies config.defaults.tokens.cardRadius, cardBg, and opt-in containerQuery", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            layout: { containerQueries: true },
+            defaults: { tokens: { cardRadius: "16px", cardBg: "#f8fafc" } },
+          },
+        },
+        createElement(Card, { testId: "token-card", containerQuery: true }, "Body"),
+      ),
+    );
+
+    try {
+      const card = tree.getByTestId("token-card");
+      assert.equal(card.getAttribute("data-vx-radius"), "16");
+      assert.equal(card.style.containerType, "inline-size");
+      assert.ok(card.style.backgroundColor.length > 0);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

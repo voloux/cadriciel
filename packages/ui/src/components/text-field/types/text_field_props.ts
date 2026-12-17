@@ -27,6 +27,9 @@ export interface TextFieldProps {
   readonly readOnly?: boolean | undefined;
   readonly required?: boolean | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
+  readonly shape?: "rounded" | "pill" | "sharp" | undefined;
+  readonly borderless?: boolean | undefined;
+  readonly fill?: "recessed" | "surface" | undefined;
   readonly size?: TextFieldSize | undefined;
   readonly inputType?:
     | "text"

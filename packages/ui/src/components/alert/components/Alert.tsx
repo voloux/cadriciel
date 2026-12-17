@@ -4,8 +4,9 @@ import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { ColorSpaceController } from "@voloux/ui/tokens";
 
-import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { AlertController } from "../controllers/alert_controller.js";
 
@@ -77,7 +78,13 @@ export function Alert(props: AlertProps): ReactElement | null {
 
   let dismissBg = "transparent";
   if (dismissHovered || dismissFocused) {
-    dismissBg = emphasis === "solid" ? "rgba(255, 255, 255, 0.16)" : ramp.step4;
+    dismissBg =
+      emphasis === "solid"
+        ? ColorSpaceController.formatWithAlpha(
+            ColorSpaceController.parseToOklch(ramp.onSolid),
+            0.16,
+          )
+        : ramp.step4;
   }
 
   return (

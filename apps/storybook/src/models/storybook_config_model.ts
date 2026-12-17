@@ -57,7 +57,11 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
           preset: values.preset,
           palette: defaultStorybookConfig.palette,
           typography: defaultStorybookConfig.typography,
-          typographyScale: defaultStorybookConfig.typographyScale,
+          typographyScale: {
+            fontFamily: defaultStorybookConfig.typographyScale?.fontFamily,
+            tabularNumerals: true,
+            opticalSizing: true,
+          },
           geometry: defaultStorybookConfig.geometry,
           color: {
             scheme: values.scheme,
@@ -98,7 +102,11 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       preset: nextPreset,
       palette: preserved.palette,
       typography: defaultStorybookConfig.typography,
-      typographyScale: defaultStorybookConfig.typographyScale,
+      typographyScale: {
+        fontFamily: defaultStorybookConfig.typographyScale?.fontFamily,
+        tabularNumerals: true,
+        opticalSizing: true,
+      },
       geometry: defaultStorybookConfig.geometry,
       geometryScale: { density: current.density },
       color: colorConfig,

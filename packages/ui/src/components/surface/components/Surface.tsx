@@ -3,6 +3,7 @@ import {
   InteractiveSurface,
   SurfaceFrame,
   useConcentricRadius,
+  useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
@@ -14,8 +15,13 @@ import type { SurfaceProps } from "../types/surface_props.js";
 import type { SurfaceState } from "../types/surface_state.js";
 
 export function Surface(props: SurfaceProps): ReactElement {
+  const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const concentricRadius = useConcentricRadius(0);
+  const resolvedStyle =
+    props.containerQuery === true && config.layout.containerQueries
+      ? { containerType: "inline-size" as const, ...props.style }
+      : props.style;
 
   const [state] = useMvcController<SurfaceState, SurfaceController>(
     () =>
@@ -63,7 +69,7 @@ export function Surface(props: SurfaceProps): ReactElement {
         radius={state.resolvedRadius}
         ref={props.ref}
         selected={props.selected}
-        style={props.style}
+        style={resolvedStyle}
         testID={props.testId}
         tier={props.tier}
         tone={props.tone}
@@ -86,7 +92,7 @@ export function Surface(props: SurfaceProps): ReactElement {
       role={props.role}
       sheen={props.sheen}
       state={state.nonInteractiveState}
-      style={props.style}
+      style={resolvedStyle}
       testID={props.testId}
       tier={props.tier}
       tilt={props.tilt}

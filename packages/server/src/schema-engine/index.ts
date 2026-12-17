@@ -20,6 +20,8 @@ export type { SchemaIrNode } from "./types/schema_ir_node.js";
 export type { SchemaKind } from "./types/schema_kind.js";
 export type { SchemaMetadata } from "./types/schema_metadata.js";
 export type { SchemaNode } from "./types/schema_node.js";
+export type { SchemaParseOptions } from "./types/schema_parse_options.js";
 export type { SchemaParseResult } from "./types/schema_parse_result.js";
+export type { SchemaRefinement } from "./types/schema_refinement.js";
 export type { SchemaShape } from "./types/schema_shape.js";
 export type { StringSchemaNode } from "./types/string_schema_node.js";

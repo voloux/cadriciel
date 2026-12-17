@@ -11,7 +11,7 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { ChartSuiteController } from "../controllers/chart_suite_controller.js";
 import { ChartSuiteStyleResolver } from "../styles/chart_suite_style_resolver.js";
 import { buildChartPaths } from "../utils/build_chart_paths.js";

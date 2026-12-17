@@ -14,7 +14,7 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { ComboboxController } from "../controllers/combobox_controller.js";
@@ -60,12 +60,12 @@ export function Combobox(props: ComboboxProps): ReactElement {
   const isCreatable = props.creatable === true;
   const debounceMs = Math.max(0, props.debounceMs ?? 180);
   const emphasis = config.defaults.input.emphasis;
-  let inputRadius = tokens.radii.md;
-  if (config.defaults.input.shape === "pill") {
-    inputRadius = tokens.radii.full;
-  } else if (config.defaults.input.shape === "sharp") {
-    inputRadius = 0;
-  }
+  const inputRadius = InputSurfaceStyleResolver.resolveRadius(
+    tokens,
+    props.shape ?? config.defaults.input.shape,
+    false,
+    props.shape !== undefined,
+  );
 
   const { onChange, onCreateOption, onLoadOptions } = props;
 
