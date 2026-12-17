@@ -1,0 +1,1 @@
+export const SORTABLE_PENDING_FOCUS_TTL_MS = 1000;

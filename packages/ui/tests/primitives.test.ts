@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { act, createElement, useRef } from "react";
 
-import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -14,8 +14,11 @@ import {
   Icon,
   IconAdapterContext,
   IconDefaultsContext,
+  IconRegistryController,
   MeasuredView,
   MediaPrimitive,
+  NativeStyleNormalizerController,
+  PlatformDetectorController,
   PortalPrimitive,
   PressablePrimitive,
   SafeAreaPrimitive,
@@ -27,10 +30,6 @@ import {
   VideoPrimitive,
   bootstrapIconNames,
   bootstrapIconPaths,
-  isApplePlatform,
-  isBootstrapIconName,
-  normalizeNativeTextStyle,
-  normalizeNativeViewStyle,
   structuralIconPaths,
   structuralToBootstrapIconMap,
   useClipboard,
@@ -105,7 +104,7 @@ const ALL_ICON_NAMES: readonly StructuralIconName[] = [
 
 await describe("@voloux/ui/primitives", async () => {
   await it("renders Box with semantic element, ARIA attributes, and dir", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         {
@@ -138,7 +137,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("renders TextPrimitive with semantic tags, htmlFor, truncation, and selectable", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -174,7 +173,7 @@ await describe("@voloux/ui/primitives", async () => {
     let pressCount = 0;
     let disabledPressCount = 0;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -218,10 +217,10 @@ await describe("@voloux/ui/primitives", async () => {
       });
       assert.equal(pressCount, 1);
 
-      dispatchKey(activeBtn, "Enter");
+      DomTestController.dispatchKey(activeBtn, "Enter");
       assert.equal(pressCount, 2);
 
-      dispatchKey(activeBtn, " ");
+      DomTestController.dispatchKey(activeBtn, " ");
       assert.equal(pressCount, 3);
 
       const softDisabled = tree.getByTestId("btn-aria-disabled");
@@ -231,8 +230,8 @@ await describe("@voloux/ui/primitives", async () => {
       act(() => {
         softDisabled.click();
       });
-      dispatchKey(softDisabled, "Enter");
-      dispatchKey(softDisabled, " ");
+      DomTestController.dispatchKey(softDisabled, "Enter");
+      DomTestController.dispatchKey(softDisabled, " ");
       assert.equal(disabledPressCount, 0);
 
       const link = tree.getByTestId("link-external");
@@ -248,7 +247,7 @@ await describe("@voloux/ui/primitives", async () => {
     let submittedValue = "";
     let changedValue = "";
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -276,7 +275,7 @@ await describe("@voloux/ui/primitives", async () => {
       assert.equal(input.getAttribute("aria-invalid"), "true");
       assert.equal(input.getAttribute("aria-required"), "true");
 
-      dispatchKey(input, "Enter");
+      DomTestController.dispatchKey(input, "Enter");
       assert.equal(submittedValue, "hello");
       assert.equal(changedValue, "");
 
@@ -294,7 +293,7 @@ await describe("@voloux/ui/primitives", async () => {
   await it("renders ScrollViewPrimitive, SafeAreaPrimitive, MeasuredView, and VectorCanvas", () => {
     let measuredCount = 0;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         SafeAreaPrimitive,
         { testId: "safe-area", edges: ["top", "bottom"] },
@@ -338,7 +337,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("renders PortalPrimitive into document.body, supports disabled inline and visible=false", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         { testId: "host" },
@@ -380,7 +379,7 @@ await describe("@voloux/ui/primitives", async () => {
   await it("manages focus with FocusScopePrimitive autoFocus, Escape, and Tab trap", () => {
     let escaped = false;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         FocusScopePrimitive,
         {
@@ -404,13 +403,13 @@ await describe("@voloux/ui/primitives", async () => {
       second.focus();
       assert.equal(document.activeElement, second);
 
-      dispatchKey(second, "Tab");
+      DomTestController.dispatchKey(second, "Tab");
       assert.equal(document.activeElement, first);
 
-      dispatchKey(first, "Tab", { shiftKey: true });
+      DomTestController.dispatchKey(first, "Tab", { shiftKey: true });
       assert.equal(document.activeElement, second);
 
-      dispatchKey(second, "Escape");
+      DomTestController.dispatchKey(second, "Escape");
       assert.equal(escaped, true);
     } finally {
       tree.unmount();
@@ -420,7 +419,7 @@ await describe("@voloux/ui/primitives", async () => {
   await it("renders all 57 StructuralIcon paths and supports custom IconAdapter", () => {
     assert.equal(Object.keys(structuralIconPaths).length, 57);
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -457,7 +456,7 @@ await describe("@voloux/ui/primitives", async () => {
         ),
     };
 
-    const customTree = renderWeb(
+    const customTree = DomTestController.renderWeb(
       createElement(
         IconAdapterContext,
         { value: customAdapter },
@@ -476,7 +475,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("renders MediaPrimitive with semantic alt and decorative mode", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -536,17 +535,17 @@ await describe("@voloux/ui/primitives", async () => {
       );
     }
 
-    const tree = renderWeb(createElement(useHookHarness));
+    const tree = DomTestController.renderWeb(createElement(useHookHarness));
 
     try {
       const inside = tree.getByTestId("inside-box");
       assert.ok(inside.textContent.includes("|kb:0|copied:false"));
 
-      dispatchPointer(inside, "pointerdown");
+      DomTestController.dispatchPointer(inside, "pointerdown");
       assert.equal(outsideCount, 0);
 
       const outside = tree.getByTestId("outside-box");
-      dispatchPointer(outside, "pointerdown");
+      DomTestController.dispatchPointer(outside, "pointerdown");
       assert.equal(outsideCount, 1);
     } finally {
       tree.unmount();
@@ -554,7 +553,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("supports SSR static markup rendering without browser globals", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         Box,
         { as: "main" },
@@ -570,7 +569,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("normalizes numeric TextPrimitive lineHeight > 4 to px and sets WebkitBoxOrient for multiline truncation", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -602,7 +601,7 @@ await describe("@voloux/ui/primitives", async () => {
       tree.unmount();
     }
 
-    const ssrHtml = renderSsr(
+    const ssrHtml = DomTestController.renderSsr(
       createElement(
         TextPrimitive,
         { numberOfLines: 2, style: { lineHeight: 24 } },
@@ -615,7 +614,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("reads IconDefaultsContext in StructuralIcon with opticalWeightMatch and explicit prop overrides", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         IconDefaultsContext,
         { value: { defaultSize: 24, strokeWidth: 2, lineCap: "square", opticalWeightMatch: true } },
@@ -653,7 +652,7 @@ await describe("@voloux/ui/primitives", async () => {
   await it("handles document-level Escape in FocusScopePrimitive when focus is outside container", () => {
     let escapeCount = 0;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -675,12 +674,12 @@ await describe("@voloux/ui/primitives", async () => {
     try {
       const outside = tree.getByTestId("outside-btn");
       outside.focus();
-      dispatchKey(outside, "Escape");
+      DomTestController.dispatchKey(outside, "Escape");
       assert.equal(escapeCount, 1);
 
       const inside = tree.getByTestId("inside-btn");
       inside.focus();
-      dispatchKey(inside, "Escape");
+      DomTestController.dispatchKey(inside, "Escape");
       assert.equal(escapeCount, 2);
     } finally {
       tree.unmount();
@@ -690,7 +689,7 @@ await describe("@voloux/ui/primitives", async () => {
   await it("applies scrollbar styles on ScrollViewPrimitive and handles PressablePrimitive pointer cancel/leave", () => {
     let pressOutCount = 0;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -725,13 +724,13 @@ await describe("@voloux/ui/primitives", async () => {
       assert.equal(btn.getAttribute("data-vx-pressable"), "true");
       assert.equal(btn.style.outlineStyle, "");
 
-      dispatchPointer(btn, "pointerdown");
+      DomTestController.dispatchPointer(btn, "pointerdown");
       act(() => {
         btn.dispatchEvent(new Event("pointerout", { bubbles: true }));
       });
       assert.equal(pressOutCount, 1);
 
-      dispatchPointer(btn, "pointerdown");
+      DomTestController.dispatchPointer(btn, "pointerdown");
       act(() => {
         btn.dispatchEvent(new Event("pointercancel", { bubbles: true }));
       });
@@ -742,7 +741,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("normalizes CSS styles into React Native viewStyle and extractedTextStyle", () => {
-    const { viewStyle, extractedTextStyle } = normalizeNativeViewStyle({
+    const { viewStyle, extractedTextStyle } = NativeStyleNormalizerController.normalizeViewStyle({
       display: "inline-flex",
       width: "24px",
       height: "100%",
@@ -840,7 +839,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("normalizes native text style with inherited defaults and generic font fallback", () => {
-    const resolved = normalizeNativeTextStyle(
+    const resolved = NativeStyleNormalizerController.normalizeTextStyle(
       {
         fontFamily: "system-ui, -apple-system, sans-serif",
         letterSpacing: "0.05em",
@@ -854,7 +853,9 @@ await describe("@voloux/ui/primitives", async () => {
     assert.equal(resolved.fontFamily, "Geist");
     assert.equal(resolved.letterSpacing, 1);
 
-    const genericOnly = normalizeNativeViewStyle({ fontFamily: "ui-monospace, monospace" });
+    const genericOnly = NativeStyleNormalizerController.normalizeViewStyle({
+      fontFamily: "ui-monospace, monospace",
+    });
     assert.equal(genericOnly.extractedTextStyle.fontFamily, undefined);
   });
 
@@ -878,16 +879,16 @@ await describe("@voloux/ui/primitives", async () => {
       );
     }
 
-    const tree = renderWeb(createElement(useMultiRefHarness));
+    const tree = DomTestController.renderWeb(createElement(useMultiRefHarness));
 
     try {
-      dispatchPointer(tree.getByTestId("multi-trigger"), "pointerdown");
+      DomTestController.dispatchPointer(tree.getByTestId("multi-trigger"), "pointerdown");
       assert.equal(outsideCount, 0);
 
-      dispatchPointer(tree.getByTestId("multi-panel"), "pointerdown");
+      DomTestController.dispatchPointer(tree.getByTestId("multi-panel"), "pointerdown");
       assert.equal(outsideCount, 0);
 
-      dispatchPointer(tree.getByTestId("multi-outside"), "pointerdown");
+      DomTestController.dispatchPointer(tree.getByTestId("multi-outside"), "pointerdown");
       assert.equal(outsideCount, 1);
     } finally {
       tree.unmount();
@@ -895,9 +896,9 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("renders AudioPrimitive, VideoPrimitive, FilePickerPrimitive, and checks isApplePlatform", () => {
-    assert.equal(typeof isApplePlatform(), "boolean");
+    assert.equal(typeof PlatformDetectorController.isApplePlatform(), "boolean");
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         {
@@ -946,7 +947,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("forwards strokeDasharray, strokeDashoffset, transition, animation, and transformOrigin in VectorCanvas", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(VectorCanvas, {
         testId: "animated-canvas",
         width: 100,
@@ -990,7 +991,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("strips web-only animation, perspective, and clip-path keys in normalizeNativeViewStyle", () => {
-    const { viewStyle } = normalizeNativeViewStyle({
+    const { viewStyle } = NativeStyleNormalizerController.normalizeViewStyle({
       width: 120,
       transformOrigin: "center top",
       perspective: "800px",
@@ -1014,7 +1015,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("scopes PortalPrimitive with VolouxProvider tokens, attributes, dir, and getElementById", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -1075,7 +1076,7 @@ await describe("@voloux/ui/primitives", async () => {
     let outerEscapes = 0;
     let innerEscapes = 0;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -1116,7 +1117,7 @@ await describe("@voloux/ui/primitives", async () => {
       const innerBtn = tree.getByTestId("inner-btn");
       assert.equal(document.activeElement, innerBtn);
 
-      dispatchKey(innerBtn, "Escape");
+      DomTestController.dispatchKey(innerBtn, "Escape");
       assert.equal(innerEscapes, 1);
       assert.equal(outerEscapes, 0);
 
@@ -1124,7 +1125,7 @@ await describe("@voloux/ui/primitives", async () => {
       outsideBtn.focus();
       assert.equal(document.activeElement, outsideBtn);
 
-      dispatchKey(outsideBtn, "Tab");
+      DomTestController.dispatchKey(outsideBtn, "Tab");
       assert.equal(document.activeElement, innerBtn);
     } finally {
       tree.unmount();
@@ -1132,7 +1133,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("emits data-vx-pressable on PressablePrimitive unless outline or suppressDefaultFocusRing is set", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -1174,7 +1175,7 @@ await describe("@voloux/ui/primitives", async () => {
       },
     };
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { icons: { strokeWidth: 1.75, lineCap: "square", defaultSize: 20 } } },
@@ -1207,7 +1208,7 @@ await describe("@voloux/ui/primitives", async () => {
 
   await it("guards TextInputPrimitive onSubmit, forwards ariaLabelledBy, and handles inline TextPrimitive truncation, ScrollView, Box, and native sanitizer", () => {
     let submits = 0;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { layout: { scrollbar: "overlay-thin" } } },
@@ -1233,7 +1234,7 @@ await describe("@voloux/ui/primitives", async () => {
     try {
       const input = tree.getByTestId("ti-readonly");
       assert.equal(input.getAttribute("aria-labelledby"), "lbl-1");
-      dispatchKey(input, "Enter");
+      DomTestController.dispatchKey(input, "Enter");
       assert.equal(submits, 0);
 
       const inlineTrunc = tree.getByTestId("inline-trunc");
@@ -1250,7 +1251,7 @@ await describe("@voloux/ui/primitives", async () => {
       tree.unmount();
     }
 
-    const { viewStyle, extractedTextStyle } = normalizeNativeViewStyle({
+    const { viewStyle, extractedTextStyle } = NativeStyleNormalizerController.normalizeViewStyle({
       width: "100vw",
       height: "calc(100% - 16px)",
       minHeight: "50vh",
@@ -1274,7 +1275,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("normalizes numeric lineHeight > 4 on Box and PressablePrimitive, resets button UA styles, sets VectorCanvas transformBox, and strips new web-only keys", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -1324,7 +1325,7 @@ await describe("@voloux/ui/primitives", async () => {
       tree.unmount();
     }
 
-    const { viewStyle } = normalizeNativeViewStyle({
+    const { viewStyle } = NativeStyleNormalizerController.normalizeViewStyle({
       maskImage: "linear-gradient(black, transparent)",
       WebkitMaskImage: "linear-gradient(black, transparent)",
       resize: "vertical",
@@ -1359,25 +1360,25 @@ await describe("@voloux/ui/primitives", async () => {
       }
     }
 
-    assert.equal(isBootstrapIconName("alarm"), true);
-    assert.equal(isBootstrapIconName("heart-fill"), true);
-    assert.equal(isBootstrapIconName("opencollective"), true);
-    assert.equal(isBootstrapIconName("align-bottom"), true);
-    assert.equal(isBootstrapIconName("toString"), false);
-    assert.equal(isBootstrapIconName("constructor"), false);
-    assert.equal(isBootstrapIconName("not-an-icon"), false);
-    assert.equal(isBootstrapIconName(42), false);
-    assert.equal(isBootstrapIconName(null), false);
+    assert.equal(IconRegistryController.isBootstrapIconName("alarm"), true);
+    assert.equal(IconRegistryController.isBootstrapIconName("heart-fill"), true);
+    assert.equal(IconRegistryController.isBootstrapIconName("opencollective"), true);
+    assert.equal(IconRegistryController.isBootstrapIconName("align-bottom"), true);
+    assert.equal(IconRegistryController.isBootstrapIconName("toString"), false);
+    assert.equal(IconRegistryController.isBootstrapIconName("constructor"), false);
+    assert.equal(IconRegistryController.isBootstrapIconName("not-an-icon"), false);
+    assert.equal(IconRegistryController.isBootstrapIconName(42), false);
+    assert.equal(IconRegistryController.isBootstrapIconName(null), false);
 
     assert.equal(Object.keys(structuralToBootstrapIconMap).length, 57);
     for (const legacyName of ALL_ICON_NAMES) {
       const mapped = structuralToBootstrapIconMap[legacyName];
-      assert.equal(isBootstrapIconName(mapped), true);
+      assert.equal(IconRegistryController.isBootstrapIconName(mapped), true);
     }
   });
 
   await it("renders special converted Bootstrap Icons with accurate fillRule and fillOpacity", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -1430,7 +1431,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("renders Icon sizes, tones, transforms, RTL mirroring, spin, accessibility, and IconAdapterContext", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { layout: { direction: "rtl" } } },
@@ -1495,7 +1496,7 @@ await describe("@voloux/ui/primitives", async () => {
       tree.unmount();
     }
 
-    const reducedTree = renderWeb(
+    const reducedTree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { motion: { reducedMotion: "instant" } } },
@@ -1522,7 +1523,7 @@ await describe("@voloux/ui/primitives", async () => {
         ),
     };
 
-    const adaptedTree = renderWeb(
+    const adaptedTree = DomTestController.renderWeb(
       createElement(
         IconAdapterContext,
         { value: customAdapter },
@@ -1546,7 +1547,7 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("keeps the focus trap closed when the scope starts or ends with roving tabindex=-1 items", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         FocusScopePrimitive,
         { testId: "roving-scope", trapped: true, autoFocus: true },
@@ -1569,19 +1570,19 @@ await describe("@voloux/ui/primitives", async () => {
       // B is the last tab stop even though a tabindex=-1 button follows it: Tab must wrap
       // instead of being left to the browser, which would move focus out of the trap
       stopB.focus();
-      dispatchKey(stopB, "Tab");
+      DomTestController.dispatchKey(stopB, "Tab");
       assert.equal(document.activeElement, stopA);
 
       // A is the first tab stop even though a tabindex=-1 button precedes it
-      dispatchKey(stopA, "Tab", { shiftKey: true });
+      DomTestController.dispatchKey(stopA, "Tab", { shiftKey: true });
       assert.equal(document.activeElement, stopB);
 
       // Focus parked on a roving item past the last stop / before the first stop also wraps
       rovingTail.focus();
-      dispatchKey(rovingTail, "Tab");
+      DomTestController.dispatchKey(rovingTail, "Tab");
       assert.equal(document.activeElement, stopA);
       lead.focus();
-      dispatchKey(lead, "Tab", { shiftKey: true });
+      DomTestController.dispatchKey(lead, "Tab", { shiftKey: true });
       assert.equal(document.activeElement, stopB);
 
       // Between two stops the browser's own Tab order is left alone
@@ -1605,7 +1606,7 @@ await describe("@voloux/ui/primitives", async () => {
     let submitPresses = 0;
     let submits = 0;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         Box,
         null,
@@ -1653,12 +1654,12 @@ await describe("@voloux/ui/primitives", async () => {
         );
       });
       assert.equal(pressIns, 0);
-      dispatchPointer(guard, "pointerdown");
+      DomTestController.dispatchPointer(guard, "pointerdown");
       assert.equal(pressIns, 1);
-      dispatchPointer(guard, "pointerup");
+      DomTestController.dispatchPointer(guard, "pointerup");
 
       // Held Space auto-repeats keydown; it activates once, like a native button
-      dispatchKey(guard, " ");
+      DomTestController.dispatchKey(guard, " ");
       assert.equal(presses, 1);
       act(() => {
         guard.dispatchEvent(
@@ -1695,7 +1696,7 @@ await describe("@voloux/ui/primitives", async () => {
         input.dispatchEvent(event);
       });
       assert.equal(submits, 0);
-      dispatchKey(input, "Enter");
+      DomTestController.dispatchKey(input, "Enter");
       assert.equal(submits, 1);
     } finally {
       tree.unmount();
@@ -1704,7 +1705,7 @@ await describe("@voloux/ui/primitives", async () => {
 
   await it("keeps the FilePickerPrimitive drag state while the pointer moves between the zone's children", () => {
     const dragStates: boolean[] = [];
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         FilePickerPrimitive,
         {
@@ -1756,31 +1757,39 @@ await describe("@voloux/ui/primitives", async () => {
   });
 
   await it("keeps percentage translates and unitless string line heights in native styles", () => {
-    const centred = normalizeNativeViewStyle({ transform: "translate(-50%, -50%) scale(1.18)" });
+    const centred = NativeStyleNormalizerController.normalizeViewStyle({
+      transform: "translate(-50%, -50%) scale(1.18)",
+    });
     assert.deepEqual(centred.viewStyle.transform, [
       { translateX: "-50%" },
       { translateY: "-50%" },
       { scale: 1.18 },
     ]);
 
-    const mixed = normalizeNativeViewStyle({ transform: "translateX(-50%) translateY(4px)" });
+    const mixed = NativeStyleNormalizerController.normalizeViewStyle({
+      transform: "translateX(-50%) translateY(4px)",
+    });
     assert.deepEqual(mixed.viewStyle.transform, [{ translateX: "-50%" }, { translateY: 4 }]);
 
     // "1.5" and "150%" are multipliers of the font size, not 1.5 device pixels
     assert.equal(
-      normalizeNativeViewStyle({ fontSize: 20, lineHeight: "1.5" }).extractedTextStyle.lineHeight,
+      NativeStyleNormalizerController.normalizeViewStyle({ fontSize: 20, lineHeight: "1.5" })
+        .extractedTextStyle.lineHeight,
       30,
     );
     assert.equal(
-      normalizeNativeViewStyle({ fontSize: 20, lineHeight: "150%" }).extractedTextStyle.lineHeight,
+      NativeStyleNormalizerController.normalizeViewStyle({ fontSize: 20, lineHeight: "150%" })
+        .extractedTextStyle.lineHeight,
       30,
     );
     assert.equal(
-      normalizeNativeViewStyle({ fontSize: 20, lineHeight: "28px" }).extractedTextStyle.lineHeight,
+      NativeStyleNormalizerController.normalizeViewStyle({ fontSize: 20, lineHeight: "28px" })
+        .extractedTextStyle.lineHeight,
       28,
     );
     assert.equal(
-      normalizeNativeViewStyle({ fontSize: 20, lineHeight: "24" }).extractedTextStyle.lineHeight,
+      NativeStyleNormalizerController.normalizeViewStyle({ fontSize: 20, lineHeight: "24" })
+        .extractedTextStyle.lineHeight,
       24,
     );
   });

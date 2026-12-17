@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Container } from "../../../../dist/components/container/index.js";
+import {
+  Container,
+  ContainerController,
+  ContainerModel,
+  ContainerStyleResolver,
+} from "../../../../dist/components/container/index.js";
 
 await describe("Container", async () => {
   await it("applies configured breakpoint maxWidth, centering, and token horizontal gutters", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -35,7 +40,7 @@ await describe("Container", async () => {
   });
 
   await it("supports full width, uncentered alignment, and safeArea wrapper", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -56,5 +61,27 @@ await describe("Container", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("updates ContainerModel and ContainerController state for safeArea and reduced motion", () => {
+    const model = new ContainerModel();
+    const controller = new ContainerController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().useSafeArea, false);
+    assert.equal(controller.getState().reducedMotion, false);
+
+    controller.syncOptions({
+      safeArea: undefined,
+      configSafeArea: "auto",
+      systemReducedMotion: true,
+      configReducedMotion: "system",
+      durationScale: 1,
+    });
+
+    assert.equal(controller.getState().useSafeArea, true);
+    assert.equal(controller.getState().reducedMotion, true);
+    assert.deepEqual(ContainerController.HORIZONTAL_SAFE_EDGES, ["left", "right"]);
+    assert.equal(typeof ContainerStyleResolver.resolve, "function");
   });
 });

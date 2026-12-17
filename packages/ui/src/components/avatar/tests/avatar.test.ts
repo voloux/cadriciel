@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Avatar } from "../../../../dist/components/avatar/index.js";
+import {
+  Avatar,
+  AvatarController,
+  AvatarModel,
+  AvatarStyleResolver,
+} from "../../../../dist/components/avatar/index.js";
 
 await describe("Avatar", async () => {
   await it("renders deterministic fallback initials, presence indicator, story ring, and squircle shape", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -28,7 +33,6 @@ await describe("Avatar", async () => {
     try {
       const root = view.getByTestId("user-avatar");
       assert.equal(root.getAttribute("role"), "img");
-      // The presence dot is a presentational child of role="img", so the status is in the name.
       assert.equal(root.getAttribute("aria-label"), "Ada Lovelace, online");
       assert.equal(view.getByTestId("user-avatar-initials").textContent, "AL");
       const presence = view.getByTestId("user-avatar-presence");
@@ -39,7 +43,7 @@ await describe("Avatar", async () => {
   });
 
   await it("renders image and falls back to initials on error", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -65,7 +69,7 @@ await describe("Avatar", async () => {
   });
 
   await it("renders in SSR with initials", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -77,7 +81,7 @@ await describe("Avatar", async () => {
   });
 
   await it("honors config.defaults.avatar.shape while explicit shape prop takes precedence", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", defaults: { avatar: { shape: "square" } } } },
@@ -98,7 +102,7 @@ await describe("Avatar", async () => {
   });
 
   await it("keeps rounded shapes within the brand radius scale and astral initials intact", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", geometryScale: { borderRadiusCap: 3 } } },
@@ -121,5 +125,29 @@ await describe("Avatar", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("manages image load/error fallback and hover state via AvatarModel and AvatarController", () => {
+    const model = new AvatarModel({
+      src: "https://example.com/a.png",
+      name: "Ada Lovelace",
+      size: "md",
+      shape: "circle",
+      presence: "online",
+      pulse: false,
+      storyRing: false,
+      decorative: false,
+      reducedMotion: false,
+    });
+    const controller = new AvatarController(model);
+    assert.equal(controller.getState().initials, "AL");
+    assert.equal(controller.getState().showImage, true);
+    controller.handleImageLoad();
+    assert.equal(controller.getState().isImageLoaded, true);
+    controller.handleImageError();
+    assert.equal(controller.getState().showImage, false);
+    controller.setHovered(true);
+    assert.equal(controller.getState().hovered, true);
+    assert.equal(typeof AvatarStyleResolver.resolve, "function");
   });
 });

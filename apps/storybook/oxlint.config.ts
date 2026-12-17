@@ -1,6 +1,6 @@
-import { createLintConfig } from "@voloux/style/oxlint";
+import { LintConfigController } from "@voloux/style/oxlint";
 
-export default createLintConfig({
+export default LintConfigController.create({
   target: "web-react",
   root: false,
   strictArchitecture: true,
@@ -10,9 +10,10 @@ export default createLintConfig({
       files: ["**/*.stories.{ts,tsx}", ".storybook/**/*.{ts,tsx}"],
       rules: {
         "import/no-default-export": "off",
-        "voloux/single-exported-unit": "off",
+        "voloux/single-declaration-per-file": "off",
         "voloux/file-matches-export": "off",
         "voloux/folder-role-cohesion": "off",
+        "voloux/mvc-architecture": "off",
         "react/only-export-components": "off",
       },
     },

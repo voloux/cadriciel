@@ -1,0 +1,458 @@
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+
+import { ElectronAdapterContext, useMvcController } from "@voloux/ui/core";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  MeasuredView,
+  PortalPrimitive,
+  PressablePrimitive,
+  TextPrimitive,
+  useOutsidePress,
+} from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
+
+import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { useLongPress } from "../../../hooks/use_long_press.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { defaultContextMenuFloatingRect } from "../constants/default_context_menu_floating_rect.js";
+import { ContextMenuController } from "../controllers/context_menu_controller.js";
+import { ContextMenuOriginStyleResolver } from "../styles/context_menu_origin_style_resolver.js";
+
+import type { ReactElement } from "react";
+
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { ContextMenuItem } from "../types/context_menu_item.js";
+import type { ContextMenuKeyEvent } from "../types/context_menu_key_event.js";
+import type { ContextMenuPointerEvent } from "../types/context_menu_pointer_event.js";
+import type { ContextMenuProps } from "../types/context_menu_props.js";
+import type { ContextMenuState } from "../types/context_menu_state.js";
+
+export function ContextMenu(props: ContextMenuProps): ReactElement {
+  const {
+    trigger,
+    items,
+    open: controlledOpen,
+    defaultOpen,
+    onOpenChange,
+    onSelect,
+    disabled,
+    useNativeMenu,
+    outsidePressMode,
+    portalDisabled,
+    ariaLabel,
+    id,
+    testId,
+    style,
+    ref,
+  } = props;
+
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const schemeTokens = tokens[scheme];
+  const tactile = useTactileFeedback();
+  const reducedMotion = useReducedMotion();
+  const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = direction === "rtl";
+  const electronAdapter = useContext(ElectronAdapterContext);
+
+  const menuId = useId();
+  const containerRef = useRef<unknown>(null);
+  const panelRef = useRef<unknown>(null);
+  const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
+  const [floatingRect, setFloatingRect] = useState<BoundingRect>(defaultContextMenuFloatingRect);
+  const isDisabled = disabled === true;
+
+  const [state, controller] = useMvcController<ContextMenuState, ContextMenuController>(
+    () => new ContextMenuController(controlledOpen ?? defaultOpen === true),
+    (instance) => {
+      instance.syncOptions({
+        items,
+        controlledOpen,
+        disabled: isDisabled,
+        useNativeMenu: useNativeMenu === true,
+        electronAdapter,
+        onOpenChange,
+        onSelect,
+      });
+    },
+  );
+
+  const isOpen = controlledOpen ?? state.open;
+  const presence = usePresence(isOpen, { exitDurationMs: 160, elementRef: panelRef });
+  const isExiting = presence.phase === "exiting";
+  const actionMeta = controller.getActionMeta();
+
+  const triggerOpenTactile = useCallback((): void => {
+    tactile.trigger("impactMedium");
+  }, [tactile]);
+
+  const triggerSelectionTactile = useCallback((): void => {
+    tactile.trigger("selection");
+  }, [tactile]);
+
+  const closeMenu = useCallback((): void => {
+    controller.closeMenu();
+  }, [controller]);
+
+  useOutsidePress(outsidePressRefs, closeMenu, isOpen, { mode: outsidePressMode });
+
+  const handleFloatingMeasure = useCallback((rect: BoundingRect): void => {
+    if (rect.width > 0 || rect.height > 0) {
+      setFloatingRect(rect);
+    }
+  }, []);
+
+  const anchorRect = useMemo(
+    (): BoundingRect => ({ x: state.anchorX, y: state.anchorY, width: 0, height: 0 }),
+    [state.anchorX, state.anchorY],
+  );
+
+  const floatingPosition = useFloatingPosition({
+    open: isOpen,
+    anchorRect,
+    floatingRect,
+    placement: "bottom-start",
+    direction,
+    offset: 0,
+    padding: 8,
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      controller.focusActiveItem();
+    }
+  }, [controller, isOpen, state.activeFocusableIndex]);
+
+  const longPress = useLongPress({
+    enabled: !isDisabled,
+    touchOnly: true,
+    onLongPress: (point) => {
+      controller.openAt(
+        point.clientX,
+        point.clientY,
+        true,
+        triggerOpenTactile,
+        triggerSelectionTactile,
+      );
+    },
+  });
+
+  const handleContextMenu = useCallback(
+    (event: ContextMenuPointerEvent): void => {
+      controller.handleContextMenu(event, triggerOpenTactile, triggerSelectionTactile);
+    },
+    [controller, triggerOpenTactile, triggerSelectionTactile],
+  );
+
+  const handleSelectItem = useCallback(
+    (item: ContextMenuItem): void => {
+      controller.selectItem(item, triggerSelectionTactile);
+    },
+    [controller, triggerSelectionTactile],
+  );
+
+  const handleKeyDown = useCallback(
+    (event: ContextMenuKeyEvent): void => {
+      controller.handleKeyDown(event, triggerSelectionTactile);
+    },
+    [controller, triggerSelectionTactile],
+  );
+
+  const handleItemKeyDown = useCallback(
+    (event: ContextMenuKeyEvent): void => {
+      controller.handleItemKeyDown(event, triggerSelectionTactile);
+    },
+    [controller, triggerSelectionTactile],
+  );
+
+  const handleMenuRef = useCallback(
+    (node: unknown): void => {
+      controller.setMenuNode(node);
+    },
+    [controller],
+  );
+
+  const containerStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      position: "relative",
+      display: "inline-flex",
+      flexDirection: "column",
+    };
+    if (style !== undefined) {
+      return { ...base, ...style };
+    }
+    return base;
+  }, [style]);
+
+  let menuAnimation: string | undefined;
+  if (!isMotionReduced) {
+    menuAnimation = isExiting
+      ? "vx-scale-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
+      : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
+  }
+
+  const panelPadding = tokens.spacing["1.5"] ?? 6;
+  const itemRadius = TokenCompilerController.computeConcentricRadius(
+    tokens.radii.md,
+    panelPadding,
+    config.geometry.concentricRadius,
+  );
+
+  return (
+    <Box id={id} ref={containerRef} style={containerStyle} testId={testId}>
+      <Box
+        onContextMenu={handleContextMenu}
+        onPointerCancel={longPress.handlers.onPointerCancel}
+        onPointerDown={longPress.handlers.onPointerDown}
+        onPointerLeave={longPress.handlers.onPointerLeave}
+        onPointerMove={longPress.handlers.onPointerMove}
+        onPointerUp={longPress.handlers.onPointerUp}
+        ref={ref}
+        testId={testId !== undefined ? `${testId}-trigger` : undefined}
+      >
+        {trigger}
+      </Box>
+
+      {presence.isMounted ? (
+        <PortalPrimitive
+          disabled={portalDisabled ?? false}
+          layer={config.layout.zIndex.dropdown}
+          visible={presence.isMounted}
+        >
+          <Box
+            dataAttributes={{
+              ...presence.dataAttributes,
+              ...floatingPosition.floatingDataAttributes,
+            }}
+            inert={presence.exitingProps.inert}
+            style={{
+              ...floatingPosition.floatingCssVars,
+              position: "fixed",
+              top: floatingPosition.y,
+              left: floatingPosition.x,
+              zIndex: config.layout.zIndex.dropdown,
+              pointerEvents: presence.exitingProps.style?.pointerEvents,
+            }}
+          >
+            <MeasuredView onMeasure={handleFloatingMeasure}>
+              <Box
+                ref={panelRef}
+                style={{
+                  transformOrigin:
+                    floatingPosition.transformOrigin.length > 0
+                      ? floatingPosition.transformOrigin
+                      : ContextMenuOriginStyleResolver.resolve({
+                          placement: floatingPosition.placement,
+                          isRtl,
+                        }),
+                  animation: menuAnimation,
+                }}
+              >
+                <SurfaceFrame
+                  emphasis="soft"
+                  padding={panelPadding}
+                  radius={tokens.radii.md}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 0,
+                    minWidth: 192,
+                    boxSizing: "border-box",
+                  }}
+                  tier="floating"
+                  tone="neutral"
+                >
+                  <Box
+                    ariaLabel={ariaLabel ?? "Context menu"}
+                    id={menuId}
+                    onKeyDown={handleKeyDown}
+                    ref={handleMenuRef}
+                    role="menu"
+                    style={{ display: "flex", flexDirection: "column", gap: 0, outline: "none" }}
+                    tabIndex={-1}
+                    testId={testId !== undefined ? `${testId}-menu` : undefined}
+                  >
+                    {items.map((item, itemIndex) => {
+                      const itemType = item.type ?? "action";
+
+                      if (itemType === "separator") {
+                        return (
+                          <Box
+                            key={item.id}
+                            role="separator"
+                            style={{
+                              height: 1,
+                              backgroundColor: schemeTokens.borderSubtle,
+                              marginBlock: tokens.spacing["1"] ?? 4,
+                            }}
+                          />
+                        );
+                      }
+
+                      if (itemType === "header") {
+                        return (
+                          <TextPrimitive
+                            as="span"
+                            key={item.id}
+                            style={{
+                              paddingInline: tokens.spacing["2.5"] ?? 10,
+                              paddingTop: tokens.spacing["1.5"] ?? 6,
+                              paddingBottom: tokens.spacing["0.5"] ?? 2,
+                              fontFamily:
+                                config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                              fontSize: tokens.typography.xs.fontSize,
+                              lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                              fontWeight: FontWeightStyleResolver.resolve(
+                                config.typography.weights.semibold,
+                              ),
+                              color: schemeTokens.foregroundMuted,
+                              textTransform: "uppercase",
+                              letterSpacing: "0.06em",
+                            }}
+                          >
+                            {item.label ?? ""}
+                          </TextPrimitive>
+                        );
+                      }
+
+                      const focusableIdx = actionMeta.itemToFocusable.get(itemIndex) ?? -1;
+                      const isHighlighted =
+                        focusableIdx >= 0 && focusableIdx === state.activeFocusableIndex;
+                      const isItemDisabled = item.disabled === true;
+                      const isDanger = item.tone === "danger";
+                      const itemColor = isDanger
+                        ? schemeTokens.ramps.danger.step11
+                        : schemeTokens.foreground;
+                      const highlightedBg = isDanger
+                        ? schemeTokens.ramps.danger.step3
+                        : schemeTokens.ramps.neutral.step4;
+
+                      return (
+                        <Box
+                          key={item.id}
+                          onPointerEnter={() => {
+                            controller.handleItemPointerEnter(
+                              focusableIdx,
+                              isItemDisabled,
+                              triggerSelectionTactile,
+                            );
+                          }}
+                          onPointerUp={() => {
+                            controller.handleItemPointerUp(item, triggerSelectionTactile);
+                          }}
+                          style={{ width: "100%" }}
+                        >
+                          <PressablePrimitive
+                            disabled={isItemDisabled}
+                            onHoverIn={() => {
+                              controller.handleItemHoverIn(focusableIdx, isItemDisabled);
+                            }}
+                            onKeyDown={handleItemKeyDown}
+                            onPress={() => {
+                              handleSelectItem(item);
+                            }}
+                            ref={(node) => {
+                              controller.registerItemRef(focusableIdx, node);
+                            }}
+                            role="menuitem"
+                            style={{
+                              display: "flex",
+                              flexDirection: "row",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: tokens.spacing["2.5"] ?? 10,
+                              paddingInline: tokens.spacing["2.5"] ?? 10,
+                              paddingBlock: tokens.spacing["1.5"] ?? 6,
+                              borderRadius: itemRadius,
+                              borderWidth: 0,
+                              backgroundColor: isHighlighted ? highlightedBg : "transparent",
+                              color: itemColor,
+                              opacity: isItemDisabled ? 0.5 : 1,
+                              textAlign: "start",
+                              width: "100%",
+                              boxSizing: "border-box",
+                              transition: !isMotionReduced
+                                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                                : undefined,
+                            }}
+                            tabIndex={isHighlighted ? 0 : -1}
+                            testId={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
+                            type="button"
+                          >
+                            <TextPrimitive
+                              as="span"
+                              style={{
+                                display: "flex",
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: tokens.spacing["2"] ?? 8,
+                              }}
+                            >
+                              {item.icon !== undefined ? (
+                                <TextPrimitive
+                                  as="span"
+                                  style={{ display: "inline-flex", alignItems: "center" }}
+                                >
+                                  {item.icon}
+                                </TextPrimitive>
+                              ) : null}
+                              <TextPrimitive
+                                as="span"
+                                style={{
+                                  fontFamily:
+                                    config.typography.fontFamily[config.typography.roles.ui].join(
+                                      ", ",
+                                    ),
+                                  fontSize: tokens.typography.sm.fontSize,
+                                  lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                                  fontWeight: FontWeightStyleResolver.resolve(
+                                    config.typography.weights.regular,
+                                  ),
+                                  color: itemColor,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {item.label ?? item.id}
+                              </TextPrimitive>
+                            </TextPrimitive>
+                            {item.shortcut !== undefined ? (
+                              <TextPrimitive
+                                as="span"
+                                style={{
+                                  fontFamily: config.typography.fontFamily.mono.join(", "),
+                                  fontSize: tokens.typography.xs.fontSize,
+                                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                                  color: schemeTokens.foregroundMuted,
+                                }}
+                                translate="no"
+                              >
+                                {item.shortcut}
+                              </TextPrimitive>
+                            ) : null}
+                          </PressablePrimitive>
+                        </Box>
+                      );
+                    })}
+                  </Box>
+                </SurfaceFrame>
+              </Box>
+            </MeasuredView>
+          </Box>
+        </PortalPrimitive>
+      ) : null}
+    </Box>
+  );
+}

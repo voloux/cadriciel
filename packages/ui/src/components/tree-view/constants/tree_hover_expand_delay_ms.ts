@@ -1,0 +1,1 @@
+export const TREE_HOVER_EXPAND_DELAY_MS = 500;

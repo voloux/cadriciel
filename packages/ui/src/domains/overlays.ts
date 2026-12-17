@@ -8,7 +8,7 @@ export { HoverCard } from "../components/hover-card/index.js";
 export { Lightbox } from "../components/lightbox/index.js";
 export { Modal } from "../components/modal/index.js";
 export { Popover } from "../components/popover/index.js";
-export { Tooltip } from "../components/tooltip/index.js";
+export { Tooltip, TooltipGroup } from "../components/tooltip/index.js";
 
 export type { ActionSheetAction, ActionSheetProps } from "../components/action-sheet/index.js";
 export type { AlertDialogProps } from "../components/alert-dialog/index.js";
@@ -24,4 +24,4 @@ export type { HoverCardProps } from "../components/hover-card/index.js";
 export type { LightboxItem, LightboxProps } from "../components/lightbox/index.js";
 export type { ModalProps } from "../components/modal/index.js";
 export type { PopoverProps } from "../components/popover/index.js";
-export type { TooltipProps } from "../components/tooltip/index.js";
+export type { TooltipGroupProps, TooltipProps } from "../components/tooltip/index.js";

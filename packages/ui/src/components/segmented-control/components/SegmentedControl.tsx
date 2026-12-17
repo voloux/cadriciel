@@ -1,0 +1,308 @@
+import { useCallback, useMemo, useRef, useState } from "react";
+
+import { useMvcController } from "@voloux/ui/core";
+import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { Box } from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
+
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import { SegmentedControlController } from "../controllers/segmented_control_controller.js";
+import { SegmentButton } from "./SegmentButton.js";
+
+import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { SegmentPointerEvent } from "../types/segment_pointer_event.js";
+import type { SegmentedControlProps } from "../types/segmented_control_props.js";
+import type { SegmentedControlState } from "../types/segmented_control_state.js";
+
+export function SegmentedControl<TValue extends string = string>(
+  props: SegmentedControlProps<TValue>,
+): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const schemeTokens = tokens[scheme];
+  const reducedMotion = useReducedMotion();
+  const tactile = useTactileFeedback();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+
+  const itemRefs = useRef<unknown[]>([]);
+  const trackRef = useRef<unknown>(null);
+  const [activeSegmentEl, setActiveSegmentEl] = useState<unknown>(null);
+
+  const isControlled = props.value !== undefined;
+  const isGroupDisabled = props.disabled === true;
+  const fullWidth = props.fullWidth === true;
+  const size = props.size ?? "md";
+  const tone = props.tone ?? "brand";
+  const isRtl = direction === "rtl";
+  const scrubEnabled =
+    !isGroupDisabled && props.options.length > 1 && config.interaction.scrubbing.enabled;
+
+  const optionDescriptors = useMemo(
+    () => props.options.map((option) => ({ value: option.value, disabled: option.disabled })),
+    [props.options],
+  );
+
+  const { onChange, options: propOptions } = props;
+  const handleValueChange = (nextValue: string): void => {
+    const matched = propOptions.find((option) => option.value === nextValue);
+    if (matched !== undefined) {
+      onChange?.(matched.value);
+    }
+  };
+
+  const [state, controller] = useMvcController<SegmentedControlState, SegmentedControlController>(
+    () =>
+      new SegmentedControlController({
+        options: optionDescriptors,
+        initialValue: props.value,
+        defaultValue: props.defaultValue,
+        controlled: isControlled,
+        disabled: isGroupDisabled,
+      }),
+    (instance) => {
+      instance.syncOptions({
+        options: optionDescriptors,
+        controlled: isControlled,
+        value: props.value,
+        disabled: isGroupDisabled,
+        onChange: handleValueChange,
+      });
+    },
+  );
+
+  const triggerSelection = useCallback((): void => {
+    tactile.trigger("selection");
+  }, [tactile]);
+
+  const handleTrackPointerDown = useCallback(
+    (event: SegmentPointerEvent): void => {
+      controller.handleTrackPointerDown(event, scrubEnabled);
+    },
+    [controller, scrubEnabled],
+  );
+
+  const handleTrackPointerMove = useCallback(
+    (event: SegmentPointerEvent): void => {
+      controller.handleTrackPointerMove(event, {
+        scrubEnabled,
+        isRtl,
+        itemNodes: itemRefs.current,
+        onActiveSegmentNode: setActiveSegmentEl,
+        onTactile: triggerSelection,
+      });
+    },
+    [controller, scrubEnabled, isRtl, triggerSelection],
+  );
+
+  const handleTrackPointerEnd = useCallback(
+    (event: SegmentPointerEvent): void => {
+      controller.handleTrackPointerEnd(event);
+    },
+    [controller],
+  );
+
+  const trackPadding = tokens.spacing["1"] ?? 4;
+  const outerRadius = tokens.radii.lg;
+  const innerRadius = TokenCompilerController.computeConcentricRadius(
+    outerRadius,
+    trackPadding,
+    config.geometry.concentricRadius,
+  );
+  const controlHeight = tokens.controlHeights[size];
+  const itemHeight = Math.max(24, controlHeight - trackPadding * 2);
+  const typo = tokens.typography[size];
+  const optionCount = props.options.length;
+  const animateIndicator = config.motion.layoutTransitions && !reducedMotion;
+
+  const indicator = useSlidingIndicator({
+    containerRef: trackRef,
+    activeElement: state.selectedIndex >= 0 ? activeSegmentEl : null,
+    orientation: "horizontal",
+    reducedMotion: !animateIndicator,
+  });
+
+  const containerStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      display: fullWidth ? "flex" : "inline-flex",
+      width: fullWidth ? "100%" : undefined,
+      boxSizing: "border-box",
+      touchAction: scrubEnabled ? "none" : undefined,
+      userSelect: scrubEnabled ? "none" : undefined,
+    };
+    if (props.style !== undefined) {
+      return { ...base, ...props.style };
+    }
+    return base;
+  }, [fullWidth, props.style, scrubEnabled]);
+
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
+
+  return (
+    <Box
+      ariaLabel={props.ariaLabel}
+      id={props.id}
+      onLostPointerCapture={handleTrackPointerEnd}
+      onPointerCancel={handleTrackPointerEnd}
+      onPointerDown={handleTrackPointerDown}
+      onPointerMove={handleTrackPointerMove}
+      onPointerUp={handleTrackPointerEnd}
+      ref={props.ref}
+      role="radiogroup"
+      style={containerStyle}
+      testId={props.testId}
+    >
+      <SurfaceFrame
+        emphasis="soft"
+        padding={trackPadding}
+        radius={outerRadius}
+        ref={trackRef}
+        state={isGroupDisabled ? "disabled" : "rest"}
+        style={{
+          position: "relative",
+          display: "grid",
+          gridTemplateColumns:
+            optionCount > 0 ? `repeat(${String(optionCount)}, minmax(0, 1fr))` : undefined,
+          alignItems: "center",
+          minHeight: controlHeight,
+          width: fullWidth ? "100%" : undefined,
+          boxSizing: "border-box",
+        }}
+        tier="recessed"
+        tone="neutral"
+      >
+        {state.selectedIndex >= 0 && optionCount > 0 ? (
+          <SurfaceFrame
+            as="span"
+            emphasis="solid"
+            radius={innerRadius}
+            state="selected"
+            style={
+              indicator.ready
+                ? {
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    ...indicator.indicatorStyle,
+                    boxSizing: "border-box",
+                    pointerEvents: "none",
+                    zIndex: 0,
+                  }
+                : {
+                    position: "absolute",
+                    top: trackPadding,
+                    bottom: trackPadding,
+                    insetInlineStart: `calc(${String(trackPadding)}px + ((100% - ${String(trackPadding * 2)}px) / ${String(optionCount)}) * ${String(state.selectedIndex)})`,
+                    width: `calc((100% - ${String(trackPadding * 2)}px) / ${String(optionCount)})`,
+                    boxSizing: "border-box",
+                    transition: "none",
+                    pointerEvents: "none",
+                    zIndex: 0,
+                  }
+            }
+            testID={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
+            tier="raised"
+            tone={tone}
+          />
+        ) : null}
+
+        {props.options.map((option, idx) => {
+          const isSelected = idx === state.selectedIndex;
+          const isItemDisabled = isGroupDisabled || option.disabled === true;
+          const isTabTarget = idx === state.tabTargetIndex;
+          const isHovered = state.hoveredIndex === idx;
+          const isPressed = state.pressedIndex === idx;
+          const isFocused = state.focusedIndex === idx;
+          let textColor = schemeTokens.foregroundMuted;
+          if (isSelected) {
+            textColor = schemeTokens.ramps[tone].onSolid;
+          } else if (isHovered && !isItemDisabled) {
+            textColor = schemeTokens.foreground;
+          }
+          let itemBg = "transparent";
+          if (!isSelected && !isItemDisabled) {
+            if (isPressed) {
+              itemBg = schemeTokens.ramps.neutral.step4;
+            } else if (isHovered) {
+              itemBg = schemeTokens.ramps.neutral.step3;
+            }
+          }
+
+          return (
+            <SegmentButton
+              focusRingShadow={focusRingShadow}
+              fontSize={typo.fontSize}
+              innerRadius={innerRadius}
+              isFocused={isFocused}
+              isHovered={isHovered}
+              isItemDisabled={isItemDisabled}
+              isPressed={isPressed}
+              isSelected={isSelected}
+              isTabTarget={isTabTarget}
+              itemBg={itemBg}
+              itemHeight={itemHeight}
+              key={option.value}
+              lineHeight={typo.lineHeight}
+              onBlur={() => {
+                controller.handleItemBlur(idx);
+              }}
+              onFocus={() => {
+                controller.handleItemFocus(idx, shouldShowFocusRing());
+              }}
+              onHoverIn={() => {
+                controller.handleItemHoverIn(idx, isItemDisabled);
+              }}
+              onHoverOut={() => {
+                controller.handleItemHoverOut(idx);
+              }}
+              onKeyDown={(event) => {
+                controller.handleKeyDown(idx, event, {
+                  isRtl,
+                  itemNodes: itemRefs.current,
+                  onTactile: triggerSelection,
+                });
+              }}
+              onPress={() => {
+                controller.handleSegmentPress(option.value, triggerSelection);
+              }}
+              onPressIn={() => {
+                controller.handleItemPressIn(idx, isItemDisabled);
+              }}
+              onPressOut={() => {
+                controller.handleItemPressOut(idx);
+              }}
+              option={option}
+              reducedMotion={reducedMotion}
+              setItemRef={(node) => {
+                itemRefs.current[idx] = node;
+                if (isSelected && node !== null) {
+                  setActiveSegmentEl(node);
+                }
+              }}
+              testId={
+                props.testId !== undefined ? `${props.testId}-option-${option.value}` : undefined
+              }
+              textColor={textColor}
+            />
+          );
+        })}
+      </SurfaceFrame>
+    </Box>
+  );
+}

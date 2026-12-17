@@ -1,0 +1,73 @@
+import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
+
+export class PaginationStyleResolver {
+  static resolveRootStyle(options: {
+    readonly tokens: CompiledTokenSet;
+    readonly fontFamily: string;
+    readonly style?: PrimitiveStyle | undefined;
+  }): PrimitiveStyle {
+    const base: PrimitiveStyle = {
+      display: "flex",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: options.tokens.spacing["2"] ?? 8,
+      fontFamily: options.fontFamily,
+    };
+    if (options.style !== undefined) {
+      return { ...base, ...options.style };
+    }
+    return base;
+  }
+
+  static resolveJumpState(options: {
+    readonly isDisabled: boolean;
+    readonly jumpFocused: boolean;
+  }): "disabled" | "focus" | "rest" {
+    if (options.isDisabled) {
+      return "disabled";
+    }
+    if (options.jumpFocused) {
+      return "focus";
+    }
+    return "rest";
+  }
+
+  static resolveJumpFrameStyle(options: {
+    readonly config: ResolvedVolouxConfig;
+    readonly schemeTokens: SchemeTokenSet;
+    readonly buttonSize: number;
+    readonly jumpState: "disabled" | "focus" | "rest";
+  }): PrimitiveStyle {
+    return {
+      display: "inline-flex",
+      alignItems: "center",
+      width: 56,
+      height: options.buttonSize,
+      paddingInline: 8,
+      boxSizing: "border-box",
+      ...InputSurfaceStyleResolver.resolveSurfaceStyle(options.config, options.schemeTokens, {
+        emphasis: options.config.defaults.input.emphasis,
+        state: options.jumpState,
+        invalid: false,
+        borderless: false,
+      }),
+    };
+  }
+
+  static resolveFontWeights(config: ResolvedVolouxConfig): {
+    readonly regular: NonNullable<PrimitiveStyle["fontWeight"]>;
+    readonly medium: NonNullable<PrimitiveStyle["fontWeight"]>;
+    readonly semibold: NonNullable<PrimitiveStyle["fontWeight"]>;
+  } {
+    return {
+      regular: FontWeightStyleResolver.resolve(config.typography.weights.regular),
+      medium: FontWeightStyleResolver.resolve(config.typography.weights.medium),
+      semibold: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+    };
+  }
+}

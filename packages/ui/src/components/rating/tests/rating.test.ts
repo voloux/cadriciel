@@ -3,10 +3,10 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Rating } from "../../../../dist/components/rating/index.js";
+import { Rating, RatingController, RatingModel } from "../../../../dist/components/rating/index.js";
 
 function firePointer(element: Element, type: string, clientX: number, clientY = 0): void {
   act(() => {
@@ -20,7 +20,7 @@ await describe("Rating", async () => {
   await it("supports click selection and half-star keyboard stepping", () => {
     const observed: number[] = [];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -61,7 +61,7 @@ await describe("Rating", async () => {
   await it("does not mutate when readOnly", () => {
     const observed: number[] = [];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "brutalist" } },
@@ -89,7 +89,7 @@ await describe("Rating", async () => {
   });
 
   await it("renders accessible rating in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -103,7 +103,7 @@ await describe("Rating", async () => {
 
   await it("does not swallow the star press that follows a scrub gesture", () => {
     const observed: number[] = [];
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -138,5 +138,28 @@ await describe("Rating", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("manages rating clamping, half-stars, and fill states via RatingModel and RatingController", () => {
+    const observed: number[] = [];
+    const model = new RatingModel({ initialValue: 2, max: 5, allowHalf: true });
+    const controller = new RatingController(model);
+    controller.syncOptions({
+      controlled: false,
+      max: 5,
+      allowHalf: true,
+      readOnly: false,
+      disabled: false,
+      onChange: (value) => {
+        observed.push(value);
+      },
+    });
+
+    controller.commitValue(3.5);
+    assert.equal(controller.getState().value, 3.5);
+    assert.equal(RatingController.resolveFillState(3.5, 4, true), "half");
+    assert.equal(RatingController.resolveFillState(3.5, 3, true), "full");
+    assert.equal(RatingController.resolveFillState(3.5, 5, true), "empty");
+    assert.deepEqual(observed, [3.5]);
   });
 });

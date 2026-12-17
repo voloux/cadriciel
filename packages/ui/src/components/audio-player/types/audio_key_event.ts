@@ -1,0 +1,9 @@
+export interface AudioKeyEvent {
+  readonly key: string;
+  readonly defaultPrevented?: boolean | undefined;
+  readonly metaKey?: boolean | undefined;
+  readonly ctrlKey?: boolean | undefined;
+  readonly altKey?: boolean | undefined;
+  readonly preventDefault: () => void;
+  readonly stopPropagation: () => void;
+}

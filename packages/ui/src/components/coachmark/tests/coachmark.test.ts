@@ -3,10 +3,14 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Coachmark } from "../../../../dist/components/coachmark/index.js";
+import {
+  Coachmark,
+  CoachmarkController,
+  CoachmarkModel,
+} from "../../../../dist/components/coachmark/index.js";
 
 await describe("Coachmark", async () => {
   await it("navigates steps with Next/Back, finishes on last step, and dismisses on Escape or Skip", () => {
@@ -23,7 +27,7 @@ await describe("Coachmark", async () => {
       { id: "s2", title: "Shortcuts", description: "Press K to open.", targetLabel: "Keyboard" },
     ];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -69,7 +73,7 @@ await describe("Coachmark", async () => {
       });
       assert.equal(finished, 1);
 
-      dispatchKey(dialog, "Escape");
+      DomTestController.dispatchKey(dialog, "Escape");
       assert.equal(skipped, 1);
 
       act(() => {
@@ -82,7 +86,7 @@ await describe("Coachmark", async () => {
   });
 
   await it("renders nothing when closed and renders dialog cleanly in SSR when open", () => {
-    const closedHtml = renderSsr(
+    const closedHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -94,7 +98,7 @@ await describe("Coachmark", async () => {
     );
     assert.equal(closedHtml.includes("Step 1"), false);
 
-    const openHtml = renderSsr(
+    const openHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -109,7 +113,7 @@ await describe("Coachmark", async () => {
   });
 
   await it("renders spotlight cutout and highlight ring via PortalPrimitive when targetSelector matches with tone='accent'", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -161,5 +165,21 @@ await describe("Coachmark", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("clamps step indices and computes spotlight geometry via CoachmarkModel and CoachmarkController", () => {
+    const model = new CoachmarkModel(0);
+    const controller = new CoachmarkController(model);
+
+    assert.equal(controller.commitStep(5, 2, false), 1);
+    assert.equal(controller.getState().uncontrolledStep, 1);
+    assert.equal(controller.commitStep(-3, 2, false), 0);
+    assert.equal(controller.getState().uncontrolledStep, 0);
+
+    const rect = CoachmarkController.computeSpotlightRect(
+      { x: 20, y: 30, width: 100, height: 40 },
+      10,
+    );
+    assert.deepEqual(rect, { x: 10, y: 20, width: 120, height: 60 });
   });
 });

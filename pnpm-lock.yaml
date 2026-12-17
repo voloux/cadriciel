@@ -333,6 +333,24 @@ importers:
         specifier: workspace:*
         version: link:../style
 
+  packages/agents:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      '@voloux/style':
+        specifier: workspace:*
+        version: link:../../internal/style
+
+  packages/server:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      '@voloux/style':
+        specifier: workspace:*
+        version: link:../../internal/style
+
   packages/ui:
     dependencies:
       react-native:

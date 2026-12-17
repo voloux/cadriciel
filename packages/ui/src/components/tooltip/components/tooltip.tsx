@@ -1,162 +1,122 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { createTooltipGroupMachine } from "@voloux/ui/core";
+import { DevDiagnosticsController, useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, PortalPrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
-import { sharedTooltipGroup } from "../constants/shared-tooltip-group.js";
+import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { DomInteractionController } from "../../../shared/index.js";
+import { defaultTooltipAnchorRect } from "../constants/default_tooltip_anchor_rect.js";
+import { defaultTooltipFloatingRect } from "../constants/default_tooltip_floating_rect.js";
+import { TooltipGroupContext } from "../context/tooltip_group_context.js";
+import { TooltipController } from "../controllers/tooltip_controller.js";
+import { TooltipOriginStyleResolver } from "../styles/tooltip_origin_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/ui/core";
+import type { BoundingRect, DisclosureState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { TooltipProps } from "../types/tooltip-props.js";
-
-interface TooltipKeyEvent {
-  readonly key: string;
-}
-
-const DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 80, height: 32 };
-const DEFAULT_FLOATING_RECT: BoundingRect = { x: 0, y: 0, width: 120, height: 28 };
-const WARM_GROUP_WINDOW_MS = 300;
-let lastTooltipCloseAtMs = 0;
-
-function resolveTooltipOrigin(placement: string, isRtl: boolean): string {
-  const startEdge = isRtl ? "right" : "left";
-  const endEdge = isRtl ? "left" : "right";
-  if (placement.startsWith("top")) {
-    if (placement.endsWith("start")) {
-      return `bottom ${startEdge}`;
-    }
-    if (placement.endsWith("end")) {
-      return `bottom ${endEdge}`;
-    }
-    return "bottom center";
-  }
-  if (placement.startsWith("bottom")) {
-    if (placement.endsWith("start")) {
-      return `top ${startEdge}`;
-    }
-    if (placement.endsWith("end")) {
-      return `top ${endEdge}`;
-    }
-    return "top center";
-  }
-  if (placement.startsWith("left")) {
-    return "right center";
-  }
-  return "left center";
-}
-
-function getHostDocument(): Document | null | undefined {
-  return "document" in globalThis ? globalThis.document : undefined;
-}
+import type { TooltipKeyEvent } from "../types/tooltip_key_event.js";
+import type { TooltipProps } from "../types/tooltip_props.js";
 
 export function Tooltip(props: TooltipProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
+  const { direction } = useVolouxContext();
+  const groupController = useContext(TooltipGroupContext);
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
   const tooltipId = useId();
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contentRef = useRef<unknown>(null);
 
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
-  const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ANCHOR_RECT);
-  const [floatingRect, setFloatingRect] = useState<BoundingRect>(DEFAULT_FLOATING_RECT);
+  const wasControlledRef = useRef(props.open !== undefined);
+  useEffect(() => {
+    const isControlled = props.open !== undefined;
+    DevDiagnosticsController.warnControlledSwitch(
+      "Tooltip",
+      "open",
+      wasControlledRef.current,
+      isControlled,
+    );
+    wasControlledRef.current = isControlled;
+  }, [props.open]);
 
-  const isControlled = props.open !== undefined;
+  const [anchorRect, setAnchorRect] = useState<BoundingRect>(defaultTooltipAnchorRect);
+  const [floatingRect, setFloatingRect] = useState<BoundingRect>(defaultTooltipFloatingRect);
+
   const isDisabled = props.disabled === true;
-  const isOpen = !isDisabled && (props.open ?? uncontrolledOpen);
-  const presence = usePresence(isOpen, { exitDurationMs: 160 });
-  const isExiting = presence.phase === "exiting";
   const placement = props.placement ?? "top";
+  const effectiveDelayMs =
+    props.delayMs ?? (groupController === null ? config.defaults.tooltip.warmupDelayMs : undefined);
 
-  const groupMachine = useMemo(() => {
-    if (props.delayMs !== undefined) {
-      return createTooltipGroupMachine({ warmupDelayMs: props.delayMs });
-    }
-    return sharedTooltipGroup;
-  }, [props.delayMs]);
-
-  const clearPendingTimer = useCallback((): void => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  useEffect(
-    () => () => {
-      clearPendingTimer();
-      groupMachine.leave(tooltipId, Date.now());
+  const [, controller] = useMvcController<DisclosureState, TooltipController>(
+    () => new TooltipController(props.open ?? props.defaultOpen === true),
+    (instance) => {
+      instance.syncOptions({
+        tooltipId,
+        controlledOpen: props.open,
+        disabled: isDisabled,
+        delayMs: effectiveDelayMs,
+        groupController,
+        onOpenChange: props.onOpenChange,
+      });
     },
-    [clearPendingTimer, groupMachine, tooltipId],
   );
 
-  const handleEnter = useCallback((): void => {
-    if (isDisabled || isControlled) {
-      return;
-    }
-    clearPendingTimer();
-    const now = Date.now();
-    const isWarmGroup = now - lastTooltipCloseAtMs <= WARM_GROUP_WINDOW_MS;
-    const decision = groupMachine.enter(tooltipId, now);
-    if (isWarmGroup || decision.openImmediately || decision.delayMs <= 0) {
-      groupMachine.commitOpen(tooltipId, now);
-      setUncontrolledOpen(true);
-      return;
-    }
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      const committed = groupMachine.commitOpen(tooltipId, Date.now());
-      if (committed === tooltipId) {
-        setUncontrolledOpen(true);
-      }
-    }, decision.delayMs);
-  }, [isDisabled, isControlled, clearPendingTimer, groupMachine, tooltipId]);
+  const isOpen = !isDisabled && (props.open ?? controller.isTooltipOpen());
+  const isInstant = controller.wasOpenedInstantly();
+  const presence = usePresence(isOpen, {
+    exitDurationMs: isInstant ? 0 : 160,
+    elementRef: contentRef,
+  });
+  const isExiting = presence.phase === "exiting";
 
-  const handleLeave = useCallback((): void => {
-    clearPendingTimer();
-    const now = Date.now();
-    groupMachine.leave(tooltipId, now);
-    if (isOpen) {
-      lastTooltipCloseAtMs = now;
-    }
-    if (!isControlled) {
-      setUncontrolledOpen(false);
-    }
-  }, [clearPendingTimer, groupMachine, tooltipId, isOpen, isControlled]);
+  const handlePointerEnter = useCallback((): void => {
+    controller.handleEnter("hover");
+  }, [controller]);
+
+  const handleFocus = useCallback((): void => {
+    controller.handleEnter("focus");
+  }, [controller]);
+
+  const handlePointerLeave = useCallback((): void => {
+    controller.handleLeave("hover");
+  }, [controller]);
+
+  const handleBlur = useCallback((): void => {
+    controller.handleLeave("blur");
+  }, [controller]);
 
   const handleKeyDown = useCallback(
     (event: TooltipKeyEvent): void => {
-      if (event.key === "Escape" && isOpen) {
-        handleLeave();
-      }
+      controller.handleKeyDown(event);
     },
-    [isOpen, handleLeave],
+    [controller],
   );
 
-  // A pointer-opened tooltip has no focus inside its wrapper, so the handler above never sees
-  // the key. Hover content must be dismissible from the keyboard wherever focus is (WCAG 1.4.13).
   useEffect(() => {
-    const hostDocument = getHostDocument();
-    if (!isOpen || hostDocument === undefined || hostDocument === null) {
+    const hostDocument = DomInteractionController.getHostDocument();
+    if (!isOpen || hostDocument === undefined) {
       return undefined;
     }
     const onDocumentKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape") {
-        handleLeave();
+        controller.handleLeave("escape-key");
       }
     };
     hostDocument.addEventListener("keydown", onDocumentKeyDown);
     return (): void => {
       hostDocument.removeEventListener("keydown", onDocumentKeyDown);
     };
-  }, [isOpen, handleLeave]);
+  }, [controller, isOpen]);
 
   const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {
@@ -175,6 +135,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
     anchorRect,
     floatingRect,
     placement,
+    direction,
     offset: tokens.spacing["1.5"] ?? 6,
   });
 
@@ -195,7 +156,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
   }, [props.style]);
 
   let tooltipAnimation: string | undefined;
-  if (!isMotionReduced) {
+  if (!isMotionReduced && !isInstant) {
     tooltipAnimation = isExiting
       ? "vx-scale-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
       : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
@@ -205,11 +166,11 @@ export function Tooltip(props: TooltipProps): ReactElement {
     <Box
       ariaDescribedBy={isOpen ? tooltipId : undefined}
       id={props.id}
-      onBlur={handleLeave}
-      onFocus={handleEnter}
+      onBlur={handleBlur}
+      onFocus={handleFocus}
       onKeyDown={handleKeyDown}
-      onPointerEnter={handleEnter}
-      onPointerLeave={handleLeave}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
       style={wrapperStyle}
       testId={props.testId}
     >
@@ -221,7 +182,14 @@ export function Tooltip(props: TooltipProps): ReactElement {
           visible={presence.isMounted}
         >
           <Box
+            dataAttributes={{
+              ...presence.dataAttributes,
+              ...floatingPosition.floatingDataAttributes,
+              "data-instant": isInstant ? "true" : undefined,
+            }}
+            inert={presence.exitingProps.inert}
             style={{
+              ...floatingPosition.floatingCssVars,
               position: isInline ? "absolute" : "fixed",
               left: tooltipLeft,
               top: tooltipTop,
@@ -233,9 +201,16 @@ export function Tooltip(props: TooltipProps): ReactElement {
             <MeasuredView onMeasure={handleFloatingMeasure}>
               <Box
                 id={tooltipId}
+                ref={contentRef}
                 role="tooltip"
                 style={{
-                  transformOrigin: resolveTooltipOrigin(floatingPosition.placement, isRtl),
+                  transformOrigin:
+                    floatingPosition.transformOrigin.length > 0
+                      ? floatingPosition.transformOrigin
+                      : TooltipOriginStyleResolver.resolve({
+                          placement: floatingPosition.placement,
+                          isRtl,
+                        }),
                   animation: tooltipAnimation,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-content` : undefined}
@@ -258,7 +233,8 @@ export function Tooltip(props: TooltipProps): ReactElement {
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
-                      lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                      lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                      textWrap: config.typography.textWrapBody,
                     }}
                   >
                     {props.content}

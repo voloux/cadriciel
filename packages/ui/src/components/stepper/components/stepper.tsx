@@ -1,108 +1,31 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
-import { resolveStepStatus } from "../utils/resolve-step-status.js";
+import { StepperController } from "../controllers/stepper_controller.js";
+import { StepperStyleResolver } from "../styles/stepper_style_resolver.js";
+import { resolveStepStatus } from "../utils/resolve_step_status.js";
+import { StepperBadgeGraphic } from "./StepperBadgeGraphic.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-
-import type { StepperItem } from "../types/stepper-item.js";
-import type { StepperProps } from "../types/stepper-props.js";
-import type { StepperStatus } from "../types/stepper-status.js";
-
-const STEP_BADGE_SIZE = 28;
-
-function resolveBadgeTone(status: StepperStatus): "brand" | "danger" | "neutral" {
-  if (status === "error") {
-    return "danger";
-  }
-  if (status === "completed" || status === "active") {
-    return "brand";
-  }
-  return "neutral";
-}
-
-function resolveBadgeEmphasis(status: StepperStatus): "solid" | "soft" | "outline" {
-  if (status === "completed" || status === "error") {
-    return "solid";
-  }
-  if (status === "active") {
-    return "soft";
-  }
-  return "outline";
-}
-
-function resolveLabelColor(
-  status: StepperStatus,
-  dangerColor: string,
-  mutedColor: string,
-  foregroundColor: string,
-): string {
-  if (status === "error") {
-    return dangerColor;
-  }
-  if (status === "upcoming") {
-    return mutedColor;
-  }
-  return foregroundColor;
-}
-
-function renderBadgeGraphic(
-  status: StepperStatus,
-  index: number,
-  fontFamily: string,
-  fontSize: number,
-  fontWeight: ReturnType<typeof resolveFontWeight>,
-  checkStrokeColor: string,
-  isMotionReduced: boolean,
-): ReactElement {
-  if (status === "completed") {
-    return (
-      <VectorCanvas
-        ariaHidden
-        height={14}
-        paths={[
-          {
-            d: "M4 12.5 L9.5 18 L20 6.5",
-            fill: "none",
-            stroke: checkStrokeColor,
-            strokeWidth: 2.75,
-            strokeLinecap: "round",
-            strokeLinejoin: "round",
-            strokeDasharray: 32,
-            strokeDashoffset: isMotionReduced ? 0 : undefined,
-            animation: isMotionReduced
-              ? undefined
-              : "vx-check-draw var(--vx-motion-duration-base) var(--vx-motion-ease-enter) forwards",
-          },
-        ]}
-        viewBox="0 0 24 24"
-        width={14}
-      />
-    );
-  }
-  if (status === "error") {
-    return <Icon name="exclamation-circle" size={14} />;
-  }
-  return (
-    <TextPrimitive
-      as="span"
-      style={{ fontFamily, fontSize, fontWeight, fontVariantNumeric: "tabular-nums" }}
-    >
-      {String(index + 1)}
-    </TextPrimitive>
-  );
-}
+import type { StepperProps } from "../types/stepper_props.js";
+import type { StepperState } from "../types/stepper_state.js";
 
 export function Stepper(props: StepperProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
   const schemeTokens = tokens[scheme];
   const haptics = useHaptics(config.interaction.haptics);
   const systemReducedMotion = useReducedMotion();
@@ -110,41 +33,26 @@ export function Stepper(props: StepperProps): ReactElement {
 
   const orientation = props.orientation ?? "horizontal";
   const isVertical = orientation === "vertical";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
   const isLinear = props.linear === true;
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const weights = StepperStyleResolver.resolveFontWeights(config);
+
+  const modelOptions = { steps: props.steps, activeStep: props.activeStep, linear: props.linear };
+
+  const [state, controller] = useMvcController<StepperState, StepperController>(
+    () => new StepperController(modelOptions),
+    (ctrl) => {
+      ctrl.syncOptions(modelOptions);
+    },
+  );
 
   const { onStepClick } = props;
 
-  const handleStepPress = useCallback(
-    (index: number, step: StepperItem): void => {
-      if (onStepClick === undefined) {
-        return;
-      }
-      if (step.disabled === true || (isLinear && index > props.activeStep)) {
-        return;
-      }
-      haptics.trigger("selection");
-      onStepClick(index, step);
-    },
-    [onStepClick, isLinear, props.activeStep, haptics],
+  const listStyle = useMemo(
+    () => StepperStyleResolver.resolveListStyle({ isVertical, fontFamily, style: props.style }),
+    [isVertical, fontFamily, props.style],
   );
-
-  const listStyle: PrimitiveStyle = useMemo(() => {
-    const base: PrimitiveStyle = {
-      display: "flex",
-      flexDirection: isVertical ? "column" : "row",
-      alignItems: isVertical ? "stretch" : "flex-start",
-      gap: 0,
-      margin: 0,
-      padding: 0,
-      fontFamily,
-    };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [isVertical, fontFamily, props.style]);
 
   return (
     <Box
@@ -157,13 +65,14 @@ export function Stepper(props: StepperProps): ReactElement {
       testId={props.testId}
     >
       {props.steps.map((step, index) => {
-        const status = resolveStepStatus(step, index, props.activeStep);
+        const status = state.statuses[index] ?? resolveStepStatus(step, index, props.activeStep);
         const isLast = index === props.steps.length - 1;
         const isBlockedByLinear = isLinear && index > props.activeStep;
         const isStepDisabled = step.disabled === true || isBlockedByLinear;
         const isInteractive = onStepClick !== undefined;
-        const badgeTone = resolveBadgeTone(status);
-        const badgeEmphasis = resolveBadgeEmphasis(status);
+        const badgeTone = StepperStyleResolver.resolveBadgeTone(status);
+        const badgeEmphasis = StepperStyleResolver.resolveBadgeEmphasis(status);
+
         let connectorTransform: string;
         if (isVertical) {
           connectorTransform = status === "completed" ? "scaleY(1)" : "scaleY(0)";
@@ -195,8 +104,8 @@ export function Stepper(props: StepperProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: STEP_BADGE_SIZE,
-                height: STEP_BADGE_SIZE,
+                width: StepperStyleResolver.stepBadgeSize,
+                height: StepperStyleResolver.stepBadgeSize,
                 flexShrink: 0,
               }}
             >
@@ -209,8 +118,8 @@ export function Stepper(props: StepperProps): ReactElement {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: STEP_BADGE_SIZE,
-                  height: STEP_BADGE_SIZE,
+                  width: StepperStyleResolver.stepBadgeSize,
+                  height: StepperStyleResolver.stepBadgeSize,
                   flexShrink: 0,
                   boxSizing: "border-box",
                   boxShadow:
@@ -226,15 +135,15 @@ export function Stepper(props: StepperProps): ReactElement {
                 tier="base"
                 tone={badgeTone}
               >
-                {renderBadgeGraphic(
-                  status,
-                  index,
-                  fontFamily,
-                  tokens.typography.xs.fontSize,
-                  resolveFontWeight(config.typography.weights.semibold),
-                  schemeTokens.ramps.brand.onSolid,
-                  isMotionReduced,
-                )}
+                <StepperBadgeGraphic
+                  checkStrokeColor={schemeTokens.ramps.brand.onSolid}
+                  fontFamily={fontFamily}
+                  fontSize={tokens.typography.xs.fontSize}
+                  fontWeight={weights.semibold}
+                  index={index}
+                  isMotionReduced={isMotionReduced}
+                  status={status}
+                />
               </SurfaceFrame>
             </TextPrimitive>
 
@@ -245,12 +154,8 @@ export function Stepper(props: StepperProps): ReactElement {
                   fontFamily,
                   fontSize: tokens.typography.sm.fontSize,
                   lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                  fontWeight: resolveFontWeight(
-                    status === "active"
-                      ? config.typography.weights.semibold
-                      : config.typography.weights.medium,
-                  ),
-                  color: resolveLabelColor(
+                  fontWeight: status === "active" ? weights.semibold : weights.medium,
+                  color: StepperStyleResolver.resolveLabelColor(
                     status,
                     schemeTokens.ramps.danger.step11,
                     schemeTokens.foregroundMuted,
@@ -295,7 +200,10 @@ export function Stepper(props: StepperProps): ReactElement {
                 ariaLabel={step.label}
                 disabled={isStepDisabled}
                 onPress={() => {
-                  handleStepPress(index, step);
+                  controller.handleStepPress(index, step, {
+                    onStepClick,
+                    onHaptic: haptics.trigger,
+                  });
                 }}
                 style={{
                   display: "inline-flex",
@@ -330,7 +238,7 @@ export function Stepper(props: StepperProps): ReactElement {
                         position: "relative",
                         width: 2,
                         height: 24,
-                        marginInlineStart: STEP_BADGE_SIZE / 2 + 3,
+                        marginInlineStart: StepperStyleResolver.stepBadgeSize / 2 + 3,
                         backgroundColor: schemeTokens.borderSubtle,
                         borderRadius: tokens.radii.full,
                         overflow: "hidden",

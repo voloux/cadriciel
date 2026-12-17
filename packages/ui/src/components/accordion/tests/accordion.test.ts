@@ -3,10 +3,14 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Accordion } from "../../../../dist/components/accordion/index.js";
+import {
+  Accordion,
+  AccordionController,
+  AccordionModel,
+} from "../../../../dist/components/accordion/index.js";
 
 const ITEMS = [
   { id: "billing", title: "Billing", content: createElement("p", null, "Billing details") },
@@ -18,7 +22,7 @@ await describe("Accordion", async () => {
   await it("supports single-mode disclosure and ArrowDown/ArrowUp header navigation", () => {
     const history: Array<readonly string[]> = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -78,7 +82,7 @@ await describe("Accordion", async () => {
   });
 
   await it("supports multiple open panels in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -97,7 +101,7 @@ await describe("Accordion", async () => {
   });
 
   await it("applies CSS grid-template-rows layout transition on open panels", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -113,5 +117,40 @@ await describe("Accordion", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("manages disclosure and roving focus via AccordionModel and AccordionController", () => {
+    const model = new AccordionModel({
+      items: [{ id: "a" }, { id: "b", disabled: true }, { id: "c" }],
+      defaultOpenIds: ["a"],
+    });
+    const controller = new AccordionController(model);
+    const changes: Array<readonly string[]> = [];
+
+    assert.deepEqual(controller.getState().openIds, ["a"]);
+    assert.equal(controller.getDisclosureController().isOpen("a"), true);
+
+    assert.equal(
+      controller.toggleItem("b", (ids) => changes.push(ids)),
+      null,
+    );
+    controller.toggleItem("c", (ids) => changes.push(ids));
+    assert.deepEqual(controller.getState().openIds, ["c"]);
+    assert.deepEqual(changes, [["c"]]);
+
+    let prevented = false;
+    const nextIdx = controller.handleHeaderKeyDown(
+      0,
+      {
+        key: "ArrowDown",
+        preventDefault: () => {
+          prevented = true;
+        },
+        stopPropagation: () => undefined,
+      },
+      [],
+    );
+    assert.equal(prevented, true);
+    assert.equal(nextIdx, 2);
   });
 });

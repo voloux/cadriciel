@@ -1,190 +1,115 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { resolveLogicalDirection } from "@voloux/ui/core";
+import { composeRefs, GesturePhysicsController, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  Icon,
   MeasuredView,
   PortalPrimitive,
   PressablePrimitive,
-  Icon,
   TextPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { computeConcentricRadius } from "@voloux/ui/tokens";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { focusDomElement } from "../../../utils/focus-dom-element.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { useOverflowMeasure } from "../../../hooks/use_overflow_measure.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { BreadcrumbsController } from "../controllers/breadcrumbs_controller.js";
+import { BreadcrumbsStyleResolver } from "../styles/breadcrumbs_style_resolver.js";
+import { getBreadcrumbItemKey } from "../utils/get_breadcrumb_item_key.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/ui/core";
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-
-import type { BreadcrumbItem } from "../types/breadcrumb-item.js";
-import type { BreadcrumbsProps } from "../types/breadcrumbs-props.js";
-
-interface BreadcrumbKeyEvent {
-  readonly key: string;
-  readonly preventDefault: () => void;
-  readonly stopPropagation: () => void;
-}
-
-const EMPTY_ITEMS: readonly BreadcrumbItem[] = [];
-const DEFAULT_ELLIPSIS_RECT: BoundingRect = { x: 0, y: 0, width: 28, height: 24 };
-const DEFAULT_MENU_RECT: BoundingRect = { x: 0, y: 0, width: 160, height: 96 };
-
-function getItemKey(item: BreadcrumbItem): string {
-  if (item.id !== undefined) {
-    return item.id;
-  }
-  if (item.href !== undefined) {
-    return `${item.label}:${item.href}`;
-  }
-  return item.label;
-}
+import type { BreadcrumbItem } from "../types/breadcrumb_item.js";
+import type { BreadcrumbsProps } from "../types/breadcrumbs_props.js";
+import type { BreadcrumbsState } from "../types/breadcrumbs_state.js";
 
 export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const { messages } = useVolouxMessages();
   const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [ellipsisHovered, setEllipsisHovered] = useState(false);
-  const [hoveredHiddenKey, setHoveredHiddenKey] = useState<string | null>(null);
-  const [focusedHiddenIndex, setFocusedHiddenIndex] = useState<number>(0);
-  const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ELLIPSIS_RECT);
-  const [floatingRect, setFloatingRect] = useState<BoundingRect>(DEFAULT_MENU_RECT);
+  const navRef = useRef<unknown>(null);
   const ellipsisRef = useRef<unknown>(null);
   const ellipsisButtonRef = useRef<unknown>(null);
   const menuRef = useRef<unknown>(null);
   const hiddenItemRefs = useRef<unknown[]>([]);
   const outsidePressRefs = useMemo(() => [ellipsisRef, menuRef], []);
 
-  const writingDirection = props.dir ?? (config.layout.direction === "rtl" ? "rtl" : "ltr");
+  const measuredFit = useOverflowMeasure({
+    containerRef: navRef,
+    itemCount: props.items.length,
+    estimatedItemWidthPx: 110,
+    overflowButtonWidthPx: 40,
+    gapPx: tokens.spacing["1.5"] ?? 6,
+    enabled: props.maxItems === undefined && props.items.length > 3,
+  });
+  const effectiveMaxItems =
+    props.maxItems ?? (measuredFit < props.items.length ? Math.max(2, measuredFit) : undefined);
+
+  const modelOptions = {
+    items: props.items,
+    maxItems: effectiveMaxItems,
+    itemsBeforeCollapse: props.itemsBeforeCollapse,
+    itemsAfterCollapse: props.itemsAfterCollapse,
+  };
+
+  const [state, controller] = useMvcController<BreadcrumbsState, BreadcrumbsController>(
+    () => new BreadcrumbsController(modelOptions),
+    (ctrl) => {
+      ctrl.syncOptions(modelOptions);
+    },
+  );
+
+  const writingDirection = props.dir ?? direction;
   const chevronName =
-    resolveLogicalDirection("end", writingDirection) === "right" ? "chevron-right" : "chevron-left";
-
-  const { leadingItems, hiddenItems, trailingItems } = useMemo(() => {
-    if (
-      props.maxItems === undefined ||
-      props.maxItems < 2 ||
-      props.items.length <= props.maxItems
-    ) {
-      return { leadingItems: props.items, hiddenItems: EMPTY_ITEMS, trailingItems: EMPTY_ITEMS };
-    }
-    const beforeCount = Math.max(1, props.itemsBeforeCollapse ?? 1);
-    const defaultAfter = Math.max(1, props.maxItems - beforeCount - 1);
-    const afterCount = Math.max(1, props.itemsAfterCollapse ?? defaultAfter);
-    const totalVisible = beforeCount + afterCount;
-
-    if (totalVisible >= props.items.length) {
-      return { leadingItems: props.items, hiddenItems: EMPTY_ITEMS, trailingItems: EMPTY_ITEMS };
-    }
-
-    const startSplit = beforeCount;
-    const endSplit = props.items.length - afterCount;
-
-    return {
-      leadingItems: props.items.slice(0, startSplit),
-      hiddenItems: props.items.slice(startSplit, endSplit),
-      trailingItems: props.items.slice(endSplit),
-    };
-  }, [props.items, props.maxItems, props.itemsBeforeCollapse, props.itemsAfterCollapse]);
+    GesturePhysicsController.resolveLogicalDirection("end", writingDirection) === "right"
+      ? "chevron-right"
+      : "chevron-left";
 
   const handleCloseMenu = useCallback((): void => {
-    setMenuOpen(false);
-  }, []);
+    controller.closeMenu();
+  }, [controller]);
 
-  useOutsidePress(outsidePressRefs, handleCloseMenu, menuOpen);
+  useOutsidePress(outsidePressRefs, handleCloseMenu, state.menuOpen);
 
-  // Menu items own DOM focus while the menu is open (APG menu button pattern); without this the
-  // first ArrowDown from the trigger skipped the first item.
   useEffect(() => {
-    if (menuOpen) {
-      focusDomElement(hiddenItemRefs.current[0]);
+    if (state.menuOpen) {
+      controller.focusFirstHiddenItem(hiddenItemRefs.current);
     }
-  }, [menuOpen]);
-
-  // Closing from inside the menu unmounts the focused item; hand focus back to the trigger.
-  const closeMenuAndRestoreFocus = useCallback((): void => {
-    setMenuOpen(false);
-    focusDomElement(ellipsisButtonRef.current);
-  }, []);
+  }, [controller, state.menuOpen]);
 
   const floatingPosition = useFloatingPosition({
-    open: menuOpen,
-    anchorRect,
-    floatingRect,
+    open: state.menuOpen,
+    anchorRect: state.anchorRect,
+    floatingRect: state.floatingRect,
     placement: writingDirection === "rtl" ? "bottom-end" : "bottom-start",
     offset: tokens.spacing["1"] ?? 4,
     padding: 8,
   });
 
-  const handleToggleMenu = useCallback((): void => {
-    tactile.trigger("selection");
-    setFocusedHiddenIndex(0);
-    setMenuOpen((prev) => !prev);
-  }, [tactile]);
-
-  const handleMenuKeyDown = useCallback(
-    (event: BreadcrumbKeyEvent): void => {
-      if (!menuOpen) {
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        // Items and the menu container share this handler; stop here so it runs once.
-        event.stopPropagation();
-        closeMenuAndRestoreFocus();
-        tactile.trigger("impactLight");
-        return;
-      }
-      if (event.key === "Tab") {
-        // Close without preventing default: focus returns to the trigger and Tab continues.
-        event.stopPropagation();
-        closeMenuAndRestoreFocus();
-        return;
-      }
-      if (hiddenItems.length === 0) {
-        return;
-      }
-      let nextIndex: number | null = null;
-      if (event.key === "ArrowDown") {
-        nextIndex = (focusedHiddenIndex + 1) % hiddenItems.length;
-      } else if (event.key === "ArrowUp") {
-        nextIndex = (focusedHiddenIndex - 1 + hiddenItems.length) % hiddenItems.length;
-      } else if (event.key === "Home") {
-        nextIndex = 0;
-      } else if (event.key === "End") {
-        nextIndex = hiddenItems.length - 1;
-      }
-      if (nextIndex !== null) {
-        event.preventDefault();
-        event.stopPropagation();
-        setFocusedHiddenIndex(nextIndex);
-        focusDomElement(hiddenItemRefs.current[nextIndex]);
-        tactile.trigger("selection");
-      }
-    },
-    [closeMenuAndRestoreFocus, focusedHiddenIndex, hiddenItems.length, menuOpen, tactile],
+  const navStyle = useMemo(
+    () => BreadcrumbsStyleResolver.resolveNavStyle(props.style),
+    [props.style],
   );
-
-  const navStyle = useMemo((): PrimitiveStyle => {
-    const base: PrimitiveStyle = { display: "flex", alignItems: "center", boxSizing: "border-box" };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+  const weights = BreadcrumbsStyleResolver.resolveFontWeights(config);
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const itemRadius = BreadcrumbsStyleResolver.resolveHiddenItemRadius(tokens, config);
 
   const renderSeparator = (): ReactElement => (
     <Box
@@ -204,7 +129,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
 
   const renderBreadcrumbNode = (item: BreadcrumbItem, isTerminal: boolean): ReactElement => {
     const itemTestId =
-      props.testId !== undefined ? `${props.testId}-item-${getItemKey(item)}` : undefined;
+      props.testId !== undefined ? `${props.testId}-item-${getBreadcrumbItemKey(item)}` : undefined;
 
     if (isTerminal) {
       return (
@@ -226,10 +151,10 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              fontFamily: uiFontFamily,
               fontSize: tokens.typography.sm.fontSize,
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
-              fontWeight: resolveFontWeight(config.typography.weights.semibold),
+              fontWeight: weights.semibold,
               color: schemeTokens.foreground,
             }}
           >
@@ -240,23 +165,20 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     }
 
     if (item.href !== undefined || item.onPress !== undefined) {
-      const itemKey = getItemKey(item);
-      const isHovered = hoveredKey === itemKey;
+      const itemKey = getBreadcrumbItemKey(item);
+      const isHovered = state.hoveredKey === itemKey;
       const linkColor = isHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted;
       return (
         <PressablePrimitive
           href={item.href}
           onHoverIn={() => {
-            setHoveredKey(itemKey);
+            controller.setHoveredKey(itemKey);
           }}
           onHoverOut={() => {
-            setHoveredKey((prev) => (prev === itemKey ? null : prev));
+            controller.clearHoveredKey(itemKey);
           }}
           onPress={() => {
-            tactile.trigger("selection");
-            if (item.onPress !== undefined) {
-              item.onPress();
-            }
+            controller.pressBreadcrumb(item, tactile.trigger);
           }}
           style={{
             display: "inline-flex",
@@ -283,10 +205,10 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
           <TextPrimitive
             as="span"
             style={{
-              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              fontFamily: uiFontFamily,
               fontSize: tokens.typography.sm.fontSize,
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
-              fontWeight: resolveFontWeight(config.typography.weights.medium),
+              fontWeight: weights.medium,
               color: linkColor,
               transition: !isMotionReduced
                 ? "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
@@ -317,10 +239,10 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         <TextPrimitive
           as="span"
           style={{
-            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+            fontFamily: uiFontFamily,
             fontSize: tokens.typography.sm.fontSize,
             lineHeight: `${tokens.typography.sm.lineHeight}px`,
-            fontWeight: resolveFontWeight(config.typography.weights.medium),
+            fontWeight: weights.medium,
             color: schemeTokens.foregroundMuted,
           }}
         >
@@ -330,7 +252,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     );
   };
 
-  const hasHidden = hiddenItems.length > 0;
+  const hasHidden = state.hiddenItems.length > 0;
   const lastOverallIndex = props.items.length - 1;
 
   return (
@@ -339,7 +261,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
       as="nav"
       dir={writingDirection}
       id={props.id}
-      ref={props.ref}
+      ref={composeRefs(props.ref, navRef)}
       style={navStyle}
       testId={props.testId}
     >
@@ -356,12 +278,12 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
           gap: tokens.spacing["1.5"] ?? 6,
         }}
       >
-        {leadingItems.map((item, idx) => {
+        {state.leadingItems.map((item, idx) => {
           const isTerminal = !hasHidden && idx === lastOverallIndex;
           return (
             <Box
               as="li"
-              key={`lead-${getItemKey(item)}`}
+              key={`lead-${getBreadcrumbItemKey(item)}`}
               style={{
                 display: "inline-flex",
                 flexDirection: "row",
@@ -387,19 +309,33 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
               gap: tokens.spacing["1.5"] ?? 6,
             }}
           >
-            <MeasuredView onMeasure={setAnchorRect} style={{ display: "inline-flex" }}>
+            <MeasuredView
+              onMeasure={(rect) => {
+                controller.setAnchorRect(rect);
+              }}
+              style={{ display: "inline-flex" }}
+            >
               <PressablePrimitive
-                ariaExpanded={menuOpen}
+                ariaExpanded={state.menuOpen}
                 ariaHasPopup="menu"
-                ariaLabel={props.collapseLabel ?? "Show hidden breadcrumbs"}
+                ariaLabel={props.collapseLabel ?? messages.moreActions}
+                expandHitTarget
                 onHoverIn={() => {
-                  setEllipsisHovered(true);
+                  controller.setEllipsisHovered(true);
                 }}
                 onHoverOut={() => {
-                  setEllipsisHovered(false);
+                  controller.setEllipsisHovered(false);
                 }}
-                onKeyDown={handleMenuKeyDown}
-                onPress={handleToggleMenu}
+                onKeyDown={(event) => {
+                  controller.handleMenuKeyDown(event, {
+                    ellipsisButtonNode: ellipsisButtonRef.current,
+                    hiddenItemNodes: hiddenItemRefs.current,
+                    onHaptic: tactile.trigger,
+                  });
+                }}
+                onPress={() => {
+                  controller.toggleMenu(tactile.trigger);
+                }}
                 ref={ellipsisButtonRef}
                 style={{
                   display: "inline-flex",
@@ -411,9 +347,11 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                   borderRadius: tokens.radii.sm,
                   borderWidth: 0,
                   backgroundColor:
-                    menuOpen || ellipsisHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
+                    state.menuOpen || state.ellipsisHovered
+                      ? schemeTokens.ramps.neutral.step3
+                      : "transparent",
                   color:
-                    menuOpen || ellipsisHovered
+                    state.menuOpen || state.ellipsisHovered
                       ? schemeTokens.foreground
                       : schemeTokens.foregroundMuted,
                   transition: !isMotionReduced
@@ -425,7 +363,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
               >
                 <Icon
                   color={
-                    menuOpen || ellipsisHovered
+                    state.menuOpen || state.ellipsisHovered
                       ? schemeTokens.foreground
                       : schemeTokens.foregroundMuted
                   }
@@ -435,15 +373,21 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
               </PressablePrimitive>
             </MeasuredView>
 
-            {menuOpen ? (
+            {state.menuOpen ? (
               <PortalPrimitive
                 layer={config.layout.zIndex.popover}
                 onRequestClose={handleCloseMenu}
-                visible={menuOpen}
+                visible={state.menuOpen}
               >
                 <Box
                   ariaLabel={props.collapseLabel ?? "Hidden breadcrumbs"}
-                  onKeyDown={handleMenuKeyDown}
+                  onKeyDown={(event) => {
+                    controller.handleMenuKeyDown(event, {
+                      ellipsisButtonNode: ellipsisButtonRef.current,
+                      hiddenItemNodes: hiddenItemRefs.current,
+                      onHaptic: tactile.trigger,
+                    });
+                  }}
                   ref={menuRef}
                   role="menu"
                   style={{
@@ -459,48 +403,47 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-ellipsis-menu` : undefined}
                 >
-                  <MeasuredView onMeasure={setFloatingRect}>
+                  <MeasuredView
+                    onMeasure={(rect) => {
+                      controller.setFloatingRect(rect);
+                    }}
+                  >
                     <SurfaceFrame
                       emphasis="glass"
                       padding={tokens.spacing["1"] ?? 4}
                       radius={tokens.radii.lg}
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: tokens.spacing["0.5"] ?? 2,
-                      }}
+                      style={{ display: "flex", flexDirection: "column", gap: 0 }}
                       tier="floating"
                       tone="neutral"
                     >
-                      {hiddenItems.map((hiddenItem, hiddenIdx) => {
-                        const hiddenKey = getItemKey(hiddenItem);
-                        const isHiddenHovered = hoveredHiddenKey === hiddenKey;
-                        const itemRadius = computeConcentricRadius(
-                          tokens.radii.lg,
-                          tokens.spacing["1"] ?? 4,
-                          config.geometry.concentricRadius,
-                        );
+                      {state.hiddenItems.map((hiddenItem, hiddenIdx) => {
+                        const hiddenKey = getBreadcrumbItemKey(hiddenItem);
+                        const isHiddenHovered = state.hoveredHiddenKey === hiddenKey;
                         return (
                           <PressablePrimitive
                             href={hiddenItem.href}
                             key={`hidden-${hiddenKey}`}
                             onFocus={() => {
-                              setFocusedHiddenIndex(hiddenIdx);
+                              controller.setFocusedHiddenIndex(hiddenIdx);
                             }}
                             onHoverIn={() => {
-                              setHoveredHiddenKey(hiddenKey);
-                              setFocusedHiddenIndex(hiddenIdx);
+                              controller.hoverHiddenItem(hiddenKey, hiddenIdx);
                             }}
                             onHoverOut={() => {
-                              setHoveredHiddenKey((prev) => (prev === hiddenKey ? null : prev));
+                              controller.clearHoveredHiddenKey(hiddenKey);
                             }}
-                            onKeyDown={handleMenuKeyDown}
+                            onKeyDown={(event) => {
+                              controller.handleMenuKeyDown(event, {
+                                ellipsisButtonNode: ellipsisButtonRef.current,
+                                hiddenItemNodes: hiddenItemRefs.current,
+                                onHaptic: tactile.trigger,
+                              });
+                            }}
                             onPress={() => {
-                              tactile.trigger("selection");
-                              closeMenuAndRestoreFocus();
-                              if (hiddenItem.onPress !== undefined) {
-                                hiddenItem.onPress();
-                              }
+                              controller.pressHiddenBreadcrumb(hiddenItem, {
+                                ellipsisButtonNode: ellipsisButtonRef.current,
+                                onHaptic: tactile.trigger,
+                              });
                             }}
                             ref={(node) => {
                               hiddenItemRefs.current[hiddenIdx] = node;
@@ -525,7 +468,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                                 ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                                 : undefined,
                             }}
-                            tabIndex={focusedHiddenIndex === hiddenIdx ? 0 : -1}
+                            tabIndex={state.focusedHiddenIndex === hiddenIdx ? 0 : -1}
                             testId={
                               props.testId !== undefined
                                 ? `${props.testId}-hidden-${hiddenKey}`
@@ -536,13 +479,10 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                             <TextPrimitive
                               as="span"
                               style={{
-                                fontFamily:
-                                  config.typography.fontFamily[config.typography.roles.ui].join(
-                                    ", ",
-                                  ),
+                                fontFamily: uiFontFamily,
                                 fontSize: tokens.typography.sm.fontSize,
                                 lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                                fontWeight: resolveFontWeight(config.typography.weights.medium),
+                                fontWeight: weights.medium,
                                 color: schemeTokens.foreground,
                               }}
                             >
@@ -557,16 +497,16 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
               </PortalPrimitive>
             ) : null}
 
-            {trailingItems.length > 0 ? renderSeparator() : null}
+            {state.trailingItems.length > 0 ? renderSeparator() : null}
           </Box>
         ) : null}
 
-        {trailingItems.map((item, idx) => {
-          const isTerminal = idx === trailingItems.length - 1;
+        {state.trailingItems.map((item, idx) => {
+          const isTerminal = idx === state.trailingItems.length - 1;
           return (
             <Box
               as="li"
-              key={`trail-${getItemKey(item)}`}
+              key={`trail-${getBreadcrumbItemKey(item)}`}
               style={{
                 display: "inline-flex",
                 flexDirection: "row",

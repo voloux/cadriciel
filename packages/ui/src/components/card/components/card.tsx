@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import {
@@ -10,26 +11,21 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useLongPress } from "../../../hooks/use-long-press.js";
-import { usePressRipple } from "../../../hooks/use-press-ripple.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { isFocusFromDescendant } from "../utils/is-focus-from-descendant.js";
-import { isNestedInteractiveEvent } from "../utils/is-nested-interactive-event.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useLongPress } from "../../../hooks/use_long_press.js";
+import { usePressRipple } from "../../../hooks/use_press_ripple.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { CardController } from "../controllers/card_controller.js";
+import { CardStyleResolver } from "../styles/card_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SurfaceInteractionState } from "@voloux/ui/surface";
+import type { InteractionState } from "@voloux/ui/core";
 
-import type { CardProps } from "../types/card-props.js";
-
-interface CardKeyEvent {
-  readonly key: string;
-  readonly preventDefault: () => void;
-  readonly stopPropagation: () => void;
-}
+import type { CardKeyEvent } from "../types/card_key_event.js";
+import type { CardProps } from "../types/card_props.js";
 
 export function Card(props: CardProps): ReactElement {
   const config = useVolouxConfig();
@@ -40,17 +36,21 @@ export function Card(props: CardProps): ReactElement {
   const reducedMotion = useReducedMotion();
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
-  const [hovered, setHovered] = useState(false);
-  const [pressed, setPressed] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const longPressFiredRef = useRef(false);
-
   const isInteractive =
     props.interactive === true || props.onPress !== undefined || props.onLongPress !== undefined;
   const isDisabled = props.disabled === true;
+  const isSelected = props.selected === true;
+
+  const [interactionState, controller] = useMvcController<InteractionState, CardController>(
+    () => new CardController({ disabled: isDisabled, selected: isSelected }),
+    (ctrl) => {
+      ctrl.syncExternal(isDisabled, isSelected);
+    },
+  );
+
   const pressMotion = usePressMotion({
-    pressed: isInteractive && pressed,
-    hovered: isInteractive && hovered,
+    pressed: isInteractive && interactionState.pressed,
+    hovered: isInteractive && interactionState.hovered,
     disabled: !isInteractive || isDisabled,
     pressScale: config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
@@ -61,7 +61,7 @@ export function Card(props: CardProps): ReactElement {
     isInteractive && !isDisabled && config.interaction.press.effect === "ripple",
     reducedMotion,
   );
-  const isSelected = props.selected === true;
+
   const tone = props.tone ?? (isSelected ? "brand" : "neutral");
   const emphasis = props.emphasis ?? config.defaults.card.emphasis;
   const tier = props.tier ?? config.defaults.card.tier;
@@ -77,91 +77,41 @@ export function Card(props: CardProps): ReactElement {
     resolvedRadius =
       (config.geometry.concentricRadius ? concentricRadius : undefined) ?? defaultCardRadius;
   }
-  // Never rounder than the card itself: a 2px card must not hand 4px corners to its content.
-  const innerRadius = Math.min(resolvedRadius, Math.max(4, resolvedRadius - resolvedPadding));
-
-  let interactionState: SurfaceInteractionState = "rest";
-  if (isDisabled) {
-    interactionState = "disabled";
-  } else if (isInteractive && pressed) {
-    interactionState = "press";
-  } else if (isInteractive && focused) {
-    interactionState = "focus";
-  } else if (isInteractive && hovered) {
-    interactionState = "hover";
-  } else if (isSelected) {
-    interactionState = "selected";
-  }
+  const innerRadius = TokenCompilerController.computeConcentricRadius(
+    resolvedRadius,
+    resolvedPadding,
+    config.geometry.concentricRadius,
+    config.geometry.concentricRadiusFloor,
+  );
+  const surfaceState = controller.resolveSurfaceState(isInteractive);
 
   const { onLongPress, onPress } = props;
 
   const longPress = useLongPress({
     enabled: !isDisabled && onLongPress !== undefined,
     onLongPress: () => {
-      longPressFiredRef.current = true;
-      setPressed(false);
-      onLongPress?.();
+      controller.handleLongPress(onLongPress);
     },
   });
 
-  const triggerPress = useCallback((): void => {
-    if (!isInteractive || isDisabled) {
-      return;
-    }
-    tactile.trigger("selection");
-    if (onPress !== undefined) {
-      onPress();
-    }
-  }, [isInteractive, isDisabled, tactile, onPress]);
-
   const handleClick = useCallback(
     (event: unknown): void => {
-      if (longPressFiredRef.current) {
-        longPressFiredRef.current = false;
-        return;
-      }
-      if (!isInteractive || isDisabled) {
-        return;
-      }
-      if (isNestedInteractiveEvent(event)) {
-        return;
-      }
-      triggerPress();
+      controller.handleClick(event, isInteractive, onPress, tactile.trigger);
     },
-    [isInteractive, isDisabled, triggerPress],
+    [controller, isInteractive, onPress, tactile.trigger],
   );
 
   const handleKeyDown = useCallback(
     (event: CardKeyEvent): void => {
-      if (!isInteractive || isDisabled) {
-        return;
-      }
-      if (isNestedInteractiveEvent(event)) {
-        return;
-      }
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        triggerPress();
-      }
+      controller.handleKeyDown(event, isInteractive, onPress, tactile.trigger);
     },
-    [isInteractive, isDisabled, triggerPress],
+    [controller, isInteractive, onPress, tactile.trigger],
   );
 
-  const surfaceStyle = useMemo((): PrimitiveStyle => {
-    const base: PrimitiveStyle = {
-      display: "flex",
-      flexDirection: "column",
-      position: "relative",
-      overflow: "hidden",
-      boxSizing: "border-box",
-      outline: "none",
-      ...(isInteractive && !isDisabled ? { cursor: "pointer" } : {}),
-    };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [isInteractive, isDisabled, props.style]);
+  const surfaceStyle = useMemo(
+    () => CardStyleResolver.resolveSurfaceStyle({ isInteractive, isDisabled, style: props.style }),
+    [isInteractive, isDisabled, props.style],
+  );
 
   const bodyContent = (
     <ConcentricRadiusContext value={innerRadius}>
@@ -245,7 +195,7 @@ export function Card(props: CardProps): ReactElement {
       radius={resolvedRadius}
       ref={props.ref}
       sheen={props.sheen}
-      state={interactionState}
+      state={surfaceState}
       style={surfaceStyle}
       suppressTransform={isInteractive}
       testID={props.testId}
@@ -277,42 +227,35 @@ export function Card(props: CardProps): ReactElement {
           ariaLabel={props.ariaLabel}
           ariaPressed={props.selected}
           onBlur={() => {
-            setFocused(false);
-            setPressed(false);
+            controller.handleBlur();
           }}
           onClick={handleClick}
           onFocus={(...args: readonly unknown[]) => {
-            // Focus bubbles up from nested controls; the card only rings for its own focus.
-            setFocused(!isFocusFromDescendant(args[0]) && focusModality.shouldShowFocusRing());
+            controller.handleFocus(args[0], focusModality.shouldShowFocusRing());
           }}
           onKeyDown={handleKeyDown}
           onPointerCancel={(event) => {
-            setPressed(false);
+            controller.handlePointerCancel();
             longPress.handlers.onPointerCancel(event);
           }}
           onPointerDown={(event) => {
-            // Pressing a nested control is not a press on the card: no press state, ripple
-            // or long-press timer for it.
-            if (!isDisabled && !isNestedInteractiveEvent(event)) {
-              longPressFiredRef.current = false;
-              setPressed(true);
+            if (controller.handlePointerDown(event)) {
               ripple.triggerRipple(event);
               longPress.handlers.onPointerDown(event);
             }
           }}
           onPointerEnter={() => {
-            setHovered(true);
+            controller.handleHoverIn();
           }}
           onPointerLeave={() => {
-            setHovered(false);
-            setPressed(false);
+            controller.handleHoverOut();
             longPress.handlers.onPointerLeave();
           }}
           onPointerMove={(event) => {
             longPress.handlers.onPointerMove(event);
           }}
           onPointerUp={(event) => {
-            setPressed(false);
+            controller.handlePointerUp();
             longPress.handlers.onPointerUp(event);
           }}
           role="button"

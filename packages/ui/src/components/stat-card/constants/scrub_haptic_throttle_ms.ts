@@ -1,0 +1,1 @@
+export const SCRUB_HAPTIC_THROTTLE_MS = 24;

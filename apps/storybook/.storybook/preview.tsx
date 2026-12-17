@@ -2,16 +2,16 @@ import { DocsContainer } from "@storybook/addon-docs/blocks";
 
 import { validPresets } from "@voloux/ui/config";
 
-import { StoryStage } from "../src/components/story-stage.js";
-import { VolouxDocsPage } from "../src/components/voloux-docs-page.js";
-import { volouxDarkTheme } from "../src/constants/voloux-dark-theme.js";
-import { volouxLightTheme } from "../src/constants/voloux-light-theme.js";
+import { StoryStage } from "../src/components/story-stage/index.js";
+import { VolouxDocsPage } from "../src/components/voloux-docs-page/index.js";
+import { volouxDarkTheme } from "../src/constants/voloux_dark_theme.js";
+import { volouxLightTheme } from "../src/constants/voloux_light_theme.js";
 
 import type { DocsContainerProps } from "@storybook/addon-docs/blocks";
 import type { Preview } from "@storybook/react-vite";
 import type { ReactElement } from "react";
 
-import type { StorybookBackdropMode } from "../src/types/storybook-backdrop-mode.js";
+import type { StorybookBackdropMode } from "../src/types/storybook_backdrop_mode.js";
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null;

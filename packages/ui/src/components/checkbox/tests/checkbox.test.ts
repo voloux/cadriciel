@@ -3,16 +3,21 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Checkbox } from "../../../../dist/components/checkbox/index.js";
+import {
+  Checkbox,
+  CheckboxController,
+  CheckboxModel,
+  CheckboxStyleResolver,
+} from "../../../../dist/components/checkbox/index.js";
 
 await describe("Checkbox", async () => {
   await it("toggles uncontrolled checked state and fires onCheckedChange", () => {
     const observed: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -51,7 +56,7 @@ await describe("Checkbox", async () => {
   await it("renders indeterminate mixed state and transitions to true on press", () => {
     const observed: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -80,7 +85,7 @@ await describe("Checkbox", async () => {
   });
 
   await it("renders checked state in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "brutalist" } },
@@ -90,5 +95,29 @@ await describe("Checkbox", async () => {
     assert.ok(html.includes('role="checkbox"'));
     assert.ok(html.includes('aria-checked="true"'));
     assert.ok(html.includes("Subscribe"));
+  });
+
+  await it("manages checked, indeterminate, and interaction state via CheckboxModel and CheckboxController", () => {
+    const observed: boolean[] = [];
+    const model = new CheckboxModel(false, false, false);
+    const controller = new CheckboxController(model);
+    controller.syncOptions({
+      controlled: false,
+      onCheckedChange: (next) => {
+        observed.push(next);
+      },
+    });
+
+    assert.equal(controller.deriveSurfaceState(), "rest");
+    controller.handleHoverIn();
+    assert.equal(controller.deriveSurfaceState(), "hover");
+    controller.handlePress();
+    assert.equal(controller.getState().checked, true);
+    assert.equal(controller.deriveSurfaceState(), "selected");
+    assert.deepEqual(observed, [true]);
+    assert.deepEqual(CheckboxStyleResolver.resolveMetrics("md"), {
+      indicatorSize: 20,
+      iconSize: 14,
+    });
   });
 });

@@ -1,17 +1,20 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { LinkController } from "../controllers/link_controller.js";
 
 import type { ReactElement } from "react";
 
+import type { InteractionState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { LinkProps } from "../types/link-props.js";
+import type { LinkProps } from "../types/link_props.js";
 
 export function Link(props: LinkProps): ReactElement {
   const config = useVolouxConfig();
@@ -19,9 +22,6 @@ export function Link(props: LinkProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
-
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const tone = props.tone ?? "brand";
@@ -30,36 +30,43 @@ export function Link(props: LinkProps): ReactElement {
   const isDisabled = props.disabled === true;
   const isRtl = config.layout.direction === "rtl";
 
+  const [interactionState, controller] = useMvcController<InteractionState, LinkController>(
+    () => new LinkController({ disabled: isDisabled }),
+    (instance) => {
+      instance.syncDisabled(isDisabled);
+    },
+  );
+
+  const { hovered, focusVisible: focused } = interactionState;
+
   const { onPress } = props;
 
   const handlePress = useCallback((): void => {
-    if (isDisabled) {
+    if (!controller.canTriggerPress()) {
       return;
     }
     if (onPress !== undefined) {
       onPress();
     }
-  }, [isDisabled, onPress]);
+  }, [controller, onPress]);
 
   const handleHoverIn = useCallback((): void => {
-    if (!isDisabled) {
-      setHovered(true);
-    }
-  }, [isDisabled]);
+    controller.handleHoverIn();
+  }, [controller]);
 
   const handleHoverOut = useCallback((): void => {
-    setHovered(false);
-  }, []);
+    controller.handleHoverOut();
+  }, [controller]);
 
   const handleFocus = useCallback((): void => {
-    setFocused(shouldShowFocusRing());
-  }, [shouldShowFocusRing]);
+    controller.handleFocus(shouldShowFocusRing());
+  }, [controller, shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
-    setFocused(false);
-  }, []);
+    controller.handleBlur();
+  }, [controller]);
 
-  const showUnderline = underline === "always" || (underline === "hover" && (hovered || focused));
+  const showUnderline = controller.shouldShowUnderline(underline);
   const linkColor = hovered ? schemeTokens.ramps[tone].step12 : schemeTokens.ramps[tone].step11;
 
   const computedStyle: PrimitiveStyle = useMemo(() => {
@@ -68,12 +75,12 @@ export function Link(props: LinkProps): ReactElement {
       display: "inline",
       color: linkColor,
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-      fontWeight: resolveFontWeight(config.typography.weights.medium),
+      fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
       textDecoration: "none",
       opacity: isDisabled ? 0.5 : 1,
       borderRadius: tokens.radii.xs,
       outline: focused
-        ? `${config.interaction.focusRing.width}px solid ${schemeTokens.focusRing}`
+        ? `${String(config.interaction.focusRing.width)}px solid ${schemeTokens.focusRing}`
         : "none",
       outlineOffset: focused ? config.interaction.focusRing.offset : undefined,
       backgroundColor: "transparent",

@@ -1,32 +1,20 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { AlertController } from "../controllers/alert_controller.js";
 
 import type { ReactElement } from "react";
 
-import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SemanticTone } from "@voloux/ui/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { AlertProps } from "../types/alert-props.js";
-
-function resolveAlertIcon(tone: SemanticTone): BootstrapIconName {
-  if (tone === "success") {
-    return "check-circle";
-  }
-  if (tone === "warning") {
-    return "exclamation-triangle";
-  }
-  if (tone === "danger") {
-    return "exclamation-circle";
-  }
-  return "info-circle";
-}
+import type { AlertProps } from "../types/alert_props.js";
+import type { AlertState } from "../types/alert_state.js";
 
 export function Alert(props: AlertProps): ReactElement | null {
   const config = useVolouxConfig();
@@ -36,11 +24,11 @@ export function Alert(props: AlertProps): ReactElement | null {
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
-  const [detailsOpen, setDetailsOpen] = useState(props.defaultDetailsOpen === true);
-  const [dismissed, setDismissed] = useState(false);
-  const [dismissHovered, setDismissHovered] = useState(false);
-  const [dismissFocused, setDismissFocused] = useState(false);
-  const [detailsFocused, setDetailsFocused] = useState(false);
+  const [state, controller] = useMvcController<AlertState, AlertController>(
+    () => new AlertController(props.defaultDetailsOpen === true),
+  );
+
+  const { detailsOpen, dismissed, dismissHovered, dismissFocused, detailsFocused } = state;
 
   const detailsCollapsible = useCollapsible({ open: detailsOpen });
   const dismissCollapsible = useCollapsible({ open: !dismissed });
@@ -48,22 +36,25 @@ export function Alert(props: AlertProps): ReactElement | null {
   const tone = props.tone ?? "info";
   const emphasis = props.emphasis ?? "soft";
   // Only errors interrupt the screen reader; warnings are announced politely like other tones.
-  const resolvedRole = props.role ?? (tone === "danger" ? "alert" : "status");
+  const resolvedRole = AlertController.resolveRole(tone, props.role);
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const ramp = schemeTokens.ramps[tone];
-  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
   const { onDismiss } = props;
 
   const handleToggleDetails = useCallback((): void => {
-    setDetailsOpen((prev) => !prev);
-  }, []);
+    controller.toggleDetails();
+  }, [controller]);
 
   const handleDismiss = useCallback((): void => {
-    setDismissed(true);
+    controller.dismiss();
     if (onDismiss !== undefined) {
       onDismiss();
     }
-  }, [onDismiss]);
+  }, [controller, onDismiss]);
 
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -137,7 +128,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                 {props.icon !== undefined ? (
                   props.icon
                 ) : (
-                  <Icon name={resolveAlertIcon(tone)} size={18} />
+                  <Icon name={AlertController.resolveAlertIcon(tone)} size={18} />
                 )}
               </Box>
               <Box style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
@@ -147,7 +138,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                     fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                     color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foreground,
                   }}
                 >
@@ -176,16 +167,16 @@ export function Alert(props: AlertProps): ReactElement | null {
                 <PressablePrimitive
                   ariaLabel={`Dismiss ${props.title}`}
                   onBlur={() => {
-                    setDismissFocused(false);
+                    controller.handleDismissBlur();
                   }}
                   onFocus={() => {
-                    setDismissFocused(focusModality.shouldShowFocusRing());
+                    controller.handleDismissFocus(focusModality.shouldShowFocusRing());
                   }}
                   onHoverIn={() => {
-                    setDismissHovered(true);
+                    controller.handleDismissHoverIn();
                   }}
                   onHoverOut={() => {
-                    setDismissHovered(false);
+                    controller.handleDismissHoverOut();
                   }}
                   onPress={handleDismiss}
                   style={{
@@ -221,10 +212,10 @@ export function Alert(props: AlertProps): ReactElement | null {
                 <PressablePrimitive
                   ariaExpanded={detailsOpen}
                   onBlur={() => {
-                    setDetailsFocused(false);
+                    controller.handleDetailsBlur();
                   }}
                   onFocus={() => {
-                    setDetailsFocused(focusModality.shouldShowFocusRing());
+                    controller.handleDetailsFocus(focusModality.shouldShowFocusRing());
                   }}
                   onPress={handleToggleDetails}
                   style={{
@@ -242,7 +233,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                     boxShadow: detailsFocused ? focusRingShadow : undefined,
                     color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                     fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-details-toggle` : undefined}
                   type="button"

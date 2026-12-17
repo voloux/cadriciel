@@ -1,3 +1,21 @@
-export { StatCard } from "./components/stat-card.js";
+export { StatCard } from "./components/StatCard.js";
+export { NUMERIC_STRING_PATTERN } from "./constants/numeric_string_pattern.js";
+export { SCRUB_HAPTIC_THROTTLE_MS } from "./constants/scrub_haptic_throttle_ms.js";
+export { SPARKLINE_HEIGHT } from "./constants/sparkline_height.js";
+export { SPARKLINE_WIDTH } from "./constants/sparkline_width.js";
+export { StatCardController } from "./controllers/stat_card_controller.js";
+export { StatCardModel } from "./models/stat_card_model.js";
+export { StatCardStyleResolver } from "./styles/stat_card_style_resolver.js";
+export { buildSparklinePath } from "./utils/build_sparkline_path.js";
+export { formatAnimatedStatValue } from "./utils/format_animated_stat_value.js";
+export { parseStatValue } from "./utils/parse_stat_value.js";
+export { readSparklineRect } from "./utils/read_sparkline_rect.js";
 
-export type { StatCardProps } from "./types/stat-card-props.js";
+export type { ParsedStatValue } from "./types/parsed_stat_value.js";
+export type { SparklineGeometry } from "./types/sparkline_geometry.js";
+export type { SparklinePoint } from "./types/sparkline_point.js";
+export type { SparklinePointerEvent } from "./types/sparkline_pointer_event.js";
+export type { StatCardKeyEvent } from "./types/stat_card_key_event.js";
+export type { StatCardModelOptions } from "./types/stat_card_model_options.js";
+export type { StatCardProps } from "./types/stat_card_props.js";
+export type { StatCardState } from "./types/stat_card_state.js";

@@ -3,10 +3,15 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
+import { BaseController, BaseModel } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Breadcrumbs } from "../../../../dist/components/breadcrumbs/index.js";
+import {
+  Breadcrumbs,
+  BreadcrumbsController,
+  BreadcrumbsModel,
+} from "../../../../dist/components/breadcrumbs/index.js";
 
 await describe("Breadcrumbs", async () => {
   await it("collapses middle ancestors into interactive ellipsis menu and marks terminal page", () => {
@@ -44,7 +49,7 @@ await describe("Breadcrumbs", async () => {
       { id: "settings", label: "Settings" },
     ];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "liquid-glass" } },
@@ -89,7 +94,7 @@ await describe("Breadcrumbs", async () => {
       const firstHidden = document.body.querySelector<HTMLElement>('[role="menuitem"]');
       assert.ok(firstHidden !== null);
       assert.equal(document.activeElement, firstHidden);
-      dispatchKey(firstHidden, "Escape");
+      DomTestController.dispatchKey(firstHidden, "Escape");
       assert.equal(ellipsis.getAttribute("aria-expanded"), "false");
       assert.equal(document.activeElement, ellipsis);
     } finally {
@@ -98,7 +103,7 @@ await describe("Breadcrumbs", async () => {
   });
 
   await it("renders RTL direction and aria-current in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -117,5 +122,29 @@ await describe("Breadcrumbs", async () => {
     assert.ok(html.includes('dir="rtl"'));
     assert.ok(html.includes('aria-current="page"'));
     assert.ok(html.includes("Current"));
+  });
+
+  await it("extends BaseModel and BaseController for breadcrumb collapse state", () => {
+    const model = new BreadcrumbsModel({
+      items: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+        { id: "c", label: "C" },
+        { id: "d", label: "D" },
+      ],
+      maxItems: 3,
+    });
+    const controller = new BreadcrumbsController(model);
+
+    assert.ok(model instanceof BaseModel);
+    assert.ok(controller instanceof BaseController);
+    assert.equal(controller.getState().leadingItems.length, 1);
+    assert.equal(controller.getState().hiddenItems.length, 2);
+    assert.equal(controller.getState().trailingItems.length, 1);
+
+    controller.toggleMenu();
+    assert.equal(controller.getState().menuOpen, true);
+    controller.closeMenu();
+    assert.equal(controller.getState().menuOpen, false);
   });
 });

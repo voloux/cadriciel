@@ -1,0 +1,88 @@
+import type { DomainDirectoryEntry } from "../types/domain_directory_entry.js";
+
+export const welcomeDomainDirectory: readonly DomainDirectoryEntry[] = [
+  {
+    name: "Layout",
+    count: 10,
+    icon: "grid-1x2",
+    flagships: "Surface, Stack, Grid, SplitPane",
+    storyId: "components-layout-surface--playground",
+  },
+  {
+    name: "Typography",
+    count: 7,
+    icon: "fonts",
+    flagships: "Heading, Text, CodeBlock, Kbd",
+    storyId: "components-typography-heading--playground",
+  },
+  {
+    name: "Actions",
+    count: 10,
+    icon: "lightning-charge",
+    flagships: "Button, SplitButton, CopyButton, ActionBar",
+    storyId: "components-actions-button--playground",
+  },
+  {
+    name: "Forms",
+    count: 14,
+    icon: "input-cursor-text",
+    flagships: "TextField, CurrencyInput, OtpInput, RichTextEditor",
+    storyId: "components-forms-textfield--playground",
+  },
+  {
+    name: "Selection",
+    count: 14,
+    icon: "ui-checks",
+    flagships: "Select, Combobox, SegmentedControl, Switch",
+    storyId: "components-selection-select--playground",
+  },
+  {
+    name: "Temporal",
+    count: 6,
+    icon: "calendar3",
+    flagships: "Calendar, DateRangePicker, ScheduleView, TimePicker",
+    storyId: "components-temporal-calendar--playground",
+  },
+  {
+    name: "Navigation",
+    count: 12,
+    icon: "compass",
+    flagships: "CommandPalette, Sidebar, Tabs, NavigationRail",
+    storyId: "components-navigation-commandpalette--playground",
+  },
+  {
+    name: "Overlays",
+    count: 11,
+    icon: "layers",
+    flagships: "Modal, Drawer, BottomSheet, Popover",
+    storyId: "components-overlays-modal--playground",
+  },
+  {
+    name: "Feedback",
+    count: 11,
+    icon: "bell",
+    flagships: "Toast, Alert, ProgressRing, Skeleton",
+    storyId: "components-feedback-toast--playground",
+  },
+  {
+    name: "Collections",
+    count: 14,
+    icon: "table",
+    flagships: "DataTable, KanbanBoard, Card, StatCard",
+    storyId: "components-collections-datatable--playground",
+  },
+  {
+    name: "Media",
+    count: 10,
+    icon: "bar-chart-line",
+    flagships: "ChartSuite, Icon, QrCode, ImageCropper",
+    storyId: "components-media-chartsuite--playground",
+  },
+  {
+    name: "Surfaces",
+    count: 7,
+    icon: "chat-dots",
+    flagships: "ChatThread, StreamingMessage, DiffViewer, PricingTable",
+    storyId: "components-surfaces-chatthread--playground",
+  },
+];

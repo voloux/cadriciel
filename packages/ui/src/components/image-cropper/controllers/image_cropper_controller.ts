@@ -1,0 +1,381 @@
+import { BaseController } from "@voloux/ui/core";
+
+import { DomInteractionController } from "../../../shared/index.js";
+import { imageCropperDefaults } from "../constants/image_cropper_defaults.js";
+import { ImageCropperModel } from "../models/image_cropper_model.js";
+
+import type { BoundingRect } from "@voloux/ui/core";
+import type { HapticEvent } from "@voloux/ui/motion";
+
+import type { ImageCropCorner } from "../types/image_crop_corner.js";
+import type { ImageCropCornerEvent } from "../types/image_crop_corner_event.js";
+import type { ImageCropCornerSession } from "../types/image_crop_corner_session.js";
+import type { ImageCropInsets } from "../types/image_crop_insets.js";
+import type { ImageCropValue } from "../types/image_crop_value.js";
+import type { ImageCropperKeyEvent } from "../types/image_cropper_key_event.js";
+import type { ImageCropperOptions } from "../types/image_cropper_options.js";
+import type { ImageCropperState } from "../types/image_cropper_state.js";
+
+export class ImageCropperController extends BaseController<ImageCropperState, ImageCropperModel> {
+  #cornerSession: ImageCropCornerSession | null = null;
+  #manipulateTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(modelOrOptions?: ImageCropperModel | ImageCropperOptions) {
+    super(
+      modelOrOptions instanceof ImageCropperModel
+        ? modelOrOptions
+        : new ImageCropperModel(modelOrOptions),
+    );
+  }
+
+  syncOptions(options: ImageCropperOptions): void {
+    this.model.syncOptions(options);
+  }
+
+  handleStageMeasure(rect: BoundingRect): void {
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    this.model.applyStageMeasure({
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+    });
+  }
+
+  flashManipulating(): void {
+    this.model.setIsManipulating(true);
+    if (this.#manipulateTimer !== null) {
+      clearTimeout(this.#manipulateTimer);
+    }
+    this.#manipulateTimer = setTimeout(() => {
+      this.#manipulateTimer = null;
+      if (this.#cornerSession === null) {
+        this.model.setIsManipulating(false);
+      }
+    }, 600);
+  }
+
+  applyZoom(rawZoom: number, onCropChange?: (crop: ImageCropValue) => void): void {
+    const crop = this.model.applyZoom(rawZoom);
+    this.flashManipulating();
+    onCropChange?.(crop);
+  }
+
+  handleZoomDelta(
+    delta: number,
+    onCropChange?: (crop: ImageCropValue) => void,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    const state = this.getState();
+    const target = state.activeZoom + delta;
+    if (target <= state.minZoom || target >= state.maxZoom) {
+      onHaptic?.("boundary");
+    } else {
+      onHaptic?.("selection");
+    }
+    this.applyZoom(target, onCropChange);
+  }
+
+  handleRotate90(
+    onCropChange?: (crop: ImageCropValue) => void,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    const crop = this.model.applyRotate90();
+    onHaptic?.("snap");
+    this.flashManipulating();
+    onCropChange?.(crop);
+  }
+
+  handleStraightenDelta(
+    delta: number,
+    onCropChange?: (crop: ImageCropValue) => void,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    const { crop, nextStraighten } = this.model.applyStraightenDelta(delta);
+    if (nextStraighten === 0) {
+      onHaptic?.("snap");
+    } else if (
+      nextStraighten <= imageCropperDefaults.minStraighten ||
+      nextStraighten >= imageCropperDefaults.maxStraighten
+    ) {
+      onHaptic?.("boundary");
+    } else {
+      onHaptic?.("selection");
+    }
+    this.flashManipulating();
+    onCropChange?.(crop);
+  }
+
+  handleReset(
+    onCropChange?: (crop: ImageCropValue) => void,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    if (this.#manipulateTimer !== null) {
+      clearTimeout(this.#manipulateTimer);
+      this.#manipulateTimer = null;
+    }
+    const crop = this.model.applyReset();
+    onHaptic?.("snap");
+    onCropChange?.(crop);
+  }
+
+  handlePanChange(
+    nextX: number,
+    nextY: number,
+    onCropChange?: (crop: ImageCropValue) => void,
+  ): void {
+    const crop = this.model.applyPan(nextX, nextY);
+    onCropChange?.(crop);
+  }
+
+  handleDoubleTapViewport(onCropChange?: (crop: ImageCropValue) => void): void {
+    const crop = this.model.applyDoubleTapToggle();
+    this.flashManipulating();
+    onCropChange?.(crop);
+  }
+
+  handleViewportKeyDown(
+    event: ImageCropperKeyEvent,
+    onCropChange?: (crop: ImageCropValue) => void,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) {
+      return;
+    }
+    const state = this.getState();
+    const step =
+      event.shiftKey === true
+        ? imageCropperDefaults.keyboardPanStep * 2
+        : imageCropperDefaults.keyboardPanStep;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      onHaptic?.("selection");
+      this.flashManipulating();
+      this.handlePanChange(state.offsetX - step, state.offsetY, onCropChange);
+      return;
+    }
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      onHaptic?.("selection");
+      this.flashManipulating();
+      this.handlePanChange(state.offsetX + step, state.offsetY, onCropChange);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      onHaptic?.("selection");
+      this.flashManipulating();
+      this.handlePanChange(state.offsetX, state.offsetY - step, onCropChange);
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      onHaptic?.("selection");
+      this.flashManipulating();
+      this.handlePanChange(state.offsetX, state.offsetY + step, onCropChange);
+      return;
+    }
+    if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      this.handleZoomDelta(imageCropperDefaults.zoomStep, onCropChange, onHaptic);
+      return;
+    }
+    if (event.key === "-" || event.key === "_") {
+      event.preventDefault();
+      this.handleZoomDelta(-imageCropperDefaults.zoomStep, onCropChange, onHaptic);
+      return;
+    }
+    if (event.key === "0") {
+      event.preventDefault();
+      this.handleReset(onCropChange, onHaptic);
+    }
+  }
+
+  handleCornerPointerDown(
+    corner: ImageCropCorner,
+    event: ImageCropCornerEvent,
+    resizingEnabled: boolean,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    if (!resizingEnabled) {
+      return;
+    }
+    event.stopPropagation?.();
+    DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId ?? 0);
+    this.#cornerSession = {
+      corner,
+      pointerId: event.pointerId ?? 0,
+      startX: event.clientX,
+      startY: event.clientY,
+      startInsets: this.getState().cropInsets,
+      atBoundary: false,
+    };
+    this.model.setIsResizingFrame(true);
+    this.model.setIsManipulating(true);
+    onHaptic?.("dragStart");
+  }
+
+  handleCornerPointerMove(
+    event: ImageCropCornerEvent,
+    resizingEnabled: boolean,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    const session = this.#cornerSession;
+    if (!resizingEnabled || session === null || session.pointerId !== (event.pointerId ?? 0)) {
+      return;
+    }
+    event.stopPropagation?.();
+    const dx = event.clientX - session.startX;
+    const dy = event.clientY - session.startY;
+    const { corner, startInsets } = session;
+    const safeAspectRatio = this.getState().safeAspectRatio;
+
+    const widthDelta = corner === "nw" || corner === "sw" ? -dx : dx;
+    const heightDelta = corner === "nw" || corner === "ne" ? -dy : dy;
+    const projectedDelta =
+      Math.abs(widthDelta) >= Math.abs(heightDelta * safeAspectRatio)
+        ? widthDelta
+        : heightDelta * safeAspectRatio;
+
+    const result = this.model.computeResizedFrame(corner, startInsets, projectedDelta);
+    if (result.hitBoundary && !session.atBoundary) {
+      session.atBoundary = true;
+      onHaptic?.("boundary");
+    } else if (!result.hitBoundary) {
+      session.atBoundary = false;
+    }
+    this.model.setCropInsets(result.insets);
+  }
+
+  handleCornerPointerEnd(
+    event: ImageCropCornerEvent,
+    onCropChange?: (crop: ImageCropValue) => void,
+  ): void {
+    const session = this.#cornerSession;
+    if (session === null || session.pointerId !== (event.pointerId ?? 0)) {
+      return;
+    }
+    event.stopPropagation?.();
+    DomInteractionController.safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
+    this.#cornerSession = null;
+    this.model.setIsResizingFrame(false);
+    this.model.setIsManipulating(false);
+    this.#emitFrameChange(this.model.getLiveCropInsets(), onCropChange);
+  }
+
+  handleCornerDoubleClick(
+    resizingEnabled: boolean,
+    doubleClickReset: boolean,
+    onCropChange?: (crop: ImageCropValue) => void,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    if (!resizingEnabled || !doubleClickReset) {
+      return;
+    }
+    const defaultInsets: ImageCropInsets = {
+      top: imageCropperDefaults.cropInset,
+      right: imageCropperDefaults.cropInset,
+      bottom: imageCropperDefaults.cropInset,
+      left: imageCropperDefaults.cropInset,
+    };
+    this.model.setCropInsets(defaultInsets);
+    onHaptic?.("snap");
+    this.#emitFrameChange(defaultInsets, onCropChange);
+  }
+
+  handleCornerKeyDown(
+    corner: ImageCropCorner,
+    event: ImageCropperKeyEvent,
+    resizingEnabled: boolean,
+    onCropChange?: (crop: ImageCropValue) => void,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    if (!resizingEnabled) {
+      return;
+    }
+    const growHorizontal = corner === "nw" || corner === "sw" ? "ArrowLeft" : "ArrowRight";
+    const shrinkHorizontal = corner === "nw" || corner === "sw" ? "ArrowRight" : "ArrowLeft";
+    const growVertical = corner === "nw" || corner === "ne" ? "ArrowUp" : "ArrowDown";
+    const shrinkVertical = corner === "nw" || corner === "ne" ? "ArrowDown" : "ArrowUp";
+    const grows = event.key === growHorizontal || event.key === growVertical;
+    const shrinks = event.key === shrinkHorizontal || event.key === shrinkVertical;
+    if (!grows && !shrinks) {
+      return;
+    }
+    const direction = grows ? 1 : -1;
+    event.preventDefault();
+    event.stopPropagation?.();
+    const snapPx = this.model.getResizeSnapPx();
+    const baseStep = snapPx > 0 ? snapPx : imageCropperDefaults.keyboardResizeStep;
+    const step = event.shiftKey === true ? baseStep * 3 : baseStep;
+    const result = this.model.computeResizedFrame(
+      corner,
+      this.model.getLiveCropInsets(),
+      direction * step,
+    );
+    onHaptic?.(result.hitBoundary ? "boundary" : "selection");
+    this.model.setCropInsets(result.insets);
+    this.flashManipulating();
+    this.#emitFrameChange(result.insets, onCropChange);
+  }
+
+  applyFrameWidthResize(nextWidthPx: number, onCropChange?: (crop: ImageCropValue) => void): void {
+    const state = this.getState();
+    const delta = nextWidthPx - state.cropWidthPx;
+    const result = this.model.computeResizedFrame("se", this.model.getLiveCropInsets(), delta);
+    this.model.setCropInsets(result.insets);
+    this.#emitFrameChange(result.insets, onCropChange);
+  }
+
+  handleViewportFocus(event: unknown, showRing: boolean): void {
+    if (
+      event === undefined ||
+      event === null ||
+      (typeof event === "object" &&
+        "target" in event &&
+        "currentTarget" in event &&
+        event.target === event.currentTarget)
+    ) {
+      this.model.setViewportFocused(showRing);
+    }
+  }
+
+  setViewportFocused(focused: boolean): void {
+    this.model.setViewportFocused(focused);
+  }
+
+  setHoveredControl(controlId: string | null): void {
+    this.model.setHoveredControl(controlId);
+  }
+
+  setFocusedControl(controlId: string | null): void {
+    this.model.setFocusedControl(controlId);
+  }
+
+  protected override onUnmount(): void {
+    if (this.#manipulateTimer !== null) {
+      clearTimeout(this.#manipulateTimer);
+      this.#manipulateTimer = null;
+    }
+  }
+
+  #emitFrameChange(insets: ImageCropInsets, onCropChange?: (crop: ImageCropValue) => void): void {
+    if (onCropChange === undefined) {
+      return;
+    }
+    const state = this.getState();
+    const live = this.model.getLiveTransform();
+    onCropChange(
+      this.model.buildCropValue(
+        {
+          zoom: live.zoom,
+          rotation: state.activeRotation,
+          straightenAngle: state.activeStraighten,
+          offsetX: live.offsetX,
+          offsetY: live.offsetY,
+        },
+        insets,
+      ),
+    );
+  }
+}

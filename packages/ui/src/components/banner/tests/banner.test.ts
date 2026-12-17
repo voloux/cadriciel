@@ -3,16 +3,16 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Banner } from "../../../../dist/components/banner/index.js";
+import { Banner, BannerController, BannerModel } from "../../../../dist/components/banner/index.js";
 
 await describe("Banner", async () => {
   await it("renders full-width status bar, triggers action, and dismisses cleanly", () => {
     let actions = 0;
     let dismissed = 0;
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -47,8 +47,8 @@ await describe("Banner", async () => {
           captures += 1;
         },
       });
-      dispatchPointer(view.getByTestId("status-banner-dismiss"), "pointerdown");
-      dispatchPointer(view.getByTestId("status-banner-action"), "pointerdown");
+      DomTestController.dispatchPointer(view.getByTestId("status-banner-dismiss"), "pointerdown");
+      DomTestController.dispatchPointer(view.getByTestId("status-banner-action"), "pointerdown");
       assert.equal(captures, 0);
 
       act(() => {
@@ -67,7 +67,7 @@ await describe("Banner", async () => {
   });
 
   await it("renders SSR markup with role=status", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -76,5 +76,21 @@ await describe("Banner", async () => {
     );
     assert.ok(html.includes('role="status"'));
     assert.ok(html.includes("System operational"));
+  });
+
+  await it("tracks dismissal and control interaction states via BannerModel and BannerController", () => {
+    const model = new BannerModel();
+    const controller = new BannerController(model);
+
+    assert.equal(BannerController.resolveBannerIcon("warning"), "exclamation-triangle");
+    assert.equal(controller.getState().dismissed, false);
+
+    controller.handleHoverIn("action");
+    assert.equal(controller.getState().hoveredBtn, "action");
+    controller.handleHoverOut("action");
+    assert.equal(controller.getState().hoveredBtn, null);
+
+    controller.dismiss();
+    assert.equal(controller.getState().dismissed, true);
   });
 });

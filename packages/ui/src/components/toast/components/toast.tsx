@@ -1,453 +1,65 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { createToastQueueMachine } from "@voloux/ui/core";
-import { supportsCssMotion, usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
+import { usePresence, useReducedMotion, useSupportsCssMotion } from "@voloux/ui/motion";
+import { Box, PortalPrimitive } from "@voloux/ui/primitives";
 import {
-  Box,
-  Icon,
-  PortalPrimitive,
-  PressablePrimitive,
-  TextPrimitive,
-} from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+  useColorScheme,
+  useLiveAnnouncer,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
-import { Spinner } from "../../spinner/index.js";
-import { resolveToastPositionStyle } from "../styles/resolve-toast-position-style.js";
+import { useKeyboardShortcut } from "../../../hooks/use_keyboard_shortcut.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { DomInteractionController, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { ToastController } from "../controllers/toast_controller.js";
+import { ToastPositionStyleResolver } from "../styles/toast_position_style_resolver.js";
+import { ToastCard } from "./ToastCard.js";
 
 import type { ReactElement } from "react";
 
-import type { ToastItem } from "@voloux/ui/core";
-import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SemanticTone } from "@voloux/ui/tokens";
+import type { ToastQueueState } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { ToastEntry } from "../types/toast-entry.js";
-import type { ToastProps } from "../types/toast-props.js";
-
-interface ToastCardProps {
-  readonly item: ToastItem;
-  readonly entry: ToastEntry | undefined;
-  readonly isTopPosition: boolean;
-  readonly isDismissible: boolean;
-  readonly actionLabel: string | undefined;
-  readonly paused: boolean;
-  readonly reducedMotion: boolean;
-  readonly isRtl: boolean;
-  readonly useGpuCountdown: boolean;
-  readonly remainingPercent: number;
-  readonly focusRingShadow: string;
-  readonly toastAnimation: string | undefined;
-  readonly testId: string | undefined;
-  readonly onDismiss: (id: string) => void;
-  readonly onActionPress: (id: string, entry: ToastEntry | undefined) => void;
-  readonly onPauseChange: (holding: boolean) => void;
-  readonly onFocusWithinChange: (id: string, focused: boolean) => void;
-}
-
-const SINGLE_TOAST_ID = "toast-single";
-
-function mapToastToneToSurfaceTone(tone: ToastItem["tone"]): SemanticTone {
-  if (tone === "loading") {
-    return "info";
-  }
-  return tone;
-}
-
-function resolveToastIcon(tone: ToastItem["tone"]): BootstrapIconName {
-  if (tone === "success") {
-    return "check-circle";
-  }
-  if (tone === "warning") {
-    return "exclamation-triangle";
-  }
-  if (tone === "danger") {
-    return "exclamation-circle";
-  }
-  if (tone === "loading") {
-    return "arrow-clockwise";
-  }
-  return "info-circle";
-}
-
-function ToastCard(props: ToastCardProps): ReactElement {
-  const {
-    item,
-    entry,
-    isTopPosition,
-    isDismissible,
-    actionLabel,
-    paused,
-    reducedMotion,
-    isRtl,
-    useGpuCountdown,
-    remainingPercent,
-    focusRingShadow,
-    toastAnimation,
-    testId,
-    onDismiss,
-    onActionPress,
-    onPauseChange,
-    onFocusWithinChange,
-  } = props;
-
-  const config = useVolouxConfig();
-  const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const [hoveredControl, setHoveredControl] = useState<"action" | "dismiss" | null>(null);
-  const [focusedControl, setFocusedControl] = useState<"action" | "dismiss" | null>(null);
-  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
-
-  const surfaceTone = mapToastToneToSurfaceTone(item.tone);
-  const isAlert = item.tone === "danger";
-  const ramp = schemeTokens.ramps[surfaceTone];
-  const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
-  const hasAction = actionLabel !== undefined && actionLabel.length > 0;
-
-  const horizontalSwipe = useSwipeGesture({
-    axis: "horizontal",
-    enabled: isDismissible,
-    onSwipeCommit: () => {
-      onDismiss(item.id);
-    },
-  });
-
-  const verticalSwipe = useSwipeGesture({
-    axis: "vertical",
-    enabled: isDismissible,
-    allowNegative: isTopPosition,
-    allowPositive: !isTopPosition,
-    onSwipeCommit: () => {
-      onDismiss(item.id);
-    },
-  });
-
-  const isSwiping = horizontalSwipe.isSwiping || verticalSwipe.isSwiping;
-  const offsetX = horizontalSwipe.offsetPx;
-  const offsetY = verticalSwipe.offsetPx;
-  const dragDistance = Math.max(Math.abs(offsetX), Math.abs(offsetY));
-
-  let cardOpacity = 1;
-  if (dragDistance > 0) {
-    cardOpacity = Math.max(0.25, 1 - dragDistance / 200);
-  } else if (paused) {
-    cardOpacity = 0.98;
-  }
-
-  return (
-    <Box
-      onBlur={() => {
-        onFocusWithinChange(item.id, false);
-      }}
-      onFocus={() => {
-        onFocusWithinChange(item.id, true);
-      }}
-      onKeyDown={
-        isDismissible
-          ? (event) => {
-              if (event.key === "Escape") {
-                event.stopPropagation();
-                onDismiss(item.id);
-              }
-            }
-          : undefined
-      }
-      onLostPointerCapture={
-        isDismissible
-          ? (event) => {
-              horizontalSwipe.handlers.onLostPointerCapture(event);
-              verticalSwipe.handlers.onLostPointerCapture(event);
-              onPauseChange(false);
-            }
-          : undefined
-      }
-      onPointerCancel={
-        isDismissible
-          ? (event) => {
-              horizontalSwipe.handlers.onPointerCancel(event);
-              verticalSwipe.handlers.onPointerCancel(event);
-              onPauseChange(false);
-            }
-          : () => {
-              onPauseChange(false);
-            }
-      }
-      onPointerDown={
-        isDismissible
-          ? (event) => {
-              onPauseChange(true);
-              horizontalSwipe.handlers.onPointerDown(event);
-              verticalSwipe.handlers.onPointerDown(event);
-            }
-          : () => {
-              onPauseChange(true);
-            }
-      }
-      onPointerLeave={() => {
-        onPauseChange(false);
-      }}
-      onPointerMove={
-        isDismissible
-          ? (event) => {
-              horizontalSwipe.handlers.onPointerMove(event);
-              verticalSwipe.handlers.onPointerMove(event);
-            }
-          : undefined
-      }
-      onPointerUp={
-        isDismissible
-          ? (event) => {
-              horizontalSwipe.handlers.onPointerUp(event);
-              verticalSwipe.handlers.onPointerUp(event);
-              onPauseChange(false);
-            }
-          : () => {
-              onPauseChange(false);
-            }
-      }
-      style={{
-        width: "100%",
-        touchAction: isDismissible ? "none" : undefined,
-        transform:
-          offsetX !== 0 || offsetY !== 0
-            ? `translate3d(${String(offsetX)}px, ${String(offsetY)}px, 0)`
-            : undefined,
-        opacity: cardOpacity,
-        transition:
-          !isSwiping && !reducedMotion
-            ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
-            : undefined,
-        animation: toastAnimation,
-      }}
-    >
-      <SurfaceFrame
-        emphasis="soft"
-        radius={tokens.radii.md}
-        role={isAlert ? "alert" : "status"}
-        style={{
-          position: "relative",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "row",
-          alignItems: "flex-start",
-          gap: tokens.spacing["3"] ?? 12,
-          padding: tokens.spacing["3"] ?? 12,
-          minWidth: 280,
-          width: "100%",
-          boxSizing: "border-box",
-        }}
-        testID={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
-        tier="overlay"
-        tone={surfaceTone}
-      >
-        <Box
-          ariaHidden
-          style={{
-            display: "inline-flex",
-            marginTop: 2,
-            color: ramp.step11,
-            animation:
-              !reducedMotion && item.tone === "success"
-                ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                : undefined,
-          }}
-        >
-          {item.tone === "loading" ? (
-            <Spinner size={16} tone={surfaceTone} />
-          ) : (
-            <Icon name={resolveToastIcon(item.tone)} size={18} />
-          )}
-        </Box>
-        <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-          <TextPrimitive
-            as="span"
-            style={{
-              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-              fontSize: tokens.typography.sm.fontSize,
-              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-              fontWeight: resolveFontWeight(config.typography.weights.semibold),
-              color: schemeTokens.foreground,
-            }}
-          >
-            {item.title}
-          </TextPrimitive>
-          {item.description !== undefined && item.description.length > 0 ? (
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
-              }}
-            >
-              {item.description}
-            </TextPrimitive>
-          ) : null}
-        </Box>
-        {hasAction ? (
-          <PressablePrimitive
-            onBlur={() => {
-              setFocusedControl((prev) => (prev === "action" ? null : prev));
-            }}
-            onFocus={() => {
-              setFocusedControl(focusModality.shouldShowFocusRing() ? "action" : null);
-            }}
-            onHoverIn={() => {
-              setHoveredControl("action");
-            }}
-            onHoverOut={() => {
-              setHoveredControl((prev) => (prev === "action" ? null : prev));
-            }}
-            onPress={() => {
-              onActionPress(item.id, entry);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              height: 28,
-              paddingInline: 8,
-              paddingBlock: 4,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 0,
-              outlineStyle: "none",
-              backgroundColor: hoveredControl === "action" ? ramp.step4 : "transparent",
-              boxShadow: focusedControl === "action" ? focusRingShadow : undefined,
-              color: ramp.step11,
-              fontSize: tokens.typography.xs.fontSize,
-              fontWeight: resolveFontWeight(config.typography.weights.semibold),
-              transition: !reducedMotion
-                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                : undefined,
-            }}
-            testId={testId !== undefined ? `${testId}-action-${item.id}` : undefined}
-            type="button"
-          >
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                fontWeight: resolveFontWeight(config.typography.weights.semibold),
-                color: ramp.step11,
-              }}
-            >
-              {actionLabel}
-            </TextPrimitive>
-          </PressablePrimitive>
-        ) : null}
-        {isDismissible ? (
-          <PressablePrimitive
-            ariaLabel={`Dismiss ${item.title}`}
-            onBlur={() => {
-              setFocusedControl((prev) => (prev === "dismiss" ? null : prev));
-            }}
-            onFocus={() => {
-              setFocusedControl(focusModality.shouldShowFocusRing() ? "dismiss" : null);
-            }}
-            onHoverIn={() => {
-              setHoveredControl("dismiss");
-            }}
-            onHoverOut={() => {
-              setHoveredControl((prev) => (prev === "dismiss" ? null : prev));
-            }}
-            onPress={() => {
-              onDismiss(item.id);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 28,
-              height: 28,
-              marginTop: -2,
-              padding: 0,
-              borderRadius: tokens.radii.sm,
-              borderWidth: 0,
-              outlineStyle: "none",
-              backgroundColor:
-                hoveredControl === "dismiss" || focusedControl === "dismiss"
-                  ? schemeTokens.ramps.neutral.step4
-                  : "transparent",
-              boxShadow: focusedControl === "dismiss" ? focusRingShadow : undefined,
-              color: schemeTokens.foregroundMuted,
-              transition: !reducedMotion
-                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                : undefined,
-            }}
-            testId={testId !== undefined ? `${testId}-dismiss-${item.id}` : undefined}
-            type="button"
-          >
-            <Icon name="x-lg" size={14} />
-          </PressablePrimitive>
-        ) : null}
-        {hasFiniteDuration ? (
-          <Box
-            ariaHidden
-            style={{
-              position: "absolute",
-              insetInline: 0,
-              bottom: 0,
-              height: 2,
-              backgroundColor: "transparent",
-            }}
-          >
-            <Box
-              style={
-                useGpuCountdown
-                  ? {
-                      height: "100%",
-                      width: "100%",
-                      transformOrigin: isRtl ? "right center" : "left center",
-                      backgroundColor: ramp.step9,
-                      animation: reducedMotion
-                        ? undefined
-                        : `vx-countdown-x ${String(item.durationMs)}ms linear 0ms 1 normal forwards ${paused ? "paused" : "running"}`,
-                    }
-                  : {
-                      height: "100%",
-                      width: `${String(remainingPercent)}%`,
-                      backgroundColor: ramp.step9,
-                      transition: paused || reducedMotion ? undefined : "width 100ms linear",
-                    }
-              }
-              testId={testId !== undefined ? `${testId}-progress-${item.id}` : undefined}
-            />
-          </Box>
-        ) : null}
-      </SurfaceFrame>
-    </Box>
-  );
-}
+import type { ToastEntry } from "../types/toast_entry.js";
+import type { ToastProps } from "../types/toast_props.js";
 
 export function Toast(props: ToastProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const { messages } = useVolouxMessages();
+  const { announce } = useLiveAnnouncer();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
   const tactile = useTactileFeedback();
 
   const position = props.position ?? config.defaults.toast.position;
+  const isStacked = props.stacked ?? config.defaults.toast.stacked;
+  const regionHotkey = props.hotkey ?? config.defaults.toast.hotkey;
   const maxVisible = props.maxVisible ?? 3;
   const defaultDurationMs = props.defaultDurationMs ?? 4500;
+  const regionRef = useRef<unknown>(null);
+  const announcedIdsRef = useRef<Set<string>>(new Set());
 
   const [dismissedIds, setDismissedIds] = useState<readonly string[]>([]);
   const [pointerHovered, setPointerHovered] = useState(false);
   const [pointerHolding, setPointerHolding] = useState(false);
   const [focusedToastId, setFocusedToastId] = useState<string | null>(null);
   const [remainingById, setRemainingById] = useState<Readonly<Record<string, number>>>({});
-  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
 
   const remainingMapRef = useRef<Map<string, number>>(new Map());
-  const useGpuCountdown = supportsCssMotion();
+  const useGpuCountdown = useSupportsCssMotion();
 
   const sourceEntries = useMemo((): readonly ToastEntry[] => {
     if (props.items !== undefined) {
@@ -456,7 +68,7 @@ export function Toast(props: ToastProps): ReactElement | null {
     if (props.title !== undefined && props.title.length > 0) {
       return [
         {
-          id: SINGLE_TOAST_ID,
+          id: ToastController.SINGLE_TOAST_ID,
           title: props.title,
           description: props.description,
           tone: props.tone ?? "neutral",
@@ -494,29 +106,17 @@ export function Toast(props: ToastProps): ReactElement | null {
   if (singleSignature !== lastSingleSignature) {
     setLastSingleSignature(singleSignature);
     setDismissedIds((prev) =>
-      prev.includes(SINGLE_TOAST_ID) ? prev.filter((id) => id !== SINGLE_TOAST_ID) : prev,
+      prev.includes(ToastController.SINGLE_TOAST_ID)
+        ? prev.filter((id) => id !== ToastController.SINGLE_TOAST_ID)
+        : prev,
     );
   }
 
-  const queueResult = useMemo(() => {
-    const machine = createToastQueueMachine({ maxVisible, defaultDurationMs });
-    const entryMap = new Map<string, ToastEntry>();
-    for (let index = sourceEntries.length - 1; index >= 0; index -= 1) {
-      const entry = sourceEntries[index];
-      if (entry === undefined || dismissedIds.includes(entry.id)) {
-        continue;
-      }
-      entryMap.set(entry.id, entry);
-      machine.enqueue({
-        id: entry.id,
-        title: entry.title,
-        description: entry.description,
-        tone: entry.tone ?? "neutral",
-        durationMs: entry.durationMs,
-      });
-    }
-    return { visible: machine.getVisibleToasts(), entryMap };
-  }, [sourceEntries, dismissedIds, maxVisible, defaultDurationMs]);
+  const queueResult = useMemo(
+    () =>
+      ToastController.buildVisibleQueue(sourceEntries, dismissedIds, maxVisible, defaultDurationMs),
+    [sourceEntries, dismissedIds, maxVisible, defaultDurationMs],
+  );
 
   const { onDismiss, onAction } = props;
 
@@ -540,6 +140,13 @@ export function Toast(props: ToastProps): ReactElement | null {
   const regionFocused =
     focusedToastId !== null && queueResult.visible.some((item) => item.id === focusedToastId);
   const paused = pointerHovered || pointerHolding || regionFocused;
+
+  useMvcController<ToastQueueState, ToastController>(
+    () => new ToastController({ maxVisible, defaultDurationMs }),
+    (instance) => {
+      instance.syncPaused(paused);
+    },
+  );
 
   const hasAutoDismiss =
     !paused &&
@@ -660,6 +267,41 @@ export function Toast(props: ToastProps): ReactElement | null {
     };
   }, [hasAutoDismiss, useGpuCountdown, queueResult.visible, onDismiss]);
 
+  useEffect(() => {
+    for (const item of queueResult.visible) {
+      if (!announcedIdsRef.current.has(item.id)) {
+        announcedIdsRef.current.add(item.id);
+        const text =
+          item.description !== undefined && item.description.length > 0
+            ? `${item.title}. ${item.description}`
+            : item.title;
+        announce(text, item.tone === "danger" ? "assertive" : "polite");
+      }
+    }
+  }, [announce, queueResult.visible]);
+
+  useKeyboardShortcut({
+    combo: regionHotkey,
+    enabled: hasVisibleToasts && regionHotkey.length > 0,
+    allowInEditable: true,
+    handler: () => {
+      const regionNode = regionRef.current;
+      if (typeof regionNode === "object" && regionNode !== null) {
+        const queryFn: unknown = Reflect.get(regionNode, "querySelector");
+        if (typeof queryFn === "function") {
+          const firstFocusable: unknown = Reflect.apply(queryFn, regionNode, [
+            'button, [href], [tabindex]:not([tabindex="-1"])',
+          ]);
+          if (firstFocusable !== null && firstFocusable !== undefined) {
+            DomInteractionController.focusDomElement(firstFocusable);
+            return;
+          }
+        }
+        DomInteractionController.focusDomElement(regionNode);
+      }
+    },
+  });
+
   const handleDismiss = useCallback(
     (id: string): void => {
       tactile.trigger("impactLight");
@@ -684,6 +326,15 @@ export function Toast(props: ToastProps): ReactElement | null {
     [onAction, tactile],
   );
 
+  const handleUndoPress = useCallback(
+    (id: string, entry: ToastEntry | undefined): void => {
+      tactile.trigger("selection");
+      entry?.onUndo?.();
+      handleDismiss(id);
+    },
+    [handleDismiss, tactile],
+  );
+
   const handlePointerEnter = useCallback((): void => {
     setPointerHovered(true);
   }, []);
@@ -702,7 +353,11 @@ export function Toast(props: ToastProps): ReactElement | null {
   }, []);
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
-    const base = resolveToastPositionStyle(tokens, position, config.layout.zIndex.toast);
+    const base = ToastPositionStyleResolver.resolve({
+      tokens,
+      position,
+      zIndex: config.layout.zIndex.toast,
+    });
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
@@ -735,18 +390,26 @@ export function Toast(props: ToastProps): ReactElement | null {
 
   const toastRegion = (
     <Box
-      ariaLabel={props.ariaLabel ?? "Notifications"}
+      ariaLabel={props.ariaLabel ?? messages.notificationsRegion}
       ariaLive={hasAssertive ? "assertive" : "polite"}
+      dataAttributes={{
+        "data-stacked": isStacked && !paused ? "true" : undefined,
+        "data-expanded": isStacked && paused ? "true" : undefined,
+      }}
       id={props.id}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
+      ref={regionRef}
       role="region"
       style={containerStyle}
+      tabIndex={-1}
       testId={props.testId}
     >
-      {activeQueue.visible.map((item) => {
+      {activeQueue.visible.map((item, idx) => {
         const entry = activeQueue.entryMap.get(item.id);
         const actionLabel = entry?.actionLabel ?? props.actionLabel;
+        const undoLabel =
+          entry?.onUndo !== undefined ? (entry.undoLabel ?? messages.undo) : undefined;
         const isDismissible = (entry?.dismissible ?? props.dismissible) !== false;
         const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
         const currentRemaining = remainingById[item.id] ?? item.durationMs;
@@ -768,11 +431,15 @@ export function Toast(props: ToastProps): ReactElement | null {
             onDismiss={handleDismiss}
             onFocusWithinChange={handleFocusWithinChange}
             onPauseChange={setPointerHolding}
+            onUndoPress={handleUndoPress}
             paused={paused}
             reducedMotion={reducedMotion}
             remainingPercent={remainingPercent}
+            stackIndex={idx}
+            stacked={isStacked}
             testId={props.testId}
             toastAnimation={toastAnimation}
+            undoLabel={undoLabel}
             useGpuCountdown={useGpuCountdown}
           />
         );

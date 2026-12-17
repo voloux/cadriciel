@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Blockquote } from "../../../../dist/components/blockquote/index.js";
+import {
+  Blockquote,
+  BlockquoteController,
+  BlockquoteModel,
+  BlockquoteStyleResolver,
+} from "../../../../dist/components/blockquote/index.js";
 
 await describe("Blockquote", async () => {
   await it("renders semantic blockquote, author, cite, and collapsible toggle", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -53,7 +58,7 @@ await describe("Blockquote", async () => {
   });
 
   await it("supports SSR rendering", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { scheme: "dark" },
@@ -62,5 +67,31 @@ await describe("Blockquote", async () => {
     );
     assert.ok(html.includes("<blockquote"));
     assert.ok(html.includes("<cite"));
+  });
+
+  await it("toggles expanded and clamped state via BlockquoteModel and BlockquoteController", () => {
+    const model = new BlockquoteModel({
+      collapsible: true,
+      defaultExpanded: false,
+      hasAuthor: true,
+      hasCite: false,
+      systemReducedMotion: true,
+      configReducedMotion: "system",
+      durationScale: 1,
+    });
+    const controller = new BlockquoteController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().expanded, false);
+    assert.equal(controller.getState().clamped, true);
+
+    controller.toggleExpanded();
+    assert.equal(controller.getState().expanded, true);
+    assert.equal(controller.getState().clamped, false);
+
+    controller.toggleExpanded();
+    assert.equal(controller.getState().expanded, false);
+    assert.equal(controller.getState().clamped, true);
+    assert.equal(typeof BlockquoteStyleResolver.resolve, "function");
   });
 });

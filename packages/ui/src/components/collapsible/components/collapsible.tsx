@@ -1,21 +1,24 @@
-import { useCallback, useId, useMemo, useState } from "react";
+import { isValidElement, useCallback, useId, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { MotionView, useCollapsible, useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive } from "@voloux/ui/primitives";
+import { Box, Icon, PressablePrimitive, SlotPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { renderTextSlot } from "../../../utils/render-text-slot.js";
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import {
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+  TextSlot,
+} from "../../../shared/index.js";
+import { CollapsibleController } from "../controllers/collapsible_controller.js";
+import { CollapsibleStyleResolver } from "../styles/collapsible_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SurfaceInteractionState } from "@voloux/ui/surface";
-
-import type { CollapsibleProps } from "../types/collapsible-props.js";
+import type { CollapsibleProps } from "../types/collapsible_props.js";
+import type { CollapsibleState } from "../types/collapsible_state.js";
 
 export function Collapsible(props: CollapsibleProps): ReactElement {
   const {
@@ -50,171 +53,162 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
   const contentId =
     id !== undefined ? `${id}-content` : `voloux-collapsible-content-${generatedId}`;
 
-  const [uncontrolledOpen, setUncontrolledOpen] = useState<boolean>(defaultOpen);
-  const [hovered, setHovered] = useState(false);
-  const [pressed, setPressed] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const [state, controller] = useMvcController<CollapsibleState, CollapsibleController>(
+    () => new CollapsibleController({ open: controlledOpen, defaultOpen, disabled }),
+    (ctrl) => {
+      ctrl.syncOptions({ open: controlledOpen, defaultOpen, disabled });
+    },
+  );
 
-  const isControlled = controlledOpen !== undefined;
-  const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
-  const resolvedAriaExpanded = ariaExpanded ?? isOpen;
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
+  const resolvedAriaExpanded = ariaExpanded ?? state.open;
+  const surfaceState = controller.resolveSurfaceState();
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const handleToggle = useCallback((): void => {
-    if (disabled) {
-      return;
-    }
-    const nextOpen = !isOpen;
-    if (!isControlled) {
-      setUncontrolledOpen(nextOpen);
-    }
-    haptics.trigger("selection");
-    if (onOpenChange !== undefined) {
-      onOpenChange(nextOpen);
-    }
-  }, [disabled, isOpen, isControlled, haptics, onOpenChange]);
+    controller.toggle(onOpenChange, haptics.trigger);
+  }, [controller, haptics.trigger, onOpenChange]);
 
   const handleHoverIn = useCallback((): void => {
-    if (!disabled) {
-      setHovered(true);
-    }
-  }, [disabled]);
+    controller.handleHoverIn();
+  }, [controller]);
 
   const handleHoverOut = useCallback((): void => {
-    setHovered(false);
-    setPressed(false);
-  }, []);
+    controller.handleHoverOut();
+  }, [controller]);
 
   const handlePressIn = useCallback((): void => {
-    if (!disabled) {
-      setPressed(true);
-    }
-  }, [disabled]);
+    controller.handlePressIn();
+  }, [controller]);
 
   const handlePressOut = useCallback((): void => {
-    setPressed(false);
-  }, []);
+    controller.handlePressOut();
+  }, [controller]);
 
   const handleFocus = useCallback((): void => {
-    setFocused(focusModality.shouldShowFocusRing());
-  }, [focusModality]);
+    controller.handleFocus(focusModality.shouldShowFocusRing());
+  }, [controller, focusModality]);
 
   const handleBlur = useCallback((): void => {
-    setFocused(false);
-  }, []);
+    controller.handleBlur();
+  }, [controller]);
 
-  let surfaceState: SurfaceInteractionState = "rest";
-  if (disabled) {
-    surfaceState = "disabled";
-  } else if (pressed) {
-    surfaceState = "press";
-  } else if (focused) {
-    surfaceState = "focus";
-  } else if (hovered) {
-    surfaceState = "hover";
-  }
-
-  const rootStyle: PrimitiveStyle = useMemo(() => {
-    const base: PrimitiveStyle = {
-      display: "flex",
-      flexDirection: "column",
-      width: "100%",
-      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-      color: schemeTokens.foreground,
-    };
-    if (style !== undefined) {
-      return { ...base, ...style };
-    }
-    return base;
-  }, [config.typography.fontFamily, config.typography.roles.ui, schemeTokens.foreground, style]);
+  const rootStyle = useMemo(
+    () => CollapsibleStyleResolver.resolveRootStyle({ config, schemeTokens, style }),
+    [config, schemeTokens, style],
+  );
 
   const collapsible = useCollapsible({
-    open: isOpen,
+    open: state.open,
     keepMounted,
     durationMs: animateLayout ? undefined : 0,
   });
 
+  const triggerIsInteractive =
+    isValidElement(trigger) &&
+    (typeof trigger.type !== "string" || trigger.type === "button" || trigger.type === "a");
+
   return (
     <Box id={id} ref={ref} style={rootStyle} testId={testId}>
-      <PressablePrimitive
-        ariaControls={contentId}
-        ariaExpanded={resolvedAriaExpanded}
-        ariaLabel={ariaLabel}
-        disabled={disabled}
-        id={triggerId}
-        onBlur={handleBlur}
-        onFocus={handleFocus}
-        onHoverIn={handleHoverIn}
-        onHoverOut={handleHoverOut}
-        onPress={handleToggle}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        style={{
-          display: "flex",
-          width: "100%",
-          padding: 0,
-          margin: 0,
-          borderWidth: 0,
-          outlineStyle: "none",
-          backgroundColor: "transparent",
-          textAlign: "start",
-        }}
-        testId={testId !== undefined ? `${testId}-trigger` : undefined}
-        type="button"
-      >
-        <SurfaceFrame
-          as="span"
-          emphasis="ghost"
-          radius={tokens.radii.md}
-          state={surfaceState}
+      {triggerIsInteractive ? (
+        <SlotPrimitive
+          slotProps={{
+            "aria-controls": contentId,
+            "aria-expanded": resolvedAriaExpanded,
+            "aria-label": ariaLabel,
+            "data-testid": testId !== undefined ? `${testId}-trigger` : undefined,
+            disabled,
+            id: triggerId,
+            onClick: handleToggle,
+          }}
+        >
+          {trigger}
+        </SlotPrimitive>
+      ) : (
+        <PressablePrimitive
+          ariaControls={contentId}
+          ariaExpanded={resolvedAriaExpanded}
+          ariaLabel={ariaLabel}
+          disabled={disabled}
+          id={triggerId}
+          onBlur={handleBlur}
+          onFocus={handleFocus}
+          onHoverIn={handleHoverIn}
+          onHoverOut={handleHoverOut}
+          onPress={handleToggle}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
           style={{
             display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
             width: "100%",
-            paddingInline: tokens.spacing["3"] ?? 12,
-            paddingBlock: tokens.spacing["2.5"] ?? 10,
-            gap: tokens.spacing["2"] ?? 8,
-            boxSizing: "border-box",
-            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-            fontSize: tokens.typography.sm.fontSize,
-            lineHeight: `${tokens.typography.sm.lineHeight}px`,
-            fontWeight: resolveFontWeight(config.typography.weights.medium),
-            color: schemeTokens.foreground,
-            boxShadow: focused ? focusRingShadow : undefined,
+            padding: 0,
+            margin: 0,
+            borderWidth: 0,
+            outlineStyle: "none",
+            backgroundColor: "transparent",
+            textAlign: "start",
           }}
-          suppressTransform
-          tier="base"
-          tone="neutral"
+          testId={testId !== undefined ? `${testId}-trigger` : undefined}
+          type="button"
         >
-          <Box as="span" style={{ display: "inline-flex", alignItems: "center", flex: 1 }}>
-            {renderTextSlot(trigger)}
-          </Box>
-          <Box
-            ariaHidden
+          <SurfaceFrame
             as="span"
+            emphasis="ghost"
+            radius={tokens.radii.md}
+            state={surfaceState}
             style={{
-              display: "inline-flex",
+              display: "flex",
+              flexDirection: "row",
               alignItems: "center",
-              justifyContent: "center",
-              color: schemeTokens.foregroundMuted,
-              flexShrink: 0,
-              transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-              transition: reducedMotion
-                ? undefined
-                : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+              justifyContent: "space-between",
+              width: "100%",
+              paddingInline: tokens.spacing["3"] ?? 12,
+              paddingBlock: tokens.spacing["2.5"] ?? 10,
+              gap: tokens.spacing["2"] ?? 8,
+              boxSizing: "border-box",
+              fontFamily,
+              fontSize: tokens.typography.sm.fontSize,
+              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
+              color: schemeTokens.foreground,
+              boxShadow: state.focused ? focusRingShadow : undefined,
             }}
+            suppressTransform
+            tier="base"
+            tone="neutral"
           >
-            <Icon name="chevron-down" size={16} />
-          </Box>
-        </SurfaceFrame>
-      </PressablePrimitive>
+            <Box as="span" style={{ display: "inline-flex", alignItems: "center", flex: 1 }}>
+              <TextSlot content={trigger} />
+            </Box>
+            <Box
+              ariaHidden
+              as="span"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: schemeTokens.foregroundMuted,
+                flexShrink: 0,
+                transform: state.open ? "rotate(180deg)" : "rotate(0deg)",
+                transition: reducedMotion
+                  ? undefined
+                  : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+              }}
+            >
+              <Icon name="chevron-down" size={16} />
+            </Box>
+          </SurfaceFrame>
+        </PressablePrimitive>
+      )}
 
       {collapsible.isMounted ? (
         <Box
-          ariaHidden={!isOpen}
+          ariaHidden={!state.open}
           ariaLabelledBy={triggerId}
+          dataAttributes={collapsible.dataAttributes}
           id={contentId}
           role="region"
           style={{
@@ -222,8 +216,6 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
             gridTemplateRows: collapsible.isExpanded ? "1fr" : "0fr",
             opacity: collapsible.isExpanded ? 1 : 0,
             pointerEvents: collapsible.isExpanded ? undefined : "none",
-            // Collapsed-but-mounted content (keepMounted) must leave the tab order too;
-            // the delay lets the close animation finish before it disappears.
             visibility: collapsible.isExpanded ? undefined : "hidden",
             transition: animateLayout
               ? `grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard), visibility 0s linear ${collapsible.isExpanded ? "0s" : "var(--vx-motion-duration-base)"}`
@@ -238,7 +230,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
                 paddingInline: tokens.spacing["3"] ?? 12,
                 paddingBottom: tokens.spacing["3"] ?? 12,
                 paddingTop: tokens.spacing["1"] ?? 4,
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontFamily,
                 fontSize: tokens.typography.sm.fontSize,
                 lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 color: schemeTokens.foregroundMuted,

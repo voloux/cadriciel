@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-  generateConfigJsonSchema,
-  resolveConfig,
-  validPresets,
-  validateConfig,
-} from "../dist/config/index.js";
+import { ConfigController, validPresets } from "../dist/config/index.js";
 
 import type { VolouxConfig } from "../dist/config/index.js";
 
@@ -26,7 +21,7 @@ function getObjectProperty(obj: object, key: string): object {
 
 await describe("@voloux/ui/config", async () => {
   await it("validates and resolves a minimal 5-key configuration", () => {
-    const result = validateConfig(MINIMAL_CONFIG);
+    const result = ConfigController.validate(MINIMAL_CONFIG);
     assert.equal(result.ok, true);
     assert.equal(result.config.preset, "flat");
     assert.equal(result.config.geometry.touchTargetMin, 44);
@@ -36,7 +31,7 @@ await describe("@voloux/ui/config", async () => {
   await it("resolves every preset with distinct material physics", () => {
     assert.equal(validPresets.length, 16);
     for (const preset of validPresets) {
-      const resolved = resolveConfig({ ...MINIMAL_CONFIG, preset });
+      const resolved = ConfigController.resolve({ ...MINIMAL_CONFIG, preset });
       assert.equal(resolved.preset, preset);
       if (preset === "liquid-glass") {
         assert.equal(resolved.surface.material, "liquid-glass");
@@ -101,7 +96,7 @@ await describe("@voloux/ui/config", async () => {
   });
 
   await it("rejects unknown root keys, invalid bounds, and invalid surface enums", () => {
-    const invalid = validateConfig({
+    const invalid = ConfigController.validate({
       ...MINIMAL_CONFIG,
       bogusKey: true,
       palette: { brand: "not-a-color", neutral: "#64748B" },
@@ -120,7 +115,7 @@ await describe("@voloux/ui/config", async () => {
   });
 
   await it("emits a valid JSON Schema Draft 2020-12 definition", () => {
-    const schema = generateConfigJsonSchema();
+    const schema = ConfigController.generateJsonSchema();
     assert.equal(schema.$schema, "https://json-schema.org/draft/2020-12/schema");
     assert.equal(schema.additionalProperties, false);
   });
@@ -141,7 +136,7 @@ await describe("@voloux/ui/config", async () => {
       defaults: { button: { emphasis: "soft" }, toast: { position: "top-end" } },
     };
 
-    const resolved = resolveConfig(baseConfig, {
+    const resolved = ConfigController.resolve(baseConfig, {
       color: { semantic: { accent: "#8B5CF6" } },
       surface: { translucency: { blur: 32 } },
       layout: { zIndex: { toast: 4000 } },
@@ -163,7 +158,7 @@ await describe("@voloux/ui/config", async () => {
   });
 
   await it("resolves default interaction gestures, dragAndDrop, resizing, and scrubbing sub-axes", () => {
-    const resolved = resolveConfig(MINIMAL_CONFIG);
+    const resolved = ConfigController.resolve(MINIMAL_CONFIG);
     assert.deepEqual(resolved.interaction.gestures, {
       enabled: true,
       swipeThresholdPx: 48,
@@ -197,7 +192,7 @@ await describe("@voloux/ui/config", async () => {
       holdRepeatIntervalMs: 75,
     });
 
-    const overridden = resolveConfig(
+    const overridden = ConfigController.resolve(
       {
         ...MINIMAL_CONFIG,
         interaction: {
@@ -228,7 +223,7 @@ await describe("@voloux/ui/config", async () => {
   });
 
   await it("validates interaction sub-axis numeric bounds and dropPreviewStyle enum", () => {
-    const valid = validateConfig({
+    const valid = ConfigController.validate({
       ...MINIMAL_CONFIG,
       interaction: {
         gestures: {
@@ -250,7 +245,7 @@ await describe("@voloux/ui/config", async () => {
     });
     assert.equal(valid.ok, true);
 
-    const invalid = validateConfig({
+    const invalid = ConfigController.validate({
       ...MINIMAL_CONFIG,
       interaction: {
         gestures: {
@@ -291,7 +286,7 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(paths.has("/interaction/scrubbing/holdRepeatDelayMs"));
     assert.ok(paths.has("/interaction/scrubbing/holdRepeatIntervalMs"));
 
-    const schema = generateConfigJsonSchema();
+    const schema = ConfigController.generateJsonSchema();
     const properties = schema.properties;
     assert.ok(typeof properties === "object" && properties !== null && "interaction" in properties);
     const interactionSchema = Reflect.get(properties, "interaction");
@@ -309,13 +304,14 @@ await describe("@voloux/ui/config", async () => {
   });
 
   await it("resolves 16-brand color, surface, typographyScale, and component defaults extensions", () => {
-    const baseResolved = resolveConfig(MINIMAL_CONFIG);
+    const baseResolved = ConfigController.resolve(MINIMAL_CONFIG);
     assert.equal(baseResolved.color.preserveBrandSeed, false);
     assert.equal(baseResolved.color.brand.light, undefined);
     assert.equal(baseResolved.color.surface.dark, undefined);
     assert.equal(baseResolved.color.surfaceRecessed.dark, undefined);
     assert.equal(baseResolved.color.foreground.light, undefined);
     assert.equal(baseResolved.color.border.dark, undefined);
+    assert.equal(baseResolved.color.borderStrong.dark, undefined);
     assert.equal(baseResolved.surface.border.colorMode, "subtle");
     assert.equal(baseResolved.surface.elevation.shadowTint, "neutral");
     assert.equal(baseResolved.typography.headingLetterSpacing, undefined);
@@ -331,6 +327,7 @@ await describe("@voloux/ui/config", async () => {
       emphasis: "outline",
       shape: "rounded",
       borderless: false,
+      fill: "recessed",
     });
     assert.deepEqual(baseResolved.defaults.card, {
       emphasis: "soft",
@@ -346,7 +343,7 @@ await describe("@voloux/ui/config", async () => {
     assert.deepEqual(baseResolved.defaults.avatar, { shape: "circle" });
 
     for (const preset of validPresets) {
-      const resolved = resolveConfig({ ...MINIMAL_CONFIG, preset });
+      const resolved = ConfigController.resolve({ ...MINIMAL_CONFIG, preset });
       const expectedColorMode =
         preset === "brutalist" || preset === "neo-brutalist" || preset === "high-contrast"
           ? "foreground"
@@ -361,7 +358,7 @@ await describe("@voloux/ui/config", async () => {
       assert.equal(resolved.surface.elevation.shadowTint, expectedShadowTint);
     }
 
-    const brandResolved = resolveConfig(
+    const brandResolved = ConfigController.resolve(
       {
         ...MINIMAL_CONFIG,
         color: {
@@ -431,7 +428,7 @@ await describe("@voloux/ui/config", async () => {
   });
 
   await it("validates new color, surface, typographyScale, defaults fields and emits them in JSON Schema", () => {
-    const valid = validateConfig({
+    const valid = ConfigController.validate({
       ...MINIMAL_CONFIG,
       color: {
         brand: { light: "#171717", dark: "#FFFFFF" },
@@ -462,7 +459,7 @@ await describe("@voloux/ui/config", async () => {
     });
     assert.equal(valid.ok, true);
 
-    const invalid = validateConfig({
+    const invalid = ConfigController.validate({
       ...MINIMAL_CONFIG,
       color: {
         brand: { light: "nope", dark: "#FFFFFF" },
@@ -517,7 +514,7 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(paths.has("/defaults/tabs/variant"));
     assert.ok(paths.has("/defaults/avatar/shape"));
 
-    const schema = generateConfigJsonSchema();
+    const schema = ConfigController.generateJsonSchema();
     const schemaJson = JSON.stringify(schema);
     assert.ok(schemaJson.includes('"bottom-lip"'));
     assert.ok(schemaJson.includes('"preserveBrandSeed"'));
@@ -528,7 +525,7 @@ await describe("@voloux/ui/config", async () => {
   });
 
   await it("validates, resolves, and emits JSON Schema for foregroundMuted, radiusMultiplier, switch.shape, and input.borderless", () => {
-    const baseResolved = resolveConfig(MINIMAL_CONFIG);
+    const baseResolved = ConfigController.resolve(MINIMAL_CONFIG);
     assert.equal(baseResolved.color.foregroundMuted.light, undefined);
     assert.equal(baseResolved.color.foregroundMuted.dark, undefined);
     assert.equal(baseResolved.geometry.radiusMultiplier, 0.8);
@@ -536,7 +533,7 @@ await describe("@voloux/ui/config", async () => {
     assert.deepEqual(baseResolved.defaults.switch, { shape: "pill" });
     assert.equal(baseResolved.defaults.input.borderless, false);
 
-    const customResolved = resolveConfig(
+    const customResolved = ConfigController.resolve(
       {
         ...MINIMAL_CONFIG,
         color: { foregroundMuted: { light: "#52525B", dark: "#A1A1AA" } },
@@ -552,14 +549,14 @@ await describe("@voloux/ui/config", async () => {
     assert.equal(customResolved.defaults.input.borderless, true);
     assert.equal(customResolved.defaults.switch.shape, "sharp");
 
-    const zeroRadiusResolved = resolveConfig({
+    const zeroRadiusResolved = ConfigController.resolve({
       ...MINIMAL_CONFIG,
       geometryScale: { radiusMultiplier: 0 },
     });
     assert.equal(zeroRadiusResolved.geometry.radiusMultiplier, 0);
     assert.equal(zeroRadiusResolved.geometry.radiusBase, 0);
 
-    const validBoundaryMin = validateConfig({
+    const validBoundaryMin = ConfigController.validate({
       ...MINIMAL_CONFIG,
       color: { foregroundMuted: { light: "#52525B", dark: "#A1A1AA" } },
       geometryScale: { radiusMultiplier: 0 },
@@ -567,14 +564,14 @@ await describe("@voloux/ui/config", async () => {
     });
     assert.equal(validBoundaryMin.ok, true);
 
-    const validBoundaryMax = validateConfig({
+    const validBoundaryMax = ConfigController.validate({
       ...MINIMAL_CONFIG,
       geometryScale: { radiusMultiplier: 3 },
       defaults: { input: { borderless: false }, switch: { shape: "rounded" } },
     });
     assert.equal(validBoundaryMax.ok, true);
 
-    const invalid = validateConfig({
+    const invalid = ConfigController.validate({
       ...MINIMAL_CONFIG,
       color: { foregroundMuted: { light: "not-a-color", dark: 123 } },
       geometryScale: { radiusMultiplier: 3.5 },
@@ -588,7 +585,7 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(invalidPaths.has("/defaults/input/borderless"));
     assert.ok(invalidPaths.has("/defaults/switch/shape"));
 
-    const negativeMult = validateConfig({
+    const negativeMult = ConfigController.validate({
       ...MINIMAL_CONFIG,
       geometryScale: { radiusMultiplier: -0.1 },
     });
@@ -597,7 +594,7 @@ await describe("@voloux/ui/config", async () => {
       negativeMult.issues.some((issue) => issue.path === "/geometryScale/radiusMultiplier"),
     );
 
-    const nonObjectAxes = validateConfig({
+    const nonObjectAxes = ConfigController.validate({
       ...MINIMAL_CONFIG,
       geometryScale: "wide",
       defaults: { switch: "pill" },
@@ -606,7 +603,7 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(nonObjectAxes.issues.some((issue) => issue.path === "/geometryScale"));
     assert.ok(nonObjectAxes.issues.some((issue) => issue.path === "/defaults/switch"));
 
-    const schemaJson = JSON.stringify(generateConfigJsonSchema());
+    const schemaJson = JSON.stringify(ConfigController.generateJsonSchema());
     assert.ok(schemaJson.includes('"foregroundMuted"'));
     assert.ok(schemaJson.includes('"radiusMultiplier"'));
     assert.ok(schemaJson.includes('"borderless"'));
@@ -614,23 +611,23 @@ await describe("@voloux/ui/config", async () => {
   });
 
   await it("validates simplified border.style, surface.refraction, and scalar haptics/audio fields", () => {
-    const defaultResolved = resolveConfig(MINIMAL_CONFIG);
+    const defaultResolved = ConfigController.resolve(MINIMAL_CONFIG);
     assert.equal(defaultResolved.interaction.haptics, "standard");
     assert.equal(defaultResolved.interaction.audio, "none");
 
     for (const haptics of ["none", "subtle", "standard", "crisp"] as const) {
-      const res = validateConfig({ ...MINIMAL_CONFIG, interaction: { haptics } });
+      const res = ConfigController.validate({ ...MINIMAL_CONFIG, interaction: { haptics } });
       assert.equal(res.ok, true);
       assert.equal(res.config.interaction.haptics, haptics);
     }
 
     for (const audio of ["none", "subtle", "tactile"] as const) {
-      const res = validateConfig({ ...MINIMAL_CONFIG, interaction: { audio } });
+      const res = ConfigController.validate({ ...MINIMAL_CONFIG, interaction: { audio } });
       assert.equal(res.ok, true);
       assert.equal(res.config.interaction.audio, audio);
     }
 
-    const validRefraction = validateConfig({
+    const validRefraction = ConfigController.validate({
       ...MINIMAL_CONFIG,
       surface: {
         refraction: {
@@ -642,27 +639,27 @@ await describe("@voloux/ui/config", async () => {
     });
     assert.equal(validRefraction.ok, true);
 
-    const validAngleNumber = validateConfig({
+    const validAngleNumber = ConfigController.validate({
       ...MINIMAL_CONFIG,
       surface: { refraction: { specularIntensity: 2, fresnelEdge: 2, lightAngle: 135 } },
     });
     assert.equal(validAngleNumber.ok, true);
 
-    const borderStyleNone = validateConfig({
+    const borderStyleNone = ConfigController.validate({
       ...MINIMAL_CONFIG,
       surface: { border: { style: "none" } },
     });
     assert.equal(borderStyleNone.ok, false);
     assert.ok(borderStyleNone.issues.some((issue) => issue.path === "/surface/border/style"));
 
-    const gyroReactive = validateConfig({
+    const gyroReactive = ConfigController.validate({
       ...MINIMAL_CONFIG,
       surface: { refraction: { lightAngle: "gyro-reactive" } },
     });
     assert.equal(gyroReactive.ok, false);
     assert.ok(gyroReactive.issues.some((issue) => issue.path === "/surface/refraction/lightAngle"));
 
-    const invalidRefraction = validateConfig({
+    const invalidRefraction = ConfigController.validate({
       ...MINIMAL_CONFIG,
       surface: {
         refraction: {
@@ -678,14 +675,14 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(refractionPaths.has("/surface/refraction/fresnelEdge"));
     assert.ok(refractionPaths.has("/surface/refraction/lightAngle"));
 
-    const nonObjectRefraction = validateConfig({
+    const nonObjectRefraction = ConfigController.validate({
       ...MINIMAL_CONFIG,
       surface: { refraction: "glossy" },
     });
     assert.equal(nonObjectRefraction.ok, false);
     assert.ok(nonObjectRefraction.issues.some((issue) => issue.path === "/surface/refraction"));
 
-    const legacyObjects = validateConfig({
+    const legacyObjects = ConfigController.validate({
       ...MINIMAL_CONFIG,
       interaction: {
         haptics: { enabled: true, intensity: "standard" },
@@ -697,7 +694,7 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(legacyPaths.has("/interaction/haptics"));
     assert.ok(legacyPaths.has("/interaction/audio"));
 
-    const invalidScalars = validateConfig({
+    const invalidScalars = ConfigController.validate({
       ...MINIMAL_CONFIG,
       interaction: { haptics: "intense", audio: "loud" },
     });
@@ -706,7 +703,7 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(invalidScalarPaths.has("/interaction/haptics"));
     assert.ok(invalidScalarPaths.has("/interaction/audio"));
 
-    const schema = generateConfigJsonSchema();
+    const schema = ConfigController.generateJsonSchema();
     const schemaJson = JSON.stringify(schema);
     assert.equal(schemaJson.includes('"chromaticAberration"'), false);
     assert.equal(schemaJson.includes('"gyro-reactive"'), false);

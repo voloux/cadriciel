@@ -12,8 +12,8 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "check-types": "tsc --project tsconfig.json --noEmit",
-    "test": "node -e \"\""
+    "check-types": "tsc --project tsconfig.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
+    "test": "node --test ./tests/*.test.ts"
   },
   "dependencies": {
     "happy-dom": "21.0.4",

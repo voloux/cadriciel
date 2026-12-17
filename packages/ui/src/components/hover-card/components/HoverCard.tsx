@@ -1,0 +1,362 @@
+import { isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+
+import { GesturePhysicsController } from "@voloux/ui/core";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { Box, MeasuredView, PortalPrimitive, SlotPrimitive } from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+
+import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { DomInteractionController } from "../../../shared/index.js";
+import { defaultHoverCardAnchorRect } from "../constants/default_hover_card_anchor_rect.js";
+import { defaultHoverCardCloseDelayMs } from "../constants/default_hover_card_close_delay_ms.js";
+import { defaultHoverCardFloatingRect } from "../constants/default_hover_card_floating_rect.js";
+import { defaultHoverCardOpenDelayMs } from "../constants/default_hover_card_open_delay_ms.js";
+import { useHoverCardDisclosure } from "../hooks/use_hover_card_disclosure.js";
+import { HoverCardOriginStyleResolver } from "../styles/hover_card_origin_style_resolver.js";
+
+import type { ReactElement } from "react";
+
+import type { BoundingRect } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { HoverCardKeyEvent } from "../types/hover_card_key_event.js";
+import type { HoverCardProps } from "../types/hover_card_props.js";
+
+export function HoverCard(props: HoverCardProps): ReactElement {
+  const {
+    trigger,
+    content,
+    open,
+    defaultOpen,
+    onOpenChange,
+    openDelayMs = defaultHoverCardOpenDelayMs,
+    closeDelayMs = defaultHoverCardCloseDelayMs,
+    placement = "bottom",
+    disabled,
+    portalDisabled,
+    ariaLabel,
+    id,
+    testId,
+    style,
+    ref,
+  } = props;
+
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const { direction } = useVolouxContext();
+  const reducedMotion = useReducedMotion();
+  const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const isRtl = direction === "rtl";
+  const cardId = useId();
+  const isDisabled = disabled === true;
+  const panelRef = useRef<unknown>(null);
+  const lastLeavePointRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
+  const lastMovePointRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
+  const corridorActiveRef = useRef(false);
+
+  const [anchorRect, setAnchorRect] = useState<BoundingRect>(defaultHoverCardAnchorRect);
+  const [floatingRect, setFloatingRect] = useState<BoundingRect>(defaultHoverCardFloatingRect);
+
+  const disclosure = useHoverCardDisclosure({
+    open,
+    defaultOpen,
+    onOpenChange,
+    openDelayMs,
+    closeDelayMs,
+    disabled: isDisabled,
+  });
+
+  const presence = usePresence(disclosure.isOpen, { exitDurationMs: 160, elementRef: panelRef });
+  const isExiting = presence.phase === "exiting";
+
+  const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
+    if (rect.width > 0 || rect.height > 0) {
+      setAnchorRect(rect);
+    }
+  }, []);
+
+  const handleFloatingMeasure = useCallback((rect: BoundingRect): void => {
+    if (rect.width > 0 || rect.height > 0) {
+      setFloatingRect(rect);
+    }
+  }, []);
+
+  const cardOffset = tokens.spacing["2"] ?? 8;
+
+  const floatingPosition = useFloatingPosition({
+    open: disclosure.isOpen,
+    anchorRect,
+    floatingRect,
+    placement,
+    direction,
+    offset: cardOffset,
+  });
+
+  const isInline = portalDisabled ?? false;
+
+  const handleKeyDown = useCallback(
+    (event: HoverCardKeyEvent): void => {
+      if (event.key === "Escape" && disclosure.isOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        disclosure.closeImmediately();
+      }
+    },
+    [disclosure],
+  );
+
+  const {
+    isOpen: isCardOpen,
+    closeImmediately,
+    handleTriggerPointerLeave: rawTriggerPointerLeave,
+    handleContentPointerEnter: rawContentPointerEnter,
+  } = disclosure;
+
+  const handleTriggerPointerLeave = useCallback(
+    (event?: { readonly clientX?: number; readonly clientY?: number }): void => {
+      if (isCardOpen && event?.clientX !== undefined && event.clientY !== undefined) {
+        const leavePt = { x: event.clientX, y: event.clientY };
+        lastLeavePointRef.current = leavePt;
+        lastMovePointRef.current = leavePt;
+        corridorActiveRef.current = true;
+      }
+      rawTriggerPointerLeave();
+    },
+    [isCardOpen, rawTriggerPointerLeave],
+  );
+
+  const handleContentPointerEnter = useCallback((): void => {
+    corridorActiveRef.current = false;
+    lastLeavePointRef.current = null;
+    lastMovePointRef.current = null;
+    rawContentPointerEnter();
+  }, [rawContentPointerEnter]);
+
+  useEffect(() => {
+    const hostDocument = DomInteractionController.getHostDocument();
+    if (!isCardOpen || hostDocument === undefined) {
+      corridorActiveRef.current = false;
+      return undefined;
+    }
+    const onDocumentKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        closeImmediately();
+      }
+    };
+    const onDocumentPointerMove = (event: PointerEvent): void => {
+      if (!corridorActiveRef.current) {
+        return;
+      }
+      const origin = lastLeavePointRef.current;
+      const prev = lastMovePointRef.current ?? origin;
+      const panelNode = panelRef.current;
+      const getRect: unknown =
+        panelNode !== null && typeof panelNode === "object"
+          ? Reflect.get(panelNode, "getBoundingClientRect")
+          : undefined;
+      if (origin === null || prev === null || typeof getRect !== "function") {
+        return;
+      }
+      const rawRect: unknown = Reflect.apply(getRect, panelNode, []);
+      if (rawRect === null || typeof rawRect !== "object") {
+        return;
+      }
+      const leftVal: unknown = Reflect.get(rawRect, "left");
+      const topVal: unknown = Reflect.get(rawRect, "top");
+      const widthVal: unknown = Reflect.get(rawRect, "width");
+      const heightVal: unknown = Reflect.get(rawRect, "height");
+      if (
+        typeof leftVal !== "number" ||
+        typeof topVal !== "number" ||
+        typeof widthVal !== "number" ||
+        typeof heightVal !== "number"
+      ) {
+        return;
+      }
+      const targetRect = { x: leftVal, y: topVal, width: widthVal, height: heightVal };
+      const nextPt = { x: event.clientX, y: event.clientY };
+      lastMovePointRef.current = nextPt;
+      const inCorridor = GesturePhysicsController.isPointInSafeHoverCorridor(
+        nextPt,
+        origin,
+        targetRect,
+        12,
+      );
+      const movingToward = GesturePhysicsController.isPointerMovingTowardRect(
+        prev,
+        nextPt,
+        targetRect,
+      );
+      if (inCorridor && movingToward) {
+        rawContentPointerEnter();
+      } else if (!inCorridor) {
+        corridorActiveRef.current = false;
+        rawTriggerPointerLeave();
+      }
+    };
+    hostDocument.addEventListener("keydown", onDocumentKeyDown);
+    hostDocument.addEventListener("pointermove", onDocumentPointerMove);
+    return (): void => {
+      hostDocument.removeEventListener("keydown", onDocumentKeyDown);
+      hostDocument.removeEventListener("pointermove", onDocumentPointerMove);
+    };
+  }, [isCardOpen, closeImmediately, rawContentPointerEnter, rawTriggerPointerLeave]);
+
+  const containerStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      position: "relative",
+      display: "inline-flex",
+      flexDirection: "column",
+    };
+    if (style !== undefined) {
+      return { ...base, ...style };
+    }
+    return base;
+  }, [style]);
+
+  const bridgeStyle: PrimitiveStyle = useMemo(
+    () => ({
+      ...floatingPosition.floatingCssVars,
+      position: isInline ? "absolute" : "fixed",
+      left: isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x,
+      top: isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y,
+      zIndex: config.layout.zIndex.popover,
+      pointerEvents: presence.exitingProps.style?.pointerEvents,
+    }),
+    [
+      floatingPosition.floatingCssVars,
+      isInline,
+      floatingPosition.x,
+      floatingPosition.y,
+      anchorRect.x,
+      anchorRect.y,
+      config.layout.zIndex.popover,
+      presence.exitingProps.style?.pointerEvents,
+    ],
+  );
+
+  let triggerTabIndex: number | undefined = undefined;
+  if (!isValidElement(trigger)) {
+    triggerTabIndex = isDisabled ? -1 : 0;
+  }
+
+  let cardAnimation: string | undefined;
+  if (!isMotionReduced) {
+    cardAnimation = isExiting
+      ? "vx-scale-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards"
+      : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
+  }
+
+  const hoverBridgeStyle = useMemo((): PrimitiveStyle => {
+    const activePlacement = floatingPosition.placement;
+    if (activePlacement.startsWith("top")) {
+      return { position: "absolute", bottom: -cardOffset, left: 0, right: 0, height: cardOffset };
+    }
+    if (activePlacement.startsWith("bottom")) {
+      return { position: "absolute", top: -cardOffset, left: 0, right: 0, height: cardOffset };
+    }
+    if (activePlacement.startsWith("left")) {
+      return { position: "absolute", right: -cardOffset, top: 0, bottom: 0, width: cardOffset };
+    }
+    return { position: "absolute", left: -cardOffset, top: 0, bottom: 0, width: cardOffset };
+  }, [floatingPosition.placement, cardOffset]);
+
+  const triggerIsInteractive =
+    isValidElement(trigger) &&
+    (typeof trigger.type !== "string" || trigger.type === "button" || trigger.type === "a");
+
+  return (
+    <Box id={id} onKeyDown={handleKeyDown} ref={ref} style={containerStyle} testId={testId}>
+      <MeasuredView onMeasure={handleAnchorMeasure}>
+        {triggerIsInteractive ? (
+          <SlotPrimitive
+            slotProps={{
+              "aria-describedby": disclosure.isOpen ? cardId : undefined,
+              "data-testid": testId !== undefined ? `${testId}-trigger` : undefined,
+              onBlur: disclosure.handleBlur,
+              onFocus: disclosure.handleFocus,
+              onPointerEnter: disclosure.handleTriggerPointerEnter,
+              onPointerLeave: handleTriggerPointerLeave,
+            }}
+          >
+            {trigger}
+          </SlotPrimitive>
+        ) : (
+          <Box
+            ariaDescribedBy={disclosure.isOpen ? cardId : undefined}
+            onBlur={disclosure.handleBlur}
+            onFocus={disclosure.handleFocus}
+            onPointerEnter={disclosure.handleTriggerPointerEnter}
+            onPointerLeave={handleTriggerPointerLeave}
+            style={{ display: "inline-flex" }}
+            tabIndex={triggerTabIndex}
+            testId={testId !== undefined ? `${testId}-trigger` : undefined}
+          >
+            {trigger}
+          </Box>
+        )}
+      </MeasuredView>
+
+      {presence.isMounted ? (
+        <PortalPrimitive
+          disabled={isInline}
+          layer={config.layout.zIndex.popover}
+          visible={presence.isMounted}
+        >
+          <Box
+            dataAttributes={{
+              ...presence.dataAttributes,
+              ...floatingPosition.floatingDataAttributes,
+            }}
+            inert={presence.exitingProps.inert}
+            onBlur={disclosure.handleBlur}
+            onFocus={disclosure.handleFocus}
+            onKeyDown={handleKeyDown}
+            onPointerEnter={handleContentPointerEnter}
+            onPointerLeave={disclosure.handleContentPointerLeave}
+            ref={panelRef}
+            style={bridgeStyle}
+          >
+            <Box ariaHidden style={hoverBridgeStyle} />
+            <MeasuredView onMeasure={handleFloatingMeasure}>
+              <SurfaceFrame
+                emphasis="soft"
+                padding={tokens.spacing["3"] ?? 12}
+                radius={tokens.radii.lg}
+                style={{
+                  minWidth: 240,
+                  maxWidth: 340,
+                  boxSizing: "border-box",
+                  transformOrigin:
+                    floatingPosition.transformOrigin.length > 0
+                      ? floatingPosition.transformOrigin
+                      : HoverCardOriginStyleResolver.resolve({
+                          placement: floatingPosition.placement,
+                          isRtl,
+                        }),
+                  animation: cardAnimation,
+                }}
+                tier="floating"
+                tone="neutral"
+              >
+                <Box
+                  ariaLabel={ariaLabel ?? "Preview card"}
+                  id={cardId}
+                  role="region"
+                  testId={testId !== undefined ? `${testId}-content` : undefined}
+                >
+                  {content}
+                </Box>
+              </SurfaceFrame>
+            </MeasuredView>
+          </Box>
+        </PortalPrimitive>
+      ) : null}
+    </Box>
+  );
+}

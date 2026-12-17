@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Button, Stack, Text, Toast, VolouxProvider } from "@voloux/ui";
 import { useColorScheme } from "@voloux/ui/surface";
 
-import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
+import { ambientMeshBackground } from "../../constants/ambient_mesh_background.js";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps, ReactElement } from "react";

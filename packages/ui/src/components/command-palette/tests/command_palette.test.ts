@@ -1,0 +1,285 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+import { BaseController, BaseModel } from "@voloux/ui/core";
+import { VolouxProvider } from "@voloux/ui/surface";
+
+import {
+  CommandPalette,
+  CommandPaletteController,
+  CommandPaletteModel,
+} from "../../../../dist/components/command-palette/index.js";
+
+import type { CommandPaletteItem } from "../../../../dist/components/command-palette/index.js";
+
+const COMMAND_ITEMS: readonly CommandPaletteItem[] = [
+  { id: "new-file", label: "New File", shortcut: "⌘N" },
+  {
+    id: "theme",
+    label: "Switch Theme",
+    children: [
+      { id: "theme-light", label: "Light Theme" },
+      { id: "theme-dark", label: "Dark Theme" },
+    ],
+  },
+  { id: "settings", label: "Open Settings", shortcut: "⌘," },
+];
+
+const renderPalette = (open: boolean) =>
+  createElement(
+    VolouxProvider,
+    { config: { preset: "elevated", motion: { reducedMotion: "instant" } } },
+    createElement(CommandPalette, {
+      open,
+      portalDisabled: true,
+      items: COMMAND_ITEMS,
+      testId: "cmd-reset",
+    }),
+  );
+
+await describe("CommandPalette", async () => {
+  await it("supports keyboard navigation, nested sub-page stack, Backspace pop, and selection", () => {
+    const selectedIds: string[] = [];
+    const openChanges: boolean[] = [];
+
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: COMMAND_ITEMS,
+          recentIds: ["settings"],
+          testId: "cmd",
+          onSelect: (item: CommandPaletteItem) => {
+            selectedIds.push(item.id);
+          },
+          onOpenChange: (nextOpen: boolean) => {
+            openChanges.push(nextOpen);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const input = view.getByTestId("cmd-input");
+      const firstRecent = view.getByTestId("cmd-item-settings");
+      assert.equal(firstRecent.getAttribute("aria-selected"), "true");
+
+      // Move down twice: index 0 (settings) -> 1 (new-file) -> 2 (theme)
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      });
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      });
+      // Enter pushes sub-page for "theme"
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+
+      const backButton = view.getByTestId("cmd-back");
+      assert.ok(backButton.textContent.includes("Switch Theme"));
+      assert.equal(view.getByTestId("cmd-item-theme-light").getAttribute("role"), "option");
+
+      // Backspace on empty query pops sub-page
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+      });
+      assert.equal(view.getByTestId("cmd-item-new-file").getAttribute("role"), "option");
+
+      // Escape closes palette
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      assert.deepEqual(openChanges, [false]);
+      assert.deepEqual(selectedIds, []);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("selects leaf command on Enter and supports SSR", () => {
+    const selectedIds: string[] = [];
+
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: COMMAND_ITEMS,
+          testId: "cmd-select",
+          onSelect: (item: CommandPaletteItem) => {
+            selectedIds.push(item.id);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const input = view.getByTestId("cmd-select-input");
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+      assert.deepEqual(selectedIds, ["new-file"]);
+    } finally {
+      view.unmount();
+    }
+
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          items: COMMAND_ITEMS,
+          ariaLabel: "Quick actions",
+        }),
+      ),
+    );
+    assert.ok(html.includes('aria-label="Quick actions"'));
+    assert.ok(html.includes("New File"));
+  });
+
+  await it("renders Kbd shortcut badges, fuzzy Highlight marks, and clear-search empty state", () => {
+    const richItems: readonly CommandPaletteItem[] = [
+      { id: "new-file", label: "New File", description: "Create a document", shortcut: "Cmd+K" },
+      {
+        id: "settings",
+        label: "Open Settings",
+        description: "Configure preferences",
+        shortcut: "⌘,",
+      },
+    ];
+
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: richItems,
+          testId: "cmd-rich",
+        }),
+      ),
+    );
+
+    try {
+      // Kbd shortcut badges render <kbd> elements
+      const shortcutBadge = view.getByTestId("cmd-rich-shortcut-new-file");
+      const kbdNodes = shortcutBadge.querySelectorAll("kbd");
+      assert.equal(kbdNodes.length, 2);
+
+      // Footer navigation hints render
+      const footer = view.getByTestId("cmd-rich-footer");
+      assert.ok(footer.textContent.includes("Navigate"));
+      assert.ok(footer.textContent.includes("Select"));
+      assert.ok(footer.textContent.includes("Close"));
+
+      // Fuzzy match highlighting renders <mark> spans
+      const input = view.getByTestId("cmd-rich-input");
+      assert.ok(input instanceof HTMLInputElement);
+      const nativeValueSetter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      assert.ok(nativeValueSetter !== undefined);
+
+      const triggerInputChange = (nextValue: string): void => {
+        nativeValueSetter.call(input, nextValue);
+        const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
+        assert.ok(propsKey !== undefined);
+        const reactProps: unknown = Reflect.get(input, propsKey);
+        assert.ok(
+          typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps,
+        );
+        const handler: unknown = Reflect.get(reactProps, "onChange");
+        if (typeof handler !== "function") {
+          throw new TypeError("Expected onChange handler");
+        }
+        act(() => {
+          Reflect.apply(handler, undefined, [{ currentTarget: input, target: input }]);
+        });
+      };
+
+      triggerInputChange("Set");
+
+      const highlightedLabel = view.getByTestId("cmd-rich-highlight-label-settings");
+      const marks = highlightedLabel.querySelectorAll("mark");
+      assert.ok(marks.length > 0);
+      assert.equal(marks[0]?.textContent, "Set");
+
+      // Empty state with clear search button
+      triggerInputChange("zzzz-no-match");
+
+      const emptyBox = view.getByTestId("cmd-rich-empty");
+      assert.ok(emptyBox.textContent.includes("No commands match 'zzzz-no-match'"));
+
+      const clearBtn = view.getByTestId("cmd-rich-clear-search");
+      act(() => {
+        clearBtn.click();
+      });
+
+      assert.equal(input.value, "");
+      assert.ok(view.container.querySelector('[data-testid="cmd-rich-item-new-file"]') !== null);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("keeps focus in the search field when a command with children is clicked and reopens on the root page", () => {
+    const view = DomTestController.renderWeb(renderPalette(true));
+
+    try {
+      const input = view.getByTestId("cmd-reset-input");
+      const themeItem = view.getByTestId("cmd-reset-item-theme");
+      act(() => {
+        themeItem.focus();
+        themeItem.click();
+      });
+      // The clicked row unmounts with the root page; focus must not fall back to <body>.
+      assert.ok(view.query('[data-testid="cmd-reset-back"]') !== null);
+      assert.equal(document.activeElement, input);
+
+      view.rerender(renderPalette(false));
+      assert.equal(view.query('[data-testid="cmd-reset-input"]'), null);
+
+      view.rerender(renderPalette(true));
+      assert.equal(view.query('[data-testid="cmd-reset-back"]'), null);
+      assert.ok(view.query('[data-testid="cmd-reset-item-new-file"]') !== null);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("extends BaseModel and BaseController with FuzzyMatcher, DisclosureController, and RovingFocusController", () => {
+    const model = new CommandPaletteModel({
+      open: true,
+      items: COMMAND_ITEMS,
+      recentIds: ["settings"],
+    });
+    const controller = new CommandPaletteController(model);
+
+    assert.ok(model instanceof BaseModel);
+    assert.ok(controller instanceof BaseController);
+    assert.equal(controller.isDisclosureOpen(), true);
+    assert.equal(controller.getState().activeItemId, "settings");
+
+    controller.handleKeyDown(
+      { key: "ArrowDown", preventDefault: () => undefined },
+      { inputNode: null },
+    );
+    assert.equal(controller.getState().activeItemId, "new-file");
+
+    controller.changeQuery("theme");
+    assert.equal(controller.getState().filteredItems.length, 1);
+    assert.equal(controller.getState().filteredItems[0]?.item.id, "theme");
+  });
+});

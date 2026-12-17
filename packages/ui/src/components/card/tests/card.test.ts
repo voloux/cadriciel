@@ -3,17 +3,23 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Card } from "../../../../dist/components/card/index.js";
+import {
+  Card,
+  CardController,
+  CardModel,
+  isFocusFromDescendant,
+  isNestedInteractiveEvent,
+} from "../../../../dist/components/card/index.js";
 
 await describe("Card", async () => {
   await it("renders polymorphic slots and stops press propagation from nested controls", () => {
     let cardPressCount = 0;
     let nestedButtonCount = 0;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -105,7 +111,7 @@ await describe("Card", async () => {
   });
 
   await it("renders cleanly in SSR with concentric radius attributes", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "liquid-glass" } },
@@ -122,7 +128,7 @@ await describe("Card", async () => {
   });
 
   await it("uses config.defaults.card emphasis, tier, and radius while explicit props take precedence", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -170,5 +176,30 @@ await describe("Card", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("manages interaction state and nested event guards via CardModel and CardController", () => {
+    const model = new CardModel({ disabled: false, selected: false });
+    const controller = new CardController(model);
+    let pressCount = 0;
+
+    assert.equal(controller.resolveSurfaceState(true), "rest");
+    controller.handleHoverIn();
+    assert.equal(controller.resolveSurfaceState(true), "hover");
+
+    assert.equal(
+      controller.handleClick({}, true, () => {
+        pressCount += 1;
+      }),
+      true,
+    );
+    assert.equal(pressCount, 1);
+
+    const nestedTarget = { tagName: "BUTTON", parentElement: null };
+    assert.equal(isNestedInteractiveEvent({ target: nestedTarget, currentTarget: {} }), true);
+    assert.equal(isFocusFromDescendant({ target: nestedTarget, currentTarget: {} }), true);
+
+    controller.syncExternal(true, false);
+    assert.equal(controller.resolveSurfaceState(true), "disabled");
   });
 });

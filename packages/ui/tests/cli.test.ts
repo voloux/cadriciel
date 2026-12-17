@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, mock } from "node:test";
 
-import { runVolouxCli } from "../dist/cli/index.js";
+import { CliOutputView, VolouxCliController } from "../dist/cli/index.js";
+
+async function runVolouxCli(rawArgs: readonly string[]): Promise<number> {
+  return new VolouxCliController(new CliOutputView()).run(rawArgs);
+}
 
 function writeBrandSeedConfig(path: string, contrast: string): void {
   writeFileSync(

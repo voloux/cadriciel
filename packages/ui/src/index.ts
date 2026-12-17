@@ -1,47 +1,128 @@
 export {
-  collectConfigIssues,
-  generateConfigJsonSchema,
-  mergeConfig,
+  ConfigController,
+  ConfigModel,
+  ConfigSchemaModel,
+  configSchema,
+  defaultBreakpoints,
+  defaultMotionProfiles,
+  defaultZIndex,
   presetDefinitions,
-  resolveConfig,
   validPresets,
-  validateConfig,
 } from "@voloux/ui/config";
+export {
+  BaseController,
+  BaseModel,
+  BaseStyleResolver,
+  BaseView,
+  CollectionController,
+  CollectionModel,
+  DevDiagnosticsController,
+  DisclosureController,
+  DisclosureModel,
+  ElectronAdapterContext,
+  ElectronBridgeController,
+  FormFieldController,
+  FormFieldModel,
+  InputModalityController,
+  InputModalityModel,
+  InteractionController,
+  InteractionModel,
+  LiveAnnouncerController,
+  LiveAnnouncerModel,
+  LocaleNumberParser,
+  MediaPlaybackController,
+  MediaPlaybackModel,
+  OverlayStackController,
+  OverlayStackModel,
+  PresentationController,
+  PresentationModel,
+  RangeController,
+  RangeModel,
+  RovingFocusController,
+  RovingFocusModel,
+  RuntimePlatformModel,
+  SelectionController,
+  SelectionModel,
+  ShortcutRegistryController,
+  ShortcutRegistryModel,
+  TemporalController,
+  TemporalModel,
+  UnicodeTextHelper,
+  UrlSanitizer,
+  composeEventHandlers,
+  composeRefs,
+  createOpenChangeDetails,
+  isComposingKeyEvent,
+  mergeProps,
+  useMvcController,
+} from "@voloux/ui/core";
+export {
+  VolouxI18nContext,
+  VolouxI18nProvider,
+  enMessages,
+  formatMessage,
+  useVolouxMessages,
+} from "@voloux/ui/i18n";
 export {
   ClipboardAdapterContext,
   IconAdapterContext,
   IconDefaultsContext,
+  IconRegistryController,
+  LandmarkPrimitive,
+  PlatformDetectorController,
+  SlotPrimitive,
   VectorRendererAdapterContext,
+  VisuallyHidden,
   bootstrapIconNames,
   bootstrapIconPaths,
-  isBootstrapIconName,
 } from "@voloux/ui/primitives";
 export {
+  BreakpointController,
+  BreakpointModel,
+  LiveAnnouncerContext,
+  LiveAnnouncerRegion,
+  ScopedCssVarsView,
+  SurfaceRecipeController,
+  SurfaceRecipeModel,
+  ThemeController,
+  ThemeInitScriptView,
+  ThemeModel,
   VolouxProvider,
+  VolouxThemeScript,
   useBreakpoint,
   useColorScheme,
   useConcentricRadius,
+  useLiveAnnouncer,
+  usePrefersContrast,
+  useResolvedDirection,
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
 export {
-  auditTokenContrast,
-  compileTokens,
-  emitNativeTokenModule,
-  emitTailwindThemeCss,
-  emitWebCss,
+  ColorSpaceController,
+  ContrastAuditController,
+  ContrastGuardModel,
+  MotionCssVarsView,
+  NativeTokenModuleView,
+  OklchColorModel,
+  RuntimeCssView,
+  TailwindThemeCssView,
+  TokenCompilerController,
+  TokenSetModel,
+  WebCssView,
 } from "@voloux/ui/tokens";
 
 export { Icon } from "./components/icon/index.js";
 
-export { useDoubleTap } from "./hooks/use-double-tap.js";
-export { useLongPress } from "./hooks/use-long-press.js";
-export { usePinchPanZoom } from "./hooks/use-pinch-pan-zoom.js";
-export { usePullToRefresh } from "./hooks/use-pull-to-refresh.js";
-export { useResizeHandle } from "./hooks/use-resize-handle.js";
-export { useScrubDrag } from "./hooks/use-scrub-drag.js";
-export { useSwipeGesture } from "./hooks/use-swipe-gesture.js";
-export { useTactileFeedback } from "./hooks/use-tactile-feedback.js";
+export { useDoubleTap } from "./hooks/use_double_tap.js";
+export { useKeyboardShortcut } from "./hooks/use_keyboard_shortcut.js";
+export { useLongPress } from "./hooks/use_long_press.js";
+export { usePinchPanZoom } from "./hooks/use_pinch_pan_zoom.js";
+export { usePullToRefresh } from "./hooks/use_pull_to_refresh.js";
+export { useResizeHandle } from "./hooks/use_resize_handle.js";
+export { useScrubDrag } from "./hooks/use_scrub_drag.js";
+export { useSwipeGesture } from "./hooks/use_swipe_gesture.js";
+export { useTactileFeedback } from "./hooks/use_tactile_feedback.js";
 
 export {
   ActionBar,
@@ -88,6 +169,12 @@ export {
   CurrencyInput,
   FormField,
   FormFieldContext,
+  FormFieldControl,
+  FormFieldDescription,
+  FormFieldError,
+  FormFieldLabel,
+  FormFieldRoot,
+  FormFieldValidity,
   MarkdownInput,
   NumberInput,
   OtpInput,
@@ -150,6 +237,7 @@ export {
   Modal,
   Popover,
   Tooltip,
+  TooltipGroup,
 } from "./domains/overlays.js";
 export {
   Checkbox,
@@ -202,8 +290,46 @@ export type {
   VolouxConfig,
   VolouxPreset,
 } from "@voloux/ui/config";
-export type { BootstrapIconName, IconProps, IconSize } from "@voloux/ui/primitives";
-export type { BreakpointName, BreakpointState, VolouxProviderProps } from "@voloux/ui/surface";
+export type {
+  ElectronAdapter,
+  ElectronContextMenuItem,
+  ElectronFileDialogOptions,
+  ElectronSelectedFile,
+  ElectronWindowInsets,
+  InputModality,
+  LiveAnnouncement,
+  LiveAnnouncerState,
+  OpenChangeDetails,
+  OpenChangeReason,
+  OverlayStackRecord,
+  RuntimePlatformKind,
+  RuntimePlatformState,
+  ShortcutBinding,
+  ShortcutKeyEvent,
+  ShortcutOptions,
+} from "@voloux/ui/core";
+export type {
+  VolouxI18nContextValue,
+  VolouxI18nProviderProps,
+  VolouxMessages,
+} from "@voloux/ui/i18n";
+export type {
+  BootstrapIconName,
+  IconProps,
+  IconSize,
+  LandmarkPrimitiveProps,
+  SlotPrimitiveProps,
+  SlotRenderProp,
+  VisuallyHiddenProps,
+} from "@voloux/ui/primitives";
+export type {
+  BreakpointName,
+  BreakpointState,
+  LiveAnnouncerRegionProps,
+  ThemeInitScriptOptions,
+  VolouxProviderProps,
+  VolouxThemeScriptProps,
+} from "@voloux/ui/surface";
 export type {
   CompiledTokenSet,
   ContrastAuditEntry,

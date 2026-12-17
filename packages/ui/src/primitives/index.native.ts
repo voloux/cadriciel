@@ -1,61 +1,235 @@
-export { AudioPrimitive } from "./components/audio-primitive.native.js";
-export { Box } from "./components/box.native.js";
-export { FilePickerPrimitive } from "./components/file-picker-primitive.native.js";
-export { FocusScopePrimitive } from "./components/focus-scope-primitive.native.js";
-export { Icon } from "./components/icon.native.js";
-export { MeasuredView } from "./components/measured-view.native.js";
-export { MediaPrimitive } from "./components/media-primitive.native.js";
-export { PortalPrimitive } from "./components/portal-primitive.native.js";
-export { PressablePrimitive } from "./components/pressable-primitive.native.js";
-export { SafeAreaPrimitive } from "./components/safe-area-primitive.native.js";
-export { ScrollViewPrimitive } from "./components/scroll-view-primitive.native.js";
-export { StructuralIcon } from "./components/structural-icon.native.js";
-export { TextInputPrimitive } from "./components/text-input-primitive.native.js";
-export { TextPrimitive } from "./components/text-primitive.native.js";
-export { VectorCanvas } from "./components/vector-canvas.native.js";
-export { VideoPrimitive } from "./components/video-primitive.native.js";
-export { bootstrapIconNames } from "./constants/bootstrap-icon-names.js";
-export { bootstrapIconPaths } from "./constants/bootstrap-icon-paths.js";
-export { structuralIconPaths } from "./constants/structural-icon-paths.js";
-export { structuralToBootstrapIconMap } from "./constants/structural-to-bootstrap-icon-map.js";
-export { ClipboardAdapterContext } from "./context/clipboard-adapter-context.js";
-export { IconAdapterContext } from "./context/icon-adapter-context.js";
-export { IconDefaultsContext } from "./context/icon-defaults-context.js";
-export { VectorRendererAdapterContext } from "./context/vector-renderer-adapter-context.js";
-export { useClipboard } from "./hooks/use-clipboard.native.js";
-export { useKeyboardHeight } from "./hooks/use-keyboard-height.native.js";
-export { useOutsidePress } from "./hooks/use-outside-press.native.js";
-export { useViewport } from "./hooks/use-viewport.native.js";
-export { isApplePlatform } from "./utils/is-apple-platform.native.js";
-export { isBootstrapIconName } from "./utils/is-bootstrap-icon-name.js";
-export { normalizeNativeTextStyle } from "./utils/normalize-native-text-style.js";
-export { normalizeNativeViewStyle } from "./utils/normalize-native-view-style.js";
+export {
+  ElectronAdapterContext,
+  ElectronBridgeController,
+  RuntimePlatformModel,
+} from "@voloux/ui/core";
 
-export type { AudioPrimitiveProps } from "./types/audio-primitive-props.js";
-export type { BootstrapIconName } from "./types/bootstrap-icon-name.js";
-export type { BootstrapIconPathEntry } from "./types/bootstrap-icon-path-entry.js";
-export type { BoxProps } from "./types/box-props.js";
-export type { FilePickerPrimitiveProps } from "./types/file-picker-primitive-props.js";
-export type { FocusScopePrimitiveProps } from "./types/focus-scope-primitive-props.js";
-export type { ClipboardAdapter } from "./types/clipboard-adapter.js";
-export type { IconAdapter } from "./types/icon-adapter.js";
-export type { IconDefaults } from "./types/icon-defaults.js";
-export type { IconProps } from "./types/icon-props.js";
-export type { IconSize } from "./types/icon-size.js";
-export type { MeasuredViewProps } from "./types/measured-view-props.js";
-export type { MediaPrimitiveProps } from "./types/media-primitive-props.js";
-export type { NormalizedNativeViewStyle } from "./types/normalized-native-view-style.js";
-export type { PortalPrimitiveProps } from "./types/portal-primitive-props.js";
-export type { PressablePrimitiveProps } from "./types/pressable-primitive-props.js";
-export type { PrimitiveStyle } from "./types/primitive-style.js";
-export type { SafeAreaPrimitiveProps } from "./types/safe-area-primitive-props.js";
-export type { ScrollViewPrimitiveProps } from "./types/scroll-view-primitive-props.js";
-export type { StructuralIconName } from "./types/structural-icon-name.js";
-export type { StructuralIconProps } from "./types/structural-icon-props.js";
-export type { TextInputPrimitiveProps } from "./types/text-input-primitive-props.js";
-export type { TextPrimitiveProps } from "./types/text-primitive-props.js";
-export type { VectorCanvasProps } from "./types/vector-canvas-props.js";
-export type { VectorPathCommand } from "./types/vector-path-command.js";
-export type { VectorRendererAdapter } from "./types/vector-renderer-adapter.js";
-export type { VideoPrimitiveProps } from "./types/video-primitive-props.js";
-export type { ViewportSize } from "./types/viewport-size.js";
+export {
+  AudioPrimitive,
+  AudioPrimitiveController,
+  AudioPrimitiveModel,
+} from "./components/audio-primitive/index.native.js";
+export { Box, BoxController, BoxModel } from "./components/box/index.native.js";
+export {
+  FilePickerPrimitive,
+  FilePickerPrimitiveController,
+  FilePickerPrimitiveModel,
+} from "./components/file-picker-primitive/index.native.js";
+export {
+  FocusScopeDepthContext,
+  FocusScopePrimitive,
+  FocusScopePrimitiveController,
+  FocusScopePrimitiveModel,
+} from "./components/focus-scope-primitive/index.native.js";
+export {
+  bootstrapIconNames,
+  bootstrapIconPaths,
+  Icon,
+  IconAdapterContext,
+  IconController,
+  IconDefaultsContext,
+  IconModel,
+  IconRegistryController,
+} from "./components/icon/index.native.js";
+export { LandmarkPrimitive } from "./components/landmark-primitive/index.native.js";
+export {
+  MeasuredView,
+  MeasuredViewController,
+  MeasuredViewModel,
+} from "./components/measured-view/index.native.js";
+export {
+  MediaPrimitive,
+  MediaPrimitiveController,
+  MediaPrimitiveModel,
+} from "./components/media-primitive/index.native.js";
+export { NativeSelectPrimitive } from "./components/native-select-primitive/index.native.js";
+export {
+  PortalLayerContext,
+  PortalPrimitive,
+  PortalPrimitiveController,
+  PortalPrimitiveModel,
+} from "./components/portal-primitive/index.native.js";
+export {
+  PressablePrimitive,
+  PressablePrimitiveController,
+  PressablePrimitiveModel,
+} from "./components/pressable-primitive/index.native.js";
+export {
+  RichTextInputPrimitive,
+  RichTextInputPrimitiveController,
+  RichTextInputStyleResolver,
+  richTextInputMode,
+} from "./components/rich-text-input-primitive/index.native.js";
+export {
+  SafeAreaPrimitive,
+  SafeAreaPrimitiveController,
+  SafeAreaPrimitiveModel,
+} from "./components/safe-area-primitive/index.native.js";
+export {
+  ScrollViewPrimitive,
+  ScrollViewPrimitiveController,
+  ScrollViewPrimitiveModel,
+} from "./components/scroll-view-primitive/index.native.js";
+export { SlotPrimitive } from "./components/slot-primitive/index.native.js";
+export {
+  StructuralIcon,
+  StructuralIconController,
+  StructuralIconModel,
+  structuralIconPaths,
+  structuralToBootstrapIconMap,
+} from "./components/structural-icon/index.native.js";
+export {
+  TextInputPrimitive,
+  TextInputPrimitiveController,
+  TextInputPrimitiveModel,
+} from "./components/text-input-primitive/index.native.js";
+export {
+  TextPrimitive,
+  TextPrimitiveController,
+  TextPrimitiveModel,
+} from "./components/text-primitive/index.native.js";
+export {
+  VectorCanvas,
+  VectorCanvasController,
+  VectorCanvasModel,
+  VectorRendererAdapterContext,
+} from "./components/vector-canvas/index.native.js";
+export {
+  VideoPrimitive,
+  VideoPrimitiveController,
+  VideoPrimitiveModel,
+} from "./components/video-primitive/index.native.js";
+export { VisuallyHidden } from "./components/visually-hidden/index.native.js";
+export { ClipboardAdapterContext } from "./context/clipboard_adapter_context.js";
+export { ClipboardController } from "./controllers/clipboard_controller.js";
+export { KeyboardHeightController } from "./controllers/keyboard_height_controller.js";
+export { NativeStyleNormalizerController } from "./controllers/native_style_normalizer_controller.js";
+export { OutsidePressController } from "./controllers/outside_press_controller.js";
+export { PlatformDetectorController } from "./controllers/platform_detector_controller.native.js";
+export { ViewportController } from "./controllers/viewport_controller.js";
+export { useClipboard } from "./hooks/use_clipboard.native.js";
+export { useKeyboardHeight } from "./hooks/use_keyboard_height.native.js";
+export { useOutsidePress } from "./hooks/use_outside_press.native.js";
+export { useViewport } from "./hooks/use_viewport.native.js";
+export { ClipboardModel } from "./models/clipboard_model.js";
+export { KeyboardHeightModel } from "./models/keyboard_height_model.js";
+export { OutsidePressModel } from "./models/outside_press_model.js";
+export { ViewportModel } from "./models/viewport_model.js";
+
+export type {
+  ElectronAdapter,
+  ElectronContextMenuItem,
+  ElectronFileDialogOptions,
+  ElectronSelectedFile,
+  ElectronWindowInsets,
+  RuntimePlatformKind,
+  RuntimePlatformState,
+} from "@voloux/ui/core";
+
+export type {
+  AudioPrimitiveProps,
+  AudioPrimitiveState,
+} from "./components/audio-primitive/index.native.js";
+export type {
+  BoxPointerEvent,
+  BoxProps,
+  BoxState,
+  BoxWheelEvent,
+  PrimitiveKeyEvent,
+} from "./components/box/index.native.js";
+export type {
+  FilePickerPrimitiveProps,
+  FilePickerPrimitiveState,
+  FilePickerRenderControls,
+  PickedFileInfo,
+} from "./components/file-picker-primitive/index.native.js";
+export type {
+  FocusScopePrimitiveProps,
+  FocusScopePrimitiveState,
+  OverlayStackEntry,
+} from "./components/focus-scope-primitive/index.native.js";
+export type {
+  BootstrapIconName,
+  BootstrapIconPathEntry,
+  IconAdapter,
+  IconDefaults,
+  IconProps,
+  IconSize,
+  IconState,
+} from "./components/icon/index.native.js";
+export type { LandmarkPrimitiveProps } from "./components/landmark-primitive/index.native.js";
+export type {
+  MeasuredViewProps,
+  MeasuredViewState,
+  WindowMeasurable,
+} from "./components/measured-view/index.native.js";
+export type {
+  MediaPrimitiveProps,
+  MediaPrimitiveState,
+} from "./components/media-primitive/index.native.js";
+export type {
+  NativeSelectOption,
+  NativeSelectPrimitiveProps,
+} from "./components/native-select-primitive/index.native.js";
+export type {
+  PortalPrimitiveProps,
+  PortalPrimitiveState,
+} from "./components/portal-primitive/index.native.js";
+export type {
+  HitSlopInsets,
+  PressableKeyEvent,
+  PressablePrimitiveProps,
+  PressablePrimitiveState,
+} from "./components/pressable-primitive/index.native.js";
+export type {
+  RichTextInputHandle,
+  RichTextInputKeyEvent,
+  RichTextInputPrimitiveProps,
+  RichTextInputTheme,
+} from "./components/rich-text-input-primitive/index.native.js";
+export type {
+  SafeAreaEdge,
+  SafeAreaPrimitiveProps,
+  SafeAreaPrimitiveState,
+} from "./components/safe-area-primitive/index.native.js";
+export type {
+  ScrollMetrics,
+  ScrollViewPrimitiveProps,
+  ScrollViewPrimitiveState,
+} from "./components/scroll-view-primitive/index.native.js";
+export type {
+  SlotPrimitiveProps,
+  SlotRenderProp,
+} from "./components/slot-primitive/index.native.js";
+export type {
+  StructuralIconName,
+  StructuralIconProps,
+  StructuralIconState,
+} from "./components/structural-icon/index.native.js";
+export type {
+  TextInputKeyEvent,
+  TextInputPrimitiveProps,
+  TextInputPrimitiveState,
+} from "./components/text-input-primitive/index.native.js";
+export type {
+  TextPrimitiveProps,
+  TextPrimitiveState,
+} from "./components/text-primitive/index.native.js";
+export type {
+  VectorCanvasProps,
+  VectorCanvasState,
+  VectorPathCommand,
+  VectorRendererAdapter,
+} from "./components/vector-canvas/index.native.js";
+export type {
+  VideoPrimitiveProps,
+  VideoPrimitiveState,
+} from "./components/video-primitive/index.native.js";
+export type { VisuallyHiddenProps } from "./components/visually-hidden/index.native.js";
+export type { ClipboardAdapter } from "./types/clipboard_adapter.js";
+export type { ClipboardState } from "./types/clipboard_state.js";
+export type { KeyboardHeightState } from "./types/keyboard_height_state.js";
+export type { NormalizedNativeViewStyle } from "./types/normalized_native_view_style.js";
+export type { OutsidePressState } from "./types/outside_press_state.js";
+export type { PrimitiveStyle } from "./types/primitive_style.js";
+export type { ViewportSize } from "./types/viewport_size.js";

@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Modal } from "../../../../dist/components/modal/index.js";
+import {
+  Modal,
+  ModalController,
+  ModalMaxWidthStyleResolver,
+  ModalModel,
+} from "../../../../dist/components/modal/index.js";
 
 const hasHandle = (enabled: boolean): boolean => {
   const testId = enabled ? "resize-on" : "resize-off";
-  const tree = renderWeb(
+  const tree = DomTestController.renderWeb(
     createElement(
       VolouxProvider,
       { config: { preset: "elevated", interaction: { resizing: { enabled } } } },
@@ -26,7 +31,7 @@ const hasHandle = (enabled: boolean): boolean => {
 
 await describe("Modal", async () => {
   await it("renders centered dialog with role, aria-modal, title, description, and nesting recession scale", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -58,7 +63,7 @@ await describe("Modal", async () => {
       const motion = document.querySelector('[data-testid="settings-modal-motion"]');
       assert.ok(motion instanceof HTMLElement);
       const expectedScale = 0.96 ** 2;
-      assert.ok(motion.style.transform.includes(`scale(${expectedScale})`));
+      assert.ok(motion.style.transform.includes(`scale(${String(expectedScale)})`));
     } finally {
       tree.unmount();
     }
@@ -67,7 +72,7 @@ await describe("Modal", async () => {
   await it("dismisses on backdrop click and Escape, and respects closeOnBackdrop=false", () => {
     let openChanges: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -95,19 +100,21 @@ await describe("Modal", async () => {
 
       const backdrop = document.querySelector('[data-testid="dismiss-modal-backdrop"]');
       assert.ok(backdrop instanceof HTMLElement);
-      backdrop.click();
+      act(() => {
+        backdrop.click();
+      });
       assert.deepEqual(openChanges, [false]);
 
       const scope = document.querySelector('[data-testid="dismiss-modal-focus-scope"]');
       assert.ok(scope instanceof HTMLElement);
-      dispatchKey(scope, "Escape");
+      DomTestController.dispatchKey(scope, "Escape");
       assert.deepEqual(openChanges, [false, false]);
     } finally {
       tree.unmount();
     }
 
     openChanges = [];
-    const lockedTree = renderWeb(
+    const lockedTree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -138,7 +145,7 @@ await describe("Modal", async () => {
   });
 
   await it("returns null when closed and supports SSR", () => {
-    const closedHtml = renderSsr(
+    const closedHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -147,7 +154,7 @@ await describe("Modal", async () => {
     );
     assert.equal(closedHtml.includes("Hidden body"), false);
 
-    const openHtml = renderSsr(
+    const openHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -161,5 +168,37 @@ await describe("Modal", async () => {
   await it("renders the resize handle only while config.interaction.resizing is enabled", () => {
     assert.equal(hasHandle(true), true);
     assert.equal(hasHandle(false), false);
+  });
+
+  await it("manages disclosure state, backdrop/escape dismissal, and max width via ModalModel and ModalController", () => {
+    const openChanges: boolean[] = [];
+    const model = new ModalModel(true);
+    const controller = new ModalController(model);
+
+    controller.syncOptions({
+      open: true,
+      closeOnBackdrop: true,
+      closeOnEscape: true,
+      draggable: false,
+      doubleTapWindowMs: 300,
+      onOpenChange: (next) => {
+        openChanges.push(next);
+      },
+    });
+
+    assert.equal(controller.isModalOpen(), true);
+    assert.equal(ModalController.computeRecessionScale(2), 0.96 ** 2);
+    assert.equal(ModalController.computeRecessionTranslateY(2), -24);
+    assert.equal(ModalMaxWidthStyleResolver.resolve("lg"), 720);
+    assert.equal(ModalMaxWidthStyleResolver.resolve("full"), "calc(100vw - 32px)");
+
+    controller.handlePanelPointerDown();
+    controller.handleBackdropClick();
+    assert.deepEqual(openChanges, []);
+
+    controller.handleBackdropPointerDown();
+    controller.handleBackdropClick();
+    assert.deepEqual(openChanges, [false]);
+    assert.equal(controller.isModalOpen(), false);
   });
 });

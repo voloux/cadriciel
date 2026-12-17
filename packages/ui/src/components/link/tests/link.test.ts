@@ -3,15 +3,15 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Link } from "../../../../dist/components/link/index.js";
+import { Link, LinkController, LinkModel } from "../../../../dist/components/link/index.js";
 
 await describe("Link", async () => {
   await it("renders anchor with target=_blank, rel=noopener noreferrer, and external icon", () => {
     let clicked = 0;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -47,7 +47,7 @@ await describe("Link", async () => {
   });
 
   await it("renders SSR markup cleanly", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "brutalist" } },
@@ -56,5 +56,24 @@ await describe("Link", async () => {
     );
     assert.ok(html.includes('href="/pricing"'));
     assert.ok(html.includes("Pricing"));
+  });
+
+  await it("manages hover, focus, and underline visibility via LinkModel and LinkController", () => {
+    const model = new LinkModel({ disabled: false });
+    const controller = new LinkController(model);
+
+    assert.equal(controller.shouldShowUnderline("always"), true);
+    assert.equal(controller.shouldShowUnderline("none"), false);
+    assert.equal(controller.shouldShowUnderline("hover"), false);
+
+    controller.handleHoverIn();
+    assert.equal(controller.shouldShowUnderline("hover"), true);
+
+    controller.handleHoverOut();
+    controller.handleFocus(true);
+    assert.equal(controller.shouldShowUnderline("hover"), true);
+
+    controller.syncDisabled(true);
+    assert.equal(controller.canTriggerPress(), false);
   });
 });

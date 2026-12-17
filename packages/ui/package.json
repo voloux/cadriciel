@@ -22,6 +22,10 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
+      "electron": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
       "browser": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
@@ -43,10 +47,58 @@
       "types": "./dist/core/index.d.ts",
       "default": "./dist/core/index.js"
     },
+    "./i18n": {
+      "types": "./dist/i18n/index.d.ts",
+      "default": "./dist/i18n/index.js"
+    },
+    "./i18n/locales/en": {
+      "types": "./dist/i18n/constants/en_messages.d.ts",
+      "default": "./dist/i18n/constants/en_messages.js"
+    },
+    "./i18n/locales/es": {
+      "types": "./dist/i18n/constants/es_messages.d.ts",
+      "default": "./dist/i18n/constants/es_messages.js"
+    },
+    "./i18n/locales/fr": {
+      "types": "./dist/i18n/constants/fr_messages.d.ts",
+      "default": "./dist/i18n/constants/fr_messages.js"
+    },
+    "./i18n/locales/de": {
+      "types": "./dist/i18n/constants/de_messages.d.ts",
+      "default": "./dist/i18n/constants/de_messages.js"
+    },
+    "./i18n/locales/ja": {
+      "types": "./dist/i18n/constants/ja_messages.d.ts",
+      "default": "./dist/i18n/constants/ja_messages.js"
+    },
+    "./i18n/locales/zh": {
+      "types": "./dist/i18n/constants/zh_messages.d.ts",
+      "default": "./dist/i18n/constants/zh_messages.js"
+    },
+    "./i18n/locales/ar": {
+      "types": "./dist/i18n/constants/ar_messages.d.ts",
+      "default": "./dist/i18n/constants/ar_messages.js"
+    },
+    "./i18n/locales/he": {
+      "types": "./dist/i18n/constants/he_messages.d.ts",
+      "default": "./dist/i18n/constants/he_messages.js"
+    },
+    "./i18n/locales/pt": {
+      "types": "./dist/i18n/constants/pt_messages.d.ts",
+      "default": "./dist/i18n/constants/pt_messages.js"
+    },
+    "./i18n/locales/ko": {
+      "types": "./dist/i18n/constants/ko_messages.d.ts",
+      "default": "./dist/i18n/constants/ko_messages.js"
+    },
     "./motion": {
       "react-native": {
         "types": "./dist/motion/index.native.d.ts",
         "default": "./dist/motion/index.native.js"
+      },
+      "electron": {
+        "types": "./dist/motion/index.electron.d.ts",
+        "default": "./dist/motion/index.electron.js"
       },
       "browser": {
         "types": "./dist/motion/index.web.d.ts",
@@ -62,6 +114,10 @@
         "types": "./dist/surface/index.native.d.ts",
         "default": "./dist/surface/index.native.js"
       },
+      "electron": {
+        "types": "./dist/surface/index.electron.d.ts",
+        "default": "./dist/surface/index.electron.js"
+      },
       "browser": {
         "types": "./dist/surface/index.web.d.ts",
         "default": "./dist/surface/index.web.js"
@@ -76,6 +132,10 @@
         "types": "./dist/primitives/index.native.d.ts",
         "default": "./dist/primitives/index.native.js"
       },
+      "electron": {
+        "types": "./dist/primitives/index.electron.d.ts",
+        "default": "./dist/primitives/index.electron.js"
+      },
       "browser": {
         "types": "./dist/primitives/index.web.d.ts",
         "default": "./dist/primitives/index.web.js"
@@ -88,6 +148,10 @@
     "./cli": {
       "types": "./dist/cli/index.d.ts",
       "default": "./dist/cli/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     },
     "./layout": {
       "types": "./dist/domains/layout.d.ts",
@@ -144,7 +208,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.build.json && tsc --project tsconfig.cli.json",
     "check-types": "tsc --project tsconfig.build.json --noEmit && tsc --project tsconfig.cli.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
-    "test": "node --test ./src/components/*/tests/*.test.ts ./tests/*.test.ts"
+    "test": "node --test \"./src/**/tests/*.test.ts\" \"./tests/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "26.6.12",

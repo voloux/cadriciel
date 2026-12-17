@@ -1,0 +1,403 @@
+import { BaseController } from "@voloux/ui/core";
+import { AudioContextController } from "@voloux/ui/motion";
+
+import { InteractiveSurfaceModel } from "../models/interactive_surface_model.js";
+
+import type { CSSProperties } from "react";
+
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+
+import type { SurfaceInteractionState } from "../../../types/surface_interaction_state.js";
+import type { InteractiveSurfaceProps } from "../types/interactive_surface_props.js";
+import type { InteractiveSurfaceState } from "../types/interactive_surface_state.js";
+import type { MagnetOffset } from "../types/magnet_offset.js";
+import type { SplitNativeStyles } from "../types/split_native_styles.js";
+import type { SplitWebStyles } from "../types/split_web_styles.js";
+
+export class InteractiveSurfaceController extends BaseController<
+  InteractiveSurfaceState,
+  InteractiveSurfaceModel
+> {
+  static readonly #HOISTED_LAYOUT_KEYS: ReadonlySet<string> = new Set([
+    "width",
+    "flex",
+    "flexGrow",
+    "flexShrink",
+    "alignSelf",
+  ]);
+
+  readonly #rippleTimers = new Map<number, ReturnType<typeof globalThis.setTimeout>>();
+  #hadPointerDown = false;
+  #nextRippleId = 0;
+  #moveRafId: number | null = null;
+  #pendingMagnet: MagnetOffset | null = null;
+
+  constructor(model: InteractiveSurfaceModel = new InteractiveSurfaceModel()) {
+    super(model);
+  }
+
+  static deriveInteractionState(
+    disabled: boolean | undefined,
+    loading: boolean | undefined,
+    hovered: boolean,
+    pressed: boolean,
+  ): SurfaceInteractionState {
+    if (disabled === true) {
+      return "disabled";
+    }
+    if (loading === true) {
+      return "loading";
+    }
+    if (pressed) {
+      return "press";
+    }
+    if (hovered) {
+      return "hover";
+    }
+    return "rest";
+  }
+
+  static splitWebStyles(extraStyle: InteractiveSurfaceProps["style"]): SplitWebStyles {
+    if (extraStyle === undefined) {
+      return {
+        buttonLayout: {},
+        display: undefined,
+        hasWidth: false,
+        hasOverflow: false,
+        strippedFrameStyle: undefined,
+      };
+    }
+    const buttonLayout: Record<string, unknown> = {};
+    const frame: Record<string, unknown> = {};
+    let display: string | undefined;
+    let hasWidth = false;
+    let hasOverflow = false;
+    let hasFrame = false;
+
+    const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(extraStyle);
+    for (const [key, value] of entries) {
+      if (value === undefined) {
+        continue;
+      }
+      if (InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key)) {
+        buttonLayout[key] = value;
+        if (key === "width") {
+          hasWidth = true;
+        }
+      } else {
+        if (key === "display" && typeof value === "string") {
+          display = value;
+        } else if (key === "overflow") {
+          hasOverflow = true;
+        }
+        frame[key] = value;
+        hasFrame = true;
+      }
+    }
+    return {
+      buttonLayout,
+      display,
+      hasWidth,
+      hasOverflow,
+      strippedFrameStyle: hasFrame ? frame : undefined,
+    };
+  }
+
+  static splitNativeStyles(extraStyle: InteractiveSurfaceProps["style"]): SplitNativeStyles {
+    if (extraStyle === undefined) {
+      return { pressableStyle: undefined, frameStyle: undefined };
+    }
+    const pressable: Record<string, unknown> = {};
+    const frame: Record<string, unknown> = {};
+    let hasPressable = false;
+    let hasFrame = false;
+
+    const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(extraStyle);
+    for (const [key, value] of entries) {
+      if (value === undefined) {
+        continue;
+      }
+      if (InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key)) {
+        pressable[key] = value;
+        hasPressable = true;
+      } else {
+        frame[key] = value;
+        hasFrame = true;
+      }
+    }
+
+    return {
+      pressableStyle: hasPressable ? pressable : undefined,
+      frameStyle: hasFrame ? frame : undefined,
+    };
+  }
+
+  static buildButtonResetStyle(
+    layout: SplitWebStyles,
+    isNativelyDisabled: boolean,
+    isLoading: boolean,
+    magnetOffset: MagnetOffset,
+    magnetism: number,
+    reducedMotion: ResolvedVolouxConfig["motion"]["reducedMotion"],
+    durationScale: number,
+    hovered: boolean,
+  ): CSSProperties {
+    const hasMagnet = magnetOffset.x !== 0 || magnetOffset.y !== 0;
+    let cursor: CSSProperties["cursor"] = "pointer";
+    if (isNativelyDisabled) {
+      cursor = "not-allowed";
+    } else if (isLoading) {
+      cursor = "progress";
+    }
+    const style: CSSProperties = {
+      all: "unset",
+      display: layout.display ?? "inline-flex",
+      boxSizing: "border-box",
+      userSelect: "none",
+      cursor,
+    };
+    Object.assign(style, layout.buttonLayout);
+    if (hasMagnet) {
+      style.transform = `translate3d(${magnetOffset.x}px, ${magnetOffset.y}px, 0)`;
+    }
+    if (magnetism > 0 && reducedMotion !== "instant" && durationScale > 0) {
+      style.transition = hovered
+        ? "transform 40ms linear"
+        : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
+    }
+    return style;
+  }
+
+  static buildFrameStyle(
+    layout: SplitWebStyles,
+    pressEffect: string,
+  ): CSSProperties | Record<string, unknown> | undefined {
+    const needsOverflow = pressEffect === "ripple" && !layout.hasOverflow;
+    const needsFillWidth = layout.hasWidth;
+    if (!needsOverflow && !needsFillWidth) {
+      return layout.strippedFrameStyle;
+    }
+    const base: Record<string, unknown> =
+      layout.strippedFrameStyle !== undefined ? { ...layout.strippedFrameStyle } : {};
+    if (needsFillWidth) {
+      base.width = "100%";
+    }
+    if (needsOverflow) {
+      base.overflow = "hidden";
+    }
+    return base;
+  }
+
+  static playAudioTick(profile: "subtle" | "tactile"): void {
+    // One AudioContext for the whole page, shared with useTactileAudio (browsers cap live contexts).
+    const ctx = AudioContextController.getSharedAudioContext();
+    if (ctx === null) {
+      return;
+    }
+    try {
+      if (ctx.state === "suspended") {
+        // A context created before the first user gesture stays suspended until resumed.
+        void InteractiveSurfaceController.#resumeAudioContext(ctx);
+      }
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = profile === "tactile" ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(profile === "tactile" ? 520 : 820, now);
+      gain.gain.setValueAtTime(profile === "tactile" ? 0.045 : 0.025, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (profile === "tactile" ? 0.024 : 0.016));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.03);
+    } catch {
+      // Ignore autoplay or headless audio restrictions
+    }
+  }
+
+  static async #resumeAudioContext(ctx: AudioContext): Promise<void> {
+    try {
+      await ctx.resume();
+    } catch {
+      // Autoplay policy can still refuse; the tick is simply skipped.
+    }
+  }
+
+  handlePointerEnter(isDisabled: boolean, onHoverChange?: (hovered: boolean) => void): void {
+    if (isDisabled) {
+      return;
+    }
+    this.model.setHovered(true);
+    if (onHoverChange !== undefined) {
+      onHoverChange(true);
+    }
+  }
+
+  handleHoverOut(onHoverChange?: (hovered: boolean) => void): void {
+    this.model.setHovered(false);
+    if (onHoverChange !== undefined) {
+      onHoverChange(false);
+    }
+  }
+
+  handlePointerLeave(onHoverChange?: (hovered: boolean) => void): void {
+    this.#hadPointerDown = false;
+    this.#cancelMoveRaf();
+    this.#pendingMagnet = null;
+    this.model.resetPointerLeave();
+    if (onHoverChange !== undefined) {
+      onHoverChange(false);
+    }
+  }
+
+  handlePressDown(isDisabled: boolean): boolean {
+    if (isDisabled) {
+      return false;
+    }
+    this.#hadPointerDown = true;
+    this.model.setPressed(true);
+    return true;
+  }
+
+  handlePressUp(): void {
+    this.#hadPointerDown = false;
+    this.model.setPressed(false);
+  }
+
+  handleKeyDown(isDisabled: boolean, key: string): void {
+    this.#hadPointerDown = false;
+    if (!isDisabled && (key === " " || key === "Enter")) {
+      this.model.setPressed(true);
+    }
+  }
+
+  handleKeyUp(key: string): void {
+    if (key === " " || key === "Enter") {
+      this.model.setPressed(false);
+    }
+  }
+
+  spawnRipple(
+    clientX: number,
+    clientY: number,
+    rect: {
+      readonly left: number;
+      readonly top: number;
+      readonly width: number;
+      readonly height: number;
+    },
+    rippleDurationMs: number,
+  ): void {
+    const size = Math.max(rect.width, rect.height, 40);
+    const x = rect.width > 0 ? clientX - rect.left : size / 2;
+    const y = rect.height > 0 ? clientY - rect.top : size / 2;
+    this.#nextRippleId += 1;
+    const id = this.#nextRippleId;
+    const evicted = this.model.addRipple({ id, x, y, size });
+    for (const item of evicted) {
+      const oldTimer = this.#rippleTimers.get(item.id);
+      if (oldTimer !== undefined) {
+        globalThis.clearTimeout(oldTimer);
+        this.#rippleTimers.delete(item.id);
+      }
+    }
+    const timer = globalThis.setTimeout(() => {
+      this.#rippleTimers.delete(id);
+      this.model.removeRipple(id);
+    }, rippleDurationMs);
+    this.#rippleTimers.set(id, timer);
+  }
+
+  removeRipple(id: number): void {
+    const timer = this.#rippleTimers.get(id);
+    if (timer !== undefined) {
+      globalThis.clearTimeout(timer);
+      this.#rippleTimers.delete(id);
+    }
+    this.model.removeRipple(id);
+  }
+
+  scheduleMagnetMove(
+    clientX: number,
+    clientY: number,
+    rect: {
+      readonly left: number;
+      readonly top: number;
+      readonly width: number;
+      readonly height: number;
+    },
+    magnetism: number,
+  ): void {
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const nx = Math.max(-1, Math.min(1, (clientX - cx) / (rect.width / 2)));
+    const ny = Math.max(-1, Math.min(1, (clientY - cy) / (rect.height / 2)));
+    const maxShift = magnetism * 6;
+    this.#pendingMagnet = {
+      x: Number((nx * maxShift).toFixed(2)),
+      y: Number((ny * maxShift).toFixed(2)),
+    };
+    if (this.#moveRafId === null) {
+      if (typeof globalThis.requestAnimationFrame === "function") {
+        this.#moveRafId = globalThis.requestAnimationFrame(() => {
+          this.#moveRafId = null;
+          this.#flushPendingMove();
+        });
+      } else {
+        this.#flushPendingMove();
+      }
+    }
+  }
+
+  handleFocus(
+    isBlocked: boolean,
+    focusVisibility: string,
+    onFocusChange?: (focused: boolean) => void,
+  ): void {
+    if (isBlocked) {
+      return;
+    }
+    const shouldShowRing = focusVisibility === "always" || !this.#hadPointerDown;
+    this.#hadPointerDown = false;
+    this.model.setFocusVisible(shouldShowRing);
+    if (onFocusChange !== undefined) {
+      onFocusChange(true);
+    }
+  }
+
+  handleBlur(onFocusChange?: (focused: boolean) => void): void {
+    this.#hadPointerDown = false;
+    this.model.resetBlur();
+    if (onFocusChange !== undefined) {
+      onFocusChange(false);
+    }
+  }
+
+  protected override onUnmount(): void {
+    for (const timer of this.#rippleTimers.values()) {
+      globalThis.clearTimeout(timer);
+    }
+    this.#rippleTimers.clear();
+    this.#cancelMoveRaf();
+    this.#pendingMagnet = null;
+  }
+
+  #cancelMoveRaf(): void {
+    if (this.#moveRafId !== null && typeof globalThis.cancelAnimationFrame === "function") {
+      globalThis.cancelAnimationFrame(this.#moveRafId);
+      this.#moveRafId = null;
+    }
+  }
+
+  #flushPendingMove(): void {
+    const pending = this.#pendingMagnet;
+    this.#pendingMagnet = null;
+    if (pending === null) {
+      return;
+    }
+    this.model.setMagnetOffset(pending);
+  }
+}

@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Badge, Button, Card, Grid, Image, Stack, Text, VolouxProvider } from "@voloux/ui";
 import { useColorScheme } from "@voloux/ui/surface";
 
-import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
-import { sampleMedia } from "../../constants/sample-media.js";
+import { ambientMeshBackground } from "../../constants/ambient_mesh_background.js";
+import { sampleMedia } from "../../constants/sample_media.js";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactElement } from "react";

@@ -3,14 +3,14 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Icon } from "../../../../dist/components/icon/index.js";
+import { Icon, IconController, IconModel } from "../../../../dist/components/icon/index.js";
 
 await describe("Icon", async () => {
   await it("renders Bootstrap Icons inside VolouxProvider with size presets and default decorative accessibility", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -50,7 +50,7 @@ await describe("Icon", async () => {
   });
 
   await it("resolves semantic tones and explicit color overrides from VolouxProvider", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -82,7 +82,7 @@ await describe("Icon", async () => {
   });
 
   await it("applies rotation, flip, spin, and RTL mirroring transforms", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { layout: { direction: "rtl" } } },
@@ -116,7 +116,7 @@ await describe("Icon", async () => {
   });
 
   await it("switches to role=img with aria-label when ariaLabel is provided", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -139,17 +139,29 @@ await describe("Icon", async () => {
   });
 
   await it("renders special converted icons such as heart-fill and opencollective via SSR", () => {
-    const heartHtml = renderSsr(
+    const heartHtml = DomTestController.renderSsr(
       createElement(VolouxProvider, null, createElement(Icon, { name: "heart-fill" })),
     );
     assert.ok(heartHtml.includes('data-vx-icon="heart-fill"'));
     assert.ok(heartHtml.includes('data-vx-icon-set="bootstrap"'));
     assert.ok(heartHtml.includes('fill-rule="evenodd"'));
 
-    const openCollectiveHtml = renderSsr(
+    const openCollectiveHtml = DomTestController.renderSsr(
       createElement(VolouxProvider, null, createElement(Icon, { name: "opencollective" })),
     );
     assert.ok(openCollectiveHtml.includes('data-vx-icon="opencollective"'));
     assert.ok(openCollectiveHtml.includes('fill-opacity="0.4"'));
+  });
+
+  await it("tracks decorative state via IconModel and IconController", () => {
+    const model = new IconModel({ name: "star-fill" });
+    const controller = new IconController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().isDecorative, true);
+
+    controller.syncOptions({ name: "bell-fill", ariaLabel: "Alerts" });
+    assert.equal(controller.getState().name, "bell-fill");
+    assert.equal(controller.getState().isDecorative, false);
   });
 });

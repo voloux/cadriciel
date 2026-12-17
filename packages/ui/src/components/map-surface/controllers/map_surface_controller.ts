@@ -1,0 +1,256 @@
+import { BaseController } from "@voloux/ui/core";
+
+import { mapSurfaceDefaults } from "../constants/map_surface_defaults.js";
+import { MapSurfaceModel } from "../models/map_surface_model.js";
+
+import type { BoundingRect } from "@voloux/ui/core";
+import type { HapticEvent } from "@voloux/ui/motion";
+
+import type { MapCoordinate } from "../types/map_coordinate.js";
+import type { MapKeyEvent } from "../types/map_key_event.js";
+import type { MapMarker } from "../types/map_marker.js";
+import type { MapRectProvider } from "../types/map_rect_provider.js";
+import type { MapSurfaceOptions } from "../types/map_surface_options.js";
+import type { MapSurfaceState } from "../types/map_surface_state.js";
+import type { MapWheelEvent } from "../types/map_wheel_event.js";
+
+export class MapSurfaceController extends BaseController<MapSurfaceState, MapSurfaceModel> {
+  #wheelDelta = 0;
+  #viewportNode: MapRectProvider | null = null;
+
+  constructor(modelOrOptions?: MapSurfaceModel | MapSurfaceOptions) {
+    super(
+      modelOrOptions instanceof MapSurfaceModel
+        ? modelOrOptions
+        : new MapSurfaceModel(modelOrOptions),
+    );
+  }
+
+  static #isRectProvider(node: unknown): node is MapRectProvider {
+    return (
+      typeof node === "object" &&
+      node !== null &&
+      "getBoundingClientRect" in node &&
+      typeof node.getBoundingClientRect === "function"
+    );
+  }
+
+  syncOptions(options: MapSurfaceOptions): void {
+    this.model.syncOptions(options);
+  }
+
+  setViewportNode(node: unknown): void {
+    this.#viewportNode = MapSurfaceController.#isRectProvider(node) ? node : null;
+  }
+
+  handleViewportMeasure(rect: BoundingRect): void {
+    if (rect.width > 0) {
+      this.model.setMeasuredWidth(rect.width);
+    }
+  }
+
+  commitCenter(next: MapCoordinate, onCenterChange?: (center: MapCoordinate) => void): void {
+    const clamped = this.model.commitCenter(next);
+    onCenterChange?.(clamped);
+  }
+
+  updateZoom(
+    nextZoom: number,
+    onZoomChange?: (zoom: number) => void,
+    onHaptic?: (event: HapticEvent) => void,
+  ): void {
+    const { clamped, hitBoundary } = this.model.updateZoom(nextZoom);
+    onHaptic?.(hitBoundary ? "boundary" : "selection");
+    onZoomChange?.(clamped);
+  }
+
+  handleSelectMarker(
+    markerId: string | null,
+    markers: readonly MapMarker[],
+    callbacks: {
+      readonly onSelectMarker?: ((id: string | null) => void) | undefined;
+      readonly onCenterChange?: ((center: MapCoordinate) => void) | undefined;
+      readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    this.model.selectMarker(markerId);
+    callbacks.onHaptic?.("selection");
+    if (markerId !== null) {
+      const found = markers.find((m) => m.id === markerId);
+      if (found !== undefined) {
+        this.commitCenter({ lat: found.lat, lng: found.lng }, callbacks.onCenterChange);
+      }
+    }
+    callbacks.onSelectMarker?.(markerId);
+  }
+
+  handleRecenter(callbacks: {
+    readonly onCenterChange?: ((center: MapCoordinate) => void) | undefined;
+    readonly onZoomChange?: ((zoom: number) => void) | undefined;
+    readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
+  }): void {
+    callbacks.onHaptic?.("snap");
+    const result = this.model.recenter();
+    callbacks.onCenterChange?.(result.center);
+    callbacks.onZoomChange?.(result.zoom);
+  }
+
+  handlePinchScaleChange(nextScale: number, onZoomChange?: (zoom: number) => void): void {
+    const clamped = this.model.applyPinchScale(nextScale);
+    onZoomChange?.(clamped);
+  }
+
+  handlePinchPanChange(
+    nextPanX: number,
+    nextPanY: number,
+    onCenterChange?: (center: MapCoordinate) => void,
+  ): void {
+    const state = this.getState();
+    const nextLng = state.panOrigin.lng - (nextPanX / Math.max(1, state.width)) * state.lngSpan;
+    const nextLat = state.panOrigin.lat + (nextPanY / Math.max(1, state.height)) * state.latSpan;
+    this.commitCenter({ lat: nextLat, lng: nextLng }, onCenterChange);
+  }
+
+  handleDoubleTapMap(
+    clientX: number,
+    clientY: number,
+    callbacks: {
+      readonly onCenterChange?: ((center: MapCoordinate) => void) | undefined;
+      readonly onZoomChange?: ((zoom: number) => void) | undefined;
+    },
+  ): void {
+    const state = this.getState();
+    const nextZoom = Math.min(state.maxZoom, state.activeZoom + 1);
+    const rect = this.#viewportNode?.getBoundingClientRect();
+    if (rect !== undefined && rect.width > 0 && rect.height > 0) {
+      const relX = (clientX - rect.left) / rect.width - 0.5;
+      const relY = (clientY - rect.top) / rect.height - 0.5;
+      this.commitCenter(
+        {
+          lat: state.viewCenter.lat - relY * state.latSpan * 0.5,
+          lng: state.viewCenter.lng + relX * state.lngSpan * 0.5,
+        },
+        callbacks.onCenterChange,
+      );
+    }
+    const { clamped } = this.model.updateZoom(nextZoom);
+    callbacks.onZoomChange?.(clamped);
+  }
+
+  handleKeyDown(
+    event: MapKeyEvent,
+    callbacks: {
+      readonly onCenterChange?: ((center: MapCoordinate) => void) | undefined;
+      readonly onZoomChange?: ((zoom: number) => void) | undefined;
+      readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) {
+      return;
+    }
+    const state = this.getState();
+    const factor =
+      event.shiftKey === true
+        ? mapSurfaceDefaults.keyboardPanFraction * 2
+        : mapSurfaceDefaults.keyboardPanFraction;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      callbacks.onHaptic?.("selection");
+      this.commitCenter(
+        { lat: state.viewCenter.lat, lng: state.viewCenter.lng - state.lngSpan * factor },
+        callbacks.onCenterChange,
+      );
+      return;
+    }
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      callbacks.onHaptic?.("selection");
+      this.commitCenter(
+        { lat: state.viewCenter.lat, lng: state.viewCenter.lng + state.lngSpan * factor },
+        callbacks.onCenterChange,
+      );
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      callbacks.onHaptic?.("selection");
+      this.commitCenter(
+        { lat: state.viewCenter.lat + state.latSpan * factor, lng: state.viewCenter.lng },
+        callbacks.onCenterChange,
+      );
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      callbacks.onHaptic?.("selection");
+      this.commitCenter(
+        { lat: state.viewCenter.lat - state.latSpan * factor, lng: state.viewCenter.lng },
+        callbacks.onCenterChange,
+      );
+      return;
+    }
+    if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      this.updateZoom(state.activeZoom + 1, callbacks.onZoomChange, callbacks.onHaptic);
+      return;
+    }
+    if (event.key === "-" || event.key === "_") {
+      event.preventDefault();
+      this.updateZoom(state.activeZoom - 1, callbacks.onZoomChange, callbacks.onHaptic);
+    }
+  }
+
+  handleWheel(
+    event: MapWheelEvent,
+    callbacks: {
+      readonly onZoomChange?: ((zoom: number) => void) | undefined;
+      readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    const state = this.getState();
+    if (!state.wheelZoomEnabled) {
+      return;
+    }
+    event.preventDefault();
+    const deltaPx =
+      event.deltaMode === 1 ? event.deltaY * mapSurfaceDefaults.wheelLineHeightPx : event.deltaY;
+    if (deltaPx === 0 || !Number.isFinite(deltaPx)) {
+      return;
+    }
+    if (Math.sign(deltaPx) !== Math.sign(this.#wheelDelta)) {
+      this.#wheelDelta = 0;
+    }
+    this.#wheelDelta += deltaPx;
+    if (Math.abs(this.#wheelDelta) < mapSurfaceDefaults.wheelZoomStepPx) {
+      return;
+    }
+    const direction = this.#wheelDelta < 0 ? 1 : -1;
+    this.#wheelDelta = 0;
+    this.updateZoom(state.activeZoom + direction, callbacks.onZoomChange, callbacks.onHaptic);
+  }
+
+  handleViewportFocus(event: unknown, showRing: boolean): void {
+    if (
+      event === undefined ||
+      event === null ||
+      (typeof event === "object" &&
+        "target" in event &&
+        "currentTarget" in event &&
+        event.target === event.currentTarget)
+    ) {
+      this.model.setViewportFocused(showRing);
+    }
+  }
+
+  setViewportFocused(focused: boolean): void {
+    this.model.setViewportFocused(focused);
+  }
+
+  setHoveredMarkerId(markerId: string | null): void {
+    this.model.setHoveredMarkerId(markerId);
+  }
+
+  clearHoveredMarkerIdIf(markerId: string): void {
+    this.model.clearHoveredMarkerIdIf(markerId);
+  }
+}

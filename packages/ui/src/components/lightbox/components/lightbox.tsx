@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
+import { composeRefs, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -19,51 +21,42 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
-import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom.js";
-import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
-import { clampLightboxZoom } from "../utils/clamp-lightbox-zoom.js";
+import { useBodyScrollLock } from "../../../hooks/use_body_scroll_lock.js";
+import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
+import { usePinchPanZoom } from "../../../hooks/use_pinch_pan_zoom.js";
+import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { defaultLightboxMaxZoom } from "../constants/default_lightbox_max_zoom.js";
+import { defaultLightboxMinZoom } from "../constants/default_lightbox_min_zoom.js";
+import { defaultLightboxZoomStep } from "../constants/default_lightbox_zoom_step.js";
+import { LightboxController } from "../controllers/lightbox_controller.js";
 
 import type { ReactElement } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { LightboxProps } from "../types/lightbox-props.js";
-
-interface LightboxKeyEvent {
-  readonly key: string;
-  readonly preventDefault: () => void;
-  readonly stopPropagation: () => void;
-}
-
-interface LightboxPointerEvent {
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly pointerId?: number | undefined;
-  readonly currentTarget?: unknown;
-  readonly stopPropagation: () => void;
-}
-
-const DEFAULT_MIN_ZOOM = 1;
-const DEFAULT_MAX_ZOOM = 3;
-const DEFAULT_ZOOM_STEP = 0.5;
+import type { LightboxKeyEvent } from "../types/lightbox_key_event.js";
+import type { LightboxPointerEvent } from "../types/lightbox_pointer_event.js";
+import type { LightboxProps } from "../types/lightbox_props.js";
+import type { LightboxState } from "../types/lightbox_state.js";
 
 export function Lightbox(props: LightboxProps): ReactElement | null {
   const {
-    open,
+    open: controlledOpen,
+    defaultOpen,
     onOpenChange,
     items,
     initialIndex = 0,
     index: controlledIndex,
     onIndexChange,
-    minZoom = DEFAULT_MIN_ZOOM,
-    maxZoom = DEFAULT_MAX_ZOOM,
-    zoomStep = DEFAULT_ZOOM_STEP,
+    minZoom = defaultLightboxMinZoom,
+    maxZoom = defaultLightboxMaxZoom,
+    zoomStep = defaultLightboxZoomStep,
     showThumbnails,
     closeOnBackdrop = true,
+    initialFocusRef,
+    finalFocusRef,
     portalDisabled,
     ariaLabel,
     id,
@@ -75,154 +68,116 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { reducedTransparency } = useVolouxContext();
+  const { direction, reducedTransparency } = useVolouxContext();
+  const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
   const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
+  const rootRef = useRef<unknown>(null);
+
+  const { open, setOpen } = useControlledOpen({
+    componentName: "Lightbox",
+    open: controlledOpen,
+    defaultOpen,
+    onOpenChange,
+  });
+
+  const [state, controller] = useMvcController<LightboxState, LightboxController>(
+    () => new LightboxController(open, initialIndex),
+    (instance) => {
+      instance.syncOptions({
+        open,
+        itemCount: items.length,
+        initialIndex,
+        controlledIndex,
+        minZoom,
+        maxZoom,
+        zoomStep,
+        closeOnBackdrop,
+        isRtl,
+        doubleTapWindowMs: config.interaction.gestures.doubleTapWindowMs,
+        onOpenChange: (nextOpen, details) => {
+          const accepted = setOpen(nextOpen, details?.reason ?? "programmatic", details?.event);
+          if (!accepted) {
+            details?.cancel();
+          }
+        },
+        onIndexChange,
+      });
+    },
+  );
 
   useBodyScrollLock(open && items.length > 0);
-  const presence = usePresence(open, { exitDurationMs: 160 });
+  const presence = usePresence(open, { exitDurationMs: 160, elementRef: rootRef });
   const isExiting = presence.phase === "exiting";
 
-  const clampedInitial = Math.max(0, Math.min(items.length - 1, initialIndex));
-  const [uncontrolledIndex, setUncontrolledIndex] = useState<number>(clampedInitial);
-  const [zoom, setZoom] = useState<number>(1);
-  const [pan, setPan] = useState<{ readonly x: number; readonly y: number }>({ x: 0, y: 0 });
-  const lastClickTimeRef = useRef<number>(0);
-  const lastPinchDoubleTapMsRef = useRef<number>(0);
-  const pointerDownInsideContentRef = useRef(false);
+  const { activeIndex, slideDirection, zoom, panX, panY } = state;
 
-  const isControlledIndex = controlledIndex !== undefined;
-  const rawIndex = isControlledIndex ? controlledIndex : uncontrolledIndex;
-  const activeIndex = items.length > 0 ? Math.max(0, Math.min(items.length - 1, rawIndex)) : 0;
+  const triggerSelectionTactile = useCallback((): void => {
+    tactile.trigger("selection");
+  }, [tactile]);
 
-  const [slideState, setSlideState] = useState<{
-    readonly prevIndex: number;
-    readonly direction: "initial" | "next" | "prev";
-  }>(() => ({ prevIndex: activeIndex, direction: "initial" }));
+  const triggerImpactLight = useCallback((): void => {
+    tactile.trigger("impactLight");
+  }, [tactile]);
 
-  // Each open starts from `initialIndex` at 1x; without this a reopen keeps the slide (and zoom)
-  // from the previous session.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) {
-    setWasOpen(open);
-    if (open) {
-      setUncontrolledIndex(clampedInitial);
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      setSlideState({
-        prevIndex: isControlledIndex ? activeIndex : clampedInitial,
-        direction: "initial",
-      });
-    }
-  }
-
-  let slideDirection = slideState.direction;
-  if (slideState.prevIndex !== activeIndex) {
-    const isWrapForward =
-      slideState.prevIndex === items.length - 1 && activeIndex === 0 && items.length > 2;
-    const isWrapBackward =
-      slideState.prevIndex === 0 && activeIndex === items.length - 1 && items.length > 2;
-    if (isWrapForward || (!isWrapBackward && activeIndex > slideState.prevIndex)) {
-      slideDirection = "next";
-    } else {
-      slideDirection = "prev";
-    }
-    setSlideState({ prevIndex: activeIndex, direction: slideDirection });
-  }
+  const triggerSnapTactile = useCallback((): void => {
+    tactile.trigger("snap");
+  }, [tactile]);
 
   const updateIndex = useCallback(
     (nextIndex: number): void => {
-      if (items.length === 0) {
-        return;
-      }
-      const wrapped = ((nextIndex % items.length) + items.length) % items.length;
-      if (!isControlledIndex) {
-        setUncontrolledIndex(wrapped);
-      }
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-      tactile.trigger("selection");
-      if (onIndexChange !== undefined) {
-        onIndexChange(wrapped);
-      }
+      controller.updateIndex(nextIndex, triggerSelectionTactile);
     },
-    [items.length, isControlledIndex, tactile, onIndexChange],
+    [controller, triggerSelectionTactile],
   );
 
   const handleClose = useCallback((): void => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-    tactile.trigger("impactLight");
-    onOpenChange(false);
-  }, [onOpenChange, tactile]);
+    controller.requestClose(triggerImpactLight);
+  }, [controller, triggerImpactLight]);
 
   const handleNext = useCallback((): void => {
-    updateIndex(activeIndex + 1);
-  }, [activeIndex, updateIndex]);
+    controller.goNext(triggerSelectionTactile);
+  }, [controller, triggerSelectionTactile]);
 
   const handlePrev = useCallback((): void => {
-    updateIndex(activeIndex - 1);
-  }, [activeIndex, updateIndex]);
+    controller.goPrev(triggerSelectionTactile);
+  }, [controller, triggerSelectionTactile]);
 
   const handleZoomIn = useCallback((): void => {
-    setZoom((current) => clampLightboxZoom(current + zoomStep, minZoom, maxZoom));
-    tactile.trigger("selection");
-  }, [zoomStep, minZoom, maxZoom, tactile]);
+    controller.zoomIn(triggerSelectionTactile);
+  }, [controller, triggerSelectionTactile]);
 
   const handleZoomOut = useCallback((): void => {
-    setZoom((current) => {
-      const next = clampLightboxZoom(current - zoomStep, minZoom, maxZoom);
-      if (next <= minZoom) {
-        setPan({ x: 0, y: 0 });
-      }
-      return next;
-    });
-    tactile.trigger("selection");
-  }, [zoomStep, minZoom, maxZoom, tactile]);
+    controller.zoomOut(triggerSelectionTactile);
+  }, [controller, triggerSelectionTactile]);
 
   const handlePinchZoomChange = useCallback(
     (nextZoom: number): void => {
-      const clamped = clampLightboxZoom(nextZoom, minZoom, maxZoom);
-      setZoom(clamped);
-      if (clamped <= minZoom) {
-        setPan({ x: 0, y: 0 });
-      }
+      controller.setZoomLevel(nextZoom);
     },
-    [maxZoom, minZoom],
+    [controller],
   );
 
   const handlePinchPanChange = useCallback(
     (nextX: number, nextY: number): void => {
-      if (zoom > 1.01) {
-        setPan({ x: nextX, y: nextY });
-      }
+      controller.setPanOffset(nextX, nextY);
     },
-    [zoom],
+    [controller],
   );
 
-  const toggleZoom = useCallback((): void => {
-    if (zoom > minZoom) {
-      setZoom(minZoom);
-      setPan({ x: 0, y: 0 });
-      return;
-    }
-    setZoom(clampLightboxZoom(2, minZoom, maxZoom));
-  }, [maxZoom, minZoom, zoom]);
-
   const handlePinchDoubleTap = useCallback((): void => {
-    lastPinchDoubleTapMsRef.current = Date.now();
-    toggleZoom();
-  }, [toggleZoom]);
+    controller.handlePinchDoubleTap(Date.now());
+  }, [controller]);
 
   const pinchPan = usePinchPanZoom({
     zoom,
     minZoom,
     maxZoom,
-    panX: pan.x,
-    panY: pan.y,
+    panX,
+    panY,
     onZoomChange: handlePinchZoomChange,
     onPanChange: handlePinchPanChange,
     onDoubleTap: handlePinchDoubleTap,
@@ -255,7 +210,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
 
   const handleStagePointerDown = useCallback(
     (event: LightboxPointerEvent): void => {
-      pointerDownInsideContentRef.current = true;
+      controller.handleContentPointerDown();
       event.stopPropagation();
       const pointerPayload = {
         pointerId: event.pointerId ?? 0,
@@ -269,7 +224,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
         verticalSwipe.handlers.onPointerDown(pointerPayload);
       }
     },
-    [horizontalSwipe.handlers, isUnzoomed, pinchPan.handlers, verticalSwipe.handlers],
+    [controller, horizontalSwipe.handlers, isUnzoomed, pinchPan.handlers, verticalSwipe.handlers],
   );
 
   const handleStagePointerMove = useCallback(
@@ -320,100 +275,45 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   );
 
   const handleBackdropPointerDown = useCallback((): void => {
-    pointerDownInsideContentRef.current = false;
-  }, []);
+    controller.handleBackdropPointerDown();
+  }, [controller]);
 
   const handleBackdropClick = useCallback((): void => {
-    if (pointerDownInsideContentRef.current) {
-      pointerDownInsideContentRef.current = false;
-      return;
-    }
-    if (closeOnBackdrop) {
-      handleClose();
-    }
-  }, [closeOnBackdrop, handleClose]);
+    controller.handleBackdropClick(triggerImpactLight);
+  }, [controller, triggerImpactLight]);
 
   const handleContentPointerDown = useCallback(
     (event: { readonly stopPropagation: () => void }): void => {
-      pointerDownInsideContentRef.current = true;
+      controller.handleContentPointerDown();
       event.stopPropagation();
     },
-    [],
+    [controller],
   );
 
   const handleContentClick = useCallback(
     (event: { readonly stopPropagation: () => void }): void => {
-      pointerDownInsideContentRef.current = false;
+      controller.handleContentClick();
       event.stopPropagation();
     },
-    [],
+    [controller],
   );
 
   const handleStageClick = useCallback(
     (event: { readonly stopPropagation: () => void }): void => {
-      pointerDownInsideContentRef.current = false;
       event.stopPropagation();
-      const now = Date.now();
-      const doubleTapWindowMs = config.interaction.gestures.doubleTapWindowMs;
-      if (now - lastPinchDoubleTapMsRef.current <= doubleTapWindowMs) {
-        // The pointer-level double tap already toggled zoom for this gesture; toggling again on
-        // its trailing click would cancel it out.
-        lastClickTimeRef.current = 0;
-        return;
-      }
-      if (now - lastClickTimeRef.current <= doubleTapWindowMs) {
-        lastClickTimeRef.current = 0;
-        toggleZoom();
-        return;
-      }
-      lastClickTimeRef.current = now;
+      controller.handleStageClick(Date.now());
     },
-    [config.interaction.gestures.doubleTapWindowMs, toggleZoom],
+    [controller],
   );
 
   const handleKeyDown = useCallback(
     (event: LightboxKeyEvent): void => {
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        event.stopPropagation();
-        if (isRtl) {
-          handlePrev();
-        } else {
-          handleNext();
-        }
-        return;
-      }
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        event.stopPropagation();
-        if (isRtl) {
-          handleNext();
-        } else {
-          handlePrev();
-        }
-        return;
-      }
-      if (event.key === "+" || event.key === "=") {
-        event.preventDefault();
-        event.stopPropagation();
-        handleZoomIn();
-        return;
-      }
-      if (event.key === "-" || event.key === "_") {
-        event.preventDefault();
-        event.stopPropagation();
-        handleZoomOut();
-        return;
-      }
-      if (event.key === "0") {
-        event.preventDefault();
-        event.stopPropagation();
-        setZoom(minZoom);
-        setPan({ x: 0, y: 0 });
-        tactile.trigger("snap");
-      }
+      controller.handleKeyDown(event, {
+        onSelection: triggerSelectionTactile,
+        onSnap: triggerSnapTactile,
+      });
     },
-    [isRtl, handleNext, handlePrev, handleZoomIn, handleZoomOut, minZoom, tactile],
+    [controller, triggerSelectionTactile, triggerSnapTactile],
   );
 
   const overlayFg =
@@ -421,7 +321,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
 
   const backdropBlurStyle = useMemo(
     () =>
-      resolveBackdropBlurStyle({
+      SurfaceEffectsResolver.resolveBackdropBlurStyle({
         scrim: "rgba(9, 9, 11, 0.92)",
         backdropBlur: config.defaults.sheet.backdropBlur,
         reducedTransparency,
@@ -465,7 +365,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   }
 
   const shouldShowThumbnails = showThumbnails ?? items.length > 1;
-  const zoomPercent = `${Math.round(zoom * 100)}%`;
+  const zoomPercent = `${String(Math.round(zoom * 100))}%`;
 
   let slideAnimation: string | undefined;
   if (!isMotionReduced) {
@@ -489,17 +389,23 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
       visible={presence.isMounted}
     >
       <Box
+        dataAttributes={presence.dataAttributes}
         id={id}
+        inert={presence.exitingProps.inert}
         onClick={handleBackdropClick}
         onKeyDown={handleKeyDown}
         onPointerDown={handleBackdropPointerDown}
-        ref={ref}
-        style={rootStyle}
+        ref={composeRefs(ref, rootRef)}
+        style={{ ...rootStyle, pointerEvents: presence.exitingProps.style?.pointerEvents }}
         testId={testId}
       >
         <FocusScopePrimitive
           autoFocus
-          onEscapeKeyDown={handleClose}
+          finalFocusRef={finalFocusRef}
+          initialFocusRef={initialFocusRef}
+          onEscapeKeyDown={() => {
+            controller.requestClose(triggerImpactLight, "escape-key");
+          }}
           restoreFocus
           style={{
             display: "flex",
@@ -554,13 +460,13 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
-                      fontWeight: resolveFontWeight(config.typography.weights.medium),
+                      fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                       fontVariantNumeric: "tabular-nums",
                       color: overlayFg,
                     }}
                     testId={testId !== undefined ? `${testId}-counter` : undefined}
                   >
-                    {`${activeIndex + 1} / ${items.length}`}
+                    {`${String(activeIndex + 1)} / ${String(items.length)}`}
                   </TextPrimitive>
                 </Box>
 
@@ -642,9 +548,10 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                   </InteractiveSurface>
 
                   <InteractiveSurface
-                    accessibilityLabel="Close media viewer"
+                    accessibilityLabel={messages.close}
                     accessibilityRole="button"
                     emphasis="solid"
+                    expandHitTarget
                     onPress={handleClose}
                     radius={tokens.radii.full}
                     style={{
@@ -692,9 +599,10 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                     }}
                   >
                     <InteractiveSurface
-                      accessibilityLabel="Previous item"
+                      accessibilityLabel={messages.previous}
                       accessibilityRole="button"
                       emphasis="solid"
+                      expandHitTarget
                       onPress={handlePrev}
                       radius={tokens.radii.full}
                       style={{
@@ -746,7 +654,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                 >
                   <Box
                     style={{
-                      transform: `translate3d(${String(pan.x + horizontalSwipe.offsetPx)}px, ${String(pan.y + verticalSwipe.offsetPx)}px, 0) scale(${String(zoom)})`,
+                      transform: `translate3d(${String(panX + horizontalSwipe.offsetPx)}px, ${String(panY + verticalSwipe.offsetPx)}px, 0) scale(${String(zoom)})`,
                       transition:
                         !isMotionReduced &&
                         !pinchPan.isPanning &&
@@ -792,9 +700,10 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                     }}
                   >
                     <InteractiveSurface
-                      accessibilityLabel="Next item"
+                      accessibilityLabel={messages.next}
                       accessibilityRole="button"
                       emphasis="solid"
+                      expandHitTarget
                       onPress={handleNext}
                       radius={tokens.radii.full}
                       style={{
@@ -839,7 +748,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
-                      lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                      lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                       color: overlayFg,
                       textAlign: "center",
                     }}
@@ -868,7 +777,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                   >
                     {items.map((item, idx) => {
                       const isActive = idx === activeIndex;
-                      const thumbKey = item.id ?? `${item.src}-${idx}`;
+                      const thumbKey = item.id ?? `${item.src}-${String(idx)}`;
                       return (
                         <PressablePrimitive
                           ariaLabel={item.alt}
@@ -899,7 +808,9 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                               ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                               : undefined,
                           }}
-                          testId={testId !== undefined ? `${testId}-thumbnail-${idx}` : undefined}
+                          testId={
+                            testId !== undefined ? `${testId}-thumbnail-${String(idx)}` : undefined
+                          }
                           type="button"
                         >
                           <MediaPrimitive

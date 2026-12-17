@@ -1,89 +1,75 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useId, useMemo } from "react";
 
-import { resolveLogicalDirection } from "@voloux/ui/core";
+import { useMvcController } from "@voloux/ui/core";
 import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
-import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
-import { resolveSwitchMetrics } from "../styles/resolve-switch-metrics.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import { SwitchController } from "../controllers/switch_controller.js";
+import { SwitchMetricsStyleResolver } from "../styles/switch_metrics_style_resolver.js";
 
 import type { ReactElement } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
-import type { SwitchProps } from "../types/switch-props.js";
-
-function deriveSwitchSurfaceState(
-  disabled: boolean,
-  loading: boolean,
-  activePress: boolean,
-  checked: boolean,
-  hovered: boolean,
-): SurfaceInteractionState {
-  if (disabled) {
-    return "disabled";
-  }
-  if (loading) {
-    return "loading";
-  }
-  if (activePress) {
-    return "press";
-  }
-  if (checked) {
-    return "selected";
-  }
-  if (hovered) {
-    return "hover";
-  }
-  return "rest";
-}
+import type { SwitchPointerEvent } from "../types/switch_pointer_event.js";
+import type { SwitchProps } from "../types/switch_props.js";
+import type { SwitchState } from "../types/switch_state.js";
 
 export function Switch(props: SwitchProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const formField = useContext(FormFieldContext);
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
 
   const generatedDescriptionId = useId();
-  const [uncontrolledChecked, setUncontrolledChecked] = useState(props.defaultChecked === true);
-  const [hovered, setHovered] = useState(false);
-  const [activePress, setActivePress] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [dragProgress, setDragProgress] = useState<number | null>(null);
-  const dragSessionRef = useRef<{
-    readonly pointerId: number;
-    readonly startX: number;
-    readonly initialChecked: boolean;
-    dragged: boolean;
-    latestProgress: number;
-  } | null>(null);
-  const suppressNextPressRef = useRef(false);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const isControlled = props.checked !== undefined;
-  const isChecked = props.checked ?? uncontrolledChecked;
-  const isDisabled = props.disabled === true;
+  const isDisabled = props.disabled === true || formField?.disabled === true;
+  const isInvalid = formField?.invalid === true;
+  const isRequired = formField?.required === true;
   const isLoading = props.loading === true;
   const isEffectivelyDisabled = isDisabled || isLoading;
   const size = props.size ?? "md";
   const tone = props.tone ?? "brand";
 
+  const [state, controller] = useMvcController<SwitchState, SwitchController>(
+    () => new SwitchController(props.checked ?? props.defaultChecked === true, isControlled),
+    (instance) => {
+      instance.syncOptions({
+        controlled: isControlled,
+        checked: props.checked,
+        disabled: isDisabled,
+        loading: isLoading,
+        onCheckedChange: props.onCheckedChange,
+      });
+    },
+  );
+
+  const isChecked = state.checked;
   const trackBorderInset = 1;
   const metrics = useMemo(
-    () => resolveSwitchMetrics(tokens, size, trackBorderInset),
+    () => SwitchMetricsStyleResolver.resolve({ tokens, size, borderInset: trackBorderInset }),
     [tokens, size],
   );
   const pressMotion = usePressMotion({
-    pressed: activePress,
-    hovered,
+    pressed: state.pressed,
+    hovered: state.hovered,
     disabled: isEffectivelyDisabled,
     pressScale: config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
@@ -91,143 +77,70 @@ export function Switch(props: SwitchProps): ReactElement {
     reducedMotion,
   });
 
-  const surfaceState = deriveSwitchSurfaceState(
-    isDisabled,
-    isLoading,
-    activePress,
-    isChecked,
-    hovered,
-  );
-
-  const { onCheckedChange } = props;
-  const resolvedDir = config.layout.direction === "rtl" ? "rtl" : "ltr";
+  const surfaceState = controller.deriveSurfaceState();
+  const resolvedDir = direction;
   const isRtl = resolvedDir === "rtl";
-  const translateSign = resolveLogicalDirection("end", resolvedDir) === "left" ? -1 : 1;
+  const translateSign = SwitchController.resolveTranslateSign(resolvedDir);
   const dragEnabled = !isEffectivelyDisabled && config.interaction.gestures.enabled;
 
-  const commitChecked = useCallback(
-    (next: boolean): void => {
-      if (!isControlled) {
-        setUncontrolledChecked(next);
-      }
-      tactile.trigger("impactLight");
-      if (onCheckedChange !== undefined) {
-        onCheckedChange(next);
-      }
-    },
-    [isControlled, onCheckedChange, tactile],
-  );
+  const triggerImpact = useCallback((): void => {
+    tactile.trigger("impactLight");
+  }, [tactile]);
 
   const handlePress = useCallback((): void => {
-    if (suppressNextPressRef.current) {
-      suppressNextPressRef.current = false;
-      return;
-    }
-    if (isEffectivelyDisabled) {
-      return;
-    }
-    commitChecked(!isChecked);
-  }, [commitChecked, isChecked, isEffectivelyDisabled]);
+    controller.handlePress(triggerImpact);
+    formField?.notifyChange(!state.checked);
+  }, [controller, formField, state.checked, triggerImpact]);
 
   const handleTrackPointerDown = useCallback(
-    (event: { readonly pointerId?: number | undefined; readonly clientX: number }): void => {
-      if (!dragEnabled) {
-        return;
-      }
-      dragSessionRef.current = {
-        pointerId: event.pointerId ?? 1,
-        startX: event.clientX,
-        initialChecked: isChecked,
-        dragged: false,
-        latestProgress: isChecked ? 1 : 0,
-      };
+    (event: SwitchPointerEvent): void => {
+      controller.handleTrackPointerDown(event, dragEnabled);
     },
-    [dragEnabled, isChecked],
+    [controller, dragEnabled],
   );
 
   const handleTrackPointerMove = useCallback(
-    (event: {
-      readonly pointerId?: number | undefined;
-      readonly clientX: number;
-      readonly currentTarget?: unknown;
-    }): void => {
-      const session = dragSessionRef.current;
-      if (!dragEnabled || session === null || session.pointerId !== (event.pointerId ?? 1)) {
-        return;
-      }
-      const deltaX = (event.clientX - session.startX) * translateSign;
-      if (!session.dragged) {
-        if (Math.abs(deltaX) < 4) {
-          return;
-        }
-        session.dragged = true;
-        safeSetPointerCapture(event.currentTarget, session.pointerId);
-      }
-      const base = session.initialChecked ? 1 : 0;
-      const nextProgress = Math.max(
-        0,
-        Math.min(1, base + deltaX / Math.max(1, metrics.translateDistance)),
-      );
-      session.latestProgress = nextProgress;
-      setDragProgress(nextProgress);
+    (event: SwitchPointerEvent): void => {
+      controller.handleTrackPointerMove(event, {
+        dragEnabled,
+        translateDistance: metrics.translateDistance,
+        translateSign,
+      });
     },
-    [dragEnabled, metrics.translateDistance, translateSign],
+    [controller, dragEnabled, metrics.translateDistance, translateSign],
   );
 
   const handleTrackPointerEnd = useCallback(
-    (event: {
-      readonly pointerId?: number | undefined;
-      readonly currentTarget?: unknown;
-    }): void => {
-      const session = dragSessionRef.current;
-      if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
-        return;
-      }
-      if (session.dragged) {
-        safeReleasePointerCapture(event.currentTarget, session.pointerId);
-        suppressNextPressRef.current = true;
-        const nextChecked = session.latestProgress >= 0.5;
-        if (nextChecked !== session.initialChecked) {
-          commitChecked(nextChecked);
-        }
-      }
-      dragSessionRef.current = null;
-      setDragProgress(null);
+    (event: SwitchPointerEvent): void => {
+      controller.handleTrackPointerEnd(event, triggerImpact);
     },
-    [commitChecked],
+    [controller, triggerImpact],
   );
 
   const handlePressIn = useCallback((): void => {
-    // A drag that ended without a click (touch drag, pointercancel) must not swallow this press.
-    suppressNextPressRef.current = false;
-    if (!isEffectivelyDisabled) {
-      setActivePress(true);
-    }
-  }, [isEffectivelyDisabled]);
+    controller.handlePressIn();
+  }, [controller]);
 
   const handlePressOut = useCallback((): void => {
-    setActivePress(false);
-  }, []);
+    controller.handlePressOut();
+  }, [controller]);
 
   const handleHoverIn = useCallback((): void => {
-    if (!isEffectivelyDisabled) {
-      setHovered(true);
-    }
-  }, [isEffectivelyDisabled]);
+    controller.handleHoverIn();
+  }, [controller]);
 
   const handleHoverOut = useCallback((): void => {
-    setHovered(false);
-    setActivePress(false);
-  }, []);
+    controller.handleHoverOut();
+  }, [controller]);
 
   const handleFocus = useCallback((): void => {
-    setFocused(shouldShowFocusRing());
-  }, [shouldShowFocusRing]);
+    controller.handleFocus(shouldShowFocusRing());
+  }, [controller, shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
-    setFocused(false);
-    setActivePress(false);
-  }, []);
+    controller.handleBlur();
+    formField?.notifyBlur(state.checked);
+  }, [controller, formField, state.checked]);
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -248,14 +161,16 @@ export function Switch(props: SwitchProps): ReactElement {
     return base;
   }, [props.description, props.style, tokens.spacing, isDisabled]);
 
-  const descriptionId =
-    props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined);
-  const visualChecked = dragProgress !== null ? dragProgress >= 0.5 : isChecked;
-  const effectiveProgress = dragProgress ?? (isChecked ? 1 : 0);
+  const descriptionId = mergeDescribedBy(
+    props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined),
+    formField?.describedBy,
+  );
+  const visualChecked = state.dragProgress !== null ? state.dragProgress >= 0.5 : isChecked;
+  const effectiveProgress = state.dragProgress ?? (isChecked ? 1 : 0);
   const thumbTranslateX = effectiveProgress * metrics.translateDistance * translateSign;
   const thumbTransformOrigin = (visualChecked ? !isRtl : isRtl) ? "right center" : "left center";
 
-  const uncheckedTrackBg = hovered
+  const uncheckedTrackBg = state.hovered
     ? schemeTokens.ramps.neutral.step5
     : schemeTokens.ramps.neutral.step4;
 
@@ -270,19 +185,24 @@ export function Switch(props: SwitchProps): ReactElement {
     thumbRadius = 0;
   }
 
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+
   return (
     <PressablePrimitive
       ariaChecked={isChecked}
       ariaDescribedBy={descriptionId}
+      ariaErrorMessage={isInvalid ? formField.errorId : undefined}
+      ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={props.ariaLabel}
+      ariaRequired={isRequired ? true : undefined}
       disabled={isEffectivelyDisabled}
-      id={props.id}
+      id={props.id ?? formField?.fieldId}
       onBlur={handleBlur}
       onFocus={handleFocus}
       onHoverIn={handleHoverIn}
       onHoverOut={handleHoverOut}
       onKeyDown={() => {
-        suppressNextPressRef.current = false;
+        controller.clearPressSuppression();
       }}
       onPress={handlePress}
       onPressIn={handlePressIn}
@@ -310,7 +230,7 @@ export function Switch(props: SwitchProps): ReactElement {
         <SurfaceFrame
           as="span"
           emphasis={visualChecked ? "solid" : "soft"}
-          focused={focused}
+          focused={state.focused}
           padding={metrics.trackPadding}
           radius={trackRadius}
           state={surfaceState}
@@ -349,13 +269,14 @@ export function Switch(props: SwitchProps): ReactElement {
                 ? schemeTokens.ramps[tone].onSolid
                 : schemeTokens.ramps.neutral.step1,
               boxShadow:
-                config.surface.elevation.model === "none"
+                config.surface.elevation.model === "none" ||
+                config.surface.elevation.model === "hover-lift"
                   ? undefined
                   : "0 1px 2px rgba(0, 0, 0, 0.2)",
               transformOrigin: thumbTransformOrigin,
-              transform: `translate3d(${thumbTranslateX}px, 0, 0) scale(${pressMotion.scale}) scaleX(${activePress && dragProgress === null && !isEffectivelyDisabled && !reducedMotion ? 1.18 : 1})`,
+              transform: `translate3d(${String(thumbTranslateX)}px, 0, 0) scale(${String(pressMotion.scale)}) scaleX(${String(state.pressed && state.dragProgress === null && !isEffectivelyDisabled && !reducedMotion ? 1.18 : 1)})`,
               transition:
-                reducedMotion || dragProgress !== null
+                reducedMotion || state.dragProgress !== null
                   ? undefined
                   : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
             }}
@@ -393,10 +314,10 @@ export function Switch(props: SwitchProps): ReactElement {
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontFamily,
                 fontSize: metrics.fontSize,
-                lineHeight: `${metrics.lineHeight}px`,
-                fontWeight: resolveFontWeight(config.typography.weights.medium),
+                lineHeight: `${String(metrics.lineHeight)}px`,
+                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.foreground,
               }}
             >
@@ -408,9 +329,9 @@ export function Switch(props: SwitchProps): ReactElement {
               as="span"
               id={generatedDescriptionId}
               style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontFamily,
                 fontSize: tokens.typography.sm.fontSize,
-                lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 color: schemeTokens.foregroundMuted,
               }}
             >

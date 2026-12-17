@@ -1,105 +1,21 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef } from "react";
 
-import { createDisclosureMachine, createRovingFocusController } from "@voloux/ui/core";
-import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
+import { useMvcController } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { focusDomElement } from "../../../utils/focus-dom-element.js";
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { AccordionController } from "../controllers/accordion_controller.js";
+import { AccordionStyleResolver } from "../styles/accordion_style_resolver.js";
+import { AccordionItemPanel } from "./AccordionItemPanel.js";
 
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-
-import type { AccordionProps } from "../types/accordion-props.js";
-
-interface AccordionKeyEvent {
-  readonly key: string;
-  readonly preventDefault: () => void;
-  readonly stopPropagation: () => void;
-}
-
-type AccordionNavKey = "ArrowUp" | "ArrowDown" | "Home" | "End";
-
-function isAccordionNavKey(key: string): key is AccordionNavKey {
-  return key === "ArrowUp" || key === "ArrowDown" || key === "Home" || key === "End";
-}
-
-interface AccordionItemPanelProps {
-  readonly open: boolean;
-  readonly animateLayout: boolean;
-  readonly headerId: string;
-  readonly panelId: string;
-  readonly testId: string | undefined;
-  readonly paddingInline: number;
-  readonly paddingBottom: number;
-  readonly fontFamily: string;
-  readonly fontSize: number;
-  readonly lineHeight: number;
-  readonly color: string;
-  readonly children: ReactNode;
-}
-
-function AccordionItemPanel(props: AccordionItemPanelProps): ReactElement | null {
-  const {
-    open,
-    animateLayout,
-    headerId,
-    panelId,
-    testId,
-    paddingInline,
-    paddingBottom,
-    fontFamily,
-    fontSize,
-    lineHeight,
-    color,
-    children,
-  } = props;
-
-  const collapsible = useCollapsible({ open, durationMs: animateLayout ? undefined : 0 });
-
-  if (!collapsible.isMounted) {
-    return null;
-  }
-
-  return (
-    <Box
-      ariaLabelledBy={headerId}
-      id={panelId}
-      role="region"
-      style={{
-        display: "grid",
-        gridTemplateRows: collapsible.isExpanded ? "1fr" : "0fr",
-        opacity: collapsible.isExpanded ? 1 : 0,
-        pointerEvents: collapsible.isExpanded ? undefined : "none",
-        transition: animateLayout
-          ? "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
-          : "none",
-      }}
-      testId={testId}
-    >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
-        <Box
-          style={{
-            paddingInline,
-            paddingBottom,
-            fontFamily,
-            fontSize,
-            lineHeight: `${String(lineHeight)}px`,
-            color,
-            boxSizing: "border-box",
-          }}
-        >
-          {children}
-        </Box>
-      </Box>
-    </Box>
-  );
-}
+import type { AccordionProps } from "../types/accordion_props.js";
+import type { AccordionState } from "../types/accordion_state.js";
 
 export function Accordion(props: AccordionProps): ReactElement {
   const config = useVolouxConfig();
@@ -111,97 +27,46 @@ export function Accordion(props: AccordionProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [pressedId, setPressedId] = useState<string | null>(null);
-  const [focusedId, setFocusedId] = useState<string | null>(null);
-  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
   const generatedId = useId();
   const baseId = props.id ?? generatedId;
 
-  const isMultiple = props.multiple === true;
-  const isCollapsible = props.collapsible ?? true;
-  const isControlled = props.openIds !== undefined;
-
-  const [uncontrolledOpenIds, setUncontrolledOpenIds] = useState<readonly string[]>(() => {
-    const initialMachine = createDisclosureMachine({
-      mode: isMultiple ? "multiple" : "single",
-      collapsible: isCollapsible,
-      initialOpenIds: props.defaultOpenIds,
-    });
-    return initialMachine.getOpenIds();
-  });
-
-  const activeOpenIds = props.openIds ?? uncontrolledOpenIds;
   const headerRefs = useRef<unknown[]>([]);
-
-  const disabledIndices = useMemo(() => {
-    const indices: number[] = [];
-    for (let i = 0; i < props.items.length; i += 1) {
-      if (props.items[i]?.disabled === true) {
-        indices.push(i);
-      }
-    }
-    return indices;
-  }, [props.items]);
-
   const { items, onOpenChange } = props;
 
-  const handleToggleItem = useCallback(
-    (itemId: string, disabled: boolean | undefined): void => {
-      if (disabled === true) {
-        return;
-      }
-      const machine = createDisclosureMachine({
-        mode: isMultiple ? "multiple" : "single",
-        collapsible: isCollapsible,
-        initialOpenIds: activeOpenIds,
-      });
-      const nextOpenIds = machine.toggle(itemId);
-      if (!isControlled) {
-        setUncontrolledOpenIds(nextOpenIds);
-      }
-      haptics.trigger("selection");
-      if (onOpenChange !== undefined) {
-        onOpenChange(nextOpenIds);
-      }
-    },
-    [isMultiple, isCollapsible, activeOpenIds, isControlled, haptics, onOpenChange],
+  const itemDescriptors = useMemo(
+    () => items.map((item) => ({ id: item.id, disabled: item.disabled })),
+    [items],
   );
 
-  const handleHeaderKeyDown = useCallback(
-    (currentIndex: number, event: AccordionKeyEvent): void => {
-      if (!isAccordionNavKey(event.key)) {
-        return;
-      }
-      const controller = createRovingFocusController({
-        count: items.length,
-        orientation: "vertical",
-        wrap: true,
-        initialIndex: currentIndex,
-        disabledIndices,
+  const [state, controller] = useMvcController<AccordionState, AccordionController>(
+    () =>
+      new AccordionController({
+        items: itemDescriptors,
+        multiple: props.multiple,
+        collapsible: props.collapsible,
+        defaultOpenIds: props.defaultOpenIds,
+        openIds: props.openIds,
+      }),
+    (ctrl) => {
+      ctrl.syncOptions({
+        items: itemDescriptors,
+        multiple: props.multiple,
+        collapsible: props.collapsible,
+        defaultOpenIds: props.defaultOpenIds,
+        openIds: props.openIds,
       });
-      const nextIndex = controller.move(event.key);
-      if (nextIndex >= 0 && nextIndex !== currentIndex) {
-        event.preventDefault();
-        focusDomElement(headerRefs.current[nextIndex]);
-      }
     },
-    [items.length, disabledIndices],
   );
 
-  const containerStyle = useMemo((): PrimitiveStyle => {
-    const base: PrimitiveStyle = {
-      display: "flex",
-      flexDirection: "column",
-      width: "100%",
-      boxSizing: "border-box",
-      overflow: "hidden",
-    };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+  const containerStyle = useMemo(
+    () => AccordionStyleResolver.resolveContainerStyle(props.style),
+    [props.style],
+  );
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   return (
     <SurfaceFrame
@@ -217,23 +82,21 @@ export function Accordion(props: AccordionProps): ReactElement {
     >
       <Box
         ariaLabel={props.ariaLabel}
-        // A name on a role-less element is ignored by assistive technology.
         role={props.ariaLabel !== undefined ? "group" : undefined}
         style={{ display: "flex", flexDirection: "column" }}
       >
         {items.map((item, idx) => {
-          const isOpen = activeOpenIds.includes(item.id);
+          const isOpen = state.openIds.includes(item.id);
           const isDisabled = item.disabled === true;
-          const isHovered = hoveredId === item.id && !isDisabled;
-          const isPressed = pressedId === item.id && !isDisabled;
+          const isHovered = state.hoveredId === item.id && !isDisabled;
+          const isPressed = state.pressedId === item.id && !isDisabled;
           const headerId = `${baseId}-header-${item.id}`;
           const panelId = `${baseId}-panel-${item.id}`;
-          let triggerBg = "transparent";
-          if (isPressed) {
-            triggerBg = schemeTokens.ramps.neutral.step3;
-          } else if (isHovered) {
-            triggerBg = schemeTokens.ramps.neutral.step2;
-          }
+          const triggerBg = AccordionStyleResolver.resolveTriggerBackground(
+            isPressed,
+            isHovered,
+            schemeTokens,
+          );
 
           return (
             <Box
@@ -255,35 +118,32 @@ export function Accordion(props: AccordionProps): ReactElement {
                 disabled={isDisabled}
                 id={headerId}
                 onBlur={() => {
-                  setFocusedId((prev) => (prev === item.id ? null : prev));
+                  controller.handleBlur(item.id);
                 }}
                 onFocus={() => {
-                  if (!isDisabled && focusModality.shouldShowFocusRing()) {
-                    setFocusedId(item.id);
-                  }
+                  controller.handleFocus(
+                    item.id,
+                    item.disabled,
+                    focusModality.shouldShowFocusRing(),
+                  );
                 }}
                 onHoverIn={() => {
-                  if (!isDisabled) {
-                    setHoveredId(item.id);
-                  }
+                  controller.handleHoverIn(item.id, item.disabled);
                 }}
                 onHoverOut={() => {
-                  setHoveredId((prev) => (prev === item.id ? null : prev));
-                  setPressedId((prev) => (prev === item.id ? null : prev));
+                  controller.handleHoverOut(item.id);
                 }}
                 onKeyDown={(event) => {
-                  handleHeaderKeyDown(idx, event);
+                  controller.handleHeaderKeyDown(idx, event, headerRefs.current);
                 }}
                 onPress={() => {
-                  handleToggleItem(item.id, item.disabled);
+                  controller.toggleItem(item.id, onOpenChange, haptics.trigger);
                 }}
                 onPressIn={() => {
-                  if (!isDisabled) {
-                    setPressedId(item.id);
-                  }
+                  controller.handlePressIn(item.id, item.disabled);
                 }}
                 onPressOut={() => {
-                  setPressedId((prev) => (prev === item.id ? null : prev));
+                  controller.handlePressOut(item.id);
                 }}
                 ref={(node) => {
                   headerRefs.current[idx] = node;
@@ -300,7 +160,7 @@ export function Accordion(props: AccordionProps): ReactElement {
                   borderWidth: 0,
                   outlineStyle: "none",
                   backgroundColor: triggerBg,
-                  boxShadow: focusedId === item.id ? focusRingShadow : undefined,
+                  boxShadow: state.focusedId === item.id ? focusRingShadow : undefined,
                   textAlign: "start",
                   opacity: isDisabled ? 0.5 : 1,
                   transition: reducedMotion
@@ -320,11 +180,12 @@ export function Accordion(props: AccordionProps): ReactElement {
                   <TextPrimitive
                     as="span"
                     style={{
-                      fontFamily:
-                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                      fontFamily,
                       fontSize: tokens.typography.md.fontSize,
-                      lineHeight: `${tokens.typography.md.lineHeight}px`,
-                      fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                      lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
                       color: schemeTokens.foreground,
                     }}
                   >
@@ -334,10 +195,9 @@ export function Accordion(props: AccordionProps): ReactElement {
                     <TextPrimitive
                       as="span"
                       style={{
-                        fontFamily:
-                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                        fontFamily,
                         fontSize: tokens.typography.xs.fontSize,
-                        lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                         color: schemeTokens.foregroundMuted,
                       }}
                     >
@@ -366,7 +226,7 @@ export function Accordion(props: AccordionProps): ReactElement {
               <AccordionItemPanel
                 animateLayout={animateLayout}
                 color={schemeTokens.foregroundMuted}
-                fontFamily={config.typography.fontFamily[config.typography.roles.ui].join(", ")}
+                fontFamily={fontFamily}
                 fontSize={tokens.typography.sm.fontSize}
                 headerId={headerId}
                 lineHeight={tokens.typography.sm.lineHeight}

@@ -1,0 +1,53 @@
+import type { ReactNode, Ref } from "react";
+
+import type { PrimitiveStyle } from "../../../types/primitive_style.js";
+import type { SlotRenderProp } from "../../slot-primitive/types/slot_render_prop.js";
+import type { HitSlopInsets } from "./hit_slop_insets.js";
+import type { PressableKeyEvent } from "./pressable_key_event.js";
+
+export interface PressablePrimitiveProps {
+  readonly ref?: Ref<unknown> | undefined;
+  readonly href?: string | undefined;
+  readonly target?: "_self" | "_blank" | "_parent" | "_top" | undefined;
+  readonly rel?: string | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly accessibleDisabled?: boolean | undefined;
+  readonly ariaDisabled?: boolean | undefined;
+  /** Marks the control as busy (for example a loading button) for assistive technology. */
+  readonly ariaBusy?: boolean | undefined;
+  readonly type?: "button" | "submit" | "reset" | undefined;
+  readonly hitSlop?: number | HitSlopInsets | undefined;
+  readonly expandHitTarget?: boolean | undefined;
+  readonly role?: string | undefined;
+  readonly ariaLabel?: string | undefined;
+  readonly ariaPressed?: boolean | "mixed" | undefined;
+  readonly ariaExpanded?: boolean | undefined;
+  readonly ariaSelected?: boolean | undefined;
+  readonly ariaChecked?: boolean | "mixed" | undefined;
+  readonly ariaHasPopup?: boolean | "menu" | "listbox" | "tree" | "grid" | "dialog" | undefined;
+  readonly ariaControls?: string | undefined;
+  readonly ariaDescribedBy?: string | undefined;
+  readonly ariaErrorMessage?: string | undefined;
+  readonly ariaInvalid?: boolean | undefined;
+  readonly ariaRequired?: boolean | undefined;
+  readonly ariaCurrent?: boolean | "page" | "step" | "location" | "date" | "time" | undefined;
+  readonly tabIndex?: number | undefined;
+  readonly id?: string | undefined;
+  readonly className?: string | undefined;
+  readonly dataAttributes?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly translate?: "yes" | "no" | undefined;
+  readonly render?: SlotRenderProp | undefined;
+  readonly testId?: string | undefined;
+  readonly suppressDefaultFocusRing?: boolean | undefined;
+  readonly style?: PrimitiveStyle | undefined;
+  readonly onPress?: (() => void) | undefined;
+  readonly onPressIn?: (() => void) | undefined;
+  readonly onPressOut?: (() => void) | undefined;
+  readonly onLongPress?: (() => void) | undefined;
+  readonly onHoverIn?: (() => void) | undefined;
+  readonly onHoverOut?: (() => void) | undefined;
+  readonly onFocus?: (() => void) | undefined;
+  readonly onBlur?: (() => void) | undefined;
+  readonly onKeyDown?: ((event: PressableKeyEvent) => void) | undefined;
+  readonly children?: ReactNode | undefined;
+}

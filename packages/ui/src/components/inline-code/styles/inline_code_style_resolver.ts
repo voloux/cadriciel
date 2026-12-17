@@ -1,0 +1,108 @@
+import { BaseStyleResolver } from "@voloux/ui/core";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { InlineCodeStyleInput } from "../types/inline_code_style_input.js";
+import type { InlineCodeStyles } from "../types/inline_code_styles.js";
+
+export class InlineCodeStyleResolver extends BaseStyleResolver<
+  InlineCodeStyleInput,
+  InlineCodeStyles
+> {
+  static resolve(input: InlineCodeStyleInput): InlineCodeStyles {
+    const { tokens, config, scheme, state, style } = input;
+    const scale = tokens.typography[state.size];
+    const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+    const ramp = schemeTokens.ramps[state.tone];
+    const color = state.tone === "neutral" ? schemeTokens.foreground : ramp.step11;
+    const pillBg = state.hovered && state.copyable ? ramp.step4 : ramp.step3;
+    const pillBorder = state.tone === "neutral" ? schemeTokens.borderSubtle : ramp.step6;
+
+    const baseCodeStyle: PrimitiveStyle = {
+      fontFamily: config.typography.fontFamily.mono.join(", "),
+      fontSize: scale.fontSize,
+      lineHeight: `${String(scale.lineHeight)}px`,
+      color,
+      whiteSpace: "nowrap",
+    };
+
+    const codeStyle: PrimitiveStyle =
+      style === undefined ? baseCodeStyle : { ...baseCodeStyle, ...style };
+
+    const padX = tokens.spacing["1"] ?? 4;
+    const padY = Math.max(1, Math.round((tokens.spacing["1"] ?? 4) / 2));
+
+    const chipStyle: PrimitiveStyle = {
+      position: "relative",
+      display: "inline-flex",
+      alignItems: "baseline",
+      paddingInline: padX + 2,
+      paddingBlock: padY,
+      borderRadius: tokens.radii.xs,
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: pillBorder,
+      backgroundColor: pillBg,
+      verticalAlign: "baseline",
+      transition: state.reducedMotion
+        ? undefined
+        : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+    };
+
+    const copiedBadgeStyle: PrimitiveStyle = {
+      position: "absolute",
+      bottom: "calc(100% + 4px)",
+      // Physical `left` on purpose: the -50% translate is physical, so a logical inset
+      // would push the tooltip off-centre in RTL.
+      left: "50%",
+      transform: "translateX(-50%)",
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 2,
+      paddingInline: 6,
+      paddingBlock: 2,
+      borderRadius: tokens.radii.xs,
+      backgroundColor: schemeTokens.ramps.success.step3,
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: schemeTokens.ramps.success.step7,
+      whiteSpace: "nowrap",
+      pointerEvents: "none",
+      zIndex: config.layout.zIndex.tooltip,
+      animation: state.reducedMotion
+        ? undefined
+        : "vx-fade-in var(--vx-motion-duration-fast) var(--vx-motion-ease-enter) both",
+    };
+
+    const copiedTextStyle: PrimitiveStyle = {
+      fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
+      fontSize: tokens.typography.xs.fontSize,
+      lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+      color: schemeTokens.ramps.success.step11,
+    };
+
+    const buttonStyle: PrimitiveStyle = {
+      display: "inline-flex",
+      alignItems: "baseline",
+      padding: 0,
+      borderWidth: 0,
+      backgroundColor: "transparent",
+      cursor: "pointer",
+    };
+
+    const srStatusStyle: PrimitiveStyle = {
+      position: "absolute",
+      width: 1,
+      height: 1,
+      overflow: "hidden",
+      opacity: 0,
+      pointerEvents: "none",
+    };
+
+    return { chipStyle, codeStyle, copiedBadgeStyle, copiedTextStyle, buttonStyle, srStatusStyle };
+  }
+
+  resolve(input: InlineCodeStyleInput): InlineCodeStyles {
+    return InlineCodeStyleResolver.resolve(input);
+  }
+}

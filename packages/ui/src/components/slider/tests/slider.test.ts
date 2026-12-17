@@ -3,16 +3,21 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Slider } from "../../../../dist/components/slider/index.js";
+import {
+  Slider,
+  SliderController,
+  SliderModel,
+  buildSliderTicks,
+} from "../../../../dist/components/slider/index.js";
 
 await describe("Slider", async () => {
   await it("steps value via Arrow, PageUp, PageDown, Home, and End keys", () => {
     const observed: number[] = [];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -65,7 +70,7 @@ await describe("Slider", async () => {
   });
 
   await it("renders accessible slider markup in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "brutalist" } },
@@ -75,5 +80,27 @@ await describe("Slider", async () => {
     assert.ok(html.includes('role="slider"'));
     assert.ok(html.includes('aria-valuenow="20"'));
     assert.ok(html.includes('aria-label="Brightness"'));
+  });
+
+  await it("manages snapping and percent via SliderModel and SliderController", () => {
+    const observed: number[] = [];
+    const model = new SliderModel({ min: 0, max: 100, step: 10, initialValue: 20 });
+    const controller = new SliderController(model);
+    controller.syncOptions({
+      controlled: false,
+      min: 0,
+      max: 100,
+      step: 10,
+      disabled: false,
+      onChange: (value) => {
+        observed.push(value);
+      },
+    });
+
+    controller.commitValue(46);
+    assert.equal(controller.getState().value, 50);
+    assert.equal(controller.getState().percent, 50);
+    assert.deepEqual(observed, [50]);
+    assert.deepEqual(buildSliderTicks(0, 10, 5), [0, 5, 10]);
   });
 });

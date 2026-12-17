@@ -3,14 +3,18 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Spinner } from "../../../../dist/components/spinner/index.js";
+import {
+  Spinner,
+  SpinnerController,
+  SpinnerModel,
+} from "../../../../dist/components/spinner/index.js";
 
 await describe("Spinner", async () => {
   await it("renders ring and dots variants with status semantics", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -38,7 +42,7 @@ await describe("Spinner", async () => {
   });
 
   await it("renders cleanly in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -47,5 +51,18 @@ await describe("Spinner", async () => {
     );
     assert.ok(html.includes('role="status"'));
     assert.ok(html.includes('aria-label="Loading"'));
+  });
+
+  await it("resolves dimensions and dot sizing via SpinnerModel and SpinnerController", () => {
+    const model = new SpinnerModel({ variant: "ring", size: "lg" });
+    const controller = new SpinnerController(model);
+
+    assert.equal(controller.getState().dimension, 32);
+    assert.equal(controller.getState().dotSize, 8);
+    assert.equal(SpinnerController.DOT_DESCRIPTORS.length, 3);
+
+    controller.syncOptions({ variant: "dots", size: 8 });
+    assert.equal(controller.getState().dimension, 12);
+    assert.equal(controller.getState().dotSize, 4);
   });
 });

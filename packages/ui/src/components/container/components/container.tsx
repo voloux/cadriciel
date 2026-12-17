@@ -1,42 +1,50 @@
 import { useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, SafeAreaPrimitive } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { buildContainerStyle } from "../styles/build-container-style.js";
+import { ContainerController } from "../controllers/container_controller.js";
+import { ContainerStyleResolver } from "../styles/container_style_resolver.js";
 
 import type { ReactElement } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { ContainerProps } from "../types/container-props.js";
-
-const HORIZONTAL_SAFE_EDGES: ReadonlyArray<"left" | "right"> = ["left", "right"];
+import type { ContainerProps } from "../types/container_props.js";
+import type { ContainerState } from "../types/container_state.js";
 
 export function Container(props: ContainerProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
   const systemReducedMotion = useReducedMotion();
 
-  const reducedMotion =
-    systemReducedMotion ||
-    config.motion.reducedMotion === "instant" ||
-    config.motion.durationScale <= 0;
+  const [state] = useMvcController<ContainerState, ContainerController>(
+    () =>
+      new ContainerController({
+        safeArea: props.safeArea,
+        configSafeArea: config.layout.safeArea,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      }),
+    (controller) => {
+      controller.syncOptions({
+        safeArea: props.safeArea,
+        configSafeArea: config.layout.safeArea,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      });
+    },
+  );
 
-  const computedStyle = useMemo((): PrimitiveStyle => {
-    const base = buildContainerStyle(props, tokens, config);
-    if (config.motion.layoutTransitions && !reducedMotion && base.transition === undefined) {
-      return {
-        ...base,
-        transition:
-          "max-width var(--vx-motion-duration-base) var(--vx-motion-ease-standard), padding var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
-      };
-    }
-    return base;
-  }, [props, tokens, config, reducedMotion]);
-
-  const useSafeArea = props.safeArea ?? config.layout.safeArea === "auto";
+  const computedStyle = useMemo(
+    (): PrimitiveStyle =>
+      ContainerStyleResolver.resolve({ props, tokens, config, reducedMotion: state.reducedMotion }),
+    [props, tokens, config, state.reducedMotion],
+  );
 
   const content = (
     <Box
@@ -52,10 +60,10 @@ export function Container(props: ContainerProps): ReactElement {
     </Box>
   );
 
-  if (useSafeArea) {
+  if (state.useSafeArea) {
     return (
       <SafeAreaPrimitive
-        edges={HORIZONTAL_SAFE_EDGES}
+        edges={ContainerController.HORIZONTAL_SAFE_EDGES}
         testId={props.testId !== undefined ? `${props.testId}-safe-area` : undefined}
       >
         {content}

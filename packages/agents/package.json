@@ -1,0 +1,87 @@
+{
+  "name": "@voloux/agents",
+  "version": "0.1.0",
+  "description": "Enterprise provider-agnostic AI agent platform implementing SPEC-AGP-001 across eight decoupled architecture planes with MCP 2026-07-28, A2A v1.0, AG-UI, Agent Skills, OpenTelemetry GenAI, OWASP Agentic Top 10, and EU AI Act controls.",
+  "license": "MIT",
+  "bin": {
+    "voloux-agents": "./bin/voloux-agents.mjs"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts/index.d.ts",
+      "default": "./dist/contracts/index.js"
+    },
+    "./control-plane": {
+      "types": "./dist/control-plane/index.d.ts",
+      "default": "./dist/control-plane/index.js"
+    },
+    "./model-gateway": {
+      "types": "./dist/model-gateway/index.d.ts",
+      "default": "./dist/model-gateway/index.js"
+    },
+    "./interaction": {
+      "types": "./dist/interaction/index.d.ts",
+      "default": "./dist/interaction/index.js"
+    },
+    "./execution": {
+      "types": "./dist/execution/index.d.ts",
+      "default": "./dist/execution/index.js"
+    },
+    "./knowledge-memory": {
+      "types": "./dist/knowledge-memory/index.d.ts",
+      "default": "./dist/knowledge-memory/index.js"
+    },
+    "./capabilities": {
+      "types": "./dist/capabilities/index.d.ts",
+      "default": "./dist/capabilities/index.js"
+    },
+    "./security-compliance": {
+      "types": "./dist/security-compliance/index.d.ts",
+      "default": "./dist/security-compliance/index.js"
+    },
+    "./observability-eval": {
+      "types": "./dist/observability-eval/index.d.ts",
+      "default": "./dist/observability-eval/index.js"
+    },
+    "./operations": {
+      "types": "./dist/operations/index.d.ts",
+      "default": "./dist/operations/index.js"
+    },
+    "./conformance": {
+      "types": "./dist/conformance/index.d.ts",
+      "default": "./dist/conformance/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli/index.d.ts",
+      "default": "./dist/cli/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "check-types": "tsc --project tsconfig.build.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
+    "test": "node --test ./tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@voloux/style": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

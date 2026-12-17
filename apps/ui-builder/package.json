@@ -8,7 +8,7 @@
     "check-types": "tsc --project tsconfig.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
     "dev": "next dev --port 3000",
     "start": "next start --port 3000",
-    "test": "node --test ./tests/ui-builder-coverage.test.ts"
+    "test": "node --test ./tests/ui_builder_coverage.test.ts"
   },
   "dependencies": {
     "@voloux/ui": "workspace:*",

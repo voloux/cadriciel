@@ -3,16 +3,16 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Chip } from "../../../../dist/components/chip/index.js";
+import { Chip, ChipController, ChipModel } from "../../../../dist/components/chip/index.js";
 
 await describe("Chip", async () => {
   await it("renders selected checkmark, fires onPress, and removes via button or Delete/Backspace", () => {
     let presses = 0;
     let removals = 0;
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -41,10 +41,10 @@ await describe("Chip", async () => {
       });
       assert.equal(presses, 1);
 
-      dispatchKey(trigger, "Delete");
+      DomTestController.dispatchKey(trigger, "Delete");
       assert.equal(removals, 1);
 
-      dispatchKey(trigger, "Backspace");
+      DomTestController.dispatchKey(trigger, "Backspace");
       assert.equal(removals, 2);
 
       act(() => {
@@ -57,7 +57,7 @@ await describe("Chip", async () => {
   });
 
   await it("renders status variant cleanly in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -66,5 +66,22 @@ await describe("Chip", async () => {
     );
     assert.ok(html.includes("Active"));
     assert.ok(html.includes('role="status"'));
+  });
+
+  await it("handles interaction states and removal key checks via ChipModel and ChipController", () => {
+    const model = new ChipModel(false);
+    const controller = new ChipController(model);
+
+    assert.equal(ChipController.shouldRemoveOnKey("Delete"), true);
+    assert.equal(ChipController.shouldRemoveOnKey("Backspace"), true);
+    assert.equal(ChipController.shouldRemoveOnKey("Enter"), false);
+
+    assert.equal(controller.resolveSurfaceState(), "rest");
+    controller.handleHoverIn();
+    assert.equal(controller.resolveSurfaceState(), "hover");
+    controller.handlePressIn();
+    assert.equal(controller.resolveSurfaceState(), "press");
+    controller.syncDisabled(true);
+    assert.equal(controller.resolveSurfaceState(), "disabled");
   });
 });

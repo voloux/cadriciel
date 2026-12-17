@@ -1,4 +1,21 @@
-export { Carousel } from "./components/carousel.js";
+export { Carousel } from "./components/Carousel.js";
+export { CAROUSEL_SNAP_TRANSITION } from "./constants/carousel_snap_transition.js";
+export { CAROUSEL_TEXT_ENTRY_TAGS } from "./constants/carousel_text_entry_tags.js";
+export { CAROUSEL_WHEEL_NAV_COOLDOWN_MS } from "./constants/carousel_wheel_nav_cooldown_ms.js";
+export { CAROUSEL_WHEEL_NAV_MIN_DELTA_X } from "./constants/carousel_wheel_nav_min_delta_x.js";
+export { CarouselController } from "./controllers/carousel_controller.js";
+export { CarouselModel } from "./models/carousel_model.js";
+export { CarouselStyleResolver } from "./styles/carousel_style_resolver.js";
+export { applyCarouselTrackStyle } from "./utils/apply_carousel_track_style.js";
+export { isEditableKeyTarget } from "./utils/is_editable_key_target.js";
+export { resolveCarouselIndex } from "./utils/resolve_carousel_index.js";
 
-export type { CarouselProps } from "./types/carousel-props.js";
-export type { CarouselSlide } from "./types/carousel-slide.js";
+export type { CarouselDragState } from "./types/carousel_drag_state.js";
+export type { CarouselGestureContext } from "./types/carousel_gesture_context.js";
+export type { CarouselKeyEvent } from "./types/carousel_key_event.js";
+export type { CarouselModelOptions } from "./types/carousel_model_options.js";
+export type { CarouselPointerEvent } from "./types/carousel_pointer_event.js";
+export type { CarouselProps } from "./types/carousel_props.js";
+export type { CarouselSlide } from "./types/carousel_slide.js";
+export type { CarouselState } from "./types/carousel_state.js";
+export type { CarouselWheelEvent } from "./types/carousel_wheel_event.js";

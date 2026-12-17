@@ -3,14 +3,20 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Masonry } from "../../../../dist/components/masonry/index.js";
+import {
+  Masonry,
+  MasonryController,
+  MasonryModel,
+  MasonryStyleResolver,
+  distributeMasonryColumns,
+} from "../../../../dist/components/masonry/index.js";
 
 await describe("Masonry", async () => {
   await it("distributes children evenly across columns", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -38,7 +44,7 @@ await describe("Masonry", async () => {
   });
 
   await it("balances columns using estimatedHeight when items are provided", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -63,5 +69,27 @@ await describe("Masonry", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("updates MasonryModel and MasonryController state and distributes columns", () => {
+    const model = new MasonryModel();
+    const controller = new MasonryController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().columnCount, 2);
+
+    controller.syncOptions({
+      columns: 4,
+      systemReducedMotion: true,
+      configReducedMotion: "system",
+      durationScale: 1,
+    });
+
+    assert.equal(controller.getState().columnCount, 4);
+    assert.equal(controller.getState().reducedMotion, true);
+    assert.equal(MasonryController.extractItemKey({ key: "card-1" }, 0), "card-1");
+    assert.equal(MasonryController.extractItemKey("plain", 3), "m-3");
+    assert.equal(distributeMasonryColumns([{ key: "a", content: "A" }], 2).length, 2);
+    assert.equal(typeof MasonryStyleResolver.resolve, "function");
   });
 });

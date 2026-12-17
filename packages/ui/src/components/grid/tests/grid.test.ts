@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Grid } from "../../../../dist/components/grid/index.js";
+import {
+  Grid,
+  GridController,
+  GridModel,
+  GridStyleResolver,
+} from "../../../../dist/components/grid/index.js";
 
 await describe("Grid", async () => {
   await it("renders a 2D CSS grid with numeric columns and token gaps", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -37,7 +42,7 @@ await describe("Grid", async () => {
   });
 
   await it("supports responsive minColumnWidth and separate rowGap/columnGap", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -57,5 +62,22 @@ await describe("Grid", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("updates GridModel and GridController state for reduced motion", () => {
+    const model = new GridModel();
+    const controller = new GridController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().reducedMotion, false);
+
+    controller.syncOptions({
+      systemReducedMotion: false,
+      configReducedMotion: "instant",
+      durationScale: 1,
+    });
+
+    assert.equal(controller.getState().reducedMotion, true);
+    assert.equal(typeof GridStyleResolver.resolve, "function");
   });
 });

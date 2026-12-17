@@ -1,303 +1,106 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive } from "@voloux/ui/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
-import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
-import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
+import { RatingController } from "../controllers/rating_controller.js";
 
 import type { ReactElement } from "react";
 
-import type { RatingProps } from "../types/rating-props.js";
-
-interface RatingKeyEvent {
-  readonly key: string;
-  readonly preventDefault: () => void;
-}
-
-interface RatingPointerEvent {
-  readonly clientX: number;
-  readonly currentTarget?:
-    | { readonly getBoundingClientRect?: () => { readonly left: number; readonly width: number } }
-    | undefined;
-}
-
-function resolvePointerStarValue(
-  event: RatingPointerEvent,
-  starNumber: number,
-  allowHalf: boolean,
-  isRtl: boolean,
-): number {
-  if (!allowHalf) {
-    return starNumber;
-  }
-  const rect = event.currentTarget?.getBoundingClientRect?.();
-  if (rect === undefined || rect.width <= 0) {
-    return starNumber;
-  }
-  const ratio = (event.clientX - rect.left) / rect.width;
-  const isFirstHalf = isRtl ? ratio >= 0.5 : ratio < 0.5;
-  return isFirstHalf ? starNumber - 0.5 : starNumber;
-}
-
-function resolveFillState(
-  currentValue: number,
-  starNumber: number,
-  allowHalf: boolean,
-): "full" | "half" | "empty" {
-  if (currentValue >= starNumber) {
-    return "full";
-  }
-  if (allowHalf && currentValue >= starNumber - 0.5) {
-    return "half";
-  }
-  return "empty";
-}
-
-function clampRating(raw: number, max: number, step: number): number {
-  const clamped = Math.max(0, Math.min(max, raw));
-  const steps = Math.round(clamped / step);
-  return Math.max(0, Math.min(max, steps * step));
-}
-
-function renderStarIcon(
-  fillState: "full" | "half" | "empty",
-  iconSize: number,
-  activeColor: string,
-  emptyColor: string,
-): ReactElement {
-  if (fillState === "full") {
-    return <Icon color={activeColor} name="star-fill" size={iconSize} />;
-  }
-  if (fillState === "half") {
-    return <Icon color={activeColor} mirrorInRtl name="star-half" size={iconSize} />;
-  }
-  return <Icon color={emptyColor} name="star" size={iconSize} />;
-}
+import type { RatingKeyEvent } from "../types/rating_key_event.js";
+import type { RatingPointerEvent } from "../types/rating_pointer_event.js";
+import type { RatingProps } from "../types/rating_props.js";
+import type { RatingState } from "../types/rating_state.js";
 
 export function Rating(props: RatingProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const formField = useContext(FormFieldContext);
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
 
   const max = props.max !== undefined && props.max > 0 ? Math.floor(props.max) : 5;
   const allowHalf = props.allowHalf === true;
-  const step = allowHalf ? 0.5 : 1;
   const isReadOnly = props.readOnly === true;
-  const isDisabled = props.disabled === true;
+  const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInteractive = !isReadOnly && !isDisabled;
   const isControlled = props.value !== undefined;
   const iconSize = props.size ?? 20;
   const tone = props.tone ?? "warning";
-
-  const [uncontrolledValue, setUncontrolledValue] = useState<number>(
-    clampRating(props.defaultValue ?? 0, max, step),
-  );
-  const currentValue = clampRating(
-    isControlled ? (props.value ?? 0) : uncontrolledValue,
-    max,
-    step,
-  );
-  const [focused, setFocused] = useState(false);
-  const [hoverValue, setHoverValue] = useState<number | null>(null);
-  const [committedStar, setCommittedStar] = useState<number | null>(null);
-  const commitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pointerTargetValueRef = useRef<number | null>(null);
-  const suppressNextStarPressRef = useRef(false);
-  const scrubSessionRef = useRef<{
-    readonly pointerId: number;
-    readonly startX: number;
-    activated: boolean;
-    lastValue: number;
-  } | null>(null);
   const scrubEnabled = isInteractive && config.interaction.scrubbing.enabled;
 
-  useEffect(
-    () => () => {
-      if (commitTimerRef.current !== null) {
-        clearTimeout(commitTimerRef.current);
-      }
+  const [state, controller] = useMvcController<RatingState, RatingController>(
+    () =>
+      new RatingController({
+        initialValue: props.value ?? props.defaultValue ?? 0,
+        controlled: isControlled,
+        max,
+        allowHalf,
+        readOnly: isReadOnly,
+        disabled: isDisabled,
+      }),
+    (instance) => {
+      instance.syncOptions({
+        controlled: isControlled,
+        value: props.value,
+        max,
+        allowHalf,
+        readOnly: isReadOnly,
+        disabled: isDisabled,
+        onChange: props.onChange,
+      });
     },
-    [],
   );
 
-  const { onChange, renderIcon } = props;
+  const currentValue = state.value;
+  const { renderIcon } = props;
 
-  const commitValue = useCallback(
-    (nextRaw: number): void => {
-      if (!isInteractive) {
-        return;
-      }
-      const next = clampRating(nextRaw, max, step);
-      if (next === currentValue) {
-        return;
-      }
-      if (!isControlled) {
-        setUncontrolledValue(next);
-      }
-      tactile.trigger("selection");
-      if (onChange !== undefined) {
-        onChange(next);
-      }
-    },
-    [isInteractive, max, step, currentValue, isControlled, tactile, onChange],
-  );
-
-  const resolveScrubValueFromRoot = useCallback(
-    (event: RatingPointerEvent): number | null => {
-      const rect = event.currentTarget?.getBoundingClientRect?.();
-      if (rect === undefined || rect.width <= 0) {
-        return null;
-      }
-      const rawRatio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-      const ratio = isRtl ? 1 - rawRatio : rawRatio;
-      if (ratio <= 0.02) {
-        return 0;
-      }
-      const rawSteps = Math.ceil((ratio * max) / step);
-      return clampRating(rawSteps * step, max, step);
-    },
-    [isRtl, max, step],
-  );
+  const triggerSelection = useCallback((): void => {
+    tactile.trigger("selection");
+  }, [tactile]);
 
   const handleRootPointerDown = useCallback(
-    (event: { readonly pointerId?: number | undefined; readonly clientX: number }): void => {
-      // The click after a scrub may never reach a star (pointer capture, touch drags), so a
-      // stale flag must not swallow the next real press.
-      suppressNextStarPressRef.current = false;
-      if (!scrubEnabled) {
-        return;
-      }
-      scrubSessionRef.current = {
-        pointerId: event.pointerId ?? 1,
-        startX: event.clientX,
-        activated: false,
-        lastValue: currentValue,
-      };
+    (event: RatingPointerEvent): void => {
+      controller.handleRootPointerDown(event, scrubEnabled);
     },
-    [currentValue, scrubEnabled],
+    [controller, scrubEnabled],
   );
 
   const handleRootPointerMove = useCallback(
-    (event: RatingPointerEvent & { readonly pointerId?: number | undefined }): void => {
-      const session = scrubSessionRef.current;
-      if (!scrubEnabled || session === null || session.pointerId !== (event.pointerId ?? 1)) {
-        return;
-      }
-      if (!session.activated) {
-        if (Math.abs(event.clientX - session.startX) < 3) {
-          return;
-        }
-        session.activated = true;
-        safeSetPointerCapture(event.currentTarget, session.pointerId);
-      }
-      const next = resolveScrubValueFromRoot(event);
-      if (next !== null && next !== session.lastValue) {
-        session.lastValue = next;
-        setHoverValue(next);
-        commitValue(next);
-      }
+    (event: RatingPointerEvent): void => {
+      controller.handleRootPointerMove(event, { scrubEnabled, isRtl, onTactile: triggerSelection });
     },
-    [commitValue, resolveScrubValueFromRoot, scrubEnabled],
+    [controller, scrubEnabled, isRtl, triggerSelection],
   );
 
   const handleRootPointerEnd = useCallback(
-    (event: {
-      readonly pointerId?: number | undefined;
-      readonly currentTarget?: unknown;
-    }): void => {
-      const session = scrubSessionRef.current;
-      if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
-        return;
-      }
-      if (session.activated) {
-        safeReleasePointerCapture(event.currentTarget, session.pointerId);
-        suppressNextStarPressRef.current = true;
-        setHoverValue(null);
-      }
-      scrubSessionRef.current = null;
+    (event: RatingPointerEvent): void => {
+      controller.handleRootPointerEnd(event);
     },
-    [],
+    [controller],
   );
 
   const handleKeyDown = useCallback(
     (event: RatingKeyEvent): void => {
-      if (!isInteractive) {
-        return;
-      }
-      const horizontalDelta = isRtl ? -step : step;
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        commitValue(currentValue + horizontalDelta);
-        return;
-      }
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        commitValue(currentValue - horizontalDelta);
-        return;
-      }
-      if (event.key === "ArrowUp") {
-        event.preventDefault();
-        commitValue(currentValue + step);
-        return;
-      }
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        commitValue(currentValue - step);
-        return;
-      }
-      if (event.key === "Home") {
-        event.preventDefault();
-        commitValue(0);
-        return;
-      }
-      if (event.key === "End") {
-        event.preventDefault();
-        commitValue(max);
-      }
+      controller.handleKeyDown(event, isRtl, triggerSelection);
     },
-    [isInteractive, isRtl, currentValue, step, max, commitValue],
-  );
-
-  const handleStarPress = useCallback(
-    (starNumber: number): void => {
-      if (suppressNextStarPressRef.current) {
-        suppressNextStarPressRef.current = false;
-        return;
-      }
-      if (!isInteractive) {
-        return;
-      }
-      if (commitTimerRef.current !== null) {
-        clearTimeout(commitTimerRef.current);
-      }
-      setCommittedStar(starNumber);
-      commitTimerRef.current = setTimeout(() => {
-        commitTimerRef.current = null;
-        setCommittedStar(null);
-      }, 260);
-      const pointerTarget = pointerTargetValueRef.current;
-      pointerTargetValueRef.current = null;
-      if (allowHalf && pointerTarget !== null) {
-        commitValue(pointerTarget);
-        return;
-      }
-      if (allowHalf && currentValue === starNumber) {
-        commitValue(starNumber - 0.5);
-        return;
-      }
-      commitValue(starNumber);
-    },
-    [isInteractive, allowHalf, currentValue, commitValue],
+    [controller, isRtl, triggerSelection],
   );
 
   const stars = useMemo(() => {
@@ -310,7 +113,7 @@ export function Rating(props: RatingProps): ReactElement {
 
   const activeColor = schemeTokens.ramps[tone].step9;
   const emptyColor = schemeTokens.ramps.neutral.step5;
-  const displayValue = isInteractive && hoverValue !== null ? hoverValue : currentValue;
+  const displayValue = isInteractive && state.hoverValue !== null ? state.hoverValue : currentValue;
 
   return (
     <Box
@@ -319,23 +122,28 @@ export function Rating(props: RatingProps): ReactElement {
       ariaValueMax={max}
       ariaValueMin={0}
       ariaValueNow={currentValue}
-      ariaValueText={`${currentValue} out of ${max}`}
-      id={props.id}
+      ariaValueText={`${String(currentValue)} out of ${String(max)}`}
       onBlur={() => {
-        setFocused(false);
+        controller.handleBlur();
+        formField?.notifyBlur(currentValue);
       }}
       onFocus={() => {
-        setFocused(shouldShowFocusRing());
+        controller.handleFocus(shouldShowFocusRing());
       }}
       onKeyDown={handleKeyDown}
       onLostPointerCapture={handleRootPointerEnd}
       onPointerCancel={handleRootPointerEnd}
       onPointerDown={handleRootPointerDown}
       onPointerLeave={() => {
-        setHoverValue(null);
+        controller.handlePointerLeave();
       }}
       onPointerMove={handleRootPointerMove}
       onPointerUp={handleRootPointerEnd}
+      ariaDescribedBy={formField?.describedBy}
+      ariaInvalid={formField?.invalid === true ? true : undefined}
+      ariaLabelledBy={formField?.labelId}
+      ariaRequired={formField?.required === true ? true : undefined}
+      id={props.id ?? formField?.fieldId}
       ref={props.ref}
       role="slider"
       style={{
@@ -348,8 +156,11 @@ export function Rating(props: RatingProps): ReactElement {
         opacity: isDisabled ? 0.5 : 1,
         touchAction: scrubEnabled ? "none" : undefined,
         userSelect: scrubEnabled ? "none" : undefined,
-        boxShadow: focused
-          ? resolveFocusRingShadow(config.interaction.focusRing, schemeTokens)
+        boxShadow: state.focused
+          ? SurfaceEffectsResolver.resolveFocusRingShadow(
+              config.interaction.focusRing,
+              schemeTokens,
+            )
           : undefined,
         outline: "none",
         ...props.style,
@@ -358,7 +169,16 @@ export function Rating(props: RatingProps): ReactElement {
       testId={props.testId}
     >
       {stars.map((starNumber) => {
-        const fillState = resolveFillState(displayValue, starNumber, allowHalf);
+        const fillState = RatingController.resolveFillState(displayValue, starNumber, allowHalf);
+        let defaultIcon: ReactElement;
+        if (fillState === "full") {
+          defaultIcon = <Icon color={activeColor} name="star-fill" size={iconSize} />;
+        } else if (fillState === "half") {
+          defaultIcon = <Icon color={activeColor} mirrorInRtl name="star-half" size={iconSize} />;
+        } else {
+          defaultIcon = <Icon color={emptyColor} name="star" size={iconSize} />;
+        }
+
         const iconContent =
           renderIcon !== undefined ? (
             renderIcon(fillState, starNumber)
@@ -372,59 +192,55 @@ export function Rating(props: RatingProps): ReactElement {
                 height: iconSize,
               }}
             >
-              {renderStarIcon(fillState, iconSize, activeColor, emptyColor)}
+              {defaultIcon}
             </Box>
           );
 
         if (!isInteractive) {
           return (
             <Box
-              key={`star-${starNumber}`}
+              key={`star-${String(starNumber)}`}
               style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-              testId={props.testId !== undefined ? `${props.testId}-star-${starNumber}` : undefined}
+              testId={
+                props.testId !== undefined
+                  ? `${props.testId}-star-${String(starNumber)}`
+                  : undefined
+              }
             >
               {iconContent}
             </Box>
           );
         }
 
-        const isHoverCascaded = hoverValue !== null && starNumber <= hoverValue;
-        const isPopped = committedStar === starNumber && fillState !== "empty";
+        const isHoverCascaded = state.hoverValue !== null && starNumber <= state.hoverValue;
+        const isPopped = state.committedStar === starNumber && fillState !== "empty";
 
         return (
           <Box
             as="span"
-            key={`star-${starNumber}`}
+            key={`star-${String(starNumber)}`}
             onPointerDown={(event) => {
-              pointerTargetValueRef.current = resolvePointerStarValue(
-                event,
-                starNumber,
-                allowHalf,
-                isRtl,
-              );
+              controller.handleStarPointerDown(event, starNumber, isRtl);
             }}
             onPointerMove={(event) => {
-              const target = resolvePointerStarValue(event, starNumber, allowHalf, isRtl);
-              setHoverValue(target);
+              controller.handleStarPointerMove(event, starNumber, isRtl);
             }}
             style={{ display: "inline-flex" }}
           >
             <PressablePrimitive
-              ariaLabel={`Rate ${starNumber} out of ${max}`}
+              ariaLabel={`Rate ${String(starNumber)} out of ${String(max)}`}
               disabled={isDisabled}
               onHoverIn={() => {
-                setHoverValue((prev) => prev ?? starNumber);
+                controller.handleStarHoverIn(starNumber);
               }}
               onHoverOut={() => {
-                setHoverValue((prev) =>
-                  prev === starNumber || prev === starNumber - 0.5 ? null : prev,
-                );
+                controller.handleStarHoverOut(starNumber);
               }}
               onKeyDown={() => {
-                suppressNextStarPressRef.current = false;
+                controller.handleStarKeyDown();
               }}
               onPress={() => {
-                handleStarPress(starNumber);
+                controller.handleStarPress(starNumber, triggerSelection);
               }}
               style={{
                 display: "inline-flex",
@@ -437,14 +253,18 @@ export function Rating(props: RatingProps): ReactElement {
                 transform: isHoverCascaded && !reducedMotion ? "scale(1.12)" : "scale(1)",
                 transition: reducedMotion
                   ? undefined
-                  : `transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) ${isHoverCascaded ? `${(starNumber - 1) * 25}ms` : "0ms"}`,
+                  : `transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) ${isHoverCascaded ? `${String((starNumber - 1) * 25)}ms` : "0ms"}`,
                 animation:
                   isPopped && !reducedMotion
                     ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                     : undefined,
               }}
               tabIndex={-1}
-              testId={props.testId !== undefined ? `${props.testId}-star-${starNumber}` : undefined}
+              testId={
+                props.testId !== undefined
+                  ? `${props.testId}-star-${String(starNumber)}`
+                  : undefined
+              }
               type="button"
             >
               {iconContent}

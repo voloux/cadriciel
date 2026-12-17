@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Button, Modal, Stack, Surface, Text, VolouxProvider } from "@voloux/ui";
 import { useColorScheme } from "@voloux/ui/surface";
 
-import { ambientMeshBackground } from "../../constants/ambient-mesh-background.js";
+import { ambientMeshBackground } from "../../constants/ambient_mesh_background.js";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactElement } from "react";
@@ -102,13 +102,14 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {
   render: function PlaygroundRender(args) {
+    const baseOpen = args.open ?? false;
     const [openOverride, setOpenOverride] = useState<{
       readonly base: boolean;
       readonly value: boolean;
-    }>({ base: args.open, value: args.open });
-    const open = openOverride.base === args.open ? openOverride.value : args.open;
+    }>({ base: baseOpen, value: baseOpen });
+    const open = openOverride.base === baseOpen ? openOverride.value : baseOpen;
     const setOpen = (nextOpen: boolean): void => {
-      setOpenOverride({ base: args.open, value: nextOpen });
+      setOpenOverride({ base: baseOpen, value: nextOpen });
     };
 
     return (

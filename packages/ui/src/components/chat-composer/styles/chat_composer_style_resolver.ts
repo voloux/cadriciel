@@ -1,0 +1,246 @@
+import { BaseStyleResolver } from "@voloux/ui/core";
+
+import { FontWeightStyleResolver } from "../../../shared/index.js";
+
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
+
+import type { ChatComposerStyleInput } from "../types/chat_composer_style_input.js";
+import type { ChatComposerStyles } from "../types/chat_composer_styles.js";
+
+export class ChatComposerStyleResolver extends BaseStyleResolver<
+  ChatComposerStyleInput,
+  ChatComposerStyles
+> {
+  static resolveSuggestionStyles(options: {
+    readonly tokens: CompiledTokenSet;
+    readonly config: ResolvedVolouxConfig;
+    readonly scheme: "light" | "dark";
+    readonly isHighlighted: boolean;
+  }): {
+    readonly buttonStyle: PrimitiveStyle;
+    readonly labelStyle: PrimitiveStyle;
+    readonly descriptionStyle: PrimitiveStyle;
+  } {
+    const { tokens, config, scheme, isHighlighted } = options;
+    const schemeTokens = tokens[scheme];
+    const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+    return {
+      buttonStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        paddingInline: tokens.spacing["2"] ?? 8,
+        paddingBlock: tokens.spacing["2"] ?? 8,
+        borderRadius: tokens.radii.sm,
+        borderWidth: 0,
+        backgroundColor: isHighlighted ? schemeTokens.ramps.brand.step3 : "transparent",
+        cursor: "pointer",
+        textAlign: "start",
+      },
+      labelStyle: {
+        fontFamily: sansFont,
+        fontSize: tokens.typography.sm.fontSize,
+        fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
+        color: isHighlighted ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
+      },
+      descriptionStyle: {
+        fontFamily: sansFont,
+        fontSize: tokens.typography.xs.fontSize,
+        color: schemeTokens.foregroundMuted,
+      },
+    };
+  }
+
+  static resolveAttachmentChipStyle(options: {
+    readonly tokens: CompiledTokenSet;
+    readonly scheme: "light" | "dark";
+    readonly isDragged: boolean;
+    readonly isDropTarget: boolean;
+    readonly canReorder: boolean;
+  }): PrimitiveStyle {
+    const { tokens, scheme, isDragged, isDropTarget, canReorder } = options;
+    const schemeTokens = tokens[scheme];
+    return {
+      display: "inline-flex",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: tokens.spacing["2"] ?? 8,
+      paddingInline: tokens.spacing["2"] ?? 8,
+      paddingBlock: tokens.spacing["1"] ?? 4,
+      borderRadius: tokens.radii.md,
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: isDropTarget ? schemeTokens.ramps.brand.step9 : "transparent",
+      backgroundColor: schemeTokens.ramps.neutral.step3,
+      opacity: isDragged ? 0.6 : 1,
+      cursor: canReorder ? "grab" : undefined,
+      userSelect: canReorder ? "none" : undefined,
+    };
+  }
+
+  static resolve(input: ChatComposerStyleInput): ChatComposerStyles {
+    const { tokens, config, scheme, state, suggestionsEntered, style } = input;
+    const schemeTokens = tokens[scheme];
+    const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+
+    let submitBackground = schemeTokens.ramps.neutral.step4;
+    let submitIconColor = schemeTokens.foregroundMuted;
+    let submitIconKey = "idle";
+    if (state.streaming) {
+      submitBackground = schemeTokens.ramps.danger.step9;
+      submitIconColor = schemeTokens.ramps.danger.onSolid;
+      submitIconKey = "stop";
+    } else if (state.canSend) {
+      submitBackground = schemeTokens.ramps.brand.step9;
+      submitIconColor = schemeTokens.ramps.brand.onSolid;
+      submitIconKey = "active";
+    }
+
+    return {
+      mutedColor: schemeTokens.foregroundMuted,
+      voiceIconColor: state.isRecording
+        ? schemeTokens.ramps.danger.step11
+        : schemeTokens.foregroundMuted,
+      submitIconColor,
+      submitIconKey,
+      rootStyle: {
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        gap: tokens.spacing["2"] ?? 8,
+        width: "100%",
+        boxSizing: "border-box",
+        ...style,
+      },
+      suggestionsFrameStyle: {
+        position: "absolute",
+        bottom: "100%",
+        insetInlineStart: 0,
+        insetInlineEnd: 0,
+        marginBottom: tokens.spacing["1"] ?? 4,
+        zIndex: config.layout.zIndex.dropdown,
+        display: "flex",
+        flexDirection: "column",
+        padding: tokens.spacing["1"] ?? 4,
+        gap: tokens.spacing["1"] ?? 4,
+        transformOrigin: config.layout.direction === "rtl" ? "bottom right" : "bottom left",
+        opacity: suggestionsEntered ? 1 : 0,
+        transform: suggestionsEntered
+          ? "translate3d(0, 0, 0) scale(1)"
+          : "translate3d(0, 4px, 0) scale(0.97)",
+        transition: state.reducedMotion
+          ? undefined
+          : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+      },
+      composerFrameStyle: {
+        display: "flex",
+        flexDirection: "column",
+        gap: tokens.spacing["2"] ?? 8,
+        padding: tokens.spacing["3"] ?? 12,
+        borderColor: state.dragOverFiles ? schemeTokens.ramps.brand.step9 : undefined,
+      },
+      attachmentsRowStyle: {
+        display: "flex",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: tokens.spacing["2"] ?? 8,
+      },
+      attachmentTextStyle: {
+        fontFamily: sansFont,
+        fontSize: tokens.typography.xs.fontSize,
+        color: schemeTokens.foreground,
+      },
+      removeAttachmentBtnStyle: {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 2,
+        borderWidth: 0,
+        backgroundColor: "transparent",
+        cursor: "pointer",
+      },
+      inputRowStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "flex-end",
+        gap: tokens.spacing["2"] ?? 8,
+      },
+      inputStyle: {
+        flex: 1,
+        fontFamily: sansFont,
+        fontSize: tokens.typography.sm.fontSize,
+        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+        height: state.computedRows * tokens.typography.sm.lineHeight,
+        color: schemeTokens.foreground,
+        backgroundColor: "transparent",
+        borderWidth: 0,
+        outline: "none",
+        transition: state.reducedMotion
+          ? undefined
+          : "height var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+      },
+      voiceRowStyle: {
+        display: "inline-flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: tokens.spacing["2"] ?? 8,
+      },
+      voiceCancelHintStyle: {
+        fontFamily: sansFont,
+        fontSize: tokens.typography.xs.fontSize,
+        color: schemeTokens.foregroundMuted,
+        whiteSpace: "nowrap",
+        transform:
+          state.voiceSlideOffset !== 0
+            ? `translate3d(${String(state.voiceSlideOffset)}px, 0, 0)`
+            : undefined,
+      },
+      voiceTouchWrapStyle: { display: "inline-flex", touchAction: "none" },
+      voiceButtonStyle: {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: 34,
+        height: 34,
+        borderRadius: tokens.radii.full,
+        borderWidth: 1,
+        borderStyle: "solid",
+        borderColor: state.isRecording
+          ? schemeTokens.ramps.danger.step7
+          : schemeTokens.borderSubtle,
+        backgroundColor: state.isRecording ? schemeTokens.ramps.danger.step3 : "transparent",
+        cursor: state.disabled ? "not-allowed" : "pointer",
+      },
+      submitButtonStyle: {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: 34,
+        height: 34,
+        borderRadius: tokens.radii.full,
+        borderWidth: 0,
+        backgroundColor: submitBackground,
+        cursor: state.streaming || state.canSend ? "pointer" : "not-allowed",
+        transition: state.reducedMotion
+          ? undefined
+          : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+      },
+      submitIconWrapStyle: {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        animation:
+          (state.streaming || state.canSend) && !state.reducedMotion
+            ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+            : undefined,
+      },
+    };
+  }
+
+  resolve(input: ChatComposerStyleInput): ChatComposerStyles {
+    return ChatComposerStyleResolver.resolve(input);
+  }
+}

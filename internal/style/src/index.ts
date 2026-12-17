@@ -1,8 +1,15 @@
-export { DEFAULT_FORMAT_IGNORES, createFormatConfig, formatConfig } from "./oxfmt.js";
+export {
+  DEFAULT_FORMAT_IGNORES,
+  FormatConfigController,
+  FormatConfigModel,
+  formatConfig,
+} from "./oxfmt.js";
 export {
   DEFAULT_IGNORES,
+  LintConfigController,
+  LintConfigModel,
   baseConfig,
-  createLintConfig,
+  electronReactConfig,
   nativeReactConfig,
   nodeConfig,
   rootOptions,

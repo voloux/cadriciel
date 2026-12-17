@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { WebStyleNormalizer } from "../../../../dist/core/mvc/index.js";
+
+await describe("WebStyleNormalizer", async () => {
+  await it("strips undefined entries without expanding non-conflicting shorthands", () => {
+    const result = WebStyleNormalizer.normalize({
+      borderColor: "#111111",
+      borderWidth: 1,
+      gap: 12,
+      rowGap: undefined,
+      columnGap: undefined,
+    });
+
+    assert.equal(result.borderColor, "#111111");
+    assert.equal(result.borderWidth, 1);
+    assert.equal(result.gap, 12);
+    assert.equal(Object.hasOwn(result, "rowGap"), false);
+    assert.equal(Object.hasOwn(result, "columnGap"), false);
+  });
+
+  await it("expands conflicting border, radius, gap, and padding shorthands cleanly", () => {
+    const result = WebStyleNormalizer.normalize({
+      borderWidth: 0,
+      borderBottomWidth: 1,
+      borderStyle: "solid",
+      borderBottomStyle: "dashed",
+      borderColor: "#cccccc",
+      borderBottomColor: "#000000",
+      borderRadius: 12,
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+      gap: 16,
+      rowGap: 24,
+      padding: 12,
+      paddingLeft: 8,
+    });
+
+    assert.equal(Object.hasOwn(result, "borderWidth"), false);
+    assert.equal(result.borderTopWidth, 0);
+    assert.equal(result.borderRightWidth, 0);
+    assert.equal(result.borderLeftWidth, 0);
+    assert.equal(result.borderBottomWidth, 1);
+
+    assert.equal(Object.hasOwn(result, "borderStyle"), false);
+    assert.equal(result.borderTopStyle, "solid");
+    assert.equal(result.borderBottomStyle, "dashed");
+
+    assert.equal(Object.hasOwn(result, "borderColor"), false);
+    assert.equal(result.borderTopColor, "#cccccc");
+    assert.equal(result.borderBottomColor, "#000000");
+
+    assert.equal(Object.hasOwn(result, "borderRadius"), false);
+    assert.equal(result.borderTopLeftRadius, 12);
+    assert.equal(result.borderTopRightRadius, 12);
+    assert.equal(result.borderBottomLeftRadius, 0);
+    assert.equal(result.borderBottomRightRadius, 0);
+
+    assert.equal(Object.hasOwn(result, "gap"), false);
+    assert.equal(result.rowGap, 24);
+    assert.equal(result.columnGap, 16);
+
+    assert.equal(Object.hasOwn(result, "padding"), false);
+    assert.equal(result.paddingTop, 12);
+    assert.equal(result.paddingRight, 12);
+    assert.equal(result.paddingBottom, 12);
+    assert.equal(result.paddingLeft, 8);
+  });
+});

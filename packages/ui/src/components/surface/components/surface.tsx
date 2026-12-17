@@ -1,3 +1,4 @@
+import { useMvcController } from "@voloux/ui/core";
 import {
   InteractiveSurface,
   SurfaceFrame,
@@ -5,41 +6,44 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { resolveSurfacePadding } from "../utils/resolve-surface-padding.js";
-import { resolveSurfaceRadius } from "../utils/resolve-surface-radius.js";
+import { SurfaceController } from "../controllers/surface_controller.js";
 
 import type { ReactElement } from "react";
 
-import type { SurfaceInteractionState } from "@voloux/ui/surface";
-
-import type { SurfaceProps } from "../types/surface-props.js";
-
-function resolveNonInteractiveSurfaceState(
-  props: SurfaceProps,
-): SurfaceInteractionState | undefined {
-  if (props.state !== undefined) {
-    return props.state;
-  }
-  if (props.disabled === true) {
-    return "disabled";
-  }
-  if (props.loading === true) {
-    return "loading";
-  }
-  if (props.invalid === true) {
-    return "invalid";
-  }
-  if (props.selected === true) {
-    return "selected";
-  }
-  return undefined;
-}
+import type { SurfaceProps } from "../types/surface_props.js";
+import type { SurfaceState } from "../types/surface_state.js";
 
 export function Surface(props: SurfaceProps): ReactElement {
   const tokens = useVolouxTokens();
-  const resolvedPadding = resolveSurfacePadding(props.padding, tokens);
   const concentricRadius = useConcentricRadius(0);
-  const resolvedRadius = resolveSurfaceRadius(props.radius, tokens, concentricRadius);
+
+  const [state] = useMvcController<SurfaceState, SurfaceController>(
+    () =>
+      new SurfaceController({
+        padding: props.padding,
+        radius: props.radius,
+        state: props.state,
+        disabled: props.disabled,
+        loading: props.loading,
+        invalid: props.invalid,
+        selected: props.selected,
+        tokens,
+        concentricRadius,
+      }),
+    (controller) => {
+      controller.syncOptions({
+        padding: props.padding,
+        radius: props.radius,
+        state: props.state,
+        disabled: props.disabled,
+        loading: props.loading,
+        invalid: props.invalid,
+        selected: props.selected,
+        tokens,
+        concentricRadius,
+      });
+    },
+  );
 
   if (props.interactive === true) {
     return (
@@ -55,8 +59,8 @@ export function Surface(props: SurfaceProps): ReactElement {
         onFocusChange={props.onFocusChange}
         onHoverChange={props.onHoverChange}
         onPress={props.onPress}
-        padding={resolvedPadding}
-        radius={resolvedRadius}
+        padding={state.resolvedPadding}
+        radius={state.resolvedRadius}
         ref={props.ref}
         selected={props.selected}
         style={props.style}
@@ -75,13 +79,13 @@ export function Surface(props: SurfaceProps): ReactElement {
       className={props.className}
       emphasis={props.emphasis}
       id={props.id}
-      padding={resolvedPadding}
+      padding={state.resolvedPadding}
       pointerAngle={props.pointerAngle}
-      radius={resolvedRadius}
+      radius={state.resolvedRadius}
       ref={props.ref}
       role={props.role}
       sheen={props.sheen}
-      state={resolveNonInteractiveSurfaceState(props)}
+      state={state.nonInteractiveState}
       style={props.style}
       testID={props.testId}
       tier={props.tier}

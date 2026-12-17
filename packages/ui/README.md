@@ -1,10 +1,10 @@
 # `@voloux/ui`
 
-`@voloux/ui` is a configuration-driven, cross-platform React Web and React Native UI component library with 126 components, 16 visual presets, OKLCH color tokens, spring physics motion, and 2,078 embedded Bootstrap Icons.
+`@voloux/ui` is a configuration-driven React Web, React Native, and Electron desktop UI library. It ships 126 components, 16 visual presets, OKLCH color tokens, spring physics motion, and 2,078 embedded Bootstrap Icons.
 
 ## Prerequisites and Installation
 
-Install `@voloux/ui` alongside React `>=19.0.0` and your target platform runtime (`react-dom >=19.0.0` for web or `react-native >=0.76.0` for native; both platform peers are optional).
+Install `@voloux/ui` alongside React `>=19.0.0` and your target platform runtime (`react-dom >=19.0.0` for Web and Electron renderers or `react-native >=0.76.0` for mobile; both platform peers are optional).
 
 ```bash
 pnpm add @voloux/ui react react-dom
@@ -54,19 +54,19 @@ Running the bundled `voloux-ui` CLI requires Node.js `>=22.0.0`.
 
 ## Subpath Exports
 
-`@voloux/ui` exposes tree-shakeable ESM subpaths with automatic `"react-native"` and `"browser"` export conditions:
+`@voloux/ui` exposes tree-shakeable ESM subpaths with automatic `"react-native"`, `"electron"`, and `"browser"` export conditions:
 
-| Subpath                 | Contents                                                                                                                                                         |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@voloux/ui`            | Root barrel with all 126 components, eight interaction hooks, `VolouxProvider`, token utilities, and config helpers                                              |
-| `@voloux/ui/config`     | `validateConfig`, `collectConfigIssues`, `resolveConfig`, `mergeConfig`, `generateConfigJsonSchema`, `configSchema`, `presetDefinitions`, and `validPresets`     |
-| `@voloux/ui/tokens`     | `compileTokens`, `auditTokenContrast`, `emitWebCss`, `emitTailwindThemeCss`, and `emitNativeTokenModule`                                                         |
-| `@voloux/ui/core`       | Headless state machines, virtual windowing, diffing, QR matrix encoding, and gesture geometry math                                                               |
-| `@voloux/ui/motion`     | Spring physics solvers, `MotionView`, `useSpringValue`, `useHaptics`, and `useTactileAudio`                                                                      |
-| `@voloux/ui/surface`    | `VolouxProvider`, `SurfaceFrame`, `InteractiveSurface`, `useVolouxConfig`, `useVolouxTokens`, `useBreakpoint`, and `useColorScheme`                              |
-| `@voloux/ui/primitives` | Cross-platform primitives (`Box`, `TextPrimitive`, `Icon`, `VectorCanvas`) and native adapter contexts                                                           |
-| `@voloux/ui/cli`        | Programmatic CLI entrypoints (`runVolouxCli` and individual command runners)                                                                                     |
-| `@voloux/ui/<domain>`   | 12 domain barrels: `layout`, `typography`, `actions`, `forms`, `selection`, `temporal`, `navigation`, `overlays`, `feedback`, `collections`, `media`, `surfaces` |
+| Subpath                 | Contents                                                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@voloux/ui`            | Root barrel with all 126 components, eight interaction hooks, `VolouxProvider`, `ElectronAdapterContext`, token controllers, and config controllers                          |
+| `@voloux/ui/config`     | `ConfigController`, `ConfigModel`, `ConfigSchemaModel`, `configSchema`, `presetDefinitions`, and `validPresets`                                                              |
+| `@voloux/ui/tokens`     | `TokenCompilerController`, `ContrastAuditController`, `ColorSpaceController`, `ContrastGuardModel`, `WebCssView`, `TailwindThemeCssView`, and `NativeTokenModuleView`        |
+| `@voloux/ui/core`       | Shared MVC base classes (`BaseModel`, `BaseController`, `BaseView`, `BaseStyleResolver`, `useMvcController`), `ElectronBridgeController`, and state machine modules          |
+| `@voloux/ui/motion`     | `SpringSolverController`, `MotionTimingController`, `HapticsController`, `MotionView`, `useSpringValue`, `useHaptics`, and `useTactileAudio`                                 |
+| `@voloux/ui/surface`    | `VolouxProvider`, `SurfaceFrame`, `InteractiveSurface`, `ThemeController`, `BreakpointController`, `useVolouxConfig`, `useVolouxTokens`, and `useColorScheme`                |
+| `@voloux/ui/primitives` | Cross-platform primitives (`Box`, `TextPrimitive`, `Icon`, `VectorCanvas`), `IconRegistryController`, and Web, React Native, and Electron adapter contexts                   |
+| `@voloux/ui/cli`        | Programmatic MVC CLI controllers (`VolouxCliController`, `InitCommandController`, `ValidateCommandController`, `CompileCommandController`, `AuditContrastCommandController`) |
+| `@voloux/ui/<domain>`   | 12 domain barrels: `layout`, `typography`, `actions`, `forms`, `selection`, `temporal`, `navigation`, `overlays`, `feedback`, `collections`, `media`, `surfaces`             |
 
 _Source: `packages/ui/package.json`._
 
@@ -79,9 +79,9 @@ _Source: `packages/ui/package.json`._
 | `voloux-ui compile [path] [--tailwind] [--out-dir <dir>]`   | Compiles `voloux.css`, `voloux.tokens.native.ts`, `voloux.schema.json`, and optional `voloux.tailwind.css`                  |
 | `voloux-ui audit-contrast [path]`                           | Audits WCAG and APCA contrast ratios across light and dark token ramps                                                      |
 
-Every command exits with code `1` and a readable message on stderr when the configuration file is missing, is not valid JSON, or violates the schema (each issue is listed with its JSON Pointer path). Flags accept both `--flag value` and `--flag=value`.
+_Source: `packages/ui/src/cli/controllers/voloux_cli_controller.ts` and `packages/ui/src/cli/controllers/*.ts`._
 
-_Source: `packages/ui/src/cli/utils/run-voloux-cli.ts` and `packages/ui/src/cli/commands/*.ts`._
+Every command exits with code `1` and writes a readable message to stderr when the configuration file is missing, invalid JSON, or violates the schema. Schema errors list each issue with its JSON Pointer path, and flags accept both `--flag value` and `--flag=value`.
 
 ## Documentation
 

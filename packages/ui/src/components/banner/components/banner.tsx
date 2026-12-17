@@ -1,34 +1,22 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { BannerController } from "../controllers/banner_controller.js";
 
 import type { ReactElement } from "react";
 
-import type { BootstrapIconName, PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SemanticTone } from "@voloux/ui/tokens";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { BannerProps } from "../types/banner-props.js";
-
-function resolveBannerIcon(tone: SemanticTone): BootstrapIconName {
-  if (tone === "success") {
-    return "check-circle";
-  }
-  if (tone === "warning") {
-    return "exclamation-triangle";
-  }
-  if (tone === "danger") {
-    return "exclamation-circle";
-  }
-  return "info-circle";
-}
+import type { BannerProps } from "../types/banner_props.js";
+import type { BannerState } from "../types/banner_state.js";
 
 export function Banner(props: BannerProps): ReactElement | null {
   const config = useVolouxConfig();
@@ -40,25 +28,29 @@ export function Banner(props: BannerProps): ReactElement | null {
   const tactile = useTactileFeedback();
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
-  const [dismissed, setDismissed] = useState(false);
-  const [pressedBtn, setPressedBtn] = useState<"action" | "dismiss" | null>(null);
-  const [hoveredBtn, setHoveredBtn] = useState<"action" | "dismiss" | null>(null);
-  const [focusedBtn, setFocusedBtn] = useState<"action" | "dismiss" | null>(null);
+  const [state, controller] = useMvcController<BannerState, BannerController>(
+    () => new BannerController(),
+  );
+
+  const { dismissed, pressedBtn, hoveredBtn, focusedBtn } = state;
   const dismissCollapsible = useCollapsible({ open: !dismissed });
 
   const tone = props.tone ?? "info";
   const emphasis = props.emphasis ?? "soft";
   const ramp = schemeTokens.ramps[tone];
-  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
   const { onDismiss, onAction } = props;
 
   const handleDismiss = useCallback((): void => {
     tactile.trigger("impactLight");
-    setDismissed(true);
+    controller.dismiss();
     if (onDismiss !== undefined) {
       onDismiss();
     }
-  }, [onDismiss, tactile]);
+  }, [controller, onDismiss, tactile]);
 
   const handleAction = useCallback((): void => {
     tactile.trigger("selection");
@@ -180,7 +172,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                 {props.icon !== undefined ? (
                   props.icon
                 ) : (
-                  <Icon name={resolveBannerIcon(tone)} size={18} />
+                  <Icon name={BannerController.resolveBannerIcon(tone)} size={18} />
                 )}
               </Box>
               <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
@@ -190,7 +182,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                     fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                     color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foreground,
                   }}
                 >
@@ -223,23 +215,23 @@ export function Banner(props: BannerProps): ReactElement | null {
               {props.actionLabel !== undefined && props.actionLabel.length > 0 ? (
                 <PressablePrimitive
                   onBlur={() => {
-                    setFocusedBtn((prev) => (prev === "action" ? null : prev));
+                    controller.handleBlur("action");
                   }}
                   onFocus={() => {
-                    setFocusedBtn(focusModality.shouldShowFocusRing() ? "action" : null);
+                    controller.handleFocus("action", focusModality.shouldShowFocusRing());
                   }}
                   onHoverIn={() => {
-                    setHoveredBtn("action");
+                    controller.handleHoverIn("action");
                   }}
                   onHoverOut={() => {
-                    setHoveredBtn((prev) => (prev === "action" ? null : prev));
+                    controller.handleHoverOut("action");
                   }}
                   onPress={handleAction}
                   onPressIn={() => {
-                    setPressedBtn("action");
+                    controller.handlePressIn("action");
                   }}
                   onPressOut={() => {
-                    setPressedBtn((prev) => (prev === "action" ? null : prev));
+                    controller.handlePressOut("action");
                   }}
                   style={{
                     display: "inline-flex",
@@ -257,7 +249,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                     boxShadow: focusedBtn === "action" ? focusRingShadow : undefined,
                     color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                     fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                     transform:
                       pressedBtn === "action" && !isMotionReduced ? pressedTransform : "scale(1)",
                     transition: !isMotionReduced
@@ -273,7 +265,9 @@ export function Banner(props: BannerProps): ReactElement | null {
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
                       color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                     }}
                   >
@@ -285,23 +279,23 @@ export function Banner(props: BannerProps): ReactElement | null {
                 <PressablePrimitive
                   ariaLabel={`Dismiss ${props.title}`}
                   onBlur={() => {
-                    setFocusedBtn((prev) => (prev === "dismiss" ? null : prev));
+                    controller.handleBlur("dismiss");
                   }}
                   onFocus={() => {
-                    setFocusedBtn(focusModality.shouldShowFocusRing() ? "dismiss" : null);
+                    controller.handleFocus("dismiss", focusModality.shouldShowFocusRing());
                   }}
                   onHoverIn={() => {
-                    setHoveredBtn("dismiss");
+                    controller.handleHoverIn("dismiss");
                   }}
                   onHoverOut={() => {
-                    setHoveredBtn((prev) => (prev === "dismiss" ? null : prev));
+                    controller.handleHoverOut("dismiss");
                   }}
                   onPress={handleDismiss}
                   onPressIn={() => {
-                    setPressedBtn("dismiss");
+                    controller.handlePressIn("dismiss");
                   }}
                   onPressOut={() => {
-                    setPressedBtn((prev) => (prev === "dismiss" ? null : prev));
+                    controller.handlePressOut("dismiss");
                   }}
                   style={{
                     display: "inline-flex",

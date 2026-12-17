@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { createPaginationWindow } from "@voloux/ui/core";
+import { useMvcController } from "@voloux/ui/core";
 import { useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -9,144 +9,70 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { PaginationController } from "../controllers/pagination_controller.js";
+import { PaginationStyleResolver } from "../styles/pagination_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-
-import type { PaginationProps } from "../types/pagination-props.js";
-
-interface PaginationWindowEntry {
-  readonly key: string;
-  readonly value: number | "ellipsis";
-}
-
-function buildKeyedWindow(
-  items: ReadonlyArray<number | "ellipsis">,
-): readonly PaginationWindowEntry[] {
-  const entries: PaginationWindowEntry[] = [];
-  let ellipsisCount = 0;
-
-  for (const item of items) {
-    if (item === "ellipsis") {
-      ellipsisCount += 1;
-      entries.push({
-        key: ellipsisCount === 1 ? "ellipsis-start" : `ellipsis-${String(ellipsisCount)}`,
-        value: "ellipsis",
-      });
-    } else {
-      entries.push({ key: `page-${String(item)}`, value: item });
-    }
-  }
-
-  return entries;
-}
+import type { PaginationProps } from "../types/pagination_props.js";
+import type { PaginationState } from "../types/pagination_state.js";
 
 export function Pagination(props: PaginationProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
   const schemeTokens = tokens[scheme];
   const haptics = useHaptics(config.interaction.haptics);
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [pressedKey, setPressedKey] = useState<string | null>(null);
-
-  const safeTotalPages = Math.max(1, Math.floor(props.totalPages));
-  const clampedPage = Math.max(1, Math.min(safeTotalPages, Math.floor(props.page)));
   const isDisabled = props.disabled === true;
   const isCompact = props.compact === true;
   const currentAriaValue = props.ariaCurrent ?? "page";
 
-  const [jumpDraft, setJumpDraft] = useState("");
-  const [jumpFocused, setJumpFocused] = useState(false);
+  const modelOptions = {
+    page: props.page,
+    totalPages: props.totalPages,
+    siblingCount: props.siblingCount,
+    boundaryCount: props.boundaryCount,
+  };
+
+  const [state, controller] = useMvcController<PaginationState, PaginationController>(
+    () => new PaginationController(modelOptions),
+    (ctrl) => {
+      ctrl.syncOptions(modelOptions);
+    },
+  );
 
   const { onPageChange, onPageSizeChange } = props;
 
-  const goToPage = useCallback(
-    (nextPage: number): void => {
-      if (isDisabled) {
-        return;
-      }
-      const bounded = Math.max(1, Math.min(safeTotalPages, Math.floor(nextPage)));
-      if (bounded === clampedPage) {
-        return;
-      }
-      haptics.trigger("selection");
-      if (onPageChange !== undefined) {
-        onPageChange(bounded);
-      }
-    },
-    [isDisabled, safeTotalPages, clampedPage, haptics, onPageChange],
-  );
-
-  const handlePrevious = useCallback((): void => {
-    goToPage(clampedPage - 1);
-  }, [goToPage, clampedPage]);
-
-  const handleNext = useCallback((): void => {
-    goToPage(clampedPage + 1);
-  }, [goToPage, clampedPage]);
-
-  const handleJumpSubmit = useCallback(
-    (rawValue: string): void => {
-      const parsed = Number.parseInt(rawValue.trim(), 10);
-      if (Number.isNaN(parsed)) {
-        return;
-      }
-      goToPage(parsed);
-      setJumpDraft("");
-    },
-    [goToPage],
-  );
-
-  const handlePageSizeSelect = useCallback(
-    (size: number): void => {
-      if (isDisabled) {
-        return;
-      }
-      haptics.trigger("selection");
-      if (onPageSizeChange !== undefined) {
-        onPageSizeChange(size);
-      }
-    },
-    [isDisabled, haptics, onPageSizeChange],
-  );
-
-  const windowEntries = useMemo(() => {
-    const raw = createPaginationWindow({
-      currentPage: clampedPage,
-      totalPages: safeTotalPages,
-      siblingCount: props.siblingCount,
-      boundaryCount: props.boundaryCount,
-    });
-    return buildKeyedWindow(raw);
-  }, [clampedPage, safeTotalPages, props.siblingCount, props.boundaryCount]);
-
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const weights = PaginationStyleResolver.resolveFontWeights(config);
   const tone = props.tone ?? "brand";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
   const prevChevron = isRtl ? "chevron-right" : "chevron-left";
   const nextChevron = isRtl ? "chevron-left" : "chevron-right";
   const buttonSize = tokens.controlHeights.sm;
-  let jumpState: "disabled" | "focus" | "rest" = "rest";
-  if (isDisabled) {
-    jumpState = "disabled";
-  } else if (jumpFocused) {
-    jumpState = "focus";
-  }
-  const canGoPrev = !isDisabled && clampedPage > 1;
-  const canGoNext = !isDisabled && clampedPage < safeTotalPages;
+  const jumpState = PaginationStyleResolver.resolveJumpState({
+    isDisabled,
+    jumpFocused: state.jumpFocused,
+  });
+  const canGoPrev = !isDisabled && state.clampedPage > 1;
+  const canGoNext = !isDisabled && state.clampedPage < state.safeTotalPages;
   const pageSizeOptions = props.pageSizeOptions ?? [];
 
   const prevMotion = usePressMotion({
-    pressed: pressedKey === "prev",
-    hovered: hoveredKey === "prev",
+    pressed: state.pressedKey === "prev",
+    hovered: state.hoveredKey === "prev",
     disabled: !canGoPrev,
     pressScale: config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
@@ -155,8 +81,8 @@ export function Pagination(props: PaginationProps): ReactElement {
   });
 
   const nextMotion = usePressMotion({
-    pressed: pressedKey === "next",
-    hovered: hoveredKey === "next",
+    pressed: state.pressedKey === "next",
+    hovered: state.hoveredKey === "next",
     disabled: !canGoNext,
     pressScale: config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
@@ -165,8 +91,8 @@ export function Pagination(props: PaginationProps): ReactElement {
   });
 
   const pagePressMotion = usePressMotion({
-    pressed: pressedKey?.startsWith("page-") === true,
-    hovered: hoveredKey?.startsWith("page-") === true,
+    pressed: state.pressedKey?.startsWith("page-") === true,
+    hovered: state.hoveredKey?.startsWith("page-") === true,
     disabled: isDisabled,
     pressScale: config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
@@ -174,20 +100,10 @@ export function Pagination(props: PaginationProps): ReactElement {
     reducedMotion: isMotionReduced,
   });
 
-  const rootStyle: PrimitiveStyle = useMemo(() => {
-    const base: PrimitiveStyle = {
-      display: "flex",
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      gap: tokens.spacing["2"] ?? 8,
-      fontFamily,
-    };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, fontFamily, props.style]);
+  const rootStyle = useMemo(
+    () => PaginationStyleResolver.resolveRootStyle({ tokens, fontFamily, style: props.style }),
+    [tokens, fontFamily, props.style],
+  );
 
   return (
     <Box
@@ -211,21 +127,26 @@ export function Pagination(props: PaginationProps): ReactElement {
           disabled={!canGoPrev}
           onHoverIn={() => {
             if (canGoPrev) {
-              setHoveredKey("prev");
+              controller.setHoveredKey("prev");
             }
           }}
           onHoverOut={() => {
-            setHoveredKey((prev) => (prev === "prev" ? null : prev));
-            setPressedKey((prev) => (prev === "prev" ? null : prev));
+            controller.clearHoverAndPress("prev");
           }}
-          onPress={handlePrevious}
+          onPress={() => {
+            controller.goPrevious({
+              disabled: isDisabled,
+              onPageChange,
+              onHaptic: haptics.trigger,
+            });
+          }}
           onPressIn={() => {
             if (canGoPrev) {
-              setPressedKey("prev");
+              controller.setPressedKey("prev");
             }
           }}
           onPressOut={() => {
-            setPressedKey((prev) => (prev === "prev" ? null : prev));
+            controller.clearPressedKey("prev");
           }}
           style={{
             display: "inline-flex",
@@ -268,7 +189,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 alignItems: "center",
                 justifyContent: "center",
                 transform:
-                  hoveredKey === "prev" && canGoPrev && !isMotionReduced
+                  state.hoveredKey === "prev" && canGoPrev && !isMotionReduced
                     ? `translateX(${isRtl ? 2 : -2}px)`
                     : "translateX(0)",
                 transition: !isMotionReduced
@@ -288,17 +209,17 @@ export function Pagination(props: PaginationProps): ReactElement {
               fontFamily,
               fontSize: tokens.typography.sm.fontSize,
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
-              fontWeight: resolveFontWeight(config.typography.weights.medium),
+              fontWeight: weights.medium,
               fontVariantNumeric: "tabular-nums",
               color: schemeTokens.foreground,
               paddingInline: tokens.spacing["2"] ?? 8,
             }}
             testId={props.testId !== undefined ? `${props.testId}-compact-label` : undefined}
           >
-            {`${String(clampedPage)} / ${String(safeTotalPages)}`}
+            {`${String(state.clampedPage)} / ${String(state.safeTotalPages)}`}
           </TextPrimitive>
         ) : (
-          windowEntries.map((entry) => {
+          state.windowEntries.map((entry) => {
             if (entry.value === "ellipsis") {
               return (
                 <Box
@@ -320,9 +241,9 @@ export function Pagination(props: PaginationProps): ReactElement {
             }
 
             const pageNumber = entry.value;
-            const isCurrent = pageNumber === clampedPage;
-            const isPagePressed = pressedKey === entry.key;
-            const isPageHovered = hoveredKey === entry.key;
+            const isCurrent = pageNumber === state.clampedPage;
+            const isPagePressed = state.pressedKey === entry.key;
+            const isPageHovered = state.hoveredKey === entry.key;
             const pageScale = isPagePressed ? pagePressMotion.scale : 1;
             const pageLift = isPageHovered && !isPagePressed ? pagePressMotion.translateY : 0;
 
@@ -334,23 +255,26 @@ export function Pagination(props: PaginationProps): ReactElement {
                 key={entry.key}
                 onHoverIn={() => {
                   if (!isDisabled) {
-                    setHoveredKey(entry.key);
+                    controller.setHoveredKey(entry.key);
                   }
                 }}
                 onHoverOut={() => {
-                  setHoveredKey((prev) => (prev === entry.key ? null : prev));
-                  setPressedKey((prev) => (prev === entry.key ? null : prev));
+                  controller.clearHoverAndPress(entry.key);
                 }}
                 onPress={() => {
-                  goToPage(pageNumber);
+                  controller.goToPage(pageNumber, {
+                    disabled: isDisabled,
+                    onPageChange,
+                    onHaptic: haptics.trigger,
+                  });
                 }}
                 onPressIn={() => {
                   if (!isDisabled) {
-                    setPressedKey(entry.key);
+                    controller.setPressedKey(entry.key);
                   }
                 }}
                 onPressOut={() => {
-                  setPressedKey((prev) => (prev === entry.key ? null : prev));
+                  controller.clearPressedKey(entry.key);
                 }}
                 style={{
                   display: "inline-flex",
@@ -403,11 +327,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                       fontFamily,
                       fontSize: tokens.typography.sm.fontSize,
                       lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                      fontWeight: resolveFontWeight(
-                        isCurrent
-                          ? config.typography.weights.semibold
-                          : config.typography.weights.regular,
-                      ),
+                      fontWeight: isCurrent ? weights.semibold : weights.regular,
                       fontVariantNumeric: "tabular-nums",
                     }}
                   >
@@ -424,21 +344,22 @@ export function Pagination(props: PaginationProps): ReactElement {
           disabled={!canGoNext}
           onHoverIn={() => {
             if (canGoNext) {
-              setHoveredKey("next");
+              controller.setHoveredKey("next");
             }
           }}
           onHoverOut={() => {
-            setHoveredKey((prev) => (prev === "next" ? null : prev));
-            setPressedKey((prev) => (prev === "next" ? null : prev));
+            controller.clearHoverAndPress("next");
           }}
-          onPress={handleNext}
+          onPress={() => {
+            controller.goNext({ disabled: isDisabled, onPageChange, onHaptic: haptics.trigger });
+          }}
           onPressIn={() => {
             if (canGoNext) {
-              setPressedKey("next");
+              controller.setPressedKey("next");
             }
           }}
           onPressOut={() => {
-            setPressedKey((prev) => (prev === "next" ? null : prev));
+            controller.clearPressedKey("next");
           }}
           style={{
             display: "inline-flex",
@@ -481,7 +402,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 alignItems: "center",
                 justifyContent: "center",
                 transform:
-                  hoveredKey === "next" && canGoNext && !isMotionReduced
+                  state.hoveredKey === "next" && canGoNext && !isMotionReduced
                     ? `translateX(${isRtl ? -2 : 2}px)`
                     : "translateX(0)",
                 transition: !isMotionReduced
@@ -516,17 +437,15 @@ export function Pagination(props: PaginationProps): ReactElement {
           </TextPrimitive>
           <SurfaceFrame
             emphasis={config.defaults.input.emphasis}
-            focused={jumpFocused}
+            focused={state.jumpFocused}
             radius={tokens.radii.sm}
             state={jumpState}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              width: 56,
-              height: buttonSize,
-              paddingInline: 8,
-              boxSizing: "border-box",
-            }}
+            style={PaginationStyleResolver.resolveJumpFrameStyle({
+              config,
+              schemeTokens,
+              buttonSize,
+              jumpState,
+            })}
             tier="recessed"
             tone="neutral"
           >
@@ -535,14 +454,22 @@ export function Pagination(props: PaginationProps): ReactElement {
               disabled={isDisabled}
               inputMode="numeric"
               onBlur={() => {
-                setJumpFocused(false);
+                controller.setJumpFocused(false);
               }}
-              onChangeText={setJumpDraft}
+              onChangeText={(text) => {
+                controller.setJumpDraft(text);
+              }}
               onFocus={() => {
-                setJumpFocused(true);
+                controller.setJumpFocused(true);
               }}
-              onSubmit={handleJumpSubmit}
-              placeholder={String(clampedPage)}
+              onSubmit={(rawValue) => {
+                controller.submitJump(rawValue, {
+                  disabled: isDisabled,
+                  onPageChange,
+                  onHaptic: haptics.trigger,
+                });
+              }}
+              placeholder={String(state.clampedPage)}
               style={{
                 width: "100%",
                 borderWidth: 0,
@@ -555,7 +482,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 textAlign: "center",
               }}
               testId={props.testId !== undefined ? `${props.testId}-jump-input` : undefined}
-              value={jumpDraft}
+              value={state.jumpDraft}
             />
           </SurfaceFrame>
         </Box>
@@ -582,7 +509,11 @@ export function Pagination(props: PaginationProps): ReactElement {
                 disabled={isDisabled}
                 key={`size-${String(option)}`}
                 onPress={() => {
-                  handlePageSizeSelect(option);
+                  controller.selectPageSize(option, {
+                    disabled: isDisabled,
+                    onPageSizeChange,
+                    onHaptic: haptics.trigger,
+                  });
                 }}
                 style={{
                   display: "inline-flex",
@@ -619,11 +550,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                     style={{
                       fontFamily,
                       fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: resolveFontWeight(
-                        isSelected
-                          ? config.typography.weights.semibold
-                          : config.typography.weights.regular,
-                      ),
+                      fontWeight: isSelected ? weights.semibold : weights.regular,
                       fontVariantNumeric: "tabular-nums",
                     }}
                   >

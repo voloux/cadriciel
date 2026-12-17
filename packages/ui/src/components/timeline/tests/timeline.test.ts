@@ -3,10 +3,14 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Timeline } from "../../../../dist/components/timeline/index.js";
+import {
+  Timeline,
+  TimelineController,
+  TimelineModel,
+} from "../../../../dist/components/timeline/index.js";
 
 const EVENTS = [
   {
@@ -29,7 +33,7 @@ const EVENTS = [
 
 await describe("Timeline", async () => {
   await it("renders semantic ol/li elements and expands item details on toggle", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -70,7 +74,7 @@ await describe("Timeline", async () => {
   });
 
   await it("supports horizontal orientation and SSR rendering", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -84,5 +88,21 @@ await describe("Timeline", async () => {
     assert.ok(html.includes("<ol"));
     assert.ok(html.includes("Build queued"));
     assert.ok(html.includes("Deploying"));
+  });
+
+  await it("manages expanded item state via TimelineModel and TimelineController", () => {
+    const model = new TimelineModel({ initialExpandedIds: ["e2"] });
+    const controller = new TimelineController(model);
+
+    assert.equal(controller.isExpanded("e2"), true);
+    assert.equal(controller.getDisclosureController().isOpen("e2"), true);
+
+    controller.toggleItem("e2");
+    assert.equal(controller.isExpanded("e2"), false);
+    assert.deepEqual(controller.getState().expandedIds, []);
+
+    controller.toggleItem("e1");
+    controller.toggleItem("e3");
+    assert.deepEqual(controller.getState().expandedIds, ["e1", "e3"]);
   });
 });

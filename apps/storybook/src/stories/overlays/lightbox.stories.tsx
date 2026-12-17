@@ -3,7 +3,7 @@ import { fn } from "storybook/test";
 
 import { Button, Lightbox, Stack, Text } from "@voloux/ui";
 
-import { sampleMedia } from "../../constants/sample-media.js";
+import { sampleMedia } from "../../constants/sample_media.js";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -108,13 +108,14 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {
   render: function PlaygroundRender(args) {
+    const baseOpen = args.open ?? false;
     const [openOverride, setOpenOverride] = useState<{
       readonly base: boolean;
       readonly value: boolean;
-    }>({ base: args.open, value: args.open });
-    const open = openOverride.base === args.open ? openOverride.value : args.open;
+    }>({ base: baseOpen, value: baseOpen });
+    const open = openOverride.base === baseOpen ? openOverride.value : baseOpen;
     const setOpen = (nextOpen: boolean): void => {
-      setOpenOverride({ base: args.open, value: nextOpen });
+      setOpenOverride({ base: baseOpen, value: nextOpen });
     };
 
     return (
@@ -132,7 +133,7 @@ export const Playground: Story = {
           open={open}
           onOpenChange={(nextOpen) => {
             setOpen(nextOpen);
-            args.onOpenChange(nextOpen);
+            args.onOpenChange?.(nextOpen);
           }}
         />
       </Stack>

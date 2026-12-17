@@ -1,0 +1,1 @@
+export const CAROUSEL_WHEEL_NAV_MIN_DELTA_X = 24;

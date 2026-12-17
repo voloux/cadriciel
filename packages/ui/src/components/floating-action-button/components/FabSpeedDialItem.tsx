@@ -1,0 +1,95 @@
+import { MotionView } from "@voloux/ui/motion";
+import { TextPrimitive } from "@voloux/ui/primitives";
+import { InteractiveSurface } from "@voloux/ui/surface";
+
+import { useStaggerDelay } from "../../../hooks/use_stagger_delay.js";
+import { IconSlot } from "../../../shared/index.js";
+import { FloatingActionButtonController } from "../controllers/floating_action_button_controller.js";
+
+import type { ReactElement } from "react";
+
+import type { FabSpeedDialItemProps } from "../types/fab_speed_dial_item_props.js";
+
+export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
+  const {
+    action,
+    index,
+    totalCount,
+    exiting,
+    durationScale,
+    reducedMotion,
+    fontFamily,
+    fontSize,
+    lineHeight,
+    fontWeight,
+    radiusFull,
+    gap,
+    paddingInline,
+    testId,
+    onSelect,
+  } = props;
+
+  const staggerIndex = exiting ? Math.max(0, totalCount - 1 - index) : index;
+  const staggerDelay = useStaggerDelay(staggerIndex, {
+    stepMs: exiting ? 30 : 45,
+    durationScale,
+    reducedMotion,
+  });
+
+  let itemAnimation: string | undefined;
+  if (!reducedMotion) {
+    itemAnimation = exiting
+      ? "vx-slide-down-out var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) both"
+      : "vx-slide-up var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both";
+  }
+
+  return (
+    <MotionView
+      style={{
+        display: "inline-flex",
+        pointerEvents: exiting ? "none" : undefined,
+        animation: itemAnimation,
+        animationDelay: staggerDelay,
+      }}
+      tier="micro"
+    >
+      <InteractiveSurface
+        accessibilityLabel={action.label}
+        accessibilityRole="menuitem"
+        disabled={action.disabled}
+        emphasis="soft"
+        onPress={() => {
+          onSelect(action);
+        }}
+        radius={radiusFull}
+        style={{
+          display: "inline-flex",
+          flexDirection: "row",
+          alignItems: "center",
+          gap,
+          minHeight: FloatingActionButtonController.FAB_ACTION_SIZE_PX,
+          paddingInline,
+        }}
+        testID={testId}
+        tier="floating"
+        tone={action.tone ?? "neutral"}
+      >
+        <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+          <IconSlot icon={action.icon} size={18} />
+        </TextPrimitive>
+        <TextPrimitive
+          as="span"
+          style={{
+            fontFamily,
+            fontSize,
+            lineHeight: `${String(lineHeight)}px`,
+            fontWeight,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {action.label}
+        </TextPrimitive>
+      </InteractiveSurface>
+    </MotionView>
+  );
+}

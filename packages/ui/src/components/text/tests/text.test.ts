@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Text } from "../../../../dist/components/text/index.js";
+import {
+  Text,
+  TextController,
+  TextModel,
+  TextStyleResolver,
+} from "../../../../dist/components/text/index.js";
 
 await describe("Text", async () => {
   await it("renders semantic variants and tones", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -38,7 +43,7 @@ await describe("Text", async () => {
   });
 
   await it("maps variants to font roles, rounds weights to the nearest step, and can opt out of tabular numerals", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -72,7 +77,7 @@ await describe("Text", async () => {
   });
 
   await it("supports expandable truncation toggle", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "dark" },
@@ -101,7 +106,7 @@ await describe("Text", async () => {
   });
 
   await it("supports SSR rendering", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -109,5 +114,27 @@ await describe("Text", async () => {
       ),
     );
     assert.ok(html.includes("SSR Caption"));
+  });
+
+  await it("toggles expanded truncation via TextModel and TextController", () => {
+    const model = new TextModel({
+      variant: "body",
+      numberOfLines: 2,
+      expandable: true,
+      systemReducedMotion: false,
+      configReducedMotion: "system",
+      durationScale: 1,
+    });
+    const controller = new TextController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().tag, "p");
+    assert.equal(controller.getState().canExpand, true);
+    assert.equal(controller.getState().effectiveLines, 2);
+
+    controller.toggleExpanded();
+    assert.equal(controller.getState().expanded, true);
+    assert.equal(controller.getState().effectiveLines, undefined);
+    assert.equal(typeof TextStyleResolver.resolve, "function");
   });
 });

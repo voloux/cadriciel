@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { argv, exit } from "node:process";
 
-import { runVolouxCli } from "../dist/cli/index.js";
+import { CliOutputView, VolouxCliController } from "../dist/cli/index.js";
 
-const code = await runVolouxCli(argv.slice(2));
+const controller = new VolouxCliController(new CliOutputView());
+const code = await controller.run(argv.slice(2));
 exit(code);

@@ -3,15 +3,20 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Heading } from "../../../../dist/components/heading/index.js";
+import {
+  Heading,
+  HeadingController,
+  HeadingModel,
+  HeadingStyleResolver,
+} from "../../../../dist/components/heading/index.js";
 
 await describe("Heading", async () => {
   await it("maps semantic levels 1 through 6 to h1 through h6", () => {
     const levels = [1, 2, 3, 4, 5, 6] as const;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -37,7 +42,7 @@ await describe("Heading", async () => {
   });
 
   await it("renders anchor id and copy-link button when anchorId is provided", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "dark" },
@@ -62,7 +67,7 @@ await describe("Heading", async () => {
   });
 
   await it("supports SSR rendering", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -74,7 +79,7 @@ await describe("Heading", async () => {
   });
 
   await it("honors config.typography headingLetterSpacing and headingTransform while explicit style wins", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -111,7 +116,7 @@ await describe("Heading", async () => {
   });
 
   await it("applies config.typography.weights to headings without clamping light or black weights", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -132,5 +137,27 @@ await describe("Heading", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("resolves heading tags and anchor interaction state via HeadingModel and HeadingController", () => {
+    const model = new HeadingModel({
+      level: 3,
+      anchorId: "overview",
+      systemReducedMotion: false,
+      configReducedMotion: "system",
+      durationScale: 1,
+    });
+    const controller = new HeadingController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().tag, "h3");
+    assert.equal(controller.getState().hasAnchor, true);
+    assert.equal(controller.getState().targetHref, "#overview");
+
+    controller.setHeadingHovered(true);
+    controller.setAnchorFocused(true);
+    assert.equal(controller.getState().headingHovered, true);
+    assert.equal(controller.getState().anchorFocused, true);
+    assert.equal(typeof HeadingStyleResolver.resolve, "function");
   });
 });

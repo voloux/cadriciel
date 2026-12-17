@@ -3,14 +3,20 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { dispatchPointer, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Surface } from "../../../../dist/components/surface/index.js";
+import {
+  Surface,
+  SurfaceController,
+  SurfaceModel,
+  resolveSurfacePadding,
+  resolveSurfaceRadius,
+} from "../../../../dist/components/surface/index.js";
 
 await describe("Surface", async () => {
   await it("renders a non-interactive material surface with token radius and padding", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -41,7 +47,7 @@ await describe("Surface", async () => {
   });
 
   await it("propagates concentric inner radius to nested surfaces", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -67,7 +73,7 @@ await describe("Surface", async () => {
 
   await it("renders an InteractiveSurface when interactive is true and handles press", () => {
     let pressedCount = 0;
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -92,10 +98,24 @@ await describe("Surface", async () => {
       const el = view.getByTestId("interactive-surface");
       assert.equal(el.getAttribute("data-vx-interactive"), "true");
       assert.equal(el.getAttribute("aria-label"), "Action card");
-      dispatchPointer(el, "click");
+      DomTestController.dispatchPointer(el, "click");
       assert.equal(pressedCount, 1);
     } finally {
       view.unmount();
     }
+  });
+
+  await it("resolves non-interactive surface state via SurfaceModel and SurfaceController", () => {
+    const model = new SurfaceModel();
+    const controller = new SurfaceController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(SurfaceModel.resolveNonInteractiveState({ disabled: true }), "disabled");
+    assert.equal(SurfaceModel.resolveNonInteractiveState({ loading: true }), "loading");
+    assert.equal(SurfaceModel.resolveNonInteractiveState({ invalid: true }), "invalid");
+    assert.equal(SurfaceModel.resolveNonInteractiveState({ selected: true }), "selected");
+    assert.equal(SurfaceModel.resolveNonInteractiveState({ state: "hover" }), "hover");
+    assert.equal(typeof resolveSurfacePadding, "function");
+    assert.equal(typeof resolveSurfaceRadius, "function");
   });
 });

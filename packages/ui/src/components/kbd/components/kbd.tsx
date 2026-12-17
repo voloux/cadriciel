@@ -1,33 +1,18 @@
 import { Fragment, useMemo, useSyncExternalStore } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { MotionView } from "@voloux/ui/motion";
-import { Box, TextPrimitive, isApplePlatform } from "@voloux/ui/primitives";
+import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { resolveKbdStyle } from "../styles/resolve-kbd-style.js";
-import { formatKbdSequence } from "../utils/format-kbd-sequence.js";
+import { KbdController } from "../controllers/kbd_controller.js";
+import { KbdStyleResolver } from "../styles/kbd_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { KbdProps } from "../types/kbd-props.js";
-
-function resolveIsApple(platform: KbdProps["platform"], detectedApple: boolean): boolean {
-  if (platform === "mac" || platform === "ios") {
-    return true;
-  }
-  if (platform === "windows" || platform === "linux" || platform === "android") {
-    return false;
-  }
-  return detectedApple;
-}
-
-function subscribeToNothing(): () => void {
-  return () => undefined;
-}
-
-function getServerIsApple(): boolean {
-  return false;
-}
+import type { KbdProps } from "../types/kbd_props.js";
+import type { KbdState } from "../types/kbd_state.js";
+import type { KbdStyles } from "../types/kbd_styles.js";
 
 export function Kbd(props: KbdProps): ReactElement {
   const tokens = useVolouxTokens();
@@ -37,19 +22,48 @@ export function Kbd(props: KbdProps): ReactElement {
   // Platform detection reads `navigator`, which the server cannot see. Going through
   // useSyncExternalStore keeps the server and hydration render identical (non-Apple glyphs) and
   // switches to the detected platform right after hydration instead of mismatching.
-  const detectedApple = useSyncExternalStore(subscribeToNothing, isApplePlatform, getServerIsApple);
-  const isApple = resolveIsApple(props.platform, detectedApple);
-  const size = props.size ?? "sm";
-  const pressed = props.pressed === true;
-
-  const sequence = useMemo(() => formatKbdSequence(props.keys, isApple), [props.keys, isApple]);
-
-  const resolvedStyle = useMemo(
-    () => resolveKbdStyle(tokens, config, scheme, { size, pressed }),
-    [tokens, config, scheme, size, pressed],
+  const detectedApple = useSyncExternalStore(
+    KbdController.subscribeToNothing,
+    KbdController.getClientIsApple,
+    KbdController.getServerIsApple,
   );
 
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const [state] = useMvcController<KbdState, KbdController>(
+    () =>
+      new KbdController({
+        platform: props.platform,
+        detectedApple,
+        size: props.size,
+        pressed: props.pressed,
+      }),
+    (controller) => {
+      controller.syncOptions({
+        platform: props.platform,
+        detectedApple,
+        size: props.size,
+        pressed: props.pressed,
+      });
+    },
+  );
+
+  const sequence = useMemo(
+    () => KbdController.formatSequence(props.keys, state.isApple),
+    [props.keys, state.isApple],
+  );
+
+  const styles = useMemo(
+    (): KbdStyles =>
+      KbdStyleResolver.resolve({
+        tokens,
+        config,
+        scheme,
+        size: state.size,
+        pressed: state.pressed,
+        style: props.style,
+      }),
+    [tokens, config, scheme, state.size, state.pressed, props.style],
+  );
+
   const accessibleLabel = props.ariaLabel ?? sequence.ariaLabel;
 
   return (
@@ -57,46 +71,32 @@ export function Kbd(props: KbdProps): ReactElement {
       ariaLabel={accessibleLabel}
       id={props.id}
       role="img"
-      style={{
-        display: "inline-flex",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: tokens.spacing["1"] ?? 4,
-        ...props.style,
-      }}
+      style={styles.containerStyle}
       testId={props.testId}
     >
       {sequence.items.map((item, position) => (
         <Fragment key={item.id}>
           {position > 0 && props.separator !== undefined && props.separator.length > 0 ? (
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
-              }}
-            >
+            <TextPrimitive as="span" style={styles.separatorStyle}>
               {props.separator}
             </TextPrimitive>
           ) : null}
           <MotionView
             reducedMotion={config.motion.reducedMotion}
-            scale={pressed ? 0.97 : 1}
+            scale={state.pressed ? 0.97 : 1}
             style={{ display: "inline-flex" }}
             tier="micro"
-            translateY={pressed ? 2 : 0}
+            translateY={state.pressed ? 2 : 0}
           >
             <SurfaceFrame
               as="span"
               emphasis="outline"
               radius={tokens.radii.xs}
-              state={pressed ? "press" : "rest"}
-              style={resolvedStyle.keycapStyle}
+              state={state.pressed ? "press" : "rest"}
+              style={styles.keycapStyle}
               tier="raised"
             >
-              <TextPrimitive as="kbd" selectable={false} style={resolvedStyle.textStyle}>
+              <TextPrimitive as="kbd" selectable={false} style={styles.textStyle} translate="no">
                 {item.label}
               </TextPrimitive>
             </SurfaceFrame>

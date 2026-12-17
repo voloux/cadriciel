@@ -1,22 +1,26 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef } from "react";
 
-import { useReducedMotion } from "@voloux/ui/motion";
+import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
+import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
-import { formatBadgeCount } from "../utils/format-badge-count.js";
+import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { BadgeController } from "../controllers/badge_controller.js";
 
 import type { ReactElement } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { BadgeProps } from "../types/badge-props.js";
+import type { BadgeProps } from "../types/badge_props.js";
+import type { BadgeState } from "../types/badge_state.js";
 
 export function Badge(props: BadgeProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { locale } = useVolouxMessages();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
@@ -26,6 +30,11 @@ export function Badge(props: BadgeProps): ReactElement | null {
   const max = props.max ?? 99;
   const isDot = props.dot === true;
   const isPulse = props.pulse === true;
+  const pulseRef = useRef<unknown>(null);
+  const pulsePaused = useAnimationPaused(
+    pulseRef,
+    isDot && isPulse && config.motion.pauseOffscreenAnimations,
+  );
   const effectiveTransform =
     config.defaults.badge.textTransform !== "none"
       ? config.defaults.badge.textTransform
@@ -47,47 +56,38 @@ export function Badge(props: BadgeProps): ReactElement | null {
     !isDot &&
     (typeof props.children === "string" || typeof props.children === "number");
 
-  const [trackedCount, setTrackedCount] = useState<number | undefined>(props.count);
-  const [isBumping, setIsBumping] = useState(false);
+  const [state] = useMvcController<BadgeState, BadgeController>(
+    () => new BadgeController(props.count),
+    (instance) => {
+      instance.syncCount(props.count, isMotionReduced);
+    },
+  );
 
-  if (props.count !== trackedCount) {
-    setTrackedCount(props.count);
-    if (!isMotionReduced) {
-      setIsBumping(true);
-    }
-  }
+  const { isBumping } = state;
 
-  useEffect(() => {
-    if (!isBumping) {
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      setIsBumping(false);
-    }, 260);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [isBumping]);
-
-  const content = useMemo((): string | null => {
-    if (isDot) {
-      return "";
-    }
-    if (props.count !== undefined) {
-      if (props.count <= 0 && props.showZero !== true) {
-        return null;
-      }
-      return formatBadgeCount(props.count, max);
-    }
-    if (props.label !== undefined && props.label.length > 0) {
-      return props.label;
-    }
-    if (isStandaloneTextChild) {
-      const text = String(props.children);
-      return text.length > 0 ? text : null;
-    }
-    return null;
-  }, [isDot, props.count, props.showZero, max, props.label, isStandaloneTextChild, props.children]);
+  const content = useMemo(
+    (): string | null =>
+      BadgeController.resolveContent({
+        isDot,
+        count: props.count,
+        showZero: props.showZero === true,
+        max,
+        label: props.label,
+        isStandaloneTextChild,
+        children: props.children,
+        locale,
+      }),
+    [
+      isDot,
+      props.count,
+      props.showZero,
+      max,
+      props.label,
+      isStandaloneTextChild,
+      props.children,
+      locale,
+    ],
+  );
 
   const isAnchored = props.children !== undefined && !isStandaloneTextChild;
 
@@ -114,7 +114,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
           fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
           fontSize: tokens.typography.xs.fontSize,
           lineHeight: "16px",
-          fontWeight: resolveFontWeight(config.typography.weights.semibold),
+          fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
           fontVariantNumeric: "tabular-nums",
           letterSpacing: isUppercase ? "0.04em" : undefined,
           textTransform: isUppercase ? "uppercase" : undefined,
@@ -174,6 +174,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
           <Box
             ariaHidden
             as="span"
+            ref={pulseRef}
             style={{
               position: "absolute",
               inset: -2,
@@ -183,6 +184,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
               borderColor: schemeTokens.ramps[tone].step8,
               pointerEvents: "none",
               animation: "vx-pulse-ring 2s var(--vx-motion-ease-standard) infinite",
+              animationPlayState: pulsePaused ? "paused" : "running",
             }}
           />
         ) : null}

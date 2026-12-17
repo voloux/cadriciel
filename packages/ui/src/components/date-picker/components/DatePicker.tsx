@@ -1,0 +1,515 @@
+import { useCallback, useContext, useId, useMemo, useRef } from "react";
+
+import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
+import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextInputPrimitive,
+  useOutsidePress,
+} from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+
+import { useAdaptivePresentation } from "../../../hooks/use_adaptive_presentation.js";
+import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { Calendar } from "../../calendar/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
+import { DatePickerController } from "../controllers/date_picker_controller.js";
+import { DatePickerStyleResolver } from "../styles/date_picker_style_resolver.js";
+import { DatePickerActionButton } from "./DatePickerActionButton.js";
+import { DatePickerSegmentedInput } from "./DatePickerSegmentedInput.js";
+
+import type { ReactElement } from "react";
+
+import type { TemporalState } from "@voloux/ui/core";
+
+import type { DatePickerProps } from "../types/date_picker_props.js";
+
+export function DatePicker(props: DatePickerProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const { locale: contextLocale, messages } = useVolouxMessages();
+  const resolvedLocale = props.locale ?? contextLocale;
+  const schemeTokens = tokens[scheme];
+  const formField = useContext(FormFieldContext);
+  const reducedMotion = useReducedMotion();
+  const haptics = useHaptics(config.interaction.haptics);
+  const presentation = useAdaptivePresentation();
+  const isNativeSheet = presentation === "native-style";
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+
+  const popoverId = useId();
+  const containerRef = useRef<unknown>(null);
+  const triggerRef = useRef<unknown>(null);
+  const isRtl = direction === "rtl";
+
+  const modelOptions = {
+    value: props.value,
+    defaultValue: props.defaultValue,
+    minDate: props.minDate,
+    maxDate: props.maxDate,
+    disabledDates: props.disabledDates,
+    todayDate: props.todayDate,
+  };
+
+  const [_temporalSnapshot, controller] = useMvcController<TemporalState, DatePickerController>(
+    () => new DatePickerController(modelOptions),
+    (ctrl) => {
+      ctrl.syncOptions(modelOptions);
+    },
+  );
+  const state = controller.getState();
+
+  const popoverPresence = usePresence(state.open, { reducedMotion });
+
+  const isDisabled = props.disabled === true || formField?.disabled === true;
+  const isInvalid = formField?.invalid === true;
+  const isReadOnly = props.readOnly === true;
+  const tone = props.tone ?? "brand";
+  const displayValue = state.draftText ?? state.selectedIso ?? "";
+
+  const closeOverlay = useCallback((): void => {
+    controller.closeOverlay();
+  }, [controller]);
+
+  useOutsidePress(containerRef, closeOverlay, state.open);
+
+  const { onChange, minDate, maxDate, todayDate } = props;
+
+  const floatingPosition = useFloatingPosition({
+    open: state.open && !isNativeSheet,
+    anchorRect: state.anchorRect,
+    floatingRect: { x: 0, y: 0, width: 296, height: 340 },
+    placement: "bottom-start",
+    offset: tokens.spacing["1.5"] ?? 6,
+  });
+  const openUpward = floatingPosition.placement.startsWith("top");
+
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+
+  const wrapperStyle = useMemo(
+    () => DatePickerStyleResolver.resolveWrapperStyle(uiFontFamily, props.style),
+    [uiFontFamily, props.style],
+  );
+
+  const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
+  const frameState = DatePickerStyleResolver.resolveFrameState({
+    isDisabled,
+    inputFocused: state.inputFocused,
+    open: state.open,
+    isInvalid,
+  });
+  const inputRadius = DatePickerStyleResolver.resolveInputRadius(
+    tokens,
+    config.defaults.input.shape,
+  );
+  const isBorderless =
+    config.defaults.input.borderless && !isInvalid && !state.inputFocused && !state.open;
+  const weights = DatePickerStyleResolver.resolveFontWeights(config);
+  const focusRingShadow = DatePickerStyleResolver.resolveFocusRingShadow(config, schemeTokens);
+  const popoverAnimation = DatePickerStyleResolver.resolvePopoverAnimation({
+    reducedMotion,
+    phase: popoverPresence.phase,
+    isNativeSheet,
+  });
+
+  return (
+    <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
+      <SurfaceFrame
+        emphasis={config.defaults.input.emphasis}
+        radius={inputRadius}
+        state={frameState}
+        style={DatePickerStyleResolver.resolveInputSurfaceStyle({
+          config,
+          tokens,
+          schemeTokens,
+          frameState,
+          isInvalid,
+          isBorderless,
+        })}
+        tier="recessed"
+        tone={isInvalid ? "danger" : "neutral"}
+      >
+        {props.segmented === true ? (
+          <DatePickerSegmentedInput
+            activeBg={schemeTokens.ramps[tone].step3}
+            activeColor={schemeTokens.ramps[tone].step11}
+            ariaDescribedBy={formField?.describedBy}
+            ariaErrorMessage={isInvalid ? formField.errorId : undefined}
+            ariaInvalid={isInvalid ? true : undefined}
+            ariaLabel={props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Date")}
+            ariaRequired={formField?.required === true ? true : undefined}
+            borderRadius={tokens.radii.sm}
+            disabled={isDisabled}
+            fontFamily={uiFontFamily}
+            fontSize={tokens.typography.sm.fontSize}
+            id={formField?.fieldId}
+            isRtl={isRtl}
+            locale={resolvedLocale}
+            mutedColor={schemeTokens.foregroundMuted}
+            onCloseRequest={() => {
+              controller.closeOverlay();
+            }}
+            onCommitDate={(isoDate) => {
+              controller.commitDate(isoDate, onChange);
+              formField?.notifyChange();
+            }}
+            onFocusChange={(focused) => {
+              controller.setInputFocused(focused);
+              if (!focused) {
+                formField?.notifyBlur();
+              }
+            }}
+            onOpenRequest={() => {
+              controller.openOverlay(containerRef.current);
+            }}
+            readOnly={isReadOnly}
+            testId={prefix !== undefined ? `${prefix}input` : undefined}
+            textColor={schemeTokens.foreground}
+            value={state.selectedIso}
+          />
+        ) : (
+          <TextInputPrimitive
+            ariaControls={popoverId}
+            ariaDescribedBy={formField?.describedBy}
+            ariaErrorMessage={isInvalid ? formField.errorId : undefined}
+            ariaExpanded={state.open}
+            ariaInvalid={isInvalid ? true : undefined}
+            ariaLabel={props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Date")}
+            ariaRequired={formField?.required === true ? true : undefined}
+            disabled={isDisabled}
+            id={formField?.fieldId}
+            onBlur={() => {
+              controller.blurInput();
+              formField?.notifyBlur();
+            }}
+            onChangeText={(nextText) => {
+              controller.handleTextChange(nextText, {
+                disabled: isDisabled,
+                readOnly: isReadOnly,
+                onChange,
+              });
+              formField?.notifyChange();
+            }}
+            onFocus={() => {
+              controller.setInputFocused(true);
+            }}
+            onKeyDown={(event) => {
+              controller.handleKeyDown(event, {
+                disabled: isDisabled,
+                readOnly: isReadOnly,
+                containerNode: containerRef.current,
+              });
+            }}
+            placeholder={props.placeholder ?? "YYYY-MM-DD"}
+            readOnly={isReadOnly}
+            style={{
+              flex: 1,
+              borderWidth: 0,
+              backgroundColor: "transparent",
+              color: schemeTokens.foreground,
+              fontFamily: uiFontFamily,
+              fontSize: tokens.typography.sm.fontSize,
+              fontVariantNumeric: "tabular-nums",
+              outline: "none",
+              minWidth: 0,
+            }}
+            testId={prefix !== undefined ? `${prefix}input` : undefined}
+            value={displayValue}
+          />
+        )}
+
+        <PressablePrimitive
+          ariaControls={popoverId}
+          ariaExpanded={state.open}
+          ariaHasPopup="dialog"
+          ariaLabel="Toggle calendar"
+          disabled={isDisabled || isReadOnly}
+          onBlur={() => {
+            controller.setTriggerFocused(false);
+          }}
+          onFocus={() => {
+            controller.setTriggerFocused(shouldShowFocusRing());
+          }}
+          onHoverIn={() => {
+            if (!isDisabled && !isReadOnly) {
+              controller.setTriggerHovered(true);
+            }
+          }}
+          onHoverOut={() => {
+            controller.setTriggerHovered(false);
+          }}
+          onKeyDown={(event) => {
+            controller.handleTriggerKeyDown(event, {
+              disabled: isDisabled,
+              readOnly: isReadOnly,
+              containerNode: containerRef.current,
+            });
+          }}
+          onPress={() => {
+            controller.handleToggle({
+              disabled: isDisabled,
+              readOnly: isReadOnly,
+              containerNode: containerRef.current,
+              onHaptic: haptics.trigger,
+            });
+          }}
+          ref={triggerRef}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 28,
+            height: 28,
+            borderRadius: tokens.radii.sm,
+            borderWidth: 0,
+            backgroundColor: state.triggerHovered
+              ? schemeTokens.ramps.neutral.step3
+              : "transparent",
+            boxShadow: state.triggerFocused ? focusRingShadow : undefined,
+            outline: "none",
+            cursor: isDisabled || isReadOnly ? "not-allowed" : "pointer",
+            color:
+              state.triggerHovered || state.triggerFocused
+                ? schemeTokens.foreground
+                : schemeTokens.foregroundMuted,
+          }}
+          testId={prefix !== undefined ? `${prefix}trigger` : undefined}
+          type="button"
+        >
+          <Icon name="calendar3" size={16} />
+        </PressablePrimitive>
+      </SurfaceFrame>
+
+      {popoverPresence.isMounted ? (
+        <MotionView
+          style={
+            isNativeSheet
+              ? {
+                  position: "fixed",
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  zIndex: config.layout.zIndex.modal,
+                  padding: tokens.spacing["3"] ?? 12,
+                  boxSizing: "border-box",
+                  pointerEvents: popoverPresence.phase === "exiting" ? "none" : undefined,
+                }
+              : {
+                  position: "absolute",
+                  ...(openUpward
+                    ? { bottom: "100%", marginBottom: tokens.spacing["1.5"] ?? 6 }
+                    : { top: "100%", marginTop: tokens.spacing["1.5"] ?? 6 }),
+                  insetInlineStart: 0,
+                  zIndex: config.layout.zIndex.popover,
+                  pointerEvents: popoverPresence.phase === "exiting" ? "none" : undefined,
+                }
+          }
+          tier="micro"
+        >
+          <Box
+            onKeyDown={(event) => {
+              controller.handlePopoverKeyDown(event, triggerRef.current);
+            }}
+          >
+            <SurfaceFrame
+              ariaLabel={props.ariaLabel ?? "Choose date"}
+              emphasis="soft"
+              id={popoverId}
+              padding={tokens.spacing["2"] ?? 8}
+              radius={tokens.radii.lg}
+              role="dialog"
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: tokens.spacing["2"] ?? 8,
+                transformOrigin: `${openUpward ? "bottom" : "top"} ${isRtl ? "right" : "left"}`,
+                animation: popoverAnimation,
+              }}
+              testID={prefix !== undefined ? `${prefix}popover` : undefined}
+              tier="floating"
+              tone="neutral"
+            >
+              {props.presets !== undefined && props.presets.length > 0 ? (
+                <Box
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: tokens.spacing["1.5"] ?? 6,
+                    paddingBottom: tokens.spacing["1.5"] ?? 6,
+                    borderWidth: 0,
+                    borderBottomWidth: 1,
+                    borderStyle: "solid",
+                    borderBottomColor: schemeTokens.borderSubtle,
+                  }}
+                  testId={prefix !== undefined ? `${prefix}presets` : undefined}
+                >
+                  {props.presets.map((preset) => {
+                    const isPresetSelected = state.selectedIso === preset.value;
+                    return (
+                      <DatePickerActionButton
+                        ariaPressed={isPresetSelected}
+                        key={`${preset.label}-${preset.value}`}
+                        label={preset.label}
+                        onPress={() => {
+                          controller.handleSelectDate(preset.value, {
+                            disabled: isDisabled,
+                            readOnly: isReadOnly,
+                            triggerNode: triggerRef.current,
+                            onChange,
+                            onHaptic: haptics.trigger,
+                          });
+                        }}
+                        pressOpacity={config.interaction.press.opacity}
+                        pressScale={config.interaction.press.scale}
+                        reducedMotion={reducedMotion}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          paddingInline: tokens.spacing["2"] ?? 8,
+                          paddingBlock: tokens.spacing["1"] ?? 4,
+                          borderRadius: tokens.radii.full,
+                          borderWidth: 1,
+                          borderStyle: "solid",
+                          borderColor: isPresetSelected
+                            ? schemeTokens.ramps[tone].step7
+                            : schemeTokens.borderSubtle,
+                          backgroundColor: isPresetSelected
+                            ? schemeTokens.ramps[tone].step3
+                            : schemeTokens.canvas,
+                          color: isPresetSelected
+                            ? schemeTokens.ramps[tone].step11
+                            : schemeTokens.foreground,
+                          fontSize: tokens.typography.xs.fontSize,
+                          fontWeight: isPresetSelected ? weights.semibold : weights.medium,
+                          cursor: "pointer",
+                        }}
+                        testId={
+                          prefix !== undefined
+                            ? `${prefix}preset-${preset.label.toLowerCase().replaceAll(/\s+/g, "-")}`
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </Box>
+              ) : null}
+
+              <Calendar
+                calendar={props.calendar}
+                disabledDates={props.disabledDates}
+                embedded
+                firstDayOfWeek={props.firstDayOfWeek}
+                locale={resolvedLocale}
+                maxDate={maxDate}
+                minDate={minDate}
+                month={state.calendarMonth}
+                onMonthChange={(nextYear, nextMonth) => {
+                  controller.handleCalendarMonthChange(nextYear, nextMonth);
+                }}
+                onSelectDate={(isoDate) => {
+                  controller.handleSelectDate(isoDate, {
+                    disabled: isDisabled,
+                    readOnly: isReadOnly,
+                    triggerNode: triggerRef.current,
+                    onChange,
+                    onHaptic: haptics.trigger,
+                  });
+                  formField?.notifyChange();
+                }}
+                testId={prefix !== undefined ? `${prefix}calendar` : undefined}
+                timeZone={props.timeZone}
+                todayDate={todayDate}
+                tone={tone}
+                value={state.selectedIso}
+                year={state.calendarYear}
+              />
+
+              <Box
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  paddingTop: tokens.spacing["1.5"] ?? 6,
+                  borderWidth: 0,
+                  borderTopWidth: 1,
+                  borderStyle: "solid",
+                  borderTopColor: schemeTokens.borderSubtle,
+                }}
+              >
+                <DatePickerActionButton
+                  label={messages.today}
+                  onPress={() => {
+                    controller.handleToday({
+                      disabled: isDisabled,
+                      readOnly: isReadOnly,
+                      triggerNode: triggerRef.current,
+                      onChange,
+                      onHaptic: haptics.trigger,
+                    });
+                  }}
+                  pressOpacity={config.interaction.press.opacity}
+                  pressScale={config.interaction.press.scale}
+                  reducedMotion={reducedMotion}
+                  style={{
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: tokens.radii.sm,
+                    borderWidth: 0,
+                    backgroundColor: schemeTokens.ramps[tone].step3,
+                    color: schemeTokens.ramps[tone].step11,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: weights.medium,
+                    cursor: "pointer",
+                  }}
+                  testId={prefix !== undefined ? `${prefix}today` : undefined}
+                />
+
+                <DatePickerActionButton
+                  label={messages.clear}
+                  onPress={() => {
+                    controller.handleClear({
+                      disabled: isDisabled,
+                      readOnly: isReadOnly,
+                      triggerNode: triggerRef.current,
+                      onChange,
+                      onHaptic: haptics.trigger,
+                    });
+                  }}
+                  pressOpacity={config.interaction.press.opacity}
+                  pressScale={config.interaction.press.scale}
+                  reducedMotion={reducedMotion}
+                  style={{
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: tokens.radii.sm,
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
+                    color: schemeTokens.foregroundMuted,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: weights.medium,
+                    cursor: "pointer",
+                  }}
+                  testId={prefix !== undefined ? `${prefix}clear` : undefined}
+                />
+              </Box>
+            </SurfaceFrame>
+          </Box>
+        </MotionView>
+      ) : null}
+    </Box>
+  );
+}

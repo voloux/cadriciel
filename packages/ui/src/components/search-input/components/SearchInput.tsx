@@ -1,0 +1,368 @@
+import { useCallback, useContext, useId, useMemo, useRef } from "react";
+
+import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
+import { useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextInputPrimitive,
+  TextPrimitive,
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+
+import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
+import { InputSurfaceStyleResolver } from "../../../shared/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
+import { SearchInputController } from "../controllers/search_input_controller.js";
+import { SearchSuggestionRow } from "./SearchSuggestionRow.js";
+
+import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { SearchInputProps } from "../types/search_input_props.js";
+import type { SearchInputState } from "../types/search_input_state.js";
+
+export function SearchInput(props: SearchInputProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
+  const formField = useContext(FormFieldContext);
+  const generatedId = useId();
+  const composingRef = useRef(false);
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+
+  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const isControlled = props.value !== undefined;
+  const isDisabled = props.disabled === true || formField?.disabled === true;
+  const isInvalid = props.invalid === true || formField?.invalid === true;
+
+  const [state, controller] = useMvcController<SearchInputState, SearchInputController>(
+    () => new SearchInputController(props.value ?? props.defaultValue ?? "", isControlled),
+    (instance) => {
+      instance.syncOptions({
+        controlled: isControlled,
+        value: props.value,
+        disabled: isDisabled,
+        invalid: isInvalid,
+        onChange: props.onChange,
+        onSearch: props.onSearch,
+        onClear: props.onClear,
+        onFocus: props.onFocus,
+        onBlur: props.onBlur,
+      });
+    },
+  );
+
+  const currentValue = state.value;
+  const { focused, listOpen, activeIndex } = state;
+  const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  const inputRadius = InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape);
+  const inputId = props.id ?? formField?.fieldId ?? `vx-search-input-${generatedId}`;
+  const listboxId = `${inputId}-recent-list`;
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const monoFontFamily = config.typography.fontFamily.mono.join(", ");
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+  const inputLineHeight = Math.round(inputFontSize * 1.4);
+
+  const suggestions = useMemo(
+    () => SearchInputController.filterSuggestions(props.recentQueries, currentValue),
+    [props.recentQueries, currentValue],
+  );
+
+  const showSuggestions = listOpen && suggestions.length > 0 && !isDisabled;
+  const activeOptionId =
+    showSuggestions && activeIndex >= 0 && activeIndex < suggestions.length
+      ? `${listboxId}-opt-${String(activeIndex)}`
+      : undefined;
+
+  const { ref: forwardedRef } = props;
+  const inputNodeRef = useRef<unknown>(null);
+  const assignInputRef = useCallback(
+    (node: unknown): void => {
+      inputNodeRef.current = node;
+      if (typeof forwardedRef === "function") {
+        forwardedRef(node);
+      } else if (forwardedRef !== null && forwardedRef !== undefined) {
+        forwardedRef.current = node;
+      }
+    },
+    [forwardedRef],
+  );
+
+  const selectQuery = useCallback(
+    (nextQuery: string): void => {
+      controller.selectQuery(nextQuery);
+    },
+    [controller],
+  );
+
+  const handleChangeText = useCallback(
+    (nextValue: string): void => {
+      controller.handleChangeText(nextValue);
+      formField?.notifyChange();
+    },
+    [controller, formField],
+  );
+
+  const handleClear = useCallback((): void => {
+    controller.handleClear(inputNodeRef.current);
+    formField?.notifyChange();
+  }, [controller, formField]);
+
+  const handleFocus = useCallback((): void => {
+    controller.handleFocus(suggestions.length);
+  }, [controller, suggestions.length]);
+
+  const handleBlur = useCallback((): void => {
+    controller.handleBlur();
+    formField?.notifyBlur();
+  }, [controller, formField]);
+
+  const handleKeyDown = useCallback(
+    (event: {
+      readonly key: string;
+      readonly isComposing?: boolean | undefined;
+      readonly preventDefault: () => void;
+    }): void => {
+      if (composingRef.current || isComposingKeyEvent(event)) {
+        return;
+      }
+      controller.handleKeyDown(event, suggestions, inputNodeRef.current);
+    },
+    [controller, suggestions],
+  );
+
+  const handleActivateIndex = useCallback(
+    (index: number): void => {
+      controller.setActiveIndex(index);
+    },
+    [controller],
+  );
+
+  const handlePointerEnter = useCallback((): void => {
+    controller.handleHoverIn();
+  }, [controller]);
+
+  const handlePointerLeave = useCallback((): void => {
+    controller.handleHoverOut();
+  }, [controller]);
+
+  const surfaceState = controller.deriveSurfaceState();
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
+  const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
+  const showClear = currentValue.length > 0 && !isDisabled;
+  const showShortcut = props.showShortcutBadge !== false && !focused && currentValue.length === 0;
+
+  const rootStyle = useMemo<PrimitiveStyle>(() => {
+    const base: PrimitiveStyle = {
+      position: "relative",
+      display: "flex",
+      flexDirection: "column",
+      width: "100%",
+      boxSizing: "border-box",
+    };
+    if (props.style !== undefined) {
+      return { ...base, ...props.style };
+    }
+    return base;
+  }, [props.style]);
+
+  return (
+    <Box
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      style={rootStyle}
+      testId={props.testId !== undefined ? `${props.testId}-root` : undefined}
+    >
+      <SurfaceFrame
+        emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
+        radius={inputRadius}
+        state={surfaceState}
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          minHeight: tokens.controlHeights.md,
+          paddingInline: tokens.spacing["3"] ?? 12,
+          gap: tokens.spacing["2"] ?? 8,
+          width: "100%",
+          boxSizing: "border-box",
+          borderWidth: isBorderless ? 0 : undefined,
+          animation: shakeAnimation,
+          ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
+            emphasis,
+            state: surfaceState,
+            invalid: isInvalid,
+            borderless: isBorderless,
+          }),
+        }}
+        tier="recessed"
+        tone={isInvalid ? "danger" : "neutral"}
+      >
+        <Box
+          ariaHidden
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            color: schemeTokens.foregroundMuted,
+            flexShrink: 0,
+          }}
+        >
+          <Icon name="search" size={16} />
+        </Box>
+
+        <TextInputPrimitive
+          ariaActiveDescendant={activeOptionId}
+          ariaControls={showSuggestions ? listboxId : undefined}
+          ariaDescribedBy={formField?.describedBy}
+          ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
+          ariaExpanded={showSuggestions}
+          ariaInvalid={isInvalid ? true : undefined}
+          ariaLabel={props.ariaLabel ?? "Search"}
+          disabled={isDisabled}
+          id={inputId}
+          inputMode="search"
+          inputType="search"
+          name={props.name}
+          onBlur={handleBlur}
+          onChangeText={handleChangeText}
+          onCompositionEnd={() => {
+            composingRef.current = false;
+          }}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onFocus={handleFocus}
+          onKeyDown={handleKeyDown}
+          placeholder={props.placeholder ?? "Search..."}
+          ref={assignInputRef}
+          role="combobox"
+          style={{
+            flexGrow: 1,
+            width: "100%",
+            minWidth: 0,
+            borderWidth: 0,
+            outline: "none",
+            backgroundColor: "transparent",
+            color: schemeTokens.foreground,
+            fontFamily,
+            fontSize: inputFontSize,
+            lineHeight: `${String(inputLineHeight)}px`,
+            padding: 0,
+            boxSizing: "border-box",
+          }}
+          testId={props.testId}
+          value={currentValue}
+        />
+
+        {showShortcut ? (
+          <TextPrimitive
+            as="kbd"
+            style={{
+              fontFamily: monoFontFamily,
+              fontSize: tokens.typography.xs.fontSize,
+              lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+              color: schemeTokens.foregroundMuted,
+              borderWidth: 1,
+              borderStyle: "solid",
+              borderColor: schemeTokens.borderSubtle,
+              borderRadius: tokens.radii.xs,
+              paddingInline: tokens.spacing["1.5"] ?? 6,
+              paddingBlock: 1,
+              flexShrink: 0,
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-shortcut` : undefined}
+            translate="no"
+          >
+            {props.shortcutHint ?? "/"}
+          </TextPrimitive>
+        ) : null}
+
+        {showClear ? (
+          <PressablePrimitive
+            ariaLabel={messages.clearInput}
+            onPress={handleClear}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              borderWidth: 0,
+              backgroundColor: "transparent",
+              color: schemeTokens.foregroundMuted,
+              cursor: "pointer",
+              padding: tokens.spacing["0.5"] ?? 2,
+              flexShrink: 0,
+              animation: reducedMotion
+                ? undefined
+                : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
+            type="button"
+          >
+            <Icon name="x-lg" size={14} />
+          </PressablePrimitive>
+        ) : null}
+      </SurfaceFrame>
+
+      {showSuggestions ? (
+        <SurfaceFrame
+          ariaLabel={props.ariaLabel ?? "Search suggestions"}
+          emphasis="soft"
+          id={listboxId}
+          radius={tokens.radii.md}
+          role="listbox"
+          style={{
+            position: "absolute",
+            top: "100%",
+            insetInline: 0,
+            marginTop: tokens.spacing["1"] ?? 4,
+            padding: tokens.spacing["1"] ?? 4,
+            display: "flex",
+            flexDirection: "column",
+            gap: tokens.spacing["0.5"] ?? 2,
+            zIndex: config.layout.zIndex.dropdown,
+            boxSizing: "border-box",
+            transformOrigin: "top center",
+            animation: reducedMotion
+              ? undefined
+              : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+          }}
+          tier="floating"
+          tone="neutral"
+        >
+          {suggestions.map((query, index) => (
+            <SearchSuggestionRow
+              activeBackground={schemeTokens.ramps.brand.step3}
+              borderRadius={tokens.radii.sm}
+              durationScale={config.motion.durationScale}
+              fontFamily={fontFamily}
+              fontSize={tokens.typography.sm.fontSize}
+              foreground={schemeTokens.foreground}
+              gap={tokens.spacing["2"] ?? 8}
+              index={index}
+              isActive={index === activeIndex}
+              key={query}
+              onActivate={handleActivateIndex}
+              onSelect={selectQuery}
+              optionId={`${listboxId}-opt-${String(index)}`}
+              paddingBlock={tokens.spacing["1.5"] ?? 6}
+              paddingInline={tokens.spacing["2"] ?? 8}
+              query={query}
+              reducedMotion={reducedMotion}
+              testId={
+                props.testId !== undefined ? `${props.testId}-option-${String(index)}` : undefined
+              }
+            />
+          ))}
+        </SurfaceFrame>
+      ) : null}
+    </Box>
+  );
+}

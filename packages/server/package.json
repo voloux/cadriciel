@@ -1,0 +1,123 @@
+{
+  "name": "@voloux/server",
+  "version": "0.1.0",
+  "description": "Provider-agnostic six-layer TypeScript backend microservice platform with post-quantum cryptography, declarative infrastructure topology, and typed RPC client generation.",
+  "license": "MIT",
+  "bin": {
+    "voloux-server": "./bin/voloux-server.mjs"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./schema-engine": {
+      "types": "./dist/schema-engine/index.d.ts",
+      "default": "./dist/schema-engine/index.js"
+    },
+    "./result-pipeline": {
+      "types": "./dist/result-pipeline/index.d.ts",
+      "default": "./dist/result-pipeline/index.js"
+    },
+    "./domain": {
+      "types": "./dist/domain/index.d.ts",
+      "default": "./dist/domain/index.js"
+    },
+    "./ports": {
+      "types": "./dist/ports/index.d.ts",
+      "default": "./dist/ports/index.js"
+    },
+    "./execution-context": {
+      "types": "./dist/execution-context/index.d.ts",
+      "default": "./dist/execution-context/index.js"
+    },
+    "./di": {
+      "types": "./dist/di/index.d.ts",
+      "default": "./dist/di/index.js"
+    },
+    "./observability": {
+      "types": "./dist/observability/index.d.ts",
+      "default": "./dist/observability/index.js"
+    },
+    "./crypto": {
+      "types": "./dist/crypto/index.d.ts",
+      "default": "./dist/crypto/index.js"
+    },
+    "./api-contract": {
+      "types": "./dist/api-contract/index.d.ts",
+      "default": "./dist/api-contract/index.js"
+    },
+    "./controller": {
+      "types": "./dist/controller/index.d.ts",
+      "default": "./dist/controller/index.js"
+    },
+    "./service": {
+      "types": "./dist/service/index.d.ts",
+      "default": "./dist/service/index.js"
+    },
+    "./internal-service": {
+      "types": "./dist/internal-service/index.d.ts",
+      "default": "./dist/internal-service/index.js"
+    },
+    "./persistence": {
+      "types": "./dist/persistence/index.d.ts",
+      "default": "./dist/persistence/index.js"
+    },
+    "./database-cache": {
+      "types": "./dist/database-cache/index.d.ts",
+      "default": "./dist/database-cache/index.js"
+    },
+    "./config": {
+      "types": "./dist/config/index.d.ts",
+      "default": "./dist/config/index.js"
+    },
+    "./infrastructure": {
+      "types": "./dist/infrastructure/index.d.ts",
+      "default": "./dist/infrastructure/index.js"
+    },
+    "./rpc-client": {
+      "types": "./dist/rpc-client/index.d.ts",
+      "default": "./dist/rpc-client/index.js"
+    },
+    "./rpc-runtime": {
+      "types": "./dist/rpc-client/runtime/index.d.ts",
+      "default": "./dist/rpc-client/runtime/index.js"
+    },
+    "./bootstrap": {
+      "types": "./dist/bootstrap/index.d.ts",
+      "default": "./dist/bootstrap/index.js"
+    },
+    "./conformance": {
+      "types": "./dist/conformance/index.d.ts",
+      "default": "./dist/conformance/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli/index.d.ts",
+      "default": "./dist/cli/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "check-types": "tsc --project tsconfig.build.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
+    "test": "node --test ./tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@voloux/style": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
+
+import {
+  DiffViewer,
+  DiffViewerController,
+  DiffViewerModel,
+} from "../../../../dist/components/diff-viewer/index.js";
+
+const BEFORE_TEXT = ["line 1", "line 2", "line 3", "line 4", "line 5", "line 6", "old value"].join(
+  "\n",
+);
+
+const AFTER_TEXT = ["line 1", "line 2", "line 3", "line 4", "line 5", "line 6", "new value"].join(
+  "\n",
+);
+
+await describe("DiffViewer", async () => {
+  await it("folds unchanged lines, expands them on click, toggles unified/split mode, and triggers inline comments", () => {
+    const comments: Array<{ readonly side: string; readonly lineNumber: number }> = [];
+
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "dark" },
+        createElement(DiffViewer, {
+          before: BEFORE_TEXT,
+          after: AFTER_TEXT,
+          contextLines: 1,
+          title: "config.ts",
+          onAddComment: (target) => {
+            comments.push({ side: target.side, lineNumber: target.lineNumber });
+          },
+          testId: "diff",
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(view.getByTestId("diff-stats").textContent.includes("+1"));
+      assert.ok(view.getByTestId("diff-stats").textContent.includes("-1"));
+
+      const foldButton = view.getByTestId("diff-fold-0");
+      assert.ok(foldButton.textContent.includes("Expand 5 lines"));
+
+      act(() => {
+        foldButton.click();
+      });
+
+      assert.equal(view.container.querySelector('[data-testid="diff-fold-0"]'), null);
+      assert.ok(view.container.textContent.includes("line 1"));
+
+      act(() => {
+        view.getByTestId("diff-comment-new-7").click();
+      });
+      assert.deepEqual(comments, [{ side: "new", lineNumber: 7 }]);
+
+      act(() => {
+        view.getByTestId("diff-mode-split").click();
+      });
+      assert.equal(view.getByTestId("diff-mode-split").getAttribute("aria-checked"), "true");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("leaves modified n/p shortcuts to the browser, labels removed-line comments, and keeps code left-to-right", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", layout: { direction: "rtl" } }, scheme: "light" },
+        createElement(DiffViewer, {
+          before: BEFORE_TEXT,
+          after: AFTER_TEXT,
+          contextLines: 1,
+          onAddComment: () => undefined,
+          testId: "keys",
+        }),
+      ),
+    );
+
+    try {
+      const region = view.container.querySelector('[role="region"]');
+      assert.ok(region !== null);
+
+      const printShortcut = new KeyboardEvent("keydown", {
+        key: "p",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        region.dispatchEvent(printShortcut);
+      });
+      assert.equal(printShortcut.defaultPrevented, false);
+
+      const nextHunk = new KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true });
+      act(() => {
+        region.dispatchEvent(nextHunk);
+      });
+      assert.equal(nextHunk.defaultPrevented, true);
+
+      assert.equal(
+        view.getByTestId("keys-comment-old-7").getAttribute("aria-label"),
+        "Add comment on removed line 7",
+      );
+      assert.equal(
+        view.getByTestId("keys-comment-new-7").getAttribute("aria-label"),
+        "Add comment on line 7",
+      );
+
+      const codeCells = [...view.container.querySelectorAll('[dir="ltr"]')];
+      assert.ok(codeCells.some((cell) => cell.textContent === "new value"));
+      assert.ok(codeCells.some((cell) => cell.textContent === "old value"));
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("manages diff rows, folding, split mode, and hunk navigation through DiffViewerModel and DiffViewerController", () => {
+    const model = new DiffViewerModel({ defaultMode: "unified" });
+    const controller = new DiffViewerController(model);
+    const initial = controller.buildDiffData(BEFORE_TEXT, AFTER_TEXT, 1);
+    assert.equal(initial.additions, 1);
+    assert.equal(initial.deletions, 1);
+    assert.equal(initial.rows[0]?.kind, "folded");
+
+    controller.expandFold("fold-0");
+    const expanded = controller.buildDiffData(BEFORE_TEXT, AFTER_TEXT, 1);
+    assert.equal(expanded.rows[0]?.kind, "line");
+
+    controller.selectMode("split", {});
+    assert.equal(controller.getActiveMode(), "split");
+    assert.equal(controller.formatSplitHud(240), "40% / 60%");
+  });
+
+  await it("supports SSR rendering", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(DiffViewer, {
+          before: "const a = 1;",
+          after: "const a = 2;",
+          mode: "unified",
+        }),
+      ),
+    );
+    assert.ok(html.includes("const a = 2;"));
+  });
+});

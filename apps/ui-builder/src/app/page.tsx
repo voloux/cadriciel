@@ -1,4 +1,4 @@
-import { UiBuilderApp } from "../components/ui-builder-app";
+import { UiBuilderApp } from "../components/ui-builder-app/index.ts";
 
 import type { ReactElement } from "react";
 

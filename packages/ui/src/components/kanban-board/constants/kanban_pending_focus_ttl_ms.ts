@@ -1,0 +1,1 @@
+export const KANBAN_PENDING_FOCUS_TTL_MS = 1000;

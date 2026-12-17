@@ -3,15 +3,20 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
+import { TemporalController, TemporalModel } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Calendar } from "../../../../dist/components/calendar/index.js";
+import {
+  Calendar,
+  CalendarController,
+  CalendarModel,
+} from "../../../../dist/components/calendar/index.js";
 
 await describe("Calendar", async () => {
   await it("respects config.defaults.date.firstDayOfWeek and selects dates", () => {
     let selected: string | null = null;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", defaults: { date: { firstDayOfWeek: 1 } } } },
@@ -51,7 +56,7 @@ await describe("Calendar", async () => {
 
   await it("supports month -> year -> decade drill-down and keyboard navigation", () => {
     let selected: string | null = null;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -87,7 +92,7 @@ await describe("Calendar", async () => {
       assert.ok(tree.getByTestId("drill-cal-title").textContent.includes("June 2027"));
 
       const dayBtn = tree.getByTestId("drill-cal-day-2027-06-01");
-      dispatchKey(dayBtn, "Enter");
+      DomTestController.dispatchKey(dayBtn, "Enter");
       assert.equal(selected, "2027-06-01");
     } finally {
       tree.unmount();
@@ -96,7 +101,7 @@ await describe("Calendar", async () => {
 
   await it("highlights todayDate with indicator and jumps/selects via showTodayButton", () => {
     let selected: string | null = null;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -130,7 +135,7 @@ await describe("Calendar", async () => {
   });
 
   await it("renders cleanly during SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -142,7 +147,7 @@ await describe("Calendar", async () => {
 
   await it("selects once per Enter, keeps focus across month edges, and marks today with aria-current", () => {
     const selections: string[] = [];
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -161,7 +166,7 @@ await describe("Calendar", async () => {
     try {
       const lastDay = tree.getByTestId("kb-cal-day-2026-03-31");
       assert.equal(lastDay.getAttribute("tabindex"), "0");
-      dispatchKey(lastDay, "Enter");
+      DomTestController.dispatchKey(lastDay, "Enter");
       assert.deepEqual(selections, ["2026-03-31"]);
 
       assert.equal(tree.getByTestId("kb-cal-day-2026-03-30").getAttribute("aria-current"), "date");
@@ -178,7 +183,7 @@ await describe("Calendar", async () => {
       act(() => {
         lastDay.focus();
       });
-      dispatchKey(lastDay, "ArrowRight");
+      DomTestController.dispatchKey(lastDay, "ArrowRight");
       assert.ok(tree.getByTestId("kb-cal-title").textContent.includes("April 2026"));
       assert.equal(document.activeElement?.getAttribute("data-testid"), "kb-cal-day-2026-04-01");
     } finally {
@@ -187,7 +192,7 @@ await describe("Calendar", async () => {
   });
 
   await it("keeps a tab stop in the grid after navigating away from the focused month", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -207,5 +212,45 @@ await describe("Calendar", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("extends TemporalModel and TemporalController with CalendarGridBuilder state management", () => {
+    const model = new CalendarModel({
+      defaultValue: "2026-03-15",
+      todayDate: "2026-03-10",
+      firstDayOfWeek: 1,
+      disabledDates: ["2026-03-20"],
+      minDate: "2026-03-01",
+      maxDate: "2026-04-10",
+    });
+    const controller = new CalendarController(model);
+
+    assert.ok(model instanceof TemporalModel);
+    assert.ok(controller instanceof TemporalController);
+    assert.equal(controller.getState().headerLabel, "March 2026");
+    assert.equal(controller.getState().grid.cells.length, 42);
+    assert.equal(controller.getState().weekRows.length, 6);
+    assert.equal(controller.selectCalendarDate("2026-03-20"), false);
+    assert.equal(controller.selectCalendarDate("2026-03-21"), true);
+    assert.equal(controller.getState().selectedIso, "2026-03-21");
+
+    controller.drillUp();
+    assert.equal(controller.getState().activeView, "year");
+    assert.equal(controller.getState().grid.cells.length, 12);
+
+    controller.drillUp();
+    assert.equal(controller.getState().activeView, "decade");
+    assert.equal(controller.getState().headerLabel, "2020–2029");
+
+    controller.drillUp();
+    assert.equal(controller.getState().activeView, "month");
+
+    controller.handleDayKeyDown(
+      "2026-03-31",
+      { key: "ArrowRight", preventDefault: () => undefined, stopPropagation: () => undefined },
+      { isRtl: false, dayNodes: new Map() },
+    );
+    assert.equal(controller.getState().focusedIso, "2026-04-01");
+    assert.equal(controller.getState().viewMonth, 3);
   });
 });

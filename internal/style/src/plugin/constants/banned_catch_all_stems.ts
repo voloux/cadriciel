@@ -1,0 +1,18 @@
+export const BANNED_CATCH_ALL_STEMS: ReadonlySet<string> = new Set<string>([
+  "types",
+  "utils",
+  "helpers",
+  "constants",
+  "common",
+  "shared",
+  "misc",
+  "components",
+  "hooks",
+  "models",
+  "controllers",
+  "views",
+  "adapters",
+  "styles",
+  "machines",
+  "commands",
+]);

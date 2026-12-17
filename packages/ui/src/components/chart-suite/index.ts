@@ -1,6 +1,23 @@
-export { ChartSuite } from "./components/chart-suite.js";
+export { ChartSuite } from "./components/ChartSuite.js";
+export { chartSuiteDefaults } from "./constants/chart_suite_defaults.js";
+export { ChartSuiteController } from "./controllers/chart_suite_controller.js";
+export { ChartSuiteModel } from "./models/chart_suite_model.js";
+export { ChartSuiteStyleResolver } from "./styles/chart_suite_style_resolver.js";
+export { buildChartPaths } from "./utils/build_chart_paths.js";
+export { ChartPathBuilder } from "./utils/chart_path_builder.js";
+export { formatChartValue } from "./utils/format_chart_value.js";
+export { hitTestChartPoint } from "./utils/hit_test_chart_point.js";
 
-export type { ChartDataPoint } from "./types/chart-data-point.js";
-export type { ChartSeries } from "./types/chart-series.js";
-export type { ChartSuiteProps } from "./types/chart-suite-props.js";
-export type { ChartType } from "./types/chart-type.js";
+export type { ChartDataPoint } from "./types/chart_data_point.js";
+export type { ChartSeries } from "./types/chart_series.js";
+export type { ChartStageKeyEvent } from "./types/chart_stage_key_event.js";
+export type { ChartStagePointerEvent } from "./types/chart_stage_pointer_event.js";
+export type { ChartStagePointerPos } from "./types/chart_stage_pointer_pos.js";
+export type { ChartSuiteOptions } from "./types/chart_suite_options.js";
+export type { ChartSuiteProps } from "./types/chart_suite_props.js";
+export type { ChartSuiteState } from "./types/chart_suite_state.js";
+export type { ChartSuiteStyleInput } from "./types/chart_suite_style_input.js";
+export type { ChartSuiteStyles } from "./types/chart_suite_styles.js";
+export type { ChartTickEntry } from "./types/chart_tick_entry.js";
+export type { ChartType } from "./types/chart_type.js";
+export type { ChartVectorPath } from "./types/chart_vector_path.js";

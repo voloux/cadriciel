@@ -1,0 +1,330 @@
+import { useMemo, useRef, useState } from "react";
+
+import { useMvcController } from "@voloux/ui/core";
+import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, SafeAreaPrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+
+import { useLongPress } from "../../../hooks/use_long_press.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { IconSlot } from "../../../shared/index.js";
+import { bottomSafeEdges } from "../constants/bottom_safe_edges.js";
+import { BottomTabBarController } from "../controllers/bottom_tab_bar_controller.js";
+import { BottomTabBarStyleResolver } from "../styles/bottom_tab_bar_style_resolver.js";
+import { formatBottomTabBadge } from "../utils/format_bottom_tab_badge.js";
+
+import type { ReactElement } from "react";
+
+import type { BottomTabBarProps } from "../types/bottom_tab_bar_props.js";
+import type { BottomTabBarState } from "../types/bottom_tab_bar_state.js";
+
+export function BottomTabBar(props: BottomTabBarProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const schemeTokens = tokens[scheme];
+  const tactile = useTactileFeedback();
+  const systemReducedMotion = useReducedMotion();
+  const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
+
+  const tabRefs = useRef<unknown[]>([]);
+  const tabListRef = useRef<unknown>(null);
+  const [activeTabEl, setActiveTabEl] = useState<unknown>(null);
+
+  const isFloating = props.floating === true;
+  const showLabels = props.showLabels ?? true;
+  const useSafeArea = props.safeArea ?? config.layout.safeArea === "auto";
+  const tone = props.tone ?? "brand";
+  const isRtl = config.layout.direction === "rtl";
+
+  const modelOptions = { items: props.items, activeId: props.activeId };
+  const [state, controller] = useMvcController<BottomTabBarState, BottomTabBarController>(
+    () => new BottomTabBarController(modelOptions),
+    (ctrl) => {
+      ctrl.syncOptions(modelOptions);
+    },
+  );
+
+  const indicator = useSlidingIndicator({
+    containerRef: tabListRef,
+    activeElement: state.activeIndex >= 0 ? activeTabEl : null,
+    orientation: "horizontal",
+    reducedMotion: isMotionReduced,
+  });
+
+  const { activeId, items, onLongPress, onReselect, onSelect } = props;
+
+  const longPress = useLongPress({
+    enabled: onLongPress !== undefined,
+    onLongPress: () => {
+      const targetId = controller.getLongPressTargetId();
+      if (targetId !== null && onLongPress !== undefined) {
+        onLongPress(targetId);
+      }
+    },
+  });
+
+  const navStyle = useMemo(
+    () => BottomTabBarStyleResolver.resolveNavStyle({ isFloating, tokens, style: props.style }),
+    [isFloating, tokens, props.style],
+  );
+  const weights = BottomTabBarStyleResolver.resolveFontWeights(config);
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+
+  const tabListContent = (
+    <SurfaceFrame
+      emphasis={isFloating ? "glass" : "soft"}
+      padding={isFloating ? (tokens.spacing["1.5"] ?? 6) : (tokens.spacing["2"] ?? 8)}
+      radius={isFloating ? tokens.radii.full : tokens.radii.none}
+      style={{
+        width: isFloating ? "auto" : "100%",
+        maxWidth: isFloating ? 480 : undefined,
+        ...(isFloating
+          ? {}
+          : {
+              borderWidth: 0,
+              borderTopWidth: 1,
+              borderTopStyle: "solid",
+              borderTopColor: schemeTokens.borderSubtle,
+            }),
+        boxSizing: "border-box",
+      }}
+      testID={props.testId !== undefined ? `${props.testId}-surface` : undefined}
+      tier={isFloating ? "floating" : "raised"}
+      tone="neutral"
+    >
+      <Box
+        ariaLabel={props.ariaLabel ?? "Primary navigation"}
+        ariaOrientation="horizontal"
+        onLostPointerCapture={(event) => {
+          controller.handlePointerEnd(event, longPress.handlers.onPointerUp);
+        }}
+        onPointerCancel={(event) => {
+          controller.handlePointerEnd(event, longPress.handlers.onPointerUp);
+        }}
+        onPointerDown={(event) => {
+          controller.handlePointerDown(event, {
+            tabNodes: tabRefs.current,
+            gesturesEnabled: config.interaction.gestures.enabled,
+            onLongPressDown: longPress.handlers.onPointerDown,
+          });
+        }}
+        onPointerMove={(event) => {
+          controller.handlePointerMove(event, {
+            tabListNode: tabListRef.current,
+            tabNodes: tabRefs.current,
+            indicatorWidth: indicator.rect?.width ?? null,
+            gesturesEnabled: config.interaction.gestures.enabled,
+            onSelect,
+            onHaptic: tactile.trigger,
+            onLongPressMove: longPress.handlers.onPointerMove,
+          });
+        }}
+        onPointerUp={(event) => {
+          controller.handlePointerEnd(event, longPress.handlers.onPointerUp);
+        }}
+        ref={tabListRef}
+        role="tablist"
+        style={{
+          position: "relative",
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-around",
+          gap: tokens.spacing["1"] ?? 4,
+          width: "100%",
+          touchAction: config.interaction.gestures.enabled ? "pan-y" : undefined,
+        }}
+        testId={props.testId !== undefined ? `${props.testId}-tablist` : undefined}
+      >
+        {indicator.ready && indicator.rect !== null && state.activeIndex >= 0 ? (
+          <SurfaceFrame
+            emphasis="soft"
+            radius={isFloating ? tokens.radii.full : tokens.radii.md}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              boxSizing: "border-box",
+              pointerEvents: "none",
+              zIndex: 0,
+              transform:
+                state.scrubIndicatorX !== null
+                  ? `translate3d(${String(state.scrubIndicatorX)}px, 0, 0)`
+                  : indicator.indicatorStyle.transform,
+              width: indicator.rect.width,
+              height: indicator.rect.height,
+              transition:
+                state.scrubIndicatorX !== null ? "none" : indicator.indicatorStyle.transition,
+            }}
+            suppressTransform
+            testID={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
+            tier="raised"
+            tone={tone}
+          />
+        ) : null}
+        {items.map((item, idx) => {
+          const isActive = item.id === activeId;
+          const isDisabled = item.disabled === true;
+          const isTabTarget = state.activeIndex >= 0 ? isActive : idx === state.firstEnabledIndex;
+          const badgeText = formatBottomTabBadge(item.badge);
+          const itemColor = isActive
+            ? schemeTokens.ramps[tone].step11
+            : schemeTokens.foregroundMuted;
+          const iconNode = isActive && item.activeIcon !== undefined ? item.activeIcon : item.icon;
+
+          return (
+            <PressablePrimitive
+              ariaLabel={item.ariaLabel ?? item.label}
+              ariaSelected={isActive}
+              disabled={isDisabled}
+              key={item.id}
+              onKeyDown={(event) => {
+                controller.handleKeyDown(idx, event, {
+                  isRtl,
+                  tabNodes: tabRefs.current,
+                  onSelect,
+                  onHaptic: tactile.trigger,
+                });
+              }}
+              onPress={() => {
+                controller.pressTab(item.id, item.disabled, {
+                  onSelect,
+                  onReselect,
+                  onHaptic: tactile.trigger,
+                });
+              }}
+              ref={(node) => {
+                tabRefs.current[idx] = node;
+                if (isActive && node !== null) {
+                  setActiveTabEl(node);
+                }
+              }}
+              role="tab"
+              style={{
+                position: "relative",
+                zIndex: 1,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: tokens.spacing["0.5"] ?? 2,
+                flex: isFloating ? undefined : 1,
+                minWidth: isFloating ? 64 : 0,
+                minHeight: tokens.controlHeights.lg,
+                paddingInline: tokens.spacing["3"] ?? 12,
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                borderRadius: isFloating ? tokens.radii.full : tokens.radii.md,
+                borderWidth: 0,
+                backgroundColor:
+                  isActive && !indicator.ready ? schemeTokens.ramps[tone].step3 : "transparent",
+                color: itemColor,
+                opacity: isDisabled ? 0.5 : 1,
+                transition: !isMotionReduced
+                  ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                  : undefined,
+              }}
+              tabIndex={isTabTarget ? 0 : -1}
+              testId={props.testId !== undefined ? `${props.testId}-tab-${item.id}` : undefined}
+              type="button"
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  position: "relative",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  animation:
+                    isActive && !isMotionReduced
+                      ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                      : undefined,
+                }}
+              >
+                <IconSlot color={itemColor} icon={iconNode} size={20} />
+                {badgeText !== null ? (
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      position: "absolute",
+                      top: -6,
+                      insetInlineEnd: -12,
+                      minWidth: 16,
+                      height: 16,
+                      paddingInline: 4,
+                      borderRadius: tokens.radii.full,
+                      backgroundColor: schemeTokens.ramps.danger.step9,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      boxSizing: "border-box",
+                      animation: !isMotionReduced
+                        ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                        : undefined,
+                    }}
+                    testId={
+                      props.testId !== undefined ? `${props.testId}-badge-${item.id}` : undefined
+                    }
+                  >
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily: uiFontFamily,
+                        fontSize: 10,
+                        lineHeight: "12px",
+                        fontWeight: weights.semibold,
+                        fontVariantNumeric: "tabular-nums",
+                        color: schemeTokens.ramps.danger.onSolid,
+                      }}
+                    >
+                      {badgeText}
+                    </TextPrimitive>
+                  </TextPrimitive>
+                ) : null}
+              </TextPrimitive>
+
+              {showLabels ? (
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontFamily: uiFontFamily,
+                    fontSize: tokens.typography.xs.fontSize,
+                    lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                    fontWeight: isActive ? weights.semibold : weights.medium,
+                    color: itemColor,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {item.label}
+                </TextPrimitive>
+              ) : null}
+            </PressablePrimitive>
+          );
+        })}
+      </Box>
+    </SurfaceFrame>
+  );
+
+  return (
+    <Box
+      ariaLabel={props.ariaLabel ?? "Primary navigation"}
+      as="nav"
+      id={props.id}
+      ref={props.ref}
+      style={navStyle}
+      testId={props.testId}
+    >
+      {useSafeArea ? (
+        <SafeAreaPrimitive
+          edges={bottomSafeEdges}
+          style={{ width: isFloating ? "auto" : "100%" }}
+          testId={props.testId !== undefined ? `${props.testId}-safe-area` : undefined}
+        >
+          {tabListContent}
+        </SafeAreaPrimitive>
+      ) : (
+        tabListContent
+      )}
+    </Box>
+  );
+}

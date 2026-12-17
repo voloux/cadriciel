@@ -3,16 +3,21 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Toast } from "../../../../dist/components/toast/index.js";
+import {
+  Toast,
+  ToastController,
+  ToastModel,
+  ToastPositionStyleResolver,
+} from "../../../../dist/components/toast/index.js";
 
 await describe("Toast", async () => {
   await it("renders stacked items, respects maxVisible, and supports dismiss and undo actions", () => {
     const dismissed: string[] = [];
     const undone: string[] = [];
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", defaults: { toast: { position: "top-end" } } } },
@@ -69,7 +74,7 @@ await describe("Toast", async () => {
   });
 
   await it("switches to assertive live region for danger single toast and renders SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -86,7 +91,7 @@ await describe("Toast", async () => {
   });
 
   await it("renders countdown progress bar and preserves remaining time across hover pause/resume", async () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -156,7 +161,7 @@ await describe("Toast", async () => {
   });
 
   await it("keeps warnings polite, dismisses on Escape, and shows a re-added id again", () => {
-    const warningHtml = renderSsr(
+    const warningHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -183,10 +188,10 @@ await describe("Toast", async () => {
         }),
       );
 
-    const view = renderWeb(renderStack([{ id: "net", title: "Offline" }]));
+    const view = DomTestController.renderWeb(renderStack([{ id: "net", title: "Offline" }]));
 
     try {
-      dispatchKey(view.getByTestId("requeue-dismiss-net"), "Escape");
+      DomTestController.dispatchKey(view.getByTestId("requeue-dismiss-net"), "Escape");
       assert.deepEqual(dismissed, ["net"]);
       assert.equal(view.container.querySelector('[data-testid="requeue-item-net"]'), null);
 
@@ -196,5 +201,20 @@ await describe("Toast", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("manages queue ordering, pause state, and tone mapping via ToastModel, ToastController, and ToastPositionStyleResolver", () => {
+    const model = new ToastModel({ maxVisible: 2, defaultDurationMs: 3000 });
+    const controller = new ToastController(model);
+
+    controller.enqueue({ id: "a", title: "First", tone: "info" });
+    controller.enqueue({ id: "b", title: "Second", tone: "loading" });
+    assert.equal(controller.getVisibleToasts().length, 2);
+    assert.equal(ToastController.mapToneToSurfaceTone("loading"), "info");
+    assert.equal(ToastController.resolveToastIcon("danger"), "exclamation-circle");
+
+    controller.syncPaused(true);
+    assert.equal(controller.getState().paused, true);
+    assert.equal(typeof ToastPositionStyleResolver.resolve, "function");
   });
 });

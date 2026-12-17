@@ -3,15 +3,19 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Collapsible } from "../../../../dist/components/collapsible/index.js";
+import {
+  Collapsible,
+  CollapsibleController,
+  CollapsibleModel,
+} from "../../../../dist/components/collapsible/index.js";
 
 await describe("Collapsible", async () => {
   await it("toggles content visibility in uncontrolled mode and sets ARIA attributes", () => {
     const changes: boolean[] = [];
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -57,7 +61,7 @@ await describe("Collapsible", async () => {
   });
 
   await it("keeps content mounted when keepMounted is true and supports SSR", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -82,7 +86,7 @@ await describe("Collapsible", async () => {
       tree.unmount();
     }
 
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -92,5 +96,29 @@ await describe("Collapsible", async () => {
     assert.ok(html.includes("Open section"));
     assert.ok(html.includes("Visible SSR"));
     assert.ok(html.includes('aria-expanded="true"'));
+  });
+
+  await it("manages disclosure and interaction state via CollapsibleModel and CollapsibleController", () => {
+    const model = new CollapsibleModel({ defaultOpen: false });
+    const controller = new CollapsibleController(model);
+    const changes: boolean[] = [];
+
+    assert.equal(controller.getState().open, false);
+    assert.equal(controller.resolveSurfaceState(), "rest");
+
+    controller.handleHoverIn();
+    assert.equal(controller.resolveSurfaceState(), "hover");
+
+    controller.toggle((open) => changes.push(open));
+    assert.equal(controller.getState().open, true);
+    assert.equal(controller.getDisclosureController().isOpen("content"), true);
+    assert.deepEqual(changes, [true]);
+
+    controller.syncOptions({ disabled: true });
+    assert.equal(controller.resolveSurfaceState(), "disabled");
+    assert.equal(
+      controller.toggle((open) => changes.push(open)),
+      null,
+    );
   });
 });

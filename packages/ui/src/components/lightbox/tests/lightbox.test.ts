@@ -3,10 +3,15 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Lightbox } from "../../../../dist/components/lightbox/index.js";
+import {
+  Lightbox,
+  LightboxController,
+  LightboxModel,
+  clampLightboxZoom,
+} from "../../../../dist/components/lightbox/index.js";
 
 const GALLERY_ITEMS = [
   {
@@ -42,7 +47,7 @@ await describe("Lightbox", async () => {
   await it("navigates with arrows and thumbnails, zooms via keys/buttons/double-click, and closes on Escape", () => {
     const closedStates: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -66,27 +71,23 @@ await describe("Lightbox", async () => {
       assert.ok(getPortalElement("gallery-caption").textContent.includes("Dawn over the ridge"));
       assert.ok(getPortalElement("gallery-zoom-level").textContent.includes("100%"));
 
-      // Next via ArrowRight
       act(() => {
         dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
       });
       assert.ok(getPortalElement("gallery-counter").textContent.includes("2 / 3"));
       assert.ok(getPortalElement("gallery-caption").textContent.includes("Pacific horizon"));
 
-      // Previous via ArrowLeft
       act(() => {
         dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
       });
       assert.ok(getPortalElement("gallery-counter").textContent.includes("1 / 3"));
 
-      // Jump via thumbnail filmstrip
       act(() => {
         getPortalElement("gallery-thumbnail-2").click();
       });
       assert.ok(getPortalElement("gallery-counter").textContent.includes("3 / 3"));
       assert.ok(getPortalElement("gallery-caption").textContent.includes("Golden hour sand"));
 
-      // Zoom in via '+' and out via '-'
       act(() => {
         dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "+", bubbles: true }));
       });
@@ -97,7 +98,6 @@ await describe("Lightbox", async () => {
       });
       assert.ok(getPortalElement("gallery-zoom-level").textContent.includes("100%"));
 
-      // Double-click stage zooms in to 200%
       const stage = getPortalElement("gallery-stage");
       act(() => {
         stage.click();
@@ -105,7 +105,6 @@ await describe("Lightbox", async () => {
       });
       assert.ok(getPortalElement("gallery-zoom-level").textContent.includes("200%"));
 
-      // Close via Escape
       act(() => {
         dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
@@ -116,7 +115,7 @@ await describe("Lightbox", async () => {
   });
 
   await it("renders nothing when closed and renders active caption in SSR when open", () => {
-    const closedHtml = renderSsr(
+    const closedHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -125,7 +124,7 @@ await describe("Lightbox", async () => {
     );
     assert.equal(closedHtml.includes('role="dialog"'), false);
 
-    const openHtml = renderSsr(
+    const openHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -142,7 +141,7 @@ await describe("Lightbox", async () => {
   });
 
   await it("starts every open from initialIndex at 100% zoom", () => {
-    const tree = renderWeb(renderLightbox(true));
+    const tree = DomTestController.renderWeb(renderLightbox(true));
 
     try {
       const dialog = getPortalElement("reopen-dialog");
@@ -169,5 +168,37 @@ await describe("Lightbox", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("tracks slide navigation, zoom clamping, and reset via LightboxModel and LightboxController", () => {
+    const indices: number[] = [];
+    const model = new LightboxModel(true, 0);
+    const controller = new LightboxController(model);
+    controller.syncOptions({
+      open: true,
+      itemCount: 3,
+      initialIndex: 0,
+      minZoom: 1,
+      maxZoom: 3,
+      zoomStep: 0.5,
+      closeOnBackdrop: true,
+      isRtl: false,
+      doubleTapWindowMs: 300,
+      onOpenChange: () => {},
+      onIndexChange: (idx) => {
+        indices.push(idx);
+      },
+    });
+
+    assert.equal(clampLightboxZoom(4, 1, 3), 3);
+    controller.goNext();
+    assert.equal(controller.getState().activeIndex, 1);
+    assert.equal(controller.getState().slideDirection, "next");
+    assert.deepEqual(indices, [1]);
+
+    controller.zoomIn();
+    assert.equal(controller.getState().zoom, 1.5);
+    controller.toggleZoom();
+    assert.equal(controller.getState().zoom, 1);
   });
 });

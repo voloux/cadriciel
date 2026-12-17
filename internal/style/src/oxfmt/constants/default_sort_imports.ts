@@ -1,0 +1,21 @@
+export const defaultSortImports = {
+  order: "asc" as const,
+  ignoreCase: true,
+  newlinesBetween: true,
+  sortSideEffects: false,
+  internalPattern: ["@voloux/", "#/", "@/", "~/"],
+  groups: [
+    "side_effect",
+    "side_effect_style",
+    "value-builtin",
+    "value-external",
+    ["value-internal", "value-subpath"],
+    ["value-parent", "value-sibling", "value-index"],
+    "type-builtin",
+    "type-external",
+    ["type-internal", "type-subpath"],
+    ["type-parent", "type-sibling", "type-index"],
+    "style",
+    "unknown",
+  ],
+};

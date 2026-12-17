@@ -1,122 +1,37 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
-import { createRovingFocusController } from "@voloux/ui/core";
+import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { computeConcentricRadius } from "@voloux/ui/tokens";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { focusDomElement } from "../../../utils/focus-dom-element.js";
-import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
-import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import {
+  FontWeightStyleResolver,
+  IconSlot,
+  NoJitterLabel,
+  TextSlot,
+} from "../../../shared/index.js";
+import { TabsController } from "../controllers/tabs_controller.js";
+import { TabsStyleResolver } from "../styles/tabs_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { TabsProps } from "../types/tabs_props.js";
+import type { TabsState } from "../types/tabs_state.js";
 
-import type { TabItem } from "../types/tab-item.js";
-import type { TabsProps } from "../types/tabs-props.js";
-
-interface TabsKeyEvent {
-  readonly key: string;
-  readonly altKey?: boolean | undefined;
-  readonly preventDefault: () => void;
-  readonly stopPropagation: () => void;
-}
-
-interface TabDragPointerEvent {
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly pointerId?: number | undefined;
-  readonly currentTarget?: unknown;
-}
-
-interface TabDragSession {
-  readonly pointerId: number;
-  readonly startIndex: number;
-  readonly startCoord: number;
-  readonly dragValue: string;
-  activated: boolean;
-  overIndex: number;
-}
-
-function reorderValues(
-  values: readonly string[],
-  fromIndex: number,
-  toIndex: number,
-): readonly string[] {
-  if (
-    fromIndex === toIndex ||
-    fromIndex < 0 ||
-    toIndex < 0 ||
-    fromIndex >= values.length ||
-    toIndex >= values.length
-  ) {
-    return values;
-  }
-  const next = [...values];
-  const [moved] = next.splice(fromIndex, 1);
-  if (moved !== undefined) {
-    next.splice(toIndex, 0, moved);
-  }
-  return next;
-}
-
-function resolveHoveredTabIndex(
-  tabNodes: readonly unknown[],
-  coord: number,
-  isVertical: boolean,
-  fallbackIndex: number,
-): number {
-  for (let i = 0; i < tabNodes.length; i += 1) {
-    const node = tabNodes[i];
-    if (typeof node !== "object" || node === null || !("getBoundingClientRect" in node)) {
-      continue;
-    }
-    const candidate = node.getBoundingClientRect;
-    if (typeof candidate !== "function") {
-      continue;
-    }
-    const rect: unknown = candidate.call(node);
-    if (typeof rect !== "object" || rect === null) {
-      continue;
-    }
-    let start: unknown;
-    let end: unknown;
-    if (isVertical) {
-      start = "top" in rect ? rect.top : undefined;
-      end = "bottom" in rect ? rect.bottom : undefined;
-    } else {
-      start = "left" in rect ? rect.left : undefined;
-      end = "right" in rect ? rect.right : undefined;
-    }
-    if (typeof start === "number" && typeof end === "number" && coord >= start && coord <= end) {
-      return i;
-    }
-  }
-  return fallbackIndex;
-}
-
-type TabsRovingKey = "ArrowRight" | "ArrowLeft" | "ArrowDown" | "ArrowUp" | "Home" | "End";
-
-function isTabsRovingKey(key: string): key is TabsRovingKey {
-  return (
-    key === "ArrowRight" ||
-    key === "ArrowLeft" ||
-    key === "ArrowDown" ||
-    key === "ArrowUp" ||
-    key === "Home" ||
-    key === "End"
-  );
-}
-
-export function Tabs(props: TabsProps): ReactElement {
+export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
   const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
   const reducedMotion = useReducedMotion();
@@ -127,257 +42,79 @@ export function Tabs(props: TabsProps): ReactElement {
   const tabRefs = useRef<unknown[]>([]);
   const tabListRef = useRef<unknown>(null);
   const [activeTabEl, setActiveTabEl] = useState<unknown>(null);
-  const [hoveredValue, setHoveredValue] = useState<string | null>(null);
-  const [localOrder, setLocalOrder] = useState<readonly string[] | null>(null);
-  const [dragVisual, setDragVisual] = useState<{
-    readonly draggingValue: string;
-    readonly overIndex: number;
-  } | null>(null);
-  const dragSessionRef = useRef<TabDragSession | null>(null);
 
   const dragConfig = config.interaction.dragAndDrop;
   const canReorder = props.reorderable === true && dragConfig.enabled;
-  const { onChange, onReorder } = props;
+  const { onChange: propOnChange, onReorder: propOnReorder, items: propItems } = props;
 
-  const items: readonly TabItem[] = useMemo(() => {
-    if (localOrder === null) {
-      return props.items;
+  const onChange = useMemo((): ((value: string) => void) | undefined => {
+    if (propOnChange === undefined) {
+      return undefined;
     }
-    const itemByValue = new Map<string, TabItem>();
-    for (const item of props.items) {
-      itemByValue.set(item.value, item);
-    }
-    const next: TabItem[] = [];
-    for (const val of localOrder) {
-      const found = itemByValue.get(val);
-      if (found !== undefined) {
-        next.push(found);
-        itemByValue.delete(val);
+    return (nextValue: string): void => {
+      const matched = propItems.find((item) => item.value === nextValue);
+      if (matched !== undefined) {
+        propOnChange(matched.value);
       }
-    }
-    for (const remaining of itemByValue.values()) {
-      next.push(remaining);
-    }
-    return next;
-  }, [localOrder, props.items]);
+    };
+  }, [propItems, propOnChange]);
 
-  const initialDefault = useMemo(() => {
-    if (props.defaultValue !== undefined) {
-      return props.defaultValue;
+  const onReorder = useMemo((): ((nextOrder: readonly string[]) => void) | undefined => {
+    if (propOnReorder === undefined) {
+      return undefined;
     }
-    const firstEnabled = items.find((item) => item.disabled !== true);
-    return firstEnabled?.value;
-  }, [props.defaultValue, items]);
+    return (nextOrder: readonly string[]): void => {
+      const mapped: TValue[] = [];
+      for (const val of nextOrder) {
+        const matched = propItems.find((item) => item.value === val);
+        if (matched !== undefined) {
+          mapped.push(matched.value);
+        }
+      }
+      propOnReorder(mapped);
+    };
+  }, [propItems, propOnReorder]);
 
-  const [uncontrolledValue, setUncontrolledValue] = useState<string | undefined>(initialDefault);
+  const itemDescriptors = useMemo(
+    () => props.items.map((item) => ({ value: item.value, disabled: item.disabled })),
+    [props.items],
+  );
 
-  const isControlled = props.value !== undefined;
-  const activeValue = props.value ?? uncontrolledValue;
+  const [state, controller] = useMvcController<TabsState, TabsController>(
+    () =>
+      new TabsController({
+        items: itemDescriptors,
+        value: props.value,
+        defaultValue: props.defaultValue,
+      }),
+    (ctrl) => {
+      ctrl.syncOptions({
+        items: itemDescriptors,
+        value: props.value,
+        defaultValue: props.defaultValue,
+      });
+    },
+  );
+
+  const items = useMemo(
+    () => controller.resolveOrderedItems(props.items, state.orderedValues),
+    [controller, props.items, state.orderedValues],
+  );
+
   const variant = props.variant ?? config.defaults.tabs.variant;
   const orientation = props.orientation ?? "horizontal";
   const isVertical = orientation === "vertical";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
   const tone = props.tone ?? "brand";
   const fullWidth = props.fullWidth === true;
-
-  const firstEnabledIndex = useMemo(
-    () => items.findIndex((item) => item.disabled !== true),
-    [items],
-  );
-
-  const disabledIndices = useMemo(() => {
-    const indices: number[] = [];
-    for (let i = 0; i < items.length; i += 1) {
-      const item = items[i];
-      if (item?.disabled === true) {
-        indices.push(i);
-      }
-    }
-    return indices;
-  }, [items]);
-
-  const activeIndex = useMemo(() => {
-    if (activeValue === undefined) {
-      return -1;
-    }
-    return items.findIndex((item) => item.value === activeValue);
-  }, [items, activeValue]);
-
-  const [slideState, setSlideState] = useState<{
-    readonly prevIndex: number;
-    readonly direction: "left" | "right" | "none";
-  }>({ prevIndex: activeIndex, direction: "none" });
-
-  let panelDirection = slideState.direction;
-  if (slideState.prevIndex !== activeIndex) {
-    if (slideState.prevIndex >= 0 && activeIndex >= 0) {
-      panelDirection = activeIndex > slideState.prevIndex ? "left" : "right";
-    } else {
-      panelDirection = "none";
-    }
-    setSlideState({ prevIndex: activeIndex, direction: panelDirection });
-  }
+  const semiboldWeight = FontWeightStyleResolver.resolve(config.typography.weights.semibold);
 
   const indicator = useSlidingIndicator({
     containerRef: tabListRef,
-    activeElement: activeIndex >= 0 ? activeTabEl : null,
+    activeElement: state.activeIndex >= 0 ? activeTabEl : null,
     orientation,
     reducedMotion: isMotionReduced,
   });
-
-  const commitOrder = useCallback(
-    (fromIndex: number, toIndex: number): void => {
-      if (fromIndex === toIndex) {
-        return;
-      }
-      const currentValues = items.map((item) => item.value);
-      const nextOrder = reorderValues(currentValues, fromIndex, toIndex);
-      setLocalOrder(nextOrder);
-      tactile.trigger("snap");
-      onReorder?.(nextOrder);
-    },
-    [items, onReorder, tactile],
-  );
-
-  const selectTab = useCallback(
-    (nextValue: string, disabled: boolean | undefined): void => {
-      if (disabled === true) {
-        return;
-      }
-      if (!isControlled) {
-        setUncontrolledValue(nextValue);
-      }
-      tactile.trigger("selection");
-      if (onChange !== undefined) {
-        onChange(nextValue);
-      }
-    },
-    [isControlled, onChange, tactile],
-  );
-
-  const handleKeyDown = useCallback(
-    (currentIndex: number, event: TabsKeyEvent): void => {
-      if (!isTabsRovingKey(event.key)) {
-        return;
-      }
-      if (event.altKey === true && canReorder) {
-        let delta = 0;
-        if (!isVertical) {
-          if (event.key === "ArrowLeft") {
-            delta = isRtl ? 1 : -1;
-          } else if (event.key === "ArrowRight") {
-            delta = isRtl ? -1 : 1;
-          }
-        } else if (event.key === "ArrowUp") {
-          delta = -1;
-        } else if (event.key === "ArrowDown") {
-          delta = 1;
-        }
-        const targetIndex = currentIndex + delta;
-        if (delta !== 0 && targetIndex >= 0 && targetIndex < items.length) {
-          event.preventDefault();
-          event.stopPropagation();
-          commitOrder(currentIndex, targetIndex);
-          focusDomElement(tabRefs.current[targetIndex]);
-          return;
-        }
-      }
-      const controller = createRovingFocusController({
-        count: items.length,
-        orientation,
-        wrap: true,
-        initialIndex: currentIndex,
-        disabledIndices,
-      });
-      let mappedKey: TabsRovingKey = event.key;
-      if (orientation === "horizontal" && isRtl) {
-        if (event.key === "ArrowLeft") {
-          mappedKey = "ArrowRight";
-        } else if (event.key === "ArrowRight") {
-          mappedKey = "ArrowLeft";
-        }
-      }
-      const nextIndex = controller.move(mappedKey);
-      if (nextIndex >= 0 && nextIndex !== currentIndex) {
-        event.preventDefault();
-        const nextItem = items[nextIndex];
-        if (nextItem !== undefined && nextItem.disabled !== true) {
-          selectTab(nextItem.value, nextItem.disabled);
-          focusDomElement(tabRefs.current[nextIndex]);
-        }
-      }
-    },
-    [canReorder, commitOrder, disabledIndices, isRtl, isVertical, items, orientation, selectTab],
-  );
-
-  const handleTabDragPointerDown = useCallback(
-    (index: number, value: string, event: TabDragPointerEvent): void => {
-      if (!canReorder) {
-        return;
-      }
-      const pointerId = event.pointerId ?? 0;
-      dragSessionRef.current = {
-        pointerId,
-        startIndex: index,
-        startCoord: isVertical ? event.clientY : event.clientX,
-        dragValue: value,
-        activated: false,
-        overIndex: index,
-      };
-    },
-    [canReorder, isVertical],
-  );
-
-  const handleTabDragPointerMove = useCallback(
-    (event: TabDragPointerEvent): void => {
-      const session = dragSessionRef.current;
-      const pointerId = event.pointerId ?? 0;
-      if (!canReorder || session === null || session.pointerId !== pointerId) {
-        return;
-      }
-      const coord = isVertical ? event.clientY : event.clientX;
-      if (!session.activated) {
-        if (Math.abs(coord - session.startCoord) < dragConfig.activationDistancePx) {
-          return;
-        }
-        session.activated = true;
-        safeSetPointerCapture(event.currentTarget, pointerId);
-        tactile.trigger("dragStart");
-        setDragVisual({ draggingValue: session.dragValue, overIndex: session.overIndex });
-      }
-      const nextOver = resolveHoveredTabIndex(
-        tabRefs.current,
-        coord,
-        isVertical,
-        session.overIndex,
-      );
-      if (nextOver !== session.overIndex) {
-        session.overIndex = nextOver;
-        tactile.trigger("dragMove");
-        setDragVisual({ draggingValue: session.dragValue, overIndex: nextOver });
-      }
-    },
-    [canReorder, dragConfig.activationDistancePx, isVertical, tactile],
-  );
-
-  const handleTabDragPointerEnd = useCallback(
-    (event: TabDragPointerEvent, commit: boolean): void => {
-      const session = dragSessionRef.current;
-      const pointerId = event.pointerId ?? 0;
-      if (session === null || session.pointerId !== pointerId) {
-        return;
-      }
-      dragSessionRef.current = null;
-      if (session.activated) {
-        safeReleasePointerCapture(event.currentTarget, pointerId);
-        setDragVisual(null);
-        if (commit && session.overIndex !== session.startIndex) {
-          commitOrder(session.startIndex, session.overIndex);
-        }
-      }
-    },
-    [commitOrder],
-  );
 
   const panelSwipe = useSwipeGesture({
     axis: "horizontal",
@@ -385,150 +122,49 @@ export function Tabs(props: TabsProps): ReactElement {
     allowPositive: true,
     allowNegative: true,
     onSwipeCommit: (dir) => {
-      if (activeIndex < 0) {
-        return;
-      }
-      const controller = createRovingFocusController({
-        count: items.length,
-        orientation: "horizontal",
-        wrap: false,
-        initialIndex: activeIndex,
-        disabledIndices,
-      });
-      const nextIdx = controller.move(dir === -1 ? "ArrowRight" : "ArrowLeft");
-      const nextItem = items[nextIdx];
-      if (nextIdx >= 0 && nextIdx !== activeIndex && nextItem !== undefined) {
-        selectTab(nextItem.value, nextItem.disabled);
-      }
+      controller.handleSwipeCommit(dir, onChange, tactile.trigger);
     },
   });
 
-  const containerStyle = useMemo((): PrimitiveStyle => {
-    const base: PrimitiveStyle = {
-      display: "flex",
-      flexDirection: isVertical ? "row" : "column",
-      gap: tokens.spacing["3"] ?? 12,
-      width: fullWidth ? "100%" : undefined,
-      boxSizing: "border-box",
-    };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [isVertical, fullWidth, tokens.spacing, props.style]);
-
-  const segmentedPadding = tokens.spacing["1"] ?? 4;
-  const segmentedRadius = computeConcentricRadius(
-    tokens.radii.lg,
-    segmentedPadding,
-    config.geometry.concentricRadius,
+  const containerStyle = useMemo(
+    () =>
+      TabsStyleResolver.resolveContainerStyle({
+        isVertical,
+        fullWidth,
+        tokens,
+        style: props.style,
+      }),
+    [isVertical, fullWidth, tokens, props.style],
   );
-  const segmentedTabMinHeight = Math.max(28, tokens.controlHeights.md - segmentedPadding * 2);
+
+  const segmentedGeometry = TabsStyleResolver.resolveSegmentedGeometry({ config, tokens });
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const tabButtons = items.map((item, idx) => {
-    const isSelected = idx === activeIndex;
+    const isSelected = idx === state.activeIndex;
     const isDisabled = item.disabled === true;
-    const isHovered = hoveredValue === item.value && !isDisabled;
-    const isTabTarget = activeIndex >= 0 ? isSelected : idx === firstEnabledIndex;
+    const isHovered = state.hoveredValue === item.value && !isDisabled;
+    const isTabTarget = state.activeIndex >= 0 ? isSelected : idx === state.firstEnabledIndex;
     const tabId = `${baseId}-tab-${item.value}`;
     const panelId = `${baseId}-panel-${item.value}`;
+    const isDraggingThis = state.dragVisual?.draggingValue === item.value;
+    const isDropTarget = state.dragVisual?.overIndex === idx && !isDraggingThis;
 
-    let backgroundColor = "transparent";
-    let textColor = schemeTokens.foregroundMuted;
-    let borderBottomColor = "transparent";
-    let borderInlineEndColor = "transparent";
-    let radius: number;
-
-    if (variant === "underline") {
-      radius = tokens.radii.sm;
-      if (isSelected) {
-        textColor = schemeTokens.ramps[tone].step11;
-        if (!indicator.ready) {
-          if (isVertical) {
-            borderInlineEndColor = schemeTokens.ramps[tone].step9;
-          } else {
-            borderBottomColor = schemeTokens.ramps[tone].step9;
-          }
-        }
-      } else if (isHovered) {
-        textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step2;
-      }
-    } else if (variant === "pill") {
-      radius = tokens.radii.full;
-      if (isSelected) {
-        if (!indicator.ready) {
-          backgroundColor = schemeTokens.ramps[tone].step3;
-        }
-        textColor = schemeTokens.ramps[tone].step11;
-      } else if (isHovered) {
-        textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step3;
-      }
-    } else if (variant === "segmented") {
-      radius = segmentedRadius;
-      if (isSelected) {
-        if (!indicator.ready) {
-          backgroundColor = schemeTokens.ramps[tone].step9;
-        }
-        textColor = schemeTokens.ramps[tone].onSolid;
-      } else if (isHovered) {
-        textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step3;
-      }
-    } else {
-      radius = tokens.radii.full;
-      if (isSelected) {
-        if (!indicator.ready) {
-          backgroundColor = schemeTokens.ramps[tone].step3;
-        }
-        textColor = schemeTokens.ramps[tone].step11;
-      } else if (isHovered) {
-        textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step3;
-      }
-    }
-
-    let badgeBg = schemeTokens.ramps.neutral.step3;
-    let badgeColor = textColor;
-    if (isSelected) {
-      if (variant === "segmented") {
-        badgeBg = "rgba(255, 255, 255, 0.2)";
-        badgeColor = schemeTokens.ramps[tone].onSolid;
-      } else {
-        badgeBg = schemeTokens.ramps[tone].step4;
-        badgeColor = schemeTokens.ramps[tone].step11;
-      }
-    }
-
-    const isDraggingThis = dragVisual?.draggingValue === item.value;
-    const isDropTarget = dragVisual?.overIndex === idx && !isDraggingThis;
-    let dropPreviewStyle: PrimitiveStyle = {};
-    if (isDropTarget) {
-      if (dragConfig.dropPreviewStyle === "line") {
-        dropPreviewStyle = isVertical
-          ? {
-              borderTopWidth: 2,
-              borderTopStyle: "solid",
-              borderTopColor: schemeTokens.ramps[tone].step9,
-            }
-          : {
-              borderInlineStartWidth: 2,
-              borderInlineStartStyle: "solid",
-              borderInlineStartColor: schemeTokens.ramps[tone].step9,
-            };
-      } else if (dragConfig.dropPreviewStyle === "slot") {
-        dropPreviewStyle = {
-          outline: `1px dashed ${schemeTokens.ramps[tone].step9}`,
-          borderRadius: tokens.radii.md,
-        };
-      } else {
-        dropPreviewStyle = {
-          backgroundColor: schemeTokens.ramps[tone].step2,
-          borderRadius: tokens.radii.md,
-        };
-      }
-    }
+    const visuals = TabsStyleResolver.resolveTabVisuals({
+      variant,
+      tone,
+      isSelected,
+      isHovered,
+      isDisabled,
+      isVertical,
+      isDraggingThis,
+      isDropTarget,
+      indicatorReady: indicator.ready,
+      segmentedRadius: segmentedGeometry.radius,
+      config,
+      tokens,
+      schemeTokens,
+    });
 
     const buttonEl = (
       <PressablePrimitive
@@ -538,18 +174,24 @@ export function Tabs(props: TabsProps): ReactElement {
         id={tabId}
         key={canReorder ? undefined : item.value}
         onHoverIn={() => {
-          if (!isDisabled) {
-            setHoveredValue(item.value);
-          }
+          controller.setHoveredValue(item.value, item.disabled);
         }}
         onHoverOut={() => {
-          setHoveredValue((prev) => (prev === item.value ? null : prev));
+          controller.clearHoveredValue(item.value);
         }}
         onKeyDown={(event) => {
-          handleKeyDown(idx, event);
+          controller.handleKeyDown(idx, event, {
+            canReorder,
+            orientation,
+            isRtl,
+            tabNodes: tabRefs.current,
+            onChange,
+            onReorder,
+            onTactile: tactile.trigger,
+          });
         }}
         onPress={() => {
-          selectTab(item.value, item.disabled);
+          controller.selectTab(item.value, onChange, tactile.trigger);
         }}
         ref={(node) => {
           tabRefs.current[idx] = node;
@@ -567,29 +209,23 @@ export function Tabs(props: TabsProps): ReactElement {
           justifyContent: isVertical ? "flex-start" : "center",
           gap: tokens.spacing["1.5"] ?? 6,
           flex: fullWidth && !isVertical ? 1 : undefined,
-          minHeight: variant === "segmented" ? segmentedTabMinHeight : tokens.controlHeights.sm,
+          minHeight:
+            variant === "segmented" ? segmentedGeometry.tabMinHeight : tokens.controlHeights.sm,
           paddingInline: tokens.spacing["3"] ?? 12,
           paddingBlock:
             variant === "segmented" ? (tokens.spacing["1"] ?? 4) : (tokens.spacing["1.5"] ?? 6),
           borderWidth: 0,
           borderStyle: variant === "underline" ? "solid" : undefined,
           borderBottomWidth: variant === "underline" && !isVertical ? 2 : 0,
-          borderBottomColor: variant === "underline" && !isVertical ? borderBottomColor : undefined,
+          borderBottomColor:
+            variant === "underline" && !isVertical ? visuals.borderBottomColor : undefined,
           borderInlineEndWidth: variant === "underline" && isVertical ? 2 : 0,
           borderInlineEndColor:
-            variant === "underline" && isVertical ? borderInlineEndColor : undefined,
-          borderRadius: variant === "underline" ? tokens.radii.none : radius,
-          backgroundColor,
-          color: textColor,
-          opacity: (() => {
-            if (isDisabled) {
-              return 0.5;
-            }
-            if (isDraggingThis && dragConfig.dropPreviewStyle === "ghost") {
-              return 0.45;
-            }
-            return 1;
-          })(),
+            variant === "underline" && isVertical ? visuals.borderInlineEndColor : undefined,
+          borderRadius: variant === "underline" ? tokens.radii.none : visuals.radius,
+          backgroundColor: visuals.backgroundColor,
+          color: visuals.textColor,
+          opacity: visuals.opacity,
           whiteSpace: "nowrap",
           boxSizing: "border-box",
           transition: !isMotionReduced
@@ -602,28 +238,39 @@ export function Tabs(props: TabsProps): ReactElement {
       >
         {item.icon !== undefined ? (
           <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-            {item.icon}
+            <IconSlot color={visuals.textColor} icon={item.icon} size={14} />
           </TextPrimitive>
         ) : null}
 
-        <TextPrimitive
-          as="span"
-          style={{
-            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-            fontSize: tokens.typography.sm.fontSize,
-            lineHeight: `${tokens.typography.sm.lineHeight}px`,
-            fontWeight: resolveFontWeight(
-              isSelected ? config.typography.weights.semibold : config.typography.weights.medium,
-            ),
-            color: textColor,
-          }}
-        >
-          {item.label}
-        </TextPrimitive>
+        {config.typography.preventWeightShift && typeof item.label === "string" ? (
+          <NoJitterLabel
+            active={isSelected}
+            label={item.label}
+            reserveWeight={semiboldWeight}
+            style={{
+              fontFamily,
+              fontSize: tokens.typography.sm.fontSize,
+              lineHeight: `${tokens.typography.sm.lineHeight}px`,
+              fontWeight: visuals.labelFontWeight,
+              color: visuals.textColor,
+            }}
+          />
+        ) : (
+          <TextSlot
+            content={item.label}
+            style={{
+              fontFamily,
+              fontSize: tokens.typography.sm.fontSize,
+              lineHeight: `${tokens.typography.sm.lineHeight}px`,
+              fontWeight: visuals.labelFontWeight,
+              color: visuals.textColor,
+            }}
+          />
+        )}
 
         {item.badge !== undefined ? (
-          <TextPrimitive
-            as="span"
+          <TextSlot
+            content={String(item.badge)}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -632,18 +279,16 @@ export function Tabs(props: TabsProps): ReactElement {
               height: 18,
               paddingInline: 5,
               borderRadius: tokens.radii.full,
-              backgroundColor: badgeBg,
-              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              backgroundColor: visuals.badgeBg,
+              fontFamily,
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: 1,
-              fontWeight: resolveFontWeight(config.typography.weights.semibold),
+              fontWeight: visuals.badgeFontWeight,
               fontVariantNumeric: "tabular-nums",
-              color: badgeColor,
+              color: visuals.badgeColor,
               boxSizing: "border-box",
             }}
-          >
-            {String(item.badge)}
-          </TextPrimitive>
+          />
         ) : null}
       </PressablePrimitive>
     );
@@ -656,24 +301,33 @@ export function Tabs(props: TabsProps): ReactElement {
       <Box
         key={item.value}
         onLostPointerCapture={(event) => {
-          handleTabDragPointerEnd(event, false);
+          controller.handleDragPointerEnd(event, false, { onReorder, onTactile: tactile.trigger });
         }}
         onPointerCancel={(event) => {
-          handleTabDragPointerEnd(event, false);
+          controller.handleDragPointerEnd(event, false, { onReorder, onTactile: tactile.trigger });
         }}
         onPointerDown={(event) => {
-          handleTabDragPointerDown(idx, item.value, event);
+          controller.handleDragPointerDown(idx, item.value, event, { canReorder, isVertical });
         }}
-        onPointerMove={handleTabDragPointerMove}
+        onPointerMove={(event) => {
+          controller.handleDragPointerMove(event, {
+            canReorder,
+            isVertical,
+            activationDistancePx: dragConfig.activationDistancePx,
+            tabNodes: tabRefs.current,
+            onReorder,
+            onTactile: tactile.trigger,
+          });
+        }}
         onPointerUp={(event) => {
-          handleTabDragPointerEnd(event, true);
+          controller.handleDragPointerEnd(event, true, { onReorder, onTactile: tactile.trigger });
         }}
         style={{
           display: "inline-flex",
           flex: fullWidth && !isVertical ? 1 : undefined,
           cursor: isDraggingThis ? "grabbing" : "grab",
           touchAction: "none",
-          ...dropPreviewStyle,
+          ...visuals.dropPreviewStyle,
         }}
       >
         {buttonEl}
@@ -681,11 +335,11 @@ export function Tabs(props: TabsProps): ReactElement {
     );
   });
 
-  const indicatorRadius = variant === "segmented" ? segmentedRadius : tokens.radii.full;
+  const indicatorRadius = variant === "segmented" ? segmentedGeometry.radius : tokens.radii.full;
   const indicatorEmphasis = variant === "segmented" ? "solid" : "soft";
 
   let indicatorElement: ReactElement | null = null;
-  if (indicator.ready && indicator.rect !== null && activeIndex >= 0) {
+  if (indicator.ready && indicator.rect !== null && state.activeIndex >= 0) {
     if (variant === "underline") {
       indicatorElement = (
         <Box
@@ -754,7 +408,7 @@ export function Tabs(props: TabsProps): ReactElement {
         display: "flex",
         flexDirection: isVertical ? "column" : "row",
         alignItems: isVertical ? "stretch" : "center",
-        gap: tokens.spacing["1"] ?? 4,
+        gap: variant === "segmented" ? 0 : (tokens.spacing["1"] ?? 4),
         borderWidth: 0,
         borderStyle: variant === "underline" ? "solid" : undefined,
         borderBottomWidth: variant === "underline" && !isVertical ? 1 : 0,
@@ -800,20 +454,11 @@ export function Tabs(props: TabsProps): ReactElement {
     );
   }
 
-  const activeItem = activeIndex >= 0 ? items[activeIndex] : undefined;
-
-  let panelAnimation: string | undefined;
-  if (!isMotionReduced) {
-    if (panelDirection === "left") {
-      panelAnimation =
-        "vx-slide-left var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
-    } else if (panelDirection === "right") {
-      panelAnimation =
-        "vx-slide-right var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
-    } else {
-      panelAnimation = "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
-    }
-  }
+  const activeItem = state.activeIndex >= 0 ? items[state.activeIndex] : undefined;
+  const panelAnimation = TabsStyleResolver.resolvePanelAnimation(
+    isMotionReduced,
+    state.panelDirection,
+  );
 
   return (
     <Box id={props.id} ref={props.ref} style={containerStyle} testId={props.testId}>

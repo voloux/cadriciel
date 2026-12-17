@@ -1,51 +1,56 @@
-import { Children, Fragment, isValidElement, useMemo } from "react";
+import { Children, Fragment, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { buildStackStyle } from "../styles/build-stack-style.js";
+import { StackController } from "../controllers/stack_controller.js";
+import { StackStyleResolver } from "../styles/stack_style_resolver.js";
 
 import type { ReactElement, ReactNode } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { StackProps } from "../types/stack-props.js";
-
-function extractStableKey(child: ReactNode, fallbackCounter: number): string {
-  if (isValidElement(child) && child.key !== null) {
-    return child.key;
-  }
-  return `item-${fallbackCounter}`;
-}
+import type { StackProps } from "../types/stack_props.js";
+import type { StackState } from "../types/stack_state.js";
 
 export function Stack(props: StackProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
   const systemReducedMotion = useReducedMotion();
 
-  const resolvedDir = props.dir ?? config.layout.direction;
-  const writingDirection: "ltr" | "rtl" = resolvedDir === "rtl" ? "rtl" : "ltr";
-  // The config default "auto" means "follow the document". Writing it out as dir="auto"
-  // would make the browser pick each stack's direction from its first strong character,
-  // flipping layouts that merely start with text in another script.
-  const dirAttribute = props.dir ?? (resolvedDir === "auto" ? undefined : resolvedDir);
+  const [state] = useMvcController<StackState, StackController>(
+    () =>
+      new StackController({
+        dir: props.dir,
+        configDirection: config.layout.direction,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      }),
+    (controller) => {
+      controller.syncOptions({
+        dir: props.dir,
+        configDirection: config.layout.direction,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      });
+    },
+  );
 
-  const reducedMotion =
-    systemReducedMotion ||
-    config.motion.reducedMotion === "instant" ||
-    config.motion.durationScale <= 0;
-
-  const computedStyle = useMemo((): PrimitiveStyle => {
-    const base = buildStackStyle(props, tokens, writingDirection);
-    if (config.motion.layoutTransitions && !reducedMotion && base.transition === undefined) {
-      return {
-        ...base,
-        transition: "gap var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
-      };
-    }
-    return base;
-  }, [props, tokens, writingDirection, config.motion.layoutTransitions, reducedMotion]);
+  const computedStyle = useMemo(
+    (): PrimitiveStyle =>
+      StackStyleResolver.resolve({
+        props,
+        tokens,
+        writingDirection: state.writingDirection,
+        layoutTransitions: config.motion.layoutTransitions,
+        reducedMotion: state.reducedMotion,
+      }),
+    [props, tokens, state.writingDirection, state.reducedMotion, config.motion.layoutTransitions],
+  );
 
   const renderedChildren = useMemo((): ReactNode => {
     const validChildren = Children.toArray(props.children);
@@ -56,7 +61,7 @@ export function Stack(props: StackProps): ReactElement {
     const interleaved: ReactNode[] = [];
     let counter = 0;
     for (const child of validChildren) {
-      const key = extractStableKey(child, counter);
+      const key = StackController.extractStableKey(child, counter);
       if (counter > 0) {
         interleaved.push(<Fragment key={`divider-${key}`}>{props.divider}</Fragment>);
       }
@@ -70,7 +75,7 @@ export function Stack(props: StackProps): ReactElement {
     <Box
       ariaLabel={props.ariaLabel}
       as={props.as}
-      dir={dirAttribute}
+      dir={state.dirAttribute}
       id={props.id}
       ref={props.ref}
       role={props.role}

@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+import { TemporalController, TemporalModel } from "@voloux/ui/core";
+import { VolouxProvider } from "@voloux/ui/surface";
+
+import {
+  DateRangePicker,
+  DateRangePickerController,
+  DateRangePickerModel,
+} from "../../../../dist/components/date-range-picker/index.js";
+
+import type { DateRangeValue } from "../../../../dist/components/date-range-picker/index.js";
+
+await describe("DateRangePicker", async () => {
+  await it("renders linked dual months and automatically swaps inverted start/end selection", () => {
+    const updates: DateRangeValue[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DateRangePicker, {
+          referenceDate: "2026-03-15",
+          testId: "drp",
+          onChange: (next) => {
+            updates.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(tree.getByTestId("drp-left-title").textContent.includes("March 2026"));
+      assert.ok(tree.getByTestId("drp-right-title").textContent.includes("April 2026"));
+
+      act(() => {
+        tree.getByTestId("drp-left-day-2026-03-20").click();
+      });
+      assert.deepEqual(updates[0], { start: "2026-03-20", end: null });
+
+      act(() => {
+        tree.getByTestId("drp-left-day-2026-03-10").click();
+      });
+      assert.deepEqual(updates[1], { start: "2026-03-10", end: "2026-03-20" });
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("applies Last 7 days and Last 30 days preset shortcuts", () => {
+    const updates: DateRangeValue[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DateRangePicker, {
+          referenceDate: "2026-03-31",
+          testId: "preset-drp",
+          onChange: (next) => {
+            updates.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("preset-drp-preset-last-7-days").click();
+      });
+      assert.deepEqual(updates[0], { start: "2026-03-25", end: "2026-03-31" });
+
+      act(() => {
+        tree.getByTestId("preset-drp-preset-last-30-days").click();
+      });
+      assert.deepEqual(updates[1], { start: "2026-03-02", end: "2026-03-31" });
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("supports interactive month/year quick-jump and Today/Clear footer actions", () => {
+    const updates: DateRangeValue[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DateRangePicker, {
+          defaultValue: { start: "2026-03-10", end: "2026-03-20" },
+          referenceDate: "2026-03-15",
+          testId: "footer-drp",
+          onChange: (next) => {
+            updates.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("footer-drp-clear").click();
+      });
+      assert.deepEqual(updates[0], { start: null, end: null });
+
+      act(() => {
+        tree.getByTestId("footer-drp-today").click();
+      });
+      assert.deepEqual(updates[1], { start: "2026-03-15", end: "2026-03-15" });
+
+      act(() => {
+        tree.getByTestId("footer-drp-left-title").click();
+      });
+      assert.equal(tree.getByTestId("footer-drp-left-year-grid").children.length, 12);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders cleanly during SSR", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DateRangePicker, { referenceDate: "2026-06-15" }),
+      ),
+    );
+    assert.ok(html.includes("June 2026"));
+    assert.ok(html.includes("July 2026"));
+  });
+
+  await it("clamps preset ranges to minDate", () => {
+    const updates: DateRangeValue[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DateRangePicker, {
+          referenceDate: "2026-03-31",
+          minDate: "2026-03-28",
+          testId: "clamp-drp",
+          onChange: (next) => {
+            updates.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("clamp-drp-preset-last-7-days").click();
+      });
+      assert.deepEqual(updates, [{ start: "2026-03-28", end: "2026-03-31" }]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("extends TemporalModel and TemporalController for linked range management", () => {
+    const model = new DateRangePickerModel({ referenceDate: "2026-03-15", minDate: "2026-03-10" });
+    const controller = new DateRangePickerController(model);
+
+    assert.ok(model instanceof TemporalModel);
+    assert.ok(controller instanceof TemporalController);
+    assert.equal(controller.getState().leftTitle, "March 2026");
+    assert.equal(controller.getState().rightTitle, "April 2026");
+
+    controller.selectRangeDate("2026-03-20", { nonInteractive: false });
+    assert.deepEqual(controller.getState().range, { start: "2026-03-20", end: null });
+
+    controller.selectRangeDate("2026-03-12", { nonInteractive: false });
+    assert.deepEqual(controller.getState().range, { start: "2026-03-12", end: "2026-03-20" });
+
+    controller.shiftMonths(1, { disabled: false });
+    assert.equal(controller.getState().leftTitle, "April 2026");
+    assert.equal(controller.getState().rightTitle, "May 2026");
+  });
+});

@@ -1,0 +1,332 @@
+import { useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+
+import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
+import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useLiveAnnouncer,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useMagneticHover } from "../../../hooks/use_magnetic_hover.js";
+import { usePressRipple } from "../../../hooks/use_press_ripple.js";
+import { IconSlot } from "../../../shared/index.js";
+import { ButtonGroupContext } from "../../button-group/index.js";
+import { IconButtonController } from "../controllers/icon_button_controller.js";
+import { IconButtonRadiusStyleResolver } from "../styles/icon_button_radius_style_resolver.js";
+
+import type { ReactElement } from "react";
+
+import type { InteractionState } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { IconButtonProps } from "../types/icon_button_props.js";
+
+export function IconButton(props: IconButtonProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const { messages } = useVolouxMessages();
+  const { announce } = useLiveAnnouncer();
+  const group = useContext(ButtonGroupContext);
+  const reducedMotion = useReducedMotion();
+  const haptics = useHaptics(config.interaction.haptics);
+  const tooltipId = useId();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+
+  const size = props.size ?? group?.size ?? "md";
+  const emphasis = props.emphasis ?? group?.emphasis ?? config.defaults.button.emphasis;
+  const tone = props.tone ?? group?.tone ?? "neutral";
+  const shape = props.shape ?? "rounded";
+  const isActive = props.active === true;
+  const isDisabled = props.disabled === true || group?.disabled === true;
+  const isLoading = props.loading === true;
+  const isEffectivelyDisabled = isDisabled || isLoading;
+  const isAttached = group?.attached === true;
+  const isFocusableWhenDisabled =
+    props.accessibleDisabled === true || props.focusableWhenDisabled === true;
+
+  const prevLoadingRef = useRef(isLoading);
+  useEffect(() => {
+    if (!prevLoadingRef.current && isLoading) {
+      announce(messages.loading, "polite");
+    }
+    prevLoadingRef.current = isLoading;
+  }, [announce, isLoading, messages.loading]);
+
+  const [interactionState, controller] = useMvcController<InteractionState, IconButtonController>(
+    () =>
+      new IconButtonController({ disabled: isDisabled, loading: isLoading, selected: isActive }),
+    (instance) => {
+      instance.syncExternal(isDisabled, isLoading, isActive);
+    },
+  );
+
+  const { hovered, pressed, focused } = interactionState;
+
+  const dimension = tokens.controlHeights[size];
+  // Without an explicit `shape` prop the brand-wide button shape applies, so pill and
+  // sharp presets restyle icon buttons together with every other button.
+  const configShape = config.defaults.button.shape;
+  let radius = IconButtonRadiusStyleResolver.resolve({
+    tokens,
+    dimension,
+    shape,
+    borderRadiusCap: config.geometry.borderRadiusCap,
+  });
+  if (isAttached || (props.shape === undefined && configShape === "sharp")) {
+    radius = 0;
+  } else if (props.shape === undefined && configShape === "pill") {
+    radius = tokens.radii.full;
+  }
+  const minTouchTarget = config.geometry.touchTargetMin;
+  const hitSlop = Math.max(0, Math.ceil((minTouchTarget - dimension) / 2));
+
+  const pressMotion = usePressMotion({
+    pressed,
+    hovered,
+    disabled: isEffectivelyDisabled,
+    pressScale: config.interaction.press.scale,
+    pressOpacity: config.interaction.press.opacity,
+    hoverLift: config.interaction.hover.lift,
+    reducedMotion,
+  });
+
+  const ripple = usePressRipple(
+    config.interaction.press.effect === "ripple" && !isEffectivelyDisabled,
+    reducedMotion,
+  );
+  const magnetic = useMagneticHover(
+    config.interaction.hover.magnetism,
+    isEffectivelyDisabled,
+    reducedMotion,
+  );
+
+  const surfaceState = controller.resolveSurfaceState();
+
+  const { onPress } = props;
+
+  const handlePress = useCallback((): void => {
+    if (!controller.canTriggerPress()) {
+      return;
+    }
+    haptics.trigger("impactLight");
+    if (onPress !== undefined) {
+      onPress();
+    }
+  }, [controller, haptics, onPress]);
+
+  const handlePressIn = useCallback((): void => {
+    controller.handlePressIn();
+  }, [controller]);
+
+  const handlePressOut = useCallback((): void => {
+    controller.handlePressOut();
+  }, [controller]);
+
+  const handleHoverIn = useCallback((): void => {
+    controller.handleHoverIn();
+  }, [controller]);
+
+  const handleHoverOut = useCallback((): void => {
+    controller.handleHoverOut();
+    magnetic.onPointerLeave();
+  }, [controller, magnetic]);
+
+  const handleFocus = useCallback((): void => {
+    controller.handleFocus(shouldShowFocusRing());
+  }, [controller, shouldShowFocusRing]);
+
+  const handleBlur = useCallback((): void => {
+    controller.handleBlur();
+  }, [controller]);
+
+  const surfaceStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      position: "relative",
+      overflow: "hidden",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      width: dimension,
+      height: dimension,
+      boxSizing: "border-box",
+    };
+
+    if (props.style !== undefined) {
+      return { ...base, ...props.style };
+    }
+    return base;
+  }, [dimension, props.style]);
+
+  const showTooltip =
+    props.tooltip !== undefined && props.tooltip.length > 0 && (hovered || focused);
+
+  const iconSize = IconButtonController.resolveIconSize(size);
+  const rawIcon = isActive && props.activeIcon !== undefined ? props.activeIcon : props.icon;
+  const renderedIcon = isLoading ? (
+    <TextPrimitive
+      as="span"
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        animation: reducedMotion ? undefined : "vx-spin 0.9s linear infinite",
+      }}
+    >
+      <Icon name="arrow-clockwise" size={iconSize} />
+    </TextPrimitive>
+  ) : (
+    <IconSlot icon={rawIcon} size={iconSize} />
+  );
+
+  // Loading keeps the button focusable (aria-disabled) so focus is not dropped mid-action.
+  const nativeDisabled = isDisabled && !isFocusableWhenDisabled;
+  const ariaDisabled = isEffectivelyDisabled && !nativeDisabled;
+
+  return (
+    <Box style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+      <Box
+        onPointerDown={ripple.triggerRipple}
+        onPointerEnter={handleHoverIn}
+        onPointerLeave={handleHoverOut}
+        onPointerMove={magnetic.onPointerMove}
+        style={{ display: "inline-flex" }}
+      >
+        <MotionView
+          opacity={pressMotion.opacity}
+          scale={pressMotion.scale}
+          style={{ display: "inline-flex" }}
+          tier="micro"
+          translateX={magnetic.offsetX}
+          translateY={pressMotion.translateY + magnetic.offsetY}
+        >
+          <PressablePrimitive
+            ariaBusy={isLoading ? true : undefined}
+            ariaDescribedBy={showTooltip ? tooltipId : undefined}
+            ariaDisabled={ariaDisabled ? true : undefined}
+            ariaLabel={props.ariaLabel}
+            ariaPressed={props.active !== undefined ? isActive : undefined}
+            disabled={nativeDisabled}
+            expandHitTarget={dimension < minTouchTarget || size === "xs" || size === "sm"}
+            hitSlop={hitSlop}
+            id={props.id}
+            onBlur={handleBlur}
+            onFocus={handleFocus}
+            onPress={handlePress}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
+            ref={props.ref}
+            style={{
+              display: "inline-flex",
+              padding: 0,
+              margin: 0,
+              borderWidth: 0,
+              backgroundColor: "transparent",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+            suppressDefaultFocusRing
+            testId={props.testId}
+            type={props.type ?? "button"}
+          >
+            <SurfaceFrame
+              as="span"
+              emphasis={emphasis}
+              radius={radius}
+              state={surfaceState}
+              style={surfaceStyle}
+              suppressTransform
+              tier="raised"
+              tone={tone}
+            >
+              {ripple.ripples.map((wave) => (
+                <TextPrimitive
+                  as="span"
+                  key={wave.id}
+                  style={{
+                    position: "absolute",
+                    left: wave.centered === true ? "50%" : wave.x - wave.size / 2,
+                    top: wave.centered === true ? "50%" : wave.y - wave.size / 2,
+                    marginLeft: wave.centered === true ? -wave.size / 2 : undefined,
+                    marginTop: wave.centered === true ? -wave.size / 2 : undefined,
+                    width: wave.size,
+                    height: wave.size,
+                    borderRadius: tokens.radii.full,
+                    backgroundColor: "currentColor",
+                    pointerEvents: "none",
+                    animation:
+                      "vx-ripple var(--vx-motion-spring-standard-duration) var(--vx-motion-ease-standard) forwards",
+                  }}
+                />
+              ))}
+              <TextPrimitive
+                as="span"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  transform: isActive && !reducedMotion ? "scale(1.06)" : "scale(1)",
+                  transition: reducedMotion
+                    ? undefined
+                    : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                }}
+              >
+                {renderedIcon}
+              </TextPrimitive>
+            </SurfaceFrame>
+          </PressablePrimitive>
+        </MotionView>
+      </Box>
+      {showTooltip ? (
+        <Box
+          id={tooltipId}
+          role="tooltip"
+          style={{
+            position: "absolute",
+            bottom: "100%",
+            left: "50%",
+            transform: "translateX(-50%)",
+            marginBottom: tokens.spacing["1.5"] ?? 6,
+            zIndex: config.layout.zIndex.tooltip,
+            pointerEvents: "none",
+          }}
+        >
+          <Box
+            style={{
+              display: "inline-flex",
+              transformOrigin: "bottom center",
+              animation: reducedMotion
+                ? undefined
+                : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
+            }}
+          >
+            <SurfaceFrame
+              emphasis="solid"
+              radius={tokens.radii.sm}
+              style={{
+                paddingInline: tokens.spacing["2"] ?? 8,
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                whiteSpace: "nowrap",
+              }}
+              tier="floating"
+              tone="neutral"
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                }}
+              >
+                {props.tooltip}
+              </TextPrimitive>
+            </SurfaceFrame>
+          </Box>
+        </Box>
+      ) : null}
+    </Box>
+  );
+}

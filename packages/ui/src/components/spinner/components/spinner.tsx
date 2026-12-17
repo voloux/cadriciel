@@ -1,27 +1,18 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
-import { useReducedMotion } from "@voloux/ui/motion";
+import { useMvcController } from "@voloux/ui/core";
+import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, VectorCanvas } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+
+import { SpinnerController } from "../controllers/spinner_controller.js";
 
 import type { ReactElement } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { SpinnerProps } from "../types/spinner-props.js";
-
-function resolveSpinnerDimension(size: "sm" | "md" | "lg" | number): number {
-  if (typeof size === "number") {
-    return Math.max(12, size);
-  }
-  if (size === "sm") {
-    return 16;
-  }
-  if (size === "lg") {
-    return 32;
-  }
-  return 24;
-}
+import type { SpinnerProps } from "../types/spinner_props.js";
+import type { SpinnerState } from "../types/spinner_state.js";
 
 export function Spinner(props: SpinnerProps): ReactElement {
   const config = useVolouxConfig();
@@ -29,12 +20,23 @@ export function Spinner(props: SpinnerProps): ReactElement {
   const scheme = useColorScheme();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const rootRef = useRef<unknown>(null);
+  const animationPaused = useAnimationPaused(rootRef, config.motion.pauseOffscreenAnimations);
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
 
   const variant = props.variant ?? "ring";
-  const dimension = resolveSpinnerDimension(props.size ?? "md");
+  const size = props.size ?? "md";
   const tone = props.tone ?? "brand";
   const ramp = schemeTokens.ramps[tone];
+
+  const [state] = useMvcController<SpinnerState, SpinnerController>(
+    () => new SpinnerController({ variant, size }),
+    (instance) => {
+      instance.syncOptions({ variant, size });
+    },
+  );
+
+  const { dimension, dotSize } = state;
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -91,27 +93,17 @@ export function Spinner(props: SpinnerProps): ReactElement {
     ];
   }, [dimension, ramp.step4, ramp.step9, lineCap]);
 
-  const dotSize = Math.max(4, Math.round(dimension / 4));
-  const dotDescriptors: ReadonlyArray<{
-    readonly key: string;
-    readonly opacity: number;
-    readonly delayMs: number;
-  }> = [
-    { key: "dot-leading", opacity: 0.4, delayMs: 0 },
-    { key: "dot-middle", opacity: 0.7, delayMs: 160 },
-    { key: "dot-trailing", opacity: 1, delayMs: 320 },
-  ];
-
   return (
     <Box
       ariaLabel={props.ariaLabel ?? "Loading"}
       ariaLive="polite"
       id={props.id}
+      ref={rootRef}
       role="status"
       style={containerStyle}
       testId={props.testId}
     >
-      {variant === "dots" ? (
+      {state.variant === "dots" ? (
         <Box
           ariaHidden
           style={{
@@ -121,7 +113,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
             gap: Math.max(3, Math.round(dotSize * 0.6)),
           }}
         >
-          {dotDescriptors.map((dot) => (
+          {SpinnerController.DOT_DESCRIPTORS.map((dot) => (
             <Box
               key={dot.key}
               style={{
@@ -133,6 +125,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
                 animation: isMotionReduced
                   ? undefined
                   : `vx-pulse-soft 1.1s var(--vx-motion-ease-standard) ${String(dot.delayMs)}ms infinite`,
+                animationPlayState: !isMotionReduced && animationPaused ? "paused" : undefined,
               }}
             />
           ))}
@@ -147,6 +140,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
             width: dimension,
             height: dimension,
             animation: isMotionReduced ? undefined : "vx-spin 0.85s linear infinite",
+            animationPlayState: !isMotionReduced && animationPaused ? "paused" : undefined,
           }}
         >
           <VectorCanvas ariaHidden height={dimension} paths={ringPaths} width={dimension} />

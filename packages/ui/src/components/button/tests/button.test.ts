@@ -3,15 +3,21 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Button } from "../../../../dist/components/button/index.js";
+import {
+  Button,
+  ButtonController,
+  ButtonMetricsStyleResolver,
+  ButtonModel,
+  ButtonTextStyleResolver,
+} from "../../../../dist/components/button/index.js";
 
 await describe("Button", async () => {
   await it("renders with config default emphasis, fires onPress, and supports loading/success states", () => {
     let pressed = 0;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", defaults: { button: { emphasis: "soft" } } } },
@@ -41,7 +47,7 @@ await describe("Button", async () => {
 
   await it("supports focusableWhenDisabled with aria-disabled instead of native disabled", () => {
     let pressed = 0;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "brutalist" } },
@@ -72,7 +78,7 @@ await describe("Button", async () => {
   });
 
   await it("renders submit type and SSR markup cleanly", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -84,7 +90,7 @@ await describe("Button", async () => {
   });
 
   await it("applies config.defaults.button shape, fontWeight, and textTransform while explicit props win", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -120,7 +126,7 @@ await describe("Button", async () => {
       tree.unmount();
     }
 
-    const sharpHtml = renderSsr(
+    const sharpHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", defaults: { button: { shape: "sharp" } } } },
@@ -129,9 +135,10 @@ await describe("Button", async () => {
     );
     assert.ok(sharpHtml.includes('data-vx-radius="0"'));
   });
+
   await it("keeps a loading button focusable through aria-disabled and blocks presses", () => {
     let pressed = 0;
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -159,5 +166,35 @@ await describe("Button", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("transitions ButtonModel and ButtonController interaction states cleanly", () => {
+    const model = new ButtonModel({ disabled: false, loading: false });
+    const controller = new ButtonController(model);
+
+    assert.equal(controller.resolveSurfaceState(), "rest");
+    assert.equal(controller.canTriggerPress(), true);
+
+    controller.handleHoverIn();
+    assert.equal(controller.resolveSurfaceState(), "hover");
+
+    controller.handlePressIn();
+    assert.equal(controller.resolveSurfaceState(), "press");
+
+    controller.handlePressOut();
+    assert.equal(controller.resolveSurfaceState(), "hover");
+
+    controller.handleFocus(true);
+    assert.equal(controller.resolveSurfaceState(), "focus");
+
+    controller.syncExternal(false, true);
+    assert.equal(controller.resolveSurfaceState(), "loading");
+    assert.equal(controller.canTriggerPress(), false);
+
+    controller.syncExternal(true, false);
+    assert.equal(controller.resolveSurfaceState(), "disabled");
+    assert.equal(controller.canTriggerPress(), false);
+    assert.equal(typeof ButtonMetricsStyleResolver.resolve, "function");
+    assert.equal(typeof ButtonTextStyleResolver.resolve, "function");
   });
 });

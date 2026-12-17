@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { FormField } from "../../../../dist/components/form-field/index.js";
-import { Select } from "../../../../dist/components/select/index.js";
+import { Select, SelectController, SelectModel } from "../../../../dist/components/select/index.js";
 
 const GROUPED_OPTIONS = [
   {
@@ -30,7 +30,7 @@ await describe("Select", async () => {
   await it("opens listbox, selects an option, and closes on Escape", () => {
     const observed: string[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -88,7 +88,7 @@ await describe("Select", async () => {
   await it("supports keyboard type-ahead selection", () => {
     const observed: string[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -115,7 +115,7 @@ await describe("Select", async () => {
   });
 
   await it("renders selected label in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "brutalist" } },
@@ -127,7 +127,7 @@ await describe("Select", async () => {
   });
 
   await it("exposes the FormField id on the trigger and returns focus to it after a selection", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -158,5 +158,27 @@ await describe("Select", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("manages filtering and selection via SelectModel and SelectController", () => {
+    const observed: string[] = [];
+    const model = new SelectModel({ options: GROUPED_OPTIONS, searchable: true });
+    const controller = new SelectController(model);
+    controller.syncOptions({
+      options: GROUPED_OPTIONS,
+      controlled: false,
+      disabled: false,
+      invalid: false,
+      searchable: true,
+      onChange: (value) => {
+        observed.push(value);
+      },
+    });
+
+    controller.handleSearchChange("berry");
+    assert.equal(controller.getState().visibleOptions.length, 2);
+    controller.commitSelection("blueberry", false, null);
+    assert.equal(controller.getState().selectedValue, "blueberry");
+    assert.deepEqual(observed, ["blueberry"]);
   });
 });

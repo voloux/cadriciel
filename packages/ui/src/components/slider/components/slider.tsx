@@ -1,227 +1,129 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo } from "react";
 
-import { createRangeMachine } from "@voloux/ui/core";
+import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useDoubleTap } from "../../../hooks/use-double-tap.js";
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { safeReleasePointerCapture } from "../../../utils/safe-release-pointer-capture.js";
-import { safeSetPointerCapture } from "../../../utils/safe-set-pointer-capture.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
-import { buildSliderTicks } from "../utils/build-slider-ticks.js";
+import { useDoubleTap } from "../../../hooks/use_double_tap.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
+import { SliderController } from "../controllers/slider_controller.js";
+import { buildSliderTicks } from "../utils/build_slider_ticks.js";
 
 import type { ReactElement } from "react";
 
 import type { BoundingRect } from "@voloux/ui/core";
-import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
-import type { SliderProps } from "../types/slider-props.js";
-
-interface SliderKeyEvent {
-  readonly key: string;
-  readonly preventDefault: () => void;
-}
-
-interface SliderPointerEvent {
-  readonly clientX: number;
-  readonly pointerId?: number | undefined;
-  readonly currentTarget?:
-    | {
-        readonly getBoundingClientRect?: () => {
-          readonly left: number;
-          readonly top: number;
-          readonly width: number;
-          readonly height: number;
-        };
-        readonly setPointerCapture?: (pointerId: number) => void;
-        readonly releasePointerCapture?: (pointerId: number) => void;
-      }
-    | undefined;
-  readonly preventDefault: () => void;
-}
+import type { SliderKeyEvent } from "../types/slider_key_event.js";
+import type { SliderPointerEvent } from "../types/slider_pointer_event.js";
+import type { SliderProps } from "../types/slider_props.js";
+import type { SliderState } from "../types/slider_state.js";
 
 export function Slider(props: SliderProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const formField = useContext(FormFieldContext);
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
 
   const min = props.min ?? 0;
   const max = props.max ?? 100;
   const step = props.step !== undefined && props.step > 0 ? props.step : 1;
-  const isDisabled = props.disabled === true;
+  const isDisabled = props.disabled === true || formField?.disabled === true;
   const tone = props.tone ?? "brand";
   const isControlled = props.value !== undefined;
-
-  const [uncontrolledValue, setUncontrolledValue] = useState<number>(props.defaultValue ?? min);
-  const [focused, setFocused] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const [thumbHovered, setThumbHovered] = useState(false);
-  const [trackRect, setTrackRect] = useState<BoundingRect>({ x: 0, y: 0, width: 200, height: 24 });
-
-  const rawCurrent = isControlled ? (props.value ?? min) : uncontrolledValue;
-
-  const machine = useMemo(
-    () => createRangeMachine({ min, max, step, initialValues: [rawCurrent] }),
-    [min, max, step, rawCurrent],
-  );
-
-  const currentValue = machine.getValues()[0];
-  const percent = machine.getPercentages()[0] * 100;
-
-  const { onChange, formatValue } = props;
   const resetTargetValue = props.defaultValue ?? min;
 
-  const commitValue = useCallback(
-    (nextRaw: number): void => {
-      if (isDisabled) {
-        return;
-      }
-      const nextMachine = createRangeMachine({ min, max, step, initialValues: [currentValue] });
-      const updated = nextMachine.setThumbValue(0, nextRaw)[0];
-      const hitBoundary = updated <= min || updated >= max || nextRaw < min || nextRaw > max;
-      if (updated === currentValue) {
-        if (hitBoundary) {
-          tactile.trigger("boundary");
-        }
-        return;
-      }
-      if (!isControlled) {
-        setUncontrolledValue(updated);
-      }
-      tactile.trigger(hitBoundary ? "boundary" : "selection");
-      if (onChange !== undefined) {
-        onChange(updated);
-      }
+  const [state, controller] = useMvcController<SliderState, SliderController>(
+    () =>
+      new SliderController({
+        min,
+        max,
+        step,
+        initialValue: props.value ?? props.defaultValue ?? min,
+        controlled: isControlled,
+        disabled: isDisabled,
+      }),
+    (instance) => {
+      instance.syncOptions({
+        controlled: isControlled,
+        value: props.value,
+        min,
+        max,
+        step,
+        disabled: isDisabled,
+        onChange: props.onChange,
+      });
     },
-    [isDisabled, min, max, step, currentValue, isControlled, tactile, onChange],
   );
+
+  const currentValue = state.value;
+  const { percent, dragging, focused, thumbHovered } = state;
 
   const thumbDoubleTap = useDoubleTap({
     enabled: !isDisabled,
     onDoubleTap: () => {
-      const nextMachine = createRangeMachine({ min, max, step, initialValues: [currentValue] });
-      const snappedReset = nextMachine.setThumbValue(0, resetTargetValue)[0];
-      if (!isControlled) {
-        setUncontrolledValue(snappedReset);
-      }
-      tactile.trigger("snap");
-      if (onChange !== undefined && snappedReset !== currentValue) {
-        onChange(snappedReset);
-      }
+      controller.resetToValue(resetTargetValue, tactile.trigger);
     },
   });
 
   const handleKeyDown = useCallback(
     (event: SliderKeyEvent): void => {
-      if (isDisabled) {
-        return;
-      }
-      const pageStep = step * 10;
-      const horizontalDelta = isRtl ? -step : step;
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        commitValue(currentValue + horizontalDelta);
-        return;
-      }
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        commitValue(currentValue - horizontalDelta);
-        return;
-      }
-      if (event.key === "ArrowUp") {
-        event.preventDefault();
-        commitValue(currentValue + step);
-        return;
-      }
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        commitValue(currentValue - step);
-        return;
-      }
-      if (event.key === "PageUp") {
-        event.preventDefault();
-        commitValue(currentValue + pageStep);
-        return;
-      }
-      if (event.key === "PageDown") {
-        event.preventDefault();
-        commitValue(currentValue - pageStep);
-        return;
-      }
-      if (event.key === "Home") {
-        event.preventDefault();
-        commitValue(min);
-        return;
-      }
-      if (event.key === "End") {
-        event.preventDefault();
-        commitValue(max);
-      }
+      controller.handleKeyDown(event, isRtl, tactile.trigger);
     },
-    [isDisabled, step, isRtl, currentValue, min, max, commitValue],
-  );
-
-  const updateFromPointerEvent = useCallback(
-    (event: SliderPointerEvent): void => {
-      const liveRect = event.currentTarget?.getBoundingClientRect?.();
-      const left = liveRect !== undefined && liveRect.width > 0 ? liveRect.left : trackRect.x;
-      const width = liveRect !== undefined && liveRect.width > 0 ? liveRect.width : trackRect.width;
-      if (width <= 0) {
-        return;
-      }
-      const rawRatio = Math.max(0, Math.min(1, (event.clientX - left) / width));
-      const ratio = isRtl ? 1 - rawRatio : rawRatio;
-      commitValue(min + ratio * (max - min));
-    },
-    [trackRect.x, trackRect.width, isRtl, min, max, commitValue],
+    [controller, isRtl, tactile.trigger],
   );
 
   const handleTrackPointerDown = useCallback(
     (event: SliderPointerEvent): void => {
-      if (isDisabled) {
-        return;
-      }
-      safeSetPointerCapture(event.currentTarget, event.pointerId);
-      setDragging(true);
-      updateFromPointerEvent(event);
+      controller.handleTrackPointerDown(event, isRtl, tactile.trigger);
     },
-    [isDisabled, updateFromPointerEvent],
+    [controller, isRtl, tactile.trigger],
   );
 
   const handleTrackPointerMove = useCallback(
     (event: SliderPointerEvent): void => {
-      if (!dragging || isDisabled) {
-        return;
-      }
-      updateFromPointerEvent(event);
+      controller.handleTrackPointerMove(event, isRtl, tactile.trigger);
     },
-    [dragging, isDisabled, updateFromPointerEvent],
+    [controller, isRtl, tactile.trigger],
   );
 
-  const handleTrackPointerUp = useCallback((event: SliderPointerEvent): void => {
-    safeReleasePointerCapture(event.currentTarget, event.pointerId);
-    setDragging(false);
-  }, []);
+  const handleTrackPointerUp = useCallback(
+    (event: SliderPointerEvent): void => {
+      controller.handleTrackPointerUp(event);
+    },
+    [controller],
+  );
 
-  const handleMeasure = useCallback((rect: BoundingRect): void => {
-    setTrackRect(rect);
-  }, []);
+  const handleMeasure = useCallback(
+    (rect: BoundingRect): void => {
+      controller.handleMeasure(rect);
+    },
+    [controller],
+  );
 
   const handleFocus = useCallback((): void => {
-    setFocused(shouldShowFocusRing());
-  }, [shouldShowFocusRing]);
+    controller.handleFocus(shouldShowFocusRing());
+  }, [controller, shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
-    setFocused(false);
-  }, []);
+    controller.handleBlur();
+    formField?.notifyBlur(currentValue);
+  }, [controller, currentValue, formField]);
 
   const ticks = useMemo(() => {
     if (props.showTicks !== true) {
@@ -231,7 +133,7 @@ export function Slider(props: SliderProps): ReactElement {
   }, [props.showTicks, min, max, step]);
 
   const formattedValue =
-    formatValue !== undefined ? formatValue(currentValue) : String(currentValue);
+    props.formatValue !== undefined ? props.formatValue(currentValue) : String(currentValue);
   const ramp = schemeTokens.ramps[tone];
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const thumbActive = (thumbHovered || dragging) && !isDisabled;
@@ -248,16 +150,7 @@ export function Slider(props: SliderProps): ReactElement {
   }
 
   const visualPercent = isRtl ? 100 - percent : percent;
-  let thumbSurfaceState: SurfaceInteractionState = "rest";
-  if (isDisabled) {
-    thumbSurfaceState = "disabled";
-  } else if (dragging) {
-    thumbSurfaceState = "press";
-  } else if (focused) {
-    thumbSurfaceState = "focus";
-  } else if (thumbHovered) {
-    thumbSurfaceState = "hover";
-  }
+  const thumbSurfaceState = controller.deriveThumbSurfaceState();
 
   let thumbCursor: "grab" | "grabbing" | "not-allowed" = "grab";
   if (isDisabled) {
@@ -296,7 +189,7 @@ export function Slider(props: SliderProps): ReactElement {
             alignItems: "center",
             height: 24,
             width: "100%",
-            touchAction: "none",
+            touchAction: "pan-y",
             cursor: isDisabled ? "not-allowed" : "pointer",
           }}
           testId={props.testId !== undefined ? `${props.testId}-track` : undefined}
@@ -323,7 +216,7 @@ export function Slider(props: SliderProps): ReactElement {
                 top: 0,
                 bottom: 0,
                 insetInlineStart: 0,
-                width: `${percent}%`,
+                width: `${String(percent)}%`,
                 borderRadius: tokens.radii.full,
                 backgroundColor: ramp.step9,
                 transition: trackTransition,
@@ -335,7 +228,7 @@ export function Slider(props: SliderProps): ReactElement {
             <Box
               style={{
                 position: "absolute",
-                left: `${visualPercent}%`,
+                left: `${String(visualPercent)}%`,
                 bottom: 24,
                 transform: "translateX(-50%)",
                 paddingBlock: 2,
@@ -358,7 +251,7 @@ export function Slider(props: SliderProps): ReactElement {
                 as="span"
                 style={{
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                   fontVariantNumeric: "tabular-nums",
                   color: schemeTokens.canvas,
                   whiteSpace: "nowrap",
@@ -370,12 +263,17 @@ export function Slider(props: SliderProps): ReactElement {
           ) : null}
 
           <Box
+            ariaDescribedBy={formField?.describedBy}
             ariaDisabled={isDisabled}
+            ariaInvalid={formField?.invalid === true ? true : undefined}
             ariaLabel={props.ariaLabel ?? "Slider"}
+            ariaLabelledBy={formField?.labelId}
+            ariaRequired={formField?.required === true ? true : undefined}
             ariaValueMax={max}
             ariaValueMin={min}
             ariaValueNow={currentValue}
             ariaValueText={formattedValue}
+            id={props.id ?? formField?.fieldId}
             onBlur={handleBlur}
             onClick={(event) => {
               event.stopPropagation();
@@ -388,17 +286,15 @@ export function Slider(props: SliderProps): ReactElement {
             onFocus={handleFocus}
             onKeyDown={handleKeyDown}
             onPointerEnter={() => {
-              if (!isDisabled) {
-                setThumbHovered(true);
-              }
+              controller.handleThumbHoverIn();
             }}
             onPointerLeave={() => {
-              setThumbHovered(false);
+              controller.handleThumbHoverOut();
             }}
             role="slider"
             style={{
               position: "absolute",
-              left: `${visualPercent}%`,
+              left: `${String(visualPercent)}%`,
               top: "50%",
               width: 18,
               height: 18,
@@ -451,10 +347,10 @@ export function Slider(props: SliderProps): ReactElement {
               const visualTickPercent = isRtl ? 100 - tickPercent : tickPercent;
               return (
                 <Box
-                  key={`tick-${tick}`}
+                  key={`tick-${String(tick)}`}
                   style={{
                     position: "absolute",
-                    left: `${visualTickPercent}%`,
+                    left: `${String(visualTickPercent)}%`,
                     top: 0,
                     width: 2,
                     height: 6,

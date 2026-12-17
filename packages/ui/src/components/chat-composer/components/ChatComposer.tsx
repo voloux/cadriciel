@@ -1,0 +1,406 @@
+import { useEffect, useId, useMemo, useRef } from "react";
+
+import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextInputPrimitive,
+  TextPrimitive,
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+
+import { useLongPress } from "../../../hooks/use_long_press.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { chatComposerDefaults } from "../constants/chat_composer_defaults.js";
+import { ChatComposerController } from "../controllers/chat_composer_controller.js";
+import { ChatComposerStyleResolver } from "../styles/chat_composer_style_resolver.js";
+
+import type { ReactElement } from "react";
+
+import type { ChatComposerProps } from "../types/chat_composer_props.js";
+import type { ChatComposerState } from "../types/chat_composer_state.js";
+
+export function ChatComposer(props: ChatComposerProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const tactile = useTactileFeedback();
+  const isRtl = config.layout.direction === "rtl";
+
+  const disabled = props.disabled === true;
+  const streaming = props.streaming === true;
+  const attachments = useMemo(() => props.attachments ?? [], [props.attachments]);
+  const mentions = useMemo(() => props.mentions ?? [], [props.mentions]);
+  const commands = useMemo(() => props.commands ?? [], [props.commands]);
+  const maxRows = Math.max(1, props.maxRows ?? chatComposerDefaults.maxRows);
+  const canReorderAttachments =
+    props.onReorderAttachments !== undefined &&
+    !disabled &&
+    config.interaction.dragAndDrop.enabled &&
+    attachments.length > 1;
+
+  const [state, controller] = useMvcController<ChatComposerState, ChatComposerController>(
+    () =>
+      new ChatComposerController({
+        value: props.value,
+        defaultValue: props.defaultValue ?? "",
+        disabled,
+        streaming,
+        attachments,
+        mentions,
+        commands,
+        recording: props.recording,
+        defaultRecording: props.defaultRecording === true,
+        maxRows,
+        canReorderAttachments,
+        reducedMotion,
+        isRtl,
+      }),
+    (activeController) => {
+      activeController.syncOptions({
+        value: props.value,
+        defaultValue: props.defaultValue ?? "",
+        disabled,
+        streaming,
+        attachments,
+        mentions,
+        commands,
+        recording: props.recording,
+        defaultRecording: props.defaultRecording === true,
+        maxRows,
+        canReorderAttachments,
+        reducedMotion,
+        isRtl,
+      });
+    },
+  );
+
+  const rootNodeRef = useRef<unknown>(null);
+  const composingRef = useRef(false);
+  const suggestionsListId = useId();
+
+  const {
+    onChange,
+    onSend,
+    onStop,
+    onSelectSuggestion,
+    onRecordingChange,
+    onFilesAdded,
+    onReorderAttachments,
+  } = props;
+
+  useEffect(
+    () =>
+      controller.attachFileDropListeners(rootNodeRef.current, {
+        onFilesAdded,
+        onHaptic: (haptic) => {
+          tactile.trigger(haptic);
+        },
+      }),
+    [controller, disabled, onFilesAdded, tactile],
+  );
+
+  const suggestionsPresence = usePresence(state.hasOpenSuggestions, {
+    exitDurationMs: 140,
+    reducedMotion: state.reducedMotion,
+  });
+
+  const voiceLongPress = useLongPress({
+    enabled: props.enableVoiceNote === true && !disabled,
+    moveThresholdPx: 140,
+    onLongPress: (point) => {
+      controller.startVoiceHold(point.clientX, onRecordingChange);
+    },
+  });
+
+  const styles = useMemo(
+    () =>
+      ChatComposerStyleResolver.resolve({
+        tokens,
+        config,
+        scheme,
+        state,
+        suggestionsEntered: suggestionsPresence.phase === "entered",
+        style: props.style,
+      }),
+    [tokens, config, scheme, state, suggestionsPresence.phase, props.style],
+  );
+
+  return (
+    <Box id={props.id} ref={rootNodeRef} style={styles.rootStyle} testId={props.testId}>
+      {suggestionsPresence.isMounted && state.displaySuggestions.length > 0 ? (
+        <SurfaceFrame
+          ariaLabel="Suggestions"
+          emphasis="outline"
+          id={suggestionsListId}
+          radius={tokens.radii.md}
+          role="listbox"
+          style={styles.suggestionsFrameStyle}
+          testID={props.testId !== undefined ? `${props.testId}-suggestions` : undefined}
+          tier="floating"
+        >
+          {state.displaySuggestions.map((item, idx) => {
+            const isHighlighted = idx === state.safeHighlightIndex;
+            const suggestionStyles = ChatComposerStyleResolver.resolveSuggestionStyles({
+              tokens,
+              config,
+              scheme,
+              isHighlighted,
+            });
+            return (
+              <PressablePrimitive
+                ariaSelected={isHighlighted}
+                id={`${suggestionsListId}-option-${String(idx)}`}
+                key={item.id}
+                onPress={() => {
+                  controller.handleSelectSuggestion(item, { onChange, onSelectSuggestion });
+                }}
+                role="option"
+                style={suggestionStyles.buttonStyle}
+                testId={
+                  props.testId !== undefined ? `${props.testId}-suggestion-${item.id}` : undefined
+                }
+                type="button"
+              >
+                <TextPrimitive as="span" style={suggestionStyles.labelStyle}>
+                  {`${item.trigger}${item.label}`}
+                </TextPrimitive>
+                {item.description !== undefined && item.description.length > 0 ? (
+                  <TextPrimitive as="span" style={suggestionStyles.descriptionStyle}>
+                    {item.description}
+                  </TextPrimitive>
+                ) : null}
+              </PressablePrimitive>
+            );
+          })}
+        </SurfaceFrame>
+      ) : null}
+
+      <SurfaceFrame
+        emphasis="outline"
+        focused={state.inputFocused || state.dragOverFiles}
+        radius={tokens.radii.lg}
+        style={styles.composerFrameStyle}
+        tier="raised"
+        tone={state.dragOverFiles ? "brand" : "neutral"}
+      >
+        {attachments.length > 0 ? (
+          <Box
+            onPointerUp={() => {
+              if (state.draggingAttachmentIdx !== null && state.dropAttachmentIdx !== null) {
+                controller.commitAttachmentReorder(
+                  state.draggingAttachmentIdx,
+                  state.dropAttachmentIdx,
+                  onReorderAttachments,
+                  (haptic) => {
+                    tactile.trigger(haptic);
+                  },
+                );
+              } else {
+                controller.cancelAttachmentDrag();
+              }
+            }}
+            style={styles.attachmentsRowStyle}
+            testId={props.testId !== undefined ? `${props.testId}-attachments` : undefined}
+          >
+            {attachments.map((attachment, attachmentIdx) => {
+              const isDragged = state.draggingAttachmentIdx === attachmentIdx;
+              const isDropTarget =
+                state.dropAttachmentIdx === attachmentIdx &&
+                state.draggingAttachmentIdx !== null &&
+                state.draggingAttachmentIdx !== attachmentIdx;
+              return (
+                <Box
+                  key={attachment.id}
+                  onPointerDown={
+                    state.canReorderAttachments
+                      ? () => {
+                          controller.startAttachmentDrag(attachmentIdx, (haptic) => {
+                            tactile.trigger(haptic);
+                          });
+                        }
+                      : undefined
+                  }
+                  onPointerEnter={
+                    state.canReorderAttachments
+                      ? () => {
+                          controller.hoverAttachmentDrop(attachmentIdx);
+                        }
+                      : undefined
+                  }
+                  onPointerUp={
+                    state.canReorderAttachments
+                      ? () => {
+                          if (state.draggingAttachmentIdx !== null) {
+                            controller.commitAttachmentReorder(
+                              state.draggingAttachmentIdx,
+                              attachmentIdx,
+                              onReorderAttachments,
+                              (haptic) => {
+                                tactile.trigger(haptic);
+                              },
+                            );
+                          }
+                        }
+                      : undefined
+                  }
+                  style={ChatComposerStyleResolver.resolveAttachmentChipStyle({
+                    tokens,
+                    scheme,
+                    isDragged,
+                    isDropTarget,
+                    canReorder: state.canReorderAttachments,
+                  })}
+                  testId={
+                    props.testId !== undefined
+                      ? `${props.testId}-attachment-${attachment.id}`
+                      : undefined
+                  }
+                >
+                  <TextPrimitive as="span" style={styles.attachmentTextStyle}>
+                    {attachment.sizeLabel !== undefined && attachment.sizeLabel.length > 0
+                      ? `${attachment.name} (${attachment.sizeLabel})`
+                      : attachment.name}
+                  </TextPrimitive>
+                  {props.onRemoveAttachment !== undefined ? (
+                    <PressablePrimitive
+                      ariaLabel={`Remove ${attachment.name}`}
+                      onPress={() => {
+                        props.onRemoveAttachment?.(attachment.id);
+                      }}
+                      style={styles.removeAttachmentBtnStyle}
+                      testId={
+                        props.testId !== undefined
+                          ? `${props.testId}-remove-attachment-${attachment.id}`
+                          : undefined
+                      }
+                      type="button"
+                    >
+                      <Icon color={styles.mutedColor} name="x-lg" size={12} />
+                    </PressablePrimitive>
+                  ) : null}
+                </Box>
+              );
+            })}
+          </Box>
+        ) : null}
+
+        <Box style={styles.inputRowStyle}>
+          <TextInputPrimitive
+            ariaActiveDescendant={
+              state.hasOpenSuggestions
+                ? `${suggestionsListId}-option-${String(state.safeHighlightIndex)}`
+                : undefined
+            }
+            ariaControls={state.hasOpenSuggestions ? suggestionsListId : undefined}
+            ariaLabel={props.ariaLabel ?? "Message input"}
+            dataAttributes={{ "data-vx-autogrow": "true" }}
+            disabled={state.disabled}
+            multiline
+            onBlur={() => {
+              controller.setInputFocused(false);
+            }}
+            onChangeText={(next) => {
+              controller.updateValue(next, onChange);
+            }}
+            onCompositionEnd={() => {
+              composingRef.current = false;
+            }}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onFocus={() => {
+              controller.setInputFocused(true);
+            }}
+            onKeyDown={(event) => {
+              if (composingRef.current || isComposingKeyEvent(event)) {
+                return;
+              }
+              controller.handleInputKeyDown(event, { onChange, onSend, onSelectSuggestion });
+            }}
+            placeholder={props.placeholder ?? "Write a message..."}
+            rows={state.computedRows}
+            style={styles.inputStyle}
+            testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
+            value={state.currentValue}
+          />
+
+          {props.enableVoiceNote === true ? (
+            <Box style={styles.voiceRowStyle}>
+              {state.voiceHoldActive && state.isRecording ? (
+                <TextPrimitive as="span" style={styles.voiceCancelHintStyle}>
+                  Slide left to cancel
+                </TextPrimitive>
+              ) : null}
+              <Box
+                onPointerCancel={(event) => {
+                  voiceLongPress.handlers.onPointerCancel(event);
+                  controller.endVoiceHold(true, {
+                    onRecordingChange,
+                    onHaptic: (haptic) => {
+                      tactile.trigger(haptic);
+                    },
+                  });
+                }}
+                onPointerDown={voiceLongPress.handlers.onPointerDown}
+                onPointerMove={(event) => {
+                  voiceLongPress.handlers.onPointerMove(event);
+                  controller.moveVoiceHold(event.clientX, {
+                    onRecordingChange,
+                    onHaptic: (haptic) => {
+                      tactile.trigger(haptic);
+                    },
+                  });
+                }}
+                onPointerUp={(event) => {
+                  voiceLongPress.handlers.onPointerUp(event);
+                  controller.endVoiceHold(false, { onRecordingChange });
+                }}
+                style={styles.voiceTouchWrapStyle}
+              >
+                <PressablePrimitive
+                  ariaLabel={state.isRecording ? "Stop voice recording" : "Start voice recording"}
+                  ariaPressed={state.isRecording}
+                  disabled={state.disabled}
+                  onPress={() => {
+                    controller.toggleRecording(onRecordingChange, (haptic) => {
+                      tactile.trigger(haptic);
+                    });
+                  }}
+                  style={styles.voiceButtonStyle}
+                  testId={props.testId !== undefined ? `${props.testId}-voice` : undefined}
+                  type="button"
+                >
+                  <Icon color={styles.voiceIconColor} name="mic" size={16} />
+                </PressablePrimitive>
+              </Box>
+            </Box>
+          ) : null}
+
+          <PressablePrimitive
+            ariaLabel={state.streaming ? "Stop generating" : "Send message"}
+            disabled={!state.streaming && !state.canSend}
+            onPress={() => {
+              controller.handleSendOrStop({ onSend, onStop });
+            }}
+            style={styles.submitButtonStyle}
+            testId={props.testId !== undefined ? `${props.testId}-submit` : undefined}
+            type="button"
+          >
+            <Box ariaHidden as="span" key={styles.submitIconKey} style={styles.submitIconWrapStyle}>
+              <Icon
+                color={styles.submitIconColor}
+                name={state.streaming ? "stop-fill" : "send"}
+                size={15}
+              />
+            </Box>
+          </PressablePrimitive>
+        </Box>
+      </SurfaceFrame>
+    </Box>
+  );
+}

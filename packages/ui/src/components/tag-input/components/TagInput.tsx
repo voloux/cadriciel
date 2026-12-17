@@ -1,0 +1,606 @@
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+
+import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
+import { useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextInputPrimitive,
+  TextPrimitive,
+} from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+
+import { useDoubleTap } from "../../../hooks/use_double_tap.js";
+import { useShakeOnInvalid } from "../../../hooks/use_shake_on_invalid.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import {
+  DomInteractionController,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
+import { TagInputController } from "../controllers/tag_input_controller.js";
+
+import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { TagActionFeedback } from "../types/tag_action_feedback.js";
+import type { TagInputProps } from "../types/tag_input_props.js";
+import type { TagInputState } from "../types/tag_input_state.js";
+import type { TagKeyEvent } from "../types/tag_key_event.js";
+
+export function TagInput(props: TagInputProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const { messages } = useVolouxMessages();
+  const schemeTokens = tokens[scheme];
+  const formField = useContext(FormFieldContext);
+  const generatedId = useId();
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+
+  const isDisabled = props.disabled === true || formField?.disabled === true;
+  const isInvalid = props.invalid === true || formField?.invalid === true;
+  const isControlled = props.tags !== undefined;
+  const emphasis = config.defaults.input.emphasis;
+  const inputId = props.id ?? formField?.fieldId ?? `vx-tag-input-${generatedId}`;
+  const describedBy = formField?.describedBy;
+  const allowDuplicates = props.allowDuplicates === true;
+  const delimiters =
+    props.delimiters !== undefined && props.delimiters.length > 0
+      ? props.delimiters
+      : TagInputController.DEFAULT_DELIMITERS;
+
+  const [rejectShaking, setRejectShaking] = useState(false);
+  const tactile = useTactileFeedback();
+  const chipNodesRef = useRef<Map<number, unknown>>(new Map());
+  const pendingTapIndexRef = useRef<number | null>(null);
+  const editInputRef = useRef<unknown>(null);
+  const editSettledRef = useRef(false);
+  const composingRef = useRef(false);
+  const editComposingRef = useRef(false);
+  const isRtl = direction === "rtl";
+
+  const [state, controller] = useMvcController<TagInputState, TagInputController>(
+    () => new TagInputController(props.tags ?? props.defaultTags ?? [], isControlled),
+    (instance) => {
+      instance.syncOptions({
+        controlled: isControlled,
+        tags: props.tags,
+        disabled: isDisabled,
+        invalid: isInvalid,
+        maxTags: props.maxTags,
+        allowDuplicates,
+        delimiters,
+        onChange: props.onChange,
+      });
+    },
+  );
+
+  const activeTags = state.tags;
+  const {
+    draft,
+    highlightedIndex,
+    feedback,
+    focused,
+    draggedIndex,
+    dropTargetIndex,
+    editingIndex,
+    editingText,
+  } = state;
+
+  // The inline editor mounts unfocused (focus is still on the chip that received F2 or
+  // the double tap), so typing went nowhere and blur-to-commit never fired.
+  useEffect(() => {
+    if (editingIndex !== null) {
+      editSettledRef.current = false;
+      DomInteractionController.focusDomElement(editInputRef.current);
+    }
+  }, [editingIndex]);
+
+  const dragSessionRef = useRef<{
+    readonly fromIndex: number;
+    readonly pointerId: number;
+    readonly startX: number;
+    readonly startY: number;
+    activated: boolean;
+    lastDropIndex: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!rejectShaking) {
+      return undefined;
+    }
+    const scale = Math.max(0, config.motion.durationScale);
+    const clearMs = Math.max(50, Math.round(340 * scale));
+    const timer = setTimeout(() => {
+      setRejectShaking(false);
+    }, clearMs);
+    return (): void => {
+      clearTimeout(timer);
+    };
+  }, [rejectShaking, config.motion.durationScale]);
+
+  const atLimit = props.maxTags !== undefined && activeTags.length >= props.maxTags;
+  const canReorder =
+    props.reorderable !== false &&
+    !isDisabled &&
+    config.interaction.dragAndDrop.enabled &&
+    activeTags.length > 1;
+  const dropPreviewStyle = config.interaction.dragAndDrop.dropPreviewStyle;
+
+  const applyActionFeedback = useCallback(
+    (result: TagActionFeedback): void => {
+      if (result.rejected) {
+        tactile.trigger("warningError");
+        if (!reducedMotion) {
+          setRejectShaking(true);
+        }
+      }
+      if (result.removed === true) {
+        tactile.trigger("impactLight");
+      } else if (result.changed) {
+        tactile.trigger("selection");
+      }
+    },
+    [reducedMotion, tactile],
+  );
+
+  const chipDoubleTap = useDoubleTap({
+    enabled: !isDisabled,
+    onDoubleTap: () => {
+      const idx = pendingTapIndexRef.current;
+      if (idx !== null && controller.startInlineEdit(idx)) {
+        tactile.trigger("selection");
+      }
+    },
+  });
+
+  const handleRemoveTagAtIndex = useCallback(
+    (index: number): void => {
+      if (controller.handleRemoveTagAtIndex(index)) {
+        tactile.trigger("impactLight");
+      }
+    },
+    [controller, tactile],
+  );
+
+  // Enter/Escape hand focus back to the chip, which blurs the editor; settle once so
+  // that blur does not commit a second time.
+  const settleInlineEdit = useCallback(
+    (commit: boolean): void => {
+      if (editSettledRef.current) {
+        return;
+      }
+      editSettledRef.current = true;
+      if (commit) {
+        applyActionFeedback(controller.commitInlineEdit());
+      } else {
+        controller.cancelInlineEdit();
+      }
+    },
+    [applyActionFeedback, controller],
+  );
+
+  const handleReorderTag = useCallback(
+    (fromIndex: number, toIndex: number): void => {
+      const result = controller.handleReorderTag(fromIndex, toIndex, canReorder);
+      if (result.boundary === true) {
+        tactile.trigger("boundary");
+      } else if (result.changed) {
+        tactile.trigger("snap");
+      }
+    },
+    [canReorder, controller, tactile],
+  );
+
+  const handleTextChange = useCallback(
+    (nextText: string): void => {
+      if (composingRef.current) {
+        controller.setDraft(nextText);
+        return;
+      }
+      applyActionFeedback(controller.handleTextChange(nextText));
+      formField?.notifyChange();
+    },
+    [applyActionFeedback, controller, formField],
+  );
+
+  const handleKeyDown = useCallback(
+    (event: TagKeyEvent): void => {
+      if (composingRef.current || isComposingKeyEvent(event)) {
+        return;
+      }
+      applyActionFeedback(controller.handleKeyDown(event));
+      formField?.notifyChange();
+    },
+    [applyActionFeedback, controller, formField],
+  );
+
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
+
+  const rootStyle: PrimitiveStyle = useMemo(() => {
+    const base: PrimitiveStyle = {
+      display: "flex",
+      flexDirection: "column",
+      gap: 6,
+      width: "100%",
+      fontFamily,
+    };
+    if (props.style !== undefined) {
+      return { ...base, ...props.style };
+    }
+    return base;
+  }, [fontFamily, props.style]);
+
+  const frameState = controller.deriveSurfaceState();
+  const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
+  const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
+  const rejectShakeMs = Math.max(50, Math.round(320 * Math.max(0, config.motion.durationScale)));
+  const activeShake =
+    shakeAnimation ??
+    (rejectShaking && !reducedMotion && config.motion.durationScale > 0
+      ? `vx-shake ${String(rejectShakeMs)}ms var(--vx-motion-ease-standard)`
+      : undefined);
+
+  const seenTags = new Map<string, number>();
+
+  return (
+    <Box style={rootStyle} testId={props.testId}>
+      <SurfaceFrame
+        emphasis={emphasis}
+        focused={focused}
+        invalid={isInvalid}
+        radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
+        state={frameState}
+        style={{
+          display: "flex",
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: tokens.spacing["1.5"] ?? 6,
+          minHeight: tokens.controlHeights.md,
+          paddingBlock: tokens.spacing["1.5"] ?? 6,
+          paddingInline: tokens.spacing["2"] ?? 8,
+          boxSizing: "border-box",
+          borderWidth: isBorderless ? 0 : undefined,
+          animation: activeShake,
+          ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
+            emphasis,
+            state: frameState,
+            invalid: isInvalid,
+            borderless: isBorderless,
+          }),
+        }}
+        tier="recessed"
+        tone={isInvalid ? "danger" : "neutral"}
+      >
+        {activeTags.map((tag, tagIndex) => {
+          const count = seenTags.get(tag) ?? 0;
+          seenTags.set(tag, count + 1);
+          const chipKey = count === 0 ? tag : `${tag}#${String(count)}`;
+          const isHighlighted = highlightedIndex === tagIndex;
+          const isEditing = editingIndex === tagIndex;
+          const isBeingDragged = draggedIndex === tagIndex;
+          const isDropTarget =
+            dropTargetIndex === tagIndex && draggedIndex !== null && draggedIndex !== tagIndex;
+          const showDropLine = isDropTarget && dropPreviewStyle === "line";
+          const showDropGhost =
+            isDropTarget && (dropPreviewStyle === "ghost" || dropPreviewStyle === "slot");
+
+          return (
+            <Box
+              ariaSelected={isHighlighted}
+              key={chipKey}
+              onClick={(event) => {
+                if (isEditing) {
+                  return;
+                }
+                pendingTapIndexRef.current = tagIndex;
+                chipDoubleTap.handleTap({
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                  currentTarget: event.currentTarget,
+                });
+              }}
+              onKeyDown={(event) => {
+                if (isEditing || isDisabled) {
+                  return;
+                }
+                if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+                  event.preventDefault();
+                  // Chips flow with the writing direction, so "left" is "next" in RTL.
+                  const towardStart = (event.key === "ArrowLeft") !== isRtl;
+                  handleReorderTag(tagIndex, towardStart ? tagIndex - 1 : tagIndex + 1);
+                  return;
+                }
+                if (event.key === "F2") {
+                  event.preventDefault();
+                  if (controller.startInlineEdit(tagIndex)) {
+                    tactile.trigger("selection");
+                  }
+                }
+              }}
+              onLostPointerCapture={(event) => {
+                const session = dragSessionRef.current;
+                if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                  return;
+                }
+                dragSessionRef.current = null;
+                controller.setDragState(null, null);
+              }}
+              onPointerCancel={(event) => {
+                const session = dragSessionRef.current;
+                if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                  return;
+                }
+                DomInteractionController.safeReleasePointerCapture(
+                  event.currentTarget,
+                  session.pointerId,
+                );
+                dragSessionRef.current = null;
+                controller.setDragState(null, null);
+              }}
+              onPointerDown={(event) => {
+                if (!canReorder || isEditing) {
+                  return;
+                }
+                const pointerId = event.pointerId ?? 1;
+                dragSessionRef.current = {
+                  fromIndex: tagIndex,
+                  pointerId,
+                  startX: event.clientX,
+                  startY: event.clientY,
+                  activated: false,
+                  lastDropIndex: tagIndex,
+                };
+              }}
+              onPointerMove={(event) => {
+                const session = dragSessionRef.current;
+                if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                  return;
+                }
+                if (!session.activated) {
+                  const dist = Math.hypot(
+                    event.clientX - session.startX,
+                    event.clientY - session.startY,
+                  );
+                  if (dist < config.interaction.dragAndDrop.activationDistancePx) {
+                    return;
+                  }
+                  session.activated = true;
+                  DomInteractionController.safeSetPointerCapture(
+                    event.currentTarget,
+                    session.pointerId,
+                  );
+                  controller.setDragState(session.fromIndex, dropTargetIndex);
+                  tactile.trigger("dragStart");
+                }
+                const nextDrop = TagInputController.resolveDropIndexFromX(
+                  event.clientX,
+                  session.fromIndex,
+                  activeTags.length,
+                  chipNodesRef.current,
+                );
+                if (nextDrop !== session.lastDropIndex) {
+                  session.lastDropIndex = nextDrop;
+                  controller.setDragState(session.fromIndex, nextDrop);
+                  tactile.trigger("selection");
+                }
+              }}
+              onPointerUp={(event) => {
+                const session = dragSessionRef.current;
+                if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
+                  return;
+                }
+                if (session.activated) {
+                  DomInteractionController.safeReleasePointerCapture(
+                    event.currentTarget,
+                    session.pointerId,
+                  );
+                  if (session.lastDropIndex !== session.fromIndex) {
+                    handleReorderTag(session.fromIndex, session.lastDropIndex);
+                  }
+                }
+                dragSessionRef.current = null;
+                controller.setDragState(null, null);
+              }}
+              ref={(node) => {
+                if (node !== null) {
+                  chipNodesRef.current.set(tagIndex, node);
+                } else {
+                  chipNodesRef.current.delete(tagIndex);
+                }
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                opacity: isBeingDragged ? 0.45 : 1,
+                cursor: canReorder && !isEditing ? "grab" : undefined,
+                boxShadow: showDropLine
+                  ? `${isRtl ? "2px" : "-2px"} 0 0 0 ${schemeTokens.ramps.brand.step9}`
+                  : undefined,
+                borderRadius: showDropGhost ? tokens.radii.sm : undefined,
+                backgroundColor: showDropGhost ? schemeTokens.ramps.brand.step3 : undefined,
+                animation: reducedMotion
+                  ? undefined
+                  : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+              }}
+              tabIndex={isDisabled ? undefined : 0}
+              testId={props.testId !== undefined ? `${props.testId}-chip-${tag}` : undefined}
+            >
+              <SurfaceFrame
+                emphasis={isHighlighted ? "solid" : "soft"}
+                radius={tokens.radii.sm}
+                style={{
+                  display: "inline-flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 4,
+                  paddingBlock: 2,
+                  paddingInline: 8,
+                  transition: reducedMotion
+                    ? undefined
+                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                }}
+                tier="raised"
+                tone={isHighlighted ? "danger" : "brand"}
+              >
+                {isEditing ? (
+                  <TextInputPrimitive
+                    ariaLabel={`Edit tag ${tag}`}
+                    onBlur={() => {
+                      settleInlineEdit(true);
+                    }}
+                    onChangeText={(nextValue) => {
+                      controller.setEditingText(nextValue);
+                    }}
+                    onCompositionEnd={() => {
+                      editComposingRef.current = false;
+                    }}
+                    onCompositionStart={() => {
+                      editComposingRef.current = true;
+                    }}
+                    onKeyDown={(event) => {
+                      if (editComposingRef.current || isComposingKeyEvent(event)) {
+                        return;
+                      }
+                      if (event.key === "Enter" || event.key === "Escape") {
+                        event.preventDefault();
+                        settleInlineEdit(event.key === "Enter");
+                        DomInteractionController.focusDomElement(
+                          chipNodesRef.current.get(tagIndex),
+                        );
+                      }
+                    }}
+                    ref={editInputRef}
+                    style={{
+                      width: Math.max(48, editingText.length * 8 + 16),
+                      borderWidth: 0,
+                      outline: "none",
+                      backgroundColor: "transparent",
+                      fontFamily,
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
+                      color: schemeTokens.ramps.neutral.step12,
+                      padding: 0,
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-edit-${tag}` : undefined}
+                    value={editingText}
+                  />
+                ) : (
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontSize: tokens.typography.sm.fontSize,
+                      fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
+                    }}
+                  >
+                    {tag}
+                  </TextPrimitive>
+                )}
+                <PressablePrimitive
+                  ariaLabel={messages.removeItem.replace("{label}", tag)}
+                  disabled={isDisabled}
+                  onPress={() => {
+                    handleRemoveTagAtIndex(tagIndex);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    padding: 0,
+                    margin: 0,
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
+                    cursor: isDisabled ? "not-allowed" : "pointer",
+                  }}
+                  testId={props.testId !== undefined ? `${props.testId}-remove-${tag}` : undefined}
+                  type="button"
+                >
+                  <Icon name="x-lg" size={12} />
+                </PressablePrimitive>
+              </SurfaceFrame>
+            </Box>
+          );
+        })}
+
+        <TextInputPrimitive
+          ariaDescribedBy={describedBy}
+          ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
+          ariaInvalid={isInvalid}
+          ariaLabel={props.ariaLabel ?? "Add tags"}
+          ariaRequired={formField?.required === true ? true : undefined}
+          disabled={isDisabled}
+          id={inputId}
+          onBlur={() => {
+            controller.setFocused(false);
+            formField?.notifyBlur();
+          }}
+          onChangeText={handleTextChange}
+          onCompositionEnd={() => {
+            composingRef.current = false;
+          }}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onFocus={() => {
+            controller.setFocused(true);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={atLimit ? "Tag limit reached" : (props.placeholder ?? "Add tag...")}
+          // Read-only rather than disabled at the limit: a disabled field drops focus the
+          // moment the last tag is added and Backspace could no longer remove tags.
+          readOnly={atLimit}
+          style={{
+            flex: 1,
+            minWidth: 100,
+            borderWidth: 0,
+            outline: "none",
+            backgroundColor: "transparent",
+            fontFamily,
+            fontSize: inputFontSize,
+            color: schemeTokens.ramps.neutral.step12,
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
+          value={draft}
+        />
+      </SurfaceFrame>
+
+      {feedback !== null ? (
+        <Box
+          ariaLive="polite"
+          role="status"
+          style={{
+            animation: reducedMotion
+              ? undefined
+              : "vx-slide-up var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-feedback` : undefined}
+        >
+          <TextPrimitive
+            as="span"
+            style={{
+              fontSize: tokens.typography.xs.fontSize,
+              color: schemeTokens.ramps.danger.step11,
+            }}
+          >
+            {feedback}
+          </TextPrimitive>
+        </Box>
+      ) : null}
+    </Box>
+  );
+}

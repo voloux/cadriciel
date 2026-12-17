@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Stack } from "../../../../dist/components/stack/index.js";
+import {
+  Stack,
+  StackController,
+  StackModel,
+  StackStyleResolver,
+} from "../../../../dist/components/stack/index.js";
 
 await describe("Stack", async () => {
   await it("renders a vertical flex stack with token gap and alignment", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -38,7 +43,7 @@ await describe("Stack", async () => {
   });
 
   await it("auto-inserts dividers only between non-null children", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -71,7 +76,7 @@ await describe("Stack", async () => {
   });
 
   await it("resolves logical RTL alignment on vertical stacks", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { layout: { direction: "rtl" } } },
@@ -90,5 +95,35 @@ await describe("Stack", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("updates StackModel and StackController state for direction and reduced motion", () => {
+    const model = new StackModel({
+      configDirection: "auto",
+      systemReducedMotion: false,
+      configReducedMotion: "respect",
+      durationScale: 1,
+    });
+    const controller = new StackController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().writingDirection, "ltr");
+    assert.equal(controller.getState().dirAttribute, undefined);
+    assert.equal(controller.getState().reducedMotion, false);
+
+    controller.syncOptions({
+      dir: "rtl",
+      configDirection: "auto",
+      systemReducedMotion: false,
+      configReducedMotion: "instant",
+      durationScale: 1,
+    });
+
+    assert.equal(controller.getState().writingDirection, "rtl");
+    assert.equal(controller.getState().dirAttribute, "rtl");
+    assert.equal(controller.getState().reducedMotion, true);
+    assert.equal(StackController.extractStableKey({ key: "row-1" }, 0), "row-1");
+    assert.equal(StackController.extractStableKey("plain", 2), "item-2");
+    assert.equal(typeof StackStyleResolver.resolve, "function");
   });
 });

@@ -1,0 +1,16 @@
+export type CapabilityName =
+  | "acidTransactions"
+  | "savepoints"
+  | "advisoryLocks"
+  | "fullTextSearch"
+  | "vectorSearch"
+  | "atomicIncrements"
+  | "ttlNative"
+  | "distributedLocks"
+  | "singleflight"
+  | "pqcKem"
+  | "pqcSigning"
+  | "slhDsaAudit"
+  | "fifoQueues"
+  | "outboxCdc"
+  | "tls13HybridPqc";

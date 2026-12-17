@@ -1,69 +1,234 @@
-export { createDataTableController } from "./machines/create-data-table-controller.js";
-export { createDisclosureMachine } from "./machines/create-disclosure-machine.js";
-export { createInteractionMachine } from "./machines/create-interaction-machine.js";
-export { createOtpController } from "./machines/create-otp-controller.js";
-export { createRangeMachine } from "./machines/create-range-machine.js";
-export { createRovingFocusController } from "./machines/create-roving-focus-controller.js";
-export { createSelectionMachine } from "./machines/create-selection-machine.js";
-export { createStreamingBuffer } from "./machines/create-streaming-buffer.js";
-export { createToastQueueMachine } from "./machines/create-toast-queue-machine.js";
-export { createTooltipGroupMachine } from "./machines/create-tooltip-group-machine.js";
-export { createTreeController } from "./machines/create-tree-controller.js";
-export { createTypeaheadController } from "./machines/create-typeahead-controller.js";
-export { createUndoRedoHistory } from "./machines/create-undo-redo-history.js";
-export { computeChartScales } from "./utils/compute-chart-scales.js";
-export { computeEdgeAutoscroll } from "./utils/compute-edge-autoscroll.js";
-export { computeFloatingPosition } from "./utils/compute-floating-position.js";
-export { computeLineDiff } from "./utils/compute-line-diff.js";
-export { computePinchScale } from "./utils/compute-pinch-scale.js";
-export { computeRubberBandOffset } from "./utils/compute-rubber-band-offset.js";
-export { createCalendarGrid } from "./utils/create-calendar-grid.js";
-export { createPaginationWindow } from "./utils/create-pagination-window.js";
-export { createVirtualWindow } from "./utils/create-virtual-window.js";
-export { encodeQrMatrix } from "./utils/encode-qr-matrix.js";
-export { formatAccessibleDuration } from "./utils/format-accessible-duration.js";
-export { formatCurrencyMinorUnits } from "./utils/format-currency-minor-units.js";
-export { fuzzyFilterItems } from "./utils/fuzzy-filter-items.js";
-export { isPointInSafeTriangle } from "./utils/is-point-in-safe-triangle.js";
-export { mapAriaToNativeAccessibility } from "./utils/map-aria-to-native-accessibility.js";
-export { normalizePhoneE164 } from "./utils/normalize-phone-e164.js";
-export { partitionScheduleOverlaps } from "./utils/partition-schedule-overlaps.js";
-export { projectSnapVelocity } from "./utils/project-snap-velocity.js";
-export { resolveAxisLock } from "./utils/resolve-axis-lock.js";
-export { resolveDetentIndex } from "./utils/resolve-detent-index.js";
-export { resolveLogicalDirection } from "./utils/resolve-logical-direction.js";
-export { resolveSwipeCommit } from "./utils/resolve-swipe-commit.js";
-export { smoothBezierStroke } from "./utils/smooth-bezier-stroke.js";
-export { snapToGrid } from "./utils/snap-to-grid.js";
+export {
+  composeEventHandlers,
+  composeRefs,
+  isComposingKeyEvent,
+  mergeProps,
+} from "./composition/index.js";
+export { DataTableController, DataTableModel } from "./data-table/index.js";
+export { DevDiagnosticsController } from "./diagnostics/index.js";
+export {
+  DisclosureController,
+  DisclosureModel,
+  createOpenChangeDetails,
+} from "./disclosure/index.js";
+export {
+  ElectronAdapterContext,
+  ElectronBridgeController,
+  RuntimePlatformModel,
+} from "./electron/index.js";
+export {
+  AccessibilityMapper,
+  CalendarGridBuilder,
+  ChartScaleEngine,
+  CurrencyFormatter,
+  DurationFormatter,
+  FuzzyMatcher,
+  LineDiffEngine,
+  LocaleNumberParser,
+  PhoneFormatter,
+  QrMatrixEncoder,
+  ScheduleOverlapSolver,
+  StrokeSmoother,
+  UnicodeTextHelper,
+  UrlSanitizer,
+} from "./formatting/index.js";
+export {
+  FloatingPositionController,
+  GesturePhysicsController,
+  ViewportWindowController,
+} from "./geometry/index.js";
+export {
+  InputModalityController,
+  InputModalityModel,
+  InteractionController,
+  InteractionModel,
+} from "./interaction/index.js";
+export { LiveAnnouncerController, LiveAnnouncerModel } from "./live-announcer/index.js";
+export {
+  BaseController,
+  BaseModel,
+  BaseStyleResolver,
+  BaseView,
+  CollectionController,
+  CollectionModel,
+  FormFieldController,
+  FormFieldModel,
+  MediaPlaybackController,
+  MediaPlaybackModel,
+  PresentationController,
+  PresentationModel,
+  TemporalController,
+  TemporalModel,
+  WebStyleNormalizer,
+  useMvcController,
+} from "./mvc/index.js";
+export { OtpController, OtpModel } from "./otp/index.js";
+export { OverlayStackController, OverlayStackModel } from "./overlay-stack/index.js";
+export { RangeController, RangeModel } from "./range/index.js";
+export {
+  RichTextBlockFactory,
+  RichTextClipboardParser,
+  RichTextClipboardSerializer,
+  RichTextEditEngine,
+  RichTextEngineController,
+  RichTextEngineModel,
+  RichTextFormatEngine,
+  RichTextHistoryStack,
+  RichTextInlineEngine,
+  RichTextInputRuleEngine,
+  RichTextLinkSanitizer,
+  RichTextListNumbering,
+  RichTextMarkdownInlineParser,
+  RichTextMarkdownParser,
+  RichTextMarkdownSerializer,
+  RichTextPositionEngine,
+  RichTextSourceEditor,
+  RichTextSourceHighlighter,
+  RichTextTextBoundary,
+} from "./rich-text/index.js";
+export { RovingFocusController, RovingFocusModel } from "./roving-focus/index.js";
+export { SelectionController, SelectionModel } from "./selection/index.js";
+export { ShortcutRegistryController, ShortcutRegistryModel } from "./shortcuts/index.js";
+export { StreamingBufferController, StreamingBufferModel } from "./streaming-buffer/index.js";
+export { ToastQueueController, ToastQueueModel } from "./toast-queue/index.js";
+export { TooltipGroupController, TooltipGroupModel } from "./tooltip-group/index.js";
+export { TreeController, TreeModel } from "./tree/index.js";
+export { TypeaheadController, TypeaheadModel } from "./typeahead/index.js";
+export { UndoRedoController, UndoRedoModel } from "./undo-redo/index.js";
 
-export type { AriaAccessibilityInput } from "./types/aria-accessibility-input.js";
-export type { BoundingRect } from "./types/bounding-rect.js";
-export type { CalendarGrid } from "./types/calendar-grid.js";
-export type { CartesianPoint } from "./types/cartesian-point.js";
-export type { ChartScaleResult } from "./types/chart-scale-result.js";
-export type { DataTableController } from "./types/data-table-controller.js";
-export type { DisclosureMachine } from "./types/disclosure-machine.js";
-export type { FloatingPlacement } from "./types/floating-placement.js";
-export type { FloatingPositionResult } from "./types/floating-position-result.js";
-export type { FuzzyMatchResult } from "./types/fuzzy-match-result.js";
-export type { InteractionEvent } from "./types/interaction-event.js";
-export type { InteractionMachine } from "./types/interaction-machine.js";
-export type { InteractionState } from "./types/interaction-state.js";
-export type { LineDiffResult } from "./types/line-diff-result.js";
-export type { NativeAccessibilityProps } from "./types/native-accessibility-props.js";
-export type { OtpController } from "./types/otp-controller.js";
-export type { PinchScaleResult } from "./types/pinch-scale-result.js";
-export type { RangeMachine } from "./types/range-machine.js";
-export type { RovingFocusController } from "./types/roving-focus-controller.js";
-export type { ScheduleLayoutItem } from "./types/schedule-layout-item.js";
-export type { SelectionMachine } from "./types/selection-machine.js";
-export type { SnapToGridResult } from "./types/snap-to-grid-result.js";
-export type { StreamingBuffer } from "./types/streaming-buffer.js";
-export type { ToastItem } from "./types/toast-item.js";
-export type { ToastQueueMachine } from "./types/toast-queue-machine.js";
-export type { TooltipGroupMachine } from "./types/tooltip-group-machine.js";
-export type { TreeController } from "./types/tree-controller.js";
-export type { TreeNodeInput } from "./types/tree-node-input.js";
-export type { TypeaheadController } from "./types/typeahead-controller.js";
-export type { UndoRedoHistory } from "./types/undo-redo-history.js";
-export type { VirtualWindow } from "./types/virtual-window.js";
+export type {
+  DataTableColumn,
+  DataTableOptions,
+  DataTableSortDescriptor,
+  DataTableState,
+} from "./data-table/index.js";
+export type {
+  DisclosureOptions,
+  DisclosureState,
+  OpenChangeDetails,
+  OpenChangeReason,
+} from "./disclosure/index.js";
+export type {
+  ElectronAdapter,
+  ElectronContextMenuItem,
+  ElectronFileDialogOptions,
+  ElectronSelectedFile,
+  ElectronWindowInsets,
+  RuntimePlatformKind,
+  RuntimePlatformState,
+} from "./electron/index.js";
+export type {
+  AriaAccessibilityInput,
+  CalendarGrid,
+  CalendarGridOptions,
+  ChartScaleOptions,
+  ChartScaleResult,
+  CurrencyFormatOptions,
+  FuzzyMatchResult,
+  LineDiffEntry,
+  LineDiffResult,
+  NativeAccessibilityProps,
+  PhoneNormalizationResult,
+  QrEncodeOptions,
+  QrErrorCorrectionLevel,
+  QrVersionSpec,
+  ScheduleEventInput,
+  ScheduleLayoutItem,
+} from "./formatting/index.js";
+export type {
+  BoundingRect,
+  CartesianPoint,
+  FloatingPlacement,
+  FloatingPositionOptions,
+  FloatingPositionResult,
+  PaginationWindowOptions,
+  PinchScaleOptions,
+  PinchScaleResult,
+  SnapToGridOptions,
+  SnapToGridResult,
+  SwipeCommitResult,
+  VirtualWindow,
+  VirtualWindowOptions,
+} from "./geometry/index.js";
+export type {
+  InputModality,
+  InteractionEvent,
+  InteractionOptions,
+  InteractionState,
+  InteractionSurfaceState,
+} from "./interaction/index.js";
+export type { LiveAnnouncement, LiveAnnouncerState } from "./live-announcer/index.js";
+export type {
+  CollectionState,
+  FormFieldState,
+  MediaPlaybackState,
+  PresentationState,
+  TemporalState,
+} from "./mvc/index.js";
+export type { OtpChangeResult, OtpOptions, OtpState } from "./otp/index.js";
+export type { OverlayStackRecord } from "./overlay-stack/index.js";
+export type { RangeOptions, RangeState, RangeValues } from "./range/index.js";
+export type {
+  RichTextBlock,
+  RichTextBlockType,
+  RichTextClipboardNode,
+  RichTextCommand,
+  RichTextCommandOutcome,
+  RichTextDeleteUnit,
+  RichTextDocument,
+  RichTextEditKind,
+  RichTextEditResult,
+  RichTextEngineOptions,
+  RichTextEngineState,
+  RichTextEngineSyncOptions,
+  RichTextFormattingState,
+  RichTextHistoryEntry,
+  RichTextInlineToken,
+  RichTextInputMode,
+  RichTextInputRuleResult,
+  RichTextLinkRange,
+  RichTextMark,
+  RichTextPastePayload,
+  RichTextPosition,
+  RichTextRange,
+  RichTextSelection,
+  RichTextSourceEdit,
+  RichTextSourceSegment,
+  RichTextSourceSelection,
+  RichTextSpan,
+  RichTextSpanFormat,
+  RichTextStats,
+} from "./rich-text/index.js";
+export type { RovingFocusKey, RovingFocusOptions, RovingFocusState } from "./roving-focus/index.js";
+export type {
+  SelectionBehavior,
+  SelectionCheckState,
+  SelectionMode,
+  SelectionOptions,
+  SelectionState,
+} from "./selection/index.js";
+export type { ShortcutBinding, ShortcutKeyEvent, ShortcutOptions } from "./shortcuts/index.js";
+export type { StreamingBufferOptions, StreamingBufferState } from "./streaming-buffer/index.js";
+export type {
+  ToastEnqueueInput,
+  ToastItem,
+  ToastPatch,
+  ToastPromiseMessages,
+  ToastQueueOptions,
+  ToastQueueState,
+} from "./toast-queue/index.js";
+export type {
+  TooltipEnterResult,
+  TooltipGroupOptions,
+  TooltipGroupPhase,
+  TooltipGroupState,
+} from "./tooltip-group/index.js";
+export type {
+  TreeNavigationKey,
+  TreeNodeInput,
+  TreeOptions,
+  TreeState,
+  TreeVisibleNode,
+} from "./tree/index.js";
+export type { TypeaheadOptions, TypeaheadState } from "./typeahead/index.js";
+export type { UndoRedoOptions, UndoRedoState } from "./undo-redo/index.js";

@@ -1,6 +1,6 @@
 # Voloux UI Usage and Patterns
 
-Import components across all 12 domains, render the 2,078 Bootstrap Icons, configure global interaction physics, compile design tokens with the `voloux-ui` CLI, and integrate React Native renderers.
+Import components across all 12 domains, render the 2,078 Bootstrap Icons, configure global interaction physics, compile design tokens with the `voloux-ui` CLI, and integrate React Native and Electron desktop renderers.
 
 ## Complete 12-Domain Component Directory
 
@@ -25,19 +25,21 @@ _Source: `packages/ui/src/index.ts` and `packages/ui/src/domains/*.ts`._
 
 ## Icons and Embedded Bootstrap Icons
 
-`@voloux/ui` embeds 2,078 Bootstrap Icons as compact vector path data with zero external icon font requests. Import `Icon` from `@voloux/ui`, `@voloux/ui/media`, or `@voloux/ui/primitives`, and import `bootstrapIconNames`, `isBootstrapIconName`, and the `BootstrapIconName` type from `@voloux/ui` or `@voloux/ui/primitives` (`@voloux/ui/media` also exports `IconProps`, `IconSize`, and `BootstrapIconName`).
+`@voloux/ui` embeds 2,078 Bootstrap Icons as compact vector path data with zero external icon font requests. Import `Icon` from `@voloux/ui`, `@voloux/ui/media`, or `@voloux/ui/primitives`, and import `bootstrapIconNames`, `IconRegistryController`, and the `BootstrapIconName` type from `@voloux/ui` or `@voloux/ui/primitives` (`@voloux/ui/media` also exports `IconProps`, `IconSize`, and `BootstrapIconName`).
 
 ### Render and Validate Icons
 
-Use `Icon` directly for standalone icons, and validate dynamic strings from APIs or CMS payloads with `isBootstrapIconName`.
+Use `Icon` directly for standalone icons, and validate dynamic strings from APIs or CMS payloads with `IconRegistryController.isBootstrapIconName`.
 
 ```tsx
-import { Icon, bootstrapIconNames, isBootstrapIconName } from "@voloux/ui";
+import { Icon, IconRegistryController, bootstrapIconNames } from "@voloux/ui";
 
 import type { BootstrapIconName } from "@voloux/ui";
 
 export function StatusGlyph({ rawName }: { readonly rawName: string }) {
-  const safeName: BootstrapIconName = isBootstrapIconName(rawName) ? rawName : "question-circle";
+  const safeName: BootstrapIconName = IconRegistryController.isBootstrapIconName(rawName)
+    ? rawName
+    : "question-circle";
 
   return (
     <Icon
@@ -67,7 +69,7 @@ export function StatusGlyph({ rawName }: { readonly rawName: string }) {
 | `spin`        | `boolean`                                        | Enables continuous rotation for loading indicators on web                                                                           |
 | `ariaLabel`   | `string`                                         | Marks the icon as semantic (`role="img"`); omit for decorative icons (`aria-hidden`)                                                |
 
-_Source: `packages/ui/src/primitives/types/icon-props.ts` and `packages/ui/src/primitives/types/icon-size.ts`._
+_Source: `packages/ui/src/primitives/components/icon/types/icon_props.ts` and `packages/ui/src/primitives/components/icon/types/icon_size.ts`._
 
 ### Custom Icon Adapters, Defaults, and String Icon Slots
 
@@ -75,7 +77,7 @@ Override icon rendering or defaults for an entire subtree using `IconAdapterCont
 
 - **`IconDefaultsContext`:** Supply default `defaultSize`, `color`, `strokeWidth`, `lineCap`, or `opticalWeightMatch` values without wrapping every `Icon` instance.
 - **`IconAdapterContext`:** Provide a `{ renderIcon }` adapter to delegate icon rendering to a custom SVG set, native symbol library, or `react-native-svg` renderer.
-- **String icon slots via `renderIconSlot`:** Component props that accept an icon slot (such as `Button`, `Alert`, or `Banner`) pass through the internal `renderIconSlot` helper. Passing a `BootstrapIconName` string (such as `"check-circle"`), a structural icon alias, or a custom React node renders consistently without boilerplate JSX.
+- **String icon slots via `IconSlot`:** Component props that accept an icon slot (such as `Button`, `Alert`, or `Banner`) render through the shared `IconSlot` component. Passing a `BootstrapIconName` string (such as `"check-circle"`), a structural icon alias, or a custom React node renders consistently without boilerplate JSX.
 
 ## Global Control Shapes and Component Defaults
 
@@ -135,7 +137,7 @@ Global interaction physics live under the `interaction` axis in `voloux.config.j
 | `interaction.haptics`     | Scalar enum: `"none" \| "subtle" \| "standard" \| "crisp"` (default `"standard"`)                                                           | Web Vibration API and native haptic feedback via `useTactileFeedback`    |
 | `interaction.audio`       | Scalar enum: `"none" \| "subtle" \| "tactile"` (default `"none"`)                                                                           | Synthesized Web Audio cues synchronized with tactile events              |
 
-_Source: `packages/ui/src/config/types/interaction-axis-config.ts`._
+_Source: `packages/ui/src/config/types/interaction_axis_config.ts`._
 
 ### Exported Interaction Hooks
 
@@ -186,27 +188,54 @@ Use the bundled `voloux-ui` binary to scaffold configs, validate schemas, compil
 
 ### Programmatic Token API
 
-Import token compilation and audit utilities from `@voloux/ui` or `@voloux/ui/tokens` to integrate token generation into custom build pipelines:
+Import token compilation, audit, and view classes from `@voloux/ui`, `@voloux/ui/config`, or `@voloux/ui/tokens` to integrate token generation into custom build pipelines:
 
 ```ts
-import { resolveConfig } from "@voloux/ui/config";
+import { ConfigController } from "@voloux/ui/config";
 import {
-  auditTokenContrast,
-  compileTokens,
-  emitNativeTokenModule,
-  emitTailwindThemeCss,
-  emitWebCss,
+  ContrastAuditController,
+  NativeTokenModuleView,
+  TailwindThemeCssView,
+  TokenCompilerController,
+  WebCssView,
 } from "@voloux/ui/tokens";
 
 import rawConfig from "./voloux.config.json";
 
-const resolved = resolveConfig(rawConfig);
-const tokens = compileTokens(resolved);
-const contrastReport = auditTokenContrast(tokens);
-const css = emitWebCss(tokens);
-const tailwindCss = emitTailwindThemeCss(tokens);
-const nativeModule = emitNativeTokenModule(tokens);
+const resolved = ConfigController.resolve(rawConfig);
+const tokens = TokenCompilerController.compile(resolved);
+const contrastReport = ContrastAuditController.audit(tokens);
+const css = WebCssView.render(tokens);
+const tailwindCss = TailwindThemeCssView.render(tokens);
+const nativeModule = NativeTokenModuleView.render(tokens);
 ```
+
+## Rich Text Editor
+
+`RichTextEditor` provides a dependency-free rich text editing surface backed by a Markdown string value (`value`, `defaultValue`, and `onChange`). On web and Electron, the editor renders a WYSIWYG `contentEditable` document through `RichTextInputPrimitive`; on React Native, the same `RichTextEngineController` edits live-styled Markdown inside `TextInput` with matching toolbar actions and serialization.
+
+### Markdown Contract and As-You-Type Formatting
+
+The serializer preserves canonical CommonMark and GitHub Flavored Markdown across headings (`H1`–`H3`), paragraphs, bulleted lists, numbered lists, nested task lists, blockquotes, fenced code blocks, and dividers. Inline formatting covers bold, italic, strikethrough, inline code, links, and underline (`<u>text</u>`), while empty paragraphs serialize as `<br>` lines so blank spacing survives round trips.
+
+Typing a Markdown trigger formats the block or span immediately:
+
+- **Block triggers:** Start a line with `# `, `## `, `### `, `- `, `* `, `1. `, `[ ] `, `[x] `, `> `, ` ``` ` + **Enter**, or `---` to convert the current block.
+- **Inline triggers:** Close `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, or `[label](https://example.com)` while typing, or type a bare URL followed by a space to autolink it.
+- **Immediate revert:** Press **Backspace** directly after an as-you-type shortcut fires to restore the literal trigger characters.
+
+### Toolbar, Slash Menu, Links, and Keyboard Shortcuts
+
+Set `toolbar` to `"full"`, `"compact"`, or `"none"`; keyboard shortcuts remain active even without a visible toolbar. Type `/` at the start of a line or after whitespace to open the filterable block menu. Press `Mod+K` (or **Link**) to open the inline link panel. Pass `showCount` or `maxLength` to display the word and character footer.
+
+| Capability              | Shortcut or Trigger                                            | Platform Notes                                                     |
+| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Inline marks            | `Mod+B`, `Mod+I`, `Mod+U`, `Mod+Shift+X`, `Mod+E`              | Disabled inside code blocks; stored marks apply to upcoming text   |
+| Block styles            | `Mod+Alt+0`–`3`, `Mod+Shift+7`–`9`, `Mod+Shift+.`, `Mod+Alt+C` | `Tab` and `Shift+Tab` indent or outdent list items                 |
+| Links and tasks         | `Mod+K` (link panel), `Mod+Enter` (toggle task)                | `Mod+click` activates links via `onLinkActivate` or `openExternal` |
+| History and plain paste | `Mod+Z`, `Mod+Shift+Z`, `Ctrl+Y`, `Mod+Shift+V`                | Coalesces rapid typing; strips HTML formatting on plain paste      |
+
+_Source: `packages/ui/src/components/rich-text-editor/constants/rich_text_toolbar_actions.ts` and `packages/ui/src/core/rich-text/controllers/rich_text_engine_controller.ts`._
 
 ## React Native Integration
 
@@ -257,6 +286,17 @@ export function ClipboardRoot({ children }: { readonly children: React.ReactNode
 }
 ```
 
+## Electron Desktop Integration
+
+`@voloux/ui` exports a dedicated `"electron"` package condition across `@voloux/ui`, `@voloux/ui/motion`, `@voloux/ui/surface`, and `@voloux/ui/primitives`. All 126 components run cleanly under Electron's security defaults (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`) and over `file://` or custom protocol origins.
+
+1. **Enable the `"electron"` condition:** Add `"electron"` ahead of `"browser"` in your bundler's `resolve.conditions` and extend `@voloux/style/tsconfig/electron-react.json` in `tsconfig.json`.
+2. **Bridge preload capabilities with `ElectronAdapter`:** Pass an `ElectronAdapter` to `<VolouxProvider electronAdapter={adapter} styleNonce={cspNonce}>` (or provide `ElectronAdapterContext`) to connect optional desktop capabilities exposed by your preload script.
+   - **External links:** `openExternal(url)` lets `Link` and `PressablePrimitive` open external `http:`/`https:` URLs in the OS browser instead of navigating the Electron window.
+   - **Clipboard and file dialogs:** `clipboard.writeText`, `openFileDialog`, and `getFilePath` connect `CopyButton`, `CodeBlock`, `FileUpload`, and `FilePickerPrimitive` to Electron native dialogs and `webUtils.getPathForFile`.
+   - **Window chrome, theme, and menus:** `nativeTheme` synchronizes `scheme="system"` with OS appearance changes, `windowControls` supplies `titleBarInsets` and focus state (`data-vx-window-focused`), `desktopDragRegion` applies `-webkit-app-region: drag` on `TopAppBar` and `Sidebar`, `contextMenu.showNativeMenu` bridges `ContextMenu` to native Electron menus, and `haptics.performFeedback` bridges tactile feedback on macOS.
+   - **Strict CSP styling:** Pass `styleNonce` to `VolouxProvider` so injected `<style>` elements include the active `nonce` attribute without `unsafe-inline`.
+
 ## Verification
 
 Run validation and contrast checks after modifying `voloux.config.json` or updating palette colors:
@@ -273,12 +313,13 @@ Consult this table to diagnose common integration failures quickly.
 
 | Symptom or Error                                                    | Root Cause                                                                                                                                                            | Resolution                                                                                                                                               |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Unknown configuration property "<key>"`                            | `validateConfig` rejects any key that `configSchema` does not define, at any nesting level                                                                            | Fix the typo (the message suggests the closest key) or move custom metadata outside `voloux.config.json`                                                 |
+| `Unknown configuration property "<key>"`                            | `ConfigController.validate` rejects any key that `configSchema` does not define, at any nesting level                                                                 | Fix the typo (the message suggests the closest key) or move custom metadata outside `voloux.config.json`                                                 |
 | Unexpected spacing or type error on layout `gap` or `padding` props | Raw numeric pixel values passed where semantic spacing tokens (`"xs"`, `"sm"`, `"md"`, `"lg"`, `"xl"`) are expected, or `geometry.spacingUnit` out of `[2, 16]` range | Pass spacing scale tokens on layout components and keep `geometry.spacingUnit` within `2`–`16`                                                           |
 | `ReferenceError: window is not defined` during SSR                  | Application code accesses browser globals directly instead of reading `@voloux/ui/surface` hooks                                                                      | Use `useBreakpoint`, `useColorScheme`, and `VolouxProvider` with `injectGlobalCss` (SSR-safe without accessing `window` during initial render)           |
 | `FAIL light <pair>: WCAG=..., APCA=...` from `audit-contrast`       | Brand, neutral, or semantic override color fails the configured contrast target                                                                                       | Adjust `palette.brand`, `palette.neutral`, or `color.semantic.*`, or tune `color.contrast` in `voloux.config.json` and re-run `voloux-ui audit-contrast` |
 | `useVolouxContext must be used inside a <VolouxProvider>.`          | A component or hook (`useVolouxConfig`, `useVolouxTokens`, `useColorScheme`) rendered outside `VolouxProvider`                                                        | Wrap the root application or test harness in `<VolouxProvider config={config}>`                                                                          |
 | Icons render as empty boxes on React Native                         | Neither `VectorRendererAdapterContext` nor `IconAdapterContext` is provided                                                                                           | Provide a `VectorRendererAdapter` backed by `react-native-svg` at the app root                                                                           |
 | Copy buttons never show "Copied" on React Native                    | No `ClipboardAdapterContext` is provided, so the copy is reported as failed                                                                                           | Provide a `{ writeText }` adapter backed by `expo-clipboard` or `@react-native-clipboard/clipboard` at the app root                                      |
+| CSP blocks injected styles in Electron                              | Strict `style-src` Content Security Policy omits `unsafe-inline` and `VolouxProvider` has no `styleNonce`                                                             | Pass the per-document CSP nonce via `<VolouxProvider styleNonce={nonce}>`                                                                                |
 
-_Source: `packages/ui/src/config/utils/validate-config.ts`, `packages/ui/src/surface/hooks/use-voloux-context.ts`, and `packages/ui/src/primitives/components/icon.native.tsx`._
+_Source: `packages/ui/src/config/controllers/config_controller.ts`, `packages/ui/src/surface/hooks/use_voloux_context.ts`, and `packages/ui/src/primitives/components/icon/components/Icon.native.tsx`._

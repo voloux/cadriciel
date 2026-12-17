@@ -3,14 +3,14 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Alert } from "../../../../dist/components/alert/index.js";
+import { Alert, AlertController, AlertModel } from "../../../../dist/components/alert/index.js";
 
 await describe("Alert", async () => {
   await it("renders contextual alert with collapsible details body", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -43,7 +43,7 @@ await describe("Alert", async () => {
   });
 
   await it("uses status role for info tone in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -55,7 +55,7 @@ await describe("Alert", async () => {
   });
 
   await it("announces warnings politely and lets role override the tone default", () => {
-    const warningHtml = renderSsr(
+    const warningHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -65,7 +65,7 @@ await describe("Alert", async () => {
     assert.ok(warningHtml.includes('role="status"'));
     assert.equal(warningHtml.includes('role="alert"'), false);
 
-    const forcedHtml = renderSsr(
+    const forcedHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -73,5 +73,22 @@ await describe("Alert", async () => {
       ),
     );
     assert.ok(forcedHtml.includes('role="alert"'));
+  });
+
+  await it("manages details disclosure, dismissal, and tone icons via AlertModel and AlertController", () => {
+    const model = new AlertModel(false);
+    const controller = new AlertController(model);
+
+    assert.equal(AlertController.resolveAlertIcon("danger"), "exclamation-circle");
+    assert.equal(AlertController.resolveAlertIcon("success"), "check-circle");
+    assert.equal(AlertController.resolveRole("danger"), "alert");
+    assert.equal(AlertController.resolveRole("warning"), "status");
+    assert.equal(AlertController.resolveRole("warning", "alert"), "alert");
+
+    assert.equal(controller.getState().detailsOpen, false);
+    controller.toggleDetails();
+    assert.equal(controller.getState().detailsOpen, true);
+    controller.dismiss();
+    assert.equal(controller.getState().dismissed, true);
   });
 });

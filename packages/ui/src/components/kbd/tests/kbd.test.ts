@@ -3,14 +3,20 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Kbd } from "../../../../dist/components/kbd/index.js";
+import {
+  Kbd,
+  KbdController,
+  KbdModel,
+  KbdStyleResolver,
+  formatKbdSequence,
+} from "../../../../dist/components/kbd/index.js";
 
 await describe("Kbd", async () => {
   await it("formats platform-aware modifiers for macOS vs Windows/Linux", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -35,7 +41,7 @@ await describe("Kbd", async () => {
   });
 
   await it("exposes the shortcut as one labelled image and keeps Delete distinct from Backspace", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -67,7 +73,7 @@ await describe("Kbd", async () => {
   });
 
   await it("applies pressed visual bevel state", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "dark" },
@@ -85,7 +91,7 @@ await describe("Kbd", async () => {
   });
 
   await it("supports SSR rendering", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -94,5 +100,26 @@ await describe("Kbd", async () => {
     );
     assert.ok(html.includes("<kbd"));
     assert.ok(html.includes("⌘"));
+  });
+
+  await it("resolves platform and sequence state via KbdModel and KbdController", () => {
+    const model = new KbdModel({
+      platform: "mac",
+      detectedApple: false,
+      size: "md",
+      pressed: true,
+    });
+    const controller = new KbdController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().isApple, true);
+    assert.equal(controller.getState().size, "md");
+    assert.equal(controller.getState().pressed, true);
+
+    const sequence = KbdController.formatSequence(["mod", "K"], true);
+    assert.equal(sequence.ariaLabel, "Command + K");
+    assert.equal(KbdController.getServerIsApple(), false);
+    assert.equal(typeof formatKbdSequence, "function");
+    assert.equal(typeof KbdStyleResolver.resolve, "function");
   });
 });

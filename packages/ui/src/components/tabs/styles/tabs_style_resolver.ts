@@ -1,0 +1,216 @@
+import { TokenCompilerController } from "@voloux/ui/tokens";
+
+import { FontWeightStyleResolver } from "../../../shared/index.js";
+
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet, SchemeTokenSet, SemanticTone } from "@voloux/ui/tokens";
+
+import type { TabsPanelDirection } from "../types/tabs_panel_direction.js";
+import type { TabsVariant } from "../types/tabs_variant.js";
+
+export class TabsStyleResolver {
+  static resolveContainerStyle(options: {
+    readonly isVertical: boolean;
+    readonly fullWidth: boolean;
+    readonly tokens: CompiledTokenSet;
+    readonly style?: PrimitiveStyle | undefined;
+  }): PrimitiveStyle {
+    const base: PrimitiveStyle = {
+      display: "flex",
+      flexDirection: options.isVertical ? "row" : "column",
+      gap: options.tokens.spacing["3"] ?? 12,
+      width: options.fullWidth ? "100%" : undefined,
+      boxSizing: "border-box",
+    };
+    if (options.style !== undefined) {
+      return { ...base, ...options.style };
+    }
+    return base;
+  }
+
+  static resolveSegmentedGeometry(options: {
+    readonly config: ResolvedVolouxConfig;
+    readonly tokens: CompiledTokenSet;
+  }): { readonly padding: number; readonly radius: number; readonly tabMinHeight: number } {
+    const padding = options.tokens.spacing["1"] ?? 4;
+    const radius = TokenCompilerController.computeConcentricRadius(
+      options.tokens.radii.lg,
+      padding,
+      options.config.geometry.concentricRadius,
+    );
+    const tabMinHeight = Math.max(28, options.tokens.controlHeights.md - padding * 2);
+    return { padding, radius, tabMinHeight };
+  }
+
+  static resolveTabVisuals(options: {
+    readonly variant: TabsVariant;
+    readonly tone: SemanticTone;
+    readonly isSelected: boolean;
+    readonly isHovered: boolean;
+    readonly isDisabled: boolean;
+    readonly isVertical: boolean;
+    readonly isDraggingThis: boolean;
+    readonly isDropTarget: boolean;
+    readonly indicatorReady: boolean;
+    readonly segmentedRadius: number;
+    readonly config: ResolvedVolouxConfig;
+    readonly tokens: CompiledTokenSet;
+    readonly schemeTokens: SchemeTokenSet;
+  }): {
+    readonly backgroundColor: string;
+    readonly textColor: string;
+    readonly borderBottomColor: string;
+    readonly borderInlineEndColor: string;
+    readonly radius: number;
+    readonly badgeBg: string;
+    readonly badgeColor: string;
+    readonly opacity: number;
+    readonly dropPreviewStyle: PrimitiveStyle;
+    readonly labelFontWeight: NonNullable<PrimitiveStyle["fontWeight"]>;
+    readonly badgeFontWeight: NonNullable<PrimitiveStyle["fontWeight"]>;
+  } {
+    const {
+      variant,
+      tone,
+      isSelected,
+      isHovered,
+      isDisabled,
+      isVertical,
+      isDraggingThis,
+      isDropTarget,
+      indicatorReady,
+      segmentedRadius,
+      config,
+      tokens,
+      schemeTokens,
+    } = options;
+
+    let backgroundColor = "transparent";
+    let textColor = schemeTokens.foregroundMuted;
+    let borderBottomColor = "transparent";
+    let borderInlineEndColor = "transparent";
+    let radius: number;
+
+    if (variant === "underline") {
+      radius = tokens.radii.sm;
+      if (isSelected) {
+        textColor = schemeTokens.ramps[tone].step11;
+        if (!indicatorReady) {
+          if (isVertical) {
+            borderInlineEndColor = schemeTokens.ramps[tone].step9;
+          } else {
+            borderBottomColor = schemeTokens.ramps[tone].step9;
+          }
+        }
+      } else if (isHovered) {
+        textColor = schemeTokens.foreground;
+        backgroundColor = schemeTokens.ramps.neutral.step2;
+      }
+    } else if (variant === "segmented") {
+      radius = segmentedRadius;
+      if (isSelected) {
+        if (!indicatorReady) {
+          backgroundColor = schemeTokens.ramps[tone].step9;
+        }
+        textColor = schemeTokens.ramps[tone].onSolid;
+      } else if (isHovered) {
+        textColor = schemeTokens.foreground;
+        backgroundColor = schemeTokens.ramps.neutral.step3;
+      }
+    } else {
+      radius = tokens.radii.full;
+      if (isSelected) {
+        if (!indicatorReady) {
+          backgroundColor = schemeTokens.ramps[tone].step3;
+        }
+        textColor = schemeTokens.ramps[tone].step11;
+      } else if (isHovered) {
+        textColor = schemeTokens.foreground;
+        backgroundColor = schemeTokens.ramps.neutral.step3;
+      }
+    }
+
+    let badgeBg = schemeTokens.ramps.neutral.step3;
+    let badgeColor = textColor;
+    if (isSelected) {
+      if (variant === "segmented") {
+        badgeBg = "rgba(255, 255, 255, 0.2)";
+        badgeColor = schemeTokens.ramps[tone].onSolid;
+      } else {
+        badgeBg = schemeTokens.ramps[tone].step4;
+        badgeColor = schemeTokens.ramps[tone].step11;
+      }
+    }
+
+    const dragConfig = config.interaction.dragAndDrop;
+    let dropPreviewStyle: PrimitiveStyle = {};
+    if (isDropTarget) {
+      if (dragConfig.dropPreviewStyle === "line") {
+        dropPreviewStyle = isVertical
+          ? {
+              borderTopWidth: 2,
+              borderTopStyle: "solid",
+              borderTopColor: schemeTokens.ramps[tone].step9,
+            }
+          : {
+              borderInlineStartWidth: 2,
+              borderInlineStartStyle: "solid",
+              borderInlineStartColor: schemeTokens.ramps[tone].step9,
+            };
+      } else if (dragConfig.dropPreviewStyle === "slot") {
+        dropPreviewStyle = {
+          outline: `1px dashed ${schemeTokens.ramps[tone].step9}`,
+          borderRadius: tokens.radii.md,
+        };
+      } else {
+        dropPreviewStyle = {
+          backgroundColor: schemeTokens.ramps[tone].step2,
+          borderRadius: tokens.radii.md,
+        };
+      }
+    }
+
+    let opacity = 1;
+    if (isDisabled) {
+      opacity = 0.5;
+    } else if (isDraggingThis && dragConfig.dropPreviewStyle === "ghost") {
+      opacity = 0.45;
+    }
+
+    const labelFontWeight = FontWeightStyleResolver.resolve(
+      isSelected ? config.typography.weights.semibold : config.typography.weights.medium,
+    );
+    const badgeFontWeight = FontWeightStyleResolver.resolve(config.typography.weights.semibold);
+
+    return {
+      backgroundColor,
+      textColor,
+      borderBottomColor,
+      borderInlineEndColor,
+      radius,
+      badgeBg,
+      badgeColor,
+      opacity,
+      dropPreviewStyle,
+      labelFontWeight,
+      badgeFontWeight,
+    };
+  }
+
+  static resolvePanelAnimation(
+    isMotionReduced: boolean,
+    panelDirection: TabsPanelDirection,
+  ): string | undefined {
+    if (isMotionReduced) {
+      return undefined;
+    }
+    if (panelDirection === "left") {
+      return "vx-slide-left var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
+    }
+    if (panelDirection === "right") {
+      return "vx-slide-right var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
+    }
+    return "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
+  }
+}

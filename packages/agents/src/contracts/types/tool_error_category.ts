@@ -1,0 +1,6 @@
+export type ToolErrorCategory =
+  | "RETRYABLE_TRANSIENT"
+  | "INVALID_ARGUMENTS"
+  | "PERMISSION_DENIED"
+  | "RATE_LIMITED"
+  | "FATAL_BUSINESS_ERROR";

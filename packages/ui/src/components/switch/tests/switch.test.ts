@@ -3,10 +3,15 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Switch } from "../../../../dist/components/switch/index.js";
+import {
+  Switch,
+  SwitchController,
+  SwitchMetricsStyleResolver,
+  SwitchModel,
+} from "../../../../dist/components/switch/index.js";
 
 function firePointer(element: Element, type: string, clientX: number, clientY = 0): void {
   act(() => {
@@ -20,7 +25,7 @@ await describe("Switch", async () => {
   await it("toggles uncontrolled switch state and updates aria-checked", () => {
     const observed: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -59,7 +64,7 @@ await describe("Switch", async () => {
   await it("prevents toggling while loading", () => {
     const observed: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -88,7 +93,7 @@ await describe("Switch", async () => {
   });
 
   await it("renders checked switch in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "brutalist" } },
@@ -101,14 +106,14 @@ await describe("Switch", async () => {
   });
 
   await it("inverts thumb translateX direction in RTL mode", () => {
-    const ltrHtml = renderSsr(
+    const ltrHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", layout: { direction: "ltr" } } },
         createElement(Switch, { checked: true, label: "LTR switch", size: "md" }),
       ),
     );
-    const rtlHtml = renderSsr(
+    const rtlHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", layout: { direction: "rtl" } } },
@@ -132,7 +137,7 @@ await describe("Switch", async () => {
     ];
 
     for (const entry of cases) {
-      const tree = renderWeb(
+      const tree = DomTestController.renderWeb(
         createElement(
           VolouxProvider,
           { config: { preset: "elevated", defaults: { switch: { shape: entry.shape } } } },
@@ -159,7 +164,7 @@ await describe("Switch", async () => {
 
   await it("still toggles from the keyboard after a thumb drag that ended without a click", () => {
     const observed: boolean[] = [];
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -184,11 +189,31 @@ await describe("Switch", async () => {
       firePointer(track, "pointerup", 60);
       assert.equal(toggle.getAttribute("aria-checked"), "true");
 
-      dispatchKey(toggle, "Enter");
+      DomTestController.dispatchKey(toggle, "Enter");
       assert.equal(toggle.getAttribute("aria-checked"), "false");
       assert.deepEqual(observed, [true, false]);
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("manages checked state and drag progress via SwitchModel and SwitchController", () => {
+    const observed: boolean[] = [];
+    const model = new SwitchModel(false, false);
+    const controller = new SwitchController(model);
+    controller.syncOptions({
+      controlled: false,
+      onCheckedChange: (next) => {
+        observed.push(next);
+      },
+    });
+
+    assert.equal(controller.deriveSurfaceState(), "rest");
+    controller.handlePress();
+    assert.equal(controller.getState().checked, true);
+    assert.equal(controller.deriveSurfaceState(), "selected");
+    assert.deepEqual(observed, [true]);
+    assert.equal(SwitchController.resolveTranslateSign("rtl"), -1);
+    assert.equal(typeof SwitchMetricsStyleResolver.resolve, "function");
   });
 });

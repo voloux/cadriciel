@@ -3,16 +3,21 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Image } from "../../../../dist/components/image/index.js";
+import {
+  Image,
+  ImageController,
+  ImageModel,
+  ImageStyleResolver,
+} from "../../../../dist/components/image/index.js";
 
 await describe("Image", async () => {
   await it("wraps MediaPrimitive, handles error fallback, and supports onPress", () => {
     let presses = 0;
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -53,7 +58,7 @@ await describe("Image", async () => {
   });
 
   await it("draws the configured focus ring on keyboard focus only and hides the default fallback of a decorative image", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -100,7 +105,7 @@ await describe("Image", async () => {
   });
 
   await it("renders in SSR with alt attribute", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -112,5 +117,26 @@ await describe("Image", async () => {
       ),
     );
     assert.ok(html.includes('alt="Editorial cover"'));
+  });
+
+  await it("tracks load, error, and interaction states via ImageModel and ImageController", () => {
+    const model = new ImageModel({
+      src: "https://example.com/photo.jpg",
+      reducedMotion: false,
+      interactive: true,
+    });
+    const controller = new ImageController(model);
+    assert.equal(controller.getState().isLoaded, false);
+    assert.equal(controller.getState().showShimmer, true);
+    let loadedCalled = false;
+    controller.handleLoad(() => {
+      loadedCalled = true;
+    });
+    assert.equal(loadedCalled, true);
+    assert.equal(controller.getState().isLoaded, true);
+    assert.equal(controller.getState().showShimmer, false);
+    controller.handleError();
+    assert.equal(controller.getState().hasError, true);
+    assert.equal(typeof ImageStyleResolver.resolve, "function");
   });
 });

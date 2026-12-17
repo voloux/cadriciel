@@ -1,149 +1,121 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
-import { resolveBlockquoteStyle } from "../styles/resolve-blockquote-style.js";
+import { BlockquoteController } from "../controllers/blockquote_controller.js";
+import { BlockquoteStyleResolver } from "../styles/blockquote_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { BlockquoteProps } from "../types/blockquote-props.js";
+import type { BlockquoteProps } from "../types/blockquote_props.js";
+import type { BlockquoteState } from "../types/blockquote_state.js";
+import type { BlockquoteStyles } from "../types/blockquote_styles.js";
 
 export function Blockquote(props: BlockquoteProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
-  const [expanded, setExpanded] = useState(props.defaultExpanded === true);
-  const [clamped, setClamped] = useState(props.defaultExpanded !== true);
-  const [toggleHovered, setToggleHovered] = useState(false);
-  const [togglePressed, setTogglePressed] = useState(false);
-  const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const tone = props.tone ?? "brand";
-  const collapsedLines = props.collapsedLines ?? 3;
-  const isCollapsible = props.collapsible === true;
-
-  const reducedMotion =
-    systemReducedMotion ||
-    config.motion.reducedMotion === "instant" ||
-    config.motion.durationScale <= 0;
-  const collapseDelayMs = Math.max(0, Math.round(180 * config.motion.durationScale));
-
-  useEffect(
-    () => () => {
-      if (collapseTimerRef.current !== null) {
-        clearTimeout(collapseTimerRef.current);
-      }
-    },
-    [],
-  );
-
-  const toggleMotion = usePressMotion({
-    pressed: togglePressed,
-    hovered: toggleHovered,
-    pressScale: config.interaction.press.scale,
-    pressOpacity: config.interaction.press.opacity,
-    hoverLift: 0,
-    reducedMotion,
-  });
-
-  const resolved = useMemo(
-    () => resolveBlockquoteStyle(tokens, config, scheme, { tone, style: props.style }),
-    [tokens, config, scheme, tone, props.style],
-  );
-
-  const handleToggle = useCallback((): void => {
-    if (collapseTimerRef.current !== null) {
-      clearTimeout(collapseTimerRef.current);
-      collapseTimerRef.current = null;
-    }
-    // Side effects stay out of the state updater: React may invoke updaters twice, which would
-    // leak a second collapse timer that later clamps an expanded quote.
-    const nextExpanded = !expanded;
-    setExpanded(nextExpanded);
-    if (nextExpanded) {
-      setClamped(false);
-    } else if (reducedMotion || collapseDelayMs <= 0) {
-      setClamped(true);
-    } else {
-      collapseTimerRef.current = setTimeout(() => {
-        collapseTimerRef.current = null;
-        setClamped(true);
-      }, collapseDelayMs);
-    }
-  }, [collapseDelayMs, expanded, reducedMotion]);
 
   const hasAuthor = props.author !== undefined && props.author.length > 0;
   const hasCite = props.cite !== undefined && props.cite.length > 0;
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const expandLabel = props.expandLabel ?? "Read more";
-  const collapseLabel = props.collapseLabel ?? "Show less";
+
+  const [state, controller] = useMvcController<BlockquoteState, BlockquoteController>(
+    () =>
+      new BlockquoteController({
+        tone: props.tone,
+        collapsible: props.collapsible,
+        collapsedLines: props.collapsedLines,
+        defaultExpanded: props.defaultExpanded,
+        expandLabel: props.expandLabel,
+        collapseLabel: props.collapseLabel,
+        hasAuthor,
+        hasCite,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      }),
+    (activeController) => {
+      activeController.syncOptions({
+        tone: props.tone,
+        collapsible: props.collapsible,
+        collapsedLines: props.collapsedLines,
+        defaultExpanded: props.defaultExpanded,
+        expandLabel: props.expandLabel,
+        collapseLabel: props.collapseLabel,
+        hasAuthor,
+        hasCite,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      });
+    },
+  );
+
+  const toggleMotion = usePressMotion({
+    pressed: state.togglePressed,
+    hovered: state.toggleHovered,
+    pressScale: config.interaction.press.scale,
+    pressOpacity: config.interaction.press.opacity,
+    hoverLift: 0,
+    reducedMotion: state.reducedMotion,
+  });
+
+  const styles = useMemo(
+    (): BlockquoteStyles =>
+      BlockquoteStyleResolver.resolve({ tokens, config, scheme, state, style: props.style }),
+    [tokens, config, scheme, state, props.style],
+  );
+
+  const handleToggle = useCallback((): void => {
+    controller.toggleExpanded();
+  }, [controller]);
 
   return (
     <Box
       ariaLabel={props.ariaLabel}
       as="blockquote"
       id={props.id}
-      style={resolved.containerStyle}
+      style={styles.containerStyle}
       testId={props.testId}
     >
-      {isCollapsible ? (
-        <Box
-          style={{
-            display: "grid",
-            gridTemplateRows: expanded ? "1fr" : "0fr",
-            transition: reducedMotion
-              ? undefined
-              : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
-          }}
-        >
-          <Box
-            style={{
-              overflow: "hidden",
-              minHeight: collapsedLines * tokens.typography.md.lineHeight,
-            }}
-          >
+      {state.isCollapsible ? (
+        <Box style={styles.collapsibleGridStyle}>
+          <Box style={styles.collapsibleInnerStyle}>
             <TextPrimitive
               as="p"
-              numberOfLines={clamped ? collapsedLines : undefined}
-              style={resolved.bodyStyle}
+              numberOfLines={state.clamped ? state.collapsedLines : undefined}
+              style={styles.bodyStyle}
             >
               {props.children}
             </TextPrimitive>
           </Box>
         </Box>
       ) : (
-        <TextPrimitive as="p" style={resolved.bodyStyle}>
+        <TextPrimitive as="p" style={styles.bodyStyle}>
           {props.children}
         </TextPrimitive>
       )}
-      {isCollapsible ? (
+      {state.isCollapsible ? (
         <PressablePrimitive
-          ariaExpanded={expanded}
+          ariaExpanded={state.expanded}
           onHoverIn={() => {
-            setToggleHovered(true);
+            controller.setToggleHovered(true);
           }}
           onHoverOut={() => {
-            setToggleHovered(false);
+            controller.setToggleHovered(false);
           }}
           onPress={handleToggle}
           onPressIn={() => {
-            setTogglePressed(true);
+            controller.setTogglePressed(true);
           }}
           onPressOut={() => {
-            setTogglePressed(false);
+            controller.setTogglePressed(false);
           }}
-          style={{
-            alignSelf: "flex-start",
-            padding: 0,
-            borderWidth: 0,
-            backgroundColor: "transparent",
-            color: schemeTokens.ramps[tone].step11,
-            cursor: "pointer",
-          }}
+          style={styles.toggleButtonStyle}
           testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}
           type="button"
         >
@@ -154,44 +126,32 @@ export function Blockquote(props: BlockquoteProps): ReactElement {
             style={{ display: "inline-flex" }}
             tier="micro"
           >
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                fontWeight: resolveFontWeight(config.typography.weights.medium),
-                color: schemeTokens.ramps[tone].step11,
-              }}
-            >
-              {expanded ? collapseLabel : expandLabel}
+            <TextPrimitive as="span" style={styles.toggleTextStyle}>
+              {state.expanded ? state.collapseLabel : state.expandLabel}
             </TextPrimitive>
           </MotionView>
         </PressablePrimitive>
       ) : null}
-      {hasAuthor || hasCite ? (
-        <Box as="footer" style={resolved.footerStyle}>
-          {hasAuthor ? (
+      {state.hasAuthor || state.hasCite ? (
+        <Box as="footer" style={styles.footerStyle}>
+          {state.hasAuthor ? (
             <TextPrimitive
               as="span"
-              style={{
-                fontWeight: resolveFontWeight(config.typography.weights.medium),
-                color: schemeTokens.foreground,
-              }}
+              style={styles.authorTextStyle}
               testId={props.testId !== undefined ? `${props.testId}-author` : undefined}
             >
               {`— ${props.author ?? ""}`}
             </TextPrimitive>
           ) : null}
-          {hasAuthor && hasCite ? (
-            <TextPrimitive as="span" style={{ color: schemeTokens.foregroundMuted }}>
+          {state.hasAuthor && state.hasCite ? (
+            <TextPrimitive as="span" style={styles.separatorTextStyle}>
               ,
             </TextPrimitive>
           ) : null}
-          {hasCite ? (
+          {state.hasCite ? (
             <TextPrimitive
               as="cite"
-              style={{ fontStyle: "italic", color: schemeTokens.foregroundMuted }}
+              style={styles.citeTextStyle}
               testId={props.testId !== undefined ? `${props.testId}-cite` : undefined}
             >
               {props.cite}

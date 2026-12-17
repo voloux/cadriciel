@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Divider } from "../../../../dist/components/divider/index.js";
+import {
+  Divider,
+  DividerController,
+  DividerModel,
+  DividerStyleResolver,
+} from "../../../../dist/components/divider/index.js";
 
 await describe("Divider", async () => {
   await it("renders a decorative horizontal hairline divider by default", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(VolouxProvider, null, createElement(Divider, { testId: "h-divider" })),
     );
 
@@ -26,7 +31,7 @@ await describe("Divider", async () => {
   });
 
   await it("renders vertical dashed and labeled semantic separator variants", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         null,
@@ -65,5 +70,32 @@ await describe("Divider", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("updates DividerModel and DividerController state for orientation and decorative status", () => {
+    const model = new DividerModel();
+    const controller = new DividerController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().orientation, "horizontal");
+    assert.equal(controller.getState().isDecorative, true);
+
+    controller.syncOptions({
+      orientation: "vertical",
+      variant: "dashed",
+      hasLabel: true,
+      labelText: "OR",
+      animated: true,
+      systemReducedMotion: false,
+      configReducedMotion: "instant",
+      durationScale: 1,
+    });
+
+    assert.equal(controller.getState().orientation, "vertical");
+    assert.equal(controller.getState().variant, "dashed");
+    assert.equal(controller.getState().isDecorative, false);
+    assert.equal(controller.getState().labelledName, "OR");
+    assert.equal(controller.getState().reducedMotion, true);
+    assert.equal(typeof DividerStyleResolver.resolve, "function");
   });
 });

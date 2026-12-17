@@ -1,0 +1,143 @@
+import { MotionView, usePressMotion } from "@voloux/ui/motion";
+import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+
+import { FontWeightStyleResolver, NoJitterLabel } from "../../../shared/index.js";
+
+import type { ReactElement } from "react";
+
+import type { SegmentButtonProps } from "../types/segment_button_props.js";
+
+export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const {
+    option,
+    isSelected,
+    isItemDisabled,
+    isTabTarget,
+    isHovered,
+    isPressed,
+    isFocused,
+    itemHeight,
+    innerRadius,
+    itemBg,
+    textColor,
+    focusRingShadow,
+    fontSize,
+    lineHeight,
+    reducedMotion,
+    testId,
+    onBlur,
+    onFocus,
+    onHoverIn,
+    onHoverOut,
+    onKeyDown,
+    onPress,
+    onPressIn,
+    onPressOut,
+    setItemRef,
+  } = btnProps;
+
+  const pressMotion = usePressMotion({
+    pressed: isPressed,
+    hovered: isHovered,
+    disabled: isItemDisabled,
+    pressScale: config.interaction.press.scale,
+    pressOpacity: config.interaction.press.opacity,
+    hoverLift: 0,
+    reducedMotion,
+  });
+
+  return (
+    <PressablePrimitive
+      ariaChecked={isSelected}
+      disabled={isItemDisabled}
+      onBlur={onBlur}
+      onFocus={onFocus}
+      onHoverIn={onHoverIn}
+      onHoverOut={onHoverOut}
+      onKeyDown={onKeyDown}
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      ref={setItemRef}
+      role="radio"
+      style={{
+        position: "relative",
+        zIndex: 1,
+        display: "inline-flex",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        minHeight: itemHeight,
+        paddingInline: tokens.spacing["3"] ?? 12,
+        borderWidth: 0,
+        borderRadius: innerRadius,
+        backgroundColor: itemBg,
+        boxShadow: isFocused ? focusRingShadow : undefined,
+        outline: "none",
+        color: textColor,
+        cursor: isItemDisabled ? "not-allowed" : "pointer",
+        opacity: isItemDisabled ? 0.5 : 1,
+        whiteSpace: "nowrap",
+        transition: reducedMotion
+          ? undefined
+          : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+      }}
+      tabIndex={isTabTarget ? 0 : -1}
+      testId={testId}
+      type="button"
+    >
+      <MotionView
+        opacity={pressMotion.opacity}
+        scale={pressMotion.scale}
+        style={{
+          display: "inline-flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: tokens.spacing["1.5"] ?? 6,
+        }}
+        tier="micro"
+      >
+        {option.icon !== undefined ? (
+          <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+            {option.icon}
+          </Box>
+        ) : null}
+        {config.typography.preventWeightShift ? (
+          <NoJitterLabel
+            active={isSelected}
+            label={option.label}
+            reserveWeight={FontWeightStyleResolver.resolve(config.typography.weights.semibold)}
+            style={{
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              fontSize,
+              lineHeight: `${String(lineHeight)}px`,
+              fontWeight: FontWeightStyleResolver.resolve(
+                isSelected ? config.typography.weights.semibold : config.typography.weights.medium,
+              ),
+              color: textColor,
+            }}
+          />
+        ) : (
+          <TextPrimitive
+            as="span"
+            style={{
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              fontSize,
+              lineHeight: `${String(lineHeight)}px`,
+              fontWeight: FontWeightStyleResolver.resolve(
+                isSelected ? config.typography.weights.semibold : config.typography.weights.medium,
+              ),
+              color: textColor,
+            }}
+          >
+            {option.label}
+          </TextPrimitive>
+        )}
+      </MotionView>
+    </PressablePrimitive>
+  );
+}

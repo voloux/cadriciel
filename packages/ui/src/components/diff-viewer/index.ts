@@ -1,5 +1,20 @@
-export { DiffViewer } from "./components/diff-viewer.js";
+export { DiffViewer } from "./components/DiffViewer.js";
+export { DiffViewerController } from "./controllers/diff_viewer_controller.js";
+export { DiffViewerModel } from "./models/diff_viewer_model.js";
+export { DiffViewerStyleResolver } from "./styles/diff_viewer_style_resolver.js";
+export { buildDiffRows } from "./utils/build_diff_rows.js";
+export { buildSplitDisplayRows } from "./utils/build_split_display_rows.js";
+export { inferDiffLanguage } from "./utils/infer_diff_language.js";
 
-export type { DiffCommentTarget } from "./types/diff-comment-target.js";
-export type { DiffViewerMode } from "./types/diff-viewer-mode.js";
-export type { DiffViewerProps } from "./types/diff-viewer-props.js";
+export type { DiffCommentDragRange } from "./types/diff_comment_drag_range.js";
+export type { DiffCommentTarget } from "./types/diff_comment_target.js";
+export type { DiffDisplayRow } from "./types/diff_display_row.js";
+export type { DiffLineRow } from "./types/diff_line_row.js";
+export type { DiffRowsResult } from "./types/diff_rows_result.js";
+export type { DiffSplitDisplayRow } from "./types/diff_split_display_row.js";
+export type { DiffViewerMode } from "./types/diff_viewer_mode.js";
+export type { DiffViewerOptions } from "./types/diff_viewer_options.js";
+export type { DiffViewerProps } from "./types/diff_viewer_props.js";
+export type { DiffViewerState } from "./types/diff_viewer_state.js";
+export type { DiffViewerStyleInput } from "./types/diff_viewer_style_input.js";
+export type { DiffViewerStyles } from "./types/diff_viewer_styles.js";

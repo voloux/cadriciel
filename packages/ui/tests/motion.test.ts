@@ -3,17 +3,14 @@ import { describe, it } from "node:test";
 
 import { act, createElement, useRef } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 
 import {
+  AudioContextController,
   MotionConfigContext,
+  MotionTimingController,
   MotionView,
-  computeSpringDuration,
-  computeSpringKeyframes,
-  getSharedAudioContext,
-  resolveMotionTiming,
-  solveSpringStep,
-  supportsCssMotion,
+  SpringSolverController,
   useAnimatedNumber,
   useCollapsible,
   useDragSpring,
@@ -63,14 +60,14 @@ await describe("@voloux/ui/motion", async () => {
     let state: SpringState = { value: 0, velocity: 0, settled: false };
 
     for (let step = 0; step < 300 && !state.settled; step += 1) {
-      state = solveSpringStep(state, 1, STANDARD_SPRING, 1 / 120);
+      state = SpringSolverController.solveSpringStep(state, 1, STANDARD_SPRING, 1 / 120);
     }
 
     assert.equal(state.settled, true);
     assert.equal(state.value, 1);
     assert.equal(state.velocity, 0);
 
-    const durationMs = computeSpringDuration(STANDARD_SPRING);
+    const durationMs = SpringSolverController.computeSpringDuration(STANDARD_SPRING);
     assert.ok(durationMs > 100 && durationMs < 2000);
   });
 
@@ -78,19 +75,24 @@ await describe("@voloux/ui/motion", async () => {
     let state: SpringState = { value: 0, velocity: 0, settled: false };
 
     for (let step = 0; step < 12; step += 1) {
-      state = solveSpringStep(state, 1, STANDARD_SPRING, 1 / 120);
+      state = SpringSolverController.solveSpringStep(state, 1, STANDARD_SPRING, 1 / 120);
     }
 
     const forwardVelocity = state.velocity;
     assert.ok(forwardVelocity > 0);
 
-    const reversedStep = solveSpringStep(state, 0, STANDARD_SPRING, 1 / 120);
+    const reversedStep = SpringSolverController.solveSpringStep(state, 0, STANDARD_SPRING, 1 / 120);
     assert.ok(reversedStep.value > state.value);
     assert.ok(reversedStep.velocity < forwardVelocity);
 
     let settledState = reversedStep;
     for (let step = 0; step < 300 && !settledState.settled; step += 1) {
-      settledState = solveSpringStep(settledState, 0, STANDARD_SPRING, 1 / 120);
+      settledState = SpringSolverController.solveSpringStep(
+        settledState,
+        0,
+        STANDARD_SPRING,
+        1 / 120,
+      );
     }
 
     assert.equal(settledState.settled, true);
@@ -98,7 +100,7 @@ await describe("@voloux/ui/motion", async () => {
   });
 
   await it("generates sampled keyframes and CSS linear() timing string", () => {
-    const result = computeSpringKeyframes(PLAYFUL_SPRING, 20);
+    const result = SpringSolverController.computeSpringKeyframes(PLAYFUL_SPRING, 20);
 
     assert.equal(result.keyframes.length, 20);
     assert.equal(result.keyframes[0], 0);
@@ -117,7 +119,7 @@ await describe("@voloux/ui/motion", async () => {
   });
 
   await it("degrades motion timing according to reducedMotion and durationScale and caches results", () => {
-    const springTiming = resolveMotionTiming({
+    const springTiming = MotionTimingController.resolveMotionTiming({
       spring: STANDARD_SPRING,
       durationScale: 1,
       reducedMotion: "system",
@@ -127,7 +129,7 @@ await describe("@voloux/ui/motion", async () => {
     assert.ok(springTiming.cssTimingFunction.startsWith("linear("));
     assert.ok(springTiming.durationMs > 0);
 
-    const cachedTiming = resolveMotionTiming({
+    const cachedTiming = MotionTimingController.resolveMotionTiming({
       spring: STANDARD_SPRING,
       durationScale: 1,
       reducedMotion: "system",
@@ -136,7 +138,7 @@ await describe("@voloux/ui/motion", async () => {
     assert.equal(cachedTiming, springTiming);
 
     // Rest thresholds change when the spring settles, so they must not share a cache entry
-    const looseRestTiming = resolveMotionTiming({
+    const looseRestTiming = MotionTimingController.resolveMotionTiming({
       spring: { ...STANDARD_SPRING, restDelta: 0.2, restSpeed: 5 },
       durationScale: 1,
       reducedMotion: "system",
@@ -147,14 +149,14 @@ await describe("@voloux/ui/motion", async () => {
 
     // Exercise cache eviction beyond 256 entries
     for (let i = 0; i < 270; i += 1) {
-      const entry = resolveMotionTiming({
+      const entry = MotionTimingController.resolveMotionTiming({
         spring: { stiffness: 200 + i, damping: 24, mass: 1 },
         durationScale: 1,
       });
       assert.equal(entry.mode, "spring");
     }
 
-    const systemFade = resolveMotionTiming({
+    const systemFade = MotionTimingController.resolveMotionTiming({
       spring: STANDARD_SPRING,
       durationScale: 1,
       reducedMotion: "system",
@@ -164,33 +166,36 @@ await describe("@voloux/ui/motion", async () => {
     assert.equal(systemFade.durationMs, 150);
     assert.equal(systemFade.cssTimingFunction, "ease-out");
 
-    const explicitFade = resolveMotionTiming({ durationScale: 0.5, reducedMotion: "fade" });
+    const explicitFade = MotionTimingController.resolveMotionTiming({
+      durationScale: 0.5,
+      reducedMotion: "fade",
+    });
     assert.equal(explicitFade.mode, "fade");
     assert.equal(explicitFade.durationMs, 75);
 
-    const instant = resolveMotionTiming({ reducedMotion: "instant" });
+    const instant = MotionTimingController.resolveMotionTiming({ reducedMotion: "instant" });
     assert.equal(instant.mode, "instant");
     assert.equal(instant.durationMs, 0);
 
-    const zeroScale = resolveMotionTiming({ durationScale: 0 });
+    const zeroScale = MotionTimingController.resolveMotionTiming({ durationScale: 0 });
     assert.equal(zeroScale.mode, "instant");
     assert.equal(zeroScale.durationMs, 0);
   });
 
   await it("detects CSS motion support via HTMLElement.prototype.getAnimations", () => {
-    assert.equal(supportsCssMotion(), false);
+    assert.equal(MotionTimingController.supportsCssMotion(), false);
 
-    const tree = renderWeb(createElement("div", null, "probe"));
+    const tree = DomTestController.renderWeb(createElement("div", null, "probe"));
     const originalUserAgent = navigator.userAgent;
     try {
       // Happy-DOM reports false despite having getAnimations
-      assert.equal(supportsCssMotion(), false);
+      assert.equal(MotionTimingController.supportsCssMotion(), false);
 
       Object.defineProperty(navigator, "userAgent", {
         configurable: true,
         value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0.0.0 Safari/537.36",
       });
-      assert.equal(supportsCssMotion(), true);
+      assert.equal(MotionTimingController.supportsCssMotion(), true);
     } finally {
       Object.defineProperty(navigator, "userAgent", {
         configurable: true,
@@ -213,7 +218,9 @@ await describe("@voloux/ui/motion", async () => {
       return null;
     }
 
-    const tree = renderWeb(createElement(useHapticsHarness, { intensity: "none" }));
+    const tree = DomTestController.renderWeb(
+      createElement(useHapticsHarness, { intensity: "none" }),
+    );
     try {
       Object.defineProperty(globalThis.navigator, "vibrate", {
         configurable: true,
@@ -268,7 +275,9 @@ await describe("@voloux/ui/motion", async () => {
       return null;
     }
 
-    const tree = renderWeb(createElement(usePressMotionHarness, { pressed: true }));
+    const tree = DomTestController.renderWeb(
+      createElement(usePressMotionHarness, { pressed: true }),
+    );
     try {
       assert.deepEqual(latest, { scale: 0.97, opacity: 0.92, translateY: 0 });
 
@@ -288,7 +297,7 @@ await describe("@voloux/ui/motion", async () => {
   });
 
   await it("renders MotionView with spring transitions, decoupled opacity, and reduced-motion fade degradation", () => {
-    const ssrHtml = renderSsr(
+    const ssrHtml = DomTestController.renderSsr(
       createElement(
         MotionView,
         { scale: 0.95, opacity: 0.8, translateY: -4, testID: "motion-ssr" },
@@ -300,7 +309,7 @@ await describe("@voloux/ui/motion", async () => {
     assert.ok(ssrHtml.includes("linear("));
     assert.ok(ssrHtml.includes("opacity 160ms ease-out"));
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         MotionView,
         { scale: 0.9, opacity: 0.75, reducedMotion: "fade", testID: "motion-fade" },
@@ -331,7 +340,7 @@ await describe("@voloux/ui/motion", async () => {
   });
 
   await it("inherits MotionConfigContext defaults in MotionView and preserves transform in fade mode", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         MotionConfigContext,
         {
@@ -374,7 +383,7 @@ await describe("@voloux/ui/motion", async () => {
   });
 
   await it("supports rotate, scaleX, scaleY, delayMs, and initial entrance on MotionView", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         MotionView,
         { rotate: 45, scaleX: 0.5, scaleY: 1.2, delayMs: 120, testID: "motion-extended" },
@@ -420,7 +429,7 @@ await describe("@voloux/ui/motion", async () => {
 
     // Verify initial entrance promotion in a real browser environment
     const rafCallbacks: Array<(timestamp: number) => void> = [];
-    const probeTree = renderWeb(createElement("div", null, "boot"));
+    const probeTree = DomTestController.renderWeb(createElement("div", null, "boot"));
     const originalRaf = globalThis.requestAnimationFrame;
     const originalCancelRaf = globalThis.cancelAnimationFrame;
     const originalUserAgent = navigator.userAgent;
@@ -489,7 +498,7 @@ await describe("@voloux/ui/motion", async () => {
       return null;
     }
 
-    const ssrHtml = renderSsr(
+    const ssrHtml = DomTestController.renderSsr(
       createElement(() => {
         const val = useAnimatedNumber(42);
         return createElement("span", null, String(val));
@@ -498,7 +507,9 @@ await describe("@voloux/ui/motion", async () => {
     assert.ok(ssrHtml.includes(">42<"));
 
     const rafCallbacks: Array<(timestamp: number) => void> = [];
-    const tree = renderWeb(createElement(useAnimatedNumberHarness, { target: 0 }));
+    const tree = DomTestController.renderWeb(
+      createElement(useAnimatedNumberHarness, { target: 0 }),
+    );
     const originalRaf = globalThis.requestAnimationFrame;
     const originalCancelRaf = globalThis.cancelAnimationFrame;
     try {
@@ -574,7 +585,9 @@ await describe("@voloux/ui/motion", async () => {
     }
 
     const rafCallbacks: Array<(timestamp: number) => void> = [];
-    const tree = renderWeb(createElement(useSpringHarness, { target: 0, notifyReactState: false }));
+    const tree = DomTestController.renderWeb(
+      createElement(useSpringHarness, { target: 0, notifyReactState: false }),
+    );
     const originalRaf = globalThis.requestAnimationFrame;
     const originalCancelRaf = globalThis.cancelAnimationFrame;
 
@@ -612,7 +625,7 @@ await describe("@voloux/ui/motion", async () => {
       return null;
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         MotionConfigContext,
         { value: { profile: "snappy", durationScale: 0.85 } },
@@ -665,7 +678,9 @@ await describe("@voloux/ui/motion", async () => {
     }
 
     // Non-browser synchronous unmount
-    const syncTree = renderWeb(createElement(usePresenceHarness, { present: true }));
+    const syncTree = DomTestController.renderWeb(
+      createElement(usePresenceHarness, { present: true }),
+    );
     try {
       assert.ok(capture.value !== undefined);
       assert.equal(capture.value.isMounted, true);
@@ -679,7 +694,7 @@ await describe("@voloux/ui/motion", async () => {
     }
 
     // Animated exit + mid-exit re-entry + onExitComplete
-    const animTree = renderWeb(
+    const animTree = DomTestController.renderWeb(
       createElement(usePresenceHarness, {
         present: true,
         forceAnimateInNonBrowser: true,
@@ -780,7 +795,7 @@ await describe("@voloux/ui/motion", async () => {
       );
     }
 
-    const tree = renderWeb(createElement(useStableIndicatorHarness));
+    const tree = DomTestController.renderWeb(createElement(useStableIndicatorHarness));
     try {
       const container = tree.getByTestId("stable-container");
       const tab = tree.getByTestId("stable-tab");
@@ -844,7 +859,9 @@ await describe("@voloux/ui/motion", async () => {
       );
     }
 
-    const tree = renderWeb(createElement(useIndicatorHarness, { activeIndex: 0 }));
+    const tree = DomTestController.renderWeb(
+      createElement(useIndicatorHarness, { activeIndex: 0 }),
+    );
     try {
       const container = tree.getByTestId("tab-container");
       const tab0 = tree.getByTestId("tab-0");
@@ -887,7 +904,7 @@ await describe("@voloux/ui/motion", async () => {
   });
 
   await it("handles SSR, sync collapse, and double-rAF animated expand in useCollapsible", async () => {
-    const ssrHtml = renderSsr(
+    const ssrHtml = DomTestController.renderSsr(
       createElement(() => {
         const result = useCollapsible({ open: true });
         return createElement("div", {
@@ -912,7 +929,9 @@ await describe("@voloux/ui/motion", async () => {
     }
 
     // Non-browser synchronous behavior
-    const syncTree = renderWeb(createElement(useCollapsibleHarness, { open: false }));
+    const syncTree = DomTestController.renderWeb(
+      createElement(useCollapsibleHarness, { open: false }),
+    );
     try {
       assert.ok(capture.value !== undefined);
       assert.equal(capture.value.isMounted, false);
@@ -933,7 +952,7 @@ await describe("@voloux/ui/motion", async () => {
 
     // Animated double-rAF expand & timed collapse
     const rafCallbacks: Array<(timestamp: number) => void> = [];
-    const animTree = renderWeb(
+    const animTree = DomTestController.renderWeb(
       createElement(useCollapsibleHarness, {
         open: false,
         durationMs: 30,
@@ -1026,7 +1045,7 @@ await describe("@voloux/ui/motion", async () => {
     }
 
     const rafCallbacks: Array<(timestamp: number) => void> = [];
-    const tree = renderWeb(createElement(useDragHarness));
+    const tree = DomTestController.renderWeb(createElement(useDragHarness));
     const originalRaf = globalThis.requestAnimationFrame;
     const originalCancelRaf = globalThis.cancelAnimationFrame;
 
@@ -1083,7 +1102,9 @@ await describe("@voloux/ui/motion", async () => {
     }
 
     const rafCallbacks: Array<(timestamp: number) => void> = [];
-    const tree = renderWeb(createElement(useToggleHarness, { target: 0, immediate: false }));
+    const tree = DomTestController.renderWeb(
+      createElement(useToggleHarness, { target: 0, immediate: false }),
+    );
     const originalRaf = globalThis.requestAnimationFrame;
     const originalCancelRaf = globalThis.cancelAnimationFrame;
 
@@ -1121,7 +1142,7 @@ await describe("@voloux/ui/motion", async () => {
       return null;
     }
 
-    const tree = renderWeb(createElement(useCollapsibleHarness, { open: false }));
+    const tree = DomTestController.renderWeb(createElement(useCollapsibleHarness, { open: false }));
     try {
       assert.ok(capture.value !== undefined);
       assert.equal(capture.value.isMounted, true);
@@ -1157,7 +1178,7 @@ await describe("@voloux/ui/motion", async () => {
     }
 
     const rafCallbacks: Array<(timestamp: number) => void> = [];
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         MotionConfigContext,
         { value: { systemReducedMotion: true } },
@@ -1213,7 +1234,7 @@ await describe("@voloux/ui/motion", async () => {
       return null;
     }
 
-    const tree = renderWeb(createElement(useHapticsHarness));
+    const tree = DomTestController.renderWeb(createElement(useHapticsHarness));
     try {
       Date.now = (): number => fakeNow;
       Object.defineProperty(navigator, "vibrate", {
@@ -1329,7 +1350,7 @@ await describe("@voloux/ui/motion", async () => {
       }
     }
 
-    const tree = renderWeb(createElement(useAudioHarness));
+    const tree = DomTestController.renderWeb(createElement(useAudioHarness));
     try {
       Date.now = (): number => fakeNow;
       Object.defineProperty(globalThis, "AudioContext", {
@@ -1378,7 +1399,7 @@ await describe("@voloux/ui/motion", async () => {
     let state: SpringState = { value: 0, velocity: 0, settled: false };
     let peak = 0;
     for (let frame = 0; frame < 400 && !state.settled; frame += 1) {
-      state = solveSpringStep(state, 1, overDamped, 0.064);
+      state = SpringSolverController.solveSpringStep(state, 1, overDamped, 0.064);
       assert.ok(Number.isFinite(state.value));
       peak = Math.max(peak, Math.abs(state.value));
     }
@@ -1390,13 +1411,13 @@ await describe("@voloux/ui/motion", async () => {
     const instantSpring: SpringConfig = { stiffness: 1000, damping: 100, mass: 0.5 };
     let instantState: SpringState = { value: 0, velocity: 0, settled: false };
     for (let frame = 0; frame < 400 && !instantState.settled; frame += 1) {
-      instantState = solveSpringStep(instantState, 1, instantSpring, 1 / 60);
+      instantState = SpringSolverController.solveSpringStep(instantState, 1, instantSpring, 1 / 60);
       assert.ok(Math.abs(instantState.value) <= 1.01);
     }
     assert.equal(instantState.settled, true);
 
     // Typical frames of the default springs still take exactly one RK4 step (unchanged values)
-    const single = solveSpringStep(
+    const single = SpringSolverController.solveSpringStep(
       { value: 0, velocity: 0, settled: false },
       1,
       STANDARD_SPRING,
@@ -1406,7 +1427,7 @@ await describe("@voloux/ui/motion", async () => {
 
     // A non-finite config lands on the target instead of never settling
     assert.deepEqual(
-      solveSpringStep(
+      SpringSolverController.solveSpringStep(
         { value: 0, velocity: 0, settled: false },
         1,
         { stiffness: Number.NaN, damping: 10, mass: 1 },
@@ -1501,7 +1522,7 @@ await describe("@voloux/ui/motion", async () => {
 
     try {
       // More controls than Chrome's live-context cap (about six)
-      const tree = renderWeb(
+      const tree = DomTestController.renderWeb(
         createElement(
           "div",
           null,
@@ -1518,16 +1539,18 @@ await describe("@voloux/ui/motion", async () => {
       assert.equal(oscillatorStarts, controlCount);
       assert.equal(constructed, 1);
 
-      const shared = getSharedAudioContext();
+      const shared = AudioContextController.getSharedAudioContext();
       assert.ok(shared instanceof CountingAudioContext);
-      assert.equal(getSharedAudioContext(), shared);
+      assert.equal(AudioContextController.getSharedAudioContext(), shared);
       assert.equal(constructed, 1);
 
       // Unmounting the controls must not close the context other callers still play through
       tree.unmount();
       assert.equal(closed, 0);
 
-      const remounted = renderWeb(createElement(useAudioControlHarness, { index: 0 }));
+      const remounted = DomTestController.renderWeb(
+        createElement(useAudioControlHarness, { index: 0 }),
+      );
       controllers[0]?.play("snap");
       assert.equal(oscillatorStarts, controlCount + 1);
       assert.equal(constructed, 1);
@@ -1542,7 +1565,7 @@ await describe("@voloux/ui/motion", async () => {
 
     // Without Web Audio there is no shared context, and asking for one does not throw
     if (typeof globalThis.AudioContext !== "function") {
-      assert.equal(getSharedAudioContext(), null);
+      assert.equal(AudioContextController.getSharedAudioContext(), null);
     }
   });
 });

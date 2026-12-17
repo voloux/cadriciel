@@ -1,0 +1,266 @@
+import {
+  BaseController,
+  createOpenChangeDetails,
+  ElectronBridgeController,
+  RovingFocusController,
+} from "@voloux/ui/core";
+
+import { DomInteractionController } from "../../../shared/index.js";
+import { ContextMenuModel } from "../models/context_menu_model.js";
+
+import type { OpenChangeDetails, OpenChangeReason } from "@voloux/ui/core";
+
+import type { ContextMenuActionMeta } from "../types/context_menu_action_meta.js";
+import type { ContextMenuItem } from "../types/context_menu_item.js";
+import type { ContextMenuKeyEvent } from "../types/context_menu_key_event.js";
+import type { ContextMenuPointerEvent } from "../types/context_menu_pointer_event.js";
+import type { ContextMenuState } from "../types/context_menu_state.js";
+import type { ContextMenuSyncOptions } from "../types/context_menu_sync_options.js";
+
+export class ContextMenuController extends BaseController<ContextMenuState, ContextMenuModel> {
+  readonly #bridge: ElectronBridgeController;
+  readonly #itemRefs = new Map<number, unknown>();
+  #items: readonly ContextMenuItem[] = [];
+  #actionMeta: ContextMenuActionMeta = ContextMenuModel.buildActionMeta([]);
+  #roving: RovingFocusController;
+  #isControlled = false;
+  #disabled = false;
+  #useNativeMenu = false;
+  #onOpenChange: ((open: boolean, details?: OpenChangeDetails) => void) | undefined;
+  #onSelect: ((itemId: string) => void) | undefined;
+  #openedByLongPress = false;
+  #restoreFocusNode: unknown = null;
+  #menuNode: unknown = null;
+
+  constructor(modelOrOpen?: ContextMenuModel | boolean) {
+    const model =
+      modelOrOpen instanceof ContextMenuModel
+        ? modelOrOpen
+        : new ContextMenuModel(modelOrOpen === true);
+    super(model);
+    this.#bridge = new ElectronBridgeController();
+    this.#roving = new RovingFocusController({
+      count: 0,
+      orientation: "vertical",
+      wrap: true,
+      disabledIndices: [],
+    });
+  }
+
+  static buildActionMeta(items: readonly ContextMenuItem[]): ContextMenuActionMeta {
+    return ContextMenuModel.buildActionMeta(items);
+  }
+
+  syncOptions(options: ContextMenuSyncOptions): void {
+    this.#isControlled = options.controlledOpen !== undefined;
+    this.#disabled = options.disabled;
+    this.#useNativeMenu = options.useNativeMenu;
+    this.#onOpenChange = options.onOpenChange;
+    this.#onSelect = options.onSelect;
+    this.#bridge.syncAdapter(options.electronAdapter);
+    this.model.syncControlledOpen(options.controlledOpen);
+
+    if (this.#items !== options.items) {
+      this.#items = options.items;
+      this.#actionMeta = ContextMenuModel.buildActionMeta(options.items);
+      this.#roving = new RovingFocusController({
+        count: this.#actionMeta.focusableToItem.length,
+        orientation: "vertical",
+        wrap: true,
+        disabledIndices: this.#actionMeta.disabledIndices,
+      });
+    }
+  }
+
+  getActionMeta(): ContextMenuActionMeta {
+    return this.#actionMeta;
+  }
+
+  setMenuNode(node: unknown): void {
+    this.#menuNode = node;
+  }
+
+  registerItemRef(focusableIdx: number, node: unknown): void {
+    if (focusableIdx < 0) {
+      return;
+    }
+    if (node === null) {
+      this.#itemRefs.delete(focusableIdx);
+    } else {
+      this.#itemRefs.set(focusableIdx, node);
+    }
+  }
+
+  focusActiveItem(): void {
+    const idx = this.getState().activeFocusableIndex;
+    DomInteractionController.focusDomElement(this.#itemRefs.get(idx) ?? this.#menuNode);
+  }
+
+  setOpenState(nextOpen: boolean, reason: OpenChangeReason = "programmatic"): void {
+    const details = createOpenChangeDetails(reason);
+    this.#onOpenChange?.(nextOpen, details);
+    if (details.isCanceled) {
+      return;
+    }
+    if (!this.#isControlled) {
+      this.model.setOpen(nextOpen);
+    }
+  }
+
+  closeMenu(reason: OpenChangeReason = "outside-press"): void {
+    this.#openedByLongPress = false;
+    this.setOpenState(false, reason);
+  }
+
+  closeMenuAndRestoreFocus(reason: OpenChangeReason = "escape-key"): void {
+    this.closeMenu(reason);
+    DomInteractionController.restoreFocus(this.#restoreFocusNode);
+  }
+
+  canUseNativeMenu(): boolean {
+    if (!this.#useNativeMenu) {
+      return false;
+    }
+    return this.#bridge.getAdapter()?.contextMenu?.showNativeMenu !== undefined;
+  }
+
+  async openNativeMenu(x: number, y: number, onSelectTactile?: () => void): Promise<string | null> {
+    const nativeItems = ContextMenuModel.toElectronMenuItems(this.#items);
+    const selectedId = await this.#bridge.showNativeContextMenu(nativeItems, { x, y });
+    if (selectedId === null) {
+      return null;
+    }
+    const matched = this.#items.find(
+      (item) =>
+        item.id === selectedId && item.disabled !== true && (item.type ?? "action") === "action",
+    );
+    if (matched !== undefined) {
+      onSelectTactile?.();
+      matched.onSelect?.();
+      this.#onSelect?.(matched.id);
+    }
+    return selectedId;
+  }
+
+  openAt(
+    x: number,
+    y: number,
+    fromLongPress: boolean,
+    onOpenTactile?: () => void,
+    onSelectTactile?: () => void,
+  ): void {
+    if (this.#disabled) {
+      return;
+    }
+    if (!fromLongPress && this.canUseNativeMenu()) {
+      void this.openNativeMenu(x, y, onSelectTactile);
+      return;
+    }
+    this.#openedByLongPress = fromLongPress;
+    if (!this.getState().open) {
+      this.#restoreFocusNode = DomInteractionController.getActiveElement();
+    }
+    this.model.setAnchorPoint(x, y);
+    if (!fromLongPress) {
+      onOpenTactile?.();
+    }
+    this.model.setActiveFocusableIndex(this.#roving.move("Home"));
+    this.setOpenState(true, "trigger-press");
+  }
+
+  handleContextMenu(
+    event: ContextMenuPointerEvent,
+    onOpenTactile?: () => void,
+    onSelectTactile?: () => void,
+  ): void {
+    if (this.#disabled) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.openAt(event.clientX, event.clientY, false, onOpenTactile, onSelectTactile);
+  }
+
+  selectItem(item: ContextMenuItem, onSelectTactile?: () => void): void {
+    if (item.disabled === true) {
+      return;
+    }
+    this.#openedByLongPress = false;
+    onSelectTactile?.();
+    item.onSelect?.();
+    this.#onSelect?.(item.id);
+    this.setOpenState(false, "item-press");
+    DomInteractionController.restoreFocus(this.#restoreFocusNode);
+  }
+
+  handleItemPointerEnter(
+    focusableIdx: number,
+    isItemDisabled: boolean,
+    onTactile?: () => void,
+  ): void {
+    if (focusableIdx >= 0 && !isItemDisabled) {
+      this.model.setActiveFocusableIndex(this.#roving.setActiveIndex(focusableIdx));
+      if (this.#openedByLongPress) {
+        onTactile?.();
+      }
+    }
+  }
+
+  handleItemHoverIn(focusableIdx: number, isItemDisabled: boolean): void {
+    if (focusableIdx >= 0 && !isItemDisabled) {
+      this.model.setActiveFocusableIndex(this.#roving.setActiveIndex(focusableIdx));
+    }
+  }
+
+  handleItemPointerUp(item: ContextMenuItem, onSelectTactile?: () => void): void {
+    if (this.#openedByLongPress && item.disabled !== true) {
+      this.selectItem(item, onSelectTactile);
+    }
+  }
+
+  handleKeyDown(event: ContextMenuKeyEvent, onSelectTactile?: () => void): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeMenuAndRestoreFocus();
+      return;
+    }
+
+    if (event.key === "Tab") {
+      event.stopPropagation();
+      this.closeMenuAndRestoreFocus();
+      return;
+    }
+
+    if (
+      event.key === "ArrowDown" ||
+      event.key === "ArrowUp" ||
+      event.key === "Home" ||
+      event.key === "End"
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.model.setActiveFocusableIndex(this.#roving.move(event.key));
+      return;
+    }
+
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      const activeIdx = this.getState().activeFocusableIndex;
+      const itemIndex = this.#actionMeta.focusableToItem[activeIdx];
+      const target = itemIndex !== undefined ? this.#items[itemIndex] : undefined;
+      if (target !== undefined) {
+        this.selectItem(target, onSelectTactile);
+      }
+    }
+  }
+
+  handleItemKeyDown(event: ContextMenuKeyEvent, onSelectTactile?: () => void): void {
+    if (event.key === "Enter" || event.key === " ") {
+      event.stopPropagation();
+      return;
+    }
+    this.handleKeyDown(event, onSelectTactile);
+  }
+}

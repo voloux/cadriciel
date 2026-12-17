@@ -1,0 +1,490 @@
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
+
+import { InputModalityController, useMvcController } from "@voloux/ui/core";
+import { VolouxContext } from "@voloux/ui/surface";
+
+import { SlotPrimitive } from "../../slot-primitive/components/SlotPrimitive.web.js";
+import { PressablePrimitiveController } from "../controllers/pressable_primitive_controller.js";
+
+import type {
+  CSSProperties,
+  FocusEvent,
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  ReactElement,
+} from "react";
+
+import type { PressablePrimitiveProps } from "../types/pressable_primitive_props.js";
+
+export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement {
+  const {
+    ref,
+    href,
+    target,
+    rel,
+    disabled,
+    accessibleDisabled,
+    ariaDisabled,
+    ariaBusy,
+    type,
+    hitSlop,
+    expandHitTarget,
+    role,
+    ariaLabel,
+    ariaPressed,
+    ariaExpanded,
+    ariaSelected,
+    ariaChecked,
+    ariaHasPopup,
+    ariaControls,
+    ariaDescribedBy,
+    ariaErrorMessage,
+    ariaInvalid,
+    ariaRequired,
+    ariaCurrent,
+    tabIndex,
+    id,
+    className,
+    dataAttributes,
+    translate,
+    render,
+    testId,
+    suppressDefaultFocusRing,
+    style,
+    onPress,
+    onPressIn,
+    onPressOut,
+    onLongPress,
+    onHoverIn,
+    onHoverOut,
+    onFocus,
+    onBlur,
+    onKeyDown,
+    children,
+  } = props;
+
+  const volouxCtx = useContext(VolouxContext);
+  const dragSlopPx = volouxCtx?.config.interaction.press.dragSlopPx ?? 6;
+  const syntheticMouseDelayMs =
+    volouxCtx?.config.interaction.press.touchSyntheticMouseDelayMs ?? 500;
+  const focusVisibility = volouxCtx?.config.interaction.focusRing.visibility ?? "keyboard-only";
+
+  const isNativeDisabled = disabled === true && accessibleDisabled !== true;
+  const isAccessibleDisabled = accessibleDisabled === true || ariaDisabled === true;
+  const isEffectivelyDisabled = PressablePrimitiveController.isEffectivelyDisabled(
+    disabled,
+    isAccessibleDisabled,
+  );
+  const [, controller] = useMvcController(() => new PressablePrimitiveController());
+  const nodeRef = useRef<HTMLElement | null>(null);
+  const pressOriginRef = useRef<{
+    readonly x: number;
+    readonly y: number;
+    readonly pointerType: string;
+  } | null>(null);
+  const cancelledByDragRef = useRef(false);
+  const dragCancelResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => (): void => {
+      if (dragCancelResetTimerRef.current !== null) {
+        clearTimeout(dragCancelResetTimerRef.current);
+        dragCancelResetTimerRef.current = null;
+      }
+    },
+    [],
+  );
+
+  const assignRef = useCallback(
+    (node: HTMLElement | null): void => {
+      nodeRef.current = node;
+      if (typeof ref === "function") {
+        ref(node);
+      } else if (ref !== null && ref !== undefined) {
+        ref.current = node;
+      }
+    },
+    [ref],
+  );
+
+  const handleClick = useCallback(
+    (event: MouseEvent<HTMLElement>): void => {
+      if (isEffectivelyDisabled) {
+        event.preventDefault();
+        return;
+      }
+      if (cancelledByDragRef.current) {
+        if (dragCancelResetTimerRef.current !== null) {
+          clearTimeout(dragCancelResetTimerRef.current);
+          dragCancelResetTimerRef.current = null;
+        }
+        cancelledByDragRef.current = false;
+        event.preventDefault();
+        return;
+      }
+      if (
+        event.detail > 0 &&
+        InputModalityController.isSyntheticMouseEvent(syntheticMouseDelayMs)
+      ) {
+        event.preventDefault();
+        return;
+      }
+      if (controller.consumeLongPressFired()) {
+        return;
+      }
+      onPress?.();
+    },
+    [controller, isEffectivelyDisabled, onPress, syntheticMouseDelayMs],
+  );
+
+  const handlePointerDown = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      if (isEffectivelyDisabled) {
+        return;
+      }
+      // Only the primary button presses. A right/middle click opens a native menu that swallows
+      // the pointerup, which left the press state stuck and fired onLongPress under the menu.
+      if (event.button > 0) {
+        return;
+      }
+      if (
+        event.pointerType === "mouse" &&
+        InputModalityController.isSyntheticMouseEvent(syntheticMouseDelayMs)
+      ) {
+        return;
+      }
+      if (dragCancelResetTimerRef.current !== null) {
+        clearTimeout(dragCancelResetTimerRef.current);
+        dragCancelResetTimerRef.current = null;
+      }
+      cancelledByDragRef.current = false;
+      pressOriginRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        pointerType: event.pointerType,
+      };
+      if (nodeRef.current !== null) {
+        nodeRef.current.dataset.pressed = "true";
+      }
+      controller.startPress(onPressIn, onLongPress);
+    },
+    [controller, isEffectivelyDisabled, onLongPress, onPressIn, syntheticMouseDelayMs],
+  );
+
+  const handlePointerMove = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      const origin = pressOriginRef.current;
+      if (origin === null || dragSlopPx <= 0) {
+        return;
+      }
+      const dx = event.clientX - origin.x;
+      const dy = event.clientY - origin.y;
+      if (Math.hypot(dx, dy) > dragSlopPx) {
+        pressOriginRef.current = null;
+        cancelledByDragRef.current = true;
+        if (nodeRef.current !== null) {
+          delete nodeRef.current.dataset.pressed;
+        }
+        controller.endPress(isEffectivelyDisabled, onPressOut);
+      }
+    },
+    [controller, dragSlopPx, isEffectivelyDisabled, onPressOut],
+  );
+
+  const handlePointerUp = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      if (event.pointerType === "touch") {
+        InputModalityController.recordTouchEnd();
+      }
+      pressOriginRef.current = null;
+      if (cancelledByDragRef.current) {
+        if (dragCancelResetTimerRef.current !== null) {
+          clearTimeout(dragCancelResetTimerRef.current);
+        }
+        dragCancelResetTimerRef.current = setTimeout(() => {
+          cancelledByDragRef.current = false;
+          dragCancelResetTimerRef.current = null;
+        }, 0);
+      }
+      if (nodeRef.current !== null) {
+        delete nodeRef.current.dataset.pressed;
+      }
+      controller.endPress(isEffectivelyDisabled, onPressOut);
+    },
+    [controller, isEffectivelyDisabled, onPressOut],
+  );
+
+  const handlePointerCancel = useCallback((): void => {
+    pressOriginRef.current = null;
+    if (cancelledByDragRef.current) {
+      if (dragCancelResetTimerRef.current !== null) {
+        clearTimeout(dragCancelResetTimerRef.current);
+      }
+      dragCancelResetTimerRef.current = setTimeout(() => {
+        cancelledByDragRef.current = false;
+        dragCancelResetTimerRef.current = null;
+      }, 0);
+    }
+    if (nodeRef.current !== null) {
+      delete nodeRef.current.dataset.pressed;
+    }
+    controller.endPress(isEffectivelyDisabled, onPressOut);
+  }, [controller, isEffectivelyDisabled, onPressOut]);
+
+  const handlePointerEnter = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      if (event.pointerType === "touch") {
+        return;
+      }
+      onHoverIn?.();
+    },
+    [onHoverIn],
+  );
+
+  const handlePointerLeave = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      if (event.pointerType === "touch") {
+        return;
+      }
+      pressOriginRef.current = null;
+      if (nodeRef.current !== null) {
+        delete nodeRef.current.dataset.pressed;
+      }
+      controller.leavePress(isEffectivelyDisabled, onPressOut, onHoverOut);
+    },
+    [controller, isEffectivelyDisabled, onHoverOut, onPressOut],
+  );
+
+  const handleFocus = useCallback(
+    (event: FocusEvent<HTMLElement>): void => {
+      const showRing =
+        focusVisibility === "always" ||
+        InputModalityController.shouldShowFocusVisible(event.target);
+      if (nodeRef.current !== null) {
+        if (showRing) {
+          nodeRef.current.dataset.focusVisible = "true";
+        } else {
+          delete nodeRef.current.dataset.focusVisible;
+        }
+      }
+      onFocus?.();
+    },
+    [focusVisibility, onFocus],
+  );
+
+  const handleBlur = useCallback((): void => {
+    if (nodeRef.current !== null) {
+      delete nodeRef.current.dataset.focusVisible;
+    }
+    onBlur?.();
+  }, [onBlur]);
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLElement>): void => {
+      onKeyDown?.(event);
+      if (isEffectivelyDisabled) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+        }
+        return;
+      }
+      // A consumer that handled the key in its own onKeyDown (and said so with preventDefault)
+      // owns the activation; pressing again here would run the action twice.
+      if (event.defaultPrevented) {
+        return;
+      }
+      if (event.key === "Enter" || event.key === " ") {
+        if (href === undefined) {
+          // Submit/reset buttons keep their native activation (Enter on keydown, Space on keyup):
+          // it raises the click that both calls onPress and submits or resets the form.
+          if (type === "submit" || type === "reset") {
+            return;
+          }
+          event.preventDefault();
+          // A held Space auto-repeats keydown; a native button activates once, on release.
+          if (event.key === " " && event.repeat) {
+            return;
+          }
+          onPress?.();
+        } else if (event.key === " ") {
+          event.preventDefault();
+          if (event.repeat) {
+            return;
+          }
+          onPress?.();
+        }
+      }
+    },
+    [onKeyDown, isEffectivelyDisabled, href, onPress, type],
+  );
+
+  const safeHref = PressablePrimitiveController.sanitizeHref(href);
+  const showDefaultFocusRing = suppressDefaultFocusRing !== true && style?.outline === undefined;
+  const isLink = href !== undefined;
+  const shouldExpandHitTarget = expandHitTarget === true || hitSlop !== undefined;
+
+  const computedStyle: CSSProperties = useMemo(
+    () =>
+      PressablePrimitiveController.resolveWebStyle(
+        style,
+        isLink,
+        isEffectivelyDisabled,
+        suppressDefaultFocusRing,
+      ),
+    [isEffectivelyDisabled, isLink, suppressDefaultFocusRing, style],
+  );
+
+  const computedRel = PressablePrimitiveController.resolveRel(target, rel);
+
+  const commonDataProps: Record<string, unknown> = {
+    ...dataAttributes,
+    "data-disabled": isEffectivelyDisabled ? "true" : undefined,
+    "data-testid": testId,
+    "data-vx-hit-expand": shouldExpandHitTarget ? "true" : undefined,
+    "data-vx-pressable": showDefaultFocusRing ? "true" : undefined,
+  };
+
+  if (render !== undefined) {
+    const slotProps: Record<string, unknown> = {
+      ...commonDataProps,
+      "aria-busy": ariaBusy === true ? true : undefined,
+      "aria-checked": ariaChecked,
+      "aria-controls": ariaControls,
+      "aria-current": ariaCurrent,
+      "aria-describedby": ariaDescribedBy,
+      "aria-disabled": isEffectivelyDisabled ? true : undefined,
+      "aria-errormessage": ariaErrorMessage,
+      "aria-expanded": ariaExpanded,
+      "aria-haspopup": ariaHasPopup,
+      "aria-label": ariaLabel,
+      "aria-pressed": ariaPressed,
+      "aria-selected": ariaSelected,
+      className,
+      href: isLink && !isEffectivelyDisabled ? safeHref : undefined,
+      id,
+      onBlur: handleBlur,
+      onClick: handleClick,
+      onFocus: handleFocus,
+      onKeyDown: handleKeyDown,
+      onPointerCancel: handlePointerCancel,
+      onPointerDown: handlePointerDown,
+      onPointerEnter: handlePointerEnter,
+      onPointerLeave: handlePointerLeave,
+      onPointerMove: handlePointerMove,
+      onPointerUp: handlePointerUp,
+      rel: isLink ? computedRel : undefined,
+      role,
+      style: computedStyle,
+      tabIndex: isNativeDisabled ? -1 : tabIndex,
+      target: isLink ? target : undefined,
+      translate,
+    };
+    return (
+      <SlotPrimitive ref={assignRef} render={render} slotProps={slotProps}>
+        {children}
+      </SlotPrimitive>
+    );
+  }
+
+  if (isLink) {
+    return (
+      <a
+        {...commonDataProps}
+        aria-busy={ariaBusy === true ? true : undefined}
+        aria-checked={ariaChecked}
+        aria-controls={ariaControls}
+        aria-current={ariaCurrent}
+        aria-describedby={ariaDescribedBy}
+        aria-disabled={isEffectivelyDisabled ? true : undefined}
+        aria-errormessage={ariaErrorMessage}
+        aria-expanded={ariaExpanded}
+        aria-haspopup={ariaHasPopup}
+        aria-invalid={ariaInvalid === true ? true : undefined}
+        aria-label={ariaLabel}
+        aria-pressed={ariaPressed}
+        aria-required={ariaRequired === true ? true : undefined}
+        aria-selected={ariaSelected}
+        className={className}
+        href={isEffectivelyDisabled ? undefined : safeHref}
+        id={id}
+        onBlur={handleBlur}
+        onClick={handleClick}
+        onFocus={handleFocus}
+        onKeyDown={handleKeyDown}
+        onPointerCancel={handlePointerCancel}
+        onPointerDown={handlePointerDown}
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        ref={assignRef}
+        rel={computedRel}
+        role={role}
+        style={computedStyle}
+        tabIndex={isNativeDisabled ? -1 : tabIndex}
+        target={target}
+        translate={translate}
+      >
+        {children}
+      </a>
+    );
+  }
+
+  const sharedButtonProps = {
+    ...commonDataProps,
+    "aria-busy": ariaBusy === true ? true : undefined,
+    "aria-checked": ariaChecked,
+    "aria-controls": ariaControls,
+    "aria-current": ariaCurrent,
+    "aria-describedby": ariaDescribedBy,
+    "aria-disabled": isAccessibleDisabled ? true : undefined,
+    "aria-errormessage": ariaErrorMessage,
+    "aria-expanded": ariaExpanded,
+    "aria-haspopup": ariaHasPopup,
+    "aria-invalid": ariaInvalid === true ? true : undefined,
+    "aria-label": ariaLabel,
+    "aria-pressed": ariaPressed,
+    "aria-required": ariaRequired === true ? true : undefined,
+    "aria-selected": ariaSelected,
+    className,
+    disabled: isNativeDisabled,
+    id,
+    onBlur: handleBlur,
+    onClick: handleClick,
+    onFocus: handleFocus,
+    onKeyDown: handleKeyDown,
+    onPointerCancel: handlePointerCancel,
+    onPointerDown: handlePointerDown,
+    onPointerEnter: handlePointerEnter,
+    onPointerLeave: handlePointerLeave,
+    onPointerMove: handlePointerMove,
+    onPointerUp: handlePointerUp,
+    role,
+    style: computedStyle,
+    tabIndex,
+    translate,
+  };
+
+  if (type === "submit") {
+    return (
+      <button {...sharedButtonProps} ref={assignRef} type="submit">
+        {children}
+      </button>
+    );
+  }
+
+  if (type === "reset") {
+    return (
+      <button {...sharedButtonProps} ref={assignRef} type="reset">
+        {children}
+      </button>
+    );
+  }
+
+  return (
+    <button {...sharedButtonProps} ref={assignRef} type="button">
+      {children}
+    </button>
+  );
+}

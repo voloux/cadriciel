@@ -214,6 +214,19 @@ declare module "react-native" {
     readonly onFocus?: (() => void) | undefined;
     readonly onBlur?: (() => void) | undefined;
     readonly onSubmitEditing?: (() => void) | undefined;
+    readonly children?: ReactNode | undefined;
+    readonly selection?: { readonly start: number; readonly end?: number | undefined } | undefined;
+    readonly onSelectionChange?:
+      | ((
+          event: NativeSyntheticEvent<{
+            readonly selection: { readonly start: number; readonly end: number };
+          }>,
+        ) => void)
+      | undefined;
+    readonly autoCorrect?: boolean | undefined;
+    readonly spellCheck?: boolean | undefined;
+    readonly autoCapitalize?: "none" | "sentences" | "words" | "characters" | undefined;
+    readonly scrollEnabled?: boolean | undefined;
   }
 
   export interface ScrollViewProps extends ViewProps {

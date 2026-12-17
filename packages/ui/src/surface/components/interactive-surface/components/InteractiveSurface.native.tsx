@@ -1,0 +1,148 @@
+import { useCallback, useMemo } from "react";
+import { Pressable } from "react-native";
+
+import { useMvcController } from "@voloux/ui/core";
+import { useHaptics } from "@voloux/ui/motion";
+
+import { useVolouxContext } from "../../../hooks/use_voloux_context.js";
+import { SurfaceFrame } from "../../surface-frame/components/SurfaceFrame.native.js";
+import { InteractiveSurfaceController } from "../controllers/interactive_surface_controller.js";
+
+import type { ReactElement } from "react";
+import type { AccessibilityState, PressableProps, ViewStyle } from "react-native";
+
+import type { InteractiveSurfaceProps } from "../types/interactive_surface_props.js";
+import type { InteractiveSurfaceState } from "../types/interactive_surface_state.js";
+
+export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement {
+  const { config, activeTokens } = useVolouxContext();
+  const [surfaceState, surfaceController] = useMvcController<
+    InteractiveSurfaceState,
+    InteractiveSurfaceController
+  >(() => new InteractiveSurfaceController());
+
+  const isDisabled = props.disabled === true || props.loading === true;
+  const derivedState = InteractiveSurfaceController.deriveInteractionState(
+    props.disabled,
+    props.loading,
+    surfaceState.hovered,
+    surfaceState.pressed,
+  );
+
+  const { onHoverChange, onFocusChange, onPress } = props;
+  const { visibility: focusVisibility } = config.interaction.focusRing;
+  const haptics = useHaptics(config.interaction.haptics);
+
+  const handleHoverIn = useCallback((): void => {
+    surfaceController.handlePointerEnter(isDisabled, onHoverChange);
+  }, [surfaceController, isDisabled, onHoverChange]);
+
+  const handleHoverOut = useCallback((): void => {
+    surfaceController.handleHoverOut(onHoverChange);
+  }, [surfaceController, onHoverChange]);
+
+  const handlePressIn = useCallback((): void => {
+    if (!surfaceController.handlePressDown(isDisabled)) {
+      return;
+    }
+    haptics.trigger("impactLight");
+  }, [surfaceController, isDisabled, haptics]);
+
+  const handlePressOut = useCallback((): void => {
+    surfaceController.handlePressUp();
+  }, [surfaceController]);
+
+  const handleFocus = useCallback((): void => {
+    surfaceController.handleFocus(isDisabled, focusVisibility, onFocusChange);
+  }, [surfaceController, isDisabled, focusVisibility, onFocusChange]);
+
+  const handleBlur = useCallback((): void => {
+    surfaceController.handleBlur(onFocusChange);
+  }, [surfaceController, onFocusChange]);
+
+  const handlePress = useCallback((): void => {
+    if (isDisabled) {
+      return;
+    }
+    if (onPress !== undefined) {
+      onPress();
+    }
+  }, [isDisabled, onPress]);
+
+  const { pressableStyle, frameStyle } = useMemo(
+    () => InteractiveSurfaceController.splitNativeStyles(props.style),
+    [props.style],
+  );
+
+  const rippleProps = useMemo<Partial<PressableProps>>(() => {
+    const extra: Partial<PressableProps> = {};
+    if (
+      config.interaction.press.effect === "ripple" &&
+      config.motion.reducedMotion !== "instant" &&
+      !isDisabled
+    ) {
+      Object.assign(extra, {
+        android_ripple: { color: activeTokens.borderSubtle, borderless: false },
+      });
+    }
+    return extra;
+  }, [
+    config.interaction.press.effect,
+    config.motion.reducedMotion,
+    isDisabled,
+    activeTokens.borderSubtle,
+  ]);
+
+  const role = props.accessibilityRole ?? "button";
+  const isCheckable = role === "checkbox" || role === "radio" || role === "switch";
+  const accessibilityState = useMemo<AccessibilityState>(
+    () =>
+      isCheckable
+        ? {
+            disabled: isDisabled,
+            selected: props.selected,
+            checked: props.selected,
+            busy: props.loading,
+          }
+        : { disabled: isDisabled, selected: props.selected, busy: props.loading },
+    [isCheckable, isDisabled, props.selected, props.loading],
+  );
+
+  const resolvedPressableStyle: ViewStyle | undefined = pressableStyle;
+
+  return (
+    <Pressable
+      ref={props.ref}
+      {...rippleProps}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityRole={role}
+      accessibilityState={accessibilityState}
+      disabled={isDisabled}
+      nativeID={props.id}
+      onBlur={handleBlur}
+      onFocus={handleFocus}
+      onHoverIn={handleHoverIn}
+      onHoverOut={handleHoverOut}
+      onPress={handlePress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      style={resolvedPressableStyle}
+      testID={props.testID}
+    >
+      <SurfaceFrame
+        emphasis={props.emphasis}
+        focused={surfaceState.focusVisible}
+        invalid={props.invalid}
+        padding={props.padding}
+        radius={props.radius}
+        selected={props.selected}
+        state={derivedState}
+        style={frameStyle}
+        tier={props.tier}
+        tone={props.tone}
+      >
+        {props.children}
+      </SurfaceFrame>
+    </Pressable>
+  );
+}

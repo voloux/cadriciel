@@ -1,51 +1,42 @@
-import { Children, Fragment, isValidElement, useMemo } from "react";
+import { Children, Fragment, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { distributeMasonryColumns } from "../utils/distribute-masonry-columns.js";
+import { MasonryController } from "../controllers/masonry_controller.js";
+import { MasonryStyleResolver } from "../styles/masonry_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-
-import type { MasonryItem } from "../types/masonry-item.js";
-import type { MasonryProps } from "../types/masonry-props.js";
-
-function resolveGap(
-  gap: number | string | undefined,
-  spacing: Record<string, number>,
-): number | string {
-  if (gap === undefined) {
-    return spacing["4"] ?? 16;
-  }
-  if (typeof gap === "number") {
-    return gap;
-  }
-  const tokenVal = spacing[gap];
-  if (tokenVal !== undefined) {
-    return tokenVal;
-  }
-  return gap;
-}
+import type { MasonryItem } from "../types/masonry_item.js";
+import type { MasonryProps } from "../types/masonry_props.js";
+import type { MasonryState } from "../types/masonry_state.js";
+import type { MasonryStyles } from "../types/masonry_styles.js";
 
 export function Masonry(props: MasonryProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
   const systemReducedMotion = useReducedMotion();
-  const columnCount = Math.max(1, Math.floor(props.columns ?? 2));
-  const resolvedGap = resolveGap(props.gap, tokens.spacing);
 
-  const reducedMotion =
-    systemReducedMotion ||
-    config.motion.reducedMotion === "instant" ||
-    config.motion.durationScale <= 0;
-
-  const gapTransition =
-    config.motion.layoutTransitions && !reducedMotion
-      ? "gap var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
-      : undefined;
+  const [state] = useMvcController<MasonryState, MasonryController>(
+    () =>
+      new MasonryController({
+        columns: props.columns,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      }),
+    (controller) => {
+      controller.syncOptions({
+        columns: props.columns,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      });
+    },
+  );
 
   const normalizedItems = useMemo((): readonly MasonryItem[] => {
     if (props.items !== undefined) {
@@ -55,7 +46,7 @@ export function Masonry(props: MasonryProps): ReactElement {
     const result: MasonryItem[] = [];
     let counter = 0;
     for (const child of childArray) {
-      const key = isValidElement(child) && child.key !== null ? child.key : `m-${counter}`;
+      const key = MasonryController.extractItemKey(child, counter);
       result.push({ key, content: child });
       counter += 1;
     }
@@ -63,35 +54,20 @@ export function Masonry(props: MasonryProps): ReactElement {
   }, [props.items, props.children]);
 
   const distributedColumns = useMemo(
-    () => distributeMasonryColumns(normalizedItems, columnCount),
-    [normalizedItems, columnCount],
+    () => MasonryController.distributeColumns(normalizedItems, state.columnCount),
+    [normalizedItems, state.columnCount],
   );
 
-  const rootStyle = useMemo((): PrimitiveStyle => {
-    const base: PrimitiveStyle = {
-      display: "flex",
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: resolvedGap,
-      width: "100%",
-      transition: gapTransition,
-    };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [resolvedGap, gapTransition, props.style]);
-
-  const columnStyle = useMemo(
-    (): PrimitiveStyle => ({
-      display: "flex",
-      flexDirection: "column",
-      flex: 1,
-      minWidth: 0,
-      gap: resolvedGap,
-      transition: gapTransition,
-    }),
-    [resolvedGap, gapTransition],
+  const styles = useMemo(
+    (): MasonryStyles =>
+      MasonryStyleResolver.resolve({
+        gap: props.gap,
+        spacing: tokens.spacing,
+        layoutTransitions: config.motion.layoutTransitions,
+        reducedMotion: state.reducedMotion,
+        style: props.style,
+      }),
+    [props.gap, tokens.spacing, config.motion.layoutTransitions, state.reducedMotion, props.style],
   );
 
   return (
@@ -101,13 +77,13 @@ export function Masonry(props: MasonryProps): ReactElement {
       id={props.id}
       ref={props.ref}
       role={props.role}
-      style={rootStyle}
+      style={styles.rootStyle}
       testId={props.testId}
     >
       {distributedColumns.map((column) => (
         <Box
           key={column.id}
-          style={columnStyle}
+          style={styles.columnStyle}
           testId={props.testId !== undefined ? `${props.testId}-${column.id}` : undefined}
         >
           {column.items.map((item) => (

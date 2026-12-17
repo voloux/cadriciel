@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -9,112 +11,62 @@ import {
   PressablePrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { focusDomElement } from "../../../utils/focus-dom-element.js";
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
+import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import {
+  DomInteractionController,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
+import { CoachmarkController } from "../controllers/coachmark_controller.js";
 
 import type { ReactElement } from "react";
 
 import type { BoundingRect } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { CoachmarkProps } from "../types/coachmark-props.js";
-import type { CoachmarkStep } from "../types/coachmark-step.js";
-
-const DEFAULT_FLOATING_RECT: BoundingRect = { x: 0, y: 0, width: 320, height: 180 };
-const ZERO_RECT: BoundingRect = { x: 0, y: 0, width: 0, height: 0 };
-const DEFAULT_SPOTLIGHT_PADDING = 8;
-
-function getHostDocument(): Document | null | undefined {
-  return "document" in globalThis ? globalThis.document : undefined;
-}
-
-function getHostWindow(): Window | null | undefined {
-  return "window" in globalThis ? globalThis.window : undefined;
-}
-
-function hasBoundingRect(
-  node: unknown,
-): node is {
-  readonly getBoundingClientRect: () => {
-    readonly left: number;
-    readonly top: number;
-    readonly width: number;
-    readonly height: number;
-  };
-} {
-  return (
-    typeof node === "object" &&
-    node !== null &&
-    "getBoundingClientRect" in node &&
-    typeof node.getBoundingClientRect === "function"
-  );
-}
-
-function hasScrollIntoView(
-  node: unknown,
-): node is {
-  readonly scrollIntoView: (options?: {
-    readonly behavior?: "auto" | "smooth";
-    readonly block?: "center" | "nearest" | "start" | "end";
-  }) => void;
-} {
-  return (
-    typeof node === "object" &&
-    node !== null &&
-    "scrollIntoView" in node &&
-    typeof node.scrollIntoView === "function"
-  );
-}
-
-function resolveStepTarget(step: CoachmarkStep | undefined): unknown {
-  if (step === undefined) {
-    return null;
-  }
-  if (step.targetRef !== undefined && step.targetRef.current !== null) {
-    return step.targetRef.current;
-  }
-  if (step.targetSelector !== undefined && step.targetSelector.length > 0) {
-    const doc = getHostDocument();
-    if (doc !== undefined && doc !== null) {
-      try {
-        return doc.querySelector(step.targetSelector);
-      } catch {
-        return null;
-      }
-    }
-  }
-  return null;
-}
-
-function readElementRect(node: unknown): BoundingRect | null {
-  if (!hasBoundingRect(node)) {
-    return null;
-  }
-  const rect = node.getBoundingClientRect();
-  return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-}
+import type { CoachmarkProps } from "../types/coachmark_props.js";
+import type { CoachmarkState } from "../types/coachmark_state.js";
 
 export function Coachmark(props: CoachmarkProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
+  const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-  const presence = usePresence(props.open, { exitDurationMs: 160 });
+  const cardRef = useRef<unknown>(null);
+
+  const { open: isOpen, setOpen } = useControlledOpen({
+    componentName: "Coachmark",
+    open: props.open,
+    defaultOpen: props.defaultOpen,
+    onOpenChange: props.onOpenChange,
+  });
+
+  const presence = usePresence(isOpen, { exitDurationMs: 160, elementRef: cardRef });
   const isExiting = presence.phase === "exiting";
 
-  const [uncontrolledStep, setUncontrolledStep] = useState(props.defaultStep ?? 0);
-  const [targetRect, setTargetRect] = useState<BoundingRect | null>(null);
-  const [cardRect, setCardRect] = useState<BoundingRect>(DEFAULT_FLOATING_RECT);
-  const [hoveredBtn, setHoveredBtn] = useState<"skip" | "back" | "next" | null>(null);
-  const [focusedBtn, setFocusedBtn] = useState<"skip" | "back" | "next" | null>(null);
-  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const [state, controller] = useMvcController<CoachmarkState, CoachmarkController>(
+    () => new CoachmarkController(props.defaultStep ?? 0),
+  );
+
+  const { uncontrolledStep, targetRect, cardRect, hoveredBtn, focusedBtn } = state;
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const descriptionId = useId();
   const nextButtonRef = useRef<unknown>(null);
@@ -122,29 +74,26 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
   const isControlled = props.currentStep !== undefined;
   const maxStepIndex = Math.max(0, props.steps.length - 1);
   const rawStep = isControlled ? props.currentStep : uncontrolledStep;
-  const activeIndex = Math.min(maxStepIndex, Math.max(0, rawStep));
+  const activeIndex = CoachmarkController.clampStep(rawStep, props.steps.length);
   const currentStepObj = props.steps[activeIndex];
 
   const { onStepChange, onFinish, onSkip } = props;
 
   const commitStep = useCallback(
     (nextIndex: number): void => {
-      const clamped = Math.min(maxStepIndex, Math.max(0, nextIndex));
-      if (!isControlled) {
-        setUncontrolledStep(clamped);
-      }
+      const clamped = controller.commitStep(nextIndex, props.steps.length, isControlled);
       if (onStepChange !== undefined) {
         onStepChange(clamped);
       }
     },
-    [maxStepIndex, isControlled, onStepChange],
+    [controller, props.steps.length, isControlled, onStepChange],
   );
 
   const handleBack = useCallback((): void => {
     if (activeIndex > 0) {
       if (activeIndex === 1) {
         // The Back button unmounts on the first step; keep focus inside the dialog.
-        focusDomElement(nextButtonRef.current);
+        DomInteractionController.focusDomElement(nextButtonRef.current);
       }
       commitStep(activeIndex - 1);
     }
@@ -152,46 +101,50 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
 
   const handleNext = useCallback((): void => {
     if (activeIndex >= maxStepIndex) {
-      if (onFinish !== undefined) {
+      if (setOpen(false, "item-press") && onFinish !== undefined) {
         onFinish();
       }
       return;
     }
     commitStep(activeIndex + 1);
-  }, [activeIndex, maxStepIndex, onFinish, commitStep]);
+  }, [activeIndex, maxStepIndex, onFinish, commitStep, setOpen]);
 
   const handleSkip = useCallback((): void => {
-    if (onSkip !== undefined) {
+    if (setOpen(false, "close-button") && onSkip !== undefined) {
       onSkip();
     }
-  }, [onSkip]);
+  }, [onSkip, setOpen]);
 
   const handleKeyDown = useCallback(
     (event: { readonly key: string; readonly preventDefault: () => void }): void => {
       if (event.key === "Escape") {
         event.preventDefault();
-        handleSkip();
+        if (setOpen(false, "escape-key") && onSkip !== undefined) {
+          onSkip();
+        }
       }
     },
-    [handleSkip],
+    [onSkip, setOpen],
   );
 
   useEffect(() => {
-    const hostDocument = getHostDocument();
-    if (!props.open || hostDocument === undefined || hostDocument === null) {
+    const hostDocument = DomInteractionController.getHostDocument();
+    if (!isOpen || hostDocument === undefined) {
       return undefined;
     }
     const onDocumentKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
-        handleSkip();
+        if (setOpen(false, "escape-key") && onSkip !== undefined) {
+          onSkip();
+        }
       }
     };
     hostDocument.addEventListener("keydown", onDocumentKeyDown);
     return (): void => {
       hostDocument.removeEventListener("keydown", onDocumentKeyDown);
     };
-  }, [props.open, handleSkip]);
+  }, [isOpen, onSkip, setOpen]);
 
   const targetRef = currentStepObj?.targetRef;
   const targetSelector = currentStepObj?.targetSelector;
@@ -200,37 +153,31 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
 
   useEffect(() => {
     const syncTargetRect = (): void => {
-      if (!props.open) {
+      if (!isOpen) {
         // Keep the last rect while the exit animation runs so the card stays anchored in its
         // portal; only forget it once the coachmark has unmounted.
         if (!isPresenceMounted) {
-          setTargetRect(null);
+          controller.setTargetRect(null);
         }
         return;
       }
-      const el = resolveStepTarget(currentStepObj);
+      const el = CoachmarkController.resolveStepTarget(currentStepObj);
       if (el === null || el === undefined) {
-        setTargetRect(null);
+        controller.setTargetRect(null);
         return;
       }
-      setTargetRect(readElementRect(el));
+      controller.setTargetRect(CoachmarkController.readElementRect(el));
     };
 
-    if (props.open) {
-      const targetEl = resolveStepTarget(currentStepObj);
-      if (hasScrollIntoView(targetEl)) {
-        try {
-          targetEl.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
-        } catch {
-          // Ignore scrollIntoView errors in non-browser test environments.
-        }
-      }
+    if (isOpen) {
+      const targetEl = CoachmarkController.resolveStepTarget(currentStepObj);
+      CoachmarkController.scrollTargetIntoView(targetEl, reducedMotion);
     }
 
     syncTargetRect();
 
-    const win = getHostWindow();
-    if (!props.open || win === undefined || win === null) {
+    const win = CoachmarkController.getHostWindow();
+    if (!isOpen || win === undefined) {
       return undefined;
     }
     win.addEventListener("resize", syncTargetRect);
@@ -240,48 +187,45 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
       win.removeEventListener("scroll", syncTargetRect, true);
     };
   }, [
-    props.open,
+    isOpen,
     isPresenceMounted,
     currentStepObj,
     targetRef,
     targetSelector,
     activeIndex,
     reducedMotion,
+    controller,
   ]);
 
   const hasTargetRect = targetRect !== null;
 
   useEffect(() => {
     // The spotlight variant is modal: move focus into it once it is mounted in its portal.
-    if (props.open && hasTargetRect) {
-      focusDomElement(nextButtonRef.current);
+    if (isOpen && hasTargetRect) {
+      DomInteractionController.focusDomElement(nextButtonRef.current);
     }
-  }, [props.open, hasTargetRect]);
+  }, [isOpen, hasTargetRect]);
 
-  const handleCardMeasure = useCallback((rect: BoundingRect): void => {
-    if (rect.width > 0 && rect.height > 0) {
-      setCardRect(rect);
-    }
-  }, []);
+  const handleCardMeasure = useCallback(
+    (rect: BoundingRect): void => {
+      controller.handleCardMeasure(rect);
+    },
+    [controller],
+  );
 
-  const spotlightPad = currentStepObj?.spotlightPadding ?? DEFAULT_SPOTLIGHT_PADDING;
-  const spotlightRect = useMemo((): BoundingRect => {
-    if (targetRect === null) {
-      return ZERO_RECT;
-    }
-    return {
-      x: Math.max(0, targetRect.x - spotlightPad),
-      y: Math.max(0, targetRect.y - spotlightPad),
-      width: Math.max(0, targetRect.width + spotlightPad * 2),
-      height: Math.max(0, targetRect.height + spotlightPad * 2),
-    };
-  }, [targetRect, spotlightPad]);
+  const spotlightPad =
+    currentStepObj?.spotlightPadding ?? CoachmarkController.DEFAULT_SPOTLIGHT_PADDING;
+  const spotlightRect = useMemo(
+    (): BoundingRect => CoachmarkController.computeSpotlightRect(targetRect, spotlightPad),
+    [targetRect, spotlightPad],
+  );
 
   const floatingPos = useFloatingPosition({
     open: isPresenceMounted && targetRect !== null,
     anchorRect: spotlightRect,
     floatingRect: cardRect,
     placement: currentStepObj?.placement ?? "bottom",
+    direction,
     offset: 12,
     padding: 12,
   });
@@ -386,10 +330,13 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
       ariaDescribedBy={descriptionId}
       ariaLabel={props.ariaLabel ?? current.title}
       ariaModal={hasSpotlightTarget}
+      dataAttributes={{ ...presence.dataAttributes, ...floatingPos.floatingDataAttributes }}
       id={props.id}
+      inert={presence.exitingProps.inert}
       onKeyDown={handleKeyDown}
+      ref={cardRef}
       role="dialog"
-      style={{ display: "inline-flex" }}
+      style={{ display: "inline-flex", pointerEvents: presence.exitingProps.style?.pointerEvents }}
       tabIndex={-1}
       testId={props.testId}
     >
@@ -427,7 +374,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                 style={{
                   fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                   color: toneRamp.step11,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-target` : undefined}
@@ -442,7 +389,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
               style={{
                 fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.xs.fontSize,
-                fontWeight: resolveFontWeight(config.typography.weights.medium),
+                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 fontVariantNumeric: "tabular-nums",
                 color: schemeTokens.foregroundMuted,
               }}
@@ -459,8 +406,9 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                 fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                 fontSize: tokens.typography.md.fontSize,
                 lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-                fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                 color: schemeTokens.foreground,
+                textWrap: config.typography.textWrapHeadings,
               }}
             >
               {current.title}
@@ -473,6 +421,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                 fontSize: tokens.typography.sm.fontSize,
                 lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 color: schemeTokens.foregroundMuted,
+                textWrap: config.typography.textWrapBody,
               }}
             >
               {current.description}
@@ -525,16 +474,16 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
             <Box style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               <PressablePrimitive
                 onBlur={() => {
-                  setFocusedBtn((prev) => (prev === "skip" ? null : prev));
+                  controller.handleBlur("skip");
                 }}
                 onFocus={() => {
-                  setFocusedBtn(focusModality.shouldShowFocusRing() ? "skip" : null);
+                  controller.handleFocus("skip", focusModality.shouldShowFocusRing());
                 }}
                 onHoverIn={() => {
-                  setHoveredBtn("skip");
+                  controller.handleHoverIn("skip");
                 }}
                 onHoverOut={() => {
-                  setHoveredBtn((prev) => (prev === "skip" ? null : prev));
+                  controller.handleHoverOut("skip");
                 }}
                 onPress={handleSkip}
                 style={{
@@ -548,7 +497,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                   boxShadow: focusedBtn === "skip" ? focusRingShadow : undefined,
                   color: schemeTokens.foregroundMuted,
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: resolveFontWeight(config.typography.weights.medium),
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                   transition: !isMotionReduced
                     ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                     : undefined,
@@ -561,7 +510,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                   style={{
                     fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                     color: schemeTokens.foregroundMuted,
                   }}
                 >
@@ -571,16 +520,16 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
               {!isFirst ? (
                 <PressablePrimitive
                   onBlur={() => {
-                    setFocusedBtn((prev) => (prev === "back" ? null : prev));
+                    controller.handleBlur("back");
                   }}
                   onFocus={() => {
-                    setFocusedBtn(focusModality.shouldShowFocusRing() ? "back" : null);
+                    controller.handleFocus("back", focusModality.shouldShowFocusRing());
                   }}
                   onHoverIn={() => {
-                    setHoveredBtn("back");
+                    controller.handleHoverIn("back");
                   }}
                   onHoverOut={() => {
-                    setHoveredBtn((prev) => (prev === "back" ? null : prev));
+                    controller.handleHoverOut("back");
                   }}
                   onPress={handleBack}
                   style={{
@@ -596,7 +545,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                     boxShadow: focusedBtn === "back" ? focusRingShadow : undefined,
                     color: schemeTokens.foreground,
                     fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                     transition: !isMotionReduced
                       ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                       : undefined,
@@ -610,26 +559,28 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
                       color: schemeTokens.foreground,
                     }}
                   >
-                    {props.backLabel ?? "Back"}
+                    {props.backLabel ?? messages.previous}
                   </TextPrimitive>
                 </PressablePrimitive>
               ) : null}
               <PressablePrimitive
                 onBlur={() => {
-                  setFocusedBtn((prev) => (prev === "next" ? null : prev));
+                  controller.handleBlur("next");
                 }}
                 onFocus={() => {
-                  setFocusedBtn(focusModality.shouldShowFocusRing() ? "next" : null);
+                  controller.handleFocus("next", focusModality.shouldShowFocusRing());
                 }}
                 onHoverIn={() => {
-                  setHoveredBtn("next");
+                  controller.handleHoverIn("next");
                 }}
                 onHoverOut={() => {
-                  setHoveredBtn((prev) => (prev === "next" ? null : prev));
+                  controller.handleHoverOut("next");
                 }}
                 onPress={handleNext}
                 ref={nextButtonRef}
@@ -643,7 +594,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                   boxShadow: focusedBtn === "next" ? focusRingShadow : undefined,
                   color: toneRamp.onSolid,
                   fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                   transition: !isMotionReduced
                     ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                     : undefined,
@@ -656,11 +607,11 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                   style={{
                     fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
                     fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                     color: toneRamp.onSolid,
                   }}
                 >
-                  {isLast ? (props.finishLabel ?? "Finish") : (props.nextLabel ?? "Next")}
+                  {isLast ? (props.finishLabel ?? "Finish") : (props.nextLabel ?? messages.next)}
                 </TextPrimitive>
               </PressablePrimitive>
             </Box>
@@ -718,6 +669,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
       </Box>
       <Box
         style={{
+          ...floatingPos.floatingCssVars,
           position: "fixed",
           left: 0,
           top: 0,

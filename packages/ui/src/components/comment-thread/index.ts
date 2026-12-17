@@ -1,5 +1,21 @@
-export { CommentThread } from "./components/comment-thread.js";
+export { CommentItem } from "./components/CommentItem.js";
+export { CommentThread } from "./components/CommentThread.js";
+export { CommentItemController } from "./controllers/comment_item_controller.js";
+export { CommentThreadController } from "./controllers/comment_thread_controller.js";
+export { CommentItemModel } from "./models/comment_item_model.js";
+export { CommentThreadModel } from "./models/comment_thread_model.js";
+export { CommentItemStyleResolver } from "./styles/comment_item_style_resolver.js";
+export { CommentThreadStyleResolver } from "./styles/comment_thread_style_resolver.js";
+export { countNestedReplies } from "./utils/count_nested_replies.js";
 
-export type { CommentNode } from "./types/comment-node.js";
-export type { CommentReaction } from "./types/comment-reaction.js";
-export type { CommentThreadProps } from "./types/comment-thread-props.js";
+export type { CommentItemProps } from "./types/comment_item_props.js";
+export type { CommentItemState } from "./types/comment_item_state.js";
+export type { CommentItemStyleInput } from "./types/comment_item_style_input.js";
+export type { CommentItemStyles } from "./types/comment_item_styles.js";
+export type { CommentNode } from "./types/comment_node.js";
+export type { CommentReaction } from "./types/comment_reaction.js";
+export type { CommentThreadOptions } from "./types/comment_thread_options.js";
+export type { CommentThreadProps } from "./types/comment_thread_props.js";
+export type { CommentThreadState } from "./types/comment_thread_state.js";
+export type { CommentThreadStyleInput } from "./types/comment_thread_style_input.js";
+export type { CommentThreadStyles } from "./types/comment_thread_styles.js";

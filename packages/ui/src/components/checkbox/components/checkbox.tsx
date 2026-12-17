@@ -1,47 +1,22 @@
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useContext, useId, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
-import { Box, PressablePrimitive, Icon, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { Box, Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import { CheckboxController } from "../controllers/checkbox_controller.js";
+import { CheckboxStyleResolver } from "../styles/checkbox_style_resolver.js";
 
 import type { ReactElement } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
-import type { CheckboxProps } from "../types/checkbox-props.js";
-
-const INDICATOR_SIZE_BY_SIZE: Readonly<Record<"sm" | "md" | "lg", number>> = {
-  sm: 16,
-  md: 20,
-  lg: 24,
-};
-
-const ICON_SIZE_BY_SIZE: Readonly<Record<"sm" | "md" | "lg", number>> = { sm: 11, md: 14, lg: 16 };
-
-function deriveCheckboxSurfaceState(
-  disabled: boolean,
-  activePress: boolean,
-  selected: boolean,
-  hovered: boolean,
-): SurfaceInteractionState {
-  if (disabled) {
-    return "disabled";
-  }
-  if (activePress) {
-    return "press";
-  }
-  if (selected) {
-    return "selected";
-  }
-  if (hovered) {
-    return "hover";
-  }
-  return "rest";
-}
+import type { CheckboxProps } from "../types/checkbox_props.js";
+import type { CheckboxState } from "../types/checkbox_state.js";
 
 export function Checkbox(props: CheckboxProps): ReactElement {
   const config = useVolouxConfig();
@@ -52,27 +27,38 @@ export function Checkbox(props: CheckboxProps): ReactElement {
   const haptics = useHaptics(config.interaction.haptics);
 
   const generatedDescriptionId = useId();
-  const [uncontrolledChecked, setUncontrolledChecked] = useState(props.defaultChecked === true);
-  const [hovered, setHovered] = useState(false);
-  const [activePress, setActivePress] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const formField = useContext(FormFieldContext);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const isControlled = props.checked !== undefined;
-  const isChecked = props.checked ?? uncontrolledChecked;
+  const isDisabled = props.disabled === true || formField?.disabled === true;
+  const isInvalid = formField?.invalid === true;
+  const isRequired = formField?.required === true;
   const isIndeterminate = props.indeterminate === true;
-  const isDisabled = props.disabled === true;
-  const isFilled = isChecked || isIndeterminate;
   const tone = props.tone ?? "brand";
   const size = props.size ?? "md";
 
-  const indicatorSize = INDICATOR_SIZE_BY_SIZE[size];
-  const iconSize = ICON_SIZE_BY_SIZE[size];
+  const [state, controller] = useMvcController<CheckboxState, CheckboxController>(
+    () => new CheckboxController(props.checked ?? props.defaultChecked === true, isControlled),
+    (instance) => {
+      instance.syncOptions({
+        controlled: isControlled,
+        checked: props.checked,
+        indeterminate: isIndeterminate,
+        disabled: isDisabled,
+        onCheckedChange: props.onCheckedChange,
+      });
+    },
+  );
+
+  const isChecked = state.checked;
+  const isFilled = controller.isFilled();
+  const { indicatorSize, iconSize } = CheckboxStyleResolver.resolveMetrics(size);
   const typo = tokens.typography[size];
 
   const pressMotion = usePressMotion({
-    pressed: activePress,
-    hovered,
+    pressed: state.pressed,
+    hovered: state.hovered,
     disabled: isDisabled,
     pressScale: config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
@@ -80,53 +66,38 @@ export function Checkbox(props: CheckboxProps): ReactElement {
     reducedMotion,
   });
 
-  const surfaceState = deriveCheckboxSurfaceState(isDisabled, activePress, isFilled, hovered);
-
-  const { onCheckedChange } = props;
+  const surfaceState = controller.deriveSurfaceState();
 
   const handlePress = useCallback((): void => {
-    if (isDisabled) {
-      return;
-    }
-    const next = isIndeterminate ? true : !isChecked;
-    if (!isControlled) {
-      setUncontrolledChecked(next);
-    }
-    haptics.trigger("selection");
-    if (onCheckedChange !== undefined) {
-      onCheckedChange(next);
-    }
-  }, [isDisabled, isIndeterminate, isChecked, isControlled, haptics, onCheckedChange]);
+    controller.handlePress(() => {
+      haptics.trigger("selection");
+    });
+    formField?.notifyChange(!state.checked);
+  }, [controller, formField, haptics, state.checked]);
 
   const handlePressIn = useCallback((): void => {
-    if (!isDisabled) {
-      setActivePress(true);
-    }
-  }, [isDisabled]);
+    controller.handlePressIn();
+  }, [controller]);
 
   const handlePressOut = useCallback((): void => {
-    setActivePress(false);
-  }, []);
+    controller.handlePressOut();
+  }, [controller]);
 
   const handleHoverIn = useCallback((): void => {
-    if (!isDisabled) {
-      setHovered(true);
-    }
-  }, [isDisabled]);
+    controller.handleHoverIn();
+  }, [controller]);
 
   const handleHoverOut = useCallback((): void => {
-    setHovered(false);
-    setActivePress(false);
-  }, []);
+    controller.handleHoverOut();
+  }, [controller]);
 
   const handleFocus = useCallback((): void => {
-    setFocused(shouldShowFocusRing());
-  }, [shouldShowFocusRing]);
+    controller.handleFocus(shouldShowFocusRing());
+  }, [controller, shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
-    setFocused(false);
-    setActivePress(false);
-  }, []);
+    controller.handleBlur();
+  }, [controller]);
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -147,19 +118,28 @@ export function Checkbox(props: CheckboxProps): ReactElement {
     return base;
   }, [props.description, props.style, tokens.spacing, isDisabled]);
 
-  const descriptionId =
-    props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined);
+  const descriptionId = mergeDescribedBy(
+    props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined),
+    formField?.describedBy,
+  );
   const ariaChecked: boolean | "mixed" = isIndeterminate ? "mixed" : isChecked;
   const indicatorRadius = Math.min(tokens.radii.xs, Math.round(indicatorSize * 0.25));
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   return (
     <PressablePrimitive
       ariaChecked={ariaChecked}
       ariaDescribedBy={descriptionId}
+      ariaErrorMessage={isInvalid ? formField.errorId : undefined}
+      ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={props.ariaLabel}
+      ariaRequired={isRequired ? true : undefined}
       disabled={isDisabled}
-      id={props.id}
-      onBlur={handleBlur}
+      id={props.id ?? formField?.fieldId}
+      onBlur={() => {
+        handleBlur();
+        formField?.notifyBlur(isChecked);
+      }}
       onFocus={handleFocus}
       onHoverIn={handleHoverIn}
       onHoverOut={handleHoverOut}
@@ -186,7 +166,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
         <SurfaceFrame
           as="span"
           emphasis={isFilled ? "solid" : "outline"}
-          focused={focused}
+          focused={state.focused}
           radius={indicatorRadius}
           state={surfaceState}
           style={{
@@ -247,10 +227,10 @@ export function Checkbox(props: CheckboxProps): ReactElement {
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontFamily,
                 fontSize: typo.fontSize,
-                lineHeight: `${typo.lineHeight}px`,
-                fontWeight: resolveFontWeight(config.typography.weights.medium),
+                lineHeight: `${String(typo.lineHeight)}px`,
+                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.foreground,
               }}
             >
@@ -262,9 +242,9 @@ export function Checkbox(props: CheckboxProps): ReactElement {
               as="span"
               id={generatedDescriptionId}
               style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                fontFamily,
                 fontSize: tokens.typography.sm.fontSize,
-                lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 color: schemeTokens.foregroundMuted,
               }}
             >

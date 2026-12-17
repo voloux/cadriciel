@@ -1,41 +1,52 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { resolveFocusRingShadow } from "../../../utils/resolve-focus-ring-shadow.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { ChipController } from "../controllers/chip_controller.js";
 
 import type { ReactElement } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { ChipProps } from "../types/chip-props.js";
+import type { ChipProps } from "../types/chip_props.js";
+import type { ChipState } from "../types/chip_state.js";
 
 export function Chip(props: ChipProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { messages } = useVolouxMessages();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
-
-  const [hovered, setHovered] = useState(false);
-  const [pressed, setPressed] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [removeHovered, setRemoveHovered] = useState(false);
-  const [removeFocused, setRemoveFocused] = useState(false);
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const variant = props.variant ?? "filter";
   const selected = props.selected === true;
   const disabled = props.disabled === true;
+  const isAccessibleDisabled = props.accessibleDisabled === true;
   const tone = props.tone ?? (selected ? "brand" : "neutral");
   const emphasis = selected ? "soft" : "outline";
   const ramp = schemeTokens.ramps[tone];
-  const focusRingShadow = resolveFocusRingShadow(config.interaction.focusRing, schemeTokens);
+  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
+
+  const [state, controller] = useMvcController<ChipState, ChipController>(
+    () => new ChipController(disabled),
+    (instance) => {
+      instance.syncDisabled(disabled);
+    },
+  );
+
+  const { hovered, pressed, focused, removeHovered, removeFocused } = state;
 
   const pressMotion = usePressMotion({
     pressed,
@@ -72,7 +83,7 @@ export function Chip(props: ChipProps): ReactElement {
       if (disabled || onRemove === undefined) {
         return;
       }
-      if (event.key === "Delete" || event.key === "Backspace") {
+      if (ChipController.shouldRemoveOnKey(event.key)) {
         event.preventDefault();
         onRemove();
       }
@@ -96,7 +107,7 @@ export function Chip(props: ChipProps): ReactElement {
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-      fontWeight: resolveFontWeight(config.typography.weights.medium),
+      fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
       opacity: pressMotion.opacity,
       boxShadow: focused ? focusRingShadow : undefined,
       transform: !isMotionReduced
@@ -183,14 +194,7 @@ export function Chip(props: ChipProps): ReactElement {
     );
   }
 
-  let surfaceState: "disabled" | "hover" | "press" | "rest" = "rest";
-  if (disabled) {
-    surfaceState = "disabled";
-  } else if (pressed) {
-    surfaceState = "press";
-  } else if (hovered) {
-    surfaceState = "hover";
-  }
+  const surfaceState = controller.resolveSurfaceState();
 
   return (
     <Box
@@ -209,35 +213,29 @@ export function Chip(props: ChipProps): ReactElement {
         tone={tone}
       >
         <PressablePrimitive
+          accessibleDisabled={disabled && isAccessibleDisabled}
           ariaLabel={props.ariaLabel ?? props.label}
           ariaPressed={variant === "filter" || variant === "choice" ? selected : undefined}
-          disabled={disabled}
+          disabled={disabled && !isAccessibleDisabled}
           onBlur={() => {
-            setFocused(false);
+            controller.handleBlur();
           }}
           onFocus={() => {
-            if (!disabled) {
-              setFocused(focusModality.shouldShowFocusRing());
-            }
+            controller.handleFocus(focusModality.shouldShowFocusRing());
           }}
           onHoverIn={() => {
-            if (!disabled) {
-              setHovered(true);
-            }
+            controller.handleHoverIn();
           }}
           onHoverOut={() => {
-            setHovered(false);
-            setPressed(false);
+            controller.handleHoverOut();
           }}
           onKeyDown={handleKeyDown}
           onPress={handlePress}
           onPressIn={() => {
-            if (!disabled) {
-              setPressed(true);
-            }
+            controller.handlePressIn();
           }}
           onPressOut={() => {
-            setPressed(false);
+            controller.handlePressOut();
           }}
           style={{
             display: "inline-flex",
@@ -250,7 +248,7 @@ export function Chip(props: ChipProps): ReactElement {
             backgroundColor: "transparent",
             color: "inherit",
             fontSize: tokens.typography.xs.fontSize,
-            fontWeight: resolveFontWeight(config.typography.weights.medium),
+            fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
           }}
           testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
           type="button"
@@ -260,23 +258,23 @@ export function Chip(props: ChipProps): ReactElement {
         </PressablePrimitive>
         {onRemove !== undefined ? (
           <PressablePrimitive
-            ariaLabel={props.removeAriaLabel ?? `Remove ${props.label}`}
-            disabled={disabled}
+            accessibleDisabled={disabled && isAccessibleDisabled}
+            ariaLabel={
+              props.removeAriaLabel ?? formatMessage(messages.removeItem, { label: props.label })
+            }
+            disabled={disabled && !isAccessibleDisabled}
+            expandHitTarget
             onBlur={() => {
-              setRemoveFocused(false);
+              controller.handleRemoveBlur();
             }}
             onFocus={() => {
-              if (!disabled) {
-                setRemoveFocused(focusModality.shouldShowFocusRing());
-              }
+              controller.handleRemoveFocus(focusModality.shouldShowFocusRing());
             }}
             onHoverIn={() => {
-              if (!disabled) {
-                setRemoveHovered(true);
-              }
+              controller.handleRemoveHoverIn();
             }}
             onHoverOut={() => {
-              setRemoveHovered(false);
+              controller.handleRemoveHoverOut();
             }}
             onPress={handleRemove}
             style={{

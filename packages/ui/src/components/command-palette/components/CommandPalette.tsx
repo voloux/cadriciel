@@ -1,0 +1,974 @@
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+import { composeRefs, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  FocusScopePrimitive,
+  Icon,
+  PlatformDetectorController,
+  PortalPrimitive,
+  PressablePrimitive,
+  TextInputPrimitive,
+  TextPrimitive,
+} from "@voloux/ui/primitives";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
+
+import { useBodyScrollLock } from "../../../hooks/use_body_scroll_lock.js";
+import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
+import { useKeyboardShortcut } from "../../../hooks/use_keyboard_shortcut.js";
+import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { Highlight } from "../../highlight/index.js";
+import { Kbd } from "../../kbd/index.js";
+import { CommandPaletteController } from "../controllers/command_palette_controller.js";
+import { CommandPaletteStyleResolver } from "../styles/command_palette_style_resolver.js";
+import { StaggeredPaletteRow } from "./StaggeredPaletteRow.js";
+
+import type { ReactElement } from "react";
+
+import type { OpenChangeDetails } from "@voloux/ui/core";
+
+import type { CommandPaletteItem } from "../types/command_palette_item.js";
+import type { CommandPaletteProps } from "../types/command_palette_props.js";
+import type { CommandPaletteState } from "../types/command_palette_state.js";
+
+export function CommandPalette(props: CommandPaletteProps): ReactElement | null {
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const { direction, reducedTransparency } = useVolouxContext();
+  const { messages } = useVolouxMessages();
+  const reducedMotion = useReducedMotion();
+  const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
+  const schemeTokens = tokens[scheme];
+  const tactile = useTactileFeedback();
+  const isApplePlatform = useSyncExternalStore(
+    CommandPaletteController.subscribePlatformNoop,
+    PlatformDetectorController.isApplePlatform,
+    CommandPaletteController.getServerApplePlatformSnapshot,
+  );
+
+  const { open: isOpen, setOpen } = useControlledOpen({
+    componentName: "CommandPalette",
+    open: props.open,
+    defaultOpen: props.defaultOpen,
+    onOpenChange: props.onOpenChange,
+  });
+
+  const handleShortcutToggle = useCallback((): void => {
+    setOpen(!isOpen, "trigger-press");
+  }, [isOpen, setOpen]);
+
+  useKeyboardShortcut({
+    combo: "Mod+K",
+    enabled: props.enableShortcut === true,
+    allowInEditable: true,
+    handler: handleShortcutToggle,
+  });
+
+  const prevOpenRef = useRef(isOpen);
+  useEffect(() => {
+    if (!prevOpenRef.current && isOpen) {
+      tactile.trigger("impactLight");
+    }
+    prevOpenRef.current = isOpen;
+  }, [isOpen, tactile]);
+
+  useBodyScrollLock(isOpen);
+
+  const generatedId = useId();
+  const rootId = props.id ?? `voloux-command-palette-${generatedId}`;
+  const listboxId = `${rootId}-listbox`;
+  const optionRefs = useRef<Map<string, unknown>>(new Map());
+  const inputRef = useRef<unknown>(null);
+  const panelRef = useRef<unknown>(null);
+
+  const [asyncItems, setAsyncItems] = useState<readonly CommandPaletteItem[]>([]);
+  const [asyncLoading, setAsyncLoading] = useState(false);
+  const [asyncError, setAsyncError] = useState<string | null>(null);
+
+  const mergedItems = useMemo((): readonly CommandPaletteItem[] => {
+    if (asyncItems.length === 0) {
+      return props.items;
+    }
+    const existingIds = new Set(props.items.map((item) => item.id));
+    const additions = asyncItems.filter((item) => !existingIds.has(item.id));
+    return additions.length > 0 ? [...props.items, ...additions] : props.items;
+  }, [props.items, asyncItems]);
+
+  const modelOptions = { open: isOpen, items: mergedItems, recentIds: props.recentIds };
+
+  const [state, controller] = useMvcController<CommandPaletteState, CommandPaletteController>(
+    () => new CommandPaletteController(modelOptions),
+    (ctrl) => {
+      ctrl.syncOptions(modelOptions);
+    },
+  );
+
+  const { onAsyncSearch, asyncDebounceMs = 150 } = props;
+  const currentQuery = state.query;
+  useEffect(() => {
+    if (!isOpen || onAsyncSearch === undefined) {
+      return undefined;
+    }
+    const trimmed = currentQuery.trim();
+    const abortController = new AbortController();
+    const timer = setTimeout(
+      () => {
+        setAsyncLoading(true);
+        setAsyncError(null);
+        const run = async (): Promise<void> => {
+          try {
+            const results = await onAsyncSearch(trimmed, abortController.signal);
+            if (!abortController.signal.aborted) {
+              setAsyncItems(results);
+              setAsyncLoading(false);
+            }
+          } catch (error: unknown) {
+            if (!abortController.signal.aborted) {
+              setAsyncError(error instanceof Error ? error.message : messages.loading);
+              setAsyncLoading(false);
+            }
+          }
+        };
+        void run();
+      },
+      Math.max(0, asyncDebounceMs),
+    );
+    return (): void => {
+      clearTimeout(timer);
+      abortController.abort();
+    };
+  }, [asyncDebounceMs, currentQuery, isOpen, messages.loading, onAsyncSearch]);
+
+  const presence = usePresence(isOpen, { exitDurationMs: 140, elementRef: panelRef });
+  const isExiting = presence.phase === "exiting";
+
+  const { onSelect } = props;
+  const forwardOpenChange = useCallback(
+    (nextOpen: boolean, details?: OpenChangeDetails): void => {
+      const accepted = setOpen(nextOpen, details?.reason ?? "programmatic", details?.event);
+      if (!accepted) {
+        details?.cancel();
+      }
+    },
+    [setOpen],
+  );
+
+  const activeOptionId = useMemo(
+    () => (state.activeItemId !== undefined ? `${rootId}-item-${state.activeItemId}` : undefined),
+    [state.activeItemId, rootId],
+  );
+
+  useEffect(() => {
+    if (!isOpen || state.activeItemId === undefined) {
+      return;
+    }
+    CommandPaletteController.scrollNodeIntoView(optionRefs.current.get(state.activeItemId));
+  }, [isOpen, state.activeItemId]);
+
+  const handleClose = useCallback((): void => {
+    controller.close({
+      onOpenChange: forwardOpenChange,
+      onHaptic: tactile.trigger,
+      reason: "close-button",
+    });
+  }, [controller, forwardOpenChange, tactile.trigger]);
+
+  const handleEscapeClose = useCallback((): void => {
+    controller.close({
+      onOpenChange: forwardOpenChange,
+      onHaptic: tactile.trigger,
+      reason: "escape-key",
+    });
+  }, [controller, forwardOpenChange, tactile.trigger]);
+
+  const swipe = useSwipeGesture({
+    axis: "vertical",
+    allowPositive: true,
+    allowNegative: false,
+    onSwipeCommit: () => {
+      handleClose();
+    },
+  });
+
+  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const weights = CommandPaletteStyleResolver.resolveFontWeights(config);
+  const isRtl = direction === "rtl";
+
+  const backdropBlurStyle = useMemo(
+    () =>
+      CommandPaletteStyleResolver.resolveBackdropStyle({
+        config,
+        schemeTokens,
+        reducedTransparency,
+      }),
+    [config, schemeTokens, reducedTransparency],
+  );
+
+  const dialogStyle = useMemo(
+    () =>
+      CommandPaletteStyleResolver.resolveDialogStyle({
+        fontFamily,
+        isMotionReduced,
+        isExiting,
+        style: props.style,
+      }),
+    [fontFamily, isMotionReduced, isExiting, props.style],
+  );
+
+  if (!presence.isMounted) {
+    return null;
+  }
+
+  const scrimAnimation = CommandPaletteStyleResolver.resolveScrimAnimation(
+    isMotionReduced,
+    isExiting,
+  );
+  const pageAnimation = CommandPaletteStyleResolver.resolvePageAnimation(
+    isMotionReduced,
+    state.pageDirection,
+  );
+
+  const emptyMessage = (() => {
+    if (props.emptyMessage !== undefined) {
+      return props.emptyMessage;
+    }
+    if (state.query.trim().length > 0) {
+      return `No commands match '${state.query.trim()}'`;
+    }
+    return "No matching commands";
+  })();
+
+  return (
+    <PortalPrimitive
+      disabled={props.portalDisabled}
+      layer={config.layout.zIndex.modal}
+      onRequestClose={handleClose}
+      visible={presence.isMounted}
+    >
+      <Box
+        dataAttributes={presence.dataAttributes}
+        inert={presence.exitingProps.inert}
+        style={{
+          position: "fixed",
+          inset: 0,
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "center",
+          paddingTop: 72,
+          paddingInline: tokens.spacing["4"] ?? 16,
+          zIndex: config.layout.zIndex.modal,
+          pointerEvents: presence.exitingProps.style?.pointerEvents,
+          boxSizing: "border-box",
+        }}
+        testId={props.testId !== undefined ? `${props.testId}-overlay` : undefined}
+      >
+        <Box
+          ariaHidden
+          onClick={() => {
+            controller.handleScrimClick({
+              onOpenChange: forwardOpenChange,
+              onHaptic: tactile.trigger,
+            });
+          }}
+          onPointerDown={() => {
+            controller.markScrimPointerDown();
+          }}
+          style={{ position: "fixed", inset: 0, ...backdropBlurStyle, animation: scrimAnimation }}
+          testId={props.testId !== undefined ? `${props.testId}-scrim` : undefined}
+        />
+
+        <FocusScopePrimitive
+          autoFocus
+          onEscapeKeyDown={handleEscapeClose}
+          restoreFocus
+          style={{ position: "relative", width: "100%", maxWidth: 560, zIndex: 1 }}
+          trapped={isOpen}
+        >
+          <Box
+            ariaLabel={props.ariaLabel ?? "Command palette"}
+            ariaModal
+            dataAttributes={presence.dataAttributes}
+            id={rootId}
+            onClick={(event) => {
+              controller.handlePanelClick();
+              event.stopPropagation();
+            }}
+            onLostPointerCapture={(event) => {
+              swipe.handlers.onPointerCancel({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }}
+            onPointerCancel={(event) => {
+              swipe.handlers.onPointerCancel({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }}
+            onPointerDown={(event) => {
+              controller.markPanelPointerDown();
+              event.stopPropagation();
+              swipe.handlers.onPointerDown({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }}
+            onPointerMove={(event) => {
+              swipe.handlers.onPointerMove({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }}
+            onPointerUp={(event) => {
+              swipe.handlers.onPointerUp({
+                pointerId: event.pointerId ?? 0,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: event.currentTarget,
+              });
+            }}
+            ref={composeRefs(props.ref, panelRef)}
+            role="dialog"
+            style={{
+              ...dialogStyle,
+              transform:
+                swipe.offsetPx !== 0 ? `translate3d(0, ${String(swipe.offsetPx)}px, 0)` : undefined,
+              transition:
+                swipe.isSwiping || isMotionReduced
+                  ? "none"
+                  : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
+            testId={props.testId}
+          >
+            <SurfaceFrame
+              emphasis="soft"
+              radius={tokens.radii.lg}
+              style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
+              tier="floating"
+              tone="neutral"
+            >
+              <Box
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: tokens.spacing["2"] ?? 8,
+                  paddingInline: tokens.spacing["3.5"] ?? 14,
+                  paddingBlock: tokens.spacing["2.5"] ?? 10,
+                  borderWidth: 0,
+                  borderBottomWidth: 1,
+                  borderStyle: "solid",
+                  borderBottomColor: schemeTokens.borderSubtle,
+                }}
+              >
+                <Icon color={schemeTokens.foregroundMuted} name="search" size={16} />
+
+                {state.activeParent !== undefined ? (
+                  <PressablePrimitive
+                    ariaLabel={`Back from ${state.activeParent.label}`}
+                    onPress={() => {
+                      controller.popPage({
+                        inputNode: inputRef.current,
+                        onHaptic: tactile.trigger,
+                      });
+                    }}
+                    style={{
+                      display: "inline-flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                      paddingInline: 8,
+                      paddingBlock: 2,
+                      borderRadius: tokens.radii.sm,
+                      borderWidth: 0,
+                      backgroundColor: schemeTokens.ramps.neutral.step3,
+                      color: schemeTokens.foreground,
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-back` : undefined}
+                    type="button"
+                  >
+                    <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={12} />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        fontWeight: weights.medium,
+                      }}
+                    >
+                      {state.activeParent.label}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                ) : null}
+
+                <TextInputPrimitive
+                  ariaActiveDescendant={activeOptionId}
+                  ariaControls={listboxId}
+                  ariaExpanded
+                  ariaLabel={props.ariaLabel ?? "Search commands"}
+                  onChangeText={(nextText) => {
+                    controller.changeQuery(nextText);
+                  }}
+                  onKeyDown={(event) => {
+                    controller.handleKeyDown(event, {
+                      inputNode: inputRef.current,
+                      onSelect,
+                      onOpenChange: forwardOpenChange,
+                      onHaptic: tactile.trigger,
+                    });
+                  }}
+                  placeholder={props.placeholder ?? "Type a command or search..."}
+                  ref={inputRef}
+                  role="combobox"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    borderWidth: 0,
+                    outline: "none",
+                    backgroundColor: "transparent",
+                    color: schemeTokens.foreground,
+                    fontFamily,
+                    fontSize: tokens.typography.sm.fontSize,
+                    lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                    paddingBlock: 4,
+                  }}
+                  testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
+                  value={state.query}
+                />
+
+                <PressablePrimitive
+                  ariaLabel={messages.closeCommandPalette}
+                  expandHitTarget
+                  onHoverIn={() => {
+                    controller.setCloseHovered(true);
+                  }}
+                  onHoverOut={() => {
+                    controller.setCloseHovered(false);
+                  }}
+                  onPress={handleClose}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: 32,
+                    height: 32,
+                    flexShrink: 0,
+                    padding: 0,
+                    borderRadius: tokens.radii.sm,
+                    borderWidth: 0,
+                    backgroundColor: state.closeHovered
+                      ? schemeTokens.ramps.neutral.step3
+                      : "transparent",
+                    color: state.closeHovered
+                      ? schemeTokens.foreground
+                      : schemeTokens.foregroundMuted,
+                    transition: !isMotionReduced
+                      ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                      : undefined,
+                  }}
+                  testId={props.testId !== undefined ? `${props.testId}-close` : undefined}
+                  type="button"
+                >
+                  <Icon name="x-lg" size={14} />
+                </PressablePrimitive>
+              </Box>
+
+              <Box
+                ariaLabel="Command results"
+                id={listboxId}
+                key={state.activeParent?.id ?? "root"}
+                role="listbox"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 2,
+                  padding: tokens.spacing["1.5"] ?? 6,
+                  maxHeight: 320,
+                  overflowY: "auto",
+                  animation: pageAnimation,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
+              >
+                {asyncLoading ? (
+                  <Box
+                    ariaLive="polite"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingBlock: 8,
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-loading` : undefined}
+                  >
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        color: schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {props.loadingMessage ?? messages.loadingMore}
+                    </TextPrimitive>
+                  </Box>
+                ) : null}
+                {asyncError !== null ? (
+                  <Box
+                    role="alert"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingBlock: 8,
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-error` : undefined}
+                  >
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        color: schemeTokens.ramps.danger.step11,
+                      }}
+                    >
+                      {props.errorMessage ?? asyncError}
+                    </TextPrimitive>
+                  </Box>
+                ) : null}
+                {state.filteredItems.length === 0 ? (
+                  <Box
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: tokens.spacing["2"] ?? 8,
+                      paddingBlock: 24,
+                      paddingInline: 12,
+                      textAlign: "center",
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
+                  >
+                    <Icon color={schemeTokens.foregroundMuted} name="search" size={20} />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.sm.fontSize,
+                        color: schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {emptyMessage}
+                    </TextPrimitive>
+                    {state.query.trim().length > 0 ? (
+                      <PressablePrimitive
+                        onPress={() => {
+                          controller.clearSearch(inputRef.current);
+                        }}
+                        style={{
+                          display: "inline-flex",
+                          padding: 0,
+                          borderWidth: 0,
+                          backgroundColor: "transparent",
+                        }}
+                        testId={
+                          props.testId !== undefined ? `${props.testId}-clear-search` : undefined
+                        }
+                        type="button"
+                      >
+                        <SurfaceFrame
+                          as="span"
+                          emphasis={config.defaults.button.emphasis}
+                          radius={tokens.radii.sm}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            paddingInline: tokens.spacing["3"] ?? 12,
+                            paddingBlock: tokens.spacing["1.5"] ?? 6,
+                          }}
+                          tier="base"
+                          tone="neutral"
+                        >
+                          <TextPrimitive
+                            as="span"
+                            style={{
+                              fontFamily,
+                              fontSize: tokens.typography.xs.fontSize,
+                              fontWeight: weights.medium,
+                            }}
+                          >
+                            Clear search
+                          </TextPrimitive>
+                        </SurfaceFrame>
+                      </PressablePrimitive>
+                    ) : null}
+                  </Box>
+                ) : (
+                  state.filteredItems.map((entry, itemIndex) => {
+                    const { item } = entry;
+                    const trimmedQuery = state.query.trim();
+                    const isActive = itemIndex === state.clampedActiveIndex;
+                    const isRecent =
+                      trimmedQuery.length === 0 &&
+                      state.pageStack.length === 0 &&
+                      state.recentSet.has(item.id);
+                    const hasSubpage = item.children !== undefined && item.children.length > 0;
+                    const previousEntry =
+                      itemIndex > 0 ? state.filteredItems[itemIndex - 1] : undefined;
+                    const showGroupHeader =
+                      item.group !== undefined &&
+                      item.group.length > 0 &&
+                      item.group !== previousEntry?.item.group;
+                    const shortcutKeys =
+                      item.shortcut !== undefined
+                        ? CommandPaletteController.parseShortcutKeys(item.shortcut, isApplePlatform)
+                        : [];
+
+                    return (
+                      <Fragment key={item.id}>
+                        {showGroupHeader ? (
+                          <Box
+                            role="presentation"
+                            style={{
+                              paddingInline: tokens.spacing["2.5"] ?? 10,
+                              paddingTop: itemIndex > 0 ? (tokens.spacing["2"] ?? 8) : 4,
+                              paddingBottom: 2,
+                            }}
+                            testId={
+                              props.testId !== undefined
+                                ? `${props.testId}-group-${item.group}`
+                                : undefined
+                            }
+                          >
+                            <TextPrimitive
+                              as="span"
+                              style={{
+                                fontFamily,
+                                fontSize: tokens.typography.xs.fontSize,
+                                fontWeight: weights.semibold,
+                                color: schemeTokens.foregroundMuted,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.04em",
+                              }}
+                            >
+                              {item.group}
+                            </TextPrimitive>
+                          </Box>
+                        ) : null}
+                        <StaggeredPaletteRow
+                          durationScale={config.motion.durationScale}
+                          index={itemIndex}
+                          reducedMotion={isMotionReduced}
+                        >
+                          <PressablePrimitive
+                            ariaLabel={item.label}
+                            ariaSelected={isActive}
+                            disabled={item.disabled === true}
+                            id={`${rootId}-item-${item.id}`}
+                            onHoverIn={() => {
+                              if (item.disabled !== true) {
+                                controller.setActiveIndex(itemIndex);
+                              }
+                            }}
+                            onPress={() => {
+                              controller.activateItem(item, {
+                                inputNode: inputRef.current,
+                                onSelect,
+                                onOpenChange: forwardOpenChange,
+                                onHaptic: tactile.trigger,
+                              });
+                            }}
+                            ref={(node) => {
+                              if (node !== null) {
+                                optionRefs.current.set(item.id, node);
+                              } else {
+                                optionRefs.current.delete(item.id);
+                              }
+                            }}
+                            role="option"
+                            style={{
+                              display: "flex",
+                              flexDirection: "row",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: tokens.spacing["2.5"] ?? 10,
+                              width: "100%",
+                              paddingInline: tokens.spacing["2.5"] ?? 10,
+                              paddingBlock: tokens.spacing["2"] ?? 8,
+                              borderRadius: tokens.radii.sm,
+                              borderWidth: 0,
+                              backgroundColor: isActive
+                                ? schemeTokens.ramps.brand.step3
+                                : "transparent",
+                              color: schemeTokens.foreground,
+                              opacity: item.disabled === true ? 0.5 : 1,
+                              textAlign: "start",
+                              transition: !isMotionReduced
+                                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                                : undefined,
+                            }}
+                            testId={
+                              props.testId !== undefined
+                                ? `${props.testId}-item-${item.id}`
+                                : undefined
+                            }
+                            type="button"
+                          >
+                            <TextPrimitive
+                              as="span"
+                              style={{
+                                display: "flex",
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: tokens.spacing["2.5"] ?? 10,
+                                minWidth: 0,
+                                flex: 1,
+                              }}
+                            >
+                              {item.icon !== undefined ? (
+                                <TextPrimitive
+                                  as="span"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  {item.icon}
+                                </TextPrimitive>
+                              ) : null}
+                              <TextPrimitive
+                                as="span"
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: 2,
+                                  minWidth: 0,
+                                }}
+                              >
+                                {trimmedQuery.length > 0 && entry.labelQueries.length > 0 ? (
+                                  <Highlight
+                                    queries={entry.labelQueries}
+                                    style={{
+                                      fontFamily,
+                                      fontSize: tokens.typography.sm.fontSize,
+                                      fontWeight: weights.medium,
+                                      color: schemeTokens.foreground,
+                                    }}
+                                    testId={
+                                      props.testId !== undefined
+                                        ? `${props.testId}-highlight-label-${item.id}`
+                                        : undefined
+                                    }
+                                    text={item.label}
+                                    tone="brand"
+                                  />
+                                ) : (
+                                  <TextPrimitive
+                                    as="span"
+                                    style={{
+                                      fontFamily,
+                                      fontSize: tokens.typography.sm.fontSize,
+                                      fontWeight: weights.medium,
+                                      color: schemeTokens.foreground,
+                                    }}
+                                  >
+                                    {item.label}
+                                  </TextPrimitive>
+                                )}
+                                {item.description !== undefined &&
+                                trimmedQuery.length > 0 &&
+                                entry.descriptionQueries.length > 0 ? (
+                                  <Highlight
+                                    queries={entry.descriptionQueries}
+                                    style={{
+                                      fontFamily,
+                                      fontSize: tokens.typography.xs.fontSize,
+                                      color: schemeTokens.foregroundMuted,
+                                    }}
+                                    testId={
+                                      props.testId !== undefined
+                                        ? `${props.testId}-highlight-desc-${item.id}`
+                                        : undefined
+                                    }
+                                    text={item.description}
+                                    tone="brand"
+                                  />
+                                ) : null}
+                                {item.description !== undefined &&
+                                (trimmedQuery.length === 0 ||
+                                  entry.descriptionQueries.length === 0) ? (
+                                  <TextPrimitive
+                                    as="span"
+                                    style={{
+                                      fontFamily,
+                                      fontSize: tokens.typography.xs.fontSize,
+                                      color: schemeTokens.foregroundMuted,
+                                    }}
+                                  >
+                                    {item.description}
+                                  </TextPrimitive>
+                                ) : null}
+                              </TextPrimitive>
+                            </TextPrimitive>
+
+                            <TextPrimitive
+                              as="span"
+                              style={{
+                                display: "inline-flex",
+                                flexDirection: "row",
+                                alignItems: "center",
+                                gap: tokens.spacing["2"] ?? 8,
+                                flexShrink: 0,
+                              }}
+                            >
+                              {isRecent ? (
+                                <TextPrimitive
+                                  as="span"
+                                  style={{
+                                    fontFamily,
+                                    fontSize: tokens.typography.xs.fontSize,
+                                    color: schemeTokens.foregroundMuted,
+                                  }}
+                                >
+                                  Recent
+                                </TextPrimitive>
+                              ) : null}
+                              {shortcutKeys.length > 0 ? (
+                                <Kbd
+                                  keys={shortcutKeys}
+                                  size="xs"
+                                  testId={
+                                    props.testId !== undefined
+                                      ? `${props.testId}-shortcut-${item.id}`
+                                      : undefined
+                                  }
+                                />
+                              ) : null}
+                              {hasSubpage ? (
+                                <Icon
+                                  color={schemeTokens.foregroundMuted}
+                                  name={isRtl ? "chevron-left" : "chevron-right"}
+                                  size={14}
+                                />
+                              ) : null}
+                            </TextPrimitive>
+                          </PressablePrimitive>
+                        </StaggeredPaletteRow>
+                      </Fragment>
+                    );
+                  })
+                )}
+              </Box>
+
+              <Box
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: tokens.spacing["3"] ?? 12,
+                  paddingInline: tokens.spacing["3.5"] ?? 14,
+                  paddingBlock: tokens.spacing["2"] ?? 8,
+                  borderWidth: 0,
+                  backgroundColor: "transparent",
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-footer` : undefined}
+              >
+                <Box
+                  style={{
+                    display: "inline-flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: tokens.spacing["1.5"] ?? 6,
+                  }}
+                >
+                  <Kbd keys={["↑", "↓"]} size="xs" />
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily,
+                      fontSize: tokens.typography.xs.fontSize,
+                      color: schemeTokens.foregroundMuted,
+                    }}
+                  >
+                    Navigate
+                  </TextPrimitive>
+                </Box>
+                <Box
+                  style={{
+                    display: "inline-flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: tokens.spacing["1.5"] ?? 6,
+                  }}
+                >
+                  <Kbd keys={["↵"]} size="xs" />
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily,
+                      fontSize: tokens.typography.xs.fontSize,
+                      color: schemeTokens.foregroundMuted,
+                    }}
+                  >
+                    Select
+                  </TextPrimitive>
+                </Box>
+                <Box
+                  style={{
+                    display: "inline-flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: tokens.spacing["1.5"] ?? 6,
+                  }}
+                >
+                  <Kbd keys={["Esc"]} size="xs" />
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily,
+                      fontSize: tokens.typography.xs.fontSize,
+                      color: schemeTokens.foregroundMuted,
+                    }}
+                  >
+                    Close
+                  </TextPrimitive>
+                </Box>
+              </Box>
+            </SurfaceFrame>
+          </Box>
+        </FocusScopePrimitive>
+      </Box>
+    </PortalPrimitive>
+  );
+}

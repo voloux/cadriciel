@@ -3,16 +3,22 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Popover } from "../../../../dist/components/popover/index.js";
+import {
+  Popover,
+  PopoverArrowStyleResolver,
+  PopoverController,
+  PopoverModel,
+  PopoverOriginStyleResolver,
+} from "../../../../dist/components/popover/index.js";
 
 await describe("Popover", async () => {
   await it("toggles floating panel with arrow, closes on Escape and outside press", () => {
     const openChanges: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -55,14 +61,14 @@ await describe("Popover", async () => {
       assert.ok(document.body.querySelector('[data-testid="info-popover-arrow"]') !== null);
 
       const outsideBtn = tree.getByTestId("outside-btn");
-      dispatchPointer(outsideBtn, "pointerdown");
+      DomTestController.dispatchPointer(outsideBtn, "pointerdown");
       assert.equal(document.body.querySelector('[data-testid="info-popover-content"]'), null);
 
       act(() => {
         trigger.click();
       });
       assert.ok(document.body.querySelector('[data-testid="info-popover-content"]') !== null);
-      dispatchKey(trigger, "Escape");
+      DomTestController.dispatchKey(trigger, "Escape");
       assert.equal(document.body.querySelector('[data-testid="info-popover-content"]'), null);
       assert.deepEqual(openChanges, [true, false, true, false]);
     } finally {
@@ -71,7 +77,7 @@ await describe("Popover", async () => {
   });
 
   await it("supports defaultOpen and SSR rendering", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -89,7 +95,7 @@ await describe("Popover", async () => {
   await it("moves focus into the dialog on open and reports a single close with focus restored on Escape", () => {
     const openChanges: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -119,14 +125,46 @@ await describe("Popover", async () => {
       assert.ok(content !== null);
       assert.equal(document.activeElement, content);
 
-      // Escape pressed inside the portaled panel bubbles through React to the wrapper as well;
-      // it must still be reported exactly once.
-      dispatchKey(content, "Escape");
+      DomTestController.dispatchKey(content, "Escape");
       assert.deepEqual(openChanges, [true, false]);
       assert.equal(document.body.querySelector('[data-testid="focus-popover-content"]'), null);
       assert.equal(document.activeElement, trigger);
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("manages disclosure, origin, and arrow placement via PopoverModel, PopoverController, and style resolvers", () => {
+    const openChanges: boolean[] = [];
+    const model = new PopoverModel(false);
+    const controller = new PopoverController(model);
+    controller.syncOptions({
+      closeOnEscape: true,
+      onOpenChange: (next) => {
+        openChanges.push(next);
+      },
+    });
+
+    controller.togglePopover();
+    assert.equal(controller.isPopoverOpen(), true);
+    controller.closePopover();
+    assert.equal(controller.isPopoverOpen(), false);
+    assert.deepEqual(openChanges, [true, false]);
+
+    assert.equal(
+      PopoverOriginStyleResolver.resolve({ placement: "bottom-start", isRtl: false }),
+      "top left",
+    );
+    const arrow = PopoverArrowStyleResolver.resolve({
+      placement: "bottom",
+      arrowX: 60,
+      arrowY: null,
+      floatingWidth: 200,
+      floatingHeight: 120,
+      panelRadius: 12,
+      borderWidth: 1,
+    });
+    assert.equal(arrow.top, -4);
+    assert.equal(arrow.left, 56);
   });
 });

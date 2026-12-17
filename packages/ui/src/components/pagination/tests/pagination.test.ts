@@ -3,16 +3,21 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
+import { BaseController, BaseModel } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Pagination } from "../../../../dist/components/pagination/index.js";
+import {
+  Pagination,
+  PaginationController,
+  PaginationModel,
+} from "../../../../dist/components/pagination/index.js";
 
 await describe("Pagination", async () => {
   await it("renders page window with aria-current and handles page changes", () => {
     const visited: number[] = [];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -51,7 +56,7 @@ await describe("Pagination", async () => {
     const pages: number[] = [];
     const sizes: number[] = [];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -106,7 +111,7 @@ await describe("Pagination", async () => {
   });
 
   await it("renders in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -115,5 +120,24 @@ await describe("Pagination", async () => {
     );
     assert.ok(html.includes('aria-label="Results pagination"'));
     assert.ok(html.includes('aria-current="page"'));
+  });
+
+  await it("extends BaseModel and BaseController using ViewportWindowController", () => {
+    const visited: number[] = [];
+    const model = new PaginationModel({ page: 5, totalPages: 12 });
+    const controller = new PaginationController(model);
+
+    assert.ok(model instanceof BaseModel);
+    assert.ok(controller instanceof BaseController);
+    assert.equal(controller.getState().clampedPage, 5);
+    assert.ok(controller.getState().windowEntries.some((entry) => entry.value === "ellipsis"));
+
+    controller.goNext({
+      disabled: false,
+      onPageChange: (nextPage) => {
+        visited.push(nextPage);
+      },
+    });
+    assert.deepEqual(visited, [6]);
   });
 });

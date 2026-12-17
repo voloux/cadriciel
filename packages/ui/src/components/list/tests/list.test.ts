@@ -3,20 +3,20 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { List } from "../../../../dist/components/list/index.js";
+import { List, ListController, ListModel } from "../../../../dist/components/list/index.js";
 
 await describe("List", async () => {
-  await it("virtualizes large collections via createVirtualWindow and triggers onRefresh", () => {
+  await it("virtualizes large collections via ViewportWindowController.createVirtualWindow and triggers onRefresh", () => {
     const items = Array.from({ length: 120 }, (_unused, i) => ({
-      id: `row-${i}`,
-      label: `Row ${i}`,
+      id: `row-${String(i)}`,
+      label: `Row ${String(i)}`,
     }));
     let refreshCount = 0;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -57,10 +57,10 @@ await describe("List", async () => {
 
   await it("windows a horizontal list by its measured width, including RTL scroll offsets", () => {
     const items = Array.from({ length: 200 }, (_unused, i) => ({
-      id: `col-${i}`,
-      label: `Col ${i}`,
+      id: `col-${String(i)}`,
+      label: `Col ${String(i)}`,
     }));
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", layout: { direction: "rtl" } } },
@@ -98,7 +98,7 @@ await describe("List", async () => {
   });
 
   await it("renders sticky section headers in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -118,5 +118,44 @@ await describe("List", async () => {
     assert.ok(html.includes("Pinned"));
     assert.ok(html.includes("Roadmap"));
     assert.ok(html.includes("Recent"));
+  });
+
+  await it("manages virtual window, selection, and roving focus via ListModel and ListController", () => {
+    const keys = Array.from({ length: 50 }, (_unused, idx) => `k-${String(idx)}`);
+    const model = new ListModel({
+      itemKeys: keys,
+      totalCount: keys.length,
+      itemHeight: 40,
+      viewportHeight: 160,
+      overscan: 2,
+      horizontal: false,
+    });
+    const controller = new ListController(model);
+    let endReachedCalls = 0;
+
+    assert.equal(controller.getState().virtualWindow.startIndex, 0);
+    assert.equal(controller.moveFocus("ArrowDown"), 1);
+    assert.deepEqual(controller.selectItem("k-1"), ["k-1"]);
+    assert.deepEqual(controller.getSelectionController().getSelectedIds(), ["k-1"]);
+
+    controller.handleScroll(
+      {
+        offsetX: 0,
+        offsetY: 1840,
+        contentWidth: 300,
+        contentHeight: 2000,
+        viewportWidth: 300,
+        viewportHeight: 160,
+      },
+      {
+        isHorizontal: false,
+        endReachedThreshold: 48,
+        onEndReached: () => {
+          endReachedCalls += 1;
+        },
+      },
+    );
+    assert.equal(endReachedCalls, 1);
+    assert.ok(controller.getState().virtualWindow.endIndex === 49);
   });
 });

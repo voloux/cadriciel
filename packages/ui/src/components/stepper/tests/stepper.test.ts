@@ -3,10 +3,15 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
+import { PresentationController, PresentationModel } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Stepper } from "../../../../dist/components/stepper/index.js";
+import {
+  Stepper,
+  StepperController,
+  StepperModel,
+} from "../../../../dist/components/stepper/index.js";
 
 const STEPS = [
   { id: "account", label: "Account", description: "Create credentials" },
@@ -18,7 +23,7 @@ await describe("Stepper", async () => {
   await it("renders step statuses, aria-current, and linear gating", () => {
     const clicked: number[] = [];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -58,7 +63,7 @@ await describe("Stepper", async () => {
   });
 
   await it("supports vertical orientation, error badges, and SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -75,5 +80,26 @@ await describe("Stepper", async () => {
     assert.ok(html.includes("Account"));
     assert.ok(html.includes("Billing"));
     assert.ok(html.includes("Confirm"));
+  });
+
+  await it("extends PresentationModel and PresentationController with linear gating", () => {
+    const model = new StepperModel({ steps: STEPS, activeStep: 1, linear: true });
+    const controller = new StepperController(model);
+
+    assert.ok(model instanceof PresentationModel);
+    assert.ok(controller instanceof PresentationController);
+    assert.deepEqual(controller.getState().statuses, ["completed", "error", "upcoming"]);
+    assert.equal(
+      controller.handleStepPress(2, STEPS[2] ?? { id: "confirm", label: "Confirm" }, {
+        onStepClick: () => undefined,
+      }),
+      false,
+    );
+    assert.equal(
+      controller.handleStepPress(0, STEPS[0] ?? { id: "account", label: "Account" }, {
+        onStepClick: () => undefined,
+      }),
+      true,
+    );
   });
 });

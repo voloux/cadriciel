@@ -3,14 +3,20 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Highlight } from "../../../../dist/components/highlight/index.js";
+import {
+  Highlight,
+  HighlightController,
+  HighlightModel,
+  HighlightStyleResolver,
+  segmentHighlightText,
+} from "../../../../dist/components/highlight/index.js";
 
 await describe("Highlight", async () => {
   await it("renders multi-term mark runs and distinguishes activeMatchIndex", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -42,7 +48,7 @@ await describe("Highlight", async () => {
   });
 
   await it("respects caseSensitive option", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "dark" },
@@ -66,7 +72,7 @@ await describe("Highlight", async () => {
   });
 
   await it("supports SSR rendering", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -75,5 +81,24 @@ await describe("Highlight", async () => {
     );
     assert.ok(html.includes("<mark"));
     assert.ok(html.includes("match"));
+  });
+
+  await it("manages highlight options and segmentation via HighlightModel and HighlightController", () => {
+    const model = new HighlightModel({
+      tone: "brand",
+      caseSensitive: true,
+      systemReducedMotion: false,
+      configReducedMotion: "system",
+    });
+    const controller = new HighlightController(model);
+
+    assert.equal(controller.getState().ready, true);
+    assert.equal(controller.getState().tone, "brand");
+    assert.equal(controller.getState().caseSensitive, true);
+
+    const segments = HighlightController.segmentText("Alpha alpha", ["alpha"], true);
+    assert.equal(segments.filter((segment) => segment.isMatch).length, 1);
+    assert.equal(typeof segmentHighlightText, "function");
+    assert.equal(typeof HighlightStyleResolver.resolve, "function");
   });
 });

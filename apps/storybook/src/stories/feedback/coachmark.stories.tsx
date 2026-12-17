@@ -43,13 +43,14 @@ const sampleSteps: readonly CoachmarkStep[] = [
 ];
 
 function InteractiveCoachmarkHarness(props: CoachmarkProps) {
+  const baseOpen = props.open ?? false;
   const [openOverride, setOpenOverride] = useState<{
     readonly base: boolean;
     readonly value: boolean;
-  }>({ base: props.open, value: props.open });
-  const open = openOverride.base === props.open ? openOverride.value : props.open;
+  }>({ base: baseOpen, value: baseOpen });
+  const open = openOverride.base === baseOpen ? openOverride.value : baseOpen;
   const setOpen = (nextOpen: boolean): void => {
-    setOpenOverride({ base: props.open, value: nextOpen });
+    setOpenOverride({ base: baseOpen, value: nextOpen });
   };
   const [status, setStatus] = useState("Ready to start tour");
 

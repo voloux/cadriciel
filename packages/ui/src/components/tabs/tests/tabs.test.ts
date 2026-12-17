@@ -3,10 +3,10 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Tabs } from "../../../../dist/components/tabs/index.js";
+import { Tabs, TabsController, TabsModel } from "../../../../dist/components/tabs/index.js";
 
 const TAB_ITEMS = [
   { value: "overview", label: "Overview", content: createElement("p", null, "Overview content") },
@@ -24,7 +24,7 @@ await describe("Tabs", async () => {
   await it("navigates tabs with arrow, Home, End keys and updates tabpanel", () => {
     const changes: string[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -85,7 +85,7 @@ await describe("Tabs", async () => {
   });
 
   await it("supports vertical orientation and glass variant in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "liquid-glass" } },
@@ -106,7 +106,7 @@ await describe("Tabs", async () => {
   });
 
   await it("honors config.defaults.tabs.variant while explicit variant prop takes precedence", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated", defaults: { tabs: { variant: "segmented" } } } },
@@ -129,5 +129,79 @@ await describe("Tabs", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("manages selection, roving focus, and drag reordering via TabsModel and TabsController", () => {
+    const descriptors = [
+      { value: "overview" },
+      { value: "activity" },
+      { value: "billing", disabled: true },
+      { value: "team" },
+    ];
+    const model = new TabsModel({ items: descriptors, defaultValue: "overview" });
+    const controller = new TabsController(model);
+    const changes: string[] = [];
+    const orders: Array<readonly string[]> = [];
+
+    assert.equal(controller.getState().activeValue, "overview");
+    assert.deepEqual(controller.getSelectionController().getSelectedIds(), ["overview"]);
+    assert.equal(
+      controller.selectTab("billing", (val) => changes.push(val)),
+      false,
+    );
+    assert.equal(
+      controller.selectTab("activity", (val) => changes.push(val)),
+      true,
+    );
+    assert.equal(controller.getState().activeValue, "activity");
+    assert.equal(controller.getState().panelDirection, "left");
+
+    // Keyboard roving skips disabled index 2 and lands on "team"
+    let prevented = false;
+    controller.handleKeyDown(
+      1,
+      {
+        key: "ArrowRight",
+        preventDefault: () => {
+          prevented = true;
+        },
+        stopPropagation: () => undefined,
+      },
+      {
+        canReorder: true,
+        orientation: "horizontal",
+        isRtl: false,
+        tabNodes: [],
+        onChange: (val) => changes.push(val),
+      },
+    );
+    assert.equal(prevented, true);
+    assert.equal(controller.getState().activeValue, "team");
+
+    // Alt+ArrowLeft reorders "team" from index 3 to index 2
+    controller.handleKeyDown(
+      3,
+      {
+        key: "ArrowLeft",
+        altKey: true,
+        preventDefault: () => undefined,
+        stopPropagation: () => undefined,
+      },
+      {
+        canReorder: true,
+        orientation: "horizontal",
+        isRtl: false,
+        tabNodes: [],
+        onReorder: (order) => orders.push(order),
+      },
+    );
+    assert.deepEqual(orders, [["overview", "activity", "team", "billing"]]);
+    assert.deepEqual(controller.getState().orderedValues, [
+      "overview",
+      "activity",
+      "team",
+      "billing",
+    ]);
+    assert.deepEqual(changes, ["activity", "team"]);
   });
 });

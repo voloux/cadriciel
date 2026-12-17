@@ -1,0 +1,546 @@
+import { useCallback, useMemo } from "react";
+
+import { DurationFormatter, useMvcController } from "@voloux/ui/core";
+import { useReducedMotion } from "@voloux/ui/motion";
+import {
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextPrimitive,
+  VideoPrimitive,
+} from "@voloux/ui/primitives";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+
+import { useDoubleTap } from "../../../hooks/use_double_tap.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useLongPress } from "../../../hooks/use_long_press.js";
+import { useScrubDrag } from "../../../hooks/use_scrub_drag.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { videoPlayerDefaults } from "../constants/video_player_defaults.js";
+import { VideoPlayerController } from "../controllers/video_player_controller.js";
+import { VideoPlayerStyleResolver } from "../styles/video_player_style_resolver.js";
+import { formatMediaClock } from "../utils/format_media_clock.js";
+
+import type { ReactElement } from "react";
+
+import type { VideoPlayerProps } from "../types/video_player_props.js";
+import type { VideoPlayerState } from "../types/video_player_state.js";
+
+export function VideoPlayer(props: VideoPlayerProps): ReactElement {
+  const {
+    src,
+    poster,
+    title,
+    durationSec,
+    initialTimeSec = 0,
+    captionsEnabled: initialCaptions = false,
+    captionText,
+    captionsSrc,
+    captionsLabel,
+    captionsLang,
+    playbackRate: initialRate = 1,
+    muted: initialMuted = false,
+    onPlayChange,
+    onTimeChange,
+    onMuteChange,
+    onCaptionsChange,
+    onPlaybackRateChange,
+    ariaLabel,
+    id,
+    testId,
+    style,
+    ref,
+  } = props;
+
+  const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
+  const scheme = useColorScheme();
+  const isRtl = config.layout.direction === "rtl";
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const tactile = useTactileFeedback();
+  const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
+
+  const [state, controller] = useMvcController<VideoPlayerState, VideoPlayerController>(
+    () =>
+      new VideoPlayerController({
+        durationSec,
+        initialTimeSec,
+        captionsEnabled: initialCaptions,
+        playbackRate: initialRate,
+        muted: initialMuted,
+        reducedMotion,
+        isRtl,
+      }),
+    (activeController) => {
+      activeController.syncOptions({
+        durationSec,
+        initialTimeSec,
+        captionsEnabled: initialCaptions,
+        playbackRate: initialRate,
+        muted: initialMuted,
+        reducedMotion,
+        isRtl,
+      });
+    },
+  );
+
+  const setRootRef = useCallback(
+    (node: unknown): void => {
+      controller.setRootNode(node);
+      if (typeof ref === "function") {
+        ref(node);
+      } else if (ref !== undefined && ref !== null) {
+        ref.current = node;
+      }
+    },
+    [controller, ref],
+  );
+
+  const togglePlay = useCallback((): void => {
+    controller.togglePlayWithCallback(onPlayChange, () => {
+      tactile.trigger("impactLight");
+    });
+  }, [controller, onPlayChange, tactile]);
+
+  const handleEnded = useCallback((): void => {
+    controller.handleEnded(onPlayChange);
+  }, [controller, onPlayChange]);
+
+  const skipBy = useCallback(
+    (delta: number): void => {
+      controller.skipBy(delta, onTimeChange, () => {
+        tactile.trigger("selection");
+      });
+    },
+    [controller, onTimeChange, tactile],
+  );
+
+  const viewportDoubleTap = useDoubleTap({
+    onSingleTap: () => {
+      togglePlay();
+    },
+    onDoubleTap: (zone) => {
+      if (zone === "left") {
+        const delta = isRtl ? videoPlayerDefaults.skipSeconds : -videoPlayerDefaults.skipSeconds;
+        skipBy(delta);
+        controller.triggerSeekFlash(delta < 0 ? "back" : "forward");
+        return;
+      }
+      if (zone === "right") {
+        const delta = isRtl ? -videoPlayerDefaults.skipSeconds : videoPlayerDefaults.skipSeconds;
+        skipBy(delta);
+        controller.triggerSeekFlash(delta < 0 ? "back" : "forward");
+        return;
+      }
+      togglePlay();
+    },
+  });
+
+  const viewportLongPress = useLongPress({
+    onLongPress: () => {
+      controller.setSuppressNextTap(true);
+      controller.setIsSpeedBoost(true);
+    },
+  });
+
+  const timeScrubDrag = useScrubDrag({
+    value: state.currentTime,
+    min: 0,
+    max: state.duration,
+    step: 1,
+    onValueChange: (nextSec) => {
+      controller.seekTo(nextSec, onTimeChange);
+    },
+  });
+
+  const styles = useMemo(
+    () => VideoPlayerStyleResolver.resolve({ tokens, config, scheme, state, style }),
+    [tokens, config, scheme, state, style],
+  );
+
+  return (
+    <Box
+      ariaLabel={ariaLabel ?? (title !== undefined ? `Video player: ${title}` : "Video player")}
+      id={id}
+      onKeyDown={(event) => {
+        controller.handleRootKeyDown(event, {
+          onPlayChange,
+          onMuteChange,
+          onTimeChange,
+          onPlayTactile: () => {
+            tactile.trigger("impactLight");
+          },
+          onSkipTactile: () => {
+            tactile.trigger("selection");
+          },
+        });
+      }}
+      onPointerEnter={() => {
+        controller.setHudHovered(true);
+      }}
+      onPointerLeave={() => {
+        controller.setHudHovered(false);
+      }}
+      ref={setRootRef}
+      role="region"
+      tabIndex={0}
+      testId={testId}
+    >
+      <SurfaceFrame radius={tokens.radii.lg} style={styles.rootStyle} tier="raised">
+        <Box
+          style={styles.viewportStyle}
+          testId={testId !== undefined ? `${testId}-viewport` : undefined}
+        >
+          <VideoPrimitive
+            captionsEnabled={state.captionsOn}
+            captionsLabel={captionsLabel}
+            captionsLang={captionsLang}
+            captionsSrc={captionsSrc}
+            currentTime={state.currentTime}
+            muted={state.isMuted}
+            onDurationChange={
+              durationSec === undefined
+                ? (nextDuration) => {
+                    controller.handleMediaDurationChange(nextDuration);
+                  }
+                : undefined
+            }
+            onEnded={handleEnded}
+            onTimeUpdate={(nextTime) => {
+              controller.handleMediaTimeUpdate(nextTime, onTimeChange);
+            }}
+            playbackRate={state.isSpeedBoost ? 2 : state.playbackRate}
+            playing={state.playing}
+            playsInline
+            poster={poster}
+            src={src}
+            style={styles.videoStyle}
+            testId={testId !== undefined ? `${testId}-video` : undefined}
+            volume={state.effectiveVolume}
+          />
+
+          <Box
+            ariaHidden
+            onClick={(event) => {
+              if (controller.consumeSuppressNextTap()) {
+                return;
+              }
+              viewportDoubleTap.handleTap(event);
+            }}
+            onPointerCancel={(event) => {
+              viewportLongPress.handlers.onPointerCancel(event);
+              controller.setIsSpeedBoost(false);
+            }}
+            onPointerDown={(event) => {
+              controller.setSuppressNextTap(false);
+              viewportLongPress.handlers.onPointerDown(event);
+            }}
+            onPointerLeave={() => {
+              viewportLongPress.handlers.onPointerLeave();
+              controller.setIsSpeedBoost(false);
+            }}
+            onPointerMove={viewportLongPress.handlers.onPointerMove}
+            onPointerUp={(event) => {
+              viewportLongPress.handlers.onPointerUp(event);
+              controller.setIsSpeedBoost(false);
+            }}
+            style={styles.gestureLayerStyle}
+            testId={testId !== undefined ? `${testId}-gesture-layer` : undefined}
+          />
+
+          {state.seekFlash !== null ? (
+            <Box
+              ariaLive="polite"
+              role="status"
+              style={styles.seekBadgeStyle}
+              testId={testId !== undefined ? `${testId}-seek-badge` : undefined}
+            >
+              <TextPrimitive as="span" style={styles.seekBadgeTextStyle}>
+                {state.seekFlash === "back"
+                  ? `-${String(videoPlayerDefaults.skipSeconds)}s`
+                  : `+${String(videoPlayerDefaults.skipSeconds)}s`}
+              </TextPrimitive>
+            </Box>
+          ) : null}
+
+          {state.isSpeedBoost ? (
+            <Box
+              ariaLive="polite"
+              role="status"
+              style={styles.speedBoostStyle}
+              testId={testId !== undefined ? `${testId}-speed-boost` : undefined}
+            >
+              <TextPrimitive as="span" style={styles.speedBoostTextStyle}>
+                2x
+              </TextPrimitive>
+            </Box>
+          ) : null}
+
+          {title !== undefined ? (
+            <Box
+              style={styles.titleOverlayStyle}
+              testId={testId !== undefined ? `${testId}-title` : undefined}
+            >
+              <TextPrimitive as="span" style={styles.titleTextStyle}>
+                {title}
+              </TextPrimitive>
+            </Box>
+          ) : null}
+
+          {state.captionsOn && (captionText !== undefined || captionsSrc === undefined) ? (
+            <Box
+              ariaLive="polite"
+              role="status"
+              style={styles.captionsOverlayStyle}
+              testId={testId !== undefined ? `${testId}-captions` : undefined}
+            >
+              <TextPrimitive as="span" style={styles.captionsTextStyle}>
+                {captionText ?? "Captions enabled"}
+              </TextPrimitive>
+            </Box>
+          ) : null}
+
+          <Box style={styles.controlsBarStyle}>
+            <Box
+              ariaLabel="Seek timeline"
+              ariaValueMax={state.duration}
+              ariaValueMin={0}
+              ariaValueNow={state.currentTime}
+              ariaValueText={DurationFormatter.formatAccessibleDuration(state.currentTime)}
+              onBlur={() => {
+                controller.setScrubFocused(false);
+              }}
+              onClick={(event) => {
+                controller.handleScrubClick(event, onTimeChange);
+              }}
+              onFocus={() => {
+                controller.setScrubFocused(shouldShowFocusRing());
+              }}
+              onKeyDown={(event) => {
+                controller.handleScrubKeyDown(event, onTimeChange, () => {
+                  tactile.trigger("selection");
+                });
+              }}
+              onPointerCancel={(event) => {
+                controller.handleScrubPointerUp(event);
+              }}
+              onPointerDown={(event) => {
+                controller.handleScrubPointerDown(event, onTimeChange, () => {
+                  tactile.trigger("selection");
+                });
+              }}
+              onPointerEnter={() => {
+                controller.setSeekHovered(true);
+              }}
+              onPointerLeave={() => {
+                controller.setSeekHovered(false);
+              }}
+              onPointerMove={(event) => {
+                controller.handleScrubPointerMove(event, onTimeChange);
+              }}
+              onPointerUp={(event) => {
+                controller.handleScrubPointerUp(event);
+              }}
+              role="slider"
+              style={styles.scrubSliderStyle}
+              tabIndex={0}
+              testId={testId !== undefined ? `${testId}-scrub` : undefined}
+            >
+              <Box style={styles.scrubTrackStyle}>
+                <Box style={styles.scrubFillStyle} />
+              </Box>
+              <Box ariaHidden style={styles.scrubThumbStyle} />
+            </Box>
+
+            <Box style={styles.controlsRowStyle}>
+              <Box style={styles.controlGroupStyle}>
+                <PressablePrimitive
+                  ariaLabel={state.playing ? "Pause video" : "Play video"}
+                  ariaPressed={state.playing}
+                  onPress={togglePlay}
+                  onPressIn={() => {
+                    controller.setPlayPressed(true);
+                  }}
+                  onPressOut={() => {
+                    controller.setPlayPressed(false);
+                  }}
+                  style={styles.playBtnStyle}
+                  testId={testId !== undefined ? `${testId}-play-toggle` : undefined}
+                  type="button"
+                >
+                  <Box
+                    ariaHidden
+                    as="span"
+                    key={state.playing ? "pause" : "play"}
+                    style={styles.playIconWrapStyle}
+                  >
+                    <Icon
+                      color={styles.onMediaText}
+                      name={state.playing ? "pause-fill" : "play-fill"}
+                      size={14}
+                    />
+                  </Box>
+                </PressablePrimitive>
+
+                <PressablePrimitive
+                  ariaLabel="Skip back 10 seconds"
+                  onPress={() => {
+                    skipBy(-videoPlayerDefaults.skipSeconds);
+                  }}
+                  style={styles.iconBtnStyle}
+                  testId={testId !== undefined ? `${testId}-skip-back` : undefined}
+                  type="button"
+                >
+                  <Icon color={styles.onMediaText} name="skip-backward" size={14} />
+                </PressablePrimitive>
+
+                <PressablePrimitive
+                  ariaLabel="Skip forward 10 seconds"
+                  onPress={() => {
+                    skipBy(videoPlayerDefaults.skipSeconds);
+                  }}
+                  style={styles.iconBtnStyle}
+                  testId={testId !== undefined ? `${testId}-skip-forward` : undefined}
+                  type="button"
+                >
+                  <Icon color={styles.onMediaText} name="skip-forward" size={14} />
+                </PressablePrimitive>
+
+                <Box
+                  onPointerCancel={timeScrubDrag.handlers.onPointerCancel}
+                  onPointerDown={timeScrubDrag.handlers.onPointerDown}
+                  onPointerMove={timeScrubDrag.handlers.onPointerMove}
+                  onPointerUp={timeScrubDrag.handlers.onPointerUp}
+                  style={{ display: "inline-flex", alignItems: "center" }}
+                >
+                  <PressablePrimitive
+                    ariaLabel={state.showRemaining ? "Show elapsed time" : "Show remaining time"}
+                    ariaPressed={state.showRemaining}
+                    onPress={() => {
+                      controller.toggleRemainingTime();
+                    }}
+                    style={styles.timeBtnStyle}
+                    testId={testId !== undefined ? `${testId}-time` : undefined}
+                    type="button"
+                  >
+                    <TextPrimitive as="span" style={styles.timeTextStyle}>
+                      {state.showRemaining
+                        ? `-${formatMediaClock(Math.max(0, state.duration - state.currentTime))} / ${formatMediaClock(state.duration)}`
+                        : `${formatMediaClock(state.currentTime)} / ${formatMediaClock(state.duration)}`}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                </Box>
+              </Box>
+
+              <Box style={styles.controlGroupStyle}>
+                <PressablePrimitive
+                  ariaLabel={state.isMuted ? "Unmute video" : "Mute video"}
+                  ariaPressed={state.isMuted}
+                  onPress={() => {
+                    controller.toggleMuteWithCallback(onMuteChange);
+                  }}
+                  style={styles.iconBtnStyle}
+                  testId={testId !== undefined ? `${testId}-mute-toggle` : undefined}
+                  type="button"
+                >
+                  <Icon
+                    color={styles.onMediaText}
+                    name={state.isMuted ? "volume-mute" : "volume-up"}
+                    size={14}
+                  />
+                </PressablePrimitive>
+
+                <Box
+                  ariaLabel="Volume"
+                  ariaValueMax={1}
+                  ariaValueMin={0}
+                  ariaValueNow={state.effectiveVolume}
+                  ariaValueText={`${String(Math.round(state.effectiveVolume * 100))}%`}
+                  onBlur={() => {
+                    controller.setVolumeFocused(false);
+                  }}
+                  onClick={(event) => {
+                    controller.updateVolumeFromPointer(event, onMuteChange);
+                  }}
+                  onFocus={() => {
+                    controller.setVolumeFocused(shouldShowFocusRing());
+                  }}
+                  onKeyDown={(event) => {
+                    controller.handleVolumeKeyDown(event, onMuteChange);
+                  }}
+                  onPointerCancel={(event) => {
+                    controller.handleVolumePointerUp(event);
+                  }}
+                  onPointerDown={(event) => {
+                    controller.handleVolumePointerDown(event, onMuteChange);
+                  }}
+                  onPointerMove={(event) => {
+                    controller.handleVolumePointerMove(event, onMuteChange);
+                  }}
+                  onPointerUp={(event) => {
+                    controller.handleVolumePointerUp(event);
+                  }}
+                  role="slider"
+                  style={styles.volumeSliderStyle}
+                  tabIndex={0}
+                  testId={testId !== undefined ? `${testId}-volume` : undefined}
+                >
+                  <Box style={styles.volumeTrackStyle}>
+                    <Box style={styles.volumeFillStyle} />
+                  </Box>
+                </Box>
+
+                <PressablePrimitive
+                  ariaLabel={state.captionsOn ? "Disable captions" : "Enable captions"}
+                  ariaPressed={state.captionsOn}
+                  onPress={() => {
+                    controller.toggleCaptions(onCaptionsChange);
+                  }}
+                  style={styles.captionsBtnStyle}
+                  testId={testId !== undefined ? `${testId}-captions-toggle` : undefined}
+                  type="button"
+                >
+                  <TextPrimitive as="span" style={styles.captionsBtnTextStyle}>
+                    CC
+                  </TextPrimitive>
+                </PressablePrimitive>
+
+                <PressablePrimitive
+                  ariaLabel={`Playback speed ${String(state.playbackRate)}x`}
+                  onPress={() => {
+                    controller.cycleRate(onPlaybackRateChange);
+                  }}
+                  style={styles.iconBtnStyle}
+                  testId={testId !== undefined ? `${testId}-rate-toggle` : undefined}
+                  type="button"
+                >
+                  <TextPrimitive as="span" style={styles.rateTextStyle}>
+                    {`${String(state.playbackRate)}x`}
+                  </TextPrimitive>
+                </PressablePrimitive>
+
+                <PressablePrimitive
+                  ariaLabel={state.isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                  ariaPressed={state.isFullscreen}
+                  onPress={() => {
+                    controller.toggleFullscreen();
+                  }}
+                  style={styles.iconBtnStyle}
+                  testId={testId !== undefined ? `${testId}-fullscreen-toggle` : undefined}
+                  type="button"
+                >
+                  <Icon
+                    color={styles.onMediaText}
+                    name={state.isFullscreen ? "fullscreen-exit" : "arrows-fullscreen"}
+                    size={14}
+                  />
+                </PressablePrimitive>
+              </Box>
+            </Box>
+          </Box>
+        </Box>
+      </SurfaceFrame>
+    </Box>
+  );
+}

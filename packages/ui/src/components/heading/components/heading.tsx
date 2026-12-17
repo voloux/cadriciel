@@ -1,39 +1,18 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { resolveHeadingStyle } from "../styles/resolve-heading-style.js";
+import { HeadingController } from "../controllers/heading_controller.js";
+import { HeadingStyleResolver } from "../styles/heading_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { HeadingProps } from "../types/heading-props.js";
-
-function resolveHeadingTag(
-  level: NonNullable<HeadingProps["level"]>,
-): "h1" | "h2" | "h3" | "h4" | "h5" | "h6" {
-  switch (level) {
-    case 1: {
-      return "h1";
-    }
-    case 2: {
-      return "h2";
-    }
-    case 3: {
-      return "h3";
-    }
-    case 4: {
-      return "h4";
-    }
-    case 5: {
-      return "h5";
-    }
-    case 6: {
-      return "h6";
-    }
-  }
-}
+import type { HeadingProps } from "../types/heading_props.js";
+import type { HeadingState } from "../types/heading_state.js";
+import type { HeadingStyles } from "../types/heading_styles.js";
 
 export function Heading(props: HeadingProps): ReactElement {
   const tokens = useVolouxTokens();
@@ -43,56 +22,81 @@ export function Heading(props: HeadingProps): ReactElement {
   const { copied, copy } = useClipboard();
   const haptics = useHaptics(config.interaction.haptics);
 
-  const [headingHovered, setHeadingHovered] = useState(false);
-  const [anchorFocused, setAnchorFocused] = useState(false);
-
-  const reducedMotion =
-    systemReducedMotion ||
-    config.motion.reducedMotion === "instant" ||
-    config.motion.durationScale <= 0;
-
-  const level = props.level ?? 2;
-  const tag = resolveHeadingTag(level);
-  const resolvedId = props.anchorId ?? props.id;
-  const hasAnchor = props.anchorId !== undefined && props.anchorId.length > 0;
-
-  const headingStyle = useMemo(
+  const [state, controller] = useMvcController<HeadingState, HeadingController>(
     () =>
-      resolveHeadingStyle(tokens, config, scheme, {
-        level,
+      new HeadingController({
+        level: props.level,
+        id: props.id,
+        anchorId: props.anchorId,
+        anchorHref: props.anchorHref,
+        copyAnchorLabel: props.copyAnchorLabel,
+        copiedAnchorLabel: props.copiedAnchorLabel,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      }),
+    (activeController) => {
+      activeController.syncOptions({
+        level: props.level,
+        id: props.id,
+        anchorId: props.anchorId,
+        anchorHref: props.anchorHref,
+        copyAnchorLabel: props.copyAnchorLabel,
+        copiedAnchorLabel: props.copiedAnchorLabel,
+        systemReducedMotion,
+        configReducedMotion: config.motion.reducedMotion,
+        durationScale: config.motion.durationScale,
+      });
+    },
+  );
+
+  const anchorVisible = state.headingHovered || state.anchorFocused || copied;
+
+  const styles = useMemo(
+    (): HeadingStyles =>
+      HeadingStyleResolver.resolve({
+        tokens,
+        config,
+        scheme,
+        level: state.level,
         size: props.size,
         tone: props.tone,
         align: props.align,
         style: props.style,
+        anchorVisible,
+        copied,
+        reducedMotion: state.reducedMotion,
       }),
-    [tokens, config, scheme, level, props.size, props.tone, props.align, props.style],
+    [
+      tokens,
+      config,
+      scheme,
+      state.level,
+      props.size,
+      props.tone,
+      props.align,
+      props.style,
+      anchorVisible,
+      copied,
+      state.reducedMotion,
+    ],
   );
 
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
-
   const handleCopyAnchor = useCallback((): void => {
-    if (props.anchorId === undefined || props.anchorId.length === 0) {
-      return;
-    }
-    const targetHref = props.anchorHref ?? `#${props.anchorId}`;
-    const runCopy = async (): Promise<void> => {
-      const didCopy = await copy(targetHref);
-      if (didCopy) {
-        haptics.trigger("success");
-      }
-    };
-    void runCopy();
-  }, [props.anchorId, props.anchorHref, copy, haptics]);
+    controller.copyAnchor(copy, () => {
+      haptics.trigger("success");
+    });
+  }, [controller, copy, haptics]);
 
-  if (!hasAnchor) {
+  if (!state.hasAnchor) {
     return (
       <TextPrimitive
         ariaLabel={props.ariaLabel}
-        as={tag}
-        id={resolvedId}
+        as={state.tag}
+        id={state.resolvedId}
         numberOfLines={props.numberOfLines}
         selectable={props.selectable}
-        style={headingStyle}
+        style={styles.headingStyle}
         testId={props.testId}
       >
         {props.children}
@@ -100,85 +104,44 @@ export function Heading(props: HeadingProps): ReactElement {
     );
   }
 
-  const copyLabel = props.copyAnchorLabel ?? "Copy section link";
-  const copiedLabel = props.copiedAnchorLabel ?? "Copied";
-  const anchorColor = copied ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted;
-  const anchorVisible = headingHovered || anchorFocused || copied;
-  const anchorTransition = reducedMotion
-    ? undefined
-    : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
-
   return (
     <Box
       onPointerEnter={() => {
-        setHeadingHovered(true);
+        controller.setHeadingHovered(true);
       }}
       onPointerLeave={() => {
-        setHeadingHovered(false);
+        controller.setHeadingHovered(false);
       }}
-      style={{
-        display: "flex",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: tokens.spacing["2"] ?? 8,
-      }}
+      style={styles.anchorRowStyle}
     >
       <TextPrimitive
         ariaLabel={props.ariaLabel}
-        as={tag}
-        id={resolvedId}
+        as={state.tag}
+        id={state.resolvedId}
         numberOfLines={props.numberOfLines}
         selectable={props.selectable}
-        style={headingStyle}
+        style={styles.headingStyle}
         testId={props.testId}
       >
         {props.children}
       </TextPrimitive>
       <PressablePrimitive
-        ariaLabel={copied ? copiedLabel : copyLabel}
+        ariaLabel={copied ? state.copiedLabel : state.copyLabel}
         onBlur={() => {
-          setAnchorFocused(false);
+          controller.setAnchorFocused(false);
         }}
         onFocus={() => {
-          setAnchorFocused(true);
+          controller.setAnchorFocused(true);
         }}
         onPress={handleCopyAnchor}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: tokens.spacing["1"] ?? 4,
-          padding: tokens.spacing["1"] ?? 4,
-          borderRadius: tokens.radii.sm,
-          borderWidth: 0,
-          backgroundColor: "transparent",
-          color: anchorColor,
-          cursor: "pointer",
-          opacity: anchorVisible ? 1 : 0,
-          transform: anchorVisible ? "translateX(0px)" : "translateX(-4px)",
-          transition: anchorTransition,
-          animation:
-            copied && !reducedMotion
-              ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both"
-              : undefined,
-        }}
+        style={styles.anchorButtonStyle}
         testId={props.testId !== undefined ? `${props.testId}-anchor` : undefined}
         type="button"
       >
-        <Icon color={anchorColor} name={copied ? "check-lg" : "link-45deg"} size={14} />
+        <Icon color={styles.anchorColor} name={copied ? "check-lg" : "link-45deg"} size={14} />
         {copied ? (
-          <TextPrimitive
-            as="span"
-            style={{
-              fontFamily: config.typography.fontFamily[config.typography.roles.body].join(", "),
-              fontSize: tokens.typography.xs.fontSize,
-              lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-              color: anchorColor,
-              animation: !reducedMotion
-                ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both"
-                : undefined,
-            }}
-          >
-            {copiedLabel}
+          <TextPrimitive as="span" style={styles.copiedTextStyle}>
+            {state.copiedLabel}
           </TextPrimitive>
         ) : null}
       </PressablePrimitive>

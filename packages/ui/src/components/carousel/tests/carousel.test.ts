@@ -3,10 +3,14 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Carousel } from "../../../../dist/components/carousel/index.js";
+import {
+  Carousel,
+  CarouselController,
+  CarouselModel,
+} from "../../../../dist/components/carousel/index.js";
 
 const SLIDES = [
   { id: "s1", label: "First", content: "Slide One Content" },
@@ -17,7 +21,7 @@ const SLIDES = [
 await describe("Carousel", async () => {
   await it("navigates via buttons, expanding-pill dots, and ArrowLeft/ArrowRight with loop support", () => {
     const visited: number[] = [];
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -76,7 +80,7 @@ await describe("Carousel", async () => {
 
   await it("leaves arrow keys to text fields inside a slide and silences the live region while auto-rotating", () => {
     const visited: number[] = [];
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -123,7 +127,7 @@ await describe("Carousel", async () => {
   });
 
   await it("clamps bounds when loop is false and renders SSR", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -143,7 +147,7 @@ await describe("Carousel", async () => {
       tree.unmount();
     }
 
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -152,5 +156,20 @@ await describe("Carousel", async () => {
     );
     assert.ok(html.includes("Slide Two Content"));
     assert.ok(html.includes('role="tablist"'));
+  });
+
+  await it("manages slide indexing and collection state via CarouselModel and CarouselController", () => {
+    const model = new CarouselModel({ slideIds: ["s1", "s2", "s3"], loop: true });
+    const controller = new CarouselController(model);
+    const changes: number[] = [];
+
+    assert.equal(controller.getState().activeIndex, 0);
+    assert.equal(controller.getCollectionController().getState().items.length, 3);
+
+    controller.goPrev((idx) => changes.push(idx));
+    assert.equal(controller.getState().activeIndex, 2);
+    controller.goNext((idx) => changes.push(idx));
+    assert.equal(controller.getState().activeIndex, 0);
+    assert.deepEqual(changes, [2, 0]);
   });
 });

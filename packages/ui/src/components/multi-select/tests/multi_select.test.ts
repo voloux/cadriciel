@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
+
+import {
+  MultiSelect,
+  MultiSelectController,
+  MultiSelectModel,
+} from "../../../../dist/components/multi-select/index.js";
+
+const TAG_OPTIONS = [
+  { value: "react", label: "React" },
+  { value: "ts", label: "TypeScript" },
+  { value: "node", label: "Node.js" },
+  { value: "css", label: "CSS" },
+];
+
+await describe("MultiSelect", async () => {
+  await it("supports select all, overflow +N collapse, chip removal, and clear", () => {
+    const snapshots: Array<readonly string[]> = [];
+
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          options: TAG_OPTIONS,
+          maxVisibleChips: 2,
+          testId: "tags-multi",
+          onChange: (next: readonly string[]) => {
+            snapshots.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("tags-multi-trigger");
+      act(() => {
+        trigger.click();
+      });
+
+      const selectAll = tree.getByTestId("tags-multi-select-all");
+      act(() => {
+        selectAll.click();
+      });
+
+      // 4 selected with maxVisibleChips=2 => "+2" overflow badge
+      const overflow = tree.getByTestId("tags-multi-overflow");
+      assert.equal(overflow.textContent, "+2");
+
+      // Remove first visible chip ("react")
+      const removeReact = tree.getByTestId("tags-multi-chip-remove-react");
+      act(() => {
+        removeReact.click();
+      });
+      assert.equal(tree.getByTestId("tags-multi-overflow").textContent, "+1");
+
+      // Clear all
+      const clear = tree.getByTestId("tags-multi-clear");
+      act(() => {
+        clear.click();
+      });
+      assert.deepEqual(snapshots.at(-1), []);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("renders inline chips and overflow in SSR", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft" } },
+        createElement(MultiSelect, {
+          options: TAG_OPTIONS,
+          value: ["react", "ts", "node"],
+          maxVisibleChips: 2,
+        }),
+      ),
+    );
+    assert.ok(html.includes("React"));
+    assert.ok(html.includes("TypeScript"));
+    assert.ok(html.includes("+1"));
+  });
+
+  await it("keeps values of disabled options and handles search-field keys exactly once", () => {
+    const snapshots: Array<readonly string[]> = [];
+
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          options: [
+            { value: "react", label: "React" },
+            { value: "ts", label: "TypeScript", disabled: true },
+            { value: "node", label: "Node.js" },
+          ],
+          defaultValue: ["ts"],
+          searchable: true,
+          testId: "locked-multi",
+          onChange: (next: readonly string[]) => {
+            snapshots.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("locked-multi-trigger").click();
+      });
+      act(() => {
+        tree.getByTestId("locked-multi-option-node").click();
+      });
+      assert.deepEqual([...(snapshots.at(-1) ?? [])].toSorted(), ["node", "ts"]);
+
+      act(() => {
+        tree.getByTestId("locked-multi-clear").click();
+      });
+      assert.deepEqual(snapshots.at(-1), ["ts"]);
+
+      const search = tree.getByTestId("locked-multi-search");
+      const before = snapshots.length;
+      DomTestController.dispatchKey(search, "Enter");
+      assert.equal(snapshots.length, before + 1);
+      assert.deepEqual([...(snapshots.at(-1) ?? [])].toSorted(), ["react", "ts"]);
+
+      // Space types into the search field instead of toggling the active option.
+      DomTestController.dispatchKey(search, " ");
+      assert.equal(snapshots.length, before + 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("manages multi-selection, chip overflow, and disabled locks via MultiSelectModel and MultiSelectController", () => {
+    const snapshots: Array<readonly string[]> = [];
+    const model = new MultiSelectModel({
+      options: [
+        { value: "react", label: "React" },
+        { value: "ts", label: "TypeScript", disabled: true },
+        { value: "node", label: "Node.js" },
+      ],
+      initialValues: ["ts"],
+      maxVisibleChips: 1,
+    });
+    const controller = new MultiSelectController(model);
+    controller.syncOptions({
+      options: [
+        { value: "react", label: "React" },
+        { value: "ts", label: "TypeScript", disabled: true },
+        { value: "node", label: "Node.js" },
+      ],
+      controlled: false,
+      searchable: true,
+      maxVisibleChips: 1,
+      disabled: false,
+      invalid: false,
+      onChange: (values) => {
+        snapshots.push(values);
+      },
+    });
+
+    controller.toggleOption("react", false);
+    assert.deepEqual(controller.getState().values, ["ts", "react"]);
+    assert.equal(controller.getState().overflowCount, 1);
+    controller.clearAll();
+    assert.deepEqual(controller.getState().values, ["ts"]);
+    assert.equal(snapshots.length, 2);
+  });
+});

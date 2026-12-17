@@ -1,0 +1,240 @@
+import { useCallback, useContext, useMemo, useRef } from "react";
+
+import { useMvcController } from "@voloux/ui/core";
+
+import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
+import { useVolouxContext } from "../../../hooks/use_voloux_context.js";
+import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
+
+import type { PointerEvent, ReactElement } from "react";
+
+import type { SurfaceFrameProps } from "../types/surface_frame_props.js";
+import type { SurfaceFrameState } from "../types/surface_frame_state.js";
+
+export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
+  const { config, tokens, scheme, reducedTransparency } = useVolouxContext();
+  const parentRadius = useContext(ConcentricRadiusContext);
+  const [frameState, frameController] = useMvcController<SurfaceFrameState, SurfaceFrameController>(
+    () => new SurfaceFrameController(),
+  );
+
+  const tier = props.tier ?? "base";
+  const emphasis = props.emphasis ?? "soft";
+  const tone = props.tone ?? "neutral";
+  const state = props.state ?? "rest";
+  const suppressTransform = props.suppressTransform === true;
+
+  const showSpotlight =
+    config.surface.refraction.specularIntensity > 0 &&
+    config.surface.refraction.lightAngle === "pointer-reactive" &&
+    !reducedTransparency &&
+    emphasis !== "ghost" &&
+    tier !== "canvas" &&
+    tier !== "recessed" &&
+    state !== "disabled";
+
+  const useCssPointerAngle =
+    config.surface.refraction.lightAngle === "pointer-reactive" &&
+    props.pointerAngle === undefined &&
+    !reducedTransparency &&
+    emphasis !== "ghost" &&
+    tier !== "canvas" &&
+    tier !== "recessed" &&
+    state !== "disabled";
+
+  const enableTilt =
+    props.tilt === true &&
+    config.interaction.hover.magnetism > 0 &&
+    config.motion.reducedMotion !== "instant";
+
+  const showSheen =
+    props.sheen === true && state === "hover" && config.motion.reducedMotion !== "instant";
+
+  const trackPointer = showSpotlight || useCssPointerAngle || enableTilt;
+  const elementRef = useRef<HTMLElement | null>(null);
+  const { magnetism } = config.interaction.hover;
+
+  const handlePointerEnter = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      if (event.pointerType === "touch") {
+        return;
+      }
+      frameController.handlePointerEnter(elementRef.current, showSpotlight, enableTilt);
+    },
+    [frameController, enableTilt, showSpotlight],
+  );
+
+  const handlePointerMove = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      if (!trackPointer || event.pointerType === "touch") {
+        return;
+      }
+      const rect = event.currentTarget.getBoundingClientRect();
+      frameController.handlePointerMove(
+        elementRef.current,
+        event.clientX,
+        event.clientY,
+        rect,
+        magnetism,
+        { showSpotlight, useCssPointerAngle, enableTilt },
+      );
+    },
+    [frameController, enableTilt, magnetism, showSpotlight, trackPointer, useCssPointerAngle],
+  );
+
+  const handlePointerLeave = useCallback(
+    (event: PointerEvent<HTMLElement>): void => {
+      if (event.pointerType === "touch") {
+        return;
+      }
+      frameController.handlePointerLeave(elementRef.current, {
+        trackPointer,
+        showSpotlight,
+        useCssPointerAngle,
+        enableTilt,
+      });
+    },
+    [frameController, enableTilt, showSpotlight, trackPointer, useCssPointerAngle],
+  );
+
+  const recipe = useMemo(
+    () =>
+      SurfaceFrameController.resolveRecipe(tokens, {
+        tier,
+        emphasis,
+        tone,
+        state,
+        focused: props.focused,
+        invalid: props.invalid,
+        selected: props.selected,
+        scheme,
+        reducedTransparency,
+        pointerAngle: props.pointerAngle,
+        radius: props.radius,
+        padding: props.padding,
+        parentRadius: parentRadius ?? undefined,
+      }),
+    [
+      tokens,
+      tier,
+      emphasis,
+      tone,
+      state,
+      props.focused,
+      props.invalid,
+      props.selected,
+      scheme,
+      reducedTransparency,
+      props.pointerAngle,
+      props.radius,
+      props.padding,
+      parentRadius,
+    ],
+  );
+
+  const computedStyle = useMemo(
+    () =>
+      SurfaceFrameController.buildWebSurfaceStyle(
+        recipe,
+        config.motion,
+        state,
+        props.padding,
+        suppressTransform,
+        enableTilt,
+        useCssPointerAngle,
+        props.style,
+      ),
+    [
+      recipe,
+      config.motion,
+      state,
+      props.padding,
+      suppressTransform,
+      enableTilt,
+      useCssPointerAngle,
+      props.style,
+    ],
+  );
+
+  const noiseStyle = useMemo(() => SurfaceFrameController.buildNoiseStyle(recipe), [recipe]);
+
+  const spotlightStyle = useMemo(
+    () =>
+      SurfaceFrameController.buildSpotlightStyle(
+        showSpotlight,
+        config.surface.refraction.specularIntensity,
+        scheme,
+        frameState.pointerHovering,
+      ),
+    [
+      showSpotlight,
+      config.surface.refraction.specularIntensity,
+      scheme,
+      frameState.pointerHovering,
+    ],
+  );
+
+  const sheenStyle = useMemo(
+    () => SurfaceFrameController.buildSheenStyle(showSheen, scheme, config.motion.durationScale),
+    [showSheen, scheme, config.motion.durationScale],
+  );
+
+  const { ref } = props;
+  const assignRef = useCallback(
+    (node: HTMLElement | null): void => {
+      elementRef.current = node;
+      if (typeof ref === "function") {
+        ref(node);
+      } else if (ref !== null && ref !== undefined) {
+        ref.current = node;
+      }
+    },
+    [ref],
+  );
+
+  const Tag = props.as ?? "div";
+  const hasOverlays = noiseStyle !== null || spotlightStyle !== null || sheenStyle !== null;
+
+  return (
+    <Tag
+      ref={assignRef}
+      aria-describedby={props.ariaDescribedBy}
+      aria-errormessage={props.ariaErrorMessage}
+      aria-invalid={props.ariaInvalid === true ? true : undefined}
+      aria-label={props.ariaLabel}
+      aria-labelledby={props.ariaLabelledBy}
+      className={props.className}
+      data-testid={props.testID}
+      data-vx-emphasis={emphasis}
+      data-vx-inner-radius={String(recipe.innerRadius)}
+      data-vx-radius={String(recipe.borderRadius)}
+      data-vx-state={state}
+      data-vx-surface={tier}
+      id={props.id}
+      onPointerEnter={trackPointer ? handlePointerEnter : undefined}
+      onPointerLeave={trackPointer ? handlePointerLeave : undefined}
+      onPointerMove={trackPointer ? handlePointerMove : undefined}
+      role={props.role}
+      style={computedStyle}
+    >
+      {hasOverlays ? (
+        <span
+          aria-hidden="true"
+          data-vx-overlays="true"
+          style={SurfaceFrameController.OVERLAY_CLIP_STYLE}
+        >
+          {noiseStyle !== null ? (
+            <span aria-hidden="true" data-vx-noise="true" style={noiseStyle} />
+          ) : null}
+          {spotlightStyle !== null ? (
+            <span aria-hidden="true" data-vx-spotlight="true" style={spotlightStyle} />
+          ) : null}
+          {sheenStyle !== null ? (
+            <span aria-hidden="true" data-vx-sheen="true" style={sheenStyle} />
+          ) : null}
+        </span>
+      ) : null}
+      <ConcentricRadiusContext value={recipe.innerRadius}>{props.children}</ConcentricRadiusContext>
+    </Tag>
+  );
+}

@@ -1,11 +1,11 @@
 # Voloux UI Documentation Index
 
-`@voloux/ui` is a configuration-driven React Web and React Native component library with 126 components, 16 visual presets, OKLCH color tokens, spring physics motion, and 2,078 embedded Bootstrap Icons. Use this index to locate the exact documentation file, subpath export, and setup sequence for your task.
+`@voloux/ui` is a configuration-driven React Web, React Native, and Electron desktop component library with 126 components, 16 visual presets, OKLCH color tokens, spring physics motion, and 2,078 embedded Bootstrap Icons. Use this index to locate the exact documentation file, subpath export, and setup sequence for your task.
 
 ## Prerequisites
 
 - **Runtime:** Node.js `>=22.0.0` and React `>=19.0.0`.
-- **Platform peer dependencies:** Install `react-dom >=19.0.0` for web apps or `react-native >=0.76.0` for native apps. Both peers are optional in `package.json` so single-platform projects install only what they need.
+- **Platform peer dependencies:** Install `react-dom >=19.0.0` for Web or Electron renderer apps, or `react-native >=0.76.0` for mobile apps. Both peers are optional in `package.json` so single-platform projects install only what they need.
 
 ## Task and Subpath Navigation Matrix
 
@@ -19,7 +19,9 @@ Route each engineering task to the matching guide and `@voloux/ui` subpath expor
 | Render embedded icons or custom icon adapters             | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui`, `@voloux/ui/primitives`                |
 | Configure gestures, resizing, scrubbing, or tactile hooks | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui`, `@voloux/ui/motion`, `@voloux/ui/core` |
 | Compile CSS, Tailwind themes, or native token modules     | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui/tokens`, `@voloux/ui/cli`                |
-| Wire React Native vector and icon adapters                | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui/primitives`, `@voloux/ui/surface`        |
+| Wire React Native and Electron desktop adapters           | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui/primitives`, `@voloux/ui/surface`        |
+| Localize internal labels and configure RTL direction      | [Configuration Reference](./configuration-reference.md) | `@voloux/ui/i18n`, `@voloux/ui/i18n/locales/<lang>`  |
+| Test components with semantic behavior harnesses          | [Usage and Patterns](./usage-and-patterns.md)           | `@voloux/ui/testing`                                 |
 
 _Source: `@voloux/ui` package manifest (`packages/ui/package.json`) and root barrel (`packages/ui/src/index.ts`)._
 
@@ -27,23 +29,25 @@ _Source: `@voloux/ui` package manifest (`packages/ui/package.json`) and root bar
 
 Import from the root `@voloux/ui` entrypoint for convenience or from a specific subpath to keep module boundaries narrow.
 
-| Subpath                                           | Purpose                                                                                                                                                                    | Platform Condition                   |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `@voloux/ui`                                      | Root barrel exporting all 126 components, eight interaction hooks, provider, token utilities, and config helpers                                                           | `react-native`, `browser`, `default` |
-| `@voloux/ui/config`                               | `validateConfig`, `collectConfigIssues`, `resolveConfig`, `mergeConfig`, `generateConfigJsonSchema`, `configSchema`, `presetDefinitions`, `validPresets`, and config types | Universal                            |
-| `@voloux/ui/tokens`                               | `compileTokens`, `auditTokenContrast`, `emitWebCss`, `emitTailwindThemeCss`, `emitNativeTokenModule`, and OKLCH helpers                                                    | Universal                            |
-| `@voloux/ui/core`                                 | Headless state machines, virtual windowing, diffing, QR encoding, and gesture geometry utilities                                                                           | Universal                            |
-| `@voloux/ui/motion`                               | Spring solvers, `MotionView`, `useSpringValue`, `useDragSpring`, `useHaptics`, and `useTactileAudio`                                                                       | `react-native`, `browser`, `default` |
-| `@voloux/ui/surface`                              | `VolouxProvider`, `SurfaceFrame`, `InteractiveSurface`, `useVolouxConfig`, `useVolouxTokens`, `useBreakpoint`, and `useColorScheme`                                        | `react-native`, `browser`, `default` |
-| `@voloux/ui/primitives`                           | Cross-platform primitives (`Box`, `TextPrimitive`, `Icon`, `VectorCanvas`) and adapter contexts                                                                            | `react-native`, `browser`, `default` |
-| `@voloux/ui/cli`                                  | Programmatic CLI runners (`runVolouxCli`, `runInitCommand`, `runValidateCommand`, `runCompileCommand`, `runAuditContrastCommand`)                                          | Node.js                              |
-| `@voloux/ui/layout` through `@voloux/ui/surfaces` | 12 domain barrels: `layout`, `typography`, `actions`, `forms`, `selection`, `temporal`, `navigation`, `overlays`, `feedback`, `collections`, `media`, `surfaces`           | Universal                            |
+| Subpath                                           | Purpose                                                                                                                                                                                                                                                                                                                          | Platform Condition                               |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `@voloux/ui`                                      | Root barrel exporting all 126 components, eight interaction hooks, provider, `ElectronAdapterContext`, token controllers, and config controllers                                                                                                                                                                                 | `react-native`, `electron`, `browser`, `default` |
+| `@voloux/ui/config`                               | `ConfigController`, `ConfigModel`, `ConfigSchemaModel`, `configSchema`, `presetDefinitions`, `validPresets`, and config types                                                                                                                                                                                                    | Universal                                        |
+| `@voloux/ui/tokens`                               | `TokenCompilerController`, `ContrastAuditController`, `ColorSpaceController`, `WebCssView`, `TailwindThemeCssView`, `NativeTokenModuleView`, and OKLCH models                                                                                                                                                                    | Universal                                        |
+| `@voloux/ui/core`                                 | Shared MVC base classes (`BaseModel`, `BaseController`, `BaseView`, `BaseStyleResolver`, `useMvcController`), `ElectronBridgeController`, `ShortcutRegistryController`, `OverlayStackController`, `InputModalityController`, `DevDiagnosticsController`, `UrlSanitizer`, `UnicodeTextHelper`, and headless state machine modules | Universal                                        |
+| `@voloux/ui/i18n`                                 | `VolouxI18nProvider`, `useVolouxMessages`, `formatMessage`, default `enMessages`, and 10 tree-shakeable locale subpath bundles (`@voloux/ui/i18n/locales/{en,es,fr,de,ja,zh,ar,he,pt,ko}`)                                                                                                                                       | Universal                                        |
+| `@voloux/ui/motion`                               | `SpringSolverController`, `MotionTimingController`, `HapticsController`, `MotionView`, `usePresence`, `useAnimationPaused`, `useSpringValue`, `useDragSpring`, `useHaptics`, and `useTactileAudio`                                                                                                                               | `react-native`, `electron`, `browser`, `default` |
+| `@voloux/ui/surface`                              | `VolouxProvider`, `VolouxThemeScript`, `LiveAnnouncerRegion`, `SurfaceFrame`, `InteractiveSurface`, `ThemeController`, `BreakpointController`, `useConcentricRadius`, `useLiveAnnouncer`, `useVolouxConfig`, `useVolouxTokens`, and `useColorScheme`                                                                             | `react-native`, `electron`, `browser`, `default` |
+| `@voloux/ui/primitives`                           | Cross-platform primitives (`Box`, `TextPrimitive`, `Icon`, `VectorCanvas`, `SlotPrimitive`, `FocusScopePrimitive`, `PortalPrimitive`, `LandmarkPrimitive`, `VisuallyHidden`, `NativeSelectPrimitive`), `IconRegistryController`, and platform adapter contexts                                                                   | `react-native`, `electron`, `browser`, `default` |
+| `@voloux/ui/testing`                              | First-party semantic testing harnesses (`ButtonHarness`, `ModalHarness`, `AlertDialogHarness`, `SelectHarness`, `ComboboxHarness`, `TabsHarness`, `DropdownMenuHarness`, `DataTableHarness`, `FormFieldHarness`, `ToastHarness`, `CommandPaletteHarness`, `TreeViewHarness`) and `HarnessDomController`                          | Universal                                        |
+| `@voloux/ui/cli`                                  | Programmatic CLI controllers (`VolouxCliController`, `InitCommandController`, `ValidateCommandController`, `CompileCommandController`, `AuditContrastCommandController`)                                                                                                                                                         | Node.js                                          |
+| `@voloux/ui/layout` through `@voloux/ui/surfaces` | 12 domain barrels: `layout`, `typography`, `actions`, `forms`, `selection`, `temporal`, `navigation`, `overlays`, `feedback`, `collections`, `media`, `surfaces`                                                                                                                                                                 | Universal                                        |
 
 _Source: `packages/ui/package.json` `exports` map._
 
 ## Quick Start
 
-Follow these four steps to configure, mount, and verify `@voloux/ui`.
+Follow these five steps to configure, mount, and verify `@voloux/ui`.
 
 ### 1. Create a Minimal `voloux.config.json`
 
@@ -101,7 +105,36 @@ export function NativeApp() {
 }
 ```
 
-### 4. Override Settings in a Subtree
+### 4. Mount `VolouxProvider` in an Electron Desktop Renderer
+
+Configure your bundler (`electron-vite`, Vite, or Webpack) with the `"electron"` package export condition so `@voloux/ui` resolves `*.electron.*` implementations automatically. Pass `electronAdapter` (backed by your `contextBridge` preload API) and `styleNonce` (for strict Content Security Policy headers) to `VolouxProvider`.
+
+```tsx
+import { Button, Stack, TopAppBar, VolouxProvider } from "@voloux/ui";
+
+import config from "./voloux.config.json";
+
+import type { ElectronAdapter } from "@voloux/ui";
+
+export function DesktopApp({
+  adapter,
+  nonce,
+}: {
+  readonly adapter: ElectronAdapter;
+  readonly nonce: string;
+}) {
+  return (
+    <VolouxProvider config={config} electronAdapter={adapter} styleNonce={nonce}>
+      <TopAppBar title="Voloux Desktop" desktopDragRegion />
+      <Stack direction="row" gap="md">
+        <Button variant="solid">Open Workspace</Button>
+      </Stack>
+    </VolouxProvider>
+  );
+}
+```
+
+### 5. Override Settings in a Subtree
 
 Nest a second `VolouxProvider` with a partial configuration or explicit `scheme` to isolate a section of the UI without mutating the root theme.
 

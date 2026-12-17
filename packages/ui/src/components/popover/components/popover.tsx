@@ -1,93 +1,54 @@
 import { isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   MeasuredView,
   PortalPrimitive,
   PressablePrimitive,
+  SlotPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
-  resolveSurfaceRecipe,
+  SurfaceRecipeController,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { focusDomElement } from "../../../utils/focus-dom-element.js";
+import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
+import { useFloatingPosition } from "../../../hooks/use_floating_position.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { defaultPopoverAnchorRect } from "../constants/default_popover_anchor_rect.js";
+import { defaultPopoverFloatingRect } from "../constants/default_popover_floating_rect.js";
+import { PopoverController } from "../controllers/popover_controller.js";
+import { PopoverArrowStyleResolver } from "../styles/popover_arrow_style_resolver.js";
+import { PopoverOriginStyleResolver } from "../styles/popover_origin_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { BoundingRect } from "@voloux/ui/core";
+import type { BoundingRect, DisclosureState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { PopoverProps } from "../types/popover-props.js";
-
-interface PopoverKeyEvent {
-  readonly key: string;
-  readonly preventDefault: () => void;
-  readonly stopPropagation: () => void;
-}
-
-const DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 100, height: 36 };
-const DEFAULT_FLOATING_RECT: BoundingRect = { x: 0, y: 0, width: 220, height: 120 };
-
-function isInteractiveTrigger(node: unknown): boolean {
-  if (!isValidElement(node)) {
-    return false;
-  }
-  return typeof node.type !== "string" || node.type === "button" || node.type === "a";
-}
-
-function resolvePopoverOrigin(placement: string, isRtl: boolean): string {
-  const startEdge = isRtl ? "right" : "left";
-  const endEdge = isRtl ? "left" : "right";
-  if (placement.startsWith("top")) {
-    if (placement.endsWith("start")) {
-      return `bottom ${startEdge}`;
-    }
-    if (placement.endsWith("end")) {
-      return `bottom ${endEdge}`;
-    }
-    return "bottom center";
-  }
-  if (placement.startsWith("bottom")) {
-    if (placement.endsWith("start")) {
-      return `top ${startEdge}`;
-    }
-    if (placement.endsWith("end")) {
-      return `top ${endEdge}`;
-    }
-    return "top center";
-  }
-  if (placement.startsWith("left")) {
-    return "right center";
-  }
-  return "left center";
-}
-
-function getHostDocument(): Document | null | undefined {
-  return "document" in globalThis ? globalThis.document : undefined;
-}
+import type { PopoverKeyEvent } from "../types/popover_key_event.js";
+import type { PopoverProps } from "../types/popover_props.js";
 
 export function Popover(props: PopoverProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { reducedTransparency } = useVolouxContext();
+  const { reducedTransparency, direction } = useVolouxContext();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = direction === "rtl";
   const tactile = useTactileFeedback();
 
   const arrowRecipe = useMemo(
     () =>
-      resolveSurfaceRecipe(tokens, {
+      SurfaceRecipeController.resolve(tokens, {
         scheme,
         tier: "floating",
         emphasis: "soft",
@@ -101,77 +62,73 @@ export function Popover(props: PopoverProps): ReactElement {
   const panelId = useId();
   const triggerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
-  const restoreFocusRef = useRef<unknown>(null);
-  const focusPanelOnOpenRef = useRef(false);
   const outsidePressRefs = useMemo(() => [triggerRef, panelRef], []);
 
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(props.defaultOpen === true);
-  const [anchorRect, setAnchorRect] = useState<BoundingRect>(DEFAULT_ANCHOR_RECT);
-  const [floatingRect, setFloatingRect] = useState<BoundingRect>(DEFAULT_FLOATING_RECT);
+  const [anchorRect, setAnchorRect] = useState<BoundingRect>(defaultPopoverAnchorRect);
+  const [floatingRect, setFloatingRect] = useState<BoundingRect>(defaultPopoverFloatingRect);
 
-  const isControlled = props.open !== undefined;
-  const isOpen = props.open ?? uncontrolledOpen;
-  const presence = usePresence(isOpen, { exitDurationMs: 160 });
-  const isExiting = presence.phase === "exiting";
   const placement = props.placement ?? "bottom";
   const offset = props.offset ?? tokens.spacing["2"] ?? 8;
   const showArrow = props.showArrow === true;
   const closeOnEscape = props.closeOnEscape !== false;
   const closeOnOutsidePress = props.closeOnOutsidePress !== false;
-
   const { onOpenChange } = props;
 
-  const setOpenState = useCallback(
-    (nextOpen: boolean): void => {
-      if (nextOpen !== isOpen) {
-        tactile.trigger("impactLight");
-      }
-      if (!isControlled) {
-        setUncontrolledOpen(nextOpen);
-      }
-      if (onOpenChange !== undefined) {
-        onOpenChange(nextOpen);
-      }
+  const { open: isOpen, setOpen } = useControlledOpen({
+    componentName: "Popover",
+    open: props.open,
+    defaultOpen: props.defaultOpen,
+    onOpenChange,
+  });
+
+  const [, controller] = useMvcController<DisclosureState, PopoverController>(
+    () => new PopoverController(isOpen),
+    (instance) => {
+      instance.syncOptions({ controlledOpen: isOpen, closeOnEscape, onOpenChange: undefined });
     },
-    [isControlled, isOpen, onOpenChange, tactile],
   );
 
-  const handleClose = useCallback((): void => {
-    setOpenState(false);
-  }, [setOpenState]);
+  const presence = usePresence(isOpen, { exitDurationMs: 160, elementRef: panelRef });
+  const isExiting = presence.phase === "exiting";
+
+  const triggerTactile = useCallback((): void => {
+    tactile.trigger("impactLight");
+  }, [tactile]);
+
+  const handleCloseOutside = useCallback((): void => {
+    if (setOpen(false, "outside-press")) {
+      controller.closePopover(triggerTactile);
+    }
+  }, [controller, setOpen, triggerTactile]);
 
   const handleToggle = useCallback((): void => {
-    if (!isOpen) {
-      restoreFocusRef.current = getHostDocument()?.activeElement ?? null;
-      focusPanelOnOpenRef.current = true;
+    if (setOpen(!isOpen, "trigger-press")) {
+      controller.togglePopover(triggerTactile);
     }
-    setOpenState(!isOpen);
-  }, [isOpen, setOpenState]);
+  }, [controller, isOpen, setOpen, triggerTactile]);
 
-  // The panel is portaled to the end of the document, so Tab from the trigger would never reach
-  // it. Opening from the trigger moves focus into the dialog; Escape hands it back.
   useEffect(() => {
-    if (isOpen && focusPanelOnOpenRef.current) {
-      focusPanelOnOpenRef.current = false;
-      focusDomElement(panelRef.current);
+    if (isOpen) {
+      controller.consumeFocusPanelOnOpen(panelRef.current);
     }
-  }, [isOpen]);
+  }, [controller, isOpen]);
 
   const handleKeyDown = useCallback(
     (event: PopoverKeyEvent): void => {
-      if (event.key === "Escape" && isOpen && closeOnEscape) {
-        event.preventDefault();
-        // The panel is a React child of the wrapper even when portaled; without this the same
-        // Escape is handled twice and onOpenChange(false) fires twice.
-        event.stopPropagation();
-        handleClose();
-        focusDomElement(restoreFocusRef.current);
+      if (event.key === "Escape" && closeOnEscape && isOpen) {
+        if (setOpen(false, "escape-key", event)) {
+          controller.handleKeyDown(event, triggerTactile);
+        }
+        return;
       }
+      controller.handleKeyDown(event, triggerTactile);
     },
-    [isOpen, closeOnEscape, handleClose],
+    [closeOnEscape, controller, isOpen, setOpen, triggerTactile],
   );
 
-  useOutsidePress(outsidePressRefs, handleClose, isOpen && closeOnOutsidePress);
+  useOutsidePress(outsidePressRefs, handleCloseOutside, isOpen && closeOnOutsidePress, {
+    mode: props.outsidePressMode,
+  });
 
   const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {
@@ -190,6 +147,7 @@ export function Popover(props: PopoverProps): ReactElement {
     anchorRect,
     floatingRect,
     placement,
+    direction,
     offset,
   });
 
@@ -198,51 +156,15 @@ export function Popover(props: PopoverProps): ReactElement {
   const panelTop = isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y;
 
   const activePlacement = floatingPosition.placement;
-  const panelRadius = tokens.radii.lg;
-  const arrowBorderWidth = arrowRecipe.borderWidth;
-  let arrowLeft: number | undefined = undefined;
-  let arrowRight: number | undefined = undefined;
-  let arrowTop: number | undefined = undefined;
-  let arrowBottom: number | undefined = undefined;
-  let arrowBorderStyle: PrimitiveStyle;
-
-  if (activePlacement.startsWith("top")) {
-    arrowBottom = -4;
-    if (floatingPosition.arrowX !== null) {
-      const minX = panelRadius + 6;
-      const maxX = Math.max(minX, floatingRect.width - panelRadius - 6);
-      const clampedX = Math.max(minX, Math.min(maxX, floatingPosition.arrowX));
-      arrowLeft = clampedX - 4;
-    }
-    arrowBorderStyle = { borderBottomWidth: arrowBorderWidth, borderRightWidth: arrowBorderWidth };
-  } else if (activePlacement.startsWith("bottom")) {
-    arrowTop = -4;
-    if (floatingPosition.arrowX !== null) {
-      const minX = panelRadius + 6;
-      const maxX = Math.max(minX, floatingRect.width - panelRadius - 6);
-      const clampedX = Math.max(minX, Math.min(maxX, floatingPosition.arrowX));
-      arrowLeft = clampedX - 4;
-    }
-    arrowBorderStyle = { borderTopWidth: arrowBorderWidth, borderLeftWidth: arrowBorderWidth };
-  } else if (activePlacement.startsWith("left")) {
-    arrowRight = -4;
-    if (floatingPosition.arrowY !== null) {
-      const minY = panelRadius + 6;
-      const maxY = Math.max(minY, floatingRect.height - panelRadius - 6);
-      const clampedY = Math.max(minY, Math.min(maxY, floatingPosition.arrowY));
-      arrowTop = clampedY - 4;
-    }
-    arrowBorderStyle = { borderTopWidth: arrowBorderWidth, borderRightWidth: arrowBorderWidth };
-  } else {
-    arrowLeft = -4;
-    if (floatingPosition.arrowY !== null) {
-      const minY = panelRadius + 6;
-      const maxY = Math.max(minY, floatingRect.height - panelRadius - 6);
-      const clampedY = Math.max(minY, Math.min(maxY, floatingPosition.arrowY));
-      arrowTop = clampedY - 4;
-    }
-    arrowBorderStyle = { borderBottomWidth: arrowBorderWidth, borderLeftWidth: arrowBorderWidth };
-  }
+  const arrowStyle = PopoverArrowStyleResolver.resolve({
+    placement: activePlacement,
+    arrowX: floatingPosition.arrowX,
+    arrowY: floatingPosition.arrowY,
+    floatingWidth: floatingRect.width,
+    floatingHeight: floatingRect.height,
+    panelRadius: tokens.radii.lg,
+    borderWidth: arrowRecipe.borderWidth,
+  });
 
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = { position: "relative", display: "inline-flex" };
@@ -259,6 +181,12 @@ export function Popover(props: PopoverProps): ReactElement {
       : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
   }
 
+  const triggerIsInteractive =
+    isValidElement(props.trigger) &&
+    (typeof props.trigger.type !== "string" ||
+      props.trigger.type === "button" ||
+      props.trigger.type === "a");
+
   return (
     <Box
       id={props.id}
@@ -268,14 +196,18 @@ export function Popover(props: PopoverProps): ReactElement {
       testId={props.testId}
     >
       <MeasuredView onMeasure={handleAnchorMeasure}>
-        {isInteractiveTrigger(props.trigger) ? (
-          <Box
-            onClick={handleToggle}
-            style={{ display: "inline-flex" }}
-            testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
+        {triggerIsInteractive ? (
+          <SlotPrimitive
+            slotProps={{
+              "aria-controls": panelId,
+              "aria-expanded": isOpen,
+              "aria-haspopup": "dialog",
+              "data-testid": props.testId !== undefined ? `${props.testId}-trigger` : undefined,
+              onClick: handleToggle,
+            }}
           >
             {props.trigger}
-          </Box>
+          </SlotPrimitive>
         ) : (
           <PressablePrimitive
             ariaControls={panelId}
@@ -304,12 +236,19 @@ export function Popover(props: PopoverProps): ReactElement {
           visible={presence.isMounted}
         >
           <Box
+            dataAttributes={{
+              ...presence.dataAttributes,
+              ...floatingPosition.floatingDataAttributes,
+            }}
+            inert={presence.exitingProps.inert}
             style={{
+              ...floatingPosition.floatingCssVars,
               position: isInline ? "absolute" : "fixed",
               left: panelLeft,
               top: panelTop,
               zIndex: config.layout.zIndex.popover,
               minWidth: 180,
+              pointerEvents: presence.exitingProps.style?.pointerEvents,
             }}
           >
             <MeasuredView onMeasure={handleFloatingMeasure}>
@@ -322,7 +261,10 @@ export function Popover(props: PopoverProps): ReactElement {
                 style={{
                   position: "relative",
                   outline: "none",
-                  transformOrigin: resolvePopoverOrigin(activePlacement, isRtl),
+                  transformOrigin:
+                    floatingPosition.transformOrigin.length > 0
+                      ? floatingPosition.transformOrigin
+                      : PopoverOriginStyleResolver.resolve({ placement: activePlacement, isRtl }),
                   animation: panelAnimation,
                 }}
                 tabIndex={-1}
@@ -351,13 +293,13 @@ export function Popover(props: PopoverProps): ReactElement {
                         transform: "rotate(45deg)",
                         backgroundColor: arrowRecipe.backgroundColor,
                         borderWidth: 0,
-                        ...arrowBorderStyle,
-                        borderStyle: arrowBorderWidth > 0 ? "solid" : "none",
+                        ...arrowStyle.borderStyle,
+                        borderStyle: arrowRecipe.borderWidth > 0 ? "solid" : "none",
                         borderColor: arrowRecipe.borderColor,
-                        left: arrowLeft,
-                        right: arrowRight,
-                        top: arrowTop,
-                        bottom: arrowBottom,
+                        left: arrowStyle.left,
+                        right: arrowStyle.right,
+                        top: arrowStyle.top,
+                        bottom: arrowStyle.bottom,
                       }}
                       testId={props.testId !== undefined ? `${props.testId}-arrow` : undefined}
                     />

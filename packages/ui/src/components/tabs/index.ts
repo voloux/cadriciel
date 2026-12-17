@@ -1,4 +1,22 @@
-export { Tabs } from "./components/tabs.js";
-export type { TabItem } from "./types/tab-item.js";
-export type { TabsProps } from "./types/tabs-props.js";
-export type { TabsVariant } from "./types/tabs-variant.js";
+export { Tabs } from "./components/Tabs.js";
+export { TabsController } from "./controllers/tabs_controller.js";
+export { TabsModel } from "./models/tabs_model.js";
+export { TabsStyleResolver } from "./styles/tabs_style_resolver.js";
+export { isTabsRovingKey } from "./utils/is_tabs_roving_key.js";
+export { reorderTabValues } from "./utils/reorder_tab_values.js";
+export { resolveHoveredTabIndex } from "./utils/resolve_hovered_tab_index.js";
+
+export type { TabItem } from "./types/tab_item.js";
+export type { TabItemDescriptor } from "./types/tab_item_descriptor.js";
+export type { TabsDragOptions } from "./types/tabs_drag_options.js";
+export type { TabsDragPointerEvent } from "./types/tabs_drag_pointer_event.js";
+export type { TabsDragSession } from "./types/tabs_drag_session.js";
+export type { TabsDragVisual } from "./types/tabs_drag_visual.js";
+export type { TabsKeyEvent } from "./types/tabs_key_event.js";
+export type { TabsKeyboardContext } from "./types/tabs_keyboard_context.js";
+export type { TabsModelOptions } from "./types/tabs_model_options.js";
+export type { TabsPanelDirection } from "./types/tabs_panel_direction.js";
+export type { TabsProps } from "./types/tabs_props.js";
+export type { TabsRovingKey } from "./types/tabs_roving_key.js";
+export type { TabsState } from "./types/tabs_state.js";
+export type { TabsVariant } from "./types/tabs_variant.js";

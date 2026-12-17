@@ -3,16 +3,16 @@ import { describe, it } from "node:test";
 
 import { act, createElement, useContext } from "react";
 
-import { dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
-import { resolveConfig, validPresets } from "@voloux/ui/config";
+import { DomTestController } from "@voloux/test-utils";
+import { ConfigController, validPresets } from "@voloux/ui/config";
 import { MotionConfigContext } from "@voloux/ui/motion";
-import { compileTokens, parseColorToOklch } from "@voloux/ui/tokens";
+import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   InteractiveSurface,
   SurfaceFrame,
+  SurfaceRecipeController,
   VolouxProvider,
-  resolveSurfaceRecipe,
   useBreakpoint,
   useVolouxConfig,
 } from "../dist/surface/index.web.js";
@@ -35,9 +35,11 @@ function setViewportWidth(nextWidth: number): void {
   });
 }
 
-function buildTokensForPreset(preset: VolouxPreset): ReturnType<typeof compileTokens> {
-  return compileTokens(
-    resolveConfig({
+function buildTokensForPreset(
+  preset: VolouxPreset,
+): ReturnType<typeof TokenCompilerController.compile> {
+  return TokenCompilerController.compile(
+    ConfigController.resolve({
       version: "1.0",
       preset,
       palette: { brand: "#2563EB", neutral: "#64748B" },
@@ -50,7 +52,7 @@ function buildTokensForPreset(preset: VolouxPreset): ReturnType<typeof compileTo
 function extractFirstColorLuminance(boxShadow: string): number {
   const match = /rgba?\([^)]+\)|oklch\([^)]+\)|#[0-9a-fA-F]{3,8}/.exec(boxShadow);
   assert.ok(match !== null, `expected color in boxShadow: ${boxShadow}`);
-  return parseColorToOklch(match[0]).l;
+  return ColorSpaceController.parseToOklch(match[0]).l;
 }
 
 await describe("@voloux/ui/surface", async () => {
@@ -59,7 +61,7 @@ await describe("@voloux/ui/surface", async () => {
       const tokens = buildTokensForPreset(preset);
       for (const scheme of ["light", "dark"] as const) {
         for (const reducedTransparency of [false, true]) {
-          const recipe = resolveSurfaceRecipe(tokens, {
+          const recipe = SurfaceRecipeController.resolve(tokens, {
             tier: "raised",
             emphasis: preset === "liquid-glass" ? "glass" : "soft",
             tone: "brand",
@@ -87,7 +89,7 @@ await describe("@voloux/ui/surface", async () => {
 
   await it("supports liquid-glass refraction, pointer-reactive specular angle, and reduced-transparency fallback", () => {
     const tokens = buildTokensForPreset("liquid-glass");
-    const restGlass = resolveSurfaceRecipe(tokens, {
+    const restGlass = SurfaceRecipeController.resolve(tokens, {
       tier: "floating",
       emphasis: "glass",
       tone: "brand",
@@ -102,7 +104,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(restGlass.specularGradient.includes("60deg"));
     assert.ok(restGlass.fresnelRimGradient !== null);
 
-    const pressedGlass = resolveSurfaceRecipe(tokens, {
+    const pressedGlass = SurfaceRecipeController.resolve(tokens, {
       tier: "floating",
       emphasis: "glass",
       tone: "brand",
@@ -114,7 +116,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(pressedGlass.specularGradient !== null);
     assert.ok(pressedGlass.specularGradient.includes("85deg"));
 
-    const opaqueFallback = resolveSurfaceRecipe(tokens, {
+    const opaqueFallback = SurfaceRecipeController.resolve(tokens, {
       tier: "floating",
       emphasis: "glass",
       tone: "brand",
@@ -129,14 +131,14 @@ await describe("@voloux/ui/surface", async () => {
 
   await it("handles brutalist press shadow indent, neumorphic inset press, and focus ring", () => {
     const brutalTokens = buildTokensForPreset("brutalist");
-    const brutalRest = resolveSurfaceRecipe(brutalTokens, {
+    const brutalRest = SurfaceRecipeController.resolve(brutalTokens, {
       tier: "raised",
       emphasis: "solid",
       tone: "brand",
       state: "rest",
       scheme: "light",
     });
-    const brutalPress = resolveSurfaceRecipe(brutalTokens, {
+    const brutalPress = SurfaceRecipeController.resolve(brutalTokens, {
       tier: "raised",
       emphasis: "solid",
       tone: "brand",
@@ -149,7 +151,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(brutalPress.transformTranslateY > 0);
 
     const neuroTokens = buildTokensForPreset("neumorphic");
-    const neuroPress = resolveSurfaceRecipe(neuroTokens, {
+    const neuroPress = SurfaceRecipeController.resolve(neuroTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -158,7 +160,7 @@ await describe("@voloux/ui/surface", async () => {
     });
     assert.ok(neuroPress.boxShadow.includes("inset"));
 
-    const focused = resolveSurfaceRecipe(brutalTokens, {
+    const focused = SurfaceRecipeController.resolve(brutalTokens, {
       tier: "raised",
       emphasis: "solid",
       tone: "brand",
@@ -172,7 +174,7 @@ await describe("@voloux/ui/surface", async () => {
     let pressCount = 0;
     let lastHover = false;
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "liquid-glass" }, scheme: "dark", testID: "provider-root" },
@@ -225,10 +227,10 @@ await describe("@voloux/ui/surface", async () => {
       assert.equal(lastHover, true);
       assert.equal(action.getAttribute("data-vx-state"), "hover");
 
-      dispatchPointer(action, "pointerdown");
+      DomTestController.dispatchPointer(action, "pointerdown");
       assert.equal(action.getAttribute("data-vx-state"), "press");
 
-      dispatchPointer(action, "pointerup");
+      DomTestController.dispatchPointer(action, "pointerup");
       action.click();
       assert.equal(pressCount, 1);
     } finally {
@@ -237,7 +239,7 @@ await describe("@voloux/ui/surface", async () => {
   });
 
   await it("supports SSR static markup rendering without browser globals", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" }, scheme: "light" },
@@ -272,7 +274,7 @@ await describe("@voloux/ui/surface", async () => {
       return createElement("span", null, "switched");
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "liquid-glass", palette: { brand: "#E11D48" } }, scheme: "dark" },
@@ -303,7 +305,7 @@ await describe("@voloux/ui/surface", async () => {
   });
 
   await it("strips undefined keys from extraStyle to preserve SurfaceFrame computed borders", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "outlined" }, scheme: "light" },
@@ -333,7 +335,7 @@ await describe("@voloux/ui/surface", async () => {
 
   await it("emits canvas offset gap for solid focusRing and does not lift recessed surfaces on hover", () => {
     const elevatedTokens = buildTokensForPreset("elevated");
-    const focused = resolveSurfaceRecipe(elevatedTokens, {
+    const focused = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "brand",
@@ -344,7 +346,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(focused.focusRingShadow.includes(`0 0 0 2px ${elevatedTokens.light.canvas}`));
     assert.ok(focused.focusRingShadow.includes(`0 0 0 4px ${elevatedTokens.light.focusRing}`));
 
-    const recessedHover = resolveSurfaceRecipe(elevatedTokens, {
+    const recessedHover = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "recessed",
       emphasis: "soft",
       tone: "neutral",
@@ -362,7 +364,7 @@ await describe("@voloux/ui/surface", async () => {
       return createElement("span", null, "motion");
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -451,7 +453,7 @@ await describe("@voloux/ui/surface", async () => {
       return createElement("span", null, "vars");
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -486,7 +488,7 @@ await describe("@voloux/ui/surface", async () => {
       return createElement("span", null, captured.state.current);
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" }, scheme: "light" },
@@ -525,7 +527,7 @@ await describe("@voloux/ui/surface", async () => {
   });
 
   await it("supports pointer-reactive spotlight, 3D micro-tilt, and hover sheen on SurfaceFrame", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -627,7 +629,7 @@ await describe("@voloux/ui/surface", async () => {
   await it("supports multi-ripple cap, magnetic spring return, and haptics on InteractiveSurface", () => {
     const vibrateCalls: unknown[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -675,10 +677,10 @@ await describe("@voloux/ui/surface", async () => {
       assert.equal(btn.style.transition, "transform 40ms linear");
 
       // Fire 4 rapid presses — ripple array must cap at 3
-      dispatchPointer(btn, "pointerdown");
-      dispatchPointer(btn, "pointerdown");
-      dispatchPointer(btn, "pointerdown");
-      dispatchPointer(btn, "pointerdown");
+      DomTestController.dispatchPointer(btn, "pointerdown");
+      DomTestController.dispatchPointer(btn, "pointerdown");
+      DomTestController.dispatchPointer(btn, "pointerdown");
+      DomTestController.dispatchPointer(btn, "pointerdown");
       assert.equal(btn.querySelectorAll('[data-vx-ripple="true"]').length, 3);
       assert.equal(vibrateCalls.length, 4);
 
@@ -702,14 +704,14 @@ await describe("@voloux/ui/surface", async () => {
 
   await it("resolves distinct optical, border, and elevation recipes for all 8 new styles", () => {
     const clayTokens = buildTokensForPreset("claymorphic");
-    const clayRest = resolveSurfaceRecipe(clayTokens, {
+    const clayRest = SurfaceRecipeController.resolve(clayTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "brand",
       state: "rest",
       scheme: "light",
     });
-    const clayPress = resolveSurfaceRecipe(clayTokens, {
+    const clayPress = SurfaceRecipeController.resolve(clayTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "brand",
@@ -721,14 +723,14 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(clayRest.specularGradient !== null);
 
     const skeuoTokens = buildTokensForPreset("skeuomorphic");
-    const skeuoRest = resolveSurfaceRecipe(skeuoTokens, {
+    const skeuoRest = SurfaceRecipeController.resolve(skeuoTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
       state: "rest",
       scheme: "light",
     });
-    const skeuoPress = resolveSurfaceRecipe(skeuoTokens, {
+    const skeuoPress = SurfaceRecipeController.resolve(skeuoTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -740,7 +742,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(skeuoPress.boxShadow.includes("inset 0px 2px 5px"));
 
     const neonTokens = buildTokensForPreset("cyber-neon");
-    const neonDark = resolveSurfaceRecipe(neonTokens, {
+    const neonDark = SurfaceRecipeController.resolve(neonTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "brand",
@@ -752,7 +754,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(neonDark.fresnelRimGradient?.includes("inset 0 0 8px") === true);
 
     const bentoTokens = buildTokensForPreset("bento");
-    const bentoRecipe = resolveSurfaceRecipe(bentoTokens, {
+    const bentoRecipe = SurfaceRecipeController.resolve(bentoTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -763,7 +765,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(bentoRecipe.fresnelRimGradient?.includes("inset 0 1px 0") === true);
 
     const terminalTokens = buildTokensForPreset("terminal");
-    const terminalRecipe = resolveSurfaceRecipe(terminalTokens, {
+    const terminalRecipe = SurfaceRecipeController.resolve(terminalTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "brand",
@@ -773,7 +775,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(terminalRecipe.specularGradient?.includes("repeating-linear-gradient") === true);
 
     const acrylicTokens = buildTokensForPreset("frosted-acrylic");
-    const acrylicRecipe = resolveSurfaceRecipe(acrylicTokens, {
+    const acrylicRecipe = SurfaceRecipeController.resolve(acrylicTokens, {
       tier: "raised",
       emphasis: "glass",
       tone: "neutral",
@@ -786,7 +788,7 @@ await describe("@voloux/ui/surface", async () => {
 
   await it("emits dark shadows in dark mode for layered-shadow and clay-puff presets", () => {
     const elevatedTokens = buildTokensForPreset("elevated");
-    const elevatedDark = resolveSurfaceRecipe(elevatedTokens, {
+    const elevatedDark = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -797,14 +799,14 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(elevatedDark.elevationShadowOpacity >= 0.35);
 
     const clayTokens = buildTokensForPreset("claymorphic");
-    const clayDarkNeutral = resolveSurfaceRecipe(clayTokens, {
+    const clayDarkNeutral = SurfaceRecipeController.resolve(clayTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
       state: "rest",
       scheme: "dark",
     });
-    const clayDarkBrand = resolveSurfaceRecipe(clayTokens, {
+    const clayDarkBrand = SurfaceRecipeController.resolve(clayTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "brand",
@@ -819,15 +821,15 @@ await describe("@voloux/ui/surface", async () => {
     const elevatedTokens = buildTokensForPreset("elevated");
     for (const state of ["rest", "hover", "press"] as const) {
       for (const emphasis of ["soft", "outline"] as const) {
-        const recipe = resolveSurfaceRecipe(elevatedTokens, {
+        const recipe = SurfaceRecipeController.resolve(elevatedTokens, {
           tier: "inverted",
           emphasis,
           tone: "neutral",
           state,
           scheme: "light",
         });
-        const bgL = parseColorToOklch(recipe.backgroundColor).l;
-        const fgL = parseColorToOklch(recipe.foregroundColor).l;
+        const bgL = ColorSpaceController.parseToOklch(recipe.backgroundColor).l;
+        const fgL = ColorSpaceController.parseToOklch(recipe.foregroundColor).l;
         assert.ok(bgL < 0.35, `expected dark inverted bg for ${emphasis}/${state}, got l=${bgL}`);
         assert.ok(fgL > 0.9, `expected light inverted fg for ${emphasis}/${state}, got l=${fgL}`);
       }
@@ -836,7 +838,7 @@ await describe("@voloux/ui/surface", async () => {
 
   await it("preserves preset identity on emphasis=outline for cyber-neon, brutalist, and liquid-glass", () => {
     const neonTokens = buildTokensForPreset("cyber-neon");
-    const neonOutline = resolveSurfaceRecipe(neonTokens, {
+    const neonOutline = SurfaceRecipeController.resolve(neonTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "neutral",
@@ -846,7 +848,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.equal(neonOutline.borderStyle, "neon-edge");
 
     const brutalTokens = buildTokensForPreset("brutalist");
-    const brutalOutline = resolveSurfaceRecipe(brutalTokens, {
+    const brutalOutline = SurfaceRecipeController.resolve(brutalTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "brand",
@@ -857,7 +859,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(brutalOutline.borderWidth >= 2);
 
     const glassTokens = buildTokensForPreset("liquid-glass");
-    const glassOutline = resolveSurfaceRecipe(glassTokens, {
+    const glassOutline = SurfaceRecipeController.resolve(glassTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "neutral",
@@ -871,7 +873,7 @@ await describe("@voloux/ui/surface", async () => {
   await it("carves inset cavities on tier=recessed for neumorphic, claymorphic, and skeuomorphic", () => {
     for (const preset of ["neumorphic", "claymorphic", "skeuomorphic"] as const) {
       const tokens = buildTokensForPreset(preset);
-      const recessed = resolveSurfaceRecipe(tokens, {
+      const recessed = SurfaceRecipeController.resolve(tokens, {
         tier: "recessed",
         emphasis: "soft",
         tone: "neutral",
@@ -886,7 +888,7 @@ await describe("@voloux/ui/surface", async () => {
     const outlinedTokens = buildTokensForPreset("outlined");
     const solidTokens = buildTokensForPreset("elevated");
 
-    const invalidFocused = resolveSurfaceRecipe(solidTokens, {
+    const invalidFocused = SurfaceRecipeController.resolve(solidTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "neutral",
@@ -898,7 +900,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.equal(invalidFocused.borderColor, solidTokens.light.ramps.danger.step9);
     assert.ok(invalidFocused.focusRingShadow !== null);
 
-    const doubleRing = resolveSurfaceRecipe(outlinedTokens, {
+    const doubleRing = SurfaceRecipeController.resolve(outlinedTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "neutral",
@@ -906,7 +908,7 @@ await describe("@voloux/ui/surface", async () => {
       focused: true,
       scheme: "light",
     });
-    const solidRing = resolveSurfaceRecipe(solidTokens, {
+    const solidRing = SurfaceRecipeController.resolve(solidTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "neutral",
@@ -921,7 +923,7 @@ await describe("@voloux/ui/surface", async () => {
   });
 
   await it("clips SurfaceFrame sheen inside an overflow:hidden overlay wrapper", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "liquid-glass" }, scheme: "dark" },
@@ -947,21 +949,21 @@ await describe("@voloux/ui/surface", async () => {
   await it("separates neutral and chromatic soft surfaces in dark and light modes with clean rims", () => {
     const elevatedTokens = buildTokensForPreset("elevated");
 
-    const darkNeutralRest = resolveSurfaceRecipe(elevatedTokens, {
+    const darkNeutralRest = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
       state: "rest",
       scheme: "dark",
     });
-    const darkNeutralHover = resolveSurfaceRecipe(elevatedTokens, {
+    const darkNeutralHover = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
       state: "hover",
       scheme: "dark",
     });
-    const darkNeutralPress = resolveSurfaceRecipe(elevatedTokens, {
+    const darkNeutralPress = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -973,7 +975,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.equal(darkNeutralPress.backgroundColor, "rgba(255, 255, 255, 0.18)");
     assert.equal(darkNeutralRest.borderColor, "rgba(255, 255, 255, 0.09)");
 
-    const darkBrandSoft = resolveSurfaceRecipe(elevatedTokens, {
+    const darkBrandSoft = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "brand",
@@ -984,7 +986,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(darkBrandSoft.backgroundColor.includes("0.16"));
     assert.ok(darkBrandSoft.borderColor.includes("0.28"));
 
-    const lightNeutralRest = resolveSurfaceRecipe(elevatedTokens, {
+    const lightNeutralRest = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -995,7 +997,7 @@ await describe("@voloux/ui/surface", async () => {
   });
 
   await it("gates spotlight overlay opacity on active pointer hover, disables on recessed, and drives --vx-angle via CSS var", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "liquid-glass" }, scheme: "dark" },
@@ -1089,7 +1091,7 @@ await describe("@voloux/ui/surface", async () => {
       return createElement("span", null, "terminal");
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" }, scheme: "dark", testID: "root-provider" },
@@ -1126,7 +1128,7 @@ await describe("@voloux/ui/surface", async () => {
 
   await it("enforces concentric innerRadius floor on rounded presets while keeping brutalist at 0", () => {
     const elevatedTokens = buildTokensForPreset("elevated");
-    const rounded = resolveSurfaceRecipe(elevatedTokens, {
+    const rounded = SurfaceRecipeController.resolve(elevatedTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -1138,7 +1140,7 @@ await describe("@voloux/ui/surface", async () => {
     assert.equal(rounded.innerRadius, 4);
 
     const brutalTokens = buildTokensForPreset("brutalist");
-    const brutal = resolveSurfaceRecipe(brutalTokens, {
+    const brutal = SurfaceRecipeController.resolve(brutalTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -1158,7 +1160,7 @@ await describe("@voloux/ui/surface", async () => {
       return createElement("span", null, "nested");
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -1200,8 +1202,8 @@ await describe("@voloux/ui/surface", async () => {
   });
 
   await it("honors neutral glass translucency.opacity, custom surface/border, borderless dark cards, bottom-lip, and shadowTint", () => {
-    const appleGlassTokens = compileTokens(
-      resolveConfig({
+    const appleGlassTokens = TokenCompilerController.compile(
+      ConfigController.resolve({
         version: "1.0",
         preset: "liquid-glass",
         palette: { brand: "#007AFF", neutral: "#8E8E93" },
@@ -1210,7 +1212,7 @@ await describe("@voloux/ui/surface", async () => {
         surface: { translucency: { opacity: 0.52, blur: 24, tintStrength: 0 } },
       }),
     );
-    const appleGlass = resolveSurfaceRecipe(appleGlassTokens, {
+    const appleGlass = SurfaceRecipeController.resolve(appleGlassTokens, {
       tier: "raised",
       emphasis: "glass",
       tone: "neutral",
@@ -1219,8 +1221,8 @@ await describe("@voloux/ui/surface", async () => {
     });
     assert.equal(appleGlass.backgroundColor, "rgba(255, 255, 255, 0.52)");
 
-    const raycastTokens = compileTokens(
-      resolveConfig({
+    const raycastTokens = TokenCompilerController.compile(
+      ConfigController.resolve({
         version: "1.0",
         preset: "frosted-acrylic",
         palette: { brand: "#FF6363", neutral: "#64748B" },
@@ -1230,7 +1232,7 @@ await describe("@voloux/ui/surface", async () => {
         surface: { translucency: { opacity: 0.72, blur: 20, tintStrength: 0.2 } },
       }),
     );
-    const raycastGlass = resolveSurfaceRecipe(raycastTokens, {
+    const raycastGlass = SurfaceRecipeController.resolve(raycastTokens, {
       tier: "raised",
       emphasis: "glass",
       tone: "neutral",
@@ -1239,8 +1241,8 @@ await describe("@voloux/ui/surface", async () => {
     });
     assert.ok(raycastGlass.backgroundColor.endsWith(", 0.72)"));
 
-    const spotifyTokens = compileTokens(
-      resolveConfig({
+    const spotifyTokens = TokenCompilerController.compile(
+      ConfigController.resolve({
         version: "1.0",
         preset: "elevated",
         palette: { brand: "#1DB954", neutral: "#727272" },
@@ -1255,21 +1257,21 @@ await describe("@voloux/ui/surface", async () => {
         surface: { border: { width: 0 } },
       }),
     );
-    const spotifyCardRest = resolveSurfaceRecipe(spotifyTokens, {
+    const spotifyCardRest = SurfaceRecipeController.resolve(spotifyTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
       state: "rest",
       scheme: "dark",
     });
-    const spotifyCardHover = resolveSurfaceRecipe(spotifyTokens, {
+    const spotifyCardHover = SurfaceRecipeController.resolve(spotifyTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
       state: "hover",
       scheme: "dark",
     });
-    const spotifyRecessed = resolveSurfaceRecipe(spotifyTokens, {
+    const spotifyRecessed = SurfaceRecipeController.resolve(spotifyTokens, {
       tier: "recessed",
       emphasis: "soft",
       tone: "neutral",
@@ -1278,16 +1280,16 @@ await describe("@voloux/ui/surface", async () => {
     });
     assert.equal(spotifyCardRest.backgroundColor, "#181818");
     assert.ok(
-      parseColorToOklch(spotifyCardHover.backgroundColor).l >
-        parseColorToOklch(spotifyCardRest.backgroundColor).l,
+      ColorSpaceController.parseToOklch(spotifyCardHover.backgroundColor).l >
+        ColorSpaceController.parseToOklch(spotifyCardRest.backgroundColor).l,
     );
     assert.equal(spotifyRecessed.backgroundColor, "#0a0a0a");
     assert.equal(spotifyCardRest.borderWidth, 0);
     assert.equal(spotifyCardRest.borderStyle, "none");
     assert.equal(spotifyCardRest.borderColor, "transparent");
 
-    const duolingoTokens = compileTokens(
-      resolveConfig({
+    const duolingoTokens = TokenCompilerController.compile(
+      ConfigController.resolve({
         version: "1.0",
         preset: "flat",
         palette: { brand: "#58CC02", neutral: "#777777" },
@@ -1300,21 +1302,21 @@ await describe("@voloux/ui/surface", async () => {
         },
       }),
     );
-    const duoBtnRest = resolveSurfaceRecipe(duolingoTokens, {
+    const duoBtnRest = SurfaceRecipeController.resolve(duolingoTokens, {
       tier: "raised",
       emphasis: "solid",
       tone: "brand",
       state: "rest",
       scheme: "light",
     });
-    const duoBtnPress = resolveSurfaceRecipe(duolingoTokens, {
+    const duoBtnPress = SurfaceRecipeController.resolve(duolingoTokens, {
       tier: "raised",
       emphasis: "solid",
       tone: "brand",
       state: "press",
       scheme: "light",
     });
-    const duoCardRest = resolveSurfaceRecipe(duolingoTokens, {
+    const duoCardRest = SurfaceRecipeController.resolve(duolingoTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "neutral",
@@ -1324,15 +1326,15 @@ await describe("@voloux/ui/surface", async () => {
     assert.ok(duoBtnRest.boxShadow.startsWith("0 4px 0px 0px #"));
     assert.ok(
       extractFirstColorLuminance(duoBtnRest.boxShadow) <
-        parseColorToOklch(duolingoTokens.light.ramps.brand.step9).l,
+        ColorSpaceController.parseToOklch(duolingoTokens.light.ramps.brand.step9).l,
     );
     assert.ok(duoBtnPress.boxShadow.startsWith("0 0px 0px 0px #"));
     assert.equal(duoBtnPress.transformTranslateY, 4);
     assert.equal(duoCardRest.borderColor, "#e5e5e5");
     assert.equal(duoCardRest.boxShadow, "0 4px 0px 0px #e5e5e5");
 
-    const stripeTokens = compileTokens(
-      resolveConfig({
+    const stripeTokens = TokenCompilerController.compile(
+      ConfigController.resolve({
         version: "1.0",
         preset: "elevated",
         palette: { brand: "#635BFF", neutral: "#64748B" },
@@ -1344,7 +1346,7 @@ await describe("@voloux/ui/surface", async () => {
         },
       }),
     );
-    const stripeCard = resolveSurfaceRecipe(stripeTokens, {
+    const stripeCard = SurfaceRecipeController.resolve(stripeTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "brand",
@@ -1354,8 +1356,8 @@ await describe("@voloux/ui/surface", async () => {
     assert.equal(stripeCard.borderColor, stripeTokens.light.ramps.brand.step9);
     assert.equal(stripeCard.boxShadow.includes("rgba(15, 23, 42,"), false);
 
-    const hardBrandTokens = compileTokens(
-      resolveConfig({
+    const hardBrandTokens = TokenCompilerController.compile(
+      ConfigController.resolve({
         version: "1.0",
         preset: "brutalist",
         palette: { brand: "#FF385C", neutral: "#64748B" },
@@ -1364,7 +1366,7 @@ await describe("@voloux/ui/surface", async () => {
         surface: { elevation: { model: "hard-offset", shadowTint: "brand" } },
       }),
     );
-    const hardBrand = resolveSurfaceRecipe(hardBrandTokens, {
+    const hardBrand = SurfaceRecipeController.resolve(hardBrandTokens, {
       tier: "raised",
       emphasis: "outline",
       tone: "neutral",
@@ -1388,7 +1390,7 @@ await describe("@voloux/ui/surface", async () => {
       return createElement("span", null, "switched");
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -1488,8 +1490,8 @@ await describe("@voloux/ui/surface", async () => {
   });
 
   await it("preserves brand step9 on solid selected state while using step10 on solid hover and press", () => {
-    const tokens = compileTokens(
-      resolveConfig({
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({
         version: "1.0",
         preset: "flat",
         palette: { brand: "#58CC02", neutral: "#64748B" },
@@ -1501,21 +1503,21 @@ await describe("@voloux/ui/surface", async () => {
 
     for (const scheme of ["light", "dark"] as const) {
       const ramp = tokens[scheme].ramps.brand;
-      const restRecipe = resolveSurfaceRecipe(tokens, {
+      const restRecipe = SurfaceRecipeController.resolve(tokens, {
         tier: "raised",
         emphasis: "solid",
         tone: "brand",
         state: "rest",
         scheme,
       });
-      const selectedStateRecipe = resolveSurfaceRecipe(tokens, {
+      const selectedStateRecipe = SurfaceRecipeController.resolve(tokens, {
         tier: "raised",
         emphasis: "solid",
         tone: "brand",
         state: "selected",
         scheme,
       });
-      const selectedFlagRecipe = resolveSurfaceRecipe(tokens, {
+      const selectedFlagRecipe = SurfaceRecipeController.resolve(tokens, {
         tier: "raised",
         emphasis: "solid",
         tone: "brand",
@@ -1523,14 +1525,14 @@ await describe("@voloux/ui/surface", async () => {
         selected: true,
         scheme,
       });
-      const hoverRecipe = resolveSurfaceRecipe(tokens, {
+      const hoverRecipe = SurfaceRecipeController.resolve(tokens, {
         tier: "raised",
         emphasis: "solid",
         tone: "brand",
         state: "hover",
         scheme,
       });
-      const selectedHoverRecipe = resolveSurfaceRecipe(tokens, {
+      const selectedHoverRecipe = SurfaceRecipeController.resolve(tokens, {
         tier: "raised",
         emphasis: "solid",
         tone: "brand",
@@ -1538,7 +1540,7 @@ await describe("@voloux/ui/surface", async () => {
         selected: true,
         scheme,
       });
-      const pressRecipe = resolveSurfaceRecipe(tokens, {
+      const pressRecipe = SurfaceRecipeController.resolve(tokens, {
         tier: "raised",
         emphasis: "solid",
         tone: "brand",
@@ -1570,7 +1572,7 @@ await describe("@voloux/ui/surface", async () => {
       return createElement("span", null, "switched");
     }
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -1617,8 +1619,8 @@ await describe("@voloux/ui/surface", async () => {
   });
 
   await it("emits borderStyle none for border.width 0 and preserves folded Fresnel rim alphas", () => {
-    const borderlessTokens = compileTokens(
-      resolveConfig({
+    const borderlessTokens = TokenCompilerController.compile(
+      ConfigController.resolve({
         version: "1.0",
         preset: "flat",
         palette: { brand: "#2563EB", neutral: "#64748B" },
@@ -1627,7 +1629,7 @@ await describe("@voloux/ui/surface", async () => {
         surface: { border: { width: 0 } },
       }),
     );
-    const borderlessRecipe = resolveSurfaceRecipe(borderlessTokens, {
+    const borderlessRecipe = SurfaceRecipeController.resolve(borderlessTokens, {
       tier: "raised",
       emphasis: "soft",
       tone: "neutral",
@@ -1672,8 +1674,8 @@ await describe("@voloux/ui/surface", async () => {
     ];
 
     for (const check of presetsToCheck) {
-      const tokens = compileTokens(
-        resolveConfig({
+      const tokens = TokenCompilerController.compile(
+        ConfigController.resolve({
           version: "1.0",
           preset: check.preset,
           palette: { brand: "#2563EB", neutral: "#64748B" },
@@ -1681,7 +1683,7 @@ await describe("@voloux/ui/surface", async () => {
           geometry: { spacingUnit: 4, radiusBase: 8 },
         }),
       );
-      const recipe = resolveSurfaceRecipe(tokens, {
+      const recipe = SurfaceRecipeController.resolve(tokens, {
         tier: "raised",
         emphasis: "soft",
         tone: "neutral",
@@ -1694,5 +1696,93 @@ await describe("@voloux/ui/surface", async () => {
         assert.ok(rim.includes(expected));
       }
     }
+  });
+
+  await it("resolves hover-lift elevation and borderless chromatic surfaces when border opacity is 0", () => {
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({
+        version: "1.0",
+        preset: "outlined",
+        palette: { brand: "#6190AA", neutral: "#857569" },
+        typography: { fontFamily: { sans: ["Instrument Sans", "sans-serif"] }, baseSize: 16 },
+        geometry: { spacingUnit: 4, radiusBase: 10 },
+        color: {
+          canvas: { light: "#FBF7F4", dark: "#201D1E" },
+          surface: { light: "#FFFFFF", dark: "#2E292A" },
+          foreground: { light: "#302728", dark: "#FBF7F4" },
+          border: { light: "#DED2C8", dark: "#403A3B" },
+          borderStrong: { light: "#C7B8AC", dark: "#5B5254" },
+        },
+        surface: {
+          border: { width: 1, style: "solid", opacity: 0, colorMode: "subtle" },
+          elevation: {
+            model: "hover-lift",
+            intensity: 1,
+            offsetScale: 1,
+            shadowTint: "foreground",
+          },
+        },
+        interaction: {
+          press: { scale: 0.96, opacity: 1, effect: "tint" },
+          hover: { lift: 1, glow: 0, magnetism: 0 },
+        },
+      }),
+    );
+
+    const raisedRest = SurfaceRecipeController.resolve(tokens, {
+      tier: "raised",
+      emphasis: "solid",
+      tone: "brand",
+      state: "rest",
+      scheme: "light",
+    });
+    const raisedHover = SurfaceRecipeController.resolve(tokens, {
+      tier: "raised",
+      emphasis: "solid",
+      tone: "brand",
+      state: "hover",
+      scheme: "light",
+    });
+    const raisedPress = SurfaceRecipeController.resolve(tokens, {
+      tier: "raised",
+      emphasis: "solid",
+      tone: "brand",
+      state: "press",
+      scheme: "light",
+    });
+    const floatingRest = SurfaceRecipeController.resolve(tokens, {
+      tier: "floating",
+      emphasis: "soft",
+      tone: "neutral",
+      state: "rest",
+      scheme: "light",
+    });
+    const recessedHover = SurfaceRecipeController.resolve(tokens, {
+      tier: "recessed",
+      emphasis: "outline",
+      tone: "neutral",
+      state: "hover",
+      scheme: "light",
+    });
+    const darkSoftBrand = SurfaceRecipeController.resolve(tokens, {
+      tier: "base",
+      emphasis: "soft",
+      tone: "brand",
+      state: "rest",
+      scheme: "dark",
+    });
+
+    assert.equal(raisedRest.boxShadow, "none");
+    assert.equal(raisedRest.borderWidth, 0);
+    assert.equal(raisedRest.borderStyle, "none");
+    assert.ok(raisedHover.boxShadow.startsWith("0 6px 16px -2px rgba("));
+    assert.equal(raisedPress.boxShadow, "none");
+    assert.equal(raisedPress.transformTranslateY, 1);
+    assert.ok(floatingRest.boxShadow.startsWith("0 6px 16px -2px rgba("));
+    assert.equal(floatingRest.borderWidth, 1);
+    assert.equal(floatingRest.borderColor, "#ded2c8");
+    assert.equal(recessedHover.boxShadow, "none");
+    assert.equal(darkSoftBrand.borderWidth, 0);
+    assert.equal(darkSoftBrand.borderStyle, "none");
   });
 });

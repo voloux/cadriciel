@@ -1,0 +1,241 @@
+import { BaseController } from "@voloux/ui/core";
+
+import { DomInteractionController } from "../../../shared/index.js";
+import { ScheduleEventBlockModel } from "../models/schedule_event_block_model.js";
+import { snapScheduleMinutes } from "../utils/snap_schedule_minutes.js";
+
+import type { HapticEvent } from "@voloux/ui/motion";
+
+import type { ScheduleEvent } from "../types/schedule_event.js";
+import type { ScheduleEventBlockState } from "../types/schedule_event_block_state.js";
+import type { ScheduleEventKeyEvent } from "../types/schedule_event_key_event.js";
+import type { ScheduleEventMoveSession } from "../types/schedule_event_move_session.js";
+import type { SchedulePointerEvent } from "../types/schedule_pointer_event.js";
+
+export class ScheduleEventBlockController extends BaseController<
+  ScheduleEventBlockState,
+  ScheduleEventBlockModel
+> {
+  #moveSession: ScheduleEventMoveSession | null = null;
+  #suppressSelect = false;
+
+  constructor(model: ScheduleEventBlockModel = new ScheduleEventBlockModel()) {
+    super(model);
+  }
+
+  setLiveDurationMinutes(durationMinutes: number | null): void {
+    this.model.setLiveDurationMinutes(durationMinutes);
+  }
+
+  handleSelect(event: ScheduleEvent, onSelect: (event: ScheduleEvent) => void): void {
+    if (this.#suppressSelect) {
+      this.#suppressSelect = false;
+      return;
+    }
+    onSelect(event);
+  }
+
+  handleMovePointerDown(
+    pointerEvent: SchedulePointerEvent,
+    context: {
+      readonly gesturesEnabled: boolean;
+      readonly hasOnMoveEvent: boolean;
+      readonly event: ScheduleEvent;
+    },
+  ): void {
+    this.#suppressSelect = false;
+    if (!context.hasOnMoveEvent || !context.gesturesEnabled) {
+      return;
+    }
+    pointerEvent.stopPropagation?.();
+    const rect = pointerEvent.currentTarget?.getBoundingClientRect?.();
+    this.#moveSession = {
+      pointerId: pointerEvent.pointerId ?? 0,
+      startX: pointerEvent.clientX,
+      startY: pointerEvent.clientY,
+      initialStartMinutes: context.event.startMinutes,
+      initialDayIndex: context.event.dayIndex ?? 0,
+      colWidth: rect !== undefined && rect.width > 0 ? rect.width : 120,
+      moved: false,
+      lastStartMinutes: context.event.startMinutes,
+      lastDayIndex: context.event.dayIndex ?? 0,
+    };
+  }
+
+  handleMovePointerLeave(): void {
+    if (this.#moveSession !== null && !this.#moveSession.moved) {
+      this.#moveSession = null;
+    }
+  }
+
+  handleMovePointerMove(
+    pointerEvent: SchedulePointerEvent,
+    context: {
+      readonly pxPerMinute: number;
+      readonly startMinutes: number;
+      readonly endMinutes: number;
+      readonly durationMinutes: number;
+      readonly snapInterval: number;
+      readonly isWeekView: boolean;
+      readonly dayCount: number;
+      readonly isRtl: boolean;
+      readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    const session = this.#moveSession;
+    if (session === null || session.pointerId !== pointerEvent.pointerId) {
+      return;
+    }
+    pointerEvent.stopPropagation?.();
+    const dy = pointerEvent.clientY - session.startY;
+    const dx = pointerEvent.clientX - session.startX;
+    if (!session.moved) {
+      if (Math.hypot(dx, dy) < 4) {
+        return;
+      }
+      session.moved = true;
+      DomInteractionController.safeSetPointerCapture(pointerEvent.currentTarget, session.pointerId);
+      this.model.setIsMoving(true);
+      context.onHaptic?.("dragStart");
+    }
+
+    const deltaMin = dy / Math.max(0.01, context.pxPerMinute);
+    const maxStart = Math.max(context.startMinutes, context.endMinutes - context.durationMinutes);
+    const nextStart = Math.max(
+      context.startMinutes,
+      Math.min(
+        maxStart,
+        snapScheduleMinutes(session.initialStartMinutes + deltaMin, context.snapInterval),
+      ),
+    );
+
+    let nextDay = session.initialDayIndex;
+    if (context.isWeekView && context.dayCount > 1) {
+      const daySign = context.isRtl ? -1 : 1;
+      const colDelta = Math.round((dx * daySign) / Math.max(24, session.colWidth));
+      nextDay = Math.max(0, Math.min(context.dayCount - 1, session.initialDayIndex + colDelta));
+    }
+
+    if (nextStart !== session.lastStartMinutes || nextDay !== session.lastDayIndex) {
+      session.lastStartMinutes = nextStart;
+      session.lastDayIndex = nextDay;
+      this.model.setLiveStartMinutes(nextStart);
+      context.onHaptic?.("snap");
+    }
+  }
+
+  handleMovePointerEnd(
+    pointerEvent: SchedulePointerEvent,
+    context: {
+      readonly eventId: string;
+      readonly isWeekView: boolean;
+      readonly onMoveEvent?:
+        | ((eventId: string, nextStartMinutes: number, nextDayIndex?: number) => void)
+        | undefined;
+    },
+  ): void {
+    const session = this.#moveSession;
+    if (session === null || session.pointerId !== pointerEvent.pointerId) {
+      return;
+    }
+    pointerEvent.stopPropagation?.();
+    DomInteractionController.safeReleasePointerCapture(
+      pointerEvent.currentTarget,
+      pointerEvent.pointerId,
+    );
+    this.#moveSession = null;
+    this.model.resetMoveState();
+
+    if (session.moved) {
+      this.#suppressSelect = true;
+      if (
+        session.lastStartMinutes !== session.initialStartMinutes ||
+        session.lastDayIndex !== session.initialDayIndex
+      ) {
+        context.onMoveEvent?.(
+          context.eventId,
+          session.lastStartMinutes,
+          context.isWeekView ? session.lastDayIndex : undefined,
+        );
+      }
+    }
+  }
+
+  handleEventKeyDown(
+    keyEvent: ScheduleEventKeyEvent,
+    context: {
+      readonly event: ScheduleEvent;
+      readonly startMinutes: number;
+      readonly endMinutes: number;
+      readonly durationMinutes: number;
+      readonly maxDurationMinutes: number;
+      readonly snapInterval: number;
+      readonly isWeekView: boolean;
+      readonly dayCount: number;
+      readonly isRtl: boolean;
+      readonly onMoveEvent?:
+        | ((eventId: string, nextStartMinutes: number, nextDayIndex?: number) => void)
+        | undefined;
+      readonly onResizeEvent?: ((eventId: string, nextDurationMinutes: number) => void) | undefined;
+      readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    this.#suppressSelect = false;
+    if (keyEvent.shiftKey === true && context.onResizeEvent !== undefined) {
+      if (keyEvent.key === "ArrowDown") {
+        keyEvent.preventDefault();
+        const nextDur = Math.min(
+          context.maxDurationMinutes,
+          context.durationMinutes + context.snapInterval,
+        );
+        context.onHaptic?.(nextDur === context.durationMinutes ? "boundary" : "snap");
+        context.onResizeEvent(context.event.id, nextDur);
+        return;
+      }
+      if (keyEvent.key === "ArrowUp") {
+        keyEvent.preventDefault();
+        const nextDur = Math.max(
+          context.snapInterval,
+          context.durationMinutes - context.snapInterval,
+        );
+        context.onHaptic?.(nextDur === context.durationMinutes ? "boundary" : "snap");
+        context.onResizeEvent(context.event.id, nextDur);
+        return;
+      }
+    }
+
+    if (context.onMoveEvent !== undefined) {
+      const maxStart = Math.max(context.startMinutes, context.endMinutes - context.durationMinutes);
+      if (keyEvent.key === "ArrowDown") {
+        keyEvent.preventDefault();
+        const nextStart = Math.min(maxStart, context.event.startMinutes + context.snapInterval);
+        context.onHaptic?.(nextStart === context.event.startMinutes ? "boundary" : "snap");
+        context.onMoveEvent(context.event.id, nextStart, context.event.dayIndex);
+        return;
+      }
+      if (keyEvent.key === "ArrowUp") {
+        keyEvent.preventDefault();
+        const nextStart = Math.max(
+          context.startMinutes,
+          context.event.startMinutes - context.snapInterval,
+        );
+        context.onHaptic?.(nextStart === context.event.startMinutes ? "boundary" : "snap");
+        context.onMoveEvent(context.event.id, nextStart, context.event.dayIndex);
+        return;
+      }
+      if (context.isWeekView && (keyEvent.key === "ArrowLeft" || keyEvent.key === "ArrowRight")) {
+        keyEvent.preventDefault();
+        const delta = (keyEvent.key === "ArrowRight" ? 1 : -1) * (context.isRtl ? -1 : 1);
+        const currentDay = context.event.dayIndex ?? 0;
+        const nextDay = Math.max(0, Math.min(context.dayCount - 1, currentDay + delta));
+        context.onHaptic?.(nextDay === currentDay ? "boundary" : "snap");
+        context.onMoveEvent(context.event.id, context.event.startMinutes, nextDay);
+      }
+    }
+  }
+
+  protected override onUnmount(): void {
+    this.#moveSession = null;
+    this.#suppressSelect = false;
+  }
+}

@@ -3,14 +3,19 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Badge } from "../../../../dist/components/badge/index.js";
+import {
+  Badge,
+  BadgeController,
+  BadgeModel,
+  formatBadgeCount,
+} from "../../../../dist/components/badge/index.js";
 
 await describe("Badge", async () => {
   await it("formats numeric counters above max as 99+ and supports anchored children", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -32,7 +37,7 @@ await describe("Badge", async () => {
   });
 
   await it("renders standalone status pill and dot indicator in SSR", () => {
-    const pillHtml = renderSsr(
+    const pillHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -41,7 +46,7 @@ await describe("Badge", async () => {
     );
     assert.ok(pillHtml.includes("Beta"));
 
-    const dotHtml = renderSsr(
+    const dotHtml = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -52,7 +57,7 @@ await describe("Badge", async () => {
   });
 
   await it("honors config.defaults.badge emphasis, shape, and uiTransform while preserving dot radius and explicit props", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         {
@@ -85,7 +90,7 @@ await describe("Badge", async () => {
   });
 
   await it("honors config.defaults.badge.textTransform independently of uiTransform", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "flat", defaults: { badge: { textTransform: "uppercase" } } } },
@@ -100,5 +105,27 @@ await describe("Badge", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("resolves badge content and bump state via BadgeModel and BadgeController", () => {
+    const model = new BadgeModel(1);
+    const controller = new BadgeController(model);
+
+    assert.equal(formatBadgeCount(120, 99), "99+");
+    assert.equal(
+      BadgeController.resolveContent({
+        isDot: false,
+        count: 0,
+        showZero: false,
+        max: 99,
+        label: undefined,
+        isStandaloneTextChild: false,
+        children: undefined,
+      }),
+      null,
+    );
+    controller.syncCount(2, false);
+    assert.equal(controller.getState().isBumping, true);
+    controller.unmount();
   });
 });

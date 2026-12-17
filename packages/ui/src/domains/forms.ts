@@ -1,5 +1,14 @@
 export { CurrencyInput } from "../components/currency-input/index.js";
-export { FormField, FormFieldContext } from "../components/form-field/index.js";
+export {
+  FormField,
+  FormFieldContext,
+  FormFieldControl,
+  FormFieldDescription,
+  FormFieldError,
+  FormFieldLabel,
+  FormFieldRoot,
+  FormFieldValidity,
+} from "../components/form-field/index.js";
 export { MarkdownInput } from "../components/markdown-input/index.js";
 export { NumberInput } from "../components/number-input/index.js";
 export { OtpInput } from "../components/otp-input/index.js";
@@ -14,7 +23,18 @@ export { TextArea } from "../components/text-area/index.js";
 export { TextField } from "../components/text-field/index.js";
 
 export type { CurrencyInputProps } from "../components/currency-input/index.js";
-export type { FormFieldContextValue, FormFieldProps } from "../components/form-field/index.js";
+export type {
+  FormFieldContextValue,
+  FormFieldControlProps,
+  FormFieldDescriptionProps,
+  FormFieldErrorProps,
+  FormFieldLabelProps,
+  FormFieldProps,
+  FormFieldValidationMode,
+  FormFieldValidityProps,
+  FormFieldValidityState,
+  StandardSchemaLike,
+} from "../components/form-field/index.js";
 export type { MarkdownInputMode, MarkdownInputProps } from "../components/markdown-input/index.js";
 export type { NumberInputProps } from "../components/number-input/index.js";
 export type { OtpInputProps } from "../components/otp-input/index.js";
@@ -30,7 +50,7 @@ export type {
 export type { PinPadProps } from "../components/pin-pad/index.js";
 export type {
   RichTextEditorProps,
-  RichTextFormat,
+  RichTextToolbarVariant,
   SlashCommandItem,
 } from "../components/rich-text-editor/index.js";
 export type { SearchInputProps } from "../components/search-input/index.js";

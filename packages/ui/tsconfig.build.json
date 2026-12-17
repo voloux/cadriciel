@@ -7,9 +7,11 @@
       "@voloux/ui/config": ["./src/config/index.ts"],
       "@voloux/ui/tokens": ["./src/tokens/index.ts"],
       "@voloux/ui/core": ["./src/core/index.ts"],
+      "@voloux/ui/i18n": ["./src/i18n/index.ts"],
       "@voloux/ui/motion": ["./src/motion/index.web.ts"],
       "@voloux/ui/surface": ["./src/surface/index.web.ts"],
-      "@voloux/ui/primitives": ["./src/primitives/index.web.ts"]
+      "@voloux/ui/primitives": ["./src/primitives/index.web.ts"],
+      "@voloux/ui/testing": ["./src/testing/index.ts"]
     }
   },
   "include": [

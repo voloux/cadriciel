@@ -1,91 +1,35 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
-import { createDisclosureMachine } from "@voloux/ui/core";
-import { useCollapsible, useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { useMvcController } from "@voloux/ui/core";
+import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
-import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
+import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
+import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { SidebarController } from "../controllers/sidebar_controller.js";
+import { SidebarStyleResolver } from "../styles/sidebar_style_resolver.js";
+import { formatSidebarBadge } from "../utils/format_sidebar_badge.js";
+import { SidebarCollapsible } from "./SidebarCollapsible.js";
 
 import type { ReactElement } from "react";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-
-import type { SidebarItem } from "../types/sidebar-item.js";
-import type { SidebarProps } from "../types/sidebar-props.js";
-import type { SidebarSection } from "../types/sidebar-section.js";
-
-const DEFAULT_SIDEBAR_WIDTH = 260;
-const DEFAULT_COLLAPSED_WIDTH = 64;
-
-function collectInitialOpenIds(sections: readonly SidebarSection[]): string[] {
-  const openIds: string[] = [];
-
-  const visitItems = (items: readonly SidebarItem[]): void => {
-    for (const item of items) {
-      if (item.children !== undefined && item.children.length > 0) {
-        if (item.defaultOpen === true) {
-          openIds.push(`item:${item.id}`);
-        }
-        visitItems(item.children);
-      }
-    }
-  };
-
-  for (const section of sections) {
-    if (section.collapsible === true && section.defaultOpen !== false) {
-      openIds.push(`section:${section.id}`);
-    }
-    visitItems(section.items);
-  }
-
-  return openIds;
-}
-
-function formatBadge(badge: number | string | undefined): string | null {
-  if (badge === undefined) {
-    return null;
-  }
-  if (typeof badge === "number") {
-    if (badge <= 0) {
-      return null;
-    }
-    return String(badge);
-  }
-  return badge.length > 0 ? badge : null;
-}
-
-interface SidebarCollapsibleProps {
-  readonly open: boolean;
-  readonly children: ReactElement;
-}
-
-function SidebarCollapsible(collapsibleProps: SidebarCollapsibleProps): ReactElement | null {
-  const collapsible = useCollapsible({ open: collapsibleProps.open });
-  if (!collapsible.isMounted) {
-    return null;
-  }
-  return (
-    <Box
-      style={{
-        display: "grid",
-        gridTemplateRows: collapsible.isExpanded ? "1fr" : "0fr",
-        opacity: collapsible.isExpanded ? 1 : 0,
-        transition: collapsible.containerStyle.transition,
-      }}
-    >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>{collapsibleProps.children}</Box>
-    </Box>
-  );
-}
+import type { SidebarItem } from "../types/sidebar_item.js";
+import type { SidebarProps } from "../types/sidebar_props.js";
+import type { SidebarState } from "../types/sidebar_state.js";
 
 export function Sidebar(props: SidebarProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
   const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
   const reducedMotion = useReducedMotion();
@@ -96,9 +40,6 @@ export function Sidebar(props: SidebarProps): ReactElement {
     readonly el: unknown;
   } | null>(null);
 
-  // The measured element is only valid for the item it was measured for: when `activeId` moves
-  // to an item that is not rendered (collapsed group, unknown id) the indicator must hide rather
-  // than keep highlighting the previously active row.
   const indicator = useSlidingIndicator({
     containerRef: navRef,
     activeElement:
@@ -107,112 +48,35 @@ export function Sidebar(props: SidebarProps): ReactElement {
     reducedMotion: isMotionReduced,
   });
 
-  const [uncontrolledCollapsed, setUncontrolledCollapsed] = useState<boolean>(
-    props.defaultCollapsed === true,
-  );
-  const isControlledCollapsed = props.collapsed !== undefined;
-  const isCollapsed = props.collapsed ?? uncontrolledCollapsed;
+  const modelOptions = {
+    sections: props.sections,
+    collapsed: props.collapsed,
+    defaultCollapsed: props.defaultCollapsed,
+  };
 
-  const [openIds, setOpenIds] = useState<readonly string[]>(() =>
-    collectInitialOpenIds(props.sections),
+  const [state, controller] = useMvcController<SidebarState, SidebarController>(
+    () => new SidebarController(modelOptions),
+    (ctrl) => {
+      ctrl.syncOptions(modelOptions);
+    },
   );
 
-  const openIdSet = useMemo(() => new Set(openIds), [openIds]);
+  const isCollapsed = state.collapsed;
+  const openIdSet = useMemo(() => new Set(state.openIds), [state.openIds]);
 
   const { onCollapsedChange, onSelect, onWidthChange } = props;
 
-  const toggleGroup = useCallback(
-    (groupKey: string): void => {
-      tactile.trigger("selection");
-      setOpenIds((prev) => {
-        const machine = createDisclosureMachine({
-          mode: "multiple",
-          collapsible: true,
-          initialOpenIds: prev,
-        });
-        return machine.toggle(groupKey);
-      });
-    },
-    [tactile],
-  );
-
-  const setCollapsedState = useCallback(
-    (nextCollapsed: boolean): void => {
-      if (nextCollapsed === isCollapsed) {
-        return;
-      }
-      tactile.trigger("selection");
-      if (!isControlledCollapsed) {
-        setUncontrolledCollapsed(nextCollapsed);
-      }
-      if (onCollapsedChange !== undefined) {
-        onCollapsedChange(nextCollapsed);
-      }
-    },
-    [isCollapsed, isControlledCollapsed, onCollapsedChange, tactile],
-  );
-
-  const handleToggleCollapsed = useCallback((): void => {
-    setCollapsedState(!isCollapsed);
-  }, [isCollapsed, setCollapsedState]);
-
-  const handleSelectItem = useCallback(
-    (itemId: string, disabled: boolean | undefined): void => {
-      if (disabled === true) {
-        return;
-      }
-      tactile.trigger("selection");
-      if (onSelect !== undefined) {
-        onSelect(itemId);
-      }
-    },
-    [onSelect, tactile],
-  );
-
   const tone = props.tone ?? "brand";
-  const isRtl = config.layout.direction === "rtl";
-  let collapseIconName: "chevron-left" | "chevron-right";
-  if (isCollapsed) {
-    collapseIconName = isRtl ? "chevron-left" : "chevron-right";
-  } else {
-    collapseIconName = isRtl ? "chevron-right" : "chevron-left";
-  }
-  const expandedWidth = props.width ?? DEFAULT_SIDEBAR_WIDTH;
-  const collapsedWidth = props.collapsedWidth ?? DEFAULT_COLLAPSED_WIDTH;
+  const isRtl = direction === "rtl";
+  const collapseIconName = SidebarStyleResolver.resolveCollapseIconName(isCollapsed, isRtl);
+  const expandedWidth = props.width ?? SidebarStyleResolver.defaultSidebarWidth;
+  const collapsedWidth = props.collapsedWidth ?? SidebarStyleResolver.defaultCollapsedWidth;
   const minWidth = props.minWidth ?? 180;
   const maxWidth = props.maxWidth ?? 480;
   const collapseThreshold = Math.max(collapsedWidth + 24, Math.round(minWidth * 0.7));
   const resizable = props.resizable === true && config.interaction.resizing.enabled;
-  const [customWidth, setCustomWidth] = useState<number | null>(null);
-  const currentExpandedWidth = customWidth ?? expandedWidth;
+  const currentExpandedWidth = state.customWidth ?? expandedWidth;
   const showCollapseButton = props.showCollapseToggle ?? onCollapsedChange !== undefined;
-
-  const handleResizeChange = useCallback(
-    (nextWidth: number): void => {
-      setCustomWidth(nextWidth);
-      if (nextWidth > collapseThreshold) {
-        onWidthChange?.(nextWidth);
-      }
-    },
-    [collapseThreshold, onWidthChange],
-  );
-
-  const handleResizeEnd = useCallback(
-    (finalWidth: number): void => {
-      if (finalWidth <= collapseThreshold) {
-        setCustomWidth(null);
-        setCollapsedState(true);
-        tactile.trigger("snap");
-        return;
-      }
-      if (finalWidth < minWidth) {
-        setCustomWidth(minWidth);
-        onWidthChange?.(minWidth);
-        tactile.trigger("snap");
-      }
-    },
-    [collapseThreshold, minWidth, onWidthChange, setCollapsedState, tactile],
-  );
 
   const resize = useResizeHandle({
     orientation: "horizontal",
@@ -221,23 +85,19 @@ export function Sidebar(props: SidebarProps): ReactElement {
     minSize: collapsedWidth,
     maxSize: maxWidth,
     enabled: resizable && !isCollapsed,
-    onSizeChange: handleResizeChange,
-    onResizeEnd: handleResizeEnd,
+    onSizeChange: (nextWidth) => {
+      controller.handleResizeChange(nextWidth, { collapseThreshold, onWidthChange });
+    },
+    onResizeEnd: (finalWidth) => {
+      controller.handleResizeEnd(finalWidth, {
+        collapseThreshold,
+        minWidth,
+        onWidthChange,
+        onCollapsedChange,
+        onHaptic: tactile.trigger,
+      });
+    },
   });
-
-  const lastResizeClickMsRef = useRef<number>(0);
-  const handleResizeClick = useCallback((): void => {
-    const now = Date.now();
-    if (
-      now - lastResizeClickMsRef.current <=
-      Math.max(300, config.interaction.gestures.doubleTapWindowMs)
-    ) {
-      lastResizeClickMsRef.current = 0;
-      resize.handlers.onDoubleClick();
-      return;
-    }
-    lastResizeClickMsRef.current = now;
-  }, [config.interaction.gestures.doubleTapWindowMs, resize.handlers]);
 
   const edgeSwipe = useSwipeGesture({
     axis: "horizontal",
@@ -245,40 +105,33 @@ export function Sidebar(props: SidebarProps): ReactElement {
     allowPositive: isCollapsed,
     allowNegative: !isCollapsed,
     onSwipeCommit: (dir) => {
-      if (dir === -1 && !isCollapsed) {
-        setCollapsedState(true);
-      } else if (dir === 1 && isCollapsed) {
-        setCollapsedState(false);
-      }
+      controller.handleSwipeCommit(dir, { onCollapsedChange, onHaptic: tactile.trigger });
     },
   });
 
-  const asideStyle = useMemo((): PrimitiveStyle => {
-    const base: PrimitiveStyle = {
-      position: "relative",
-      width: isCollapsed ? collapsedWidth : currentExpandedWidth,
-      height: "100%",
-      display: "flex",
-      flexDirection: "column",
-      boxSizing: "border-box",
-      transition:
-        config.motion.layoutTransitions && !reducedMotion && !resize.isResizing
-          ? "width var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
-          : undefined,
-    };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [
-    isCollapsed,
-    collapsedWidth,
-    currentExpandedWidth,
-    config.motion.layoutTransitions,
-    reducedMotion,
-    resize.isResizing,
-    props.style,
-  ]);
+  const asideStyle = useMemo(
+    () =>
+      SidebarStyleResolver.resolveAsideStyle({
+        isCollapsed,
+        collapsedWidth,
+        currentExpandedWidth,
+        layoutTransitions: config.motion.layoutTransitions,
+        reducedMotion,
+        isResizing: resize.isResizing,
+        style: props.style,
+      }),
+    [
+      isCollapsed,
+      collapsedWidth,
+      currentExpandedWidth,
+      config.motion.layoutTransitions,
+      reducedMotion,
+      resize.isResizing,
+      props.style,
+    ],
+  );
+  const weights = SidebarStyleResolver.resolveFontWeights(config);
+  const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const renderSidebarItems = (items: readonly SidebarItem[], depth: number): ReactElement => (
     <Box
@@ -289,7 +142,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
         listStyle: "none",
         display: "flex",
         flexDirection: "column",
-        gap: tokens.spacing["1"] ?? 4,
+        gap: 0,
       }}
     >
       {items.map((item) => {
@@ -298,7 +151,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
         const isGroupOpen = openIdSet.has(groupKey);
         const isActive = props.activeId === item.id;
         const isDisabled = item.disabled === true;
-        const badgeText = formatBadge(item.badge);
+        const badgeText = formatSidebarBadge(item.badge);
         const indent = isCollapsed ? 0 : depth * (tokens.spacing["3"] ?? 12);
         const foreground = isActive ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground;
 
@@ -312,10 +165,13 @@ export function Sidebar(props: SidebarProps): ReactElement {
               href={!hasChildren ? item.href : undefined}
               onPress={() => {
                 if (hasChildren) {
-                  toggleGroup(groupKey);
+                  controller.toggleGroup(groupKey, tactile.trigger);
                   return;
                 }
-                handleSelectItem(item.id, item.disabled);
+                controller.selectItem(item.id, item.disabled, {
+                  onSelect,
+                  onHaptic: tactile.trigger,
+                });
               }}
               ref={(node) => {
                 if (isActive && node !== null) {
@@ -373,14 +229,10 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                    fontFamily: uiFontFamily,
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                    fontWeight: resolveFontWeight(
-                      isActive
-                        ? config.typography.weights.semibold
-                        : config.typography.weights.medium,
-                    ),
+                    fontWeight: isActive ? weights.semibold : weights.medium,
                     color: foreground,
                     flex: 1,
                     textAlign: "start",
@@ -397,10 +249,10 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 <TextPrimitive
                   as="span"
                   style={{
-                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                    fontFamily: uiFontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     lineHeight: `${tokens.typography.xs.lineHeight}px`,
-                    fontWeight: resolveFontWeight(config.typography.weights.medium),
+                    fontWeight: weights.medium,
                     fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foregroundMuted,
                     paddingInline: tokens.spacing["1.5"] ?? 6,
@@ -455,6 +307,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
   return (
     <Box
       as="aside"
+      desktopDragRegion={props.desktopDragRegion}
       id={props.id}
       onLostPointerCapture={(event) => {
         edgeSwipe.handlers.onLostPointerCapture({
@@ -552,7 +405,9 @@ export function Sidebar(props: SidebarProps): ReactElement {
                       ? (props.expandLabel ?? "Expand sidebar")
                       : (props.collapseLabel ?? "Collapse sidebar")
                   }
-                  onPress={handleToggleCollapsed}
+                  onPress={() => {
+                    controller.toggleCollapsed({ onCollapsedChange, onHaptic: tactile.trigger });
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -624,7 +479,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     <PressablePrimitive
                       ariaExpanded={isSectionOpen}
                       onPress={() => {
-                        toggleGroup(sectionKey);
+                        controller.toggleGroup(sectionKey, tactile.trigger);
                       }}
                       style={{
                         display: "flex",
@@ -647,11 +502,10 @@ export function Sidebar(props: SidebarProps): ReactElement {
                       <TextPrimitive
                         as="span"
                         style={{
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                          fontFamily: uiFontFamily,
                           fontSize: tokens.typography.xs.fontSize,
                           lineHeight: `${tokens.typography.xs.lineHeight}px`,
-                          fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                          fontWeight: weights.semibold,
                           color: schemeTokens.foregroundMuted,
                           letterSpacing: 0.4,
                         }}
@@ -685,11 +539,10 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     <TextPrimitive
                       as="span"
                       style={{
-                        fontFamily:
-                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                        fontFamily: uiFontFamily,
                         fontSize: tokens.typography.xs.fontSize,
                         lineHeight: `${tokens.typography.xs.lineHeight}px`,
-                        fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                        fontWeight: weights.semibold,
                         color: schemeTokens.foregroundMuted,
                         paddingInline: tokens.spacing["2.5"] ?? 10,
                         paddingBlock: tokens.spacing["1"] ?? 4,
@@ -751,7 +604,12 @@ export function Sidebar(props: SidebarProps): ReactElement {
           ariaValueMax={maxWidth}
           ariaValueMin={minWidth}
           ariaValueNow={Math.round(currentExpandedWidth)}
-          onClick={handleResizeClick}
+          onClick={() => {
+            controller.handleResizeClick(
+              config.interaction.gestures.doubleTapWindowMs,
+              resize.handlers.onDoubleClick,
+            );
+          }}
           onKeyDown={resize.handlers.onKeyDown}
           onLostPointerCapture={(event) => {
             event.stopPropagation();
@@ -845,7 +703,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
               <TextPrimitive
                 as="span"
                 style={{
-                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                  fontFamily: uiFontFamily,
                   fontSize: tokens.typography.xs.fontSize,
                   lineHeight: `${tokens.typography.xs.lineHeight}px`,
                   fontVariantNumeric: "tabular-nums",

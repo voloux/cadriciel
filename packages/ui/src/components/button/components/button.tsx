@@ -1,58 +1,40 @@
-import { useCallback, useContext, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useLiveAnnouncer,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality.js";
-import { useMagneticHover } from "../../../hooks/use-magnetic-hover.js";
-import { usePressRipple } from "../../../hooks/use-press-ripple.js";
-import { ButtonGroupContext } from "../../button-group/context/button-group-context.js";
-import { resolveButtonMetrics } from "../styles/resolve-button-metrics.js";
-import { resolveFontWeight } from "../styles/resolve-font-weight.js";
+import { useFocusVisibleModality } from "../../../hooks/use_focus_visible_modality.js";
+import { useMagneticHover } from "../../../hooks/use_magnetic_hover.js";
+import { usePressRipple } from "../../../hooks/use_press_ripple.js";
+import { ButtonGroupContext } from "../../button-group/index.js";
+import { ButtonController } from "../controllers/button_controller.js";
+import { ButtonMetricsStyleResolver } from "../styles/button_metrics_style_resolver.js";
+import { ButtonTextStyleResolver } from "../styles/button_text_style_resolver.js";
 
 import type { ReactElement } from "react";
 
+import type { InteractionState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
-import type { ButtonProps } from "../types/button-props.js";
-
-function deriveButtonSurfaceState(
-  disabled: boolean,
-  loading: boolean,
-  pressed: boolean,
-  focused: boolean,
-  hovered: boolean,
-): SurfaceInteractionState {
-  if (disabled) {
-    return "disabled";
-  }
-  if (loading) {
-    return "loading";
-  }
-  if (pressed) {
-    return "press";
-  }
-  if (focused) {
-    return "focus";
-  }
-  if (hovered) {
-    return "hover";
-  }
-  return "rest";
-}
+import type { ButtonProps } from "../types/button_props.js";
 
 export function Button(props: ButtonProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
+  const { messages } = useVolouxMessages();
+  const { announce } = useLiveAnnouncer();
   const group = useContext(ButtonGroupContext);
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
 
-  const [hovered, setHovered] = useState(false);
-  const [pressed, setPressed] = useState(false);
-  const [focused, setFocused] = useState(false);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const emphasis = props.emphasis ?? group?.emphasis ?? config.defaults.button.emphasis;
@@ -61,28 +43,48 @@ export function Button(props: ButtonProps): ReactElement {
   const resolvedTone =
     props.success === true ? "success" : (props.tone ?? group?.tone ?? defaultTone);
   const size = props.size ?? group?.size ?? "md";
-  const isDisabled = props.disabled === true || group?.disabled === true;
+  const isDisabled =
+    props.disabled === true || props.accessibleDisabled === true || group?.disabled === true;
   const isLoading = props.loading === true;
-  const isFocusableWhenDisabled = props.focusableWhenDisabled === true;
+  const isFocusableWhenDisabled =
+    props.accessibleDisabled === true || props.focusableWhenDisabled === true;
   const isEffectivelyDisabled = isDisabled || isLoading;
   const isAttached = group?.attached === true;
   const resolvedShape = config.defaults.button.shape;
-  const buttonFontWeight = resolveFontWeight(
-    config.typography.weights[config.defaults.button.fontWeight],
+
+  const prevLoadingRef = useRef(isLoading);
+  useEffect(() => {
+    if (!prevLoadingRef.current && isLoading) {
+      announce(messages.loading, "polite");
+    }
+    prevLoadingRef.current = isLoading;
+  }, [announce, isLoading, messages.loading]);
+
+  const [interactionState, controller] = useMvcController<InteractionState, ButtonController>(
+    () => new ButtonController({ disabled: isDisabled, loading: isLoading }),
+    (instance) => {
+      instance.syncExternal(isDisabled, isLoading);
+    },
   );
-  const effectiveTransform =
-    config.defaults.button.textTransform !== "none"
-      ? config.defaults.button.textTransform
-      : config.typography.uiTransform;
-  const isUppercase = effectiveTransform === "uppercase";
+
+  const { hovered, pressed, focusVisible: focused } = interactionState;
 
   const metrics = useMemo(
-    () => resolveButtonMetrics(tokens, size, config.typography.baseSize, resolvedShape),
+    () =>
+      ButtonMetricsStyleResolver.resolve({
+        tokens,
+        size,
+        baseSize: config.typography.baseSize,
+        shape: resolvedShape,
+      }),
     [tokens, size, config.typography.baseSize, resolvedShape],
   );
-  const effectiveLetterSpacing = isUppercase
-    ? Math.round((metrics.letterSpacing + 0.04) * 1000) / 1000
-    : metrics.letterSpacing;
+  const textStyle = useMemo(
+    () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),
+    [config, metrics.letterSpacing],
+  );
+  const isUppercase = textStyle.textTransform === "uppercase";
+
   const pressMotion = usePressMotion({
     pressed,
     hovered,
@@ -103,50 +105,44 @@ export function Button(props: ButtonProps): ReactElement {
     reducedMotion,
   );
 
-  const surfaceState = deriveButtonSurfaceState(isDisabled, isLoading, pressed, focused, hovered);
+  const surfaceState = controller.resolveSurfaceState();
 
   const { onPress } = props;
 
   const handlePress = useCallback((): void => {
-    if (isEffectivelyDisabled) {
+    if (!controller.canTriggerPress()) {
       return;
     }
     haptics.trigger("impactLight");
     if (onPress !== undefined) {
       onPress();
     }
-  }, [isEffectivelyDisabled, haptics, onPress]);
+  }, [controller, haptics, onPress]);
 
   const handlePressIn = useCallback((): void => {
-    if (!isEffectivelyDisabled) {
-      setPressed(true);
-    }
-  }, [isEffectivelyDisabled]);
+    controller.handlePressIn();
+  }, [controller]);
 
   const handlePressOut = useCallback((): void => {
-    setPressed(false);
-  }, []);
+    controller.handlePressOut();
+  }, [controller]);
 
   const handleHoverIn = useCallback((): void => {
-    if (!isEffectivelyDisabled) {
-      setHovered(true);
-    }
-  }, [isEffectivelyDisabled]);
+    controller.handleHoverIn();
+  }, [controller]);
 
   const handleHoverOut = useCallback((): void => {
-    setHovered(false);
-    setPressed(false);
+    controller.handleHoverOut();
     magnetic.onPointerLeave();
-  }, [magnetic]);
+  }, [controller, magnetic]);
 
   const handleFocus = useCallback((): void => {
-    setFocused(shouldShowFocusRing());
-  }, [shouldShowFocusRing]);
+    controller.handleFocus(shouldShowFocusRing());
+  }, [controller, shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
-    setFocused(false);
-    setPressed(false);
-  }, []);
+    controller.handleBlur();
+  }, [controller]);
 
   const outerWrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -182,7 +178,21 @@ export function Button(props: ButtonProps): ReactElement {
     [props.fullWidth, isAttached],
   );
 
+  const hasLabel = props.children !== undefined;
+  const hasLeadingChrome = props.success === true || props.leadingIcon !== undefined;
+  const hasTrailingChrome = props.trailingIcon !== undefined;
+
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
+    const opticalPull =
+      config.geometry.opticalIconPadding && hasLabel
+        ? Math.min(4, Math.max(2, Math.round(metrics.paddingInline * 0.2)))
+        : 0;
+    const paddingInlineStart = hasLeadingChrome
+      ? Math.max(4, metrics.paddingInline - opticalPull)
+      : metrics.paddingInline;
+    const paddingInlineEnd = hasTrailingChrome
+      ? Math.max(4, metrics.paddingInline - opticalPull)
+      : metrics.paddingInline;
     const base: PrimitiveStyle = {
       position: "relative",
       overflow: "hidden",
@@ -192,15 +202,16 @@ export function Button(props: ButtonProps): ReactElement {
       justifyContent: "center",
       width: props.fullWidth === true || isAttached ? "100%" : undefined,
       minHeight: metrics.height,
-      paddingInline: metrics.paddingInline,
+      paddingInlineStart,
+      paddingInlineEnd,
       gap: metrics.gap,
       boxSizing: "border-box",
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: metrics.fontSize,
-      lineHeight: `${metrics.lineHeight}px`,
-      letterSpacing: `${effectiveLetterSpacing}em`,
-      fontWeight: buttonFontWeight,
-      textTransform: isUppercase ? "uppercase" : undefined,
+      lineHeight: `${String(metrics.lineHeight)}px`,
+      letterSpacing: textStyle.letterSpacing,
+      fontWeight: textStyle.fontWeight,
+      textTransform: textStyle.textTransform,
       whiteSpace: "nowrap",
     };
 
@@ -209,32 +220,20 @@ export function Button(props: ButtonProps): ReactElement {
     }
     return base;
   }, [
+    config.geometry.opticalIconPadding,
+    hasLabel,
+    hasLeadingChrome,
+    hasTrailingChrome,
     props.fullWidth,
     isAttached,
     metrics,
-    effectiveLetterSpacing,
-    buttonFontWeight,
-    isUppercase,
+    textStyle,
     config.typography.fontFamily,
     config.typography.roles.ui,
     props.style,
   ]);
 
   const leadingSlot = useMemo(() => {
-    if (isLoading) {
-      return (
-        <TextPrimitive
-          as="span"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            animation: reducedMotion ? undefined : "vx-spin 0.9s linear infinite",
-          }}
-        >
-          <Icon name="arrow-clockwise" size={metrics.iconSize} />
-        </TextPrimitive>
-      );
-    }
     if (props.success === true) {
       return (
         <TextPrimitive
@@ -277,14 +276,7 @@ export function Button(props: ButtonProps): ReactElement {
       );
     }
     return null;
-  }, [
-    isLoading,
-    reducedMotion,
-    props.success,
-    props.leadingIcon,
-    metrics.iconSize,
-    tokens.radii.full,
-  ]);
+  }, [reducedMotion, props.success, props.leadingIcon, metrics.iconSize, tokens.radii.full]);
 
   // A loading button stays in the tab order (aria-disabled) so focus is not dropped
   // to <body> when a focused button enters its pending state.
@@ -363,24 +355,60 @@ export function Button(props: ButtonProps): ReactElement {
                 }}
               />
             ))}
-            {leadingSlot}
-            {props.children !== undefined ? (
+            <TextPrimitive
+              as="span"
+              style={{
+                display: "inline-flex",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: metrics.gap,
+                visibility: isLoading ? "hidden" : "visible",
+              }}
+            >
+              {leadingSlot}
+              {props.children !== undefined ? (
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontSize: metrics.fontSize,
+                    lineHeight: `${String(metrics.lineHeight)}px`,
+                    fontWeight: textStyle.fontWeight,
+                    textTransform: textStyle.textTransform,
+                    letterSpacing: isUppercase ? textStyle.letterSpacing : undefined,
+                  }}
+                >
+                  {props.children}
+                </TextPrimitive>
+              ) : null}
+              {props.trailingIcon !== undefined ? (
+                <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+                  {props.trailingIcon}
+                </TextPrimitive>
+              ) : null}
+            </TextPrimitive>
+            {isLoading ? (
               <TextPrimitive
                 as="span"
                 style={{
-                  fontSize: metrics.fontSize,
-                  lineHeight: `${metrics.lineHeight}px`,
-                  fontWeight: buttonFontWeight,
-                  textTransform: isUppercase ? "uppercase" : undefined,
-                  letterSpacing: isUppercase ? `${effectiveLetterSpacing}em` : undefined,
+                  position: "absolute",
+                  inset: 0,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  pointerEvents: "none",
                 }}
               >
-                {props.children}
-              </TextPrimitive>
-            ) : null}
-            {props.trailingIcon !== undefined ? (
-              <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-                {props.trailingIcon}
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    animation: reducedMotion ? undefined : "vx-spin 0.9s linear infinite",
+                  }}
+                >
+                  <Icon name="arrow-clockwise" size={metrics.iconSize} />
+                </TextPrimitive>
               </TextPrimitive>
             ) : null}
           </SurfaceFrame>

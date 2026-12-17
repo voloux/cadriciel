@@ -1,0 +1,131 @@
+import { useCallback, useContext, useMemo } from "react";
+import { View } from "react-native";
+
+import { LiveAnnouncerController, useMvcController } from "@voloux/ui/core";
+import { VolouxI18nProvider } from "@voloux/ui/i18n";
+import { MotionConfigContext, useReducedMotion } from "@voloux/ui/motion";
+
+import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
+import { InheritedTextStyleContext } from "../../../context/inherited_text_style_context.js";
+import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
+import { VolouxContext } from "../../../context/voloux_context.js";
+import { usePrefersContrast } from "../../../hooks/use_prefers_contrast.native.js";
+import { useProviderTheme } from "../../../hooks/use_provider_theme.js";
+import { useReducedTransparency } from "../../../hooks/use_reduced_transparency.native.js";
+import { useResolvedDirection } from "../../../hooks/use_resolved_direction.native.js";
+import { useSystemScheme } from "../../../hooks/use_system_scheme.native.js";
+import { LiveAnnouncerRegion } from "../../live-announcer-region/components/LiveAnnouncerRegion.native.js";
+import { VolouxProviderController } from "../controllers/voloux_provider_controller.js";
+
+import type { ReactElement } from "react";
+
+import type { MotionConfigContextValue } from "@voloux/ui/motion";
+
+import type { InheritedTextStyle } from "../../../types/inherited_text_style.js";
+import type { VolouxContextValue } from "../../../types/voloux_context_value.js";
+import type { VolouxProviderProps } from "../types/voloux_provider_props.js";
+import type { VolouxProviderState } from "../types/voloux_provider_state.js";
+
+export function VolouxProvider(props: VolouxProviderProps): ReactElement {
+  const parentCtx = useContext(VolouxContext);
+  const systemScheme = useSystemScheme();
+  const systemReducedTransparency = useReducedTransparency();
+  const systemReducedMotion = useReducedMotion();
+  const prefersContrastMore = usePrefersContrast();
+  const [providerState, providerController] = useMvcController<
+    VolouxProviderState,
+    VolouxProviderController
+  >(() => new VolouxProviderController());
+
+  const {
+    sourceConfig,
+    config: resolvedConfig,
+    tokens,
+  } = useProviderTheme(props.config, parentCtx);
+
+  const scheme = VolouxProviderController.resolveScheme(
+    providerState,
+    props.scheme,
+    resolvedConfig.color.scheme,
+    systemScheme,
+  );
+  const activeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const reducedTransparency = props.reducedTransparency ?? systemReducedTransparency;
+  const direction = useResolvedDirection(resolvedConfig.layout.direction);
+  const announcerController = LiveAnnouncerController.getShared();
+
+  const { scheme: propScheme } = props;
+  const setScheme = useCallback(
+    (nextScheme: "system" | "light" | "dark"): void => {
+      providerController.setSchemeOverride(propScheme, nextScheme);
+    },
+    [providerController, propScheme],
+  );
+
+  const contextValue = useMemo<VolouxContextValue>(
+    () => ({
+      config: resolvedConfig,
+      sourceConfig,
+      tokens,
+      scheme,
+      activeTokens,
+      reducedTransparency,
+      direction,
+      prefersContrastMore,
+      setScheme,
+    }),
+    [
+      resolvedConfig,
+      sourceConfig,
+      tokens,
+      scheme,
+      activeTokens,
+      reducedTransparency,
+      direction,
+      prefersContrastMore,
+      setScheme,
+    ],
+  );
+
+  const motionContextValue = useMemo<MotionConfigContextValue>(
+    () => VolouxProviderController.buildMotionContextValue(resolvedConfig, systemReducedMotion),
+    [resolvedConfig, systemReducedMotion],
+  );
+
+  const rootTextStyle = useMemo<InheritedTextStyle>(
+    () => ({ color: activeTokens.foreground, fontSize: resolvedConfig.typography.baseSize }),
+    [activeTokens.foreground, resolvedConfig.typography.baseSize],
+  );
+
+  const rootViewStyle = useMemo(() => (parentCtx === null ? { flex: 1 } : undefined), [parentCtx]);
+
+  const innerContent = (
+    <View style={rootViewStyle} testID={props.testID}>
+      {parentCtx === null ? <LiveAnnouncerRegion controller={announcerController} /> : null}
+      {props.children}
+    </View>
+  );
+
+  const wrappedI18n =
+    props.locale !== undefined || props.messages !== undefined ? (
+      <VolouxI18nProvider locale={props.locale} messages={props.messages}>
+        {innerContent}
+      </VolouxI18nProvider>
+    ) : (
+      innerContent
+    );
+
+  return (
+    <VolouxContext value={contextValue}>
+      <LiveAnnouncerContext value={announcerController}>
+        <MotionConfigContext value={motionContextValue}>
+          <ConcentricRadiusContext value={null}>
+            <InheritedTextStyleContext value={rootTextStyle}>
+              {wrappedI18n}
+            </InheritedTextStyleContext>
+          </ConcentricRadiusContext>
+        </MotionConfigContext>
+      </LiveAnnouncerContext>
+    </VolouxContext>
+  );
+}

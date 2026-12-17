@@ -3,10 +3,15 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
+import { BaseController, BaseModel } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Sidebar } from "../../../../dist/components/sidebar/index.js";
+import {
+  Sidebar,
+  SidebarController,
+  SidebarModel,
+} from "../../../../dist/components/sidebar/index.js";
 
 const SECTIONS = [
   {
@@ -50,17 +55,18 @@ const renderSidebar = (activeId: string, resizingEnabled: boolean) =>
   );
 
 await describe("Sidebar", async () => {
-  await it("toggles nested groups via disclosure machine, collapses, and selects items", () => {
+  await it("toggles nested groups via disclosure controller, collapses, and selects items", () => {
     const selected: string[] = [];
     const collapsedEvents: boolean[] = [];
 
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
         createElement(Sidebar, {
           sections: SECTIONS,
           activeId: "overview",
+          desktopDragRegion: "no-drag",
           header: createElement("span", null, "Acme"),
           footer: createElement("span", null, "v1.0"),
           testId: "workspace-sidebar",
@@ -106,7 +112,7 @@ await describe("Sidebar", async () => {
   });
 
   await it("renders sections and nav landmark in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "soft" } },
@@ -121,7 +127,7 @@ await describe("Sidebar", async () => {
   });
 
   await it("hides the active indicator when activeId is not rendered and gates resizing on config", async () => {
-    const tree = renderWeb(renderSidebar("overview", true));
+    const tree = DomTestController.renderWeb(renderSidebar("overview", true));
 
     try {
       await settleIndicator();
@@ -141,5 +147,20 @@ await describe("Sidebar", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("extends BaseModel and BaseController for disclosure and collapse state", () => {
+    const model = new SidebarModel({ sections: SECTIONS, defaultCollapsed: false });
+    const controller = new SidebarController(model);
+
+    assert.ok(model instanceof BaseModel);
+    assert.ok(controller instanceof BaseController);
+    assert.ok(controller.getState().openIds.includes("section:workspace"));
+
+    controller.toggleGroup("item:projects");
+    assert.ok(controller.getState().openIds.includes("item:projects"));
+
+    controller.toggleCollapsed();
+    assert.equal(controller.getState().collapsed, true);
   });
 });

@@ -2,48 +2,38 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  computeChartScales,
-  computeEdgeAutoscroll,
-  computeFloatingPosition,
-  computeLineDiff,
-  computePinchScale,
-  computeRubberBandOffset,
-  createCalendarGrid,
-  createDataTableController,
-  createDisclosureMachine,
-  createInteractionMachine,
-  createOtpController,
-  createPaginationWindow,
-  createRangeMachine,
-  createRovingFocusController,
-  createSelectionMachine,
-  createStreamingBuffer,
-  createToastQueueMachine,
-  createTooltipGroupMachine,
-  createTreeController,
-  createTypeaheadController,
-  createUndoRedoHistory,
-  createVirtualWindow,
-  encodeQrMatrix,
-  formatAccessibleDuration,
-  formatCurrencyMinorUnits,
-  fuzzyFilterItems,
-  isPointInSafeTriangle,
-  mapAriaToNativeAccessibility,
-  normalizePhoneE164,
-  partitionScheduleOverlaps,
-  projectSnapVelocity,
-  resolveAxisLock,
-  resolveDetentIndex,
-  resolveLogicalDirection,
-  resolveSwipeCommit,
-  smoothBezierStroke,
-  snapToGrid,
+  AccessibilityMapper,
+  CalendarGridBuilder,
+  ChartScaleEngine,
+  CurrencyFormatter,
+  DataTableController,
+  DisclosureController,
+  DurationFormatter,
+  FloatingPositionController,
+  FuzzyMatcher,
+  GesturePhysicsController,
+  InteractionController,
+  LineDiffEngine,
+  OtpController,
+  PhoneFormatter,
+  QrMatrixEncoder,
+  RangeController,
+  RovingFocusController,
+  ScheduleOverlapSolver,
+  SelectionController,
+  StreamingBufferController,
+  StrokeSmoother,
+  ToastQueueController,
+  TooltipGroupController,
+  TreeController,
+  TypeaheadController,
+  UndoRedoController,
+  ViewportWindowController,
 } from "../dist/core/index.js";
 
 await describe("@voloux/ui/core", async () => {
   await it("tracks interaction states, 8px drag slop, focus-visible, and hold milestones", () => {
-    const machine = createInteractionMachine({ holdDurationMs: 1000 });
+    const machine = new InteractionController({ holdDurationMs: 1000 });
     assert.equal(machine.getState().visualState, "rest");
 
     machine.send({ type: "POINTER_ENTER", pointerType: "fine" });
@@ -82,7 +72,7 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("maps ARIA props to React Native accessibility and resolves logical directions", () => {
-    const native = mapAriaToNativeAccessibility({
+    const native = AccessibilityMapper.mapAriaToNativeAccessibility({
       role: "slider",
       "aria-label": "Volume",
       "aria-disabled": false,
@@ -94,14 +84,14 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(native.accessibilityLabel, "Volume");
     assert.equal(native.accessibilityValue?.now, 42);
 
-    assert.equal(resolveLogicalDirection("start", "ltr"), "left");
-    assert.equal(resolveLogicalDirection("end", "ltr"), "right");
-    assert.equal(resolveLogicalDirection("start", "rtl"), "right");
-    assert.equal(resolveLogicalDirection("end", "rtl"), "left");
+    assert.equal(GesturePhysicsController.resolveLogicalDirection("start", "ltr"), "left");
+    assert.equal(GesturePhysicsController.resolveLogicalDirection("end", "ltr"), "right");
+    assert.equal(GesturePhysicsController.resolveLogicalDirection("start", "rtl"), "right");
+    assert.equal(GesturePhysicsController.resolveLogicalDirection("end", "rtl"), "left");
   });
 
   await it("navigates roving focus in 1D/2D grids skipping disabled indices", () => {
-    const grid = createRovingFocusController({
+    const grid = new RovingFocusController({
       count: 9,
       orientation: "grid",
       columns: 3,
@@ -116,7 +106,7 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("matches typeahead buffers with 500ms timeout and checks safe triangle", () => {
-    const typeahead = createTypeaheadController({
+    const typeahead = new TypeaheadController({
       items: ["Apple", "Apricot", "Banana", "Blueberry"],
     });
     assert.equal(typeahead.pushChar("a", 100), 0);
@@ -124,13 +114,13 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(typeahead.pushChar("r", 300), 1);
     assert.equal(typeahead.pushChar("b", 900), 2);
 
-    const inside = isPointInSafeTriangle(
+    const inside = GesturePhysicsController.isPointInSafeTriangle(
       { x: 5, y: 5 },
       { x: 0, y: 0 },
       { x: 10, y: 0 },
       { x: 5, y: 10 },
     );
-    const outside = isPointInSafeTriangle(
+    const outside = GesturePhysicsController.isPointInSafeTriangle(
       { x: 20, y: 20 },
       { x: 0, y: 0 },
       { x: 10, y: 0 },
@@ -141,7 +131,7 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("handles disclosure modes and nested modal stack recession scale", () => {
-    const stack = createDisclosureMachine({ mode: "stack" });
+    const stack = new DisclosureController({ mode: "stack" });
     stack.open("m1");
     stack.open("m2");
     stack.open("m3");
@@ -154,7 +144,7 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("handles tri-state selection cascade and min/max bounds", () => {
-    const selection = createSelectionMachine({
+    const selection = new SelectionController({
       items: ["group", "a", "b"],
       childrenByParent: { group: ["a", "b"] },
       minSelected: 1,
@@ -169,7 +159,7 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("handles dual-thumb range snapping, min-gap, crossover, panning, and tooltip merge", () => {
-    const range = createRangeMachine({
+    const range = new RangeController({
       min: 0,
       max: 100,
       step: 5,
@@ -186,18 +176,21 @@ await describe("@voloux/ui/core", async () => {
     assert.deepEqual(range.panTrack(Number.NaN), [90, 100]);
     assert.deepEqual(range.setThumbValue(0, Number.POSITIVE_INFINITY), [90, 100]);
     assert.deepEqual(range.getPercentages(), [0.9, 1]);
-    const single = createRangeMachine({ min: 10, max: 20, initialValues: [Number.NaN] });
+    const single = new RangeController({ min: 10, max: 20, initialValues: [Number.NaN] });
     assert.deepEqual(single.getValues(), [10]);
     assert.deepEqual(single.setThumbValue(0, Number.NaN), [10]);
   });
 
   await it("formats currency minor units, normalizes E.164 phones, and manages OTP cells", () => {
-    assert.equal(formatCurrencyMinorUnits({ minorUnits: 1299, currency: "USD" }), "$12.99");
-    const phone = normalizePhoneE164("(415) 555-2671", "1");
+    assert.equal(
+      CurrencyFormatter.formatCurrencyMinorUnits({ minorUnits: 1299, currency: "USD" }),
+      "$12.99",
+    );
+    const phone = PhoneFormatter.normalizePhoneE164("(415) 555-2671", "1");
     assert.equal(phone.valid, true);
     assert.equal(phone.e164, "+14155552671");
 
-    const otp = createOtpController({ length: 6 });
+    const otp = new OtpController({ length: 6 });
     otp.paste("12-34 56");
     assert.equal(otp.getValue(), "123456");
     assert.equal(otp.isComplete(), true);
@@ -207,7 +200,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(otp.getValue(), "1234");
 
     // Single-cell replacement over a filled cell replaces only that cell and advances
-    const otpReplace = createOtpController({ length: 6, initialValue: "123456" });
+    const otpReplace = new OtpController({ length: 6, initialValue: "123456" });
     const replaced = otpReplace.setCell(1, "29");
     assert.equal(replaced.value, "193456");
     assert.equal(replaced.activeIndex, 2);
@@ -221,7 +214,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(otpReplace.isComplete(), false);
 
     // Re-hydrating from sparse value preserves the empty slot
-    const rehydrated = createOtpController({ length: 6, initialValue: midDeleted.value });
+    const rehydrated = new OtpController({ length: 6, initialValue: midDeleted.value });
     assert.deepEqual(rehydrated.getCells(), ["1", "9", "", "4", "5", "6"]);
     assert.equal(rehydrated.getValue(), "19 456");
     const refilled = rehydrated.setCell(2, "7");
@@ -230,7 +223,7 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("computes floating position with flip, shift, and arrow offset", () => {
-    const pos = computeFloatingPosition({
+    const pos = FloatingPositionController.computeFloatingPosition({
       anchor: { x: 10, y: 760, width: 80, height: 32 },
       floating: { width: 200, height: 100 },
       viewport: { width: 1000, height: 800 },
@@ -243,7 +236,7 @@ await describe("@voloux/ui/core", async () => {
     assert.ok(pos.arrowX !== null && pos.arrowX >= 8);
 
     // Tall floating surface overflows bottom, but top has LESS space than bottom -> do not flip
-    const noVerticalFlip = computeFloatingPosition({
+    const noVerticalFlip = FloatingPositionController.computeFloatingPosition({
       anchor: { x: 100, y: 120, width: 80, height: 40 },
       floating: { width: 200, height: 300 },
       viewport: { width: 1000, height: 400 },
@@ -255,7 +248,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(noVerticalFlip.placement, "bottom");
 
     // Wide floating surface overflows right, but left has LESS space than right -> do not flip
-    const noHorizontalFlip = computeFloatingPosition({
+    const noHorizontalFlip = FloatingPositionController.computeFloatingPosition({
       anchor: { x: 120, y: 100, width: 40, height: 40 },
       floating: { width: 320, height: 80 },
       viewport: { width: 400, height: 400 },
@@ -267,7 +260,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(noHorizontalFlip.placement, "right");
 
     // Wide floating surface overflows right AND left has MORE space -> flip to left
-    const horizontalFlip = computeFloatingPosition({
+    const horizontalFlip = FloatingPositionController.computeFloatingPosition({
       anchor: { x: 300, y: 100, width: 40, height: 40 },
       floating: { width: 200, height: 80 },
       viewport: { width: 400, height: 400 },
@@ -280,16 +273,26 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("computes gesture physics helpers and tooltip warmup/cooldown", () => {
-    assert.ok(projectSnapVelocity({ position: 0, velocity: 1000 }) > 0);
-    const damped = computeRubberBandOffset({ overscrollDistance: 100, dimension: 400 });
+    assert.ok(GesturePhysicsController.projectSnapVelocity({ position: 0, velocity: 1000 }) > 0);
+    const damped = GesturePhysicsController.computeRubberBandOffset({
+      overscrollDistance: 100,
+      dimension: 400,
+    });
     assert.ok(damped > 0 && damped < 100);
-    assert.equal(resolveDetentIndex({ detents: [0, 300, 600], position: 260, velocity: 800 }), 2);
-    assert.deepEqual(resolveSwipeCommit({ offset: -90, velocity: -200 }), {
+    assert.equal(
+      GesturePhysicsController.resolveDetentIndex({
+        detents: [0, 300, 600],
+        position: 260,
+        velocity: 800,
+      }),
+      2,
+    );
+    assert.deepEqual(GesturePhysicsController.resolveSwipeCommit({ offset: -90, velocity: -200 }), {
       committed: true,
       direction: "negative",
     });
 
-    const tooltips = createTooltipGroupMachine();
+    const tooltips = new TooltipGroupController();
     const first = tooltips.enter("t1", 0);
     assert.equal(first.openImmediately, false);
     assert.equal(first.delayMs, 400);
@@ -301,7 +304,7 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("builds calendar grids, accessible durations, and schedule overlap layouts", () => {
-    const grid = createCalendarGrid({
+    const grid = CalendarGridBuilder.createCalendarGrid({
       year: 2026,
       month: 0,
       firstDayOfWeek: 1,
@@ -312,9 +315,9 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(grid.normalizedRange.swapped, true);
     assert.equal(grid.normalizedRange.start, "2026-01-10");
 
-    assert.equal(formatAccessibleDuration(3661), "1 hour, 1 minute, 1 second");
+    assert.equal(DurationFormatter.formatAccessibleDuration(3661), "1 hour, 1 minute, 1 second");
 
-    const schedule = partitionScheduleOverlaps([
+    const schedule = ScheduleOverlapSolver.partitionScheduleOverlaps([
       { id: "a", startMinutes: 60, endMinutes: 120 },
       { id: "b", startMinutes: 70, endMinutes: 130 },
       { id: "c", startMinutes: 180, endMinutes: 240 },
@@ -327,7 +330,7 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("handles virtual window, pagination, fuzzy search, data table, and tree", () => {
-    const win = createVirtualWindow({
+    const win = ViewportWindowController.createVirtualWindow({
       totalCount: 1000,
       itemHeight: 40,
       viewportHeight: 200,
@@ -337,17 +340,24 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(win.startIndex, 8);
     assert.equal(win.totalHeight, 40_000);
 
-    const pages = createPaginationWindow({ currentPage: 10, totalPages: 20 });
+    const pages = ViewportWindowController.createPaginationWindow({
+      currentPage: 10,
+      totalPages: 20,
+    });
     assert.ok(pages.includes("ellipsis"));
     assert.equal(pages[0], 1);
     assert.equal(pages.at(-1), 20);
 
-    const fuzzy = fuzzyFilterItems(["Command Palette", "Card", "Calendar"], "cp", (s) => s);
+    const fuzzy = FuzzyMatcher.fuzzyFilterItems(
+      ["Command Palette", "Card", "Calendar"],
+      "cp",
+      (s) => s,
+    );
     const firstFuzzy = fuzzy.at(0);
     assert.equal(firstFuzzy?.item, "Command Palette");
     assert.ok(firstFuzzy.spans.length > 0);
 
-    const table = createDataTableController({
+    const table = new DataTableController({
       rows: [
         { id: "1", name: "Beta", score: 20 },
         { id: "2", name: "Alpha", score: 20 },
@@ -365,7 +375,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(table.getRows()[1]?.name, "Alpha");
     assert.ok(table.exportCsv().startsWith("Name,Score\n"));
 
-    const tree = createTreeController({
+    const tree = new TreeController({
       nodes: [{ id: "root", children: [{ id: "child-1" }, { id: "child-2" }] }],
     });
     assert.equal(tree.getVisibleNodes().length, 1);
@@ -375,13 +385,13 @@ await describe("@voloux/ui/core", async () => {
   });
 
   await it("handles undo/redo, toast queue, streaming buffer, diff, QR, chart scales, and bezier", async () => {
-    const history = createUndoRedoHistory({ initial: "v1" });
+    const history = new UndoRedoController({ initial: "v1" });
     history.push("v2");
     history.push("v3");
     assert.equal(history.undo(), "v2");
     assert.equal(history.redo(), "v3");
 
-    const toasts = createToastQueueMachine({ maxVisible: 3, defaultDurationMs: 3000 });
+    const toasts = new ToastQueueController({ maxVisible: 3, defaultDurationMs: 3000 });
     toasts.enqueue({ title: "One" });
     toasts.enqueue({ title: "Two" });
     toasts.enqueue({ title: "Three" });
@@ -398,20 +408,22 @@ await describe("@voloux/ui/core", async () => {
     });
     assert.equal(toasts.getVisibleToasts()[0]?.tone, "success");
 
-    const stream = createStreamingBuffer({ defaultFlushSize: 5 });
+    const stream = new StreamingBufferController({ defaultFlushSize: 5 });
     stream.append("Hello world");
     assert.equal(stream.flush(), "Hello");
     assert.equal(stream.flushAll(), "Hello world");
 
-    const diff = computeLineDiff("a\nb\nc\nd\ne\nf\ng\nh\ni", "a\nb\nc\nd\nX\nf\ng\nh\ni", {
-      contextLines: 1,
-    });
+    const diff = LineDiffEngine.computeLineDiff(
+      "a\nb\nc\nd\ne\nf\ng\nh\ni",
+      "a\nb\nc\nd\nX\nf\ng\nh\ni",
+      { contextLines: 1 },
+    );
     assert.equal(diff.additions, 1);
     assert.equal(diff.deletions, 1);
     assert.ok(diff.lines.some((line) => line.type === "folded"));
 
-    const qr1 = encodeQrMatrix("https://voloux.dev");
-    const qr2 = encodeQrMatrix("https://voloux.dev");
+    const qr1 = QrMatrixEncoder.encodeQrMatrix("https://voloux.dev");
+    const qr2 = QrMatrixEncoder.encodeQrMatrix("https://voloux.dev");
     assert.deepEqual(qr1, qr2);
     assert.equal(qr1.length, qr1[0]?.length);
     // Default quietZone = 4: outer border is light, top-left finder starts at (4, 4)
@@ -425,7 +437,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(qr1[21]?.[12], true);
 
     // Version 1 with quietZone 0 for short payload ("HELLO" = 5 bytes -> 21x21)
-    const qrV1 = encodeQrMatrix("HELLO", { errorCorrection: "L", quietZone: 0 });
+    const qrV1 = QrMatrixEncoder.encodeQrMatrix("HELLO", { errorCorrection: "L", quietZone: 0 });
     assert.equal(qrV1.length, 21);
     assert.equal(qrV1[0]?.[0], true);
     assert.equal(qrV1[6]?.[6], true);
@@ -439,18 +451,25 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(qrV1[13]?.[8], true);
 
     // Higher version auto-selected for longer UTF-8 payload
-    const qrLong = encodeQrMatrix("a".repeat(80), { errorCorrection: "M", quietZone: 0 });
+    const qrLong = QrMatrixEncoder.encodeQrMatrix("a".repeat(80), {
+      errorCorrection: "M",
+      quietZone: 0,
+    });
     assert.equal(qrLong.length, 37); // V5-M holds up to 84 bytes -> 37x37
     // Different EC levels produce distinct matrices
-    const qrH = encodeQrMatrix("HELLO", { errorCorrection: "H", quietZone: 0 });
+    const qrH = QrMatrixEncoder.encodeQrMatrix("HELLO", { errorCorrection: "H", quietZone: 0 });
     assert.notDeepEqual(qrV1, qrH);
 
-    const scale = computeChartScales({ values: [12, 87], range: [0, 100], includeZero: true });
+    const scale = ChartScaleEngine.computeChartScales({
+      values: [12, 87],
+      range: [0, 100],
+      includeZero: true,
+    });
     assert.equal(scale.domain[0], 0);
     assert.ok(scale.domain[1] >= 87);
     assert.equal(scale.mapValue(scale.domain[1]), 100);
 
-    const path = smoothBezierStroke([
+    const path = StrokeSmoother.smoothBezierStroke([
       { x: 0, y: 0 },
       { x: 50, y: 20 },
       { x: 100, y: 0 },
@@ -460,7 +479,7 @@ await describe("@voloux/ui/core", async () => {
 
   await it("computes pinch scale, axis lock, grid/point snapping, and edge autoscroll", () => {
     // computePinchScale: distance, midpoint, clamping, and focal-point invariance
-    const pinch = computePinchScale({
+    const pinch = GesturePhysicsController.computePinchScale({
       pointerA: { x: 0, y: 100 },
       pointerB: { x: 200, y: 100 },
       initialDistance: 100,
@@ -477,7 +496,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(pinch.offsetX, -100);
     assert.equal(pinch.offsetY, -100);
 
-    const clampedPinch = computePinchScale({
+    const clampedPinch = GesturePhysicsController.computePinchScale({
       pointerA: { x: 0, y: 0 },
       pointerB: { x: 1000, y: 0 },
       initialDistance: 100,
@@ -486,16 +505,30 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(clampedPinch.scale, 3);
 
     // resolveAxisLock: threshold, horizontal vs vertical, sticky lock
-    assert.equal(resolveAxisLock({ dx: 3, dy: 2, activationDistancePx: 6 }), "none");
-    assert.equal(resolveAxisLock({ dx: 8, dy: 2, activationDistancePx: 6 }), "horizontal");
-    assert.equal(resolveAxisLock({ dx: 2, dy: 10, activationDistancePx: 6 }), "vertical");
     assert.equal(
-      resolveAxisLock({ dx: 1, dy: 20, activationDistancePx: 6, currentLock: "horizontal" }),
+      GesturePhysicsController.resolveAxisLock({ dx: 3, dy: 2, activationDistancePx: 6 }),
+      "none",
+    );
+    assert.equal(
+      GesturePhysicsController.resolveAxisLock({ dx: 8, dy: 2, activationDistancePx: 6 }),
+      "horizontal",
+    );
+    assert.equal(
+      GesturePhysicsController.resolveAxisLock({ dx: 2, dy: 10, activationDistancePx: 6 }),
+      "vertical",
+    );
+    assert.equal(
+      GesturePhysicsController.resolveAxisLock({
+        dx: 1,
+        dy: 20,
+        activationDistancePx: 6,
+        currentLock: "horizontal",
+      }),
       "horizontal",
     );
 
     // snapToGrid: magnetic snapPoints precedence, grid snapping, and passthrough
-    const snappedPoint = snapToGrid({
+    const snappedPoint = GesturePhysicsController.snapToGrid({
       value: 97,
       snapToGridPx: 10,
       snapPoints: [50, 100, 150],
@@ -503,18 +536,23 @@ await describe("@voloux/ui/core", async () => {
     });
     assert.deepEqual(snappedPoint, { value: 100, snapped: true, snapTarget: 100 });
 
-    const snappedGrid = snapToGrid({ value: 27, snapToGridPx: 8 });
+    const snappedGrid = GesturePhysicsController.snapToGrid({ value: 27, snapToGridPx: 8 });
     assert.deepEqual(snappedGrid, { value: 24, snapped: true, snapTarget: 24 });
 
-    const unsnapped = snapToGrid({ value: 27, snapToGridPx: 0 });
+    const unsnapped = GesturePhysicsController.snapToGrid({ value: 27, snapToGridPx: 0 });
     assert.deepEqual(unsnapped, { value: 27, snapped: false, snapTarget: null });
 
     // computeEdgeAutoscroll: interior 0, negative near start, positive near end
     assert.equal(
-      computeEdgeAutoscroll({ pointerPos: 250, containerStart: 0, containerEnd: 500, edgePx: 50 }),
+      GesturePhysicsController.computeEdgeAutoscroll({
+        pointerPos: 250,
+        containerStart: 0,
+        containerEnd: 500,
+        edgePx: 50,
+      }),
       0,
     );
-    const topScroll = computeEdgeAutoscroll({
+    const topScroll = GesturePhysicsController.computeEdgeAutoscroll({
       pointerPos: 0,
       containerStart: 0,
       containerEnd: 500,
@@ -523,7 +561,7 @@ await describe("@voloux/ui/core", async () => {
     });
     assert.equal(topScroll, -20);
 
-    const bottomHalfScroll = computeEdgeAutoscroll({
+    const bottomHalfScroll = GesturePhysicsController.computeEdgeAutoscroll({
       pointerPos: 475,
       containerStart: 0,
       containerEnd: 500,
@@ -535,7 +573,7 @@ await describe("@voloux/ui/core", async () => {
 
   await it("keeps paging, grid columns, typeahead cycling, and collapsed-branch focus on reachable items", () => {
     // PageUp/PageDown onto a disabled boundary item must not wrap to the other end of the list
-    const list = createRovingFocusController({
+    const list = new RovingFocusController({
       count: 10,
       orientation: "vertical",
       disabledIndices: [0, 9],
@@ -546,7 +584,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(list.move("PageDown"), 8);
 
     // Ragged grid (8 cells, 3 columns): vertical moves and wraps stay inside the column
-    const ragged = createRovingFocusController({
+    const ragged = new RovingFocusController({
       count: 8,
       orientation: "grid",
       columns: 3,
@@ -559,18 +597,18 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(ragged.move("ArrowUp"), 5);
 
     // Pressing the same key repeatedly cycles through the items that start with it
-    const cycle = createTypeaheadController({ items: ["Save", "Send", "Share", "Open"] });
+    const cycle = new TypeaheadController({ items: ["Save", "Send", "Share", "Open"] });
     assert.equal(cycle.pushChar("s", 0), 0);
     assert.equal(cycle.pushChar("s", 100), 1);
     assert.equal(cycle.pushChar("s", 200), 2);
     assert.equal(cycle.pushChar("s", 300), 0);
     // A literal multi-character prefix still wins over cycling
-    const literal = createTypeaheadController({ items: ["Apple", "Aardvark"] });
+    const literal = new TypeaheadController({ items: ["Apple", "Aardvark"] });
     assert.equal(literal.pushChar("a", 0), 0);
     assert.equal(literal.pushChar("a", 100), 1);
 
     // Collapsing a branch moves the active node off its now-hidden descendants
-    const deepTree = createTreeController({
+    const deepTree = new TreeController({
       nodes: [
         { id: "root", children: [{ id: "branch", children: [{ id: "leaf" }] }] },
         { id: "second" },
@@ -589,7 +627,7 @@ await describe("@voloux/ui/core", async () => {
 
   await it("keeps toast durations, optional history snapshots, surrogate pairs, and swipe direction intact", () => {
     // A text-only morph must not put a loading toast on the auto-dismiss timer
-    const toasts = createToastQueueMachine({ defaultDurationMs: 3000 });
+    const toasts = new ToastQueueController({ defaultDurationMs: 3000 });
     const loading = toasts.enqueue({ title: "Uploading 1/3", tone: "loading" });
     toasts.morph(loading.id, { title: "Uploading 2/3" });
     toasts.advanceTime(10_000);
@@ -604,7 +642,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(toasts.getVisibleToasts()[0]?.durationMs, 10_000);
 
     // undefined is a legitimate snapshot when T includes it
-    const optional = createUndoRedoHistory<string | undefined>({ initial: undefined });
+    const optional = new UndoRedoController<string | undefined>({ initial: undefined });
     optional.push("draft");
     assert.equal(optional.undo(), undefined);
     assert.equal(optional.canUndo(), false);
@@ -616,34 +654,41 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(optional.canRedo(), false);
 
     // A flush boundary never splits a surrogate pair
-    const emoji = createStreamingBuffer({ defaultFlushSize: 3 });
+    const emoji = new StreamingBufferController({ defaultFlushSize: 3 });
     emoji.append("ab\u{1F600}cd");
     assert.equal(emoji.flush(), "ab\u{1F600}");
     assert.equal(emoji.flush(), "ab\u{1F600}cd");
 
     // Dragged past the threshold, then flicked back: cancel, never commit the opposite way
-    assert.deepEqual(resolveSwipeCommit({ offset: 120, velocity: -900 }), {
+    assert.deepEqual(GesturePhysicsController.resolveSwipeCommit({ offset: 120, velocity: -900 }), {
       committed: false,
       direction: "none",
     });
-    assert.deepEqual(resolveSwipeCommit({ offset: 20, velocity: 900 }), {
+    assert.deepEqual(GesturePhysicsController.resolveSwipeCommit({ offset: 20, velocity: 900 }), {
       committed: true,
       direction: "positive",
     });
-    assert.deepEqual(resolveSwipeCommit({ offset: 120, velocity: -100 }), {
+    assert.deepEqual(GesturePhysicsController.resolveSwipeCommit({ offset: 120, velocity: -100 }), {
       committed: true,
       direction: "positive",
     });
 
     // Minor-unit exponent defaults to the currency's own (JPY has none), explicit value wins
-    assert.equal(formatCurrencyMinorUnits({ minorUnits: 500, currency: "JPY" }), "¥500");
     assert.equal(
-      formatCurrencyMinorUnits({ minorUnits: 500, currency: "JPY", minorUnitExponent: 2 }),
+      CurrencyFormatter.formatCurrencyMinorUnits({ minorUnits: 500, currency: "JPY" }),
+      "¥500",
+    );
+    assert.equal(
+      CurrencyFormatter.formatCurrencyMinorUnits({
+        minorUnits: 500,
+        currency: "JPY",
+        minorUnitExponent: 2,
+      }),
       "¥5.00",
     );
 
     // scrollTop past the end (list shrank while scrolled) still yields the last page
-    const tail = createVirtualWindow({
+    const tail = ViewportWindowController.createVirtualWindow({
       totalCount: 10,
       itemHeight: 40,
       viewportHeight: 200,
@@ -655,7 +700,7 @@ await describe("@voloux/ui/core", async () => {
     assert.equal(tail.items.length, 5);
 
     // CSV cells containing a bare carriage return are quoted
-    const table = createDataTableController({
+    const table = new DataTableController({
       rows: [{ id: "1", note: "line one\rline two" }],
       columns: [{ id: "note", header: "Note" }],
       getRowId: (row) => row.id,

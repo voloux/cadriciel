@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { Button, Highlight, Stack, Surface, Text } from "@voloux/ui";
 
-import { commonArgTypes } from "../../constants/common-arg-types.js";
+import { commonArgTypes } from "../../constants/common_arg_types.js";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

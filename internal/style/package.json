@@ -25,6 +25,7 @@
       "default": "./dist/plugin.js"
     },
     "./tsconfig/base.json": "./tsconfig/base.json",
+    "./tsconfig/electron-react.json": "./tsconfig/electron-react.json",
     "./tsconfig/native-react.json": "./tsconfig/native-react.json",
     "./tsconfig/node.json": "./tsconfig/node.json",
     "./tsconfig/universal-react.json": "./tsconfig/universal-react.json",

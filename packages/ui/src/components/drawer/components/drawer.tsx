@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -7,6 +9,7 @@ import {
   Icon,
   PortalPrimitive,
   TextPrimitive,
+  useKeyboardHeight,
 } from "@voloux/ui/primitives";
 import {
   InteractiveSurface,
@@ -17,59 +20,44 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock.js";
-import { useResizeHandle } from "../../../hooks/use-resize-handle.js";
-import { useSwipeGesture } from "../../../hooks/use-swipe-gesture.js";
-import { useTactileFeedback } from "../../../hooks/use-tactile-feedback.js";
-import { resolveBackdropBlurStyle } from "../../../utils/resolve-backdrop-blur-style.js";
-import { resolveFontWeight } from "../../button/styles/resolve-font-weight.js";
-import { resolveDrawerLayout } from "../styles/resolve-drawer-layout.js";
+import { useBodyScrollLock } from "../../../hooks/use_body_scroll_lock.js";
+import { useControlledOpen } from "../../../hooks/use_controlled_open.js";
+import { useResizeHandle } from "../../../hooks/use_resize_handle.js";
+import { useSwipeGesture } from "../../../hooks/use_swipe_gesture.js";
+import { useTactileFeedback } from "../../../hooks/use_tactile_feedback.js";
+import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { DrawerController } from "../controllers/drawer_controller.js";
+import { DrawerLayoutStyleResolver } from "../styles/drawer_layout_style_resolver.js";
 
 import type { ReactElement } from "react";
 
+import type { DisclosureState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { DrawerProps } from "../types/drawer-props.js";
-
-interface DrawerPointerEvent {
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly pointerId?: number | undefined;
-  readonly currentTarget?: unknown;
-  readonly stopPropagation: () => void;
-}
-
-function resolveDrawerSlideAnimation(
-  physicalSide: "left" | "right" | "top" | "bottom",
-  exiting: boolean,
-): string {
-  if (exiting) {
-    return `vx-drawer-out-${physicalSide} var(--vx-motion-duration-exit) var(--vx-motion-ease-exit) forwards`;
-  }
-  return `vx-drawer-in-${physicalSide} var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)`;
-}
+import type { DrawerPointerEvent } from "../types/drawer_pointer_event.js";
+import type { DrawerProps } from "../types/drawer_props.js";
 
 export function Drawer(props: DrawerProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { reducedTransparency } = useVolouxContext();
+  const { direction, reducedTransparency } = useVolouxContext();
+  const { messages } = useVolouxMessages();
+  const keyboardHeight = useKeyboardHeight();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = tokens[scheme];
 
-  useBodyScrollLock(props.open);
-  const presence = usePresence(props.open, { exitDurationMs: 160 });
-  const isExiting = presence.phase === "exiting";
-
-  const titleId = useId();
-  const descriptionId = useId();
-  const pointerDownInsidePanelRef = useRef(false);
-
   const { onOpenChange, onSizeChange } = props;
+  const { open: isOpen, setOpen } = useControlledOpen({
+    componentName: "Drawer",
+    open: props.open,
+    defaultOpen: props.defaultOpen,
+    onOpenChange,
+  });
   const side = props.side ?? "end";
   const size = props.size ?? "md";
-  const writingDirection = props.dir ?? (config.layout.direction === "rtl" ? "rtl" : "ltr");
+  const writingDirection = props.dir ?? direction;
   const closeOnBackdrop = props.closeOnBackdrop !== false;
   const closeOnEscape = props.closeOnEscape !== false;
   const showCloseButton = props.showCloseButton !== false;
@@ -77,17 +65,43 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   const resizable =
     props.resizable === true && size !== "full" && config.interaction.resizing.enabled;
 
+  const panelRef = useRef<unknown>(null);
+  const [, controller] = useMvcController<DisclosureState, DrawerController>(
+    () => new DrawerController(isOpen),
+    (instance) => {
+      instance.syncOptions({
+        open: isOpen,
+        closeOnBackdrop,
+        closeOnEscape,
+        doubleTapWindowMs: config.interaction.gestures.doubleTapWindowMs,
+        onOpenChange: (nextOpen, details) => {
+          const accepted = setOpen(nextOpen, details?.reason ?? "programmatic", details?.event);
+          if (!accepted) {
+            details?.cancel();
+          }
+        },
+      });
+    },
+  );
+
+  useBodyScrollLock(isOpen);
+  const presence = usePresence(isOpen, { exitDurationMs: 160, elementRef: panelRef });
+  const isExiting = presence.phase === "exiting";
+
+  const titleId = useId();
+  const descriptionId = useId();
+
   const tactile = useTactileFeedback();
-  const prevOpenRef = useRef(props.open);
+  const prevOpenRef = useRef(isOpen);
   useEffect(() => {
-    if (!prevOpenRef.current && props.open) {
+    if (!prevOpenRef.current && isOpen) {
       tactile.trigger("impactLight");
     }
-    prevOpenRef.current = props.open;
-  }, [props.open, tactile]);
+    prevOpenRef.current = isOpen;
+  }, [isOpen, tactile]);
 
   const layout = useMemo(
-    () => resolveDrawerLayout(side, size, writingDirection),
+    () => DrawerLayoutStyleResolver.resolve({ side, size, writingDirection }),
     [side, size, writingDirection],
   );
 
@@ -107,12 +121,13 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   const [customSize, setCustomSize] = useState<number | null>(null);
   const currentDimension = customSize ?? defaultDimension;
 
-  const handleClose = useCallback((): void => {
+  const triggerCloseTactile = useCallback((): void => {
     tactile.trigger("impactLight");
-    if (onOpenChange !== undefined) {
-      onOpenChange(false);
-    }
-  }, [onOpenChange, tactile]);
+  }, [tactile]);
+
+  const handleClose = useCallback((): void => {
+    controller.requestClose(triggerCloseTactile);
+  }, [controller, triggerCloseTactile]);
 
   const handleDimensionChange = useCallback(
     (nextSize: number): void => {
@@ -122,16 +137,11 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     [onSizeChange],
   );
 
-  const isRtlConfig = config.layout.direction === "rtl";
-  const resizeInvertDelta = useMemo((): boolean => {
-    if (layout.physicalSide === "left") {
-      return isRtlConfig;
-    }
-    if (layout.physicalSide === "right") {
-      return !isRtlConfig;
-    }
-    return layout.physicalSide === "bottom";
-  }, [isRtlConfig, layout.physicalSide]);
+  const isRtlConfig = writingDirection === "rtl";
+  const resizeInvertDelta = useMemo(
+    (): boolean => DrawerController.shouldInvertResizeDelta(layout.physicalSide, isRtlConfig),
+    [isRtlConfig, layout.physicalSide],
+  );
 
   const resize = useResizeHandle({
     orientation: isHorizontalDrawer ? "horizontal" : "vertical",
@@ -144,28 +154,18 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     onSizeChange: handleDimensionChange,
   });
 
-  const lastResizeClickMsRef = useRef<number>(0);
   const handleResizeClick = useCallback(
     (event: DrawerPointerEvent): void => {
       event.stopPropagation();
-      const now = Date.now();
-      if (
-        now - lastResizeClickMsRef.current <=
-        Math.max(300, config.interaction.gestures.doubleTapWindowMs)
-      ) {
-        lastResizeClickMsRef.current = 0;
-        resize.handlers.onDoubleClick();
-        return;
-      }
-      lastResizeClickMsRef.current = now;
+      controller.handleResizeClick(Date.now(), resize.handlers.onDoubleClick);
     },
-    [config.interaction.gestures.doubleTapWindowMs, resize.handlers],
+    [controller, resize.handlers],
   );
 
-  const swipeDirSign = isHorizontalDrawer && isRtlConfig ? -1 : 1;
-  const dismissPhysicalSign =
-    layout.physicalSide === "left" || layout.physicalSide === "top" ? -1 : 1;
-  const dismissSignedDir = dismissPhysicalSign * swipeDirSign;
+  const dismissSignedDir = DrawerController.resolveDismissSignedDirection(
+    layout.physicalSide,
+    isRtlConfig,
+  );
 
   const swipe = useSwipeGesture({
     axis: isHorizontalDrawer ? "horizontal" : "vertical",
@@ -178,28 +178,20 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   });
 
   const handleBackdropPointerDown = useCallback((): void => {
-    pointerDownInsidePanelRef.current = false;
-  }, []);
+    controller.handleBackdropPointerDown();
+  }, [controller]);
 
   const handleBackdropClick = useCallback((): void => {
-    if (pointerDownInsidePanelRef.current) {
-      pointerDownInsidePanelRef.current = false;
-      return;
-    }
-    if (closeOnBackdrop) {
-      handleClose();
-    }
-  }, [closeOnBackdrop, handleClose]);
+    controller.handleBackdropClick(triggerCloseTactile);
+  }, [controller, triggerCloseTactile]);
 
   const handleEscape = useCallback((): void => {
-    if (closeOnEscape) {
-      handleClose();
-    }
-  }, [closeOnEscape, handleClose]);
+    controller.handleEscape(triggerCloseTactile);
+  }, [controller, triggerCloseTactile]);
 
   const handlePanelPointerDown = useCallback(
     (event: DrawerPointerEvent): void => {
-      pointerDownInsidePanelRef.current = true;
+      controller.handlePanelPointerDown();
       event.stopPropagation();
       if (swipeToDismiss) {
         swipe.handlers.onPointerDown({
@@ -210,7 +202,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
         });
       }
     },
-    [swipe.handlers, swipeToDismiss],
+    [controller, swipe.handlers, swipeToDismiss],
   );
 
   const handlePanelPointerMove = useCallback(
@@ -255,10 +247,13 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     [swipe.handlers, swipeToDismiss],
   );
 
-  const handlePanelClick = useCallback((event: DrawerPointerEvent): void => {
-    pointerDownInsidePanelRef.current = false;
-    event.stopPropagation();
-  }, []);
+  const handlePanelClick = useCallback(
+    (event: DrawerPointerEvent): void => {
+      controller.handlePanelClick();
+      event.stopPropagation();
+    },
+    [controller],
+  );
 
   const panelStyle: PrimitiveStyle = useMemo(() => {
     let edgeBorder: PrimitiveStyle;
@@ -307,7 +302,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
 
   const backdropBlurStyle = useMemo(
     () =>
-      resolveBackdropBlurStyle({
+      SurfaceEffectsResolver.resolveBackdropBlurStyle({
         scrim: schemeTokens.scrim,
         backdropBlur: config.defaults.sheet.backdropBlur,
         reducedTransparency,
@@ -389,6 +384,11 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
   }
 
+  let panelTouchAction: "pan-y" | "pan-x" | undefined;
+  if (swipeToDismiss) {
+    panelTouchAction = isHorizontalDrawer ? "pan-y" : "pan-x";
+  }
+
   return (
     <PortalPrimitive
       disabled={props.portalDisabled}
@@ -397,7 +397,9 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       visible={presence.isMounted}
     >
       <Box
+        dataAttributes={presence.dataAttributes}
         dir={writingDirection}
+        inert={presence.exitingProps.inert}
         onClick={handleBackdropClick}
         onPointerDown={handleBackdropPointerDown}
         style={{
@@ -408,6 +410,9 @@ export function Drawer(props: DrawerProps): ReactElement | null {
           flexDirection: "row",
           justifyContent: layout.justifyContent,
           alignItems: layout.alignItems,
+          paddingBottom:
+            layout.physicalSide === "bottom" && keyboardHeight > 0 ? keyboardHeight : 0,
+          pointerEvents: presence.exitingProps.style?.pointerEvents,
           ...backdropBlurStyle,
           animation: backdropAnimation,
         }}
@@ -415,6 +420,8 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       >
         <FocusScopePrimitive
           autoFocus
+          finalFocusRef={props.finalFocusRef}
+          initialFocusRef={props.initialFocusRef}
           onEscapeKeyDown={handleEscape}
           restoreFocus
           style={{
@@ -422,7 +429,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
             width: resolvedWidth,
             maxWidth: "100vw",
             height: resolvedHeight,
-            maxHeight: "100vh",
+            maxHeight: keyboardHeight > 0 ? `calc(100dvh - ${String(keyboardHeight)}px)` : "100dvh",
             display: "flex",
             outline: "none",
           }}
@@ -433,6 +440,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
             ariaDescribedBy={props.description !== undefined ? descriptionId : undefined}
             ariaLabelledBy={props.title !== undefined ? titleId : undefined}
             ariaModal
+            dataAttributes={presence.dataAttributes}
             id={props.id}
             onClick={handlePanelClick}
             onLostPointerCapture={handlePanelPointerCancel}
@@ -440,11 +448,13 @@ export function Drawer(props: DrawerProps): ReactElement | null {
             onPointerDown={handlePanelPointerDown}
             onPointerMove={handlePanelPointerMove}
             onPointerUp={handlePanelPointerUp}
+            ref={panelRef}
             role="dialog"
             style={{
               position: "relative",
               width: "100%",
               height: "100%",
+              touchAction: panelTouchAction,
               transform: swipeTransform,
               transition:
                 swipe.isSwiping || isMotionReduced
@@ -452,7 +462,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                   : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
               animation: isMotionReduced
                 ? undefined
-                : resolveDrawerSlideAnimation(layout.physicalSide, isExiting),
+                : DrawerController.resolveSlideAnimation(layout.physicalSide, isExiting),
             }}
             testId={props.testId}
           >
@@ -547,7 +557,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                         fontFamily:
                           config.typography.fontFamily[config.typography.roles.ui].join(", "),
                         fontSize: tokens.typography.xs.fontSize,
-                        lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                         fontVariantNumeric: "tabular-nums",
                         color: schemeTokens.ramps.neutral.step1,
                       }}
@@ -594,9 +604,12 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                           fontFamily:
                             config.typography.fontFamily[config.typography.roles.ui].join(", "),
                           fontSize: tokens.typography.lg.fontSize,
-                          lineHeight: `${tokens.typography.lg.lineHeight}px`,
-                          fontWeight: resolveFontWeight(config.typography.weights.semibold),
+                          lineHeight: `${String(tokens.typography.lg.lineHeight)}px`,
+                          fontWeight: FontWeightStyleResolver.resolve(
+                            config.typography.weights.semibold,
+                          ),
                           color: schemeTokens.foreground,
+                          textWrap: config.typography.textWrapHeadings,
                         }}
                       >
                         {props.title}
@@ -611,8 +624,9 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                           fontFamily:
                             config.typography.fontFamily[config.typography.roles.ui].join(", "),
                           fontSize: tokens.typography.sm.fontSize,
-                          lineHeight: `${tokens.typography.sm.lineHeight}px`,
+                          lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                           color: schemeTokens.foregroundMuted,
+                          textWrap: config.typography.textWrapBody,
                         }}
                       >
                         {props.description}
@@ -621,9 +635,10 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                   </Box>
                   {showCloseButton ? (
                     <InteractiveSurface
-                      accessibilityLabel="Close drawer"
+                      accessibilityLabel={messages.close}
                       accessibilityRole="button"
                       emphasis="ghost"
+                      expandHitTarget
                       onPress={handleClose}
                       radius={tokens.radii.sm}
                       style={{

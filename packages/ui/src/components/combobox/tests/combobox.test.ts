@@ -3,10 +3,14 @@ import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Combobox } from "../../../../dist/components/combobox/index.js";
+import {
+  Combobox,
+  ComboboxController,
+  ComboboxModel,
+} from "../../../../dist/components/combobox/index.js";
 import { FormField } from "../../../../dist/components/form-field/index.js";
 
 const SAMPLE_OPTIONS = [
@@ -19,7 +23,7 @@ await describe("Combobox", async () => {
   await it("renders ARIA combobox attributes and selects an option", () => {
     const selected: string[] = [];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -59,7 +63,7 @@ await describe("Combobox", async () => {
   await it("supports keyboard navigation and Escape dismissal", () => {
     const selected: string[] = [];
 
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "brutalist" } },
@@ -104,7 +108,7 @@ await describe("Combobox", async () => {
   });
 
   await it("renders in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -120,7 +124,7 @@ await describe("Combobox", async () => {
   });
 
   await it("lists every option on reopen, follows the controlled value, and wires the input to FormField", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -169,5 +173,27 @@ await describe("Combobox", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("manages fuzzy filtering and creatable rows via ComboboxModel and ComboboxController", () => {
+    const created: string[] = [];
+    const model = new ComboboxModel({ options: SAMPLE_OPTIONS, creatable: true });
+    const controller = new ComboboxController(model);
+    controller.syncOptions({
+      options: SAMPLE_OPTIONS,
+      controlled: false,
+      disabled: false,
+      invalid: false,
+      loading: false,
+      creatable: true,
+      onCreateOption: (query) => {
+        created.push(query);
+      },
+    });
+
+    controller.handleChangeText("Solid", null);
+    assert.equal(controller.getState().showCreateRow, true);
+    controller.triggerCreate();
+    assert.deepEqual(created, ["Solid"]);
   });
 });

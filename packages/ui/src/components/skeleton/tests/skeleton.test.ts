@@ -3,14 +3,18 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Skeleton } from "../../../../dist/components/skeleton/index.js";
+import {
+  Skeleton,
+  SkeletonController,
+  SkeletonModel,
+} from "../../../../dist/components/skeleton/index.js";
 
 await describe("Skeleton", async () => {
   await it("renders multi-line text placeholder with aria-hidden and crossfades to children when loaded", () => {
-    const loadingView = renderWeb(
+    const loadingView = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -26,7 +30,7 @@ await describe("Skeleton", async () => {
       loadingView.unmount();
     }
 
-    const loadedView = renderWeb(
+    const loadedView = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -46,7 +50,7 @@ await describe("Skeleton", async () => {
   });
 
   await it("renders circle variant in SSR", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "flat" } },
@@ -58,7 +62,7 @@ await describe("Skeleton", async () => {
   });
 
   await it("labels the placeholder as a busy status when it is exposed to assistive tech", () => {
-    const view = renderWeb(
+    const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { scheme: "light" },
@@ -74,5 +78,19 @@ await describe("Skeleton", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("builds multi-line descriptors and syncs presentation options via SkeletonModel and SkeletonController", () => {
+    const model = new SkeletonModel({ variant: "text", lines: 3, loaded: false, ariaHidden: true });
+    const controller = new SkeletonController(model);
+
+    assert.equal(controller.getState().lineCount, 3);
+    const lines = SkeletonController.buildLineDescriptors(3, undefined);
+    assert.equal(lines.length, 3);
+    assert.equal(lines[2]?.width, "68%");
+
+    controller.syncOptions({ variant: "circle", lines: 1, loaded: true, ariaHidden: false });
+    assert.equal(controller.getState().loaded, true);
+    assert.equal(controller.getState().isHidden, false);
   });
 });

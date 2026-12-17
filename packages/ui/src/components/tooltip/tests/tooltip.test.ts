@@ -3,14 +3,21 @@ import { describe, it } from "node:test";
 
 import { createElement } from "react";
 
-import { dispatchKey, dispatchPointer, renderSsr, renderWeb } from "@voloux/test-utils";
+import { DomTestController } from "@voloux/test-utils";
+import { TooltipGroupController } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { Tooltip } from "../../../../dist/components/tooltip/index.js";
+import {
+  Tooltip,
+  TooltipController,
+  TooltipModel,
+  TooltipOriginStyleResolver,
+  sharedTooltipGroup,
+} from "../../../../dist/components/tooltip/index.js";
 
 await describe("Tooltip", async () => {
   await it("renders tooltip in tooltip z-layer with role=tooltip on hover and closes on leave/Escape", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -26,7 +33,7 @@ await describe("Tooltip", async () => {
       const host = tree.getByTestId("copy-tip");
       assert.equal(document.body.querySelector('[data-testid="copy-tip-content"]'), null);
 
-      dispatchPointer(host, "pointerover");
+      DomTestController.dispatchPointer(host, "pointerover");
       const content = document.body.querySelector<HTMLElement>('[data-testid="copy-tip-content"]');
       assert.ok(content !== null);
       assert.equal(content.getAttribute("role"), "tooltip");
@@ -37,12 +44,12 @@ await describe("Tooltip", async () => {
       assert.ok(layer !== null);
       assert.equal(layer.style.zIndex, "700");
 
-      dispatchKey(host, "Escape");
+      DomTestController.dispatchKey(host, "Escape");
       assert.equal(document.body.querySelector('[data-testid="copy-tip-content"]'), null);
 
-      dispatchPointer(host, "pointerover");
+      DomTestController.dispatchPointer(host, "pointerover");
       assert.ok(document.body.querySelector('[data-testid="copy-tip-content"]') !== null);
-      dispatchPointer(host, "pointerout");
+      DomTestController.dispatchPointer(host, "pointerout");
       assert.equal(document.body.querySelector('[data-testid="copy-tip-content"]'), null);
     } finally {
       tree.unmount();
@@ -50,7 +57,7 @@ await describe("Tooltip", async () => {
   });
 
   await it("supports controlled open state and SSR rendering", () => {
-    const html = renderSsr(
+    const html = DomTestController.renderSsr(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -66,7 +73,7 @@ await describe("Tooltip", async () => {
   });
 
   await it("dismisses a pointer-opened tooltip on Escape when focus is outside it", () => {
-    const tree = renderWeb(
+    const tree = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
         { config: { preset: "elevated" } },
@@ -79,13 +86,29 @@ await describe("Tooltip", async () => {
     );
 
     try {
-      dispatchPointer(tree.getByTestId("esc-tip"), "pointerover");
+      DomTestController.dispatchPointer(tree.getByTestId("esc-tip"), "pointerover");
       assert.ok(document.body.querySelector('[data-testid="esc-tip-content"]') !== null);
 
-      dispatchKey(document.body, "Escape");
+      DomTestController.dispatchKey(document.body, "Escape");
       assert.equal(document.body.querySelector('[data-testid="esc-tip-content"]'), null);
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("uses shared TooltipGroupController and manages disclosure via TooltipModel and TooltipController", () => {
+    assert.ok(sharedTooltipGroup instanceof TooltipGroupController);
+    const model = new TooltipModel(false);
+    const controller = new TooltipController(model);
+    controller.syncOptions({ tooltipId: "tip-1", disabled: false, delayMs: 0 });
+
+    controller.handleEnter();
+    assert.equal(controller.isTooltipOpen(), true);
+    controller.handleLeave();
+    assert.equal(controller.isTooltipOpen(), false);
+    assert.equal(
+      TooltipOriginStyleResolver.resolve({ placement: "top", isRtl: false }),
+      "bottom center",
+    );
   });
 });

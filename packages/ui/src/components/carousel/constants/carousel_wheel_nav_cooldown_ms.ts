@@ -1,0 +1,1 @@
+export const CAROUSEL_WHEEL_NAV_COOLDOWN_MS = 280;
