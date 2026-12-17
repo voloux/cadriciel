@@ -102,7 +102,7 @@ export class BetaPackageCleaner {
     readonly prNumbers?: readonly number[];
   }): Promise<number> {
     const dryRun = options.dryRun === true;
-    const token = env["NODE_AUTH_TOKEN"] ?? "";
+    const token = (env["NODE_AUTH_TOKEN"] ?? "").trim();
     if (!dryRun && token.length === 0) {
       console.error("::error::NPM_TOKEN secret is not set for beta package cleanup.");
       return 1;

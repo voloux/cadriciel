@@ -57,12 +57,12 @@ jobs:
       changed_publishable_json: ${{ steps.detect.outputs.changed_publishable_json }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -103,7 +103,7 @@ jobs:
             --github-output "${GITHUB_OUTPUT}"
 
       - name: Upload affected test plan artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-test-plan
           path: ${{ runner.temp }}/test-plan.json
@@ -116,13 +116,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: pnpm
@@ -131,7 +131,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Restore Turborepo cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .turbo
           key: ${{ runner.os }}-turbo-quality-${{ github.sha }}
@@ -205,15 +205,16 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       has_dist_archive: ${{ steps.archive-dist.outputs.has_dist_archive }}
+      has_storybook_archive: ${{ steps.archive-storybook.outputs.has_storybook_archive }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: pnpm
@@ -222,7 +223,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Restore Turborepo cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .turbo
           key: ${{ runner.os }}-turbo-build-${{ github.sha }}
@@ -282,10 +283,30 @@ jobs:
 
       - name: Upload built package outputs
         if: ${{ steps.archive-dist.outputs.has_dist_archive == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: workspace-dist
           path: ${{ runner.temp }}/workspace-dist.tar.gz
+          retention-days: 1
+
+      - name: Archive built Storybook output
+        id: archive-storybook
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -d apps/storybook/storybook-static ]]; then
+            tar -czf "${RUNNER_TEMP}/storybook-static.tar.gz" apps/storybook/storybook-static
+            echo "has_storybook_archive=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "has_storybook_archive=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Upload built Storybook output
+        if: ${{ steps.archive-storybook.outputs.has_storybook_archive == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: storybook-static
+          path: ${{ runner.temp }}/storybook-static.tar.gz
           retention-days: 1
 
   test:
@@ -298,13 +319,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: pnpm
@@ -313,14 +334,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Download affected test plan
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ci-test-plan
           path: ${{ runner.temp }}
 
       - name: Download built package outputs
         if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: workspace-dist
           path: ${{ runner.temp }}
@@ -331,6 +352,20 @@ jobs:
         run: |
           set -euo pipefail
           tar -xzf "${RUNNER_TEMP}/workspace-dist.tar.gz" -C .
+
+      - name: Download built Storybook output
+        if: ${{ needs.build.outputs.has_storybook_archive == 'true' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: storybook-static
+          path: ${{ runner.temp }}
+
+      - name: Extract built Storybook output
+        if: ${{ needs.build.outputs.has_storybook_archive == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -xzf "${RUNNER_TEMP}/storybook-static.tar.gz" -C .
 
       - name: Run CI orchestration tests
         if: ${{ needs.detect-changes.outputs.root_config_changed == 'true' || needs.detect-changes.outputs.scripts_ci_changed == 'true' || needs.detect-changes.outputs.is_main == 'true' }}
@@ -356,24 +391,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: pnpm
-          registry-url: https://registry.npmjs.org
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Download built package outputs
         if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: workspace-dist
           path: ${{ runner.temp }}
@@ -408,26 +442,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: pnpm
-          registry-url: https://registry.npmjs.org
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Download built package outputs
         if: ${{ needs.build.outputs.has_dist_archive == 'true' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: workspace-dist
           path: ${{ runner.temp }}

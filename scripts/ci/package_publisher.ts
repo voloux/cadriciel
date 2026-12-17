@@ -105,7 +105,7 @@ export class PackagePublisher {
   }): number {
     const mode = options.mode;
     const isFork = options.isFork === true;
-    const token = env["NODE_AUTH_TOKEN"] ?? "";
+    const token = (env["NODE_AUTH_TOKEN"] ?? "").trim();
     let dryRun = options.dryRun === true;
 
     if (!dryRun && token.length === 0) {
@@ -253,6 +253,8 @@ export class PackagePublisher {
         "public",
         "--tag",
         distTag,
+        "--registry",
+        PackagePublisher.#registryUrl,
       ];
       if (dryRun) {
         publishArgs.push("--dry-run");

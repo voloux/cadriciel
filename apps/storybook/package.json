@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --project tsconfig.json --noEmit",
+    "build": "tsc --project tsconfig.json --noEmit && storybook build -o storybook-static",
     "build-storybook": "storybook build -o storybook-static",
     "check-types": "tsc --project tsconfig.json --noEmit && tsc --project tests/tsconfig.json --noEmit",
     "storybook": "storybook dev -p 6006",
