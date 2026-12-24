@@ -192,7 +192,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               fontSize: tokens.typography.xs.fontSize,
               color: schemeTokens.foregroundMuted,
               fontWeight: weights.semibold,
-              marginBottom: tokens.spacing["1"] ?? 4,
+              marginBottom: isCompact ? undefined : (tokens.spacing["1"] ?? 4),
             }}
           >
             Presets
@@ -240,17 +240,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
       ) : null}
 
       <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["2"] ?? 8 }}>
-        <Box
-          style={{
-            display: "grid",
-            gridTemplateColumns: isCompact ? "1fr" : "1fr 1fr",
-            alignItems: "center",
-            gap: tokens.spacing["3"] ?? 12,
-          }}
-        >
-          <Box
-            style={{ display: "grid", gridTemplateColumns: "28px 1fr 28px", alignItems: "center" }}
-          >
+        <Box style={{ display: "flex", flexDirection: "row", gap: tokens.spacing["3"] ?? 12 }}>
+          <Box style={DateRangePickerStyleResolver.MONTH_HEADER}>
             <DateRangeHeaderButton
               ariaLabel={messages.previousMonth}
               disabled={isDisabled}
@@ -412,13 +403,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
           </Box>
 
           {isCompact ? null : (
-            <Box
-              style={{
-                display: "grid",
-                gridTemplateColumns: "28px 1fr 28px",
-                alignItems: "center",
-              }}
-            >
+            <Box style={DateRangePickerStyleResolver.MONTH_HEADER}>
               <Box ariaHidden style={{ width: 28, height: 28 }} />
 
               <DateRangeHeaderButton

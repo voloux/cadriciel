@@ -177,6 +177,8 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
               minWidth: 260,
               flexGrow: 1,
               flexShrink: 0,
+              // Without a basis a column gets as wide as its longest title on one line.
+              flexBasis: 260,
               padding: tokens.spacing["3"] ?? 12,
               boxSizing: "border-box",
               opacity: isDraggingColumn ? 0.9 : 1,
@@ -318,6 +320,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
+                  flexShrink: 1,
                   gap: tokens.spacing["2"] ?? 8,
                 }}
               >

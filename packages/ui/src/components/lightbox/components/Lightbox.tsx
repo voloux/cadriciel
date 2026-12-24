@@ -699,7 +699,8 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         objectFit="contain"
                         src={currentItem.src}
                         style={{
-                          maxWidth: "100%",
+                          // The stage's width as well, for React Native, which needs a number.
+                          maxWidth: `min(100%, calc(84vw - ${String(Math.ceil((tokens.spacing["4"] ?? 16) * 1.68))}px))`,
                           maxHeight: "70vh",
                           borderRadius: tokens.radii.md,
                         }}

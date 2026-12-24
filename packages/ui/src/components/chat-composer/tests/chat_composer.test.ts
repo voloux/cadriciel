@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   ChatComposer,
@@ -219,5 +221,34 @@ await describe("ChatComposer", async () => {
     assert.equal(sentValue, "Hi @al");
     assert.equal(controller.getState().currentValue, "");
     assert.equal(typeof ChatComposerStyleResolver.resolve, "function");
+  });
+
+  await it("is as tall as its buttons with one line, and grows with the text up to `maxRows`", () => {
+    for (const baseSize of [12, 16, 22]) {
+      const config = ConfigController.resolve({ typography: { baseSize } });
+      const tokens = TokenCompilerController.compile(config);
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { typography: { baseSize } } },
+          createElement(ChatComposer, { maxRows: 4, testId: "composer" }),
+        ),
+      );
+      try {
+        const input = tree.query("textarea");
+        assert.ok(input !== null);
+        const read = (key: "lineHeight" | "maxHeight" | "minHeight" | "paddingBlock"): number =>
+          Number.parseFloat(input.style[key]);
+        assert.ok(
+          Math.abs(read("minHeight") - tokens.controlHeights.sm) <= 1,
+          `${String(baseSize)}: ${String(read("minHeight"))}`,
+        );
+        assert.equal(read("minHeight"), read("lineHeight") + 2 * read("paddingBlock"));
+        assert.equal(read("maxHeight") - read("minHeight"), 3 * read("lineHeight"));
+        assert.equal(input.style.resize, "none");
+      } finally {
+        tree.unmount();
+      }
+    }
   });
 });

@@ -26,6 +26,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
     isFocused,
     itemHeight,
     paddingInline,
+    pill,
     innerRadius,
     itemBg,
     textColor,
@@ -78,6 +79,8 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
         justifyContent: "center",
         minWidth: 0,
         minHeight: itemHeight,
+        // Fills its grid cell on React Native, where grid items only stretch in width.
+        flexGrow: 1,
         paddingInline,
         paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderWidth: 0,
@@ -97,10 +100,12 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
       testId={testId}
       type="button"
     >
+      {pill}
       <MotionView
         opacity={pressMotion.opacity}
         scale={pressMotion.scale}
         style={{
+          position: "relative",
           display: "inline-flex",
           flexDirection: "row",
           alignItems: "center",

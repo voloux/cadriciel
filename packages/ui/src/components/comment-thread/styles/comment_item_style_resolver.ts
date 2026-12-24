@@ -96,6 +96,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
+        flexShrink: 1,
         gap: space2,
       },
       authorTextStyle: {
@@ -105,6 +106,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         color: contentColor,
       },
       timestampTextStyle: {
+        flexShrink: 0,
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         fontVariantNumeric: "tabular-nums",

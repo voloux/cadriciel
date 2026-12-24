@@ -317,7 +317,12 @@ export function Switch(props: SwitchProps): ReactElement {
       {props.label !== undefined || props.description !== undefined ? (
         <Box
           as="span"
-          style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            flexShrink: 1,
+            gap: tokens.spacing["0.5"] ?? 2,
+          }}
         >
           {props.label !== undefined ? (
             <TextPrimitive

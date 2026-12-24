@@ -1,7 +1,8 @@
-import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
 import { InteractiveSurface } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
+import { ControlLabelStyleResolver } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -21,16 +22,21 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
     paddingInline,
     gap,
     radiusFull,
+    canShrink,
     testId,
+    onMeasure,
     onSelect,
   } = props;
 
   const staggerDelay = useStaggerDelay(index, { stepMs: 40, durationScale, reducedMotion });
 
   return (
-    <Box
+    <MeasuredView
+      onMeasure={onMeasure}
       style={{
         display: "inline-flex",
+        ...ControlLabelStyleResolver.WRAPPER,
+        flexShrink: canShrink === true ? 1 : 0,
         animation: reducedMotion
           ? undefined
           : "vx-slide-up var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
@@ -50,6 +56,7 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
           display: "inline-flex",
           flexDirection: "row",
           alignItems: "center",
+          ...ControlLabelStyleResolver.WRAPPER,
           gap,
           minHeight,
           paddingInline,
@@ -59,23 +66,18 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
         tone={action.tone ?? "neutral"}
       >
         {action.icon !== undefined ? (
-          <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+          <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
             {action.icon}
-          </TextPrimitive>
+          </Box>
         ) : null}
         <TextPrimitive
           as="span"
-          style={{
-            fontFamily,
-            fontSize,
-            lineHeight: `${String(lineHeight)}px`,
-            fontWeight,
-            whiteSpace: "nowrap",
-          }}
+          numberOfLines={1}
+          style={{ fontFamily, fontSize, lineHeight: `${String(lineHeight)}px`, fontWeight }}
         >
           {action.label}
         </TextPrimitive>
       </InteractiveSurface>
-    </Box>
+    </MeasuredView>
   );
 }

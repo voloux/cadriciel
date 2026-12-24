@@ -51,7 +51,7 @@ export class StepperStyleResolver {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: options.isVertical ? "column" : "row",
-      alignItems: options.isVertical ? "stretch" : "flex-start",
+      alignItems: options.isVertical ? "stretch" : "center",
       gap: 0,
       margin: 0,
       padding: 0,

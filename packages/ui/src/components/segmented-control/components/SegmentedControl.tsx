@@ -142,6 +142,7 @@ export function SegmentedControl<TValue extends string = string>(
     const base: PrimitiveStyle = {
       display: fullWidth ? "flex" : "inline-flex",
       width: fullWidth ? "100%" : undefined,
+      maxWidth: "100%",
       boxSizing: "border-box",
       touchAction: scrubEnabled ? "none" : undefined,
       userSelect: scrubEnabled ? "none" : undefined,
@@ -156,6 +157,28 @@ export function SegmentedControl<TValue extends string = string>(
     config.interaction.focusRing,
     schemeTokens,
   );
+
+  // The pill slides between the segments once they are measured. Before that, and on React Native,
+  // it fills the selected segment.
+  const pill =
+    state.selectedIndex >= 0 && optionCount > 0 ? (
+      <SurfaceFrame
+        as="span"
+        emphasis="solid"
+        radius={innerRadius}
+        state="selected"
+        style={{
+          position: "absolute",
+          ...(indicator.ready ? { top: 0, left: 0, ...indicator.indicatorStyle } : { inset: 0 }),
+          boxSizing: "border-box",
+          pointerEvents: "none",
+          zIndex: 0,
+        }}
+        testID={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
+        tier="raised"
+        tone={tone}
+      />
+    ) : null;
 
   return (
     <Box
@@ -184,46 +207,15 @@ export function SegmentedControl<TValue extends string = string>(
             optionCount > 0 ? `repeat(${String(optionCount)}, minmax(0, 1fr))` : undefined,
           alignItems: "stretch",
           minHeight: controlHeight,
-          width: fullWidth ? "100%" : undefined,
+          width: fullWidth ? "100%" : "fit-content",
+          maxWidth: "100%",
+          flexShrink: 1,
           boxSizing: "border-box",
         }}
         tier="recessed"
         tone="neutral"
       >
-        {state.selectedIndex >= 0 && optionCount > 0 ? (
-          <SurfaceFrame
-            as="span"
-            emphasis="solid"
-            radius={innerRadius}
-            state="selected"
-            style={
-              indicator.ready
-                ? {
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    ...indicator.indicatorStyle,
-                    boxSizing: "border-box",
-                    pointerEvents: "none",
-                    zIndex: 0,
-                  }
-                : {
-                    position: "absolute",
-                    top: trackPadding,
-                    bottom: trackPadding,
-                    insetInlineStart: `calc(${String(trackPadding)}px + ((100% - ${String(trackPadding * 2)}px) / ${String(optionCount)}) * ${String(state.selectedIndex)})`,
-                    width: `calc((100% - ${String(trackPadding * 2)}px) / ${String(optionCount)})`,
-                    boxSizing: "border-box",
-                    transition: "none",
-                    pointerEvents: "none",
-                    zIndex: 0,
-                  }
-            }
-            testID={props.testId !== undefined ? `${props.testId}-indicator` : undefined}
-            tier="raised"
-            tone={tone}
-          />
-        ) : null}
+        {indicator.ready ? pill : null}
 
         {props.options.map((option, idx) => {
           const isSelected = idx === state.selectedIndex;
@@ -293,6 +285,7 @@ export function SegmentedControl<TValue extends string = string>(
               }}
               option={option}
               paddingInline={itemPaddingInline}
+              pill={isSelected && !indicator.ready ? pill : null}
               reducedMotion={reducedMotion}
               setItemRef={(node) => {
                 itemRefs.current[idx] = node;

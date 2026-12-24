@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { SegmentKeyEvent } from "./segment_key_event.js";
 import type { SegmentedControlOption } from "./segmented_control_option.js";
 
@@ -13,6 +15,8 @@ export interface SegmentButtonProps {
   readonly isFocused: boolean;
   readonly itemHeight: number;
   readonly paddingInline: number;
+  /** The mark of the selected segment, as long as it does not slide in the track. */
+  readonly pill: ReactNode;
   readonly innerRadius: number;
   readonly itemBg: string;
   readonly textColor: string;

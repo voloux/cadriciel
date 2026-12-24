@@ -147,6 +147,8 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
         position: "absolute",
         top: tokens.spacing["3"] ?? 12,
         insetInlineStart: tokens.spacing["3"] ?? 12,
+        maxWidth: "88%",
+        boxSizing: "border-box",
         paddingInline: tokens.spacing["2.5"] ?? 10,
         paddingBlock: tokens.spacing["1"] ?? 4,
         borderRadius: tokens.radii.sm,

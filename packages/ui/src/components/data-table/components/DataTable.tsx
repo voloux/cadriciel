@@ -1435,6 +1435,7 @@ export function DataTable<
         testId={props.testId !== undefined ? `${props.testId}-grid` : undefined}
       >
         <ScrollViewPrimitive
+          minContentWidth={state.totalTableWidth}
           onScroll={(metrics) => {
             controller.handleScroll(metrics, canVirtualize);
             if (shouldVirtualizeColumns) {
@@ -1443,14 +1444,7 @@ export function DataTable<
           }}
           style={{ maxHeight: viewportHeight, width: "100%", overflowY: "auto", overflowX: "auto" }}
         >
-          <Box
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              minWidth: state.totalTableWidth,
-              width: "100%",
-            }}
-          >
+          <Box style={{ display: "flex", flexDirection: "column", width: "100%" }}>
             <Box
               role="row"
               style={{
@@ -1730,6 +1724,7 @@ export function DataTable<
                           display: "inline-flex",
                           flexDirection: "row",
                           alignItems: "center",
+                          flexShrink: 1,
                           gap: tokens.spacing["1"] ?? 4,
                           borderRadius: tokens.radii.xs,
                           borderWidth: 0,

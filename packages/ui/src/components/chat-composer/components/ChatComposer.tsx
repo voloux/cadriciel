@@ -139,9 +139,10 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
         scheme,
         state,
         suggestionsEntered: suggestionsPresence.phase === "entered",
+        maxRows,
         style: props.style,
       }),
-    [tokens, config, scheme, state, suggestionsPresence.phase, props.style],
+    [tokens, config, scheme, state, suggestionsPresence.phase, maxRows, props.style],
   );
 
   return (
@@ -318,7 +319,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
             }
             ariaControls={state.hasOpenSuggestions ? suggestionsListId : undefined}
             ariaLabel={props.ariaLabel ?? "Message input"}
-            dataAttributes={{ "data-vx-autogrow": "true" }}
+            autoGrow
             disabled={state.disabled}
             multiline
             onBlur={() => {

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useHaptics, useReducedMotion } from "@voloux/ui/motion";
@@ -95,6 +95,7 @@ export function Stepper(props: StepperProps): ReactElement {
               display: "flex",
               flexDirection: "row",
               alignItems: "center",
+              flexShrink: 1,
               gap: tokens.spacing["2.5"] ?? 10,
             }}
           >
@@ -151,7 +152,10 @@ export function Stepper(props: StepperProps): ReactElement {
               </SurfaceFrame>
             </TextPrimitive>
 
-            <TextPrimitive as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <TextPrimitive
+              as="span"
+              style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 1 }}
+            >
               <TextPrimitive
                 as="span"
                 style={{
@@ -187,58 +191,64 @@ export function Stepper(props: StepperProps): ReactElement {
         );
 
         return (
-          <Box
-            as="li"
-            key={step.id}
-            style={{
-              display: "flex",
-              flexDirection: isVertical ? "column" : "row",
-              alignItems: isVertical ? "flex-start" : "center",
-              flex: isVertical || isLast ? "0 0 auto" : "1 1 0%",
-            }}
-            testId={props.testId !== undefined ? `${props.testId}-item-${step.id}` : undefined}
-          >
-            {isInteractive ? (
-              <PressablePrimitive
-                ariaCurrent={status === "active" ? "step" : undefined}
-                ariaLabel={step.label}
-                disabled={isStepDisabled}
-                onPress={() => {
-                  controller.handleStepPress(index, step, {
-                    onStepClick,
-                    onHaptic: haptics.trigger,
-                  });
-                }}
-                style={{
-                  display: "inline-flex",
-                  padding: tokens.spacing["1"] ?? 4,
-                  margin: 0,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                  textAlign: "start",
-                  opacity: isStepDisabled ? config.interaction.disabledOpacity : 1,
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined}
-                type="button"
-              >
-                {stepContent}
-              </PressablePrimitive>
-            ) : (
-              <Box
-                ariaCurrent={status === "active" ? "step" : undefined}
-                style={{ display: "inline-flex", padding: tokens.spacing["1"] ?? 4 }}
-                testId={props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined}
-              >
-                {stepContent}
-              </Box>
-            )}
-
+          <Fragment key={step.id}>
+            <Box
+              as="li"
+              style={{ display: "flex", flexDirection: "row", flexShrink: 1 }}
+              testId={props.testId !== undefined ? `${props.testId}-item-${step.id}` : undefined}
+            >
+              {isInteractive ? (
+                <PressablePrimitive
+                  ariaCurrent={status === "active" ? "step" : undefined}
+                  ariaLabel={step.label}
+                  disabled={isStepDisabled}
+                  onPress={() => {
+                    controller.handleStepPress(index, step, {
+                      onStepClick,
+                      onHaptic: haptics.trigger,
+                    });
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    flexShrink: 1,
+                    padding: tokens.spacing["1"] ?? 4,
+                    margin: 0,
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
+                    textAlign: "start",
+                    opacity: isStepDisabled ? config.interaction.disabledOpacity : 1,
+                  }}
+                  testId={
+                    props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined
+                  }
+                  type="button"
+                >
+                  {stepContent}
+                </PressablePrimitive>
+              ) : (
+                <Box
+                  ariaCurrent={status === "active" ? "step" : undefined}
+                  style={{
+                    display: "inline-flex",
+                    flexShrink: 1,
+                    padding: tokens.spacing["1"] ?? 4,
+                  }}
+                  testId={
+                    props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined
+                  }
+                >
+                  {stepContent}
+                </Box>
+              )}
+            </Box>
             {!isLast ? (
               <Box
                 ariaHidden
+                as="li"
                 style={
                   isVertical
                     ? {
+                        display: "block",
                         position: "relative",
                         width: 2,
                         height: 24,
@@ -248,11 +258,12 @@ export function Stepper(props: StepperProps): ReactElement {
                         overflow: "hidden",
                       }
                     : {
+                        display: "block",
                         position: "relative",
                         flex: 1,
                         height: 2,
-                        minWidth: 24,
-                        marginInline: tokens.spacing["2"] ?? 8,
+                        minWidth: 12,
+                        marginInline: tokens.spacing["1"] ?? 4,
                         backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                         borderRadius: tokens.radii.full,
                         overflow: "hidden",
@@ -281,7 +292,7 @@ export function Stepper(props: StepperProps): ReactElement {
                 />
               </Box>
             ) : null}
-          </Box>
+          </Fragment>
         );
       })}
     </Box>

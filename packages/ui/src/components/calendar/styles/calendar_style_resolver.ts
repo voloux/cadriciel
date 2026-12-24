@@ -10,6 +10,9 @@ import type { CompiledTokenSet, SchemeTokenSet, SemanticTone } from "@voloux/ui/
 import type { CalendarNavDirection } from "../types/calendar_nav_direction.js";
 
 export class CalendarStyleResolver {
+  /** The width of one month. */
+  static readonly MONTH_WIDTH = 280;
+
   static resolveRootStyle(options: {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;
@@ -20,7 +23,7 @@ export class CalendarStyleResolver {
       display: "flex",
       flexDirection: "column",
       gap: options.tokens.spacing["2"] ?? 8,
-      width: 280,
+      width: CalendarStyleResolver.MONTH_WIDTH,
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),
       color: options.schemeTokens.foreground,

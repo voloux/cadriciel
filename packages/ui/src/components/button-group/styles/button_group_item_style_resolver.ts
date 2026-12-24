@@ -39,7 +39,9 @@ export class ButtonGroupItemStyleResolver {
       containerStyle: {
         position: "relative",
         zIndex: isActive ? 1 : 0,
-        ...(isVertical ? { width: "100%", marginTop: overlap } : { marginInlineStart: overlap }),
+        ...(isVertical
+          ? { width: "100%", marginTop: overlap }
+          : { minWidth: 0, flexShrink: 1, marginInlineStart: overlap }),
       },
       cornerStyle: ButtonGroupItemStyleResolver.#resolveCorners(position, isVertical, radius),
       separatorStyle:

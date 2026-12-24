@@ -12,6 +12,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { ControlLabelStyleResolver } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { HoldToConfirmButtonController } from "../controllers/hold_to_confirm_button_controller.js";
 import { useHoldProgress } from "../hooks/use_hold_progress.js";
@@ -213,6 +214,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
+      ...ControlLabelStyleResolver.WRAPPER,
       minHeight: metrics.height,
       paddingInline: metrics.paddingInline,
       gap: metrics.gap,
@@ -246,7 +248,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
     <MotionView
       opacity={pressMotion.opacity}
       scale={effectiveScale}
-      style={{ display: "inline-flex" }}
+      style={{ display: "inline-flex", ...ControlLabelStyleResolver.CONTROL }}
       tier="micro"
       translateY={pressMotion.translateY}
     >
@@ -264,6 +266,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
         ref={assignButtonRef}
         style={{
           display: "inline-flex",
+          ...ControlLabelStyleResolver.WRAPPER,
           padding: 0,
           margin: 0,
           borderWidth: 0,
@@ -328,7 +331,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
           {progressStyle === "radial" ? (
             <TextPrimitive
               as="span"
-              style={{ display: "inline-flex", alignItems: "center" }}
+              style={ControlLabelStyleResolver.ICON}
               testId={props.testId !== undefined ? `${props.testId}-progress` : undefined}
             >
               <VectorCanvas
@@ -346,8 +349,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
               as="span"
               style={{
                 position: "relative",
-                display: "inline-flex",
-                alignItems: "center",
+                ...ControlLabelStyleResolver.ICON,
                 justifyContent: "center",
                 animation: reducedMotion
                   ? undefined
@@ -376,6 +378,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
 
           <TextPrimitive
             as="span"
+            numberOfLines={ControlLabelStyleResolver.resolveLineLimit(displayContent, props.style)}
             style={{
               position: "relative",
               fontSize: metrics.fontSize,

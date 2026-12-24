@@ -10,5 +10,7 @@ export interface ChatComposerStyleInput {
   readonly scheme: "light" | "dark";
   readonly state: Readonly<ChatComposerState>;
   readonly suggestionsEntered: boolean;
+  /** The lines of text after which the input scrolls. */
+  readonly maxRows: number;
   readonly style?: PrimitiveStyle | undefined;
 }

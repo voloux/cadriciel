@@ -90,9 +90,14 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
   }
 
   static resolve(input: ChatComposerStyleInput): ChatComposerStyles {
-    const { tokens, config, scheme, state, suggestionsEntered, style } = input;
+    const { tokens, config, scheme, state, suggestionsEntered, maxRows, style } = input;
     const schemeTokens = tokens[scheme];
     const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+
+    // One line of text is as tall as the buttons next to it, so that it sits level with them.
+    const buttonSize = tokens.controlHeights.sm;
+    const { lineHeight } = tokens.typography.sm;
+    const inputPadding = Math.max(0, (buttonSize - lineHeight) / 2);
 
     let submitBackground = TonalFillResolver.resolve(schemeTokens, "medium");
     let submitIconColor = schemeTokens.foregroundMuted;
@@ -178,10 +183,16 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
       },
       inputStyle: {
         flex: 1,
+        minWidth: 0,
+        boxSizing: "border-box",
+        minHeight: lineHeight + 2 * inputPadding,
+        maxHeight: maxRows * lineHeight + 2 * inputPadding,
+        paddingBlock: inputPadding,
+        paddingInline: 0,
+        resize: "none",
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,
-        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-        height: state.computedRows * tokens.typography.sm.lineHeight,
+        lineHeight: `${String(lineHeight)}px`,
         color: schemeTokens.foreground,
         backgroundColor: "transparent",
         borderWidth: 0,
@@ -211,8 +222,9 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 34,
-        height: 34,
+        flexShrink: 0,
+        width: buttonSize,
+        height: buttonSize,
         borderRadius: tokens.radii.full,
         borderWidth: 1,
         borderStyle: "solid",
@@ -226,8 +238,9 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 34,
-        height: 34,
+        flexShrink: 0,
+        width: buttonSize,
+        height: buttonSize,
         borderRadius: tokens.radii.full,
         borderWidth: 0,
         backgroundColor: submitBackground,

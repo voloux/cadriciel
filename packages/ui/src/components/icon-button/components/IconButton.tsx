@@ -234,6 +234,8 @@ export function IconButton(props: IconButtonProps): ReactElement {
         display: "inline-flex",
         alignItems: "center",
         ...joint.containerStyle,
+        // In a crowded row or button group the labels get shorter, not the icons.
+        flexShrink: 0,
       }}
     >
       <Box

@@ -71,6 +71,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
         display: "inline-flex",
         flexDirection: "row",
         alignItems: "center",
+        minWidth: 0,
       }}
     >
       {showReplyReveal ? (
@@ -136,6 +137,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
         style={{
           display: "flex",
           flexDirection: "column",
+          minWidth: 0,
           gap: tokens.spacing["1"] ?? 4,
           paddingInline: tokens.spacing["3"] ?? 12,
           paddingBlock: tokens.spacing["2"] ?? 8,
@@ -200,6 +202,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             color: bubbleForeground,
             whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
           }}
         >
           {message.body}

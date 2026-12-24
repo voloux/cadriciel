@@ -5,7 +5,7 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import { SurfaceFrame, useVolouxContext, VolouxContext } from "@voloux/ui/surface";
 
-import { ButtonRadiusResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, ControlLabelStyleResolver } from "../../../shared/index.js";
 import { ButtonGroupContext } from "../context/button_group_context.js";
 import { ButtonGroupController } from "../controllers/button_group_controller.js";
 import { flattenGroupChildren } from "../utils/flatten_group_children.js";
@@ -82,7 +82,11 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
       display: "inline-flex",
       flexDirection: orientation === "vertical" ? "column" : "row",
       alignItems: orientation === "vertical" ? "stretch" : "center",
-      gap: attached ? 0 : (tokens.spacing["2"] ?? 8),
+      ...ControlLabelStyleResolver.CONTROL,
+      // Buttons that stand apart move to the next line, attached ones shorten their labels.
+      ...(attached
+        ? { gap: 0 }
+        : { gap: tokens.spacing["2"] ?? 8, flexWrap: "wrap", flexShrink: 0 }),
     };
 
     if (style !== undefined) {
@@ -120,7 +124,7 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
         onFocus={handleFocus}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
-        style={{ display: "inline-flex" }}
+        style={{ display: "inline-flex", ...ControlLabelStyleResolver.CONTROL }}
       >
         <SurfaceFrame
           ariaLabel={ariaLabel}

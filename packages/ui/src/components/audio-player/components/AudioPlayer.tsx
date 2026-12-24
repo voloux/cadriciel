@@ -273,6 +273,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
             <Box style={styles.metaColumnStyle}>
               <TextPrimitive
                 as="span"
+                numberOfLines={2}
                 style={styles.titleStyle}
                 testId={testId !== undefined ? `${testId}-title` : undefined}
               >
@@ -281,6 +282,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               {artist !== undefined ? (
                 <TextPrimitive
                   as="span"
+                  numberOfLines={1}
                   style={styles.artistStyle}
                   testId={testId !== undefined ? `${testId}-artist` : undefined}
                 >

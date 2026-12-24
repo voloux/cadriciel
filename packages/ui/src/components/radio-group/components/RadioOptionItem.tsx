@@ -116,7 +116,12 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
   const labelContent = (
     <Box
       as="span"
-      style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        flexShrink: 1,
+        gap: tokens.spacing["0.5"] ?? 2,
+      }}
     >
       <TextPrimitive
         as="span"

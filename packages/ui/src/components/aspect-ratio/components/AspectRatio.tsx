@@ -63,18 +63,18 @@ export function AspectRatio(props: AspectRatioProps): ReactElement {
   );
 
   return (
-    <Box
-      ariaLabel={props.ariaLabel}
-      as={props.as}
-      id={props.id}
-      ref={props.ref}
-      role={props.role}
-      style={computedStyle}
-      testId={props.testId}
-    >
-      <ConcentricRadiusContext value={state.resolvedRadius}>
+    <ConcentricRadiusContext value={state.resolvedRadius}>
+      <Box
+        ariaLabel={props.ariaLabel}
+        as={props.as}
+        id={props.id}
+        ref={props.ref}
+        role={props.role}
+        style={computedStyle}
+        testId={props.testId}
+      >
         {props.children}
-      </ConcentricRadiusContext>
-    </Box>
+      </Box>
+    </ConcentricRadiusContext>
   );
 }

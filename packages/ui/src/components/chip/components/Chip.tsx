@@ -9,6 +9,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  ControlLabelStyleResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
@@ -110,6 +111,7 @@ export function Chip(props: ChipProps): ReactElement {
       flexDirection: "row",
       alignItems: isStatusOnly ? "center" : "stretch",
       gap: isStatusOnly ? 6 : 0,
+      ...ControlLabelStyleResolver.CONTROL,
       height: tokens.controlHeights.sm,
       ...(isStatusOnly ? { paddingInlineStart: labelPaddingStart, paddingInlineEnd: 10 } : {}),
       boxSizing: "border-box",
@@ -157,8 +159,7 @@ export function Chip(props: ChipProps): ReactElement {
           ariaHidden
           as="span"
           style={{
-            display: "inline-flex",
-            alignItems: "center",
+            ...ControlLabelStyleResolver.ICON,
             animation: !isMotionReduced
               ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
               : undefined,
@@ -171,7 +172,7 @@ export function Chip(props: ChipProps): ReactElement {
     }
     if (props.leadingIcon !== undefined) {
       return (
-        <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+        <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
           {props.leadingIcon}
         </Box>
       );
@@ -195,11 +196,11 @@ export function Chip(props: ChipProps): ReactElement {
         tone={tone}
       >
         {props.leadingIcon !== undefined ? (
-          <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+          <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
             {props.leadingIcon}
           </Box>
         ) : null}
-        <TextPrimitive as="span" style={UiLabelStyleResolver.resolve(config)}>
+        <TextPrimitive as="span" numberOfLines={1} style={UiLabelStyleResolver.resolve(config)}>
           {props.label}
         </TextPrimitive>
       </SurfaceFrame>
@@ -211,7 +212,7 @@ export function Chip(props: ChipProps): ReactElement {
   return (
     <Box
       id={props.id}
-      style={{ display: "inline-flex", alignItems: "center" }}
+      style={{ display: "inline-flex", alignItems: "center", ...ControlLabelStyleResolver.CONTROL }}
       testId={props.testId}
     >
       <SurfaceFrame
@@ -254,6 +255,7 @@ export function Chip(props: ChipProps): ReactElement {
             display: "inline-flex",
             flexDirection: "row",
             alignItems: "center",
+            ...ControlLabelStyleResolver.WRAPPER,
             gap: 6,
             // The label fills the chip up to its edges, so the whole chip can be pressed.
             paddingBlock: 0,
@@ -271,7 +273,7 @@ export function Chip(props: ChipProps): ReactElement {
           type="button"
         >
           {leadingSlot}
-          <TextPrimitive as="span" style={UiLabelStyleResolver.resolve(config)}>
+          <TextPrimitive as="span" numberOfLines={1} style={UiLabelStyleResolver.resolve(config)}>
             {props.label}
           </TextPrimitive>
         </PressablePrimitive>
@@ -301,6 +303,7 @@ export function Chip(props: ChipProps): ReactElement {
               alignItems: "center",
               justifyContent: "center",
               alignSelf: "center",
+              flexShrink: 0,
               width: 20,
               height: 20,
               marginInlineEnd: 5,

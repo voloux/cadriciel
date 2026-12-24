@@ -153,4 +153,33 @@ await describe("ActionBar", async () => {
       tree.unmount();
     }
   });
+
+  await it("is centered on the window unless its style places it", () => {
+    const { resolvePlacement } = ActionBarController;
+    assert.equal(resolvePlacement(undefined), "centered");
+    assert.equal(resolvePlacement({ position: "absolute", bottom: 8 }), "centered");
+    assert.equal(resolvePlacement({ insetInlineStart: 16 }), "anchored");
+    assert.equal(resolvePlacement({ position: "absolute", left: 8, right: 8 }), "anchored");
+    assert.equal(resolvePlacement({ position: "relative" }), "in-flow");
+    assert.equal(resolvePlacement({ position: "sticky", bottom: 0 }), "in-flow");
+  });
+
+  await it("shows every action until it knows that one does not fit", () => {
+    const labels = ["Archive", "Move to folder", "Duplicate", "Export", "Share", "Delete"];
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(ActionBar, {
+          selectedCount: 2,
+          actions: labels.map((label) => ({ id: label, label, onPress: () => {} })),
+          onClear: () => {},
+        }),
+      ),
+    );
+    for (const label of labels) {
+      assert.ok(html.includes(label), label);
+    }
+    assert.ok(!html.includes('aria-haspopup="menu"'));
+  });
 });

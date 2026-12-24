@@ -45,8 +45,6 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const isRequired = props.required === true || formField?.required === true;
   const [customHeight, setCustomHeight] = useState<number | null>(null);
   const [customWidth, setCustomWidth] = useState<number | null>(null);
-  const [measuredAutoHeight, setMeasuredAutoHeight] = useState<number | null>(null);
-  const textareaNodeRef = useRef<unknown>(null);
   const composingRef = useRef(false);
   const tactile = useTactileFeedback();
 
@@ -155,43 +153,12 @@ export function TextArea(props: TextAreaProps): ReactElement {
     },
   });
 
-  const { ref: forwardedRef } = props;
-  const assignTextareaRef = useCallback(
-    (node: unknown): void => {
-      textareaNodeRef.current = node;
-      if (typeof forwardedRef === "function") {
-        forwardedRef(node);
-      } else if (forwardedRef !== null && forwardedRef !== undefined) {
-        forwardedRef.current = node;
-      }
-    },
-    [forwardedRef],
-  );
-
-  const measureAutoHeight = useCallback((): void => {
-    if (props.autoGrow !== true) {
-      return;
-    }
-    const node = textareaNodeRef.current;
-    if (typeof node !== "object" || node === null) {
-      return;
-    }
-    const rawScrollHeight: unknown = Reflect.get(node, "scrollHeight");
-    if (typeof rawScrollHeight === "number" && rawScrollHeight > 0) {
-      const minPx = baseRows * inputLineHeight;
-      const maxPx = maxRows * inputLineHeight;
-      const clamped = Math.max(minPx, Math.min(maxPx, rawScrollHeight));
-      setMeasuredAutoHeight((prev) => (prev === clamped ? prev : clamped));
-    }
-  }, [baseRows, inputLineHeight, maxRows, props.autoGrow]);
-
   const handleChangeText = useCallback(
     (nextValue: string): void => {
       controller.commitValue(nextValue);
       formField?.notifyChange();
-      measureAutoHeight();
     },
-    [controller, formField, measureAutoHeight],
+    [controller, formField],
   );
 
   const handleKeyDown = useCallback(
@@ -308,10 +275,10 @@ export function TextArea(props: TextAreaProps): ReactElement {
         <TextInputPrimitive
           ariaDescribedBy={describedBy}
           ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
+          autoGrow={props.autoGrow}
           ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel}
           ariaRequired={isRequired ? true : undefined}
-          dataAttributes={props.autoGrow === true ? { "data-vx-autogrow": "true" } : undefined}
           disabled={isDisabled}
           id={inputId}
           maxLength={props.maxLength}
@@ -329,7 +296,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
           onKeyDown={handleKeyDown}
           placeholder={props.placeholder}
           readOnly={isReadOnly}
-          ref={assignTextareaRef}
+          ref={props.ref}
           rows={computedRows}
           style={{
             width: "100%",
@@ -342,10 +309,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             lineHeight: `${String(inputLineHeight)}px`,
             minHeight: props.autoGrow === true ? baseRows * inputLineHeight : undefined,
             maxHeight: props.autoGrow === true ? maxRows * inputLineHeight : undefined,
-            height:
-              props.autoGrow === true
-                ? (measuredAutoHeight ?? computedRows * inputLineHeight)
-                : (customHeight ?? undefined),
+            height: props.autoGrow === true ? undefined : (customHeight ?? undefined),
             resize: "none",
             transition: animateAutoGrow
               ? "height var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { createElement } from "react";
+
 import { DomTestController } from "@voloux/test-utils";
 import { ConfigController } from "@voloux/ui/config";
 import { TokenCompilerController } from "@voloux/ui/tokens";
@@ -9,6 +11,8 @@ import {
   BodyScrollLockController,
   CodeTokenizer,
   ComponentTokenOverrideResolver,
+  ControlLabelStyleResolver,
+  countFittingItems,
   DomInteractionController,
   FillHeightStyleResolver,
   FontWeightStyleResolver,
@@ -18,6 +22,10 @@ import {
   SpacingValueResolver,
   SurfaceEffectsResolver,
 } from "../../../dist/shared/index.js";
+
+function countInRoom(itemWidths: readonly number[], room: number): number {
+  return countFittingItems({ itemWidths, room, gap: 10, overflowButtonWidth: 40 });
+}
 
 function compileTestTokens(overrides?: {
   readonly inputBg?: string;
@@ -286,5 +294,27 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       ConfigController.resolve({ typography: { baseSize: 22 } }),
     );
     assert.ok(MicroTextStyleResolver.resolvePillHeight(tokens, 18) > large);
+  });
+
+  await it("counts the items that fit next to the button for the others", () => {
+    assert.equal(countInRoom([], 500), 0);
+    assert.equal(countInRoom([100, 100, 100], 320), 3);
+    // All three need 320px, so the last one makes room for the button.
+    assert.equal(countInRoom([100, 100, 100], 319), 2);
+    assert.equal(countInRoom([100, 100, 100], 259), 1);
+    assert.equal(countInRoom([100, 100, 100], 20), 1);
+    // Widths are rounded, and may come out slightly wider than their container.
+    assert.equal(countInRoom([100.2, 100.1], 210), 2);
+  });
+
+  await it("keeps plain labels on one line, unless the control lets them wrap", () => {
+    assert.equal(ControlLabelStyleResolver.resolveLineLimit("Save"), 1);
+    assert.equal(ControlLabelStyleResolver.resolveLineLimit(["Page ", 2]), 1);
+    assert.equal(ControlLabelStyleResolver.resolveLineLimit("Save", { whiteSpace: "nowrap" }), 1);
+    assert.equal(
+      ControlLabelStyleResolver.resolveLineLimit("Save", { whiteSpace: "normal" }),
+      undefined,
+    );
+    assert.equal(ControlLabelStyleResolver.resolveLineLimit(createElement("i")), undefined);
   });
 });

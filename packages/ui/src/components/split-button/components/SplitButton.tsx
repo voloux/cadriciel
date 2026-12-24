@@ -30,6 +30,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import {
   ButtonFillResolver,
   ComponentTokenOverrideResolver,
+  ControlLabelStyleResolver,
   DomInteractionController,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
@@ -270,6 +271,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
       position: "relative",
       display: "inline-flex",
       alignItems: "center",
+      ...ControlLabelStyleResolver.CONTROL,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
@@ -339,6 +341,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           display: "inline-flex",
           flexDirection: "row",
           alignItems: "stretch",
+          ...ControlLabelStyleResolver.WRAPPER,
           height: metrics.height,
           boxSizing: "border-box",
           ...configuredFill,
@@ -376,6 +379,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
+            ...ControlLabelStyleResolver.WRAPPER,
             gap: metrics.gap,
             position: "relative",
             zIndex: primaryFocused ? 1 : 0,
@@ -409,6 +413,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
+              ...ControlLabelStyleResolver.WRAPPER,
               gap: metrics.gap,
               opacity: primaryMotion.opacity,
               transform: `scale(${String(primaryMotion.scale)})`,
@@ -419,6 +424,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           >
             <TextPrimitive
               as="span"
+              numberOfLines={1}
               style={{
                 fontSize: metrics.fontSize,
                 lineHeight: `${String(metrics.lineHeight)}px`,
@@ -455,7 +461,13 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
         </PressablePrimitive>
         <Box
           ariaHidden
-          style={{ width: 1, alignSelf: "stretch", backgroundColor: dividerColor, opacity: 0.25 }}
+          style={{
+            width: 1,
+            flexShrink: 0,
+            alignSelf: "stretch",
+            backgroundColor: dividerColor,
+            opacity: 0.25,
+          }}
         />
         <PressablePrimitive
           accessibleDisabled={isDisabled && isAccessibleDisabled}
@@ -496,6 +508,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
+            flexShrink: 0,
             position: "relative",
             zIndex: triggerFocused ? 1 : 0,
             minHeight: "100%",

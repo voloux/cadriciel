@@ -108,6 +108,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
           width: 8,
           height: 8,
           minWidth: 8,
+          flexShrink: 0,
           padding: 0,
           boxSizing: "border-box",
           overflow: "visible",
@@ -118,6 +119,8 @@ export function Badge(props: BadgeProps): ReactElement | null {
           justifyContent: "center",
           width: "fit-content",
           minWidth: 20,
+          maxWidth: "100%",
+          flexShrink: 0,
           height: 20,
           paddingInline: 6,
           boxSizing: "border-box",
@@ -205,6 +208,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
         {!isDot ? (
           <TextPrimitive
             as="span"
+            numberOfLines={1}
             style={
               isUppercase ? { textTransform: "uppercase", letterSpacing: "0.04em" } : undefined
             }

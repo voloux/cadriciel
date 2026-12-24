@@ -14,7 +14,7 @@ import {
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ButtonFillResolver } from "../../../shared/index.js";
+import { ButtonFillResolver, ControlLabelStyleResolver } from "../../../shared/index.js";
 import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonController } from "../controllers/button_controller.js";
 import { ButtonMetricsStyleResolver } from "../styles/button_metrics_style_resolver.js";
@@ -189,6 +189,7 @@ export function Button(props: ButtonProps): ReactElement {
     () => ({
       display: props.fullWidth === true ? "flex" : "inline-flex",
       width: props.fullWidth === true ? "100%" : undefined,
+      ...ControlLabelStyleResolver.CONTROL,
       ...joint.containerStyle,
     }),
     [props.fullWidth, joint.containerStyle],
@@ -198,6 +199,7 @@ export function Button(props: ButtonProps): ReactElement {
     () => ({
       display: fillsWidth ? "flex" : "inline-flex",
       width: fillsWidth ? "100%" : undefined,
+      ...ControlLabelStyleResolver.WRAPPER,
       padding: 0,
       margin: 0,
       borderWidth: 0,
@@ -231,6 +233,7 @@ export function Button(props: ButtonProps): ReactElement {
       alignItems: "center",
       justifyContent: "center",
       width: fillsWidth ? "100%" : undefined,
+      ...ControlLabelStyleResolver.WRAPPER,
       minHeight: metrics.height,
       paddingInlineStart,
       paddingInlineEnd,
@@ -273,8 +276,7 @@ export function Button(props: ButtonProps): ReactElement {
           as="span"
           style={{
             position: "relative",
-            display: "inline-flex",
-            alignItems: "center",
+            ...ControlLabelStyleResolver.ICON,
             justifyContent: "center",
             animation: reducedMotion
               ? undefined
@@ -303,7 +305,7 @@ export function Button(props: ButtonProps): ReactElement {
     }
     if (props.leadingIcon !== undefined) {
       return (
-        <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+        <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
           {props.leadingIcon}
         </TextPrimitive>
       );
@@ -330,6 +332,7 @@ export function Button(props: ButtonProps): ReactElement {
         style={{
           display: fillsWidth ? "flex" : "inline-flex",
           width: fillsWidth ? "100%" : undefined,
+          ...ControlLabelStyleResolver.WRAPPER,
         }}
         tier="micro"
         translateX={magnetic.offsetX}
@@ -401,6 +404,7 @@ export function Button(props: ButtonProps): ReactElement {
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
+                ...ControlLabelStyleResolver.WRAPPER,
                 gap: metrics.gap,
                 visibility: isLoading ? "hidden" : "visible",
               }}
@@ -409,6 +413,10 @@ export function Button(props: ButtonProps): ReactElement {
               {props.children !== undefined ? (
                 <TextPrimitive
                   as="span"
+                  numberOfLines={ControlLabelStyleResolver.resolveLineLimit(
+                    props.children,
+                    props.style,
+                  )}
                   style={{
                     fontSize: metrics.fontSize,
                     lineHeight: `${String(metrics.lineHeight)}px`,
@@ -421,7 +429,7 @@ export function Button(props: ButtonProps): ReactElement {
                 </TextPrimitive>
               ) : null}
               {props.trailingIcon !== undefined ? (
-                <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+                <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
                   {props.trailingIcon}
                 </TextPrimitive>
               ) : null}

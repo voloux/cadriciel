@@ -63,11 +63,20 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
       topRowStyle: {
         display: "flex",
         flexDirection: "row",
+        // The volume and speed controls move below a title that needs the whole row.
+        flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         gap: tokens.spacing["3"] ?? 12,
       },
-      leftGroupStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: 10 },
+      leftGroupStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        flexGrow: 1,
+        minWidth: 0,
+      },
       motionWrapStyle: { display: "inline-flex", flexShrink: 0 },
       playButtonStyle: {
         width: 36,
@@ -88,7 +97,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         justifyContent: "center",
         transform: state.playing ? undefined : "translateX(1px)",
       },
-      metaColumnStyle: { display: "flex", flexDirection: "column" },
+      metaColumnStyle: { display: "flex", flexDirection: "column", minWidth: 0 },
       titleStyle: {
         fontFamily: uiFontFamily,
         fontSize: tokens.typography.sm.fontSize,
@@ -106,6 +115,8 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         // At full volume the thumb reaches past the end of its track.
         gap: tokens.spacing["3"] ?? 12,
+        flexShrink: 0,
+        marginInlineStart: "auto",
       },
       muteButtonStyle: {
         width: 28,

@@ -1,199 +1,145 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { act, createElement, createRef } from "react";
+import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
 import { useOverflowMeasure } from "../../../../dist/hooks/use-overflow-measure/index.js";
 
-import type { RefObject } from "react";
+import type { BoundingRect } from "../../../../dist/core/index.js";
+import type {
+  OverflowMeasureOptions,
+  OverflowMeasureResult,
+} from "../../../../dist/shared/index.js";
 
-type ResizeCallback = (
-  entries: ReadonlyArray<{ readonly contentRect?: { readonly width?: number } }>,
-) => void;
-
-interface MockResizeObserverHandle {
-  readonly triggerWidth: (width: number) => void;
-  readonly getObserveCount: () => number;
-  readonly getDisconnectCount: () => number;
-  readonly restore: () => void;
+interface OverflowProbeProps {
+  readonly options: OverflowMeasureOptions;
+  readonly onRender: (result: OverflowMeasureResult) => void;
 }
 
-function installMockResizeObserver(): MockResizeObserverHandle {
-  const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
-  let activeCallback: ResizeCallback | undefined;
-  let observeCount = 0;
-  let disconnectCount = 0;
+const FOUR_ITEMS: OverflowMeasureOptions = {
+  itemKeys: ["a", "b", "c", "d"],
+  gap: 10,
+  overflowButtonWidth: 40,
+};
 
-  class MockResizeObserver {
-    constructor(callback: ResizeCallback) {
-      activeCallback = callback;
-    }
+function useOverflowProbe(props: OverflowProbeProps): null {
+  props.onRender(useOverflowMeasure(props.options));
+  return null;
+}
 
-    observe(): void {
-      observeCount += 1;
-    }
+function rectOf(width: number): BoundingRect {
+  return { x: 0, y: 0, width, height: 40 };
+}
 
-    disconnect(): void {
-      disconnectCount += 1;
-    }
-  }
-
-  Object.defineProperty(globalThis, "ResizeObserver", {
-    configurable: true,
-    writable: true,
-    value: MockResizeObserver,
-  });
-
+/** Runs the hook, and gives access to its latest result. */
+function renderOverflow(options: OverflowMeasureOptions): {
+  readonly latest: () => OverflowMeasureResult;
+  readonly rerender: (next: OverflowMeasureOptions) => void;
+  readonly unmount: () => void;
+} {
+  const results: OverflowMeasureResult[] = [];
+  const onRender = (result: OverflowMeasureResult): void => {
+    results.push(result);
+  };
+  const view = DomTestController.renderWeb(createElement(useOverflowProbe, { options, onRender }));
   return {
-    triggerWidth: (width: number): void => {
-      activeCallback?.([{ contentRect: { width } }]);
+    latest: () => {
+      const result = results.at(-1);
+      assert.ok(result !== undefined);
+      return result;
     },
-    getObserveCount: (): number => observeCount,
-    getDisconnectCount: (): number => disconnectCount,
-    restore: (): void => {
-      if (originalDescriptor !== undefined) {
-        Object.defineProperty(globalThis, "ResizeObserver", originalDescriptor);
-      } else {
-        Reflect.deleteProperty(globalThis, "ResizeObserver");
-      }
+    rerender: (next) => {
+      view.rerender(createElement(useOverflowProbe, { options: next, onRender }));
+    },
+    unmount: () => {
+      view.unmount();
     },
   };
 }
 
-function useOverflowProbe(props: {
-  readonly containerRef: RefObject<unknown>;
-  readonly itemCount: number;
-  readonly estimatedItemWidthPx?: number | undefined;
-  readonly overflowButtonWidthPx?: number | undefined;
-  readonly gapPx?: number | undefined;
-  readonly enabled?: boolean | undefined;
-  readonly onCapture: (visibleCount: number) => void;
-}): null {
-  const visibleCount = useOverflowMeasure({
-    containerRef: props.containerRef,
-    itemCount: props.itemCount,
-    estimatedItemWidthPx: props.estimatedItemWidthPx,
-    overflowButtonWidthPx: props.overflowButtonWidthPx,
-    gapPx: props.gapPx,
-    enabled: props.enabled,
-  });
-  props.onCapture(visibleCount);
-  return null;
-}
-
 await describe("useOverflowMeasure", async () => {
-  await it("splits visible vs overflow items as container shrinks and grows via ResizeObserver", async () => {
-    const containerRef = createRef<unknown>();
-    containerRef.current = { clientWidth: 700 };
-
-    let visibleCount = -1;
-    const onCapture = (count: number): void => {
-      visibleCount = count;
-    };
-
-    const view = DomTestController.renderWeb(
-      createElement(useOverflowProbe, {
-        containerRef,
-        itemCount: 6,
-        estimatedItemWidthPx: 100,
-        overflowButtonWidthPx: 40,
-        gapPx: 10,
-        enabled: false,
-        onCapture,
-      }),
-    );
-
-    const observerMock = installMockResizeObserver();
+  await it("shows every item until all of them have been measured", () => {
+    const hook = renderOverflow(FOUR_ITEMS);
     try {
-      view.rerender(
-        createElement(useOverflowProbe, {
-          containerRef,
-          itemCount: 6,
-          estimatedItemWidthPx: 100,
-          overflowButtonWidthPx: 40,
-          gapPx: 10,
-          enabled: true,
-          onCapture,
-        }),
-      );
-
-      // Flush initial clientWidth microtask
-      await act(async () => {
-        await Promise.resolve();
-      });
-      // 6 * 100 + 5 * 10 = 650 <= 700 -> all 6 fit
-      assert.equal(visibleCount, 6);
-      assert.equal(observerMock.getObserveCount(), 1);
-
-      // Shrink container to 380px: usable = 380 - 40 - 10 = 330; floor((330 + 10) / 110) = 3 visible, 3 overflow
+      assert.equal(hook.latest().visibleCount, 4);
       act(() => {
-        observerMock.triggerWidth(380);
+        hook.latest().measureContainer(rectOf(200));
+        for (const key of ["a", "b", "c"]) {
+          hook.latest().measureItem(key, rectOf(100));
+        }
       });
-      assert.equal(visibleCount, 3);
-
-      // Shrink container to 80px: clamps at minimum 1 visible item
+      assert.equal(hook.latest().visibleCount, 4);
       act(() => {
-        observerMock.triggerWidth(80);
+        hook.latest().measureItem("d", rectOf(100));
       });
-      assert.equal(visibleCount, 1);
-
-      // Grow container back to 700px: all 6 items fit again with 0 overflow
-      act(() => {
-        observerMock.triggerWidth(700);
-      });
-      assert.equal(visibleCount, 6);
+      assert.equal(hook.latest().visibleCount, 1);
     } finally {
-      view.unmount();
-      assert.equal(observerMock.getDisconnectCount(), 1);
-      observerMock.restore();
+      hook.unmount();
     }
   });
 
-  await it("measures initial clientWidth overflow immediately and returns full itemCount when disabled", async () => {
-    const containerRef = createRef<unknown>();
-    containerRef.current = { clientWidth: 270 };
-
-    let visibleCount = -1;
-    const onCapture = (count: number): void => {
-      visibleCount = count;
-    };
-
-    const view = DomTestController.renderWeb(
-      createElement(useOverflowProbe, {
-        containerRef,
-        itemCount: 5,
-        estimatedItemWidthPx: 100,
-        overflowButtonWidthPx: 40,
-        gapPx: 10,
-        enabled: true,
-        onCapture,
-      }),
-    );
-
-    try {
-      await act(async () => {
-        await Promise.resolve();
+  await it("follows the width of the container in both directions", () => {
+    const hook = renderOverflow(FOUR_ITEMS);
+    const resizeTo = (width: number): number => {
+      act(() => {
+        hook.latest().measureContainer(rectOf(width));
       });
-      // usable = 270 - 40 - 10 = 220; floor((220 + 10) / 110) = 2 visible, 3 overflow
-      assert.equal(visibleCount, 2);
-
-      // Disabling returns full itemCount without truncation
-      view.rerender(
-        createElement(useOverflowProbe, {
-          containerRef,
-          itemCount: 5,
-          estimatedItemWidthPx: 100,
-          overflowButtonWidthPx: 40,
-          gapPx: 10,
-          enabled: false,
-          onCapture,
-        }),
-      );
-      assert.equal(visibleCount, 5);
+      return hook.latest().visibleCount;
+    };
+    try {
+      act(() => {
+        for (const key of FOUR_ITEMS.itemKeys) {
+          hook.latest().measureItem(key, rectOf(100));
+        }
+      });
+      assert.equal(resizeTo(430), 4);
+      assert.equal(resizeTo(429), 3);
+      assert.equal(resizeTo(280), 2);
+      assert.equal(resizeTo(50), 1);
+      assert.equal(resizeTo(430), 4);
     } finally {
-      view.unmount();
+      hook.unmount();
+    }
+  });
+
+  await it("does not take a shrunken item for a narrow one", () => {
+    const hook = renderOverflow({ ...FOUR_ITEMS, itemKeys: ["a", "b"] });
+    try {
+      act(() => {
+        hook.latest().measureContainer(rectOf(90));
+        hook.latest().measureItem("a", rectOf(100));
+        hook.latest().measureItem("b", rectOf(100));
+      });
+      assert.equal(hook.latest().visibleCount, 1);
+      act(() => {
+        hook.latest().measureItem("a", rectOf(40));
+        hook.latest().measureContainer(rectOf(150));
+      });
+      // With the real 100px, "b" does not fit next to "a".
+      assert.equal(hook.latest().visibleCount, 1);
+    } finally {
+      hook.unmount();
+    }
+  });
+
+  await it("keeps room for the parts that always stay, and measures a new label again", () => {
+    const options = { ...FOUR_ITEMS, fixedKeys: ["count"], fixedWidth: 20 };
+    const hook = renderOverflow(options);
+    try {
+      act(() => {
+        hook.latest().measureContainer(rectOf(430));
+        hook.latest().measureItem("count", rectOf(80));
+        for (const key of options.itemKeys) {
+          hook.latest().measureItem(key, rectOf(100));
+        }
+      });
+      assert.equal(hook.latest().visibleCount, 2);
+      hook.rerender({ ...options, itemKeys: ["a", "b", "c", "new label"] });
+      assert.equal(hook.latest().visibleCount, 4);
+    } finally {
+      hook.unmount();
     }
   });
 });

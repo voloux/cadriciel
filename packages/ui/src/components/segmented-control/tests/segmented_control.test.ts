@@ -26,6 +26,39 @@ function firePointer(element: Element, type: string, clientX: number, clientY = 
   });
 }
 
+function rectOf(left: number, top: number, width: number, height: number): DOMRect {
+  const right = left + width;
+  const bottom = top + height;
+  return { x: left, y: top, left, top, right, bottom, width, height, toJSON: () => ({}) };
+}
+
+function unanimatedControl(direction: "ltr" | "rtl"): ReturnType<typeof createElement> {
+  return createElement(
+    VolouxProvider,
+    { config: { layout: { direction }, motion: { layoutTransitions: false } } },
+    createElement(SegmentedControl, { options: VIEW_OPTIONS, value: "week", testId: "view" }),
+  );
+}
+
+/** Where the pill is once the selected segment has been measured. */
+async function measurePill(direction: "ltr" | "rtl"): Promise<object> {
+  const tree = DomTestController.renderWeb(unanimatedControl(direction));
+  try {
+    const segment = tree.getByTestId("view-option-week");
+    segment.getBoundingClientRect = () => rectOf(70, 4, 60, 32);
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+    });
+    const pill = tree.getByTestId("view-indicator");
+    const { left, transform, width, transition } = pill.style;
+    return { isPartOfSegment: segment.contains(pill), left, transform, width, transition };
+  } finally {
+    tree.unmount();
+  }
+}
+
 function segmentPadding(fullWidth: boolean): string {
   const view = DomTestController.renderWeb(
     createElement(
@@ -125,26 +158,27 @@ await describe("SegmentedControl", async () => {
     assert.ok(html.includes("Week"));
   });
 
-  await it("uses logical inset-inline-start for RTL indicator and respects layoutTransitions", () => {
-    const rtlHtml = DomTestController.renderSsr(
-      createElement(
-        VolouxProvider,
-        {
-          config: {
-            preset: "soft",
-            layout: { direction: "rtl" },
-            motion: { layoutTransitions: false },
-          },
-        },
-        createElement(SegmentedControl, {
-          options: VIEW_OPTIONS,
-          value: "week",
-          testId: "rtl-segment",
-        }),
-      ),
-    );
-    assert.ok(rtlHtml.includes("inset-inline-start:"));
-    assert.ok(rtlHtml.includes("transition:none"));
+  await it("marks the selected segment before it is measured", () => {
+    for (const direction of ["ltr", "rtl"] as const) {
+      const html = DomTestController.renderSsr(unanimatedControl(direction));
+      const [week, pill, month] = ["option-week", "indicator", "option-month"].map((id) =>
+        html.indexOf(`data-testid="view-${id}"`),
+      );
+      assert.ok(week !== undefined && pill !== undefined && month !== undefined);
+      assert.ok(week < pill && pill < month, direction);
+    }
+  });
+
+  await it("moves the pill to the measured place of the segment, from the left in both directions", async () => {
+    const expected = {
+      isPartOfSegment: false,
+      left: "0px",
+      transform: "translate3d(70px, 4px, 0)",
+      width: "60px",
+      transition: "none",
+    };
+    assert.deepEqual(await measurePill("ltr"), expected);
+    assert.deepEqual(await measurePill("rtl"), expected);
   });
 
   await it("supports vertical arrows, keeps a tab stop without a selection, and does not swallow the press after a scrub", () => {

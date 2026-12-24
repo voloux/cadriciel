@@ -1,10 +1,21 @@
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { CalendarStyleResolver } from "../../calendar/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class DateRangePickerStyleResolver {
+  /** The title and the arrows over a month, as wide as the calendar below. */
+  static readonly MONTH_HEADER: PrimitiveStyle = {
+    display: "flex",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    width: CalendarStyleResolver.MONTH_WIDTH,
+    minWidth: 0,
+  };
+
   static resolveRootStyle(options: {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;

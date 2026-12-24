@@ -280,6 +280,7 @@ export function PinPad(props: PinPadProps): ReactElement {
           display: "grid",
           gridTemplateColumns: "repeat(3, 1fr)",
           gap: tokens.spacing["3"] ?? 12,
+          width: "max-content",
         }}
       >
         {topDigits.map((digit) => {

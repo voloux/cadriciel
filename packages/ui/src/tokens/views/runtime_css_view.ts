@@ -351,6 +351,13 @@ export class RuntimeCssView extends BaseView<void, string> {
     "  color: var(--vx-fg-muted);",
     "  opacity: 1;",
     "}",
+    "[data-vx-preset] input:placeholder-shown {",
+    "  text-overflow: ellipsis;",
+    "}",
+    // Long text next to an icon takes the room that is left; it never squeezes the icon.
+    "[data-vx-icon] {",
+    "  flex-shrink: 0;",
+    "}",
     '[data-vx-preset] input[type="search"]::-webkit-search-cancel-button {',
     "  -webkit-appearance: none;",
     "  appearance: none;",

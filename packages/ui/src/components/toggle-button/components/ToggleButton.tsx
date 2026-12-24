@@ -8,7 +8,7 @@ import { SurfaceFrame, useVolouxConfig, useVolouxContext } from "@voloux/ui/surf
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ButtonFillResolver } from "../../../shared/index.js";
+import { ButtonFillResolver, ControlLabelStyleResolver } from "../../../shared/index.js";
 import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { ToggleButtonController } from "../controllers/toggle_button_controller.js";
@@ -205,6 +205,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
       alignItems: "center",
       justifyContent: "center",
       width: isJoined ? "100%" : undefined,
+      ...ControlLabelStyleResolver.WRAPPER,
       minHeight: metrics.height,
       paddingInlineStart,
       paddingInlineEnd,
@@ -241,6 +242,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
   const wrapperLayout: PrimitiveStyle = {
     display: isJoined ? "flex" : "inline-flex",
     width: isJoined ? "100%" : undefined,
+    ...ControlLabelStyleResolver.WRAPPER,
   };
 
   return (
@@ -253,6 +255,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
         position: group !== null ? "relative" : undefined,
         zIndex: group !== null ? 1 : undefined,
         display: "inline-flex",
+        ...ControlLabelStyleResolver.CONTROL,
         ...joint.containerStyle,
       }}
     >
@@ -329,6 +332,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
                 display: "inline-flex",
                 flexDirection: "row",
                 alignItems: "center",
+                ...ControlLabelStyleResolver.WRAPPER,
                 gap: metrics.gap,
                 animation:
                   isPressed && !reducedMotion
@@ -337,13 +341,17 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
               }}
             >
               {props.leadingIcon !== undefined ? (
-                <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+                <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
                   {props.leadingIcon}
                 </TextPrimitive>
               ) : null}
               {props.children !== undefined ? (
                 <TextPrimitive
                   as="span"
+                  numberOfLines={ControlLabelStyleResolver.resolveLineLimit(
+                    props.children,
+                    props.style,
+                  )}
                   style={{
                     fontSize: metrics.fontSize,
                     lineHeight: `${String(metrics.lineHeight)}px`,
@@ -356,7 +364,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
                 </TextPrimitive>
               ) : null}
               {props.trailingIcon !== undefined ? (
-                <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+                <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
                   {props.trailingIcon}
                 </TextPrimitive>
               ) : null}

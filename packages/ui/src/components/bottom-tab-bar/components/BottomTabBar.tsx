@@ -297,13 +297,13 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
               {showLabels ? (
                 <TextPrimitive
                   as="span"
+                  numberOfLines={1}
                   style={{
                     fontFamily: uiFontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     lineHeight: `${tokens.typography.xs.lineHeight}px`,
                     fontWeight: isActive ? weights.semibold : weights.medium,
                     color: itemColor,
-                    whiteSpace: "nowrap",
                     ...UiLabelStyleResolver.resolve(config),
                   }}
                 >

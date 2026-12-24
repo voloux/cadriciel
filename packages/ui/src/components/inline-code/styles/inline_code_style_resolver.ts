@@ -28,7 +28,8 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       fontSize: scale.fontSize,
       lineHeight: `${String(scale.lineHeight)}px`,
       color,
-      whiteSpace: "nowrap",
+      minWidth: 0,
+      overflowWrap: "anywhere",
     };
 
     const codeStyle: PrimitiveStyle =
@@ -42,6 +43,8 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "baseline",
       width: "fit-content",
+      maxWidth: "100%",
+      boxSizing: "border-box",
       paddingInline: padX + 2,
       paddingBlock: padY,
       borderRadius: tokens.radii.xs,
