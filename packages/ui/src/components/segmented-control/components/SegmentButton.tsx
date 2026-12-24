@@ -79,8 +79,6 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
         justifyContent: "center",
         minWidth: 0,
         minHeight: itemHeight,
-        // Fills its grid cell on React Native, where grid items only stretch in width.
-        flexGrow: 1,
         paddingInline,
         paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderWidth: 0,

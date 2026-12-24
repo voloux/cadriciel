@@ -7,6 +7,7 @@ import { NativeTextStyleResolver } from "./native_text_style_resolver.js";
 
 import type { CssTextStyle } from "../types/css_text_style.js";
 import type { NativeFlow } from "../types/native_flow.js";
+import type { NativeFlowStyle } from "../types/native_flow_style.js";
 import type { NormalizedNativeStyle } from "../types/normalized_native_style.js";
 
 /**
@@ -286,7 +287,7 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
       viewStyle.alignSelf ??= "flex-start";
     }
     const fitted =
-      flow === undefined ? viewStyle : NativeStyleNormalizer.#fitIntoFlow(viewStyle, flow);
+      flow === undefined ? viewStyle : NativeStyleNormalizer.#fitIntoFlow(viewStyle, source, flow);
     // Items shrink by default on the web, and `minWidth: 0` lets them get narrower than their
     // content. Nothing shrinks by default on React Native.
     return fitted.minWidth === 0 && fitted.flex === undefined
@@ -297,10 +298,14 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
   /** Sizes that React Native would take from the screen, or leave out, come from the container. */
   static #fitIntoFlow(
     ownStyle: Readonly<Record<string, unknown>>,
+    source: Readonly<Record<string, unknown>>,
     flow: NativeFlow,
   ): Record<string, unknown> {
     const isInFlow = ownStyle.position !== "absolute";
-    const { height, minHeight, ...rest } = ownStyle;
+    const isInCell = isInFlow && flow.cell !== undefined;
+    const { height, minHeight, ...rest } = isInCell
+      ? NativeStyleNormalizer.#fitIntoCell(ownStyle, source, flow)
+      : ownStyle;
     const viewStyle: Record<string, unknown> = isInFlow
       ? {
           ...NativeStyleNormalizer.#fitHeight("height", height, flow),
@@ -325,6 +330,33 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     }
     if (NativeFlowResolver.hugsContent(flow)) {
       delete viewStyle.flexGrow;
+    }
+    return viewStyle;
+  }
+
+  /**
+   * The cell of a grid is a column with one item, in which the axes trade places: growing makes the
+   * item as tall as its cell, and automatic margins align it from top to bottom.
+   */
+  static #fitIntoCell(
+    ownStyle: Readonly<Record<string, unknown>>,
+    source: NativeFlowStyle,
+    flow: NativeFlow,
+  ): Record<string, unknown> {
+    const { alignSelf } = source;
+    const viewStyle = { ...ownStyle };
+    delete viewStyle.alignSelf;
+    delete viewStyle.flexBasis;
+    const justifySelf = NativeStyleNormalizer.resolveAlignment(source.justifySelf);
+    if (justifySelf !== undefined) {
+      viewStyle.alignSelf = justifySelf;
+    }
+    if (NativeFlowResolver.fillsCell(source, flow)) {
+      viewStyle.flexGrow = 1;
+    } else if (alignSelf === "center") {
+      viewStyle.marginVertical ??= "auto";
+    } else if (alignSelf === "end" || alignSelf === "flex-end") {
+      viewStyle.marginTop ??= "auto";
     }
     return viewStyle;
   }

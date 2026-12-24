@@ -354,6 +354,10 @@ export class RuntimeCssView extends BaseView<void, string> {
     "[data-vx-preset] input:placeholder-shown {",
     "  text-overflow: ellipsis;",
     "}",
+    // Long words, links, and file names break rather than run out of their container.
+    "[data-vx-preset] {",
+    "  overflow-wrap: break-word;",
+    "}",
     // Long text next to an icon takes the room that is left; it never squeezes the icon.
     "[data-vx-icon] {",
     "  flex-shrink: 0;",

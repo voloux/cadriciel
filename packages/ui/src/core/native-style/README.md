@@ -42,7 +42,7 @@ _Source: `packages/ui/src/core/native-style/index.ts`._
 - **`flex: 1`** starts from nothing. It keeps doing so in rows with a known width. In columns, and in content that scrolls, items start from the size of their content. In a container that is as large as its content there is nothing to share out, so items keep their size.
 - **A box with `overflow: auto`** does not scroll. It becomes a frame with a `ScrollView` inside. A box that may scroll both ways scrolls down; `ScrollViewPrimitive` takes `minContentWidth` for content that has to scroll both ways.
 - **`min()` and `max()`** leave out percentages: `min(100%, 84vw)` is `84vw`.
-- **Grid cells** fill the width of their column, but keep their own height unless the item has `flex` or `flexGrow`.
+- **Grids** become rows of cells. An item fills its cell, so cards next to each other are equally tall, unless it has a height or an `alignSelf` of its own.
 
 ## Responsibilities
 

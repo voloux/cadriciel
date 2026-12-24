@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useContext, useState } from "react";
 import { Dimensions, View } from "react-native";
 
-import { NativeGridController } from "@voloux/ui/core";
+import { NativeFlowContext, NativeGridController } from "@voloux/ui/core";
 
 import type { ReactElement } from "react";
 import type { LayoutChangeEvent } from "react-native";
@@ -11,6 +11,7 @@ import type { NativeGridProps } from "../types/native_grid_props.js";
 /** A grid made of flex boxes. Its container keeps the padding, the background, and the size. */
 export function NativeGrid(props: NativeGridProps): ReactElement {
   const { plan } = props;
+  const flow = useContext(NativeFlowContext);
   const growth = props.fills ? { flexGrow: 1 } : undefined;
   const [gridWidth, setGridWidth] = useState(() => Dimensions.get("window").width);
   const handleLayout = useCallback((event: LayoutChangeEvent): void => {
@@ -53,7 +54,9 @@ export function NativeGrid(props: NativeGridProps): ReactElement {
                 ),
               }}
             >
-              {cell.node}
+              <NativeFlowContext value={NativeGridController.resolveCellFlow(plan, flow, cell)}>
+                {cell.node}
+              </NativeFlowContext>
             </View>
           ))}
         </View>
@@ -84,7 +87,9 @@ export function NativeGrid(props: NativeGridProps): ReactElement {
                   ...NativeGridController.resolveFlexWidth(plan, cell.column, cell.span),
                 }}
               >
-                {cell.node}
+                <NativeFlowContext value={NativeGridController.resolveCellFlow(plan, flow, cell)}>
+                  {cell.node}
+                </NativeFlowContext>
               </View>
             ))}
           </View>

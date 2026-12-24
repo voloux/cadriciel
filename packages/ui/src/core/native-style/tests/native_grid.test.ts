@@ -4,11 +4,16 @@ import { describe, it } from "node:test";
 import { createElement, Fragment } from "react";
 
 import {
+  NativeFlowResolver,
   NativeGridController,
   NativeGridTemplateParser,
 } from "../../../../dist/core/native-style/index.js";
 
-import type { NativeGridPlan, NativeGridStyle } from "../../../../dist/core/native-style/index.js";
+import type {
+  NativeFlow,
+  NativeGridPlan,
+  NativeGridStyle,
+} from "../../../../dist/core/native-style/index.js";
 
 function planOf(style: NativeGridStyle): NativeGridPlan {
   const plan = NativeGridController.plan({ display: "grid", ...style });
@@ -105,6 +110,21 @@ await describe("NativeGridController", async () => {
       flexShrink: 1,
       flexBasis: 0,
     });
+  });
+
+  await it("tells the items of a grid how large their cell is", () => {
+    const grid = NativeFlowResolver.resolve({ display: "grid" });
+    const cellOf = (style: NativeGridStyle, column: number, span = 1): NativeFlow =>
+      NativeGridController.resolveCellFlow(planOf(style), grid, { column, span });
+    const label = { gridTemplateColumns: "auto 1fr" };
+    assert.equal(cellOf(label, 0).hugsWidth, true);
+    assert.equal(cellOf(label, 1).hugsWidth, false);
+    assert.equal(cellOf(label, 0, 2).hugsWidth, false);
+    assert.equal(cellOf({ ...label, width: "max-content" }, 1).hugsWidth, true);
+    assert.equal(cellOf({ gridTemplateColumns: "repeat(auto-fit, 80px)" }, 5).hugsWidth, false);
+    assert.equal(cellOf(label, 0).cell, "filled");
+    assert.equal(cellOf({ ...label, alignItems: "stretch" }, 0).cell, "filled");
+    assert.equal(cellOf({ ...label, alignItems: "center" }, 0).cell, "aligned");
   });
 
   await it("counts the columns that fit, and leaves out empty ones for `auto-fit`", () => {

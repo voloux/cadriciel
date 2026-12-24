@@ -1,6 +1,11 @@
 /** How a container places its content on React Native, and which of its sizes come from it. */
 export interface NativeFlow {
   readonly axis: "row" | "column";
+  /**
+   * Set in the cells of a grid: whether an item fills its cell from top to bottom, which is the
+   * default, or keeps its height.
+   */
+  readonly cell?: "filled" | "aligned" | undefined;
   /** Whether it is a block, in which inline boxes only are as wide as their content. */
   readonly isBlock: boolean;
   /** Whether the items fill the container across the axis, which is the default. */

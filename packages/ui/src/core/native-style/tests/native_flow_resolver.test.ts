@@ -99,6 +99,30 @@ await describe("NativeFlowResolver", async () => {
     assert.deepEqual(readHeight({ display: "grid", height: 200 }), [false, false]);
   });
 
+  await it("lets items fill the cells of a grid unless they have another height", () => {
+    const grid = NativeFlowResolver.resolve({ display: "grid" });
+    const filled = NativeFlowResolver.resolveCell(grid, { fills: true, hugsWidth: false });
+    const aligned = NativeFlowResolver.resolveCell(grid, { fills: false, hugsWidth: false });
+    assert.equal(NativeFlowResolver.fillsCell({}, filled), true);
+    assert.equal(NativeFlowResolver.fillsCell({ height: "100%" }, filled), true);
+    assert.equal(NativeFlowResolver.fillsCell({}, aligned), false);
+    assert.equal(NativeFlowResolver.fillsCell({}, COLUMN), false);
+    for (const style of [
+      { height: 40 },
+      { aspectRatio: 1 },
+      { alignSelf: "center" },
+      { position: "absolute" },
+    ]) {
+      assert.equal(NativeFlowResolver.fillsCell(style, filled), false, JSON.stringify(style));
+    }
+    // What fills a cell has room to share out, for a footer at the bottom of each card.
+    assert.deepEqual(readHeight({}, filled), [false, false]);
+    assert.deepEqual(readHeight({}, aligned), [false, true]);
+    assert.equal(hugsWidth({}, filled), false);
+    assert.equal(hugsWidth({ alignSelf: "center" }, filled), false);
+    assert.equal(hugsWidth({ justifySelf: "center" }, filled), true);
+  });
+
   await it("starts flexible items from nothing only where there is a width to share out", () => {
     const fromContent = { flexBasis: "auto", flexGrow: 2, flexShrink: 1 };
     assert.deepEqual(NativeFlowResolver.resolveFlex(2, undefined), { flex: 2 });

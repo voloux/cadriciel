@@ -147,6 +147,30 @@ await describe("NativeStyleNormalizer", async () => {
     });
   });
 
+  await it("makes the items of a grid as tall as their cell, or aligns them in it", () => {
+    const grid = NativeFlowResolver.resolve({ display: "grid" });
+    const cell = NativeFlowResolver.resolveCell(grid, { fills: true, hugsWidth: false });
+    const contentCell = NativeFlowResolver.resolveCell(grid, { fills: true, hugsWidth: true });
+    assert.deepEqual(viewStyleOf({ padding: 8 }, cell), { padding: 8, flexGrow: 1 });
+    assert.deepEqual(viewStyleOf({ height: "100%" }, cell), { flexGrow: 1, flexShrink: 1 });
+    assert.deepEqual(viewStyleOf({ height: 40, flexBasis: 200 }, cell), { height: 40 });
+    assert.deepEqual(viewStyleOf({ alignSelf: "start" }, cell), {});
+    assert.deepEqual(viewStyleOf({ alignSelf: "center" }, cell), { marginVertical: "auto" });
+    assert.deepEqual(viewStyleOf({ alignSelf: "end" }, cell), { marginTop: "auto" });
+    assert.deepEqual(viewStyleOf({ justifySelf: "end", height: 40 }, cell), {
+      alignSelf: "flex-end",
+      height: 40,
+    });
+    assert.deepEqual(viewStyleOf({ width: "100%", height: 40 }, contentCell), {
+      alignSelf: "stretch",
+      height: 40,
+    });
+    assert.deepEqual(viewStyleOf({ position: "absolute", height: "100%" }, cell), {
+      position: "absolute",
+      height: "100%",
+    });
+  });
+
   await it("turns the basis of an item into its size where the container scrolls", () => {
     assert.deepEqual(viewStyleOf({ flexBasis: 260 }, SCROLLING_ROW), { width: 260 });
     assert.deepEqual(viewStyleOf({ flexBasis: 260 }, ROW), { flexBasis: 260 });

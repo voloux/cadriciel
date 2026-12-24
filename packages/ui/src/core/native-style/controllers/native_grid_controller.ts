@@ -8,6 +8,7 @@ import { NativeGridTemplateParser } from "../utils/native_grid_template_parser.j
 
 import type { ReactNode } from "react";
 
+import type { NativeFlow } from "../types/native_flow.js";
 import type { NativeGridCell } from "../types/native_grid_cell.js";
 import type { NativeGridItems } from "../types/native_grid_items.js";
 import type { NativeGridPlan } from "../types/native_grid_plan.js";
@@ -168,6 +169,21 @@ export class NativeGridController {
       return { width: tracks.reduce((sum, entry) => sum + entry.value, gaps), flexShrink: 0 };
     }
     return { flexShrink: 1 };
+  }
+
+  /** The flow for the item in some columns of a grid that has the flow `grid`. */
+  static resolveCellFlow(
+    plan: NativeGridPlan,
+    grid: NativeFlow,
+    { column, span }: { readonly column: number; readonly span: number },
+  ): NativeFlow {
+    const { alignItems = "stretch" } = plan;
+    const hugsWidth =
+      !NativeGridController.hasSharedWidth(plan) &&
+      plan.tracks
+        .slice(column, column + span)
+        .every(({ kind }) => kind === "content" || (kind === "flex" && plan.hugsContent));
+    return NativeFlowResolver.resolveCell(grid, { fills: alignItems === "stretch", hugsWidth });
   }
 
   static #addUpTracks(tracks: NativeGridPlan["tracks"]): {

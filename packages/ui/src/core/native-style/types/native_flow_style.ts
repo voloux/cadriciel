@@ -17,6 +17,7 @@ export interface NativeFlowStyle {
   readonly insetInlineEnd?: number | string | undefined;
   readonly insetInlineStart?: number | string | undefined;
   readonly justifyItems?: string | undefined;
+  readonly justifySelf?: string | undefined;
   readonly left?: number | string | undefined;
   readonly minHeight?: number | string | undefined;
   readonly minWidth?: number | string | undefined;

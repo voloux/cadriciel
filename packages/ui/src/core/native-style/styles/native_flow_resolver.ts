@@ -8,6 +8,7 @@ import type { NativeFlowStyle } from "../types/native_flow_style.js";
 /** Reads from a web style how a React Native container places and sizes its content. */
 export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | undefined, NativeFlow> {
   static readonly #CONTENT_SIZE = /^(?:auto|(?:fit|max|min)-content)$/i;
+  static readonly #STRETCHING = /^(?:auto|normal|stretch)$/;
   /** One object per flow, so that a container that renders again does not change the context. */
   static readonly #FLOWS = new Map<string, NativeFlow>();
 
@@ -29,13 +30,33 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
       // The items of a grid are in cells, which share the height.
       ownsHeight: !isGrid && NativeFlowResolver.#ownsHeight(style, parent),
     };
-    const key = JSON.stringify(flow);
-    const known = NativeFlowResolver.#FLOWS.get(key);
-    if (known !== undefined) {
-      return known;
-    }
-    NativeFlowResolver.#FLOWS.set(key, flow);
-    return flow;
+    return NativeFlowResolver.#share(flow);
+  }
+
+  /** The flow in one cell of a grid that has the flow `grid`. */
+  static resolveCell(
+    grid: NativeFlow,
+    cell: { readonly fills: boolean; readonly hugsWidth: boolean },
+  ): NativeFlow {
+    return NativeFlowResolver.#share({
+      ...grid,
+      cell: cell.fills ? "filled" : "aligned",
+      scrolls: false,
+      hugsWidth: cell.hugsWidth,
+      hugsHeight: !cell.fills,
+    });
+  }
+
+  /** Whether an item is as tall as its grid cell, because nothing gives it another height. */
+  static fillsCell(style: NativeFlowStyle, flow: NativeFlow): boolean {
+    const { alignSelf = "auto", aspectRatio = "auto", height = "auto" } = style;
+    return (
+      flow.cell === "filled" &&
+      (height === "auto" || NativeFlowResolver.#isPercentage(height)) &&
+      aspectRatio === "auto" &&
+      NativeFlowResolver.#STRETCHING.test(alignSelf) &&
+      !NativeFlowResolver.#isOutOfFlow(style)
+    );
   }
 
   /** Whether the box only is as wide as its content because it is an inline box in a block. */
@@ -98,6 +119,16 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
     return flow.axis === "row" ? { alignSelf: "stretch" } : { flexGrow: 1, flexShrink: 1 };
   }
 
+  static #share(flow: NativeFlow): NativeFlow {
+    const key = JSON.stringify(flow);
+    const known = NativeFlowResolver.#FLOWS.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    NativeFlowResolver.#FLOWS.set(key, flow);
+    return flow;
+  }
+
   static #scrolls(style: NativeFlowStyle, axis: NativeFlow["axis"], parent: NativeFlow): boolean {
     const ownAxis = NativeScrollStyleResolver.resolveAxis(style);
     if (ownAxis !== undefined) {
@@ -140,6 +171,9 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
     if (NativeFlowResolver.hasContentSize(height) || NativeFlowResolver.#isOutOfFlow(style)) {
       return true;
     }
+    if (NativeFlowResolver.fillsCell(style, parent)) {
+      return false;
+    }
     const fills =
       NativeFlowResolver.#isPercentage(height) || NativeFlowResolver.#isPercentage(minHeight);
     if (!fills && NativeFlowResolver.#isPositive(minHeight)) {
@@ -170,8 +204,11 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
     );
   }
 
-  static #isStretched({ alignSelf = "auto" }: NativeFlowStyle, parent: NativeFlow): boolean {
-    return alignSelf === "stretch" || (alignSelf === "auto" && parent.stretches);
+  static #isStretched(style: NativeFlowStyle, parent: NativeFlow): boolean {
+    const { alignSelf = "auto", justifySelf = "auto" } = style;
+    // Cells are laid out from top to bottom, so it is the other property that sets the width.
+    const alignment = parent.cell === undefined ? alignSelf : justifySelf;
+    return alignment === "stretch" || (alignment === "auto" && parent.stretches);
   }
 
   static #isFlexible({ flex, flexGrow = 0 }: NativeFlowStyle): boolean {

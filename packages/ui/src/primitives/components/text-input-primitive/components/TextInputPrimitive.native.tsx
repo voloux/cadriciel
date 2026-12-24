@@ -59,13 +59,12 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       // A multiline `TextInput` without a height is as tall as its text.
       return { ...textStyle, height: undefined };
     }
+    if (rows === undefined || textStyle.height !== undefined) {
+      return textStyle;
+    }
+    const rowsHeight = TextInputPrimitiveController.resolveNativeRowsHeight(rows, textStyle);
     const fills = textStyle.flex !== undefined || textStyle.flexGrow !== undefined;
-    return rows === undefined || textStyle.height !== undefined || fills
-      ? textStyle
-      : {
-          ...textStyle,
-          height: TextInputPrimitiveController.resolveNativeRowsHeight(rows, textStyle),
-        };
+    return fills ? { minHeight: rowsHeight, ...textStyle } : { ...textStyle, height: rowsHeight };
   }, [autoGrow, multiline, rows, style, inheritedTextStyle, surfaceVariables, flow]);
 
   const editable = props.disabled !== true && props.readOnly !== true;

@@ -74,6 +74,13 @@ await describe("WebCssView and RuntimeCssView", async () => {
     }
   });
 
+  await it("breaks words that are longer than their container", () => {
+    assert.match(
+      ruleBody(RuntimeCssView.render(), "[data-vx-preset]"),
+      /overflow-wrap: break-word;/u,
+    );
+  });
+
   await it("restores the full chroma of a wide-gamut brand on P3 screens and keeps sRGB brands exact", () => {
     const vivid = "oklch(0.55 0.3 262)";
     const vividCss = renderCss({ palette: { brand: vivid }, color: { preserveBrandSeed: true } });

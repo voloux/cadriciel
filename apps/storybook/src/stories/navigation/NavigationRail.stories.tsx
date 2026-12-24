@@ -171,7 +171,12 @@ export const SemanticTones: Story = {
   render: () => (
     <Stack direction="horizontal" gap="4" wrap>
       {(["brand", "secondary", "accent", "success", "info"] as const).map((tone) => (
-        <Surface key={tone} padding={0} style={{ minHeight: 300 }} tier="raised">
+        <Surface
+          key={tone}
+          padding={0}
+          style={{ minHeight: 300, overflow: "hidden" }}
+          tier="raised"
+        >
           <NavigationRail
             activeId="projects"
             items={railItems.slice(0, 4)}

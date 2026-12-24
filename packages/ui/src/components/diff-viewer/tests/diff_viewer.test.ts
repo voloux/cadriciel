@@ -122,6 +122,35 @@ await describe("DiffViewer", async () => {
     }
   });
 
+  await it("wraps long lines inside their row instead of running into the other side", () => {
+    const longLine = `const endpoint = "https://example.com/${"path/".repeat(40)}";`;
+    for (const mode of ["unified", "split"] as const) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { scheme: "light" },
+          createElement(DiffViewer, { before: longLine, after: `${longLine} // new`, mode }),
+        ),
+      );
+      try {
+        const code = [...view.container.querySelectorAll("*")].filter(
+          (node): node is HTMLElement =>
+            node instanceof HTMLElement &&
+            node.childElementCount === 0 &&
+            node.textContent.startsWith("const endpoint"),
+        );
+        assert.equal(code.length, 2, mode);
+        for (const text of code) {
+          assert.equal(text.style.whiteSpace, "pre-wrap", mode);
+          assert.equal(text.style.overflowWrap, "anywhere", mode);
+          assert.equal(text.parentElement?.style.minWidth, "0", mode);
+        }
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   await it("manages diff rows, folding, split mode, and hunk navigation through DiffViewerModel and DiffViewerController", () => {
     const model = new DiffViewerModel({ defaultMode: "unified" });
     const controller = new DiffViewerController(model);

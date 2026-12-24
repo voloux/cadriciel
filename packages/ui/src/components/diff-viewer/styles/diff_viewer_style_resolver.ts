@@ -20,6 +20,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
   DiffViewerStyles
 > {
   static readonly instance = new DiffViewerStyleResolver();
+  static readonly #COMMENT_BUTTON_SIZE = 18;
 
   resolve(input: DiffViewerStyleInput): DiffViewerStyles {
     const {
@@ -81,7 +82,8 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
     const resolveSplitLeftCellStyle = (isRemoved: boolean): PrimitiveStyle => ({
       display: "flex",
       flexDirection: "row",
-      alignItems: "center",
+      // Long lines wrap, and their number stays next to the first part.
+      alignItems: "flex-start",
       paddingInline: space2,
       backgroundColor: isRemoved ? schemeTokens.ramps.danger.step3 : "transparent",
       borderInlineEndWidth: 1,
@@ -93,7 +95,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
     const resolveSplitRightCellStyle = (isAdded: boolean): PrimitiveStyle => ({
       display: "flex",
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       paddingInline: space2,
       backgroundColor: isAdded ? schemeTokens.ramps.success.step3 : "transparent",
       gap: space2,
@@ -103,8 +105,12 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      width: 18,
-      height: 18,
+      width: DiffViewerStyleResolver.#COMMENT_BUTTON_SIZE,
+      height: DiffViewerStyleResolver.#COMMENT_BUTTON_SIZE,
+      marginTop: Math.max(
+        0,
+        (tokens.typography.sm.lineHeight - DiffViewerStyleResolver.#COMMENT_BUTTON_SIZE) / 2,
+      ),
       borderRadius: ButtonRadiusResolver.resolve(tokens, "xs"),
       borderWidth: 0,
       backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
@@ -155,7 +161,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       return {
         display: "flex",
         flexDirection: "row",
-        alignItems: "center",
+        alignItems: "flex-start",
         paddingInline: space2,
         outline: isActiveHunk ? `1px solid ${schemeTokens.ramps.brand.step8}` : undefined,
         backgroundColor: effectiveRowBg,
@@ -228,7 +234,6 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         display: "flex",
         flexDirection: "column",
         width: "100%",
-        overflowX: "auto",
         fontFamily: monoFont,
         fontSize: tokens.typography.xs.fontSize,
         lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
@@ -301,8 +306,13 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         color: schemeTokens.foregroundMuted,
         fontFamily: monoFont,
       },
-      codeCellStyle: { flex: 1 },
-      codeTextStyle: { whiteSpace: "pre", fontFamily: monoFont, color: schemeTokens.foreground },
+      codeCellStyle: { flex: 1, minWidth: 0 },
+      codeTextStyle: {
+        whiteSpace: "pre-wrap",
+        overflowWrap: "anywhere",
+        fontFamily: monoFont,
+        color: schemeTokens.foreground,
+      },
       commentIconColor: schemeTokens.ramps.brand.step11,
       resolveModeButtonStyle: (selected: boolean, hasIndicator: boolean): PrimitiveStyle =>
         segmented.resolveSegmentStyle({ selected, hasIndicator }),
