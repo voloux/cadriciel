@@ -4,7 +4,13 @@ import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextInputPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
@@ -47,6 +53,13 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     props.shape !== undefined,
   );
   const isInvalid = props.invalid === true || formField?.invalid === true;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
@@ -402,6 +415,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
@@ -491,12 +505,12 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               borderWidth: 0,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               backgroundColor:
-                decHovered && canDecrement ? schemeTokens.ramps.neutral.step3 : "transparent",
-              color: canDecrement ? schemeTokens.foreground : schemeTokens.foregroundMuted,
+                decHovered && canDecrement ? fieldTokens.ramps.neutral.step3 : "transparent",
+              color: canDecrement ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: decFocused
                 ? SurfaceEffectsResolver.resolveFocusRingShadow(
                     config.interaction.focusRing,
-                    schemeTokens,
+                    fieldTokens,
                   )
                 : undefined,
               outline: "none",
@@ -555,8 +569,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
                 height: 10,
                 borderRadius: 1,
                 backgroundColor: scrub.isScrubbing
-                  ? schemeTokens.ramps.brand.step9
-                  : schemeTokens.foregroundMuted,
+                  ? fieldTokens.ramps.brand.step9
+                  : fieldTokens.foregroundMuted,
               }}
             />
             <Box
@@ -565,8 +579,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
                 height: 10,
                 borderRadius: 1,
                 backgroundColor: scrub.isScrubbing
-                  ? schemeTokens.ramps.brand.step9
-                  : schemeTokens.foregroundMuted,
+                  ? fieldTokens.ramps.brand.step9
+                  : fieldTokens.foregroundMuted,
               }}
             />
           </Box>
@@ -598,7 +612,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               borderWidth: 0,
               outline: "none",
               backgroundColor: "transparent",
-              color: schemeTokens.foreground,
+              color: fieldTokens.foreground,
               fontFamily,
               fontSize: inputFontSize,
               lineHeight: `${String(inputLineHeight)}px`,
@@ -676,12 +690,12 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               borderWidth: 0,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               backgroundColor:
-                incHovered && canIncrement ? schemeTokens.ramps.neutral.step3 : "transparent",
-              color: canIncrement ? schemeTokens.foreground : schemeTokens.foregroundMuted,
+                incHovered && canIncrement ? fieldTokens.ramps.neutral.step3 : "transparent",
+              color: canIncrement ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: incFocused
                 ? SurfaceEffectsResolver.resolveFocusRingShadow(
                     config.interaction.focusRing,
-                    schemeTokens,
+                    fieldTokens,
                   )
                 : undefined,
               outline: "none",

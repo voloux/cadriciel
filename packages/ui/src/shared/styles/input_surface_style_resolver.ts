@@ -14,6 +14,13 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
   InputSurfaceStyleInput,
   PrimitiveStyle
 > {
+  /** Configured fill of a field, for its `SurfaceFrame` and for `useSurfaceContent`. */
+  static resolveFill(config: ResolvedVolouxConfig, emphasis: SurfaceEmphasis): string | undefined {
+    return emphasis === "ghost"
+      ? undefined
+      : ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.inputBg);
+  }
+
   static resolveSurfaceStyle(
     config: ResolvedVolouxConfig,
     schemeTokens: SchemeTokenSet,
@@ -26,11 +33,8 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
     },
   ): PrimitiveStyle {
     const resolvedFill = options.fill ?? config.defaults.input.fill;
-    const tokenBg = ComponentTokenOverrideResolver.resolveColorToken(
-      config.defaults.tokens.inputBg,
-    );
-    const baseBg =
-      tokenBg !== undefined && options.emphasis !== "ghost" ? { backgroundColor: tokenBg } : {};
+    const tokenBg = InputSurfaceStyleResolver.resolveFill(config, options.emphasis);
+    const baseBg = tokenBg === undefined ? {} : { backgroundColor: tokenBg };
 
     if (resolvedFill !== "surface" || options.emphasis !== "outline") {
       return baseBg;

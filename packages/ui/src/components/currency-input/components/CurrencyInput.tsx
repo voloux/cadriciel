@@ -4,7 +4,13 @@ import { CurrencyFormatter, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -43,6 +49,13 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
 
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const isInvalid = props.invalid === true || formField?.invalid === true;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
@@ -246,6 +259,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape)}
@@ -300,7 +314,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: isNegative ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+            color: isNegative ? fieldTokens.ramps.danger.step11 : fieldTokens.foreground,
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
@@ -389,10 +403,10 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     paddingInline: tokens.spacing["1.5"] ?? 6,
                     paddingBlock: tokens.spacing["1"] ?? 4,
-                    backgroundColor: isSelected ? schemeTokens.ramps.brand.step3 : "transparent",
+                    backgroundColor: isSelected ? fieldTokens.ramps.brand.step3 : "transparent",
                     color: isSelected
-                      ? schemeTokens.ramps.brand.step11
-                      : schemeTokens.foregroundMuted,
+                      ? fieldTokens.ramps.brand.step11
+                      : fieldTokens.foregroundMuted,
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     letterSpacing: "0.06em",
@@ -475,8 +489,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color:
                   focused || scrub.isScrubbing
-                    ? schemeTokens.foreground
-                    : schemeTokens.foregroundMuted,
+                    ? fieldTokens.foreground
+                    : fieldTokens.foregroundMuted,
                 flexShrink: 0,
                 transition: reducedMotion
                   ? undefined

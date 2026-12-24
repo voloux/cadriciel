@@ -13,6 +13,7 @@ import {
 import {
   SurfaceFrame,
   useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -21,7 +22,11 @@ import {
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { ButtonRadiusResolver, ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 import { Calendar } from "../../calendar/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { DatePickerController } from "../controllers/date_picker_controller.js";
@@ -79,6 +84,13 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = formField?.invalid === true;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: config.defaults.input.emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const isReadOnly = props.readOnly === true;
   const tone = props.tone ?? "brand";
   const displayValue = state.draftText ?? state.selectedIso ?? "";
@@ -121,7 +133,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const isBorderless =
     config.defaults.input.borderless && !isInvalid && !state.inputFocused && !state.open;
   const weights = DatePickerStyleResolver.resolveFontWeights(config);
-  const focusRingShadow = DatePickerStyleResolver.resolveFocusRingShadow(config, schemeTokens);
+  const focusRingShadow = DatePickerStyleResolver.resolveFocusRingShadow(config, fieldTokens);
   const popoverAnimation = DatePickerStyleResolver.resolvePopoverAnimation({
     reducedMotion,
     phase: popoverPresence.phase,
@@ -132,6 +144,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={config.defaults.input.emphasis}
+        fill={fieldFill}
         radius={inputRadius}
         state={frameState}
         style={DatePickerStyleResolver.resolveInputSurfaceStyle({
@@ -147,8 +160,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
       >
         {isSegmented ? (
           <DatePickerSegmentedInput
-            activeBg={schemeTokens.ramps[tone].step3}
-            activeColor={schemeTokens.ramps[tone].step11}
+            activeBg={fieldTokens.ramps[tone].step3}
+            activeColor={fieldTokens.ramps[tone].step11}
             ariaDescribedBy={formField?.describedBy}
             ariaErrorMessage={isInvalid ? formField.errorId : undefined}
             ariaInvalid={isInvalid ? true : undefined}
@@ -161,7 +174,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             id={formField?.fieldId}
             isRtl={isRtl}
             locale={resolvedLocale}
-            mutedColor={schemeTokens.foregroundMuted}
+            mutedColor={fieldTokens.foregroundMuted}
             onCloseRequest={() => {
               controller.closeOverlay();
             }}
@@ -180,7 +193,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             }}
             readOnly={isReadOnly}
             testId={prefix !== undefined ? `${prefix}input` : undefined}
-            textColor={schemeTokens.foreground}
+            textColor={fieldTokens.foreground}
             value={state.selectedIso}
           />
         ) : (
@@ -222,7 +235,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               flex: 1,
               borderWidth: 0,
               backgroundColor: "transparent",
-              color: schemeTokens.foreground,
+              color: fieldTokens.foreground,
               fontFamily: uiFontFamily,
               fontSize: tokens.typography.sm.fontSize,
               fontVariantNumeric: "tabular-nums",
@@ -278,16 +291,14 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             height: 28,
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             borderWidth: 0,
-            backgroundColor: state.triggerHovered
-              ? schemeTokens.ramps.neutral.step3
-              : "transparent",
+            backgroundColor: state.triggerHovered ? fieldTokens.ramps.neutral.step3 : "transparent",
             boxShadow: state.triggerFocused ? focusRingShadow : undefined,
             outline: "none",
             cursor: isDisabled || isReadOnly ? "not-allowed" : "pointer",
             color:
               state.triggerHovered || state.triggerFocused
-                ? schemeTokens.foreground
-                : schemeTokens.foregroundMuted,
+                ? fieldTokens.foreground
+                : fieldTokens.foregroundMuted,
           }}
           testId={prefix !== undefined ? `${prefix}trigger` : undefined}
           type="button"

@@ -10,7 +10,13 @@ import {
   TextPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
@@ -82,6 +88,13 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputId = props.id ?? formField?.fieldId ?? `vx-phone-input-${generatedId}`;
   const listboxId = `${inputId}-countries`;
   const describedBy = formField?.describedBy;
@@ -197,6 +210,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
     <Box ref={assignRootRef} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape)}
@@ -251,8 +265,8 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: schemeTokens.ramps.neutral.step3,
-              color: schemeTokens.ramps.neutral.step11,
+              backgroundColor: fieldTokens.ramps.neutral.step3,
+              color: fieldTokens.ramps.neutral.step11,
               fontFamily: monoFontFamily,
               fontSize: 10,
               fontWeight: 600,
@@ -273,7 +287,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               lineHeight,
               fontVariantNumeric: "tabular-nums",
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-              color: schemeTokens.ramps.neutral.step12,
+              color: fieldTokens.ramps.neutral.step12,
             }}
           >
             {selectedCountry.dialCode}
@@ -295,7 +309,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
         <Box
           ariaHidden
-          style={{ width: 1, height: 20, backgroundColor: schemeTokens.ramps.neutral.step5 }}
+          style={{ width: 1, height: 20, backgroundColor: fieldTokens.ramps.neutral.step5 }}
         />
 
         <TextInputPrimitive
@@ -323,7 +337,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
             fontSize,
             lineHeight,
             fontVariantNumeric: "tabular-nums",
-            color: schemeTokens.ramps.neutral.step12,
+            color: fieldTokens.ramps.neutral.step12,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={activeValue}

@@ -9,6 +9,7 @@ import {
   AlertDialog,
   BottomSheet,
   Button,
+  Card,
   ChartSuite,
   ChatComposer,
   Checkbox,
@@ -18,6 +19,8 @@ import {
   ColorPicker,
   Combobox,
   CommandPalette,
+  CurrencyInput,
+  DatePicker,
   Drawer,
   DropdownMenu,
   EmptyState,
@@ -28,23 +31,29 @@ import {
   MultiSelect,
   NotificationCenter,
   NumberInput,
+  PasswordInput,
+  PhoneInput,
   Popover,
   PricingTable,
   RadioGroup,
   RangeSlider,
   ReactionPicker,
   RichTextEditor,
+  SearchInput,
   SegmentedControl,
   Select,
   SignaturePad,
   Slider,
   Switch,
+  TagInput,
+  TextArea,
   TextField,
   TimePicker,
   Toast,
   TopAppBar,
   VolouxProvider,
 } from "../dist/index.js";
+import { ColorSpaceController, ContrastGuardModel } from "../dist/tokens/index.js";
 
 import type { ReactElement } from "react";
 
@@ -85,6 +94,51 @@ function inheritedStyle(element: HTMLElement, property: string): string {
     current = current.parentElement;
   }
   return "";
+}
+
+/** The element's own fill, or `undefined` when it paints none. */
+function ownFill(element: HTMLElement): string | undefined {
+  const fill = element.style.backgroundColor;
+  return ["", "transparent", "inherit"].includes(fill) ? undefined : fill;
+}
+
+/** The color painted behind an element: its own fill over the fills of its ancestors. */
+function paintedBackground(element: HTMLElement): string {
+  const layers: string[] = [];
+  let current: HTMLElement | null = element;
+  while (current !== null) {
+    const fill = ownFill(current);
+    if (fill !== undefined) {
+      layers.push(fill);
+    }
+    current = current.parentElement;
+  }
+  return layers.reduceRight(
+    (below, layer) => ColorSpaceController.compositeOver(layer, below),
+    "#ffffff",
+  );
+}
+
+/** Texts whose color does not reach the standard contrast against what is painted behind them. */
+function findUnreadableTexts(root: HTMLElement): readonly string[] {
+  const guard = new ContrastGuardModel("standard");
+  return [...root.querySelectorAll<HTMLElement>("*")].flatMap((element) => {
+    const isField = element.matches("input, textarea");
+    const hasText = [...element.childNodes].some(
+      (node) => node.nodeType === 3 && (node.textContent ?? "").trim() !== "",
+    );
+    if (!isField && !hasText) {
+      return [];
+    }
+    const background = paintedBackground(element);
+    const inks = [
+      inheritedStyle(element, "color"),
+      ...(isField ? [inheritedStyle(element, "--vx-fg-muted")] : []),
+    ];
+    return inks
+      .filter((ink) => ink !== "" && !guard.passes(ink, background, "text"))
+      .map((ink) => `${isField ? element.tagName : element.textContent} ${ink} on ${background}`);
+  });
 }
 
 await describe("@voloux/ui brand configuration", async () => {
@@ -262,5 +316,56 @@ await describe("@voloux/ui brand configuration", async () => {
       assert.ok(action !== null);
       assert.ok(Number.parseFloat(action.style.borderRadius) > 100);
     });
+  });
+
+  await it("keeps everything on configured field and card colors readable", () => {
+    const options = [
+      { value: "a", label: "Alpha" },
+      { value: "b", label: "Beta" },
+    ];
+    const field = { placeholder: "Placeholder", testId: "subject" };
+    const subjects: ReadonlyArray<readonly [string, ReactElement]> = [
+      ["Card", createElement(Card, { testId: "subject" }, createElement(Heading, null, "Title"))],
+      ["ColorPicker", createElement(ColorPicker, { testId: "subject" })],
+      ["Combobox", createElement(Combobox, { ...field, options })],
+      ["CurrencyInput", createElement(CurrencyInput, { ...field, currency: "USD" })],
+      ["DatePicker", createElement(DatePicker, field)],
+      ["MarkdownInput", createElement(MarkdownInput, { ...field, defaultValue: "**Bold** text" })],
+      ["MultiSelect", createElement(MultiSelect, { ...field, options, defaultValue: ["a"] })],
+      ["NumberInput", createElement(NumberInput, { ...field, defaultValue: 4 })],
+      ["PasswordInput", createElement(PasswordInput, field)],
+      ["PhoneInput", createElement(PhoneInput, field)],
+      ["SearchInput", createElement(SearchInput, field)],
+      ["Select", createElement(Select, { ...field, options })],
+      ["SignaturePad", createElement(SignaturePad, { testId: "subject" })],
+      ["TagInput", createElement(TagInput, { ...field, defaultValue: ["one", "two"] })],
+      ["TextArea", createElement(TextArea, field)],
+      ["TextField", createElement(TextField, { ...field, prefix: "https://", suffix: ".com" })],
+    ];
+    for (const [scheme, fill] of [
+      ["light", "#1E293B"],
+      ["dark", "#FFF7CC"],
+      ["light", "#7C3AED"],
+      ["dark", "#FFE600"],
+    ] as const) {
+      const expected = ColorSpaceController.compositeOver(fill, "#ffffff");
+      const config: PartialVolouxConfig = {
+        preset: "flat",
+        color: { scheme },
+        defaults: { tokens: { inputBg: fill, cardBg: fill } },
+      };
+      for (const [name, element] of subjects) {
+        withBrand(config, element, (page) => {
+          const painted = [...page.querySelectorAll<HTMLElement>("*")].find((item) => {
+            const own = ownFill(item);
+            return (
+              own !== undefined && ColorSpaceController.compositeOver(own, "#ffffff") === expected
+            );
+          });
+          assert.ok(painted !== undefined, `${name} paints ${fill}`);
+          assert.deepEqual(findUnreadableTexts(painted), [], `${name} on ${fill} (${scheme})`);
+        });
+      }
+    }
   });
 });

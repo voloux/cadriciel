@@ -19,7 +19,6 @@ export class FilterBarModel extends BaseModel<FilterBarState> {
       optionPickerOpen: false,
       hoveredControlKey: null,
       focusedControlKey: null,
-      searchFocused: false,
     });
     this.#facets = options.facets;
   }
@@ -93,12 +92,6 @@ export class FilterBarModel extends BaseModel<FilterBarState> {
   clearFocusedControlKey(key: string): void {
     this.updateState((prev) =>
       prev.focusedControlKey === key ? { ...prev, focusedControlKey: null } : prev,
-    );
-  }
-
-  setSearchFocused(focused: boolean): void {
-    this.updateState((prev) =>
-      prev.searchFocused === focused ? prev : { ...prev, searchFocused: focused },
     );
   }
 

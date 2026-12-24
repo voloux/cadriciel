@@ -9,7 +9,6 @@ import {
   Icon,
   PortalPrimitive,
   PressablePrimitive,
-  TextInputPrimitive,
   TextPrimitive,
   useKeyboardHeight,
 } from "@voloux/ui/primitives";
@@ -28,10 +27,10 @@ import {
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
-  InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver } from "../../button/index.js";
+import { TextField } from "../../text-field/index.js";
 import { AlertDialogController } from "../controllers/alert_dialog_controller.js";
 import { AlertDialogToneIconStyleResolver } from "../styles/alert_dialog_tone_icon_style_resolver.js";
 
@@ -388,27 +387,12 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                   >
                     {props.confirmInputLabel ?? `Type "${confirmPhrase}" to confirm`}
                   </TextPrimitive>
-                  <TextInputPrimitive
-                    ariaRequired
+                  <TextField
                     id={confirmInputId}
-                    onChangeText={setTypedPhrase}
+                    onChange={setTypedPhrase}
                     placeholder={confirmPhrase}
                     ref={confirmInputRef}
-                    style={{
-                      width: "100%",
-                      height: tokens.controlHeights.md,
-                      paddingInline: tokens.spacing["3"] ?? 12,
-                      borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
-                      borderWidth: 1,
-                      borderStyle: "solid",
-                      borderColor: schemeTokens.borderStrong,
-                      backgroundColor: schemeTokens.surfaceRecessed,
-                      color: schemeTokens.foreground,
-                      fontFamily:
-                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                      fontSize: tokens.typography.sm.fontSize,
-                      boxSizing: "border-box",
-                    }}
+                    required
                     testId={
                       props.testId !== undefined ? `${props.testId}-confirm-input` : undefined
                     }

@@ -12,6 +12,7 @@ import {
 import {
   SurfaceFrame,
   useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -49,7 +50,6 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const isRtl = useVolouxContext().direction === "rtl";
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
-  const segmented = SegmentedStyleResolver.resolve({ tokens, schemeTokens, reducedMotion });
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
@@ -58,6 +58,18 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const isControlledMode = props.mode !== undefined;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
+  const segmented = SegmentedStyleResolver.resolve({
+    tokens,
+    schemeTokens: fieldTokens,
+    reducedMotion,
+  });
   const inputId = props.id ?? formField?.fieldId ?? `vx-markdown-input-${generatedId}`;
   const describedBy = formField?.describedBy;
 
@@ -165,6 +177,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
     <Box style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
@@ -198,7 +211,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             borderWidth: 0,
             borderBottomWidth: 1,
             borderStyle: "solid",
-            borderBottomColor: schemeTokens.ramps.neutral.step5,
+            borderBottomColor: fieldTokens.ramps.neutral.step5,
           }}
         >
           <Box ariaLabel="Editor view mode" role="tablist" style={segmented.trackStyle}>
@@ -279,11 +292,11 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: isShortcutHovered
-                      ? schemeTokens.ramps.neutral.step3
+                      ? fieldTokens.ramps.neutral.step3
                       : "transparent",
                     color: isShortcutHovered
-                      ? schemeTokens.ramps.neutral.step12
-                      : schemeTokens.ramps.neutral.step11,
+                      ? fieldTokens.ramps.neutral.step12
+                      : fieldTokens.ramps.neutral.step11,
                     opacity:
                       shortcutDisabled && !isDisabled ? config.interaction.disabledOpacity : 1,
                     cursor: shortcutDisabled ? "not-allowed" : "pointer",
@@ -319,7 +332,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                 borderWidth: 0,
                 borderInlineEndWidth: activeMode === "split" ? 1 : 0,
                 borderStyle: "solid",
-                borderInlineEndColor: schemeTokens.ramps.neutral.step5,
+                borderInlineEndColor: fieldTokens.ramps.neutral.step5,
                 animation: reducedMotion
                   ? undefined
                   : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
@@ -366,7 +379,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   fontFamily: config.typography.fontFamily.mono.join(", "),
                   fontSize: editorFontSize,
                   lineHeight: `${String(editorLineHeight)}px`,
-                  color: schemeTokens.ramps.neutral.step12,
+                  color: fieldTokens.ramps.neutral.step12,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
                 value={content}
@@ -400,7 +413,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             borderWidth: 0,
             borderTopWidth: 1,
             borderStyle: "solid",
-            borderTopColor: schemeTokens.ramps.neutral.step5,
+            borderTopColor: fieldTokens.ramps.neutral.step5,
           }}
         >
           <TextPrimitive
@@ -408,7 +421,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             style={{
               fontSize: tokens.typography.xs.fontSize,
               fontVariantNumeric: "tabular-nums",
-              color: schemeTokens.ramps.neutral.step11,
+              color: fieldTokens.ramps.neutral.step11,
             }}
             testId={props.testId !== undefined ? `${props.testId}-count` : undefined}
           >

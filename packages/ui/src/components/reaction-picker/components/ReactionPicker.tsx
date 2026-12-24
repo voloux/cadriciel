@@ -11,7 +11,13 @@ import {
   TextPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -35,6 +41,13 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: config.defaults.input.emphasis,
+    tone: "neutral",
+    fill: fieldFill,
+  });
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -361,6 +374,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
             >
               <SurfaceFrame
                 emphasis={config.defaults.input.emphasis}
+                fill={fieldFill}
                 radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm")}
                 style={{
                   display: "flex",
@@ -378,7 +392,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                 tier="recessed"
                 tone="neutral"
               >
-                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={fieldTokens.foregroundMuted} name="search" size={14} />
                 <TextInputPrimitive
                   ariaLabel="Search reactions"
                   disabled={isDisabled}
@@ -392,7 +406,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                     borderWidth: 0,
                     outline: "none",
                     backgroundColor: "transparent",
-                    color: schemeTokens.foreground,
+                    color: fieldTokens.foreground,
                     fontFamily,
                     fontSize: tokens.typography.sm.fontSize,
                     paddingBlock: 6,

@@ -10,7 +10,13 @@ import {
   TextPrimitive,
   useClipboard,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -37,6 +43,13 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: config.defaults.input.emphasis,
+    tone: "neutral",
+    fill: fieldFill,
+  });
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -262,6 +275,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             </Box>
             <SurfaceFrame
               emphasis={config.defaults.input.emphasis}
+              fill={fieldFill}
               focused={state.hexFocusVisible}
               radius={tokens.radii.sm}
               state={hexInputState}
@@ -297,7 +311,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   borderWidth: 0,
                   outline: "none",
                   backgroundColor: "transparent",
-                  color: schemeTokens.foreground,
+                  color: fieldTokens.foreground,
                   fontFamily: monoFontFamily,
                   fontSize: tokens.typography.sm.fontSize,
                 }}

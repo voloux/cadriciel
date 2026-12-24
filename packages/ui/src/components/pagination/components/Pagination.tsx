@@ -12,6 +12,7 @@ import {
 import {
   SurfaceFrame,
   useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -60,6 +61,12 @@ export function Pagination(props: PaginationProps): ReactElement {
   const weights = PaginationStyleResolver.resolveFontWeights(config);
   const tone = props.tone ?? "brand";
   const isRtl = direction === "rtl";
+  const jumpFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const { activeTokens: jumpTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: config.defaults.input.emphasis,
+    fill: jumpFill,
+  });
   const prevChevron = isRtl ? "chevron-right" : "chevron-left";
   const nextChevron = isRtl ? "chevron-left" : "chevron-right";
   const buttonSize = tokens.controlHeights.sm;
@@ -438,6 +445,7 @@ export function Pagination(props: PaginationProps): ReactElement {
           </TextPrimitive>
           <SurfaceFrame
             emphasis={config.defaults.input.emphasis}
+            fill={jumpFill}
             focused={state.jumpFocused}
             radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm")}
             state={jumpState}
@@ -476,7 +484,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 borderWidth: 0,
                 outline: "none",
                 backgroundColor: "transparent",
-                color: schemeTokens.foreground,
+                color: jumpTokens.foreground,
                 fontFamily,
                 fontSize: tokens.typography.sm.fontSize,
                 fontVariantNumeric: "tabular-nums",

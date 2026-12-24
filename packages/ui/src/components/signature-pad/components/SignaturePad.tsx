@@ -3,7 +3,13 @@ import { useCallback, useContext, useMemo, useState } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -39,8 +45,15 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
   const showBaseline = props.showBaseline !== false;
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = props.invalid === true || formField?.invalid === true;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: config.defaults.input.emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
-  const strokeColor = props.strokeColor ?? schemeTokens.ramps.neutral.step12;
+  const strokeColor = props.strokeColor ?? fieldTokens.ramps.neutral.step12;
   const tactile = useTactileFeedback();
 
   const [hoveredAction, setHoveredAction] = useState<"undo" | "redo" | "clear" | "export" | null>(
@@ -154,8 +167,8 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         maxStrokeWidth,
         showBaseline,
         strokeColor,
-        baselineActiveColor: schemeTokens.ramps.brand.step9,
-        baselineRestColor: schemeTokens.ramps.neutral.step6,
+        baselineActiveColor: fieldTokens.ramps.brand.step9,
+        baselineRestColor: fieldTokens.ramps.neutral.step6,
       }),
     [
       activePoints,
@@ -164,8 +177,8 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       height,
       maxStrokeWidth,
       minStrokeWidth,
-      schemeTokens.ramps.brand.step9,
-      schemeTokens.ramps.neutral.step6,
+      fieldTokens.ramps.brand.step9,
+      fieldTokens.ramps.neutral.step6,
       showBaseline,
       strokeColor,
       strokes,
@@ -202,6 +215,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={config.defaults.input.emphasis}
+        fill={fieldFill}
         focused={isActiveDrawing}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
@@ -259,7 +273,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 as="span"
                 style={{
                   fontSize: tokens.typography.sm.fontSize,
-                  color: schemeTokens.foregroundMuted,
+                  color: fieldTokens.foregroundMuted,
                   userSelect: "none",
                 }}
               >

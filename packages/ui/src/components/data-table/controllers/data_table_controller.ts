@@ -633,10 +633,6 @@ export class DataTableController<
     this.model.clearFocusedControlKey(key);
   }
 
-  setFilterFocused(focused: boolean): void {
-    this.model.setFilterFocused(focused);
-  }
-
   protected override onUnmount(): void {
     this.#resizeDrag = null;
     this.#columnDrag = null;

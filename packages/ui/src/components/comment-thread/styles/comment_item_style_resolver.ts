@@ -1,10 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import {
-  ButtonRadiusResolver,
-  FontWeightStyleResolver,
-  InputSurfaceStyleResolver,
-} from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -179,19 +175,6 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         animation: reducedMotion
           ? undefined
           : "vx-slide-up var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-      },
-      replyInputStyle: {
-        flex: 1,
-        paddingInline: space2,
-        paddingBlock: space1,
-        borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm"),
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: schemeTokens.borderSubtle,
-        fontFamily: sansFont,
-        fontSize: tokens.typography.sm.fontSize,
-        color: schemeTokens.foreground,
-        backgroundColor: schemeTokens.ramps.neutral.step1,
       },
       replySubmitButtonStyle: {
         display: "inline-flex",

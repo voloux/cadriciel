@@ -2,13 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
-import {
-  Box,
-  Icon,
-  PressablePrimitive,
-  TextInputPrimitive,
-  TextPrimitive,
-} from "@voloux/ui/primitives";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
@@ -23,10 +17,10 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
-  InputSurfaceStyleResolver,
   SegmentedStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
+import { TextField } from "../../text-field/index.js";
 import { FILTER_OPERATORS } from "../constants/filter_operators.js";
 import { FilterBarController } from "../controllers/filter_bar_controller.js";
 import { FilterBarStyleResolver } from "../styles/filter_bar_style_resolver.js";
@@ -131,48 +125,17 @@ export function FilterBar(props: FilterBarProps): ReactElement {
         }}
       >
         {onSearchChange !== undefined ? (
-          <Box
-            style={{
-              display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: tokens.spacing["1.5"] ?? 6,
-              paddingInline: tokens.spacing["2.5"] ?? 10,
-              height: tokens.controlHeights.sm,
-              borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.borderStrong,
-              backgroundColor: schemeTokens.canvas,
-              boxShadow: state.searchFocused ? focusRingShadow : undefined,
-              minWidth: 180,
-            }}
-          >
-            <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
-            <TextInputPrimitive
-              ariaLabel="Search filters"
-              inputType="search"
-              onBlur={() => {
-                controller.setSearchFocused(false);
-              }}
-              onChangeText={onSearchChange}
-              onFocus={() => {
-                controller.setSearchFocused(true);
-              }}
-              placeholder={props.searchPlaceholder ?? "Search…"}
-              style={{
-                flex: 1,
-                borderWidth: 0,
-                backgroundColor: "transparent",
-                color: schemeTokens.foreground,
-                fontFamily,
-                fontSize: tokens.typography.sm.fontSize,
-                outline: "none",
-              }}
-              testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
-              value={props.searchQuery ?? ""}
-            />
-          </Box>
+          <TextField
+            ariaLabel="Search filters"
+            inputType="search"
+            onChange={onSearchChange}
+            placeholder={props.searchPlaceholder ?? "Search…"}
+            prefix={<Icon name="search" size={14} />}
+            size="sm"
+            style={{ width: 200 }}
+            testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
+            value={props.searchQuery ?? ""}
+          />
         ) : null}
 
         {props.savedViews !== undefined && props.savedViews.length > 0 ? (
@@ -589,54 +552,30 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               ) : null}
             </Box>
           ) : (
-            <TextInputPrimitive
+            <TextField
               ariaLabel="Filter value"
-              onChangeText={(next) => {
+              onChange={(next) => {
                 controller.setDraftValue(next);
               }}
               onSubmit={handleAddFilter}
               placeholder={state.selectedOperator === "between" ? "From…" : "Value…"}
-              style={{
-                height: tokens.controlHeights.sm,
-                width: 120,
-                paddingInline: tokens.spacing["2"] ?? 8,
-                borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.borderStrong,
-                backgroundColor: schemeTokens.canvas,
-                color: schemeTokens.foreground,
-                fontFamily,
-                fontSize: tokens.typography.sm.fontSize,
-                boxSizing: "border-box",
-              }}
+              size="sm"
+              style={{ width: 120 }}
               testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
               value={state.draftValue}
             />
           )}
 
           {state.selectedOperator === "between" ? (
-            <TextInputPrimitive
+            <TextField
               ariaLabel="Filter range end value"
-              onChangeText={(next) => {
+              onChange={(next) => {
                 controller.setDraftValueTo(next);
               }}
               onSubmit={handleAddFilter}
               placeholder="To…"
-              style={{
-                height: tokens.controlHeights.sm,
-                width: 120,
-                paddingInline: tokens.spacing["2"] ?? 8,
-                borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.borderStrong,
-                backgroundColor: schemeTokens.canvas,
-                color: schemeTokens.foreground,
-                fontFamily,
-                fontSize: tokens.typography.sm.fontSize,
-                boxSizing: "border-box",
-              }}
+              size="sm"
+              style={{ width: 120 }}
               testId={props.testId !== undefined ? `${props.testId}-value-to` : undefined}
               value={state.draftValueTo}
             />

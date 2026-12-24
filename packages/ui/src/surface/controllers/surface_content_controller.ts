@@ -30,6 +30,9 @@ export class SurfaceContentController {
   /** Ink opacity of neutral steps 1–8 when layered over a colored fill. */
   static readonly #NEUTRAL_LAYER_ALPHAS = [0.04, 0.07, 0.11, 0.15, 0.2, 0.28, 0.38, 0.52] as const;
 
+  /** Opacity at which soft surfaces of a tone (chips, badges) tint a dark fill. */
+  static readonly #SOFT_TONE_ALPHA = 0.16;
+
   static readonly #derived = new WeakMap<VolouxContextValue, Map<string, VolouxContextValue>>();
   static readonly #origins = new WeakMap<VolouxContextValue, VolouxContextValue>();
 
@@ -82,10 +85,12 @@ export class SurfaceContentController {
         return context;
       }
       // A fill of the opposite lightness (a dark card on a light page) uses the text color of the
-      // other color scheme, not a page color that was shifted until it is barely readable.
+      // other color scheme. On a saturated fill neither page color leaves room for highlights and
+      // muted text, so it takes the same ink as a solid button of that color.
       const opposite = context.tokens[scheme === "dark" ? "light" : "dark"].foreground;
+      const roomy = new ContrastGuardModel("high");
       const ink =
-        [foreground, opposite].find((item) => guard.passes(item, opaqueFill, "text")) ??
+        [foreground, opposite].find((item) => roomy.passes(item, opaqueFill, "text")) ??
         guard.selectOnSolidForeground(opaqueFill);
       return SurfaceContentController.#deriveContext(context, opaqueFill, ink);
     });
@@ -171,18 +176,21 @@ export class SurfaceContentController {
     );
     // Secondary inks fade toward the main ink, never past it, so all text on the surface keeps the
     // same polarity.
-    const readable = (color: string): string => {
+    const readable = (color: string, ...layers: readonly string[]): string => {
+      const backdrops = [fill, surface, surfaceRecessed, ...layers];
       for (let step = 0; step < 10; step += 1) {
         const candidate = SurfaceContentController.#mix(ink, step / 10, color);
-        if (
-          [fill, surface, surfaceRecessed].every((item) => guard.passes(candidate, item, "text"))
-        ) {
+        if (backdrops.every((item) => guard.passes(candidate, item, "text"))) {
           return candidate;
         }
       }
       return ink;
     };
-    const foregroundMuted = readable(SurfaceContentController.#mix(ink, 0.74, fill));
+    const steps = SurfaceContentController.#NEUTRAL_LAYER_ALPHAS.map((alpha) =>
+      SurfaceContentController.#mix(ink, alpha, fill),
+    );
+    const step3 = steps[2] ?? fill;
+    const foregroundMuted = readable(SurfaceContentController.#mix(ink, 0.74, fill), step3);
 
     // The inverse of the surface: an ink-colored fill labelled in the surface's own color.
     const inverse = {
@@ -190,13 +198,10 @@ export class SurfaceContentController {
       step10: SurfaceContentController.#mix(ink, 0.9, fill),
       onSolid: guard.resolveNearestReadable(ColorSpaceController.parseToOklch(fill), [ink]),
     };
-    const steps = SurfaceContentController.#NEUTRAL_LAYER_ALPHAS.map((alpha) =>
-      SurfaceContentController.#mix(ink, alpha, fill),
-    );
     const neutral: TonalRamp = {
       step1: steps[0] ?? fill,
       step2: steps[1] ?? fill,
-      step3: steps[2] ?? fill,
+      step3,
       step4: steps[3] ?? fill,
       step5: steps[4] ?? fill,
       step6: steps[5] ?? fill,
@@ -210,12 +215,21 @@ export class SurfaceContentController {
     const ramps: Record<SemanticTone, TonalRamp> = { ...base.ramps, neutral };
     for (const tone of SurfaceContentController.#TONES) {
       const ramp = base.ramps[tone];
+      // A nested fill of the surface's own color would vanish, so it uses the inverse instead (the
+      // usual white call-to-action on a brand banner).
+      const solid = guard.computeWcagRatio(ramp.step9, fill) >= 1.5 ? ramp : inverse;
+      const softLayer = SurfaceContentController.#mix(
+        solid.step9,
+        SurfaceContentController.#SOFT_TONE_ALPHA,
+        fill,
+      );
       ramps[tone] = {
         ...ramp,
-        // A nested fill of the surface's own color would vanish, so it uses the inverse instead (the
-        // usual white call-to-action on a brand banner).
-        ...(guard.computeWcagRatio(ramp.step9, fill) >= 1.5 ? {} : inverse),
-        step11: readable(ramp.step11),
+        step9: solid.step9,
+        step10: solid.step10,
+        onSolid: solid.onSolid,
+        step11: readable(ramp.step11, softLayer),
+        step12: readable(ramp.step12, softLayer),
       };
     }
 

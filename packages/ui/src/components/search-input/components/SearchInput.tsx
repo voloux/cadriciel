@@ -10,7 +10,13 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
@@ -64,6 +70,13 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const currentValue = state.value;
   const { focused, listOpen, activeIndex } = state;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputRadius = InputSurfaceStyleResolver.resolveRadius(
     tokens,
     props.shape ?? config.defaults.input.shape,
@@ -189,6 +202,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
@@ -219,7 +233,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            color: schemeTokens.foregroundMuted,
+            color: fieldTokens.foregroundMuted,
             flexShrink: 0,
           }}
         >
@@ -259,7 +273,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: schemeTokens.foreground,
+            color: fieldTokens.foreground,
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
@@ -277,10 +291,10 @@ export function SearchInput(props: SearchInputProps): ReactElement {
               fontFamily: monoFontFamily,
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-              color: schemeTokens.foregroundMuted,
+              color: fieldTokens.foregroundMuted,
               borderWidth: 1,
               borderStyle: "solid",
-              borderColor: schemeTokens.borderSubtle,
+              borderColor: fieldTokens.borderSubtle,
               borderRadius: tokens.radii.xs,
               paddingInline: tokens.spacing["1.5"] ?? 6,
               paddingBlock: 1,
@@ -303,7 +317,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
               justifyContent: "center",
               borderWidth: 0,
               backgroundColor: "transparent",
-              color: schemeTokens.foregroundMuted,
+              color: fieldTokens.foregroundMuted,
               cursor: "pointer",
               padding: tokens.spacing["0.5"] ?? 2,
               flexShrink: 0,

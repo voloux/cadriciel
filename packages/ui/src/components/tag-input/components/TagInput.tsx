@@ -13,6 +13,7 @@ import {
 import {
   SurfaceFrame,
   useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -54,6 +55,13 @@ export function TagInput(props: TagInputProps): ReactElement {
   const isInvalid = props.invalid === true || formField?.invalid === true;
   const isControlled = props.tags !== undefined;
   const emphasis = config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputId = props.id ?? formField?.fieldId ?? `vx-tag-input-${generatedId}`;
   const describedBy = formField?.describedBy;
   const allowDuplicates = props.allowDuplicates === true;
@@ -261,6 +269,7 @@ export function TagInput(props: TagInputProps): ReactElement {
     <Box style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}
@@ -431,10 +440,10 @@ export function TagInput(props: TagInputProps): ReactElement {
                 opacity: isBeingDragged ? 0.45 : 1,
                 cursor: canReorder && !isEditing ? "grab" : undefined,
                 boxShadow: showDropLine
-                  ? `${isRtl ? "2px" : "-2px"} 0 0 0 ${schemeTokens.ramps.brand.step9}`
+                  ? `${isRtl ? "2px" : "-2px"} 0 0 0 ${fieldTokens.ramps.brand.step9}`
                   : undefined,
                 borderRadius: showDropGhost ? tokens.radii.sm : undefined,
-                backgroundColor: showDropGhost ? schemeTokens.ramps.brand.step3 : undefined,
+                backgroundColor: showDropGhost ? fieldTokens.ramps.brand.step3 : undefined,
                 animation: reducedMotion
                   ? undefined
                   : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -495,7 +504,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                       fontFamily,
                       fontSize: tokens.typography.sm.fontSize,
                       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                      color: schemeTokens.ramps.neutral.step12,
+                      color: fieldTokens.ramps.neutral.step12,
                       padding: 0,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-edit-${tag}` : undefined}
@@ -572,7 +581,7 @@ export function TagInput(props: TagInputProps): ReactElement {
             backgroundColor: "transparent",
             fontFamily,
             fontSize: inputFontSize,
-            color: schemeTokens.ramps.neutral.step12,
+            color: fieldTokens.ramps.neutral.step12,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={draft}

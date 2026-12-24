@@ -3,7 +3,13 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import { isComposingKeyEvent, UnicodeTextHelper, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
@@ -62,6 +68,13 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const currentValue = fieldState.value;
   const { focused } = fieldState;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputRadius = InputSurfaceStyleResolver.resolveRadius(
     tokens,
     props.shape ?? config.defaults.input.shape,
@@ -264,6 +277,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
@@ -320,7 +334,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: schemeTokens.foreground,
+            color: fieldTokens.foreground,
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
@@ -352,8 +366,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
               paddingBlock: 2,
               paddingInline: 6,
               borderRadius: tokens.radii.sm,
-              backgroundColor: schemeTokens.ramps.neutral.step12,
-              color: schemeTokens.ramps.neutral.step1,
+              backgroundColor: fieldTokens.ramps.neutral.step12,
+              color: fieldTokens.ramps.neutral.step1,
               pointerEvents: "none",
             }}
             testId={props.testId !== undefined ? `${props.testId}-resize-hud` : undefined}
@@ -480,8 +494,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
                 borderRadius: 2,
                 backgroundColor:
                   verticalResize.isResizing || horizontalResize.isResizing
-                    ? schemeTokens.ramps.brand.step9
-                    : schemeTokens.foregroundMuted,
+                    ? fieldTokens.ramps.brand.step9
+                    : fieldTokens.foregroundMuted,
                 opacity: verticalResize.isResizing || horizontalResize.isResizing ? 1 : 0.55,
               }}
             />

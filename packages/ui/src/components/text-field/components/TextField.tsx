@@ -9,7 +9,13 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -44,6 +50,13 @@ export function TextField(props: TextFieldProps): ReactElement {
   const size = props.size ?? "md";
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const isInvalid = props.invalid === true || formField?.invalid === true;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
   const isRequired = props.required === true || formField?.required === true;
@@ -168,7 +181,7 @@ export function TextField(props: TextFieldProps): ReactElement {
       borderWidth: 0,
       outline: "none",
       backgroundColor: "transparent",
-      color: schemeTokens.foreground,
+      color: fieldTokens.foreground,
       fontFamily,
       fontSize: metrics.fontSize,
       lineHeight: `${String(metrics.lineHeight)}px`,
@@ -177,7 +190,7 @@ export function TextField(props: TextFieldProps): ReactElement {
       paddingInline: 0,
       boxSizing: "border-box",
     }),
-    [schemeTokens.foreground, fontFamily, metrics.fontSize, metrics.lineHeight, isFloating],
+    [fieldTokens.foreground, fontFamily, metrics.fontSize, metrics.lineHeight, isFloating],
   );
 
   return (
@@ -205,6 +218,7 @@ export function TextField(props: TextFieldProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={metrics.radius}
@@ -238,10 +252,10 @@ export function TextField(props: TextFieldProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               flexShrink: 0,
-              color: schemeTokens.foregroundMuted,
+              color: fieldTokens.foregroundMuted,
             }}
           >
-            <TextSlot content={props.prefix} style={{ color: schemeTokens.foregroundMuted }} />
+            <TextSlot content={props.prefix} style={{ color: fieldTokens.foregroundMuted }} />
           </Box>
         ) : null}
 
@@ -267,7 +281,7 @@ export function TextField(props: TextFieldProps): ReactElement {
                 fontSize: isFloated ? tokens.typography.xs.fontSize : metrics.fontSize,
                 lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: isInvalid ? schemeTokens.ramps.danger.step11 : schemeTokens.foregroundMuted,
+                color: isInvalid ? fieldTokens.ramps.danger.step11 : fieldTokens.foregroundMuted,
                 pointerEvents: "none",
                 transition: floatingLabelTransition,
               }}
@@ -326,15 +340,13 @@ export function TextField(props: TextFieldProps): ReactElement {
               flexShrink: 0,
               borderWidth: 0,
               borderRadius: tokens.radii.full,
-              backgroundColor: clearHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
+              backgroundColor: clearHovered ? fieldTokens.ramps.neutral.step3 : "transparent",
               color:
-                clearHovered || clearFocused
-                  ? schemeTokens.foreground
-                  : schemeTokens.foregroundMuted,
+                clearHovered || clearFocused ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: clearFocused
                 ? SurfaceEffectsResolver.resolveFocusRingShadow(
                     config.interaction.focusRing,
-                    schemeTokens,
+                    fieldTokens,
                   )
                 : undefined,
               outline: "none",
@@ -361,10 +373,10 @@ export function TextField(props: TextFieldProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               flexShrink: 0,
-              color: schemeTokens.foregroundMuted,
+              color: fieldTokens.foregroundMuted,
             }}
           >
-            <TextSlot content={props.suffix} style={{ color: schemeTokens.foregroundMuted }} />
+            <TextSlot content={props.suffix} style={{ color: fieldTokens.foregroundMuted }} />
           </Box>
         ) : null}
       </SurfaceFrame>

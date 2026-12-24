@@ -110,14 +110,14 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
     return (
       <label style={studioInlineStyles.row}>
         <span>
-          {label}: <strong>{value}</strong>
+          {label}: <strong>{value ?? "auto"}</strong>
         </span>
         <input
           type="range"
           min={min}
           max={max}
           step={step}
-          value={value}
+          value={value ?? 0}
           onChange={(event) => {
             controller.patchControl(key, Number(event.target.value));
           }}
@@ -724,6 +724,9 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
             {renderColor("Overlay Scrim Light", "scrimLight", true)}
             {renderColor("Overlay Scrim Dark", "scrimDark", true)}
             {renderBool("Preserve Brand Seed", "preserveBrandSeed")}
+            {renderBool("Wide Gamut (P3)", "wideGamut")}
+            {renderBool("Hue-Tinted Neutrals", "hueTintedNeutrals")}
+            {renderBool("Respect System Contrast", "respectSystemContrast")}
           </div>
         ) : undefined}
 
@@ -810,18 +813,24 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
             {renderRange("Weight Bold", "weightBold", 100, 900, 50)}
             {renderRange("Line Height Scale", "lineHeightScale", 1, 2, 0.05)}
             {renderRange("Letter Spacing Offset", "letterSpacingOffset", -0.05, 0.1, 0.005)}
+            {renderRange("Heading Letter Spacing", "headingLetterSpacing", -0.1, 0.2, 0.005)}
             {renderSelect("Heading Transform", "headingTransform", ["none", "uppercase"])}
             {renderSelect("UI Transform", "uiTransform", ["none", "uppercase"])}
             {renderBool("Tabular Numerals", "tabularNumerals")}
             {renderBool("Optical Sizing", "opticalSizing")}
             {renderRange("Max Font Scale", "maxFontScale", 1, 3, 0.1)}
+            {renderBool("Prevent Weight Shift", "preventWeightShift")}
+            {renderSelect("Heading Text Wrap", "textWrapHeadings", ["balance", "wrap"])}
+            {renderSelect("Body Text Wrap", "textWrapBody", ["pretty", "wrap"])}
             {renderRange("Spacing Unit (px)", "spacingUnit", 2, 16, 1)}
             {renderRange("Radius Base (px)", "radiusBase", 0, 40, 1)}
             {renderRange("Radius Multiplier", "radiusMultiplier", 0, 3, 0.05)}
             {renderSelect("Density", "density", ["compact", "comfortable", "spacious"])}
             {renderBool("Concentric Radius", "concentricRadius")}
+            {renderRange("Concentric Radius Floor", "concentricRadiusFloor", 0, 16, 1)}
+            {renderBool("Optical Icon Padding", "opticalIconPadding")}
             {renderRange("Touch Target Min", "touchTargetMin", 32, 64, 2)}
-            {renderRange("Control Height Ratio", "controlHeightRatio", 1.5, 4, 0.1)}
+            {renderRange("Control Height Ratio", "controlHeightRatio", 0.5, 2, 0.05)}
             {renderRange("Border Radius Cap", "borderRadiusCap", 0, 120, 2)}
           </div>
         ) : undefined}
@@ -850,6 +859,8 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
             {renderText("Easing Standard (x1,y1,x2,y2)", "easingStandard")}
             {renderSelect("Reduced Motion", "reducedMotion", ["system", "fade", "instant"])}
             {renderBool("Layout Transitions", "layoutTransitions")}
+            {renderBool("Atomic Theme Switch", "atomicThemeSwitch")}
+            {renderBool("Pause Offscreen Animations", "pauseOffscreenAnimations")}
             {renderRange("Press Scale", "pressScale", 0.85, 1, 0.01)}
             {renderRange("Press Opacity", "pressOpacity", 0.5, 1, 0.02)}
             {renderSelect("Press Effect", "pressEffect", [
@@ -874,6 +885,22 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
               "crisp",
             ])}
             {renderSelect("Audio Profile", "audioProfile", ["none", "subtle", "tactile"])}
+            {renderRange("Press Drag Slop (px)", "pressDragSlopPx", 0, 24, 1)}
+            {renderRange(
+              "Ignore Mouse After Touch (ms)",
+              "pressTouchSyntheticMouseDelayMs",
+              0,
+              1000,
+              20,
+            )}
+            {renderBool("Open Menus On Pointer Down", "menuOpenOnPointerDown")}
+            {renderSelect("Overlay Outside Press", "overlayOutsidePressMode", [
+              "pass-through",
+              "consume",
+            ])}
+            {renderBool("Keyboard Shortcuts", "shortcutsEnabled")}
+            {renderRange("Shortcut Chord Timeout (ms)", "shortcutsChordTimeoutMs", 200, 3000, 50)}
+            {renderBool("Diagnostics", "diagnostics")}
 
             <div
               style={{
@@ -991,10 +1018,15 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
               "web-style",
               "native-style",
             ])}
+            {renderText("CSS Layer", "cssLayer")}
+            {renderBool("Top Layer", "topLayer")}
+            {renderSelect("Anchor Positioning", "anchorPositioning", ["hybrid", "js-only"])}
+            {renderBool("Container Queries", "containerQueries")}
             {renderRange("Icon Stroke Width", "iconStrokeWidth", 1, 3, 0.25)}
             {renderSelect("Icon Line Cap", "iconLineCap", ["round", "square"])}
             {renderBool("Icon Optical Weight", "iconOpticalWeightMatch")}
             {renderRange("Icon Default Size", "iconDefaultSize", 12, 32, 2)}
+            {renderBool("Mirror Directional Icons", "iconAutoMirrorDirectional")}
             {renderSelect("Default Button Emphasis", "defaultButtonEmphasis", [
               "solid",
               "soft",
@@ -1093,6 +1125,29 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
               "none",
             ])}
             {renderSelect("First Day Of Week", "defaultFirstDayOfWeek", [0, 1, 2, 3, 4, 5, 6])}
+            {renderText("Button Radius", "tokenButtonRadius")}
+            {renderText("Input Radius", "tokenInputRadius")}
+            {renderText("Card Radius", "tokenCardRadius")}
+            {renderText("Modal Radius", "tokenModalRadius")}
+            {renderText("Popover Radius", "tokenPopoverRadius")}
+            {renderText("Toast Radius", "tokenToastRadius")}
+            {renderBool("Stack Toasts", "defaultToastStacked")}
+            {renderText("Toast Hotkey", "defaultToastHotkey")}
+            {renderBool("Segmented Date Input", "defaultDateSegmented")}
+            {renderText("Calendar System", "defaultDateCalendar")}
+            {renderText("Time Zone", "defaultDateTimeZone")}
+            {renderRange("Tooltip Warmup (ms)", "defaultTooltipWarmupDelayMs", 0, 2000, 50)}
+            {renderRange("Tooltip Cooldown (ms)", "defaultTooltipCooldownMs", 0, 2000, 50)}
+            {renderBool("Native Progressive Select", "defaultSelectNativeProgressive")}
+            {renderSelect("Form Validation Mode", "defaultFormFieldValidationMode", [
+              "onBlur",
+              "onChange",
+              "onSubmit",
+              "eager",
+            ])}
+            {renderText("Button Background", "tokenButtonBg")}
+            {renderText("Input Background", "tokenInputBg")}
+            {renderText("Card Background", "tokenCardBg")}
           </div>
         ) : undefined}
 

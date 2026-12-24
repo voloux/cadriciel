@@ -12,7 +12,13 @@ import {
   TextPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import {
@@ -64,6 +70,13 @@ export function Combobox(props: ComboboxProps): ReactElement {
   const isCreatable = props.creatable === true;
   const debounceMs = Math.max(0, props.debounceMs ?? 180);
   const emphasis = config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputRadius = InputSurfaceStyleResolver.resolveRadius(
     tokens,
     props.shape ?? config.defaults.input.shape,
@@ -278,6 +291,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={state.focused}
         radius={inputRadius}
         state={inputSurfaceState}
@@ -330,7 +344,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: schemeTokens.foreground,
+            color: fieldTokens.foreground,
             fontFamily,
             fontSize: tokens.typography.sm.fontSize,
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
@@ -353,7 +367,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
             padding: 0,
             borderWidth: 0,
             backgroundColor: "transparent",
-            color: schemeTokens.foregroundMuted,
+            color: fieldTokens.foregroundMuted,
             cursor: isDisabled ? "not-allowed" : "pointer",
           }}
           testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}

@@ -9,7 +9,13 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -70,6 +76,13 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
   const currentValue = state.value;
   const { revealed, focused, detectedCapsLock } = state;
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputRadius = InputSurfaceStyleResolver.resolveRadius(
     tokens,
     props.shape ?? config.defaults.input.shape,
@@ -177,6 +190,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={focused}
         invalid={isInvalid}
         radius={inputRadius}
@@ -228,7 +242,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             borderWidth: 0,
             outline: "none",
             backgroundColor: "transparent",
-            color: schemeTokens.foreground,
+            color: fieldTokens.foreground,
             fontFamily,
             fontSize: inputFontSize,
             lineHeight: `${String(inputLineHeight)}px`,
@@ -249,8 +263,8 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
               letterSpacing: "0.06em",
-              color: schemeTokens.ramps.warning.step11,
-              backgroundColor: schemeTokens.ramps.warning.step3,
+              color: fieldTokens.ramps.warning.step11,
+              backgroundColor: fieldTokens.ramps.warning.step3,
               borderRadius: tokens.radii.full,
               paddingInline: tokens.spacing["2"] ?? 8,
               paddingBlock: 2,
@@ -300,15 +314,13 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             justifyContent: "center",
             borderWidth: 0,
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-            backgroundColor: toggleHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
+            backgroundColor: toggleHovered ? fieldTokens.ramps.neutral.step3 : "transparent",
             color:
-              toggleHovered || toggleFocused
-                ? schemeTokens.foreground
-                : schemeTokens.foregroundMuted,
+              toggleHovered || toggleFocused ? fieldTokens.foreground : fieldTokens.foregroundMuted,
             boxShadow: toggleFocused
               ? SurfaceEffectsResolver.resolveFocusRingShadow(
                   config.interaction.focusRing,
-                  schemeTokens,
+                  fieldTokens,
                 )
               : undefined,
             outline: "none",

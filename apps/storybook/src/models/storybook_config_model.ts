@@ -213,6 +213,9 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       scrimLight: resolved.color.scrim.light ?? "",
       scrimDark: resolved.color.scrim.dark ?? "",
       preserveBrandSeed: resolved.color.preserveBrandSeed,
+      wideGamut: resolved.color.wideGamut,
+      hueTintedNeutrals: resolved.color.hueTintedNeutrals,
+      respectSystemContrast: resolved.color.respectSystemContrast,
 
       material: resolved.surface.material,
       translucencyOpacity: resolved.surface.translucency.opacity,
@@ -247,15 +250,20 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       weightBold: resolved.typography.weights.bold,
       lineHeightScale: resolved.typography.lineHeightScale,
       letterSpacingOffset: resolved.typography.letterSpacingOffset,
-      headingLetterSpacing: resolved.typography.headingLetterSpacing ?? 0,
+      headingLetterSpacing: resolved.typography.headingLetterSpacing,
       headingTransform: resolved.typography.headingTransform,
       uiTransform: resolved.typography.uiTransform,
       tabularNumerals: resolved.typography.tabularNumerals,
       opticalSizing: resolved.typography.opticalSizing,
       maxFontScale: resolved.typography.maxFontScale,
+      preventWeightShift: resolved.typography.preventWeightShift,
+      textWrapHeadings: resolved.typography.textWrapHeadings,
+      textWrapBody: resolved.typography.textWrapBody,
 
       density: resolved.geometry.density,
       concentricRadius: resolved.geometry.concentricRadius,
+      concentricRadiusFloor: resolved.geometry.concentricRadiusFloor,
+      opticalIconPadding: resolved.geometry.opticalIconPadding,
       touchTargetMin: resolved.geometry.touchTargetMin,
       controlHeightRatio: resolved.geometry.controlHeightRatio,
       borderRadiusCap: resolved.geometry.borderRadiusCap,
@@ -277,6 +285,8 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       easingStandard: resolved.motion.easing.standard.join(", "),
       reducedMotion: resolved.motion.reducedMotion,
       layoutTransitions: resolved.motion.layoutTransitions,
+      atomicThemeSwitch: resolved.motion.atomicThemeSwitch,
+      pauseOffscreenAnimations: resolved.motion.pauseOffscreenAnimations,
 
       pressScale: resolved.interaction.press.scale,
       pressOpacity: resolved.interaction.press.opacity,
@@ -315,6 +325,13 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       scrubbingCoarseMultiplier: resolved.interaction.scrubbing.coarseMultiplier,
       scrubbingHoldRepeatDelayMs: resolved.interaction.scrubbing.holdRepeatDelayMs,
       scrubbingHoldRepeatIntervalMs: resolved.interaction.scrubbing.holdRepeatIntervalMs,
+      pressDragSlopPx: resolved.interaction.press.dragSlopPx,
+      pressTouchSyntheticMouseDelayMs: resolved.interaction.press.touchSyntheticMouseDelayMs,
+      menuOpenOnPointerDown: resolved.interaction.menuOpenOnPointerDown,
+      overlayOutsidePressMode: resolved.interaction.overlayOutsidePressMode,
+      shortcutsEnabled: resolved.interaction.shortcuts.enabled,
+      shortcutsChordTimeoutMs: resolved.interaction.shortcuts.chordTimeoutMs,
+      diagnostics: resolved.interaction.diagnostics,
 
       breakpointSm: resolved.layout.breakpoints.sm,
       breakpointMd: resolved.layout.breakpoints.md,
@@ -332,11 +349,16 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       zIndexTooltip: resolved.layout.zIndex.tooltip,
       scrollbar: resolved.layout.scrollbar,
       adaptivePresentation: resolved.layout.adaptivePresentation,
+      cssLayer: resolved.layout.cssLayer,
+      topLayer: resolved.layout.topLayer,
+      anchorPositioning: resolved.layout.anchorPositioning,
+      containerQueries: resolved.layout.containerQueries,
 
       iconStrokeWidth: resolved.icons.strokeWidth,
       iconLineCap: resolved.icons.lineCap,
       iconOpticalWeightMatch: resolved.icons.opticalWeightMatch,
       iconDefaultSize: resolved.icons.defaultSize,
+      iconAutoMirrorDirectional: resolved.icons.autoMirrorDirectionalIcons,
 
       defaultButtonEmphasis: resolved.defaults.button.emphasis,
       defaultButtonShape: resolved.defaults.button.shape,
@@ -367,6 +389,18 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       tokenModalRadius: resolved.defaults.tokens.modalRadius ?? "",
       tokenPopoverRadius: resolved.defaults.tokens.popoverRadius ?? "",
       tokenToastRadius: resolved.defaults.tokens.toastRadius ?? "",
+      defaultToastStacked: resolved.defaults.toast.stacked,
+      defaultToastHotkey: resolved.defaults.toast.hotkey,
+      defaultDateSegmented: resolved.defaults.date.segmented,
+      defaultDateCalendar: resolved.defaults.date.calendar,
+      defaultDateTimeZone: resolved.defaults.date.timeZone ?? "",
+      defaultTooltipWarmupDelayMs: resolved.defaults.tooltip.warmupDelayMs,
+      defaultTooltipCooldownMs: resolved.defaults.tooltip.cooldownMs,
+      defaultSelectNativeProgressive: resolved.defaults.select.nativeProgressive,
+      defaultFormFieldValidationMode: resolved.defaults.formField.validationMode,
+      tokenButtonBg: resolved.defaults.tokens.buttonBg ?? "",
+      tokenInputBg: resolved.defaults.tokens.inputBg ?? "",
+      tokenCardBg: resolved.defaults.tokens.cardBg ?? "",
     };
   }
 
@@ -377,26 +411,19 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
     const neutral = ConfigController.isValidColorInput(controls.neutralColor)
       ? controls.neutralColor
       : "#56606D";
-    const componentTokens = {
-      ...(StorybookConfigModel.#optionalToken(controls.tokenButtonRadius) !== undefined
-        ? { buttonRadius: StorybookConfigModel.#optionalToken(controls.tokenButtonRadius) }
-        : {}),
-      ...(StorybookConfigModel.#optionalToken(controls.tokenInputRadius) !== undefined
-        ? { inputRadius: StorybookConfigModel.#optionalToken(controls.tokenInputRadius) }
-        : {}),
-      ...(StorybookConfigModel.#optionalToken(controls.tokenCardRadius) !== undefined
-        ? { cardRadius: StorybookConfigModel.#optionalToken(controls.tokenCardRadius) }
-        : {}),
-      ...(StorybookConfigModel.#optionalToken(controls.tokenModalRadius) !== undefined
-        ? { modalRadius: StorybookConfigModel.#optionalToken(controls.tokenModalRadius) }
-        : {}),
-      ...(StorybookConfigModel.#optionalToken(controls.tokenPopoverRadius) !== undefined
-        ? { popoverRadius: StorybookConfigModel.#optionalToken(controls.tokenPopoverRadius) }
-        : {}),
-      ...(StorybookConfigModel.#optionalToken(controls.tokenToastRadius) !== undefined
-        ? { toastRadius: StorybookConfigModel.#optionalToken(controls.tokenToastRadius) }
-        : {}),
-    };
+    const componentTokens = Object.fromEntries(
+      Object.entries({
+        buttonBg: StorybookConfigModel.#optionalToken(controls.tokenButtonBg),
+        buttonRadius: StorybookConfigModel.#optionalToken(controls.tokenButtonRadius),
+        cardBg: StorybookConfigModel.#optionalToken(controls.tokenCardBg),
+        cardRadius: StorybookConfigModel.#optionalToken(controls.tokenCardRadius),
+        inputBg: StorybookConfigModel.#optionalToken(controls.tokenInputBg),
+        inputRadius: StorybookConfigModel.#optionalToken(controls.tokenInputRadius),
+        modalRadius: StorybookConfigModel.#optionalToken(controls.tokenModalRadius),
+        popoverRadius: StorybookConfigModel.#optionalToken(controls.tokenPopoverRadius),
+        toastRadius: StorybookConfigModel.#optionalToken(controls.tokenToastRadius),
+      }).filter(([, value]) => value !== undefined),
+    );
 
     return {
       $schema: "https://voloux.dev/schemas/config-v1.json",
@@ -471,6 +498,9 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
           dark: StorybookConfigModel.#optionalColor(controls.scrimDark),
         },
         preserveBrandSeed: controls.preserveBrandSeed,
+        wideGamut: controls.wideGamut,
+        hueTintedNeutrals: controls.hueTintedNeutrals,
+        respectSystemContrast: controls.respectSystemContrast,
       },
       surface: {
         material: controls.material,
@@ -529,16 +559,24 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
         },
         lineHeightScale: controls.lineHeightScale,
         letterSpacingOffset: controls.letterSpacingOffset,
-        headingLetterSpacing: Math.max(-0.1, Math.min(0.2, controls.headingLetterSpacing)),
+        headingLetterSpacing:
+          controls.headingLetterSpacing === undefined
+            ? undefined
+            : Math.max(-0.1, Math.min(0.2, controls.headingLetterSpacing)),
         headingTransform: controls.headingTransform,
         uiTransform: controls.uiTransform,
         tabularNumerals: controls.tabularNumerals,
         opticalSizing: controls.opticalSizing,
         maxFontScale: controls.maxFontScale,
+        preventWeightShift: controls.preventWeightShift,
+        textWrapHeadings: controls.textWrapHeadings,
+        textWrapBody: controls.textWrapBody,
       },
       geometryScale: {
         density: controls.density,
         concentricRadius: controls.concentricRadius,
+        concentricRadiusFloor: controls.concentricRadiusFloor,
+        opticalIconPadding: controls.opticalIconPadding,
         touchTargetMin: controls.touchTargetMin,
         controlHeightRatio: controls.controlHeightRatio,
         borderRadiusCap: controls.borderRadiusCap,
@@ -571,12 +609,16 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
         },
         reducedMotion: controls.reducedMotion,
         layoutTransitions: controls.layoutTransitions,
+        atomicThemeSwitch: controls.atomicThemeSwitch,
+        pauseOffscreenAnimations: controls.pauseOffscreenAnimations,
       },
       interaction: {
         press: {
           scale: controls.pressScale,
           opacity: controls.pressOpacity,
           effect: controls.pressEffect,
+          dragSlopPx: controls.pressDragSlopPx,
+          touchSyntheticMouseDelayMs: controls.pressTouchSyntheticMouseDelayMs,
         },
         hover: {
           lift: controls.hoverLift,
@@ -590,6 +632,13 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
           visibility: controls.focusRingVisibility,
         },
         disabledOpacity: controls.disabledOpacity,
+        menuOpenOnPointerDown: controls.menuOpenOnPointerDown,
+        overlayOutsidePressMode: controls.overlayOutsidePressMode,
+        shortcuts: {
+          enabled: controls.shortcutsEnabled,
+          chordTimeoutMs: controls.shortcutsChordTimeoutMs,
+        },
+        diagnostics: controls.diagnostics,
         haptics: controls.hapticsIntensity,
         audio: controls.audioProfile,
         gestures: {
@@ -646,12 +695,17 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
         },
         scrollbar: controls.scrollbar,
         adaptivePresentation: controls.adaptivePresentation,
+        cssLayer: controls.cssLayer,
+        topLayer: controls.topLayer,
+        anchorPositioning: controls.anchorPositioning,
+        containerQueries: controls.containerQueries,
       },
       icons: {
         strokeWidth: controls.iconStrokeWidth,
         lineCap: controls.iconLineCap,
         opticalWeightMatch: controls.iconOpticalWeightMatch,
         defaultSize: controls.iconDefaultSize,
+        autoMirrorDirectionalIcons: controls.iconAutoMirrorDirectional,
       },
       defaults: {
         button: {
@@ -679,11 +733,26 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
         tabs: { variant: controls.defaultTabsVariant },
         avatar: { shape: controls.defaultAvatarShape },
         sheet: { backdropBlur: controls.defaultSheetBackdropBlur },
-        toast: { position: controls.defaultToastPosition },
+        toast: {
+          position: controls.defaultToastPosition,
+          stacked: controls.defaultToastStacked,
+          hotkey: controls.defaultToastHotkey,
+        },
+        tooltip: {
+          warmupDelayMs: controls.defaultTooltipWarmupDelayMs,
+          cooldownMs: controls.defaultTooltipCooldownMs,
+        },
+        select: { nativeProgressive: controls.defaultSelectNativeProgressive },
+        formField: { validationMode: controls.defaultFormFieldValidationMode },
         switch: { shape: controls.defaultSwitchShape },
         chip: { shape: controls.defaultChipShape },
         link: { tone: controls.defaultLinkTone, underline: controls.defaultLinkUnderline },
-        date: { firstDayOfWeek: controls.defaultFirstDayOfWeek },
+        date: {
+          firstDayOfWeek: controls.defaultFirstDayOfWeek,
+          segmented: controls.defaultDateSegmented,
+          calendar: controls.defaultDateCalendar,
+          timeZone: StorybookConfigModel.#optionalToken(controls.defaultDateTimeZone),
+        },
         ...(Object.keys(componentTokens).length > 0 ? { tokens: componentTokens } : {}),
       },
     };

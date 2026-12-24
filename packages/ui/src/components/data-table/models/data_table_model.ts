@@ -96,7 +96,6 @@ export class DataTableModel<
       hoveredRowId: null,
       hoveredControlKey: null,
       focusedControlKey: null,
-      filterFocused: false,
       resizingColumnId: null,
       draggingColumnId: null,
       columnDropTargetId: null,
@@ -265,7 +264,6 @@ export class DataTableModel<
     readonly hoveredRowId: string | null;
     readonly hoveredControlKey: string | null;
     readonly focusedControlKey: string | null;
-    readonly filterFocused: boolean;
     readonly resizingColumnId: string | null;
     readonly draggingColumnId: string | null;
     readonly columnDropTargetId: string | null;
@@ -399,7 +397,6 @@ export class DataTableModel<
       hoveredRowId: params.hoveredRowId,
       hoveredControlKey: params.hoveredControlKey,
       focusedControlKey: params.focusedControlKey,
-      filterFocused: params.filterFocused,
       resizingColumnId: params.resizingColumnId,
       draggingColumnId: params.draggingColumnId,
       columnDropTargetId: params.columnDropTargetId,
@@ -725,12 +722,6 @@ export class DataTableModel<
     );
   }
 
-  setFilterFocused(focused: boolean): void {
-    this.updateState((prev) =>
-      prev.filterFocused === focused ? prev : { ...prev, filterFocused: focused },
-    );
-  }
-
   setResizingColumnId(columnId: string | null): void {
     this.updateState((prev) =>
       prev.resizingColumnId === columnId ? prev : { ...prev, resizingColumnId: columnId },
@@ -816,7 +807,6 @@ export class DataTableModel<
       hoveredRowId: prev.hoveredRowId,
       hoveredControlKey: prev.hoveredControlKey,
       focusedControlKey: prev.focusedControlKey,
-      filterFocused: prev.filterFocused,
       resizingColumnId: prev.resizingColumnId,
       draggingColumnId: prev.draggingColumnId,
       columnDropTargetId: prev.columnDropTargetId,

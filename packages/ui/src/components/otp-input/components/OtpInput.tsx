@@ -3,7 +3,13 @@ import { useCallback, useContext, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextInputPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
@@ -35,6 +41,13 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const isControlled = props.value !== undefined;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const describedBy = formField?.describedBy;
 
   const cellNodesRef = useRef<Map<number, unknown>>(new Map());
@@ -129,6 +142,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
         return (
           <SurfaceFrame
             emphasis={emphasis}
+            fill={fieldFill}
             focused={isFocused}
             invalid={isInvalid}
             key={slot.id}
@@ -202,7 +216,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
                 fontSize: cellFontSize,
                 fontVariantNumeric: "tabular-nums",
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                color: schemeTokens.ramps.neutral.step12,
+                color: fieldTokens.ramps.neutral.step12,
                 animation:
                   cellValue.length > 0 && !reducedMotion
                     ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"

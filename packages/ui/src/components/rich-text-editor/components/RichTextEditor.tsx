@@ -3,7 +3,13 @@ import { useCallback, useContext, useId, useMemo, useRef, useSyncExternalStore }
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, RichTextInputPrimitive, richTextInputMode } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { InputSurfaceStyleResolver } from "../../../shared/index.js";
@@ -46,6 +52,13 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const isControlled = props.value !== undefined;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: isInvalid ? "danger" : "neutral",
+    fill: fieldFill,
+  });
   const inputId = props.id ?? formField?.fieldId ?? `vx-rich-text-${generatedId}`;
   const slashMenuId = `${inputId}-slash-menu`;
   const countId = `${inputId}-count`;
@@ -94,8 +107,8 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   }, []);
 
   const theme = useMemo(
-    () => RichTextEditorStyleResolver.theme(config, tokens, schemeTokens),
-    [config, tokens, schemeTokens],
+    () => RichTextEditorStyleResolver.theme(config, tokens, fieldTokens),
+    [config, tokens, fieldTokens],
   );
   const heights = RichTextEditorStyleResolver.surfaceHeights(theme, props.minRows, props.maxRows);
   const actions = useMemo(
@@ -195,6 +208,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     <Box style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={ui.focused}
         invalid={isInvalid}
         radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape, true)}

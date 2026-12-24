@@ -12,7 +12,13 @@ import {
   TextPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
@@ -283,6 +289,13 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
   } else if (!state.open) {
     triggerTone = "neutral";
   }
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: triggerTone,
+    fill: fieldFill,
+  });
 
   let dropdownAnimation: string | undefined;
   if (!reducedMotion) {
@@ -322,6 +335,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
         <SurfaceFrame
           as="span"
           emphasis={emphasis}
+          fill={fieldFill}
           focused={state.triggerFocused}
           invalid={isInvalid}
           radius={triggerRadius}
@@ -379,8 +393,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               backgroundColor: "transparent",
               color:
                 state.selectedOption !== undefined
-                  ? schemeTokens.foreground
-                  : schemeTokens.foregroundMuted,
+                  ? fieldTokens.foreground
+                  : fieldTokens.foregroundMuted,
               fontFamily: uiFontFamily,
               fontSize: typo.fontSize,
               lineHeight: `${String(typo.lineHeight)}px`,
@@ -455,6 +469,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
           <SurfaceFrame
             as="span"
             emphasis={emphasis}
+            fill={fieldFill}
             radius={triggerRadius}
             state={triggerSurfaceState}
             style={{
@@ -486,8 +501,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                 lineHeight: `${String(typo.lineHeight)}px`,
                 color:
                   state.selectedOption !== undefined
-                    ? schemeTokens.foreground
-                    : schemeTokens.foregroundMuted,
+                    ? fieldTokens.foreground
+                    : fieldTokens.foregroundMuted,
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
@@ -503,7 +518,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               tier="micro"
             >
               <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-                <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
+                <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size={16} />
               </Box>
             </MotionView>
           </SurfaceFrame>

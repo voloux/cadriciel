@@ -8,5 +8,4 @@ export interface FilterBarState {
   readonly optionPickerOpen: boolean;
   readonly hoveredControlKey: string | null;
   readonly focusedControlKey: string | null;
-  readonly searchFocused: boolean;
 }

@@ -27,13 +27,9 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import {
-  ButtonRadiusResolver,
-  DomInteractionController,
-  InputSurfaceStyleResolver,
-  TextSlot,
-} from "../../../shared/index.js";
+import { ButtonRadiusResolver, DomInteractionController, TextSlot } from "../../../shared/index.js";
 import { Pagination } from "../../pagination/index.js";
+import { TextField } from "../../text-field/index.js";
 import { EXPAND_COLUMN_WIDTH } from "../constants/expand_column_width.js";
 import { GRIP_COLUMN_WIDTH } from "../constants/grip_column_width.js";
 import { SELECT_COLUMN_WIDTH } from "../constants/select_column_width.js";
@@ -1289,98 +1285,21 @@ export function DataTable<
                 minWidth: 0,
               }}
             >
-              <Box
-                style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: tokens.spacing["1.5"] ?? 6,
-                  flex: 1,
-                  maxWidth: 280,
-                  height: tokens.controlHeights.sm,
-                  paddingInline: tokens.spacing["2.5"] ?? 10,
-                  borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: schemeTokens.borderStrong,
-                  backgroundColor: schemeTokens.canvas,
-                  // The input drops its own outline, so the field frame carries the ring.
-                  boxShadow: state.filterFocused ? focusRingShadow : undefined,
-                  boxSizing: "border-box",
+              <TextField
+                ariaLabel="Filter rows"
+                clearable
+                clearLabel="Clear filter"
+                inputType="search"
+                onChange={(nextValue) => {
+                  controller.handleFilterChange(nextValue, onFilterChange);
                 }}
-              >
-                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
-                <TextInputPrimitive
-                  ariaLabel="Filter rows"
-                  inputType="search"
-                  onBlur={() => {
-                    controller.setFilterFocused(false);
-                  }}
-                  onChangeText={(nextValue) => {
-                    controller.handleFilterChange(nextValue, onFilterChange);
-                  }}
-                  onFocus={() => {
-                    controller.setFilterFocused(true);
-                  }}
-                  placeholder={props.filterPlaceholder ?? "Filter rows…"}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    height: "100%",
-                    borderWidth: 0,
-                    outline: "none",
-                    backgroundColor: "transparent",
-                    color: schemeTokens.foreground,
-                    fontFamily,
-                    fontSize: tokens.typography.sm.fontSize,
-                    boxSizing: "border-box",
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-filter` : undefined}
-                  value={state.activeFilterText}
-                />
-                {state.activeFilterText.length > 0 ? (
-                  <PressablePrimitive
-                    ariaLabel="Clear filter"
-                    onBlur={() => {
-                      controller.clearFocusedControlKey("filter-clear");
-                    }}
-                    onFocus={() => {
-                      controller.focusControl("filter-clear", focusModality.shouldShowFocusRing());
-                    }}
-                    onHoverIn={() => {
-                      controller.setHoveredControlKey("filter-clear");
-                    }}
-                    onHoverOut={() => {
-                      controller.clearHoveredControlKey("filter-clear");
-                    }}
-                    onPress={() => {
-                      controller.handleFilterChange("", onFilterChange);
-                    }}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      width: 20,
-                      height: 20,
-                      padding: 0,
-                      borderRadius: tokens.radii.full,
-                      borderWidth: 0,
-                      outlineStyle: "none",
-                      backgroundColor:
-                        state.hoveredControlKey === "filter-clear"
-                          ? schemeTokens.ramps.neutral.step3
-                          : "transparent",
-                      boxShadow:
-                        state.focusedControlKey === "filter-clear" ? focusRingShadow : undefined,
-                      color: schemeTokens.foregroundMuted,
-                    }}
-                    testId={props.testId !== undefined ? `${props.testId}-filter-clear` : undefined}
-                    type="button"
-                  >
-                    <Icon name="x-lg" size={12} />
-                  </PressablePrimitive>
-                ) : null}
-              </Box>
+                placeholder={props.filterPlaceholder ?? "Filter rows…"}
+                prefix={<Icon name="search" size={14} />}
+                size="sm"
+                style={{ flex: 1, maxWidth: 280 }}
+                testId={props.testId !== undefined ? `${props.testId}-filter` : undefined}
+                value={state.activeFilterText}
+              />
               <Box
                 style={{
                   display: "inline-flex",

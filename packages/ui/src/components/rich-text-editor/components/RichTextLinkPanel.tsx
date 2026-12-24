@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useRef } from "react";
 
-import {
-  Box,
-  Icon,
-  PressablePrimitive,
-  TextInputPrimitive,
-  TextPrimitive,
-} from "@voloux/ui/primitives";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { TextField } from "../../text-field/index.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
 import { RichTextEditorStyleResolver } from "../styles/rich_text_editor_style_resolver.js";
 
 import type { ReactElement } from "react";
 
-import type { TextInputKeyEvent } from "@voloux/ui/primitives";
+import type { PrimitiveKeyEvent } from "@voloux/ui/primitives";
 
 import type { RichTextLinkPanelProps } from "../types/rich_text_link_panel_props.js";
 
@@ -50,7 +45,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
   }, [isEditing, needsText]);
 
   const handleKeyDown = useCallback(
-    (event: TextInputKeyEvent): void => {
+    (event: PrimitiveKeyEvent): void => {
       if (event.key === "Escape") {
         event.preventDefault();
         onCancel();
@@ -129,34 +124,35 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
   return (
     <Box
       ariaLabel={draft.editing ? "Edit link" : "Insert link"}
+      onKeyDown={handleKeyDown}
       role="group"
       style={RichTextEditorStyleResolver.panelStyle(schemeTokens)}
       testId={testIdFor("editor")}
     >
       {draft.needsText ? (
-        <TextInputPrimitive
+        <TextField
           ariaLabel="Link text"
-          onChangeText={onChangeText}
-          onKeyDown={handleKeyDown}
+          onChange={onChangeText}
           onSubmit={submit}
           placeholder="Text to display"
           ref={textInput}
-          style={RichTextEditorStyleResolver.panelInputStyle(config, tokens, schemeTokens, false)}
+          size="sm"
+          style={RichTextEditorStyleResolver.PANEL_FIELD_STYLE}
           testId={testIdFor("text")}
           value={draft.text}
         />
       ) : null}
-      <TextInputPrimitive
-        ariaInvalid={!valid}
+      <TextField
         ariaLabel="Link URL"
         inputMode="url"
         inputType="url"
-        onChangeText={onChangeHref}
-        onKeyDown={handleKeyDown}
+        invalid={!valid}
+        onChange={onChangeHref}
         onSubmit={submit}
         placeholder="Paste or type a link"
         ref={hrefInput}
-        style={RichTextEditorStyleResolver.panelInputStyle(config, tokens, schemeTokens, !valid)}
+        size="sm"
+        style={RichTextEditorStyleResolver.PANEL_FIELD_STYLE}
         testId={testIdFor("url")}
         value={draft.href}
       />

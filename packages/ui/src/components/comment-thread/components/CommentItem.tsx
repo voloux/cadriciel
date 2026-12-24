@@ -2,16 +2,11 @@ import { useEffect, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
-import {
-  Box,
-  Icon,
-  PressablePrimitive,
-  TextInputPrimitive,
-  TextPrimitive,
-} from "@voloux/ui/primitives";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
+import { TextField } from "../../text-field/index.js";
 import { CommentItemController } from "../controllers/comment_item_controller.js";
 import { CommentItemStyleResolver } from "../styles/comment_item_style_resolver.js";
 import { countNestedReplies } from "../utils/count_nested_replies.js";
@@ -174,9 +169,9 @@ export function CommentItem(props: CommentItemProps): ReactElement {
             style={styles.replyComposerRowStyle}
             testId={testId !== undefined ? `${testId}-reply-composer-${comment.id}` : undefined}
           >
-            <TextInputPrimitive
+            <TextField
               ariaLabel={`Reply to ${comment.author}`}
-              onChangeText={(nextDraft) => {
+              onChange={(nextDraft) => {
                 controller.setReplyDraft(nextDraft);
               }}
               onSubmit={() => {
@@ -184,7 +179,8 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               }}
               placeholder="Write a reply..."
               ref={replyInputRef}
-              style={styles.replyInputStyle}
+              size="sm"
+              style={{ flex: 1, minWidth: 0 }}
               testId={testId !== undefined ? `${testId}-reply-input-${comment.id}` : undefined}
               value={state.replyDraft}
             />

@@ -1,8 +1,4 @@
-import {
-  ButtonRadiusResolver,
-  FontWeightStyleResolver,
-  InputSurfaceStyleResolver,
-} from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle, RichTextInputTheme } from "@voloux/ui/primitives";
@@ -137,6 +133,15 @@ export class RichTextEditorStyleResolver {
     };
   }
 
+  /** Fields of the link panel share the row and wrap when it gets narrow. */
+  static readonly PANEL_FIELD_STYLE: PrimitiveStyle = {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 140,
+    width: "auto",
+    minWidth: 0,
+  };
+
   static panelStyle(schemeTokens: SchemeTokenSet): PrimitiveStyle {
     return {
       display: "flex",
@@ -151,31 +156,6 @@ export class RichTextEditorStyleResolver {
       borderStyle: "solid",
       borderBottomColor: schemeTokens.ramps.neutral.step5,
       backgroundColor: schemeTokens.ramps.neutral.step2,
-    };
-  }
-
-  static panelInputStyle(
-    config: ResolvedVolouxConfig,
-    tokens: CompiledTokenSet,
-    schemeTokens: SchemeTokenSet,
-    invalid: boolean,
-  ): PrimitiveStyle {
-    return {
-      flexGrow: 1,
-      flexShrink: 1,
-      flexBasis: 140,
-      minWidth: 0,
-      height: 28,
-      paddingInline: 8,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: invalid ? schemeTokens.ramps.danger.step8 : schemeTokens.borderSubtle,
-      borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm"),
-      backgroundColor: schemeTokens.surface,
-      color: schemeTokens.foreground,
-      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-      fontSize: tokens.typography.sm.fontSize,
-      outline: "none",
     };
   }
 

@@ -28,7 +28,6 @@ export interface DataTableViewState<
   readonly hoveredRowId: string | null;
   readonly hoveredControlKey: string | null;
   readonly focusedControlKey: string | null;
-  readonly filterFocused: boolean;
   readonly resizingColumnId: string | null;
   readonly draggingColumnId: string | null;
   readonly columnDropTargetId: string | null;

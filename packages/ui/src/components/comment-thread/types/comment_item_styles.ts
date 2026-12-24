@@ -17,7 +17,6 @@ export interface CommentItemStyles {
   readonly replyToggleButtonStyle: PrimitiveStyle;
   readonly replyToggleTextStyle: PrimitiveStyle;
   readonly replyComposerRowStyle: PrimitiveStyle;
-  readonly replyInputStyle: PrimitiveStyle;
   readonly replySubmitButtonStyle: PrimitiveStyle;
   readonly replySubmitTextStyle: PrimitiveStyle;
   readonly repliesRowStyle: PrimitiveStyle;

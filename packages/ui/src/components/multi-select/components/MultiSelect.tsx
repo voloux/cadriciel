@@ -12,7 +12,13 @@ import {
   TextPrimitive,
   useOutsidePress,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -271,6 +277,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   } else if (!state.open) {
     triggerTone = "neutral";
   }
+  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const { activeTokens: fieldTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis,
+    tone: triggerTone,
+    fill: fieldFill,
+  });
 
   const floatingPosition = useFloatingPosition({
     open: state.open,
@@ -318,6 +331,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={fieldFill}
         focused={state.triggerFocused}
         radius={triggerRadius}
         ref={props.ref}
@@ -341,7 +355,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             borderless: isBorderless,
           }),
         }}
-        tier="raised"
+        tier="recessed"
         tone={triggerTone}
       >
         <Box
@@ -364,7 +378,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 fontFamily,
                 fontSize: tokens.typography.md.fontSize,
                 lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
+                color: fieldTokens.foregroundMuted,
               }}
             >
               {props.placeholder ?? "Select options..."}
@@ -413,8 +427,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                           config.typography.weights.medium,
                         ),
                         color: isChipHighlighted
-                          ? schemeTokens.ramps.danger.onSolid
-                          : schemeTokens.ramps[tone].step11,
+                          ? fieldTokens.ramps.danger.onSolid
+                          : fieldTokens.ramps[tone].step11,
                       }}
                     >
                       {opt.label}
@@ -442,8 +456,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                           borderWidth: 0,
                           backgroundColor: "transparent",
                           color: isChipHighlighted
-                            ? schemeTokens.ramps.danger.onSolid
-                            : schemeTokens.ramps[tone].step11,
+                            ? fieldTokens.ramps.danger.onSolid
+                            : fieldTokens.ramps[tone].step11,
                         }}
                         testId={
                           props.testId !== undefined
@@ -455,8 +469,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                         <Icon
                           color={
                             isChipHighlighted
-                              ? schemeTokens.ramps.danger.onSolid
-                              : schemeTokens.ramps[tone].step11
+                              ? fieldTokens.ramps.danger.onSolid
+                              : fieldTokens.ramps[tone].step11
                           }
                           name="x-lg"
                           size={12}
@@ -492,7 +506,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                   fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                   fontVariantNumeric: "tabular-nums",
-                  color: schemeTokens.foregroundMuted,
+                  color: fieldTokens.foregroundMuted,
                 }}
               >
                 {`+${String(state.overflowCount)}`}
@@ -542,7 +556,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             style={{ display: "inline-flex", alignItems: "center" }}
             tier="micro"
           >
-            <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
+            <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size={16} />
           </MotionView>
         </PressablePrimitive>
       </SurfaceFrame>

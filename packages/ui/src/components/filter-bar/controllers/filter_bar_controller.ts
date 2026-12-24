@@ -88,10 +88,6 @@ export class FilterBarController extends BaseController<FilterBarState, FilterBa
     this.model.clearHoveredControlKey(key);
   }
 
-  setSearchFocused(focused: boolean): void {
-    this.model.setSearchFocused(focused);
-  }
-
   addFilter(
     activeFilters: readonly ActiveFilter[],
     onChange: (nextFilters: readonly ActiveFilter[]) => void,
