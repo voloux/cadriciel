@@ -3,6 +3,8 @@ import { StyleSheet, View } from "react-native";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { InheritedTextStyleContext } from "../../../context/inherited_text_style_context.js";
+import { VolouxContext } from "../../../context/voloux_context.js";
+import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
 
@@ -13,7 +15,8 @@ import type { InheritedTextStyle } from "../../../types/inherited_text_style.js"
 import type { SurfaceFrameProps } from "../types/surface_frame_props.js";
 
 export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
-  const { config, tokens, scheme, activeTokens, reducedTransparency } = useVolouxContext();
+  const context = useVolouxContext();
+  const { config, tokens, scheme, activeTokens, reducedTransparency } = context;
   const parentRadius = useContext(ConcentricRadiusContext);
   const parentTextStyle = useContext(InheritedTextStyleContext);
 
@@ -22,6 +25,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const tone = props.tone ?? "neutral";
   const state = props.state ?? "rest";
   const suppressTransform = props.suppressTransform === true;
+  const contentContext = SurfaceContentController.resolveContext(context, { tier, emphasis, tone });
 
   const recipe = useMemo(
     () =>
@@ -102,11 +106,13 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       style={nativeStyle}
       testID={props.testID}
     >
-      <ConcentricRadiusContext value={recipe.innerRadius}>
-        <InheritedTextStyleContext value={inheritedTextStyle}>
-          {props.children}
-        </InheritedTextStyleContext>
-      </ConcentricRadiusContext>
+      <VolouxContext value={contentContext}>
+        <ConcentricRadiusContext value={recipe.innerRadius}>
+          <InheritedTextStyleContext value={inheritedTextStyle}>
+            {props.children}
+          </InheritedTextStyleContext>
+        </ConcentricRadiusContext>
+      </VolouxContext>
     </View>
   );
 }

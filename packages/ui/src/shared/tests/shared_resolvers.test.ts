@@ -139,7 +139,10 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       { width: 2, offset: 2, style: "solid", visibility: "keyboard-only" },
       light,
     );
-    assert.equal(solidRing, `0 0 0 2px ${light.canvas}, 0 0 0 4px ${light.focusRing}`);
+    assert.equal(
+      solidRing,
+      `0 0 0 2px var(--vx-focus-ring-gap, ${light.canvas}), 0 0 0 4px ${light.focusRing}`,
+    );
 
     const glowRing = SurfaceEffectsResolver.resolveFocusRingShadow(
       { width: 2, offset: 0, style: "glow", visibility: "keyboard-only" },
@@ -151,7 +154,14 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       { width: 2, offset: 1, style: "double", visibility: "keyboard-only" },
       light,
     );
-    assert.equal(doubleRing.split(", ").length, 4);
+    assert.equal(doubleRing.match(/0 0 0 \d+px/gu)?.length, 4);
+    assert.ok(doubleRing.endsWith(`0 0 0 6px ${light.foreground}`));
+
+    const insetRing = SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+      { width: 3, offset: 2, style: "solid", visibility: "keyboard-only" },
+      light,
+    );
+    assert.equal(insetRing, `inset 0 0 0 3px ${light.focusRing}`);
   });
 
   await it("quantizes numeric font weights in FontWeightStyleResolver and tokenizes code lines", () => {

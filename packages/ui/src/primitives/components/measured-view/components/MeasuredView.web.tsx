@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { useMvcController, WebStyleNormalizer } from "@voloux/ui/core";
 
 import { MeasuredViewController } from "../controllers/measured_view_controller.js";
 
@@ -100,7 +100,10 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
     );
   }, [controller, hasOnMeasure, measureKey]);
 
-  const cssStyle: CSSProperties | undefined = style;
+  const cssStyle = useMemo<CSSProperties | undefined>(
+    () => (style === undefined ? undefined : WebStyleNormalizer.normalize(style)),
+    [style],
+  );
 
   return (
     <div data-testid={testId} id={id} ref={assignRef} style={cssStyle}>

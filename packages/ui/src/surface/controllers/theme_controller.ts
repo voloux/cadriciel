@@ -17,6 +17,7 @@ import type { ProviderTheme } from "../types/provider_theme.js";
 export class ThemeController extends BaseController<ProviderTheme, ThemeModel> {
   static readonly #MAX_SANITIZE_PASSES = 6;
   static readonly #MAX_REPORTED_MESSAGES = 64;
+  static readonly #HIGH_CONTRAST_RING_WIDTH = 3;
   static readonly #REPORTED_MESSAGES = new Set<string>();
   static readonly #DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
   static readonly #REDUCED_TRANSPARENCY_QUERY = "(prefers-reduced-transparency: reduce)";
@@ -107,32 +108,22 @@ export class ThemeController extends BaseController<ProviderTheme, ThemeModel> {
       parentConfig !== null &&
       parentTokens !== null
     ) {
-      if (
-        parentConfig.color.respectSystemContrast &&
-        prefersContrastMore &&
-        parentConfig.color.contrast === "standard"
-      ) {
-        const elevatedConfig: ResolvedVolouxConfig = {
-          ...parentConfig,
-          color: { ...parentConfig.color, contrast: "high" },
-        };
-        return {
-          sourceConfig: parentSource,
-          config: elevatedConfig,
-          tokens: TokenCompilerController.compile(elevatedConfig),
-        };
+      if (ThemeController.#isContrastSatisfied(parentConfig, parentTokens, prefersContrastMore)) {
+        return { sourceConfig: parentSource, config: parentConfig, tokens: parentTokens };
       }
-      return { sourceConfig: parentSource, config: parentConfig, tokens: parentTokens };
+      return {
+        sourceConfig: parentSource,
+        ...ThemeController.#compileForContrast(parentConfig, prefersContrastMore),
+      };
     }
     const sourceConfig = ThemeController.resolveProviderSource(parsedInput, parentSource);
-    const resolved = ConfigController.resolve(sourceConfig);
-    const config: ResolvedVolouxConfig =
-      resolved.color.respectSystemContrast &&
-      prefersContrastMore &&
-      resolved.color.contrast === "standard"
-        ? { ...resolved, color: { ...resolved.color, contrast: "high" } }
-        : resolved;
-    return { sourceConfig, config, tokens: TokenCompilerController.compile(config) };
+    return {
+      sourceConfig,
+      ...ThemeController.#compileForContrast(
+        ConfigController.resolve(sourceConfig),
+        prefersContrastMore,
+      ),
+    };
   }
 
   static subscribeSystemScheme(callback: () => void): () => void {
@@ -256,6 +247,56 @@ export class ThemeController extends BaseController<ProviderTheme, ThemeModel> {
       return false;
     }
     return globalThis.matchMedia(query).matches;
+  }
+
+  static #isContrastSatisfied(
+    config: ResolvedVolouxConfig,
+    tokens: CompiledTokenSet,
+    prefersContrastMore: boolean,
+  ): boolean {
+    return (
+      !prefersContrastMore ||
+      !config.color.respectSystemContrast ||
+      (config.color.contrast !== "standard" &&
+        config.interaction.focusRing.width >= ThemeController.#HIGH_CONTRAST_RING_WIDTH &&
+        tokens.light.borderSubtle === tokens.light.borderStrong &&
+        tokens.dark.borderSubtle === tokens.dark.borderStrong)
+    );
+  }
+
+  /**
+   * Compiles the config, answering a `prefers-contrast: more` request (unless the config opts out)
+   * with stricter text contrast, a focus ring of at least 3px, and strong borders everywhere.
+   */
+  static #compileForContrast(
+    config: ResolvedVolouxConfig,
+    prefersContrastMore: boolean,
+  ): Pick<ProviderTheme, "config" | "tokens"> {
+    if (!prefersContrastMore || !config.color.respectSystemContrast) {
+      return { config, tokens: TokenCompilerController.compile(config) };
+    }
+    const { contrast } = config.color;
+    const { focusRing } = config.interaction;
+    const elevated: ResolvedVolouxConfig = {
+      ...config,
+      color: { ...config.color, contrast: contrast === "standard" ? "high" : contrast },
+      interaction: {
+        ...config.interaction,
+        focusRing: {
+          ...focusRing,
+          width: Math.max(ThemeController.#HIGH_CONTRAST_RING_WIDTH, focusRing.width),
+        },
+      },
+    };
+    const tokens = TokenCompilerController.compile(elevated);
+    return {
+      config: elevated,
+      tokens: {
+        ...tokens,
+        light: { ...tokens.light, borderSubtle: tokens.light.borderStrong },
+        dark: { ...tokens.dark, borderSubtle: tokens.dark.borderStrong },
+      },
+    };
   }
 
   static #isRecord(value: unknown): value is Record<string, unknown> {

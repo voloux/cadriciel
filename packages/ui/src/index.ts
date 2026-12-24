@@ -82,6 +82,7 @@ export {
   LiveAnnouncerContext,
   LiveAnnouncerRegion,
   ScopedCssVarsView,
+  SurfaceContentController,
   SurfaceRecipeController,
   SurfaceRecipeModel,
   ThemeController,
@@ -95,6 +96,7 @@ export {
   useLiveAnnouncer,
   usePrefersContrast,
   useResolvedDirection,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
@@ -335,4 +337,5 @@ export type {
   ContrastAuditEntry,
   SemanticTone,
   TonalRamp,
+  TonalRampOptions,
 } from "@voloux/ui/tokens";

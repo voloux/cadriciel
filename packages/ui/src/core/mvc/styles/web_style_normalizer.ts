@@ -60,19 +60,37 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
     ["insetBlock", ["insetBlockStart", "insetBlockEnd"]],
   ];
 
+  /** Matches properties that take up space inside the box: any padding, and border widths. */
+  static readonly #BOX_INSET_KEY =
+    /^(?:padding|border(?:Top|Right|Bottom|Left|Block|Inline|BlockStart|BlockEnd|InlineStart|InlineEnd)?(?:Width)?$)/u;
+
+  /**
+   * Cleans a web style: drops `undefined` entries, expands shorthands that conflict with a
+   * longhand, and sizes padded or bordered boxes with `border-box`.
+   *
+   * React Native always lays out with `border-box`, so a web box using the browser's `content-box`
+   * default would grow past the size it was given (`width: "100%"` plus padding overflows its
+   * parent). An explicit `boxSizing` is kept.
+   */
   static normalize(style: CSSProperties): CSSProperties {
     const out: CSSProperties = {};
     let hasKey = false;
+    let hasBoxInset = false;
 
     for (const [key, value] of Object.entries(style)) {
       if (value !== undefined) {
         Reflect.set(out, key, value);
         hasKey = true;
+        hasBoxInset ||= WebStyleNormalizer.#BOX_INSET_KEY.test(key);
       }
     }
 
     if (!hasKey) {
       return out;
+    }
+
+    if (hasBoxInset && out.boxSizing === undefined) {
+      out.boxSizing = "border-box";
     }
 
     for (const [shorthand, longhands] of WebStyleNormalizer.#SHORTHAND_GROUPS) {

@@ -3,6 +3,8 @@ import { useCallback, useContext, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
+import { VolouxContext } from "../../../context/voloux_context.js";
+import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
 
@@ -12,7 +14,8 @@ import type { SurfaceFrameProps } from "../types/surface_frame_props.js";
 import type { SurfaceFrameState } from "../types/surface_frame_state.js";
 
 export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
-  const { config, tokens, scheme, reducedTransparency } = useVolouxContext();
+  const context = useVolouxContext();
+  const { config, tokens, scheme, reducedTransparency } = context;
   const parentRadius = useContext(ConcentricRadiusContext);
   const [frameState, frameController] = useMvcController<SurfaceFrameState, SurfaceFrameController>(
     () => new SurfaceFrameController(),
@@ -23,6 +26,9 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const tone = props.tone ?? "neutral";
   const state = props.state ?? "rest";
   const suppressTransform = props.suppressTransform === true;
+  const contentContext = SurfaceContentController.resolveContext(context, { tier, emphasis, tone });
+  const contentTokens = contentContext === context ? null : contentContext.activeTokens;
+  const emitsContentVars = props.emitContentVars !== false;
 
   const showSpotlight =
     config.surface.refraction.specularIntensity > 0 &&
@@ -132,19 +138,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     ],
   );
 
-  const computedStyle = useMemo(
-    () =>
-      SurfaceFrameController.buildWebSurfaceStyle(
-        recipe,
-        config.motion,
-        state,
-        props.padding,
-        suppressTransform,
-        enableTilt,
-        useCssPointerAngle,
-        props.style,
-      ),
-    [
+  const computedStyle = useMemo(() => {
+    const surfaceStyle = SurfaceFrameController.buildWebSurfaceStyle(
       recipe,
       config.motion,
       state,
@@ -153,8 +148,25 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       enableTilt,
       useCssPointerAngle,
       props.style,
-    ],
-  );
+    );
+    return emitsContentVars
+      ? {
+          ...SurfaceFrameController.buildContentVars(surfaceStyle, recipe, contentTokens),
+          ...surfaceStyle,
+        }
+      : surfaceStyle;
+  }, [
+    recipe,
+    config.motion,
+    state,
+    props.padding,
+    suppressTransform,
+    enableTilt,
+    useCssPointerAngle,
+    props.style,
+    contentTokens,
+    emitsContentVars,
+  ]);
 
   const noiseStyle = useMemo(() => SurfaceFrameController.buildNoiseStyle(recipe), [recipe]);
 
@@ -234,7 +246,11 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
           ) : null}
         </span>
       ) : null}
-      <ConcentricRadiusContext value={recipe.innerRadius}>{props.children}</ConcentricRadiusContext>
+      <VolouxContext value={contentContext}>
+        <ConcentricRadiusContext value={recipe.innerRadius}>
+          {props.children}
+        </ConcentricRadiusContext>
+      </VolouxContext>
     </Tag>
   );
 }

@@ -10,7 +10,7 @@ Accessibility in Voloux is verified at token-compilation time and enforced struc
 
 ## WCAG 2.2 + APCA `ContrastGuard` Tiers
 
-During `TokenCompilerController.compile(config)`, `ContrastGuard` audits both **WCAG 2.2 luminance ratio** and **APCA perceptual lightness contrast (Lc)** across all 40 Light and Dark semantic pairs (`foreground/canvas`, `foreground/surface`, `foregroundMuted/canvas`, `focusRing/canvas`, and every tone's `onSolid` solid and hover fills).
+During `TokenCompilerController.compile(config)`, `ContrastGuard` audits both **WCAG 2.2 luminance ratio** and **APCA perceptual lightness contrast (Lc)** across all 94 Light and Dark semantic pairs (`foreground/canvas`, `foreground/surface`, `foregroundMuted/canvas`, `focusRing/canvas`, and every tone's `onSolid` solid and hover fills).
 
 <table>
   <thead>
@@ -97,8 +97,8 @@ Every animated, translucent, or elevated component responds automatically to fou
         <code>prefers-contrast: more</code>
       </td>
       <td>
-        Promotes hairline borders to <code>--vx-border-strong</code> and increases{" "}
-        <code>--vx-focus-ring-width</code> to <code>3px</code>
+        Promotes hairline borders to <code>--vx-border-strong</code> and raises{" "}
+        <code>--vx-focus-ring-width</code> to at least <code>3px</code>
       </td>
     </tr>
     <tr>

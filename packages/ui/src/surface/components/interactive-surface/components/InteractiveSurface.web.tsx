@@ -7,7 +7,7 @@ import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { SurfaceFrame } from "../../surface-frame/components/SurfaceFrame.web.js";
 import { InteractiveSurfaceController } from "../controllers/interactive_surface_controller.js";
 
-import type { KeyboardEvent, PointerEvent, ReactElement } from "react";
+import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactElement } from "react";
 
 import type { InteractiveSurfaceProps } from "../types/interactive_surface_props.js";
 import type { InteractiveSurfaceState } from "../types/interactive_surface_state.js";
@@ -66,6 +66,11 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
 
   const handlePointerDown = useCallback(
     (event: PointerEvent<HTMLButtonElement>): void => {
+      // Only the primary button presses. A right or middle click opens a native menu that swallows
+      // the pointerup and would leave the surface stuck in its pressed state.
+      if (event.button > 0) {
+        return;
+      }
       if (
         event.pointerType === "mouse" &&
         InputModalityController.isSyntheticMouseEvent(touchSyntheticMouseDelayMs)
@@ -152,26 +157,36 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     [surfaceController, isDisabled, magnetism, reducedMotion, dragSlopPx],
   );
 
-  const handleFocus = useCallback((): void => {
-    surfaceController.handleFocus(isNativelyDisabled, focusVisibility, onFocusChange);
-  }, [surfaceController, isNativelyDisabled, focusVisibility, onFocusChange]);
+  const handleFocus = useCallback(
+    (event: FocusEvent<HTMLButtonElement>): void => {
+      surfaceController.handleFocus(
+        isNativelyDisabled,
+        focusVisibility,
+        onFocusChange,
+        event.target,
+      );
+    },
+    [surfaceController, isNativelyDisabled, focusVisibility, onFocusChange],
+  );
 
   const handleBlur = useCallback((): void => {
     surfaceController.handleBlur(onFocusChange);
   }, [surfaceController, onFocusChange]);
 
-  const handleClick = useCallback((): void => {
-    if (isDisabled) {
-      return;
-    }
-    if (cancelledByDragRef.current) {
+  const handleClick = useCallback(
+    (event: MouseEvent<HTMLButtonElement>): void => {
+      // A drag released outside the element never produces a click, so the flag can still be set
+      // when the next activation comes from a keyboard or screen reader (`detail` 0). Only a pointer
+      // click belongs to the drag that was cancelled.
+      const wasDrag = cancelledByDragRef.current && event.detail > 0;
       cancelledByDragRef.current = false;
-      return;
-    }
-    if (onPress !== undefined) {
-      onPress();
-    }
-  }, [isDisabled, onPress]);
+      if (isDisabled || wasDrag) {
+        return;
+      }
+      onPress?.();
+    },
+    [isDisabled, onPress],
+  );
 
   const assignRef = useCallback(
     (node: HTMLButtonElement | null): void => {
@@ -261,6 +276,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       type="button"
     >
       <SurfaceFrame
+        emitContentVars={false}
         emphasis={props.emphasis}
         focused={surfaceState.focusVisible}
         invalid={props.invalid}

@@ -1,9 +1,11 @@
 import { BaseView } from "../../core/mvc/index.js";
 import { OklchColorModel } from "../models/oklch_color_model.js";
+import { FocusRingCssVarsView } from "./focus_ring_css_vars_view.js";
 import { MotionCssVarsView } from "./motion_css_vars_view.js";
 import { RuntimeCssView } from "./runtime_css_view.js";
 
 import type { CompiledTokenSet } from "../types/compiled_token_set.js";
+import type { OklchColor } from "../types/oklch_color.js";
 import type { SchemeTokenSet } from "../types/scheme_token_set.js";
 import type { SemanticTone } from "../types/semantic_tone.js";
 
@@ -50,7 +52,28 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
     const runtimeLines = RuntimeCssView.render()
       .split("\n")
       .map((line) => `  ${line}`);
-    const wideGamutLines = tokens.config.color.wideGamut ? this.#emitWideGamutBlock(tokens) : [];
+    const { scheme: configuredScheme, wideGamut, respectSystemContrast } = tokens.config.color;
+    const rootScheme = configuredScheme === "dark" ? tokens.dark : tokens.light;
+    // A forced scheme never follows the operating system.
+    const systemDarkLines =
+      configuredScheme === "system"
+        ? [
+            "  @media (prefers-color-scheme: dark) {",
+            '    :root:not([data-vx-scheme="light"]) {',
+            ...this.#emitSchemeVars(tokens.dark).map((line) => `    ${line}`),
+            "    }",
+            "  }",
+          ]
+        : [];
+    const wideGamutLines = wideGamut ? this.#emitWideGamutBlock(tokens) : [];
+    const systemContrastLines = respectSystemContrast
+      ? [
+          "  @media (prefers-contrast: more) {",
+          `    :root { --vx-focus-ring-width: ${Math.max(3, tokens.config.interaction.focusRing.width)}px; }`,
+          "    :root, [data-vx-scheme] { --vx-border-subtle: var(--vx-border-strong); }",
+          "  }",
+        ]
+      : [];
 
     return [
       `@layer ${layerName}.tokens, ${layerName}.base, ${layerName}.runtime, ${layerName}.components;`,
@@ -73,12 +96,15 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
       `    --vx-border-width: ${tokens.config.surface.border.width}px;`,
       `    --vx-focus-ring-width: ${tokens.config.interaction.focusRing.width}px;`,
       `    --vx-focus-ring-offset: ${tokens.config.interaction.focusRing.offset}px;`,
+      ...Object.entries(FocusRingCssVarsView.render(tokens)).map(
+        ([name, value]) => `    ${name}: ${value};`,
+      ),
       ...motionLines.map((line) => `  ${line}`),
       ...spacingLines.map((line) => `  ${line}`),
       ...radiusLines.map((line) => `  ${line}`),
       ...heightLines.map((line) => `  ${line}`),
       ...zIndexLines.map((line) => `  ${line}`),
-      ...this.#emitSchemeVars(tokens.light).map((line) => `  ${line}`),
+      ...this.#emitSchemeVars(rootScheme).map((line) => `  ${line}`),
       ...componentTokenLines.map((line) => `  ${line}`),
       "  }",
       '  [data-vx-scheme="light"] {',
@@ -87,23 +113,19 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
       '  [data-vx-scheme="dark"] {',
       ...this.#emitSchemeVars(tokens.dark).map((line) => `  ${line}`),
       "  }",
-      "  @media (prefers-color-scheme: dark) {",
-      '    :root:not([data-vx-scheme="light"]) {',
-      ...this.#emitSchemeVars(tokens.dark).map((line) => `    ${line}`),
-      "    }",
-      "  }",
+      ...systemDarkLines,
       ...wideGamutLines,
       "  @supports not (animation-timing-function: linear(0, 1)) {",
       "    :root {",
-      "      --vx-motion-spring-micro: cubic-bezier(0.2, 0.8, 0.2, 1);",
-      "      --vx-motion-spring-standard: cubic-bezier(0.2, 0.8, 0.2, 1);",
-      "      --vx-motion-spring-expressive: cubic-bezier(0.16, 1, 0.3, 1);",
+      "      --vx-motion-spring-micro-ease: cubic-bezier(0.2, 0.8, 0.2, 1);",
+      "      --vx-motion-spring-standard-ease: cubic-bezier(0.2, 0.8, 0.2, 1);",
+      "      --vx-motion-spring-expressive-ease: cubic-bezier(0.16, 1, 0.3, 1);",
       "    }",
       "  }",
       ...runtimeLines,
       "  @media (prefers-reduced-motion: reduce) {",
       "    :root { --vx-motion-scale: 0; --vx-motion-spring-micro-duration: 0ms; --vx-motion-spring-standard-duration: 0ms; --vx-motion-spring-expressive-duration: 0ms; --vx-motion-duration-fast: 0ms; --vx-motion-duration-base: 0ms; --vx-motion-duration-exit: 0ms; }",
-      "    *, *::before, *::after {",
+      '    *:not([data-motion-mode="fade"]), *::before, *::after {',
       "      animation-duration: 0.01ms !important;",
       "      animation-iteration-count: 1 !important;",
       "      transition-duration: 0.01ms !important;",
@@ -113,9 +135,7 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
       "  @media (prefers-reduced-transparency: reduce) {",
       "    :root { --vx-glass-blur: 0px; --vx-glass-opacity: 1; --vx-glass-saturation: 1; }",
       "  }",
-      "  @media (prefers-contrast: more) {",
-      "    :root { --vx-border-subtle: var(--vx-border-strong); --vx-focus-ring-width: 3px; }",
-      "  }",
+      ...systemContrastLines,
       "}",
       "",
     ].join("\n");
@@ -185,31 +205,83 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
     return lines;
   }
 
-  static #emitSchemeP3(scheme: SchemeTokenSet): string[] {
+  /**
+   * Display-P3 values for the solid steps. Colors configured in sRGB keep their exact value. A seed
+   * written in `oklch()` beyond sRGB is clipped for the regular variables, and gets its full chroma
+   * back here on screens that can show it.
+   */
+  static #emitSchemeP3(tokens: CompiledTokenSet, schemeName: "light" | "dark"): string[] {
+    const scheme = tokens[schemeName];
+    const { color } = tokens.config;
     const lines: string[] = [];
-    for (const tone of ["brand", "accent", "success", "warning", "danger", "info"] as const) {
+    for (const tone of WebCssView.TONES) {
+      if (tone === "neutral") {
+        continue;
+      }
       const ramp = scheme.ramps[tone];
-      const step9 = OklchColorModel.parseToOklch(ramp.step9);
-      const step10 = OklchColorModel.parseToOklch(ramp.step10);
-      lines.push(
-        `        --vx-${tone}-9: ${OklchColorModel.oklchToDisplayP3Css(step9)};`,
-        `        --vx-${tone}-10: ${OklchColorModel.oklchToDisplayP3Css(step10)};`,
-      );
+      const seed =
+        tone === "brand"
+          ? (color.brand[schemeName] ?? tokens.config.palette.brand)
+          : color.semantic[tone];
+      const wideSeed = WebCssView.#resolveWideSeed(seed, ramp.step9);
+      const solid = OklchColorModel.parseToOklch(ramp.step9);
+      const hover = OklchColorModel.parseToOklch(ramp.step10);
+      const chromaBoost = wideSeed === null || solid.c === 0 ? 1 : wideSeed.c / solid.c;
+      const step9 = OklchColorModel.oklchToDisplayP3Css(wideSeed ?? solid);
+      const step10 = OklchColorModel.oklchToDisplayP3Css({ ...hover, c: hover.c * chromaBoost });
+      lines.push(`  --vx-${tone}-9: ${step9};`, `  --vx-${tone}-10: ${step10};`);
+      if (tone === "brand" || tone === "accent") {
+        lines.push(`  --vx-${tone}: ${step9};`);
+      }
     }
     return lines;
   }
 
+  /**
+   * Returns the configured seed when sRGB clipped its chroma and `step9` is still that color. A
+   * step that was moved for contrast is a different color and keeps its sRGB value.
+   */
+  static #resolveWideSeed(seed: string | undefined, step9: string): OklchColor | null {
+    if (seed === undefined) {
+      return null;
+    }
+    const configured = { ...OklchColorModel.parseToOklch(seed), alpha: 1 };
+    const clippedHex = OklchColorModel.oklchToSrgbHex(configured);
+    const isClipped = configured.c - OklchColorModel.parseToOklch(clippedHex).c > 0.005;
+    return isClipped && clippedHex === step9 ? configured : null;
+  }
+
+  static #indent(lines: readonly string[], spaces: number): string[] {
+    return lines.map((line) => `${" ".repeat(spaces)}${line}`);
+  }
+
   #emitWideGamutBlock(tokens: CompiledTokenSet): string[] {
+    const { scheme } = tokens.config.color;
+    const light = WebCssView.#emitSchemeP3(tokens, "light");
+    const dark = WebCssView.#emitSchemeP3(tokens, "dark");
     return [
       "  @supports (color: oklch(0.5 0.1 180)) {",
       "    @media (color-gamut: p3) {",
-      '      :root, [data-vx-scheme="light"] {',
-      ...WebCssView.#emitSchemeP3(tokens.light),
+      "      :root {",
+      ...WebCssView.#indent(scheme === "dark" ? dark : light, 6),
+      "      }",
+      '      [data-vx-scheme="light"] {',
+      ...WebCssView.#indent(light, 6),
       "      }",
       '      [data-vx-scheme="dark"] {',
-      ...WebCssView.#emitSchemeP3(tokens.dark),
+      ...WebCssView.#indent(dark, 6),
       "      }",
       "    }",
+      // Mirrors the selector of the sRGB system-dark block, which would otherwise win.
+      ...(scheme === "system"
+        ? [
+            "    @media (color-gamut: p3) and (prefers-color-scheme: dark) {",
+            '      :root:not([data-vx-scheme="light"]) {',
+            ...WebCssView.#indent(dark, 6),
+            "      }",
+            "    }",
+          ]
+        : []),
       "  }",
     ];
   }

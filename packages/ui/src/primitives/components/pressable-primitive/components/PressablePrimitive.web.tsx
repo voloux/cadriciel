@@ -120,8 +120,12 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
           dragCancelResetTimerRef.current = null;
         }
         cancelledByDragRef.current = false;
-        event.preventDefault();
-        return;
+        // A drag released outside the element never produces a click, so the flag can outlive it.
+        // Keyboard and screen-reader activation (`detail` 0) is never part of a drag.
+        if (event.detail > 0) {
+          event.preventDefault();
+          return;
+        }
       }
       if (
         event.detail > 0 &&

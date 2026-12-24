@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { InputModalityController } from "@voloux/ui/core";
 import { SurfaceFrame, VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -272,5 +273,116 @@ await describe("InteractiveSurface", async () => {
     });
     assert.deepEqual(nativeSplit.pressableStyle, { alignSelf: "stretch" });
     assert.deepEqual(nativeSplit.frameStyle, { padding: 8 });
+  });
+
+  await it("places the control in its parent's layout from the outer element and fills it with the frame", () => {
+    const placed = InteractiveSurfaceController.splitWebStyles({
+      marginTop: 8,
+      position: "absolute",
+      insetInlineEnd: 4,
+      zIndex: 2,
+      gridColumn: "span 2",
+      order: 3,
+      height: 40,
+    });
+    assert.deepEqual(placed.buttonLayout, {
+      marginTop: 8,
+      position: "absolute",
+      insetInlineEnd: 4,
+      zIndex: 2,
+      gridColumn: "span 2",
+      order: 3,
+    });
+    assert.deepEqual(placed.strippedFrameStyle, { height: 40 });
+
+    const grown = InteractiveSurfaceController.splitWebStyles({ flex: 1, height: "100%" });
+    assert.deepEqual(grown.buttonLayout, { flex: 1, height: "100%" });
+    assert.deepEqual(InteractiveSurfaceController.buildFrameStyle(grown, "tint"), {
+      flexGrow: 1,
+      height: "100%",
+    });
+  });
+
+  await it("ignores secondary buttons and does not carry a cancelled drag into the next activation", () => {
+    let pressCount = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" }, scheme: "light" },
+        createElement(
+          InteractiveSurface,
+          {
+            testID: "surface",
+            onPress: () => {
+              pressCount += 1;
+            },
+          },
+          "Open",
+        ),
+      ),
+    );
+
+    const fire = (type: string, init: MouseEventInit): void => {
+      act(() => {
+        tree
+          .getByTestId("surface")
+          .dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+      });
+    };
+
+    try {
+      const surface = tree.getByTestId("surface");
+      fire("pointerdown", { button: 2 });
+      assert.notEqual(surface.getAttribute("data-vx-state"), "press");
+
+      // Press, drag past the slop inside the element, and release: the pointer click is dropped.
+      fire("pointerdown", { button: 0, clientX: 10, clientY: 10 });
+      assert.equal(surface.getAttribute("data-vx-state"), "press");
+      fire("pointermove", { clientX: 60, clientY: 10 });
+      assert.notEqual(surface.getAttribute("data-vx-state"), "press");
+      fire("click", { detail: 1 });
+      assert.equal(pressCount, 0);
+
+      // The same drag released outside never clicks, so keyboard activation must still work.
+      fire("pointerdown", { button: 0, clientX: 10, clientY: 10 });
+      fire("pointermove", { clientX: 60, clientY: 10 });
+      fire("click", { detail: 0 });
+      assert.equal(pressCount, 1);
+      fire("click", { detail: 1 });
+      assert.equal(pressCount, 2);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("shows the focus ring for keyboard focus but not for focus restored after a pointer", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" }, scheme: "light" },
+        createElement(InteractiveSurface, { testID: "surface" }, "Open"),
+      ),
+    );
+    try {
+      const surface = tree.getByTestId("surface");
+      InputModalityController.setModality("pointer");
+      act(() => {
+        surface.focus();
+      });
+      assert.equal(surface.getAttribute("data-focus-visible"), null);
+      act(() => {
+        surface.blur();
+      });
+      InputModalityController.setModality("keyboard");
+      act(() => {
+        surface.focus();
+      });
+      assert.equal(surface.getAttribute("data-focus-visible"), "true");
+      const ring = surface.querySelector<HTMLElement>("[data-vx-surface]")?.style.boxShadow ?? "";
+      assert.ok(ring.includes("--vx-focus-ring-gap"));
+    } finally {
+      InputModalityController.resetForTests();
+      tree.unmount();
+    }
   });
 });

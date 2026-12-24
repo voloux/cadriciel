@@ -37,4 +37,34 @@ await describe("SafeAreaPrimitive", async () => {
     assert.equal(SafeAreaPrimitiveController.includesTopEdge(["top", "bottom"]), true);
     assert.equal(SafeAreaPrimitiveController.includesTopEdge(["bottom"]), false);
   });
+
+  await it("adds insets to the style's own padding instead of replacing it", () => {
+    const sheet = SafeAreaPrimitiveController.resolveWebStyle(["left", "right", "bottom"], {
+      paddingInline: 12,
+      paddingBottom: 12,
+    });
+    assert.deepEqual(sheet, {
+      paddingLeft: "calc(12px + env(safe-area-inset-left, 0px))",
+      paddingRight: "calc(12px + env(safe-area-inset-right, 0px))",
+      paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))",
+    });
+
+    const bar = SafeAreaPrimitiveController.resolveWebStyle(["left"], {
+      padding: "1rem",
+      paddingInline: 8,
+    });
+    assert.equal(bar.paddingLeft, "calc(8px + env(safe-area-inset-left, 0px))");
+    assert.equal(bar.paddingRight, 8);
+    assert.equal(bar.padding, "1rem");
+
+    const electron = SafeAreaPrimitiveController.resolveElectronStyle(
+      ["top"],
+      { top: 28, right: 0, bottom: 0, left: 0 },
+      { padding: 16 },
+    );
+    assert.equal(
+      electron.paddingTop,
+      "calc(16px + max(28px, env(titlebar-area-height, 0px), env(safe-area-inset-top, 0px)))",
+    );
+  });
 });

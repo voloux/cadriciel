@@ -4,6 +4,7 @@ export { TokenCompilerController } from "./controllers/token_compiler_controller
 export { ContrastGuardModel } from "./models/contrast_guard_model.js";
 export { OklchColorModel } from "./models/oklch_color_model.js";
 export { TokenSetModel } from "./models/token_set_model.js";
+export { FocusRingCssVarsView } from "./views/focus_ring_css_vars_view.js";
 export { MotionCssVarsView } from "./views/motion_css_vars_view.js";
 export { NativeTokenModuleView } from "./views/native_token_module_view.js";
 export { RuntimeCssView } from "./views/runtime_css_view.js";
@@ -19,3 +20,4 @@ export type { SeedColorAdjustment } from "./types/seed_color_adjustment.js";
 export type { SemanticTone } from "./types/semantic_tone.js";
 export type { SpringCurveResult } from "./types/spring_curve_result.js";
 export type { TonalRamp } from "./types/tonal_ramp.js";
+export type { TonalRampOptions } from "./types/tonal_ramp_options.js";

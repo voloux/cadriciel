@@ -151,6 +151,29 @@ export class OklchColorModel {
       : `color(display-p3 ${r} ${g} ${b} / ${alpha})`;
   }
 
+  /**
+   * Perceptual distance between two colors (Euclidean distance in OKLab, about 0.02 is just
+   * visible).
+   */
+  static computeDeltaE(first: OklchColor, second: OklchColor): number {
+    const firstRad = (first.h * Math.PI) / 180;
+    const secondRad = (second.h * Math.PI) / 180;
+    return Math.hypot(
+      first.l - second.l,
+      first.c * Math.cos(firstRad) - second.c * Math.cos(secondRad),
+      first.c * Math.sin(firstRad) - second.c * Math.sin(secondRad),
+    );
+  }
+
+  /** Flattens a translucent color onto an opaque backdrop, the way a browser paints it. */
+  static compositeOver(color: string, backdropHex: string): string {
+    const front = OklchColorModel.oklchToRgb(OklchColorModel.parseToOklch(color));
+    const back = OklchColorModel.oklchToRgb(OklchColorModel.parseToOklch(backdropHex));
+    const mix = (over: number, under: number): string =>
+      OklchColorModel.#toHexByte(over * front.alpha + under * (1 - front.alpha));
+    return `#${mix(front.r, back.r)}${mix(front.g, back.g)}${mix(front.b, back.b)}`;
+  }
+
   static #srgbToLinear(channel: number): number {
     const c = channel / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;

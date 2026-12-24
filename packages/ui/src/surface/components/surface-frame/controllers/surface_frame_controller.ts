@@ -1,7 +1,9 @@
 import { BaseController, WebStyleNormalizer } from "@voloux/ui/core";
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
+import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { SurfaceRecipeController } from "../../../controllers/surface_recipe_controller.js";
+import { FocusRingShadowResolver } from "../../../utils/focus_ring_shadow_resolver.js";
 import { NativeSurfaceStyleNormalizer } from "../../../utils/native_surface_style_normalizer.js";
 import { SurfaceFrameModel } from "../models/surface_frame_model.js";
 
@@ -26,6 +28,8 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     overflow: "hidden",
     pointerEvents: "none",
   };
+
+  static readonly #OPAQUE_HEX = /^#[\da-f]{6}$/iu;
 
   #rafId: number | null = null;
   #pendingPointer: PendingPointerVars | null = null;
@@ -135,6 +139,29 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       return WebStyleNormalizer.normalize(merged);
     }
     return WebStyleNormalizer.normalize(style);
+  }
+
+  /**
+   * Custom properties a surface publishes for its content: its own fill, which separates nested
+   * focus rings from the element they surround, and the full color set when the fill needs its own
+   * theme.
+   */
+  static buildContentVars(
+    surfaceStyle: CSSProperties,
+    recipe: SurfaceRecipe,
+    contentTokens: SchemeTokenSet | null,
+  ): CSSProperties {
+    const vars = contentTokens === null ? {} : SurfaceContentController.buildCssVars(contentTokens);
+    const fill = surfaceStyle.backgroundColor;
+    // A focused frame draws its ring over whatever is behind it, so it keeps the inherited value.
+    if (
+      recipe.focusRingShadow === null &&
+      fill !== undefined &&
+      SurfaceFrameController.#OPAQUE_HEX.test(fill)
+    ) {
+      Reflect.set(vars, FocusRingShadowResolver.GAP_VAR, fill);
+    }
+    return vars;
   }
 
   static buildNoiseStyle(recipe: SurfaceRecipe): CSSProperties | null {

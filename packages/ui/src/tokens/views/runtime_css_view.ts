@@ -191,9 +191,13 @@ export class RuntimeCssView extends BaseView<void, string> {
     "}",
     // Pressables that do not draw their own ring fall back to this outline, sized by
     // `interaction.focusRing.width` / `offset` through the provider's custom properties.
+    // The `double` and `glow` styles refine it through the optional line and glow properties.
     '[data-vx-pressable="true"]:focus-visible {',
     "  outline: var(--vx-focus-ring-width, 2px) solid var(--vx-focus-ring);",
+    "  outline-style: var(--vx-focus-ring-line, solid);",
+    "  outline-width: var(--vx-focus-ring-line-width, var(--vx-focus-ring-width, 2px));",
     "  outline-offset: var(--vx-focus-ring-offset, 2px);",
+    "  box-shadow: var(--vx-focus-ring-glow, none);",
     "}",
     // Focus indicators drawn with box-shadow disappear in forced-colors (Windows High Contrast)
     // mode, so restore a system-colored outline on whatever element holds keyboard focus and
@@ -210,8 +214,10 @@ export class RuntimeCssView extends BaseView<void, string> {
     "    border: 1px solid transparent;",
     "  }",
     "}",
+    // Opacity fades that already replace a spatial animation are the reduced-motion alternative, so
+    // they keep their duration.
     "@media (prefers-reduced-motion: reduce) {",
-    "  [data-vx-preset] *, [data-vx-preset] *::before, [data-vx-preset] *::after {",
+    '  [data-vx-preset] *:not([data-motion-mode="fade"]), [data-vx-preset] *::before, [data-vx-preset] *::after {',
     "    animation-duration: 0.01ms !important;",
     "    animation-iteration-count: 1 !important;",
     "    transition-duration: 0.01ms !important;",
@@ -223,12 +229,6 @@ export class RuntimeCssView extends BaseView<void, string> {
     "    backdrop-filter: none !important;",
     "    -webkit-backdrop-filter: none !important;",
     "    background-color: var(--vx-surface);",
-    "  }",
-    "}",
-    "@media (prefers-contrast: more) {",
-    "  [data-vx-preset] {",
-    "    --vx-border-subtle: var(--vx-border-strong);",
-    "    --vx-focus-ring-width: 3px;",
     "  }",
     "}",
     "@media (hover: hover) and (pointer: fine) {",
@@ -294,7 +294,7 @@ export class RuntimeCssView extends BaseView<void, string> {
     "}",
     "@supports (transition-behavior: allow-discrete) {",
     '  [data-vx-transition="overlay"] {',
-    "    transition: opacity var(--vx-motion-duration-base, 180ms) var(--vx-motion-ease-standard, ease), transform var(--vx-motion-spring-standard-duration, 240ms) var(--vx-motion-spring-standard, ease), overlay var(--vx-motion-duration-base, 180ms) allow-discrete, display var(--vx-motion-duration-base, 180ms) allow-discrete;",
+    "    transition: opacity var(--vx-motion-duration-base, 180ms) var(--vx-motion-ease-standard, ease), transform var(--vx-motion-spring-standard-duration, 240ms) var(--vx-motion-spring-standard-ease, ease), overlay var(--vx-motion-duration-base, 180ms) allow-discrete, display var(--vx-motion-duration-base, 180ms) allow-discrete;",
     "    opacity: 1;",
     "    transform: scale(1);",
     "  }",

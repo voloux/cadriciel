@@ -28,6 +28,10 @@ export class ColorSpaceController {
     return OklchColorModel.oklchToDisplayP3Css(color);
   }
 
+  static compositeOver(color: string, backdropHex: string): string {
+    return OklchColorModel.compositeOver(color, backdropHex);
+  }
+
   parseToOklch(input: string): OklchColor {
     return ColorSpaceController.parseToOklch(input);
   }

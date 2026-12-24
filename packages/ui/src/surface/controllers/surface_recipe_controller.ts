@@ -2,6 +2,7 @@ import { BaseController } from "@voloux/ui/core";
 import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
 
 import { SurfaceRecipeModel } from "../models/surface_recipe_model.js";
+import { FocusRingShadowResolver } from "../utils/focus_ring_shadow_resolver.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { CompiledTokenSet, SchemeTokenSet, TonalRamp } from "@voloux/ui/tokens";
@@ -81,11 +82,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
 
     // Layer 4: Elevation, texture, focus ring & concentric geometry
     const elevation = SurfaceRecipeController.#resolveElevation(schemeTokens, config, coords);
-    const focusRingShadow = SurfaceRecipeController.#resolveFocusRingShadow(
-      schemeTokens,
-      config,
-      coords,
-    );
+    const focusRingShadow =
+      coords.focused === true || coords.state === "focus"
+        ? FocusRingShadowResolver.resolve(config.interaction.focusRing, schemeTokens)
+        : null;
     const transform = SurfaceRecipeController.#resolveTransform(config, coords);
     const noiseOpacity =
       isReducedTransparency || coords.emphasis === "ghost" || coords.tier === "canvas"
@@ -1396,35 +1396,6 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       elevationShadowRadius: keyBlur,
       elevationShadowOpacity: keyAlpha,
     };
-  }
-
-  static #resolveFocusRingShadow(
-    schemeTokens: SchemeTokenSet,
-    config: ResolvedVolouxConfig,
-    coords: SurfaceCoordinates,
-  ): string | null {
-    const isFocused = coords.focused === true || coords.state === "focus";
-    if (!isFocused) {
-      return null;
-    }
-    const { width, offset, style } = config.interaction.focusRing;
-    const ringColor = schemeTokens.focusRing;
-    if (style === "glow") {
-      const glow = ColorSpaceController.formatWithAlpha(
-        ColorSpaceController.parseToOklch(ringColor),
-        0.45,
-      );
-      return offset > 0
-        ? `0 0 0 ${offset}px ${schemeTokens.canvas}, 0 0 0 ${offset + width}px ${ringColor}, 0 0 ${width * 4}px ${glow}`
-        : `0 0 0 ${width}px ${ringColor}, 0 0 ${width * 4}px ${glow}`;
-    }
-    if (style === "double") {
-      return `0 0 0 ${offset}px ${schemeTokens.canvas}, 0 0 0 ${offset + width}px ${ringColor}, 0 0 0 ${offset + width + 2}px ${schemeTokens.canvas}, 0 0 0 ${offset + width * 2 + 1}px ${schemeTokens.foreground}`;
-    }
-    if (offset > 0) {
-      return `0 0 0 ${offset}px ${schemeTokens.canvas}, 0 0 0 ${offset + width}px ${ringColor}`;
-    }
-    return `0 0 0 ${width}px ${ringColor}`;
   }
 
   static #resolveTransform(

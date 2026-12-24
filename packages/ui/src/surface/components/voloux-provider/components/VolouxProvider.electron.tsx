@@ -22,6 +22,7 @@ import { WebCssView } from "@voloux/ui/tokens";
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
+import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { ThemeController } from "../../../controllers/theme_controller.js";
 import { usePrefersContrast } from "../../../hooks/use-prefers-contrast/index.electron.js";
 import { useProviderTheme } from "../../../hooks/use-provider-theme/index.js";
@@ -40,7 +41,7 @@ import type { VolouxProviderProps } from "../types/voloux_provider_props.js";
 import type { VolouxProviderState } from "../types/voloux_provider_state.js";
 
 export function VolouxProvider(props: VolouxProviderProps): ReactElement {
-  const parentCtx = useContext(VolouxContext);
+  const parentCtx = SurfaceContentController.resolvePageContext(useContext(VolouxContext));
   const parentAdapter = useContext(ElectronAdapterContext);
   const effectiveAdapter = props.electronAdapter ?? parentAdapter;
   const prefersContrastMore = usePrefersContrast();

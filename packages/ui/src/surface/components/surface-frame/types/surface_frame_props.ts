@@ -20,6 +20,11 @@ export interface SurfaceFrameProps {
   readonly suppressTransform?: boolean | undefined;
   readonly tilt?: boolean | undefined;
   readonly sheen?: boolean | undefined;
+  /**
+   * Solid and inverted surfaces redeclare the `--vx-*` color variables for their content. Pass
+   * `false` for leaf surfaces such as buttons, whose content never reads them.
+   */
+  readonly emitContentVars?: boolean | undefined;
   readonly as?:
     | "div"
     | "section"

@@ -6,6 +6,7 @@ import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens
 
 import {
   BreakpointController,
+  FocusRingShadowResolver,
   NativeSurfaceStyleNormalizer,
   ScopedCssVarsView,
   SurfaceRecipeController,
@@ -14,6 +15,10 @@ import {
 } from "../../../dist/surface/index.web.js";
 
 import type { VolouxPreset } from "@voloux/ui/config";
+
+function resolveHighContrastTheme(config: object): ReturnType<typeof ThemeController.resolveTheme> {
+  return ThemeController.resolveTheme(JSON.stringify(config), null, null, null, true);
+}
 
 function buildTokensForPreset(
   preset: VolouxPreset,
@@ -160,7 +165,11 @@ await describe("SurfaceRecipeController", async () => {
       scheme: "light",
     });
     assert.ok(focused.focusRingShadow !== null);
-    assert.ok(focused.focusRingShadow.includes(`0 0 0 2px ${elevatedTokens.light.canvas}`));
+    assert.ok(
+      focused.focusRingShadow.includes(
+        `0 0 0 2px var(--vx-focus-ring-gap, ${elevatedTokens.light.canvas})`,
+      ),
+    );
     assert.ok(focused.focusRingShadow.includes(`0 0 0 4px ${elevatedTokens.light.focusRing}`));
 
     const recessedHover = SurfaceRecipeController.resolve(elevatedTokens, {
@@ -882,6 +891,29 @@ await describe("SurfaceRecipeController", async () => {
   });
 });
 
+await describe("FocusRingShadowResolver", async () => {
+  await it("draws offsets on either side of the edge without zero-width or missing layers", () => {
+    const { light } = buildTokensForPreset("elevated");
+    const resolve = (
+      width: number,
+      offset: number,
+      style: "solid" | "glow" | "double" = "solid",
+    ): string =>
+      FocusRingShadowResolver.resolve({ width, offset, style, visibility: "keyboard-only" }, light);
+    const ring = light.focusRing;
+    const gap = `var(--vx-focus-ring-gap, ${light.canvas})`;
+
+    assert.equal(resolve(2, 0), `0 0 0 2px ${ring}`);
+    assert.equal(resolve(2, 3), `0 0 0 3px ${gap}, 0 0 0 5px ${ring}`);
+    assert.equal(resolve(3, -1), `inset 0 0 0 1px ${ring}, 0 0 0 2px ${ring}`);
+    assert.equal(resolve(2, -2), `inset 0 0 0 2px ${ring}`);
+    assert.equal(resolve(2, -8), `inset 0 0 0 2px ${ring}`);
+
+    assert.ok(resolve(2, 1, "glow").includes("0 0 8px 3px rgba("));
+    assert.ok(resolve(1, 0, "double").endsWith(`0 0 0 4px ${light.foreground}`));
+  });
+});
+
 await describe("ThemeController", async () => {
   await it("elevates contrast to high when respectSystemContrast is true and prefersContrastMore matches", () => {
     const standardElevated = ThemeController.resolveTheme(
@@ -922,6 +954,39 @@ await describe("ThemeController", async () => {
       true,
     );
     assert.equal(explicitStrict.config.color.contrast, "apca-strict");
+  });
+
+  await it("strengthens rings and borders for system contrast and leaves an already upgraded parent alone", () => {
+    const thin = resolveHighContrastTheme({
+      preset: "elevated",
+      interaction: { focusRing: { width: 1 } },
+    });
+    assert.equal(thin.config.interaction.focusRing.width, 3);
+    assert.equal(thin.tokens.light.borderSubtle, thin.tokens.light.borderStrong);
+    assert.equal(thin.tokens.dark.borderSubtle, thin.tokens.dark.borderStrong);
+
+    const wide = resolveHighContrastTheme({
+      preset: "elevated",
+      interaction: { focusRing: { width: 6 } },
+    });
+    assert.equal(wide.config.interaction.focusRing.width, 6);
+
+    const optedOut = resolveHighContrastTheme({
+      preset: "elevated",
+      color: { respectSystemContrast: false },
+      interaction: { focusRing: { width: 1 } },
+    });
+    assert.equal(optedOut.config.interaction.focusRing.width, 1);
+    assert.notEqual(optedOut.tokens.light.borderSubtle, optedOut.tokens.light.borderStrong);
+
+    const nested = ThemeController.resolveTheme(
+      null,
+      thin.sourceConfig,
+      thin.config,
+      thin.tokens,
+      true,
+    );
+    assert.equal(nested.tokens, thin.tokens);
   });
 
   await it("elevates inherited parent config when inputKey is null and prefersContrastMore matches", () => {

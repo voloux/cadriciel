@@ -1,5 +1,5 @@
 import { BaseView } from "@voloux/ui/core";
-import { MotionCssVarsView } from "@voloux/ui/tokens";
+import { FocusRingCssVarsView, MotionCssVarsView } from "@voloux/ui/tokens";
 
 import type { CSSProperties } from "react";
 
@@ -73,6 +73,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       "--vx-focus-ring": activeTokens.focusRing,
       "--vx-focus-ring-width": `${tokens.config.interaction.focusRing.width}px`,
       "--vx-focus-ring-offset": `${tokens.config.interaction.focusRing.offset}px`,
+      ...FocusRingCssVarsView.render(tokens),
       "--vx-scrim": activeTokens.scrim,
       "--vx-surface-elevated": "var(--vx-surface)",
       "--vx-ink-primary": "var(--vx-fg)",

@@ -24,7 +24,8 @@ export function SafeAreaPrimitive(props: SafeAreaPrimitiveProps): ReactElement {
       Platform.OS === "android" && includeTop ? (StatusBar.currentHeight ?? 0) : 0;
 
     if (statusBarHeight > 0) {
-      const existingTop = typeof base.paddingTop === "number" ? base.paddingTop : 0;
+      const ownTop = base.paddingTop ?? base.paddingVertical ?? base.padding;
+      const existingTop = typeof ownTop === "number" ? ownTop : 0;
       base.paddingTop = existingTop + statusBarHeight;
     }
 

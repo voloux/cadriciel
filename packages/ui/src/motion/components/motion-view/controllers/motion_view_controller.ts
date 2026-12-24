@@ -1,6 +1,6 @@
 import { defaultMotionProfiles } from "@voloux/ui/config";
 
-import { BaseController } from "../../../../core/mvc/index.js";
+import { BaseController, WebStyleNormalizer } from "../../../../core/mvc/index.js";
 import { MotionTimingController } from "../../../controllers/motion_timing_controller.js";
 import { MotionViewModel } from "../models/motion_view_model.js";
 
@@ -193,7 +193,7 @@ export class MotionViewController extends BaseController<MotionViewState, Motion
       base.transitionDelay = `${String(delayMs)}ms`;
     }
 
-    return style !== undefined ? { ...style, ...base } : base;
+    return style !== undefined ? WebStyleNormalizer.normalize({ ...style, ...base }) : base;
   }
 
   static cleanNativeStyle(

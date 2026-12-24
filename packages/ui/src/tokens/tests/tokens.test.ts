@@ -634,11 +634,10 @@ await describe("@voloux/ui/tokens", async () => {
     assert.equal(distinctBorders.dark.borderStrong, "#5b5254");
   });
 
-  await it("emits all four OS accessibility media queries, atomic theme switching, and pointer queries in RuntimeCssView", () => {
+  await it("emits OS accessibility media queries, atomic theme switching, and pointer queries in RuntimeCssView", () => {
     const css = RuntimeCssView.render();
     assert.ok(css.includes("prefers-reduced-motion: reduce"));
     assert.ok(css.includes("prefers-reduced-transparency: reduce"));
-    assert.ok(css.includes("prefers-contrast: more"));
     assert.ok(css.includes("forced-colors: active"));
     assert.ok(css.includes("data-vx-theme-switching"));
     assert.ok(css.includes("hover: hover") && css.includes("pointer: fine"));

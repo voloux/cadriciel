@@ -67,4 +67,29 @@ await describe("WebStyleNormalizer", async () => {
     assert.equal(result.paddingBottom, 12);
     assert.equal(result.paddingLeft, 8);
   });
+
+  await it("sizes padded and bordered boxes with border-box and leaves other styles alone", () => {
+    for (const style of [
+      { padding: 8 },
+      { paddingInlineStart: 8 },
+      { borderWidth: 1 },
+      { borderBlockEndWidth: 1 },
+      { border: "1px solid" },
+      { borderTop: "1px solid" },
+    ]) {
+      assert.equal(WebStyleNormalizer.normalize(style).boxSizing, "border-box");
+    }
+    for (const style of [
+      { width: "100%", height: 20 },
+      { borderRadius: 4, borderTopLeftRadius: 0 },
+      { borderColor: "#111111", borderStyle: "solid" as const },
+      { borderCollapse: "collapse" as const, borderSpacing: 0 },
+    ]) {
+      assert.equal(Object.hasOwn(WebStyleNormalizer.normalize(style), "boxSizing"), false);
+    }
+    assert.equal(
+      WebStyleNormalizer.normalize({ padding: 8, boxSizing: "content-box" }).boxSizing,
+      "content-box",
+    );
+  });
 });

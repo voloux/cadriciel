@@ -1,6 +1,6 @@
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 
-import { isComposingKeyEvent, OverlayStackController } from "@voloux/ui/core";
+import { isComposingKeyEvent, OverlayStackController, WebStyleNormalizer } from "@voloux/ui/core";
 
 import { FocusScopeDepthContext } from "../context/focus_scope_depth_context.js";
 import { FocusScopePrimitiveController } from "../controllers/focus_scope_primitive_controller.js";
@@ -297,7 +297,10 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
     };
   }, [trapped, isTrapped, onEscapeKeyDown]);
 
-  const cssStyle: CSSProperties | undefined = style;
+  const cssStyle = useMemo<CSSProperties | undefined>(
+    () => (style === undefined ? undefined : WebStyleNormalizer.normalize(style)),
+    [style],
+  );
 
   return (
     <FocusScopeDepthContext value={depth + 1}>

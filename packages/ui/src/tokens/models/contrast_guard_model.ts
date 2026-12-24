@@ -50,6 +50,77 @@ export class ContrastGuardModel {
     }
   }
 
+  /**
+   * Returns `ink` unchanged when it is readable on every background. Otherwise shifts only its
+   * lightness, in the smallest step that works, so an adjusted color stays recognizably close to
+   * the configured one instead of jumping to a generic dark or light ink.
+   *
+   * List backgrounds from most to least important: when no single ink can satisfy all of them (for
+   * example a light canvas combined with a near-black recessed fill), the last ones are dropped.
+   */
+  resolveNearestReadable(ink: OklchColor, backgroundHexes: readonly string[]): string {
+    const opaqueInk = { ...ink, alpha: 1 };
+    const exactHex = OklchColorModel.oklchToSrgbHex(opaqueInk);
+    if (backgroundHexes.every((background) => this.passes(exactHex, background, "text"))) {
+      return exactHex;
+    }
+
+    const { minWcag } = this.getThresholds("text");
+    const worstRatio = (candidate: string): number =>
+      Math.min(...backgroundHexes.map((item) => this.computeWcagRatio(candidate, item)));
+    const darkenFirst = worstRatio("#000000") >= worstRatio("#ffffff");
+
+    for (const direction of darkenFirst ? [-1, 1] : [1, -1]) {
+      for (let step = 1; step <= 100; step += 1) {
+        const l = opaqueInk.l + direction * step * 0.01;
+        if (l < 0.04 || l > 0.99) {
+          break;
+        }
+        const candidate = OklchColorModel.oklchToSrgbHex({ ...opaqueInk, l });
+        if (
+          worstRatio(candidate) >= minWcag &&
+          backgroundHexes.every((background) => this.passes(candidate, background, "text"))
+        ) {
+          return candidate;
+        }
+      }
+    }
+
+    if (backgroundHexes.length > 1) {
+      return this.resolveNearestReadable(ink, backgroundHexes.slice(0, -1));
+    }
+    return darkenFirst ? "#000000" : "#ffffff";
+  }
+
+  /**
+   * Whether a solid fill reads as a shape of its own against the surfaces behind it.
+   *
+   * In a dark scheme a fill has to reach 3:1 (WCAG 1.4.11, in every contrast mode), because dark
+   * hues such as black, navy, and aubergine are indistinguishable from near-black surfaces. In a
+   * light scheme only fills that match the backdrop in both luminance and chroma are rejected, so
+   * bright brand colors such as yellow stay exact on white. An `exact` fill is one the application
+   * asked to keep unchanged, so it is only rejected once it is practically invisible.
+   */
+  isFillVisible(
+    fillHex: string,
+    backdropHexes: readonly string[],
+    scheme: "light" | "dark",
+    exact = false,
+  ): boolean {
+    const fill = OklchColorModel.parseToOklch(fillHex);
+    return backdropHexes.every((backdropHex) => {
+      const ratio = this.computeWcagRatio(fillHex, backdropHex);
+      if (scheme === "dark") {
+        return ratio >= (exact ? 1.5 : 3);
+      }
+      const difference = OklchColorModel.computeDeltaE(
+        fill,
+        OklchColorModel.parseToOklch(backdropHex),
+      );
+      return exact ? ratio >= 1.1 || difference >= 0.04 : ratio >= 1.3 || difference >= 0.1;
+    });
+  }
+
   passes(foregroundHex: string, backgroundHex: string, kind: "text" | "ui" = "text"): boolean {
     const thresholds = this.getThresholds(kind);
     const wcag = this.computeWcagRatio(foregroundHex, backgroundHex);

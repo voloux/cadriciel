@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, InputModalityController } from "@voloux/ui/core";
 import { AudioContextController } from "@voloux/ui/motion";
 
 import { InteractiveSurfaceModel } from "../models/interactive_surface_model.js";
@@ -18,11 +18,46 @@ export class InteractiveSurfaceController extends BaseController<
   InteractiveSurfaceState,
   InteractiveSurfaceModel
 > {
+  /**
+   * Styles that size or place the control in its parent's layout. They belong on the outer element:
+   * left on the inner frame, a margin would enlarge the click target and an `order`, `gridColumn`,
+   * or `position` would be resolved against the control itself instead of its parent.
+   */
   static readonly #HOISTED_LAYOUT_KEYS: ReadonlySet<string> = new Set([
     "width",
+    "minWidth",
+    "maxWidth",
     "flex",
     "flexGrow",
     "flexShrink",
+    "flexBasis",
+    "alignSelf",
+    "justifySelf",
+    "placeSelf",
+    "order",
+    "gridArea",
+    "gridColumn",
+    "gridColumnStart",
+    "gridColumnEnd",
+    "gridRow",
+    "gridRowStart",
+    "gridRowEnd",
+    "position",
+    "zIndex",
+    "top",
+    "right",
+    "bottom",
+    "left",
+  ]);
+  static readonly #HOISTED_LAYOUT_PREFIX = /^(?:margin|inset)/u;
+  /** Hoisted keys that can make the outer element larger than its content along the main axis. */
+  static readonly #STRETCHING_KEYS: ReadonlySet<string> = new Set([
+    "minWidth",
+    "flex",
+    "flexGrow",
+    "flexBasis",
+    "justifySelf",
+    "placeSelf",
     "alignSelf",
   ]);
 
@@ -63,6 +98,8 @@ export class InteractiveSurfaceController extends BaseController<
         buttonLayout: {},
         display: undefined,
         hasWidth: false,
+        hasHeight: false,
+        isStretchable: false,
         hasOverflow: false,
         strippedFrameStyle: undefined,
       };
@@ -71,6 +108,8 @@ export class InteractiveSurfaceController extends BaseController<
     const frame: Record<string, unknown> = {};
     let display: string | undefined;
     let hasWidth = false;
+    let hasHeight = false;
+    let isStretchable = false;
     let hasOverflow = false;
     let hasFrame = false;
 
@@ -79,11 +118,11 @@ export class InteractiveSurfaceController extends BaseController<
       if (value === undefined) {
         continue;
       }
-      if (InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key)) {
+      if (InteractiveSurfaceController.#isHoisted(key, value)) {
         buttonLayout[key] = value;
-        if (key === "width") {
-          hasWidth = true;
-        }
+        hasWidth ||= key === "width";
+        hasHeight ||= key === "height";
+        isStretchable ||= InteractiveSurfaceController.#STRETCHING_KEYS.has(key);
       } else {
         if (key === "display" && typeof value === "string") {
           display = value;
@@ -98,6 +137,8 @@ export class InteractiveSurfaceController extends BaseController<
       buttonLayout,
       display,
       hasWidth,
+      hasHeight,
+      isStretchable,
       hasOverflow,
       strippedFrameStyle: hasFrame ? frame : undefined,
     };
@@ -117,9 +158,13 @@ export class InteractiveSurfaceController extends BaseController<
       if (value === undefined) {
         continue;
       }
-      if (InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key)) {
+      if (InteractiveSurfaceController.#isHoisted(key, value)) {
         pressable[key] = value;
         hasPressable = true;
+        if (key === "height") {
+          frame.flexGrow = 1;
+          hasFrame = true;
+        }
       } else {
         frame[key] = value;
         hasFrame = true;
@@ -173,19 +218,34 @@ export class InteractiveSurfaceController extends BaseController<
     pressEffect: string,
   ): CSSProperties | Record<string, unknown> | undefined {
     const needsOverflow = pressEffect === "ripple" && !layout.hasOverflow;
-    const needsFillWidth = layout.hasWidth;
-    if (!needsOverflow && !needsFillWidth) {
+    const { hasWidth, hasHeight, isStretchable } = layout;
+    if (!needsOverflow && !hasWidth && !hasHeight && !isStretchable) {
       return layout.strippedFrameStyle;
     }
     const base: Record<string, unknown> =
       layout.strippedFrameStyle !== undefined ? { ...layout.strippedFrameStyle } : {};
-    if (needsFillWidth) {
+    // The painted surface fills whatever box the layout gives the outer element.
+    if (hasWidth) {
       base.width = "100%";
+    } else if (isStretchable) {
+      base.flexGrow = 1;
+    }
+    if (hasHeight) {
+      base.height = "100%";
     }
     if (needsOverflow) {
       base.overflow = "hidden";
     }
     return base;
+  }
+
+  /** Percentage heights resolve against the parent, so only those move to the outer element. */
+  static #isHoisted(key: string, value: unknown): boolean {
+    return (
+      InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key) ||
+      InteractiveSurfaceController.#HOISTED_LAYOUT_PREFIX.test(key) ||
+      (key === "height" && typeof value === "string" && value.endsWith("%"))
+    );
   }
 
   static playAudioTick(profile: "subtle" | "tactile"): void {
@@ -356,11 +416,16 @@ export class InteractiveSurfaceController extends BaseController<
     isBlocked: boolean,
     focusVisibility: string,
     onFocusChange?: (focused: boolean) => void,
+    target?: unknown,
   ): void {
     if (isBlocked) {
       return;
     }
-    const shouldShowRing = focusVisibility === "always" || !this.#hadPointerDown;
+    // Focus also arrives without a press on this element, for example when a dialog closed with the
+    // mouse returns focus to its trigger, so the shared input modality has to agree as well.
+    const shouldShowRing =
+      focusVisibility === "always" ||
+      (!this.#hadPointerDown && InputModalityController.shouldShowFocusVisible(target));
     this.#hadPointerDown = false;
     this.model.setFocusVisible(shouldShowRing);
     if (onFocusChange !== undefined) {

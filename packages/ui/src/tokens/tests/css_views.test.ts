@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { ConfigController } from "../../../dist/config/index.js";
+import {
+  MotionCssVarsView,
+  OklchColorModel,
+  RuntimeCssView,
+  TokenCompilerController,
+  WebCssView,
+} from "../../../dist/tokens/index.js";
+
+import type { PartialVolouxConfig } from "../../../dist/config/index.js";
+
+function renderCss(config: PartialVolouxConfig): string {
+  return WebCssView.render(
+    TokenCompilerController.compile(ConfigController.resolve({ preset: "elevated", ...config })),
+  );
+}
+
+/** Returns everything from the first occurrence of `marker` onwards. */
+function cssFrom(css: string, marker: string): string {
+  assert.ok(css.includes(marker), `expected "${marker}" in the stylesheet`);
+  return css.slice(css.indexOf(marker));
+}
+
+/** Returns the body of the first rule with exactly this selector inside `css`. */
+function ruleBody(css: string, selector: string): string {
+  const start = css.indexOf(`${selector} {`);
+  assert.ok(start !== -1, `expected a "${selector}" rule`);
+  return css.slice(start, css.indexOf("}", start));
+}
+
+await describe("WebCssView and RuntimeCssView", async () => {
+  await it("follows the operating system only when the scheme is not forced", () => {
+    const systemDark = /@media \(prefers-color-scheme: dark\)/u;
+    assert.match(renderCss({ color: { scheme: "system" } }), systemDark);
+    assert.doesNotMatch(renderCss({ color: { scheme: "light" } }), systemDark);
+
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({ preset: "elevated" }),
+    );
+    const dark = renderCss({ color: { scheme: "dark" } });
+    assert.doesNotMatch(dark, systemDark);
+    assert.ok(ruleBody(dark, ":root").includes(`--vx-canvas: ${tokens.dark.canvas};`));
+  });
+
+  await it("raises focus rings and borders for prefers-contrast without shrinking a wider ring", () => {
+    const wide = renderCss({ interaction: { focusRing: { width: 5 } } });
+    assert.match(cssFrom(wide, "prefers-contrast: more"), /--vx-focus-ring-width: 5px;/u);
+
+    const thin = cssFrom(
+      renderCss({ interaction: { focusRing: { width: 1 } } }),
+      "prefers-contrast: more",
+    );
+    assert.match(thin, /--vx-focus-ring-width: 3px;/u);
+    assert.match(thin, /--vx-border-subtle: var\(--vx-border-strong\);/u);
+
+    const optedOut = renderCss({ color: { respectSystemContrast: false } });
+    assert.ok(!optedOut.includes("prefers-contrast"));
+  });
+
+  await it("only references motion variables that are emitted", () => {
+    const emitted = new Set(
+      Object.keys(
+        MotionCssVarsView.render(
+          TokenCompilerController.compile(ConfigController.resolve({ preset: "elevated" })),
+        ),
+      ),
+    );
+    const css = `${RuntimeCssView.render()}\n${renderCss({})}`;
+    for (const [name] of css.matchAll(/--vx-motion-[\w-]+/gu)) {
+      assert.ok(emitted.has(name), `${name} is used in the stylesheet but never emitted`);
+    }
+  });
+
+  await it("restores the full chroma of a wide-gamut brand on P3 screens and keeps sRGB brands exact", () => {
+    const vivid = "oklch(0.55 0.3 262)";
+    const vividCss = renderCss({ palette: { brand: vivid }, color: { preserveBrandSeed: true } });
+    const p3Rule = ruleBody(cssFrom(vividCss, "color-gamut: p3"), ":root");
+    const vividP3 = OklchColorModel.oklchToDisplayP3Css(OklchColorModel.parseToOklch(vivid));
+    assert.ok(p3Rule.includes(`--vx-brand-9: ${vividP3};`));
+    assert.ok(p3Rule.includes(`--vx-brand: ${vividP3};`));
+
+    const srgbCss = renderCss({
+      palette: { brand: "#2563EB" },
+      color: { preserveBrandSeed: true },
+    });
+    const srgbP3 = OklchColorModel.oklchToDisplayP3Css(OklchColorModel.parseToOklch("#2563eb"));
+    assert.ok(srgbCss.includes(`--vx-brand-9: ${srgbP3};`));
+
+    assert.ok(!renderCss({ color: { wideGamut: false } }).includes("color-gamut"));
+  });
+
+  await it("carries the focus ring style into the default pressable outline", () => {
+    const solid = renderCss({ interaction: { focusRing: { style: "solid" } } });
+    assert.ok(!solid.includes("--vx-focus-ring-line:"));
+    const double = renderCss({ interaction: { focusRing: { style: "double", width: 3 } } });
+    assert.ok(double.includes("--vx-focus-ring-line: double;"));
+    assert.ok(double.includes("--vx-focus-ring-line-width: 8px;"));
+    const glow = renderCss({ interaction: { focusRing: { style: "glow", width: 2, offset: 1 } } });
+    assert.ok(glow.includes("--vx-focus-ring-glow: 0 0 8px 3px"));
+  });
+});
