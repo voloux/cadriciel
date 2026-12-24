@@ -135,6 +135,47 @@ await describe("Popover", async () => {
     }
   });
 
+  await it("hands focus back to the trigger when Tab leaves the panel in either direction", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Popover,
+          { trigger: "Details", testId: "tab-popover" },
+          createElement("button", { type: "button" }, "First"),
+          createElement("button", { type: "button" }, "Last"),
+        ),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("tab-popover-trigger");
+      // Safari does not focus a button that is clicked, so nothing has focus here.
+      act(() => {
+        trigger.click();
+      });
+      const [first, last] = document.querySelectorAll<HTMLElement>('[role="dialog"] button');
+      assert.ok(first !== undefined && last !== undefined);
+
+      act(() => {
+        first.focus();
+      });
+      DomTestController.dispatchKey(first, "Tab");
+      assert.equal(document.activeElement, first);
+      DomTestController.dispatchKey(first, "Tab", { shiftKey: true });
+      assert.equal(document.activeElement, trigger);
+
+      act(() => {
+        last.focus();
+      });
+      DomTestController.dispatchKey(last, "Tab");
+      assert.equal(document.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("manages disclosure, origin, and arrow placement via PopoverModel, PopoverController, and style resolvers", () => {
     const openChanges: boolean[] = [];
     const model = new PopoverModel(false);

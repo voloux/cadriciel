@@ -21,6 +21,7 @@ import {
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
@@ -79,6 +80,8 @@ export function TagInput(props: TagInputProps): ReactElement {
   const editSettledRef = useRef(false);
   const composingRef = useRef(false);
   const editComposingRef = useRef(false);
+  const rootRef = useRef<unknown>(null);
+  useFocusRecovery(rootRef);
   const isRtl = direction === "rtl";
 
   const [state, controller] = useMvcController<TagInputState, TagInputController>(
@@ -267,7 +270,7 @@ export function TagInput(props: TagInputProps): ReactElement {
   const seenTags = new Map<string, number>();
 
   return (
-    <Box style={rootStyle} testId={props.testId}>
+    <Box ref={rootRef} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
         fill={fieldFill}

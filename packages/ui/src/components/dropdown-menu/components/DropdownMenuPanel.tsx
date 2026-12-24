@@ -210,6 +210,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                 ariaExpanded={hasSubmenu ? isSubmenuOpen : undefined}
                 ariaHasPopup={hasSubmenu ? "menu" : undefined}
                 disabled={isItemDisabled}
+                focusRing="inside"
                 onHoverIn={() => {
                   if (focusableIdx >= 0) {
                     handleItemHover(item, focusableIdx);

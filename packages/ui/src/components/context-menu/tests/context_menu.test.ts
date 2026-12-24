@@ -21,6 +21,20 @@ const ITEMS = [
   { id: "delete", label: "Delete", tone: "danger" as const },
 ];
 
+const renderControlledMenu = (open: boolean) =>
+  createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement("button", { type: "button", "data-testid": "opener" }, "Open menu"),
+    createElement(ContextMenu, {
+      trigger: createElement("div", null, "Region"),
+      items: ITEMS,
+      open,
+      portalDisabled: true,
+      testId: "controlled-ctx",
+    }),
+  );
+
 await describe("ContextMenu", async () => {
   await it("opens on right-click, selects an item, and closes on Escape", () => {
     const selected: string[] = [];
@@ -174,6 +188,25 @@ await describe("ContextMenu", async () => {
       DomTestController.dispatchKey(reopenedItem, "Escape");
       assert.equal(document.body.querySelector('[data-testid="kb-ctx-menu"]'), null);
       assert.equal(document.activeElement, target);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("returns focus to the control that opened it through the open prop", () => {
+    const tree = DomTestController.renderWeb(renderControlledMenu(false));
+
+    try {
+      const opener = tree.getByTestId("opener");
+      act(() => {
+        opener.focus();
+      });
+      tree.rerender(renderControlledMenu(true));
+      const firstItem = tree.getByTestId("controlled-ctx-item-copy");
+      assert.equal(document.activeElement, firstItem);
+
+      DomTestController.dispatchKey(firstItem, "Escape");
+      assert.equal(document.activeElement, opener);
     } finally {
       tree.unmount();
     }

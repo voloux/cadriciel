@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
@@ -6,6 +6,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
   ButtonRadiusResolver,
@@ -37,6 +38,8 @@ export function Alert(props: AlertProps): ReactElement | null {
 
   const detailsCollapsible = useCollapsible({ open: detailsOpen });
   const dismissCollapsible = useCollapsible({ open: !dismissed });
+  const rootRef = useRef<unknown>(null);
+  useFocusRecovery(rootRef);
 
   const tone = props.tone ?? "info";
   const emphasis = props.emphasis ?? "soft";
@@ -93,6 +96,7 @@ export function Alert(props: AlertProps): ReactElement | null {
 
   return (
     <Box
+      ref={rootRef}
       style={{
         display: "grid",
         gridTemplateRows: dismissCollapsible.isExpanded ? "1fr" : "0fr",

@@ -12,6 +12,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { DomInteractionController, SurfaceEffectsResolver } from "../../../shared/index.js";
@@ -46,6 +47,7 @@ export function Toast(props: ToastProps): ReactElement | null {
   const maxVisible = props.maxVisible ?? 3;
   const defaultDurationMs = props.defaultDurationMs ?? 4500;
   const regionRef = useRef<unknown>(null);
+  useFocusRecovery(regionRef);
   const announcedIdsRef = useRef<Set<string>>(new Set());
 
   const [dismissedIds, setDismissedIds] = useState<readonly string[]>([]);

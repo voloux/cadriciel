@@ -6,6 +6,7 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { Spinner } from "../../spinner/index.js";
@@ -39,6 +40,8 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
     },
   );
 
+  const regionRef = useRef<unknown>(null);
+  useFocusRecovery(regionRef);
   const listContainerRef = useRef<unknown>(null);
   const filterTabListRef = useRef<unknown>(null);
   const filterTabRefs = useRef<Record<NotificationFilter, unknown>>({ all: null, unread: null });
@@ -99,6 +102,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
     >
       <Box
         ariaLabel={props.ariaLabel ?? "Notification center"}
+        ref={regionRef}
         role="region"
         style={styles.regionStyle}
       >

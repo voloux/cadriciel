@@ -8,7 +8,6 @@ export interface SplitButtonState {
   readonly triggerPressed: boolean;
   readonly triggerFocused: boolean;
   readonly pressedItemId: string | null;
-  readonly focusedItemId: string | null;
   readonly disabled: boolean;
   readonly loading: boolean;
 }

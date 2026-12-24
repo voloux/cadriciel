@@ -91,6 +91,11 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     }
   }
 
+  /** Call when the menu opens, before focus moves into it. */
+  rememberFocus(triggerNode: unknown): void {
+    this.#restoreFocusNode = DomInteractionController.resolveReturnFocus(triggerNode);
+  }
+
   focusActiveItem(): void {
     const idx = this.getState().activeFocusableIndex;
     DomInteractionController.focusDomElement(this.#itemRefs.get(idx) ?? this.#menuNode);
@@ -157,9 +162,6 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
       return;
     }
     this.#openedByLongPress = fromLongPress;
-    if (!this.getState().open) {
-      this.#restoreFocusNode = DomInteractionController.getActiveElement();
-    }
     this.model.setAnchorPoint(x, y);
     if (!fromLongPress) {
       onOpenTactile?.();

@@ -117,6 +117,7 @@ export {
 export { Icon } from "./components/icon/index.js";
 
 export { useDoubleTap } from "./hooks/use-double-tap/index.js";
+export { useFocusRecovery } from "./hooks/use-focus-recovery/index.js";
 export { useKeyboardShortcut } from "./hooks/use-keyboard-shortcut/index.js";
 export { useLongPress } from "./hooks/use-long-press/index.js";
 export { usePinchPanZoom } from "./hooks/use-pinch-pan-zoom/index.js";

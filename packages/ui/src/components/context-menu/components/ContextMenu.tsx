@@ -1,4 +1,13 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { ElectronAdapterContext, useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -129,6 +138,13 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     offset: 0,
     padding: 8,
   });
+
+  // Runs before the first item takes focus, however the menu was opened.
+  useLayoutEffect(() => {
+    if (isOpen) {
+      controller.rememberFocus(containerRef.current);
+    }
+  }, [controller, isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -361,6 +377,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                         >
                           <PressablePrimitive
                             disabled={isItemDisabled}
+                            focusRing="inside"
                             onHoverIn={() => {
                               controller.handleItemHoverIn(focusableIdx, isItemDisabled);
                             }}

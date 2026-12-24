@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { Chip, Stack, Text } from "@voloux/ui";
+import { Chip, Stack, Text, useFocusRecovery } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -163,10 +163,12 @@ function RemovableInputChips() {
     "design-tokens",
     "accessibility",
   ]);
+  const listRef = useRef<unknown>(null);
+  useFocusRecovery(listRef);
 
   return (
     <Stack gap="3">
-      <Stack direction="horizontal" gap="2" wrap>
+      <Stack direction="horizontal" gap="2" ref={listRef} wrap>
         {tags.map((tag) => (
           <Chip
             key={tag}

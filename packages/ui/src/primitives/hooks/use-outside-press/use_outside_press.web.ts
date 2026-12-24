@@ -8,6 +8,10 @@ import { OutsidePressController } from "../../controllers/outside_press_controll
 
 import type { RefObject } from "react";
 
+/**
+ * Calls `onOutsidePress` when the user presses outside `ref`, or moves keyboard focus out of it
+ * with Tab, so an open panel never stays behind and covers the page.
+ */
 export function useOutsidePress(
   ref: RefObject<unknown> | ReadonlyArray<RefObject<unknown>>,
   onOutsidePress: () => void,
@@ -74,12 +78,34 @@ export function useOutsidePress(
       onOutsidePress();
     };
 
+    let focusCheck: ReturnType<typeof setTimeout> | undefined;
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      const path = OutsidePressController.getEventPath(event);
+      if (
+        event.key !== "Tab" ||
+        !OverlayStackController.isEventInsideOverlayOrDescendants(overlayId, path)
+      ) {
+        return;
+      }
+      // The browser moves focus after this event has been handled.
+      clearTimeout(focusCheck);
+      focusCheck = setTimeout(() => {
+        const activePath = OutsidePressController.getActiveElementPath(document);
+        if (!OverlayStackController.isEventInsideOverlayOrDescendants(overlayId, activePath)) {
+          onOutsidePress();
+        }
+      }, 0);
+    };
+
+    document.addEventListener("keydown", handleKeyDown, true);
     document.addEventListener("pointerdown", handlePointerDown, true);
     if (effectiveMode === "consume") {
       document.addEventListener("click", handleClickCapture, true);
     }
     return (): void => {
+      clearTimeout(focusCheck);
       OverlayStackController.unregister(overlayId);
+      document.removeEventListener("keydown", handleKeyDown, true);
       document.removeEventListener("pointerdown", handlePointerDown, true);
       if (effectiveMode === "consume") {
         document.removeEventListener("click", handleClickCapture, true);

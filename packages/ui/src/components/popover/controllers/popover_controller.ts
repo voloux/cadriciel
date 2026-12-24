@@ -1,4 +1,5 @@
 import { DisclosureController } from "@voloux/ui/core";
+import { FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { PopoverModel } from "../models/popover_model.js";
@@ -53,10 +54,14 @@ export class PopoverController extends DisclosureController {
   togglePopover(onTactile?: () => void): void {
     const currentlyOpen = this.isPopoverOpen();
     if (!currentlyOpen) {
-      this.#restoreFocusNode = DomInteractionController.getHostDocument()?.activeElement ?? null;
       this.#focusPanelOnOpen = true;
     }
     this.setOpenState(!currentlyOpen, onTactile);
+  }
+
+  /** Call when the panel opens, before focus moves into it. */
+  rememberFocus(triggerNode: unknown): void {
+    this.#restoreFocusNode = DomInteractionController.resolveReturnFocus(triggerNode);
   }
 
   consumeFocusPanelOnOpen(panelNode: unknown): void {
@@ -64,6 +69,32 @@ export class PopoverController extends DisclosureController {
       this.#focusPanelOnOpen = false;
       DomInteractionController.focusDomElement(panelNode);
     }
+  }
+
+  /**
+   * A portaled panel is the last thing in the document, so Tab would leave it for the browser's own
+   * controls. Focus returns to the trigger first: the browser then carries on from there, and
+   * Shift+Tab stops on the trigger itself.
+   */
+  handlePanelTab(event: PopoverKeyEvent, panelNode: unknown): void {
+    if (!DomInteractionController.isHtmlElement(panelNode)) {
+      return;
+    }
+    const isBackward = event.shiftKey === true;
+    const controls = FocusScopePrimitiveController.getFocusableElements(panelNode);
+    const active = FocusScopePrimitiveController.getDeepActiveElement(panelNode);
+    // -1 while the panel itself has focus, as it does right after opening.
+    const activeIndex = active === null ? -1 : controls.indexOf(active);
+    const controlsAhead = isBackward
+      ? controls.slice(0, Math.max(0, activeIndex))
+      : controls.slice(activeIndex + 1);
+    if (controlsAhead.some((node) => FocusScopePrimitiveController.isTabbable(node))) {
+      return;
+    }
+    if (isBackward) {
+      event.preventDefault();
+    }
+    DomInteractionController.restoreFocus(this.#restoreFocusNode);
   }
 
   handleKeyDown(event: PopoverKeyEvent, onTactile?: () => void): void {

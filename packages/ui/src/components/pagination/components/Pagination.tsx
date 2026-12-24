@@ -71,6 +71,7 @@ export function Pagination(props: PaginationProps): ReactElement {
   });
   const prevChevron = isRtl ? "chevron-right" : "chevron-left";
   const nextChevron = isRtl ? "chevron-left" : "chevron-right";
+  const buttonRadius = ButtonRadiusResolver.resolve(tokens, "sm");
   const buttonSize = tokens.controlHeights.sm;
   const jumpState = PaginationStyleResolver.resolveJumpState({
     isDisabled,
@@ -162,6 +163,7 @@ export function Pagination(props: PaginationProps): ReactElement {
             display: "inline-flex",
             padding: 0,
             margin: 0,
+            borderRadius: buttonRadius,
             borderWidth: 0,
             backgroundColor: "transparent",
             opacity: prevMotion.opacity,
@@ -178,7 +180,7 @@ export function Pagination(props: PaginationProps): ReactElement {
           <SurfaceFrame
             as="span"
             emphasis="outline"
-            radius={ButtonRadiusResolver.resolve(tokens, "sm")}
+            radius={buttonRadius}
             state={canGoPrev ? "rest" : "disabled"}
             style={{
               display: "inline-flex",
@@ -290,6 +292,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                   display: "inline-flex",
                   padding: 0,
                   margin: 0,
+                  borderRadius: buttonRadius,
                   borderWidth: 0,
                   backgroundColor: "transparent",
                   opacity: isPagePressed ? pagePressMotion.opacity : 1,
@@ -310,7 +313,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 <SurfaceFrame
                   as="span"
                   emphasis={isCurrent ? "solid" : "outline"}
-                  radius={ButtonRadiusResolver.resolve(tokens, "sm")}
+                  radius={buttonRadius}
                   state={isDisabled ? "disabled" : "rest"}
                   style={{
                     display: "inline-flex",
@@ -375,6 +378,7 @@ export function Pagination(props: PaginationProps): ReactElement {
             display: "inline-flex",
             padding: 0,
             margin: 0,
+            borderRadius: buttonRadius,
             borderWidth: 0,
             backgroundColor: "transparent",
             opacity: nextMotion.opacity,
@@ -391,7 +395,7 @@ export function Pagination(props: PaginationProps): ReactElement {
           <SurfaceFrame
             as="span"
             emphasis="outline"
-            radius={ButtonRadiusResolver.resolve(tokens, "sm")}
+            radius={buttonRadius}
             state={canGoNext ? "rest" : "disabled"}
             style={{
               display: "inline-flex",
@@ -530,6 +534,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                   display: "inline-flex",
                   padding: 0,
                   margin: 0,
+                  borderRadius: buttonRadius,
                   borderWidth: 0,
                   backgroundColor: "transparent",
                 }}
@@ -543,7 +548,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 <SurfaceFrame
                   as="span"
                   emphasis={isSelected ? "soft" : "outline"}
-                  radius={ButtonRadiusResolver.resolve(tokens, "sm")}
+                  radius={buttonRadius}
                   state={isDisabled ? "disabled" : "rest"}
                   style={{
                     display: "inline-flex",

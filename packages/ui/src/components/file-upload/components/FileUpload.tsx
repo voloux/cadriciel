@@ -12,6 +12,7 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -40,6 +41,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
 
   const rootNodeRef = useRef<unknown>(null);
   const rowNodesRef = useRef<Map<number, unknown>>(new Map());
+  useFocusRecovery(rootNodeRef);
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isAtMax = props.maxFiles !== undefined && props.files.length >= props.maxFiles;

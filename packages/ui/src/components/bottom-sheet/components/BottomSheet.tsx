@@ -353,6 +353,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                 >
                   <PressablePrimitive
                     ariaLabel={`Resize sheet (${String(Math.round(activeDetent * 100))}%)`}
+                    expandHitTarget
                     onKeyDown={handleGrabKeyDown}
                     onPress={handleCycleDetent}
                     style={{
@@ -362,6 +363,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                       width: 48,
                       height: 16,
                       padding: 0,
+                      borderRadius: tokens.radii.full,
                       borderWidth: 0,
                       backgroundColor: "transparent",
                     }}

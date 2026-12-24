@@ -5,6 +5,7 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { DiffViewerController } from "../controllers/diff_viewer_controller.js";
@@ -31,6 +32,8 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
     },
   );
 
+  const regionRef = useRef<unknown>(null);
+  useFocusRecovery(regionRef);
   const modeGroupRef = useRef<unknown>(null);
   const modeButtonRefs = useRef<Record<DiffViewerMode, unknown>>({ unified: null, split: null });
   const [activeModeElement, setActiveModeElement] = useState<unknown>(null);
@@ -140,6 +143,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
         onPointerUp={() => {
           controller.finishCommentDrag(diffData.rows, props.onAddComment, tactile.trigger);
         }}
+        ref={regionRef}
         role="region"
         style={styles.regionStyle}
         tabIndex={0}

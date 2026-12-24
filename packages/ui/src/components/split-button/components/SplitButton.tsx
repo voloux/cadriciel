@@ -102,7 +102,6 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     triggerPressed,
     triggerFocused,
     pressedItemId,
-    focusedItemId,
   } = state;
 
   const metrics = useMemo(
@@ -567,7 +566,6 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             {menuItems.map((item, idx) => {
               const isItemActive = idx === activeIndex;
               const isItemPressed = pressedItemId === item.id;
-              const isItemFocused = focusedItemId === item.id;
               const itemTone = item.tone ?? "neutral";
               const itemColor =
                 itemTone === "neutral"
@@ -584,12 +582,13 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
               return (
                 <PressablePrimitive
                   disabled={item.disabled === true}
+                  focusRing="inside"
                   key={item.id}
                   onBlur={() => {
                     controller.handleItemBlur(item.id);
                   }}
                   onFocus={() => {
-                    controller.handleItemFocus(idx, item.id, shouldShowFocusRing());
+                    controller.handleItemFocus(idx);
                   }}
                   onHoverIn={() => {
                     controller.handleItemHoverIn(idx, item.disabled);
@@ -632,8 +631,6 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                     ),
                     borderWidth: 0,
                     backgroundColor: itemBackground,
-                    boxShadow: isItemFocused ? focusRingShadow : undefined,
-                    outline: "none",
                     color: itemColor,
                     opacity: item.disabled === true ? config.interaction.disabledOpacity : 1,
                     textAlign: "start",
@@ -642,7 +639,6 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                       ? undefined
                       : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
-                  suppressDefaultFocusRing
                   tabIndex={-1}
                   testId={
                     props.testId !== undefined ? `${props.testId}-item-${item.id}` : undefined

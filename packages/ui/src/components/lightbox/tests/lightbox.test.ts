@@ -43,6 +43,9 @@ const renderLightbox = (open: boolean) =>
     }),
   );
 
+const thumbnailTabStops = (): readonly number[] =>
+  [0, 1, 2].map((index) => getPortalElement(`reopen-thumbnail-${String(index)}`).tabIndex);
+
 await describe("Lightbox", async () => {
   await it("navigates with arrows and thumbnails, zooms via keys/buttons/double-click, and closes on Escape", () => {
     const closedStates: boolean[] = [];
@@ -138,6 +141,23 @@ await describe("Lightbox", async () => {
     );
     assert.ok(openHtml.includes('role="dialog"'));
     assert.ok(openHtml.includes("Pacific horizon"));
+  });
+
+  await it("keeps the thumbnails one Tab stop that follows the current image", () => {
+    const tree = DomTestController.renderWeb(renderLightbox(true));
+
+    try {
+      assert.deepEqual(thumbnailTabStops(), [-1, 0, -1]);
+      const current = getPortalElement("reopen-thumbnail-1");
+      act(() => {
+        current.focus();
+      });
+      DomTestController.dispatchKey(current, "ArrowRight");
+      assert.deepEqual(thumbnailTabStops(), [-1, -1, 0]);
+      assert.equal(document.activeElement, getPortalElement("reopen-thumbnail-2"));
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("starts every open from initialIndex at 100% zoom", () => {

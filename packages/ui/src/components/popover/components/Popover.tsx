@@ -1,4 +1,13 @@
-import { isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  isValidElement,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -108,6 +117,12 @@ export function Popover(props: PopoverProps): ReactElement {
     }
   }, [controller, isOpen, setOpen, triggerTactile]);
 
+  useLayoutEffect(() => {
+    if (isOpen) {
+      controller.rememberFocus(triggerRef.current);
+    }
+  }, [controller, isOpen]);
+
   useEffect(() => {
     if (isOpen) {
       controller.consumeFocusPanelOnOpen(panelRef.current);
@@ -125,6 +140,18 @@ export function Popover(props: PopoverProps): ReactElement {
       controller.handleKeyDown(event, triggerTactile);
     },
     [closeOnEscape, controller, isOpen, setOpen, triggerTactile],
+  );
+
+  const isInline = props.portalDisabled ?? false;
+  const handlePanelKeyDown = useCallback(
+    (event: PopoverKeyEvent): void => {
+      if (event.key === "Tab" && !isInline) {
+        controller.handlePanelTab(event, panelRef.current);
+        return;
+      }
+      handleKeyDown(event);
+    },
+    [controller, handleKeyDown, isInline],
   );
 
   useOutsidePress(outsidePressRefs, handleCloseOutside, isOpen && closeOnOutsidePress, {
@@ -152,7 +179,6 @@ export function Popover(props: PopoverProps): ReactElement {
     offset,
   });
 
-  const isInline = props.portalDisabled ?? false;
   const panelLeft = isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x;
   const panelTop = isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y;
 
@@ -273,7 +299,7 @@ export function Popover(props: PopoverProps): ReactElement {
               <Box
                 ariaLabel={props.ariaLabel}
                 id={panelId}
-                onKeyDown={handleKeyDown}
+                onKeyDown={handlePanelKeyDown}
                 ref={panelRef}
                 role="dialog"
                 style={{

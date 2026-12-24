@@ -1,6 +1,6 @@
 # `useOutsidePress`
 
-Invokes a dismissal callback on pointer presses outside one or more target refs, honoring `overlayOutsidePressMode`. Exported from `@voloux/ui/primitives`.
+Invokes a dismissal callback on pointer presses outside one or more target refs, honoring `overlayOutsidePressMode`, and when Tab moves keyboard focus out of them. Exported from `@voloux/ui/primitives`.
 
 ## Usage
 
@@ -15,13 +15,13 @@ export function Example() {
 
 ## Parameters and Return Value
 
-| Parameter        | Type                                                                        | Default     | Description                                                      |
-| ---------------- | --------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------- |
-| `ref`            | `RefObject<unknown> \| ReadonlyArray<RefObject<unknown>>`                   | Required    | Element reference observed by the hook                           |
-| `onOutsidePress` | `()`                                                                        | `> void`    | Callback invoked when a pointer press occurs outside target refs |
-| `enabled`        | `unknown`                                                                   | `true`      | Activates or suspends hook listeners and timers when toggled     |
-| `options`        | `{ readonly mode?: "pass-through" \| "consume"; readonly isModal?: bool...` | `undefined` | Configuration options object for the hook                        |
-| Return value     | `void`                                                                      | None        | Value returned by `useOutsidePress`                              |
+| Parameter        | Type                                                                        | Default     | Description                                                            |
+| ---------------- | --------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------- |
+| `ref`            | `RefObject<unknown> \| ReadonlyArray<RefObject<unknown>>`                   | Required    | Element reference observed by the hook                                 |
+| `onOutsidePress` | `() => void`                                                                | Required    | Callback invoked when the user presses or tabs outside the target refs |
+| `enabled`        | `boolean`                                                                   | `true`      | Activates or suspends hook listeners and timers when toggled           |
+| `options`        | `{ readonly mode?: "pass-through" \| "consume"; readonly isModal?: bool...` | `undefined` | Configuration options object for the hook                              |
+| Return value     | `void`                                                                      | None        | Value returned by `useOutsidePress`                                    |
 
 _Source: `packages/ui/src/primitives/hooks/use-outside-press/use_outside_press.web.ts`._
 

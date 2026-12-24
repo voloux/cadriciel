@@ -32,6 +32,7 @@ import {
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { ActionSheetController } from "../controllers/action_sheet_controller.js";
+import { ActionSheetStyleResolver } from "../styles/action_sheet_style_resolver.js";
 import { StaggeredActionRow } from "./StaggeredActionRow.js";
 
 import type { ReactElement } from "react";
@@ -263,6 +264,19 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
   );
 
   const dividerWidth = Math.max(1, config.surface.border.width);
+  const hasHeader = title !== undefined || message !== undefined;
+  const panelRadius = ComponentTokenOverrideResolver.resolveRadius(
+    tokens,
+    "modalRadius",
+    tokens.radii.xl,
+  );
+  const resolveRowCorners = (isFirst: boolean, isLast: boolean): PrimitiveStyle =>
+    ActionSheetStyleResolver.resolveRowCorners({
+      panelRadius,
+      borderWidth: config.surface.border.width,
+      isFirst,
+      isLast,
+    });
   const safeAreaEdges: ReadonlyArray<"bottom"> =
     config.layout.safeArea === "none" ? [] : ["bottom"];
 
@@ -369,11 +383,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
             >
               <SurfaceFrame
                 emphasis="soft"
-                radius={ComponentTokenOverrideResolver.resolveRadius(
-                  tokens,
-                  "modalRadius",
-                  tokens.radii.xl,
-                )}
+                radius={panelRadius}
                 style={{
                   display: "flex",
                   flexDirection: "column",
@@ -383,7 +393,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                 tier="overlay"
                 tone="neutral"
               >
-                {title !== undefined || message !== undefined ? (
+                {hasHeader ? (
                   <Box
                     style={{
                       display: "flex",
@@ -490,6 +500,11 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             paddingInline: tokens.spacing["4"] ?? 16,
                             paddingBlock: tokens.spacing["3"] ?? 12,
                             borderWidth: 0,
+                            ...resolveRowCorners(
+                              !hasHeader && index === 0,
+                              destructiveActions.length === 0 &&
+                                index === standardActions.length - 1,
+                            ),
                             borderTopWidth: index > 0 ? dividerWidth : 0,
                             borderStyle: "solid",
                             borderTopColor: schemeTokens.borderSubtle,
@@ -615,6 +630,10 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             paddingInline: tokens.spacing["4"] ?? 16,
                             paddingBlock: tokens.spacing["3"] ?? 12,
                             borderWidth: 0,
+                            ...resolveRowCorners(
+                              !hasHeader && standardActions.length === 0 && index === 0,
+                              index === destructiveActions.length - 1,
+                            ),
                             borderTopWidth: index > 0 ? dividerWidth : 0,
                             borderStyle: "solid",
                             borderTopColor: schemeTokens.borderSubtle,
@@ -681,11 +700,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
 
               <SurfaceFrame
                 emphasis="soft"
-                radius={ComponentTokenOverrideResolver.resolveRadius(
-                  tokens,
-                  "modalRadius",
-                  tokens.radii.xl,
-                )}
+                radius={panelRadius}
                 style={{ display: "flex", overflow: "hidden", width: "100%" }}
                 tier="overlay"
                 tone="neutral"
@@ -723,6 +738,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                     paddingInline: tokens.spacing["4"] ?? 16,
                     paddingBlock: tokens.spacing["3"] ?? 12,
                     borderWidth: 0,
+                    ...resolveRowCorners(true, true),
                     backgroundColor: (() => {
                       if (pressedId === cancelRowId) {
                         return TonalFillResolver.resolve(schemeTokens, "medium");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement, useRef } from "react";
+import { createElement, useCallback, useRef } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
@@ -9,6 +9,12 @@ import { Box } from "../../../../../dist/primitives/components/box/index.web.js"
 import { useOutsidePress } from "../../../../../dist/primitives/hooks/use-outside-press/index.web.js";
 
 import type { ReactElement } from "react";
+
+async function settle(): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
 
 await describe("useOutsidePress", async () => {
   await it("invokes callback for outside pointerdown and ignores inside presses", () => {
@@ -36,6 +42,55 @@ await describe("useOutsidePress", async () => {
 
       DomTestController.dispatchPointer(tree.getByTestId("outside-box"), "pointerdown");
       assert.equal(outsideCount, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("invokes callback once Tab has moved focus outside, but not for focus moved in code", async () => {
+    let leaveCount = 0;
+    function usePanelHarness(): ReactElement {
+      const panelRef = useRef<unknown>(null);
+      const handleLeave = useCallback((): void => {
+        leaveCount += 1;
+      }, []);
+      useOutsidePress(panelRef, handleLeave);
+
+      return createElement(
+        Box,
+        null,
+        createElement(
+          Box,
+          { ref: panelRef },
+          createElement("button", { "data-testid": "first", type: "button" }),
+          createElement("button", { "data-testid": "second", type: "button" }),
+        ),
+        createElement("button", { "data-testid": "after", type: "button" }),
+      );
+    }
+
+    const tree = DomTestController.renderWeb(createElement(usePanelHarness));
+
+    try {
+      const first = tree.getByTestId("first");
+      const second = tree.getByTestId("second");
+      const after = tree.getByTestId("after");
+
+      first.focus();
+      DomTestController.dispatchKey(first, "Tab");
+      second.focus();
+      await settle();
+      assert.equal(leaveCount, 0);
+
+      after.focus();
+      await settle();
+      assert.equal(leaveCount, 0);
+
+      second.focus();
+      DomTestController.dispatchKey(second, "Tab");
+      after.focus();
+      await settle();
+      assert.equal(leaveCount, 1);
     } finally {
       tree.unmount();
     }

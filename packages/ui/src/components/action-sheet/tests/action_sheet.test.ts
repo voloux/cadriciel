@@ -88,6 +88,44 @@ await describe("ActionSheet", async () => {
     }
   });
 
+  await it("rounds only the rows at the ends of a panel, following its inner edge", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        {
+          config: {
+            preset: "elevated",
+            surface: { border: { width: 2 } },
+            defaults: { tokens: { modalRadius: "20px" } },
+          },
+        },
+        createElement(ActionSheet, {
+          open: true,
+          portalDisabled: true,
+          actions: [
+            { id: "share", label: "Share" },
+            { id: "copy", label: "Copy" },
+            { id: "delete", label: "Delete", tone: "destructive" },
+          ],
+          testId: "corner-sheet",
+        }),
+      ),
+    );
+    const corners = (id: string): readonly string[] => {
+      const { style } = tree.getByTestId(`corner-sheet-${id}`);
+      return [style.borderTopLeftRadius, style.borderBottomRightRadius];
+    };
+
+    try {
+      assert.deepEqual(corners("action-share"), ["18px", "0px"]);
+      assert.deepEqual(corners("action-copy"), ["0px", "0px"]);
+      assert.deepEqual(corners("action-delete"), ["0px", "18px"]);
+      assert.deepEqual(corners("cancel"), ["18px", "18px"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders nothing when closed and renders dialog in SSR when open", () => {
     const closedHtml = DomTestController.renderSsr(
       createElement(

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { composeRefs, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
@@ -49,6 +50,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   );
 
   const [activeViewElement, setActiveViewElement] = useState<unknown>(null);
+  const rootRef = useRef<unknown>(null);
+  const assignRootRef = useMemo(() => composeRefs(rootRef, props.ref), [props.ref]);
+  useFocusRecovery(rootRef);
   const savedViewsContainerRef = useRef<unknown>(null);
   const savedViewRefs = useRef<Map<string, unknown>>(new Map());
 
@@ -103,7 +107,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
       id={props.id}
       padding={tokens.spacing["3"] ?? 12}
       radius={tokens.radii.lg}
-      ref={props.ref}
+      ref={assignRootRef}
       role="toolbar"
       style={containerStyle}
       testID={props.testId}

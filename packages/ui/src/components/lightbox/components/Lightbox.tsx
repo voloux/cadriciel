@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { composeRefs, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
@@ -11,6 +11,7 @@ import {
   PortalPrimitive,
   PressablePrimitive,
   SafeAreaPrimitive,
+  ScrollViewPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
 import {
@@ -115,6 +116,21 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
   const isExiting = presence.phase === "exiting";
 
   const { activeIndex, slideDirection, zoom, panX, panY } = state;
+
+  const filmstripRef = useRef<unknown>(null);
+  const activeThumbnailRef = useRef<unknown>(null);
+  useEffect(() => {
+    if (open) {
+      LightboxController.revealActiveThumbnail({
+        filmstrip: filmstripRef.current,
+        thumbnail: activeThumbnailRef.current,
+        reducedMotion: isMotionReduced,
+      });
+    }
+  }, [activeIndex, isMotionReduced, open]);
+  const { focusRing } = config.interaction;
+  // The strip clips what it scrolls, so it leaves room for the ring and the enlarged thumbnail.
+  const thumbnailRingRoom = focusRing.width + focusRing.offset + 2;
 
   const triggerSelectionTactile = useCallback((): void => {
     tactile.trigger("selection");
@@ -763,20 +779,21 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                 ) : null}
 
                 {shouldShowThumbnails ? (
-                  <Box
+                  <ScrollViewPrimitive
                     ariaLabel="Thumbnails"
-                    ariaOrientation="horizontal"
-                    role="tablist"
-                    style={{
+                    contentStyle={{
                       display: "flex",
                       flexDirection: "row",
                       alignItems: "center",
-                      justifyContent: "center",
                       gap: tokens.spacing["2"] ?? 8,
-                      paddingBlock: 6,
-                      overflowX: "auto",
-                      maxWidth: "100%",
+                      width: "max-content",
+                      padding: thumbnailRingRoom,
                     }}
+                    horizontal
+                    ref={filmstripRef}
+                    role="tablist"
+                    style={{ maxWidth: "100%" }}
+                    tabIndex={-1}
                     testId={testId !== undefined ? `${testId}-filmstrip` : undefined}
                   >
                     {items.map((item, idx) => {
@@ -790,6 +807,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                           onPress={() => {
                             updateIndex(idx);
                           }}
+                          ref={isActive ? activeThumbnailRef : undefined}
                           role="tab"
                           style={{
                             padding: 0,
@@ -812,6 +830,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                               ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                               : undefined,
                           }}
+                          tabIndex={isActive ? 0 : -1}
                           testId={
                             testId !== undefined ? `${testId}-thumbnail-${String(idx)}` : undefined
                           }
@@ -827,7 +846,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         </PressablePrimitive>
                       );
                     })}
-                  </Box>
+                  </ScrollViewPrimitive>
                 ) : null}
               </Box>
             </Box>

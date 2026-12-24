@@ -428,6 +428,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                         const isHiddenHovered = state.hoveredHiddenKey === hiddenKey;
                         return (
                           <PressablePrimitive
+                            focusRing="inside"
                             href={hiddenItem.href}
                             key={`hidden-${hiddenKey}`}
                             onFocus={() => {

@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { ChatThreadController } from "../controllers/chat_thread_controller.js";
 import { ChatThreadStyleResolver } from "../styles/chat_thread_style_resolver.js";
 import { resolveBubbleRadii } from "../styles/resolve_bubble_radii.js";
@@ -23,6 +24,8 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const unreadCount = props.unreadCount ?? 0;
+  const rootRef = useRef<unknown>(null);
+  useFocusRecovery(rootRef);
 
   const [state, controller] = useMvcController<ChatThreadState, ChatThreadController>(
     () =>
@@ -69,6 +72,7 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
     <Box
       ariaLabel={props.ariaLabel ?? "Conversation thread"}
       id={props.id}
+      ref={rootRef}
       role="log"
       style={styles.rootStyle}
       testId={props.testId}

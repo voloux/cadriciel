@@ -22,6 +22,7 @@ import {
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
   ComponentTokenOverrideResolver,
@@ -56,6 +57,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const listboxRef = useRef<unknown>(null);
   const composingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  useFocusRecovery(containerRef);
   const [asyncOptions, setAsyncOptions] = useState<readonly MultiSelectOption[] | null>(null);
   const [asyncLoading, setAsyncLoading] = useState(false);
   const [asyncError, setAsyncError] = useState<unknown>(null);

@@ -6,6 +6,7 @@ import { useBodyScrollLock } from "../../../dist/hooks/use-body-scroll-lock/inde
 import { useControlledOpen } from "../../../dist/hooks/use-controlled-open/index.js";
 import { useDoubleTap } from "../../../dist/hooks/use-double-tap/index.js";
 import { useFloatingPosition } from "../../../dist/hooks/use-floating-position/index.js";
+import { useFocusRecovery } from "../../../dist/hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../dist/hooks/use-focus-visible-modality/index.js";
 import { useKeyboardShortcut } from "../../../dist/hooks/use-keyboard-shortcut/index.js";
 import { useLongPress } from "../../../dist/hooks/use-long-press/index.js";
@@ -24,9 +25,10 @@ import { useTactileFeedback } from "../../../dist/hooks/use-tactile-feedback/ind
 import * as rootExports from "../../../dist/index.js";
 
 await describe("root hooks exports", async () => {
-  await it("exports all 9 public interaction hooks from the package root matching their hook modules", () => {
+  await it("exports all 10 public interaction hooks from the package root matching their hook modules", () => {
     const publicHooks = [
       ["useDoubleTap", rootExports.useDoubleTap, useDoubleTap],
+      ["useFocusRecovery", rootExports.useFocusRecovery, useFocusRecovery],
       ["useKeyboardShortcut", rootExports.useKeyboardShortcut, useKeyboardShortcut],
       ["useLongPress", rootExports.useLongPress, useLongPress],
       ["usePinchPanZoom", rootExports.usePinchPanZoom, usePinchPanZoom],

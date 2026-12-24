@@ -1,4 +1,5 @@
 import { InputModalityController } from "@voloux/ui/core";
+import { FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
 export class DomInteractionController {
   static getHostDocument(referenceNode?: unknown): Document | undefined {
@@ -105,6 +106,12 @@ export class DomInteractionController {
     }
   }
 
+  /** `false` for React Native nodes, which look like elements but cannot be searched or observed. */
+  static isHtmlElement(value: unknown): value is HTMLElement {
+    const htmlElementCtor: unknown = Reflect.get(globalThis, "HTMLElement");
+    return typeof htmlElementCtor === "function" && value instanceof htmlElementCtor;
+  }
+
   static isConnectedElement(node: unknown): boolean {
     if (typeof node !== "object" || node === null) {
       return false;
@@ -113,6 +120,20 @@ export class DomInteractionController {
       return Reflect.get(node, "isConnected") === true;
     }
     return true;
+  }
+
+  /**
+   * Where focus returns once an overlay closes: the control that has it now, or the first one in
+   * `triggerNode` when nothing has it. Safari does not focus a button that is clicked.
+   */
+  static resolveReturnFocus(triggerNode: unknown): unknown {
+    const active = DomInteractionController.getActiveElement(triggerNode);
+    if (active !== null && active !== active.ownerDocument.body) {
+      return active;
+    }
+    return DomInteractionController.isHtmlElement(triggerNode)
+      ? (FocusScopePrimitiveController.getFocusableElements(triggerNode)[0] ?? null)
+      : null;
   }
 
   /**

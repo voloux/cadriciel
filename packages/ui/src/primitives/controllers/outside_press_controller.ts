@@ -22,6 +22,21 @@ export class OutsidePressController extends BaseController<OutsidePressState, Ou
     return event.target !== null ? [event.target] : [];
   }
 
+  /** The focused element, followed by the ones focused inside its open shadow roots. */
+  static getActiveElementPath(hostDocument: Document): readonly unknown[] {
+    const path: unknown[] = [];
+    let active: unknown = hostDocument.activeElement;
+    while (typeof active === "object" && active !== null) {
+      path.push(active);
+      const shadowRoot: unknown = Reflect.get(active, "shadowRoot");
+      active =
+        typeof shadowRoot === "object" && shadowRoot !== null
+          ? Reflect.get(shadowRoot, "activeElement")
+          : null;
+    }
+    return path;
+  }
+
   static isPathInsideRefs(
     path: readonly unknown[],
     ref: RefObject<unknown> | ReadonlyArray<RefObject<unknown>>,

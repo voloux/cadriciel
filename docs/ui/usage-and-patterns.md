@@ -156,6 +156,8 @@ Import all eight interaction hooks directly from `@voloux/ui`. Each hook honors 
 | `useDoubleTap`       | Detects single-tap versus double-tap gestures and resolves `"left"`, `"center"`, or `"right"` tap zones           | `handleTap`                                                    |
 | `useTactileFeedback` | Coordinates configured `interaction.haptics` and `interaction.audio` feedback for semantic events                 | `trigger`, `cancel`                                            |
 
+Lists that let people remove items need one more hook. `useFocusRecovery(containerRef)` moves keyboard focus to the next control when the focused one disappears, such as the remove button of a `Chip`. Components with removable items, such as `TagInput`, `FileUpload`, and `NotificationCenter`, already use it.
+
 _Source: `packages/ui/src/index.ts` and `packages/ui/src/hooks/*.ts`._
 
 ## Token Compilation, Contrast Auditing, and the `voloux-ui` CLI

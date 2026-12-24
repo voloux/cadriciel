@@ -18,6 +18,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
@@ -92,6 +93,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
   );
 
   const rootNodeRef = useRef<unknown>(null);
+  useFocusRecovery(rootNodeRef);
   const composingRef = useRef(false);
   const suggestionsListId = useId();
 

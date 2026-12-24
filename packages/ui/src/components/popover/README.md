@@ -29,7 +29,7 @@ export function Example() {
 | `offset`              | `number`                                                 | Derived     | Pixel distance between the anchor and floating surface                   |
 | `showArrow`           | `boolean`                                                | `undefined` | Renders a directional pointer arrow anchored to the trigger              |
 | `closeOnEscape`       | `boolean`                                                | `undefined` | Dismisses the overlay when the `Escape` key is pressed                   |
-| `closeOnOutsidePress` | `boolean`                                                | `undefined` | Dismisses the overlay on pointer press outside anchor and panel          |
+| `closeOnOutsidePress` | `boolean`                                                | `undefined` | Dismisses the overlay on a press outside, or when Tab leaves the panel   |
 | `outsidePressMode`    | `"pass-through" \| "consume"`                            | `undefined` | Configures outside press mode behavior                                   |
 | `portalDisabled`      | `boolean`                                                | `false`     | Renders overlay content inline instead of portaling to the document body |
 | `ariaLabel`           | `string`                                                 | `undefined` | Accessible label exposed to assistive technologies                       |
@@ -44,5 +44,5 @@ _Source: `packages/ui/src/components/popover/types/popover_props.ts`._
 
 - **Architecture and state:** Separates state in `PopoverModel`, behavior in `PopoverController`, and style resolution in `PopoverArrowStyleResolver`, `PopoverOriginStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.tokens`, `config.layout.zIndex`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`. The panel keeps the place of its trigger in the tab order, and focus returns to the trigger when it closes.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

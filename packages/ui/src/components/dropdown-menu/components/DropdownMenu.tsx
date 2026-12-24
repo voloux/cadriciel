@@ -1,4 +1,12 @@
-import { isValidElement, useCallback, useId, useMemo, useRef, useState } from "react";
+import {
+  isValidElement,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -110,6 +118,13 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   }, [controller, setOpen]);
 
   useOutsidePress(outsidePressRefs, closeMenuOutside, isOpen, { mode: props.outsidePressMode });
+
+  // Runs before the panel's own effect moves focus to an item, however the menu was opened.
+  useLayoutEffect(() => {
+    if (isOpen) {
+      controller.rememberFocus(containerRef.current);
+    }
+  }, [controller, isOpen]);
 
   const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {

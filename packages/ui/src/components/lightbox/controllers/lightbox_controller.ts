@@ -1,5 +1,6 @@
 import { BaseController, createOpenChangeDetails } from "@voloux/ui/core";
 
+import { DomInteractionController } from "../../../shared/index.js";
 import { defaultLightboxMaxZoom } from "../constants/default_lightbox_max_zoom.js";
 import { defaultLightboxMinZoom } from "../constants/default_lightbox_min_zoom.js";
 import { defaultLightboxZoomStep } from "../constants/default_lightbox_zoom_step.js";
@@ -32,6 +33,29 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
         ? modelOrOpen
         : new LightboxModel(modelOrOpen === true, initialIndex);
     super(model);
+  }
+
+  /** Keeps the current thumbnail in sight, and focused if another thumbnail had focus. */
+  static revealActiveThumbnail(options: {
+    readonly filmstrip: unknown;
+    readonly thumbnail: unknown;
+    readonly reducedMotion: boolean;
+  }): void {
+    const { filmstrip, thumbnail, reducedMotion } = options;
+    if (
+      !DomInteractionController.isHtmlElement(filmstrip) ||
+      !DomInteractionController.isHtmlElement(thumbnail)
+    ) {
+      return;
+    }
+    if (filmstrip.contains(DomInteractionController.getActiveElement(filmstrip))) {
+      thumbnail.focus({ preventScroll: true });
+    }
+    thumbnail.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "nearest",
+      inline: "center",
+    });
   }
 
   syncOptions(options: LightboxSyncOptions): void {
