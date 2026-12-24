@@ -8,7 +8,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { IconSlot, MicroTextStyleResolver } from "../../../shared/index.js";
+import { IconSlot, MicroTextStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 import { NavigationRailController } from "../controllers/navigation_rail_controller.js";
 import { NavigationRailStyleResolver } from "../styles/navigation_rail_style_resolver.js";
 import { formatRailBadge } from "../utils/format_rail_badge.js";
@@ -421,6 +421,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                         whiteSpace: "nowrap",
                         flex: isExpanded ? 1 : undefined,
                         opacity: 1,
+                        ...UiLabelStyleResolver.resolve(config),
                         transition: !isMotionReduced
                           ? "opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
                           : undefined,

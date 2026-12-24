@@ -32,7 +32,7 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
   const parentCtx = SurfaceContentController.resolvePageContext(useContext(VolouxContext));
   const systemScheme = useSystemScheme();
   const systemReducedTransparency = useReducedTransparency();
-  const systemReducedMotion = useReducedMotion();
+  const systemReducedMotion = useReducedMotion({ systemOnly: true });
   const prefersContrastMore = usePrefersContrast();
   const [providerState, providerController] = useMvcController<
     VolouxProviderState,
@@ -94,9 +94,15 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     [resolvedConfig, systemReducedMotion],
   );
 
+  const { typography } = resolvedConfig;
   const rootTextStyle = useMemo<InheritedTextStyle>(
-    () => ({ color: activeTokens.foreground, fontSize: resolvedConfig.typography.baseSize }),
-    [activeTokens.foreground, resolvedConfig.typography.baseSize],
+    () => ({
+      color: activeTokens.foreground,
+      fontFamily: typography.fontFamily[typography.roles.body].join(", "),
+      fontSize: typography.baseSize,
+      fontWeight: typography.weights.regular,
+    }),
+    [activeTokens.foreground, typography],
   );
 
   const rootViewStyle = useMemo(() => (parentCtx === null ? { flex: 1 } : undefined), [parentCtx]);

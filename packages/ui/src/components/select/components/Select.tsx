@@ -692,7 +692,12 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                           gap: tokens.spacing["2"] ?? 8,
                           paddingInline: tokens.spacing["2.5"] ?? 10,
                           paddingBlock: tokens.spacing["1.5"] ?? 6,
-                          borderRadius: tokens.radii.sm,
+                          borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                            tokens,
+                            "popoverRadius",
+                            tokens.radii.md,
+                            tokens.spacing["1.5"] ?? 6,
+                          ),
                           borderWidth: 0,
                           backgroundColor: isHighlighted
                             ? TonalFillResolver.resolve(schemeTokens, "medium")

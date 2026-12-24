@@ -700,33 +700,19 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
           stateDelta = isDark ? 0.06 : 0.08;
         }
         const alpha = Number(Math.min(0.92, baseAlpha + stateDelta).toFixed(3));
-        const { tintStrength } = config.surface.translucency;
-        let bg: string;
-        if (tintStrength > 0) {
-          const tintSource = schemeTokens.hasCustomSurface
-            ? schemeTokens.surface
-            : schemeTokens.canvas;
-          let baseGlassHex = "#ffffff";
-          if (isDark) {
-            baseGlassHex = isFrosted ? "#181c24" : "#121620";
-          }
-          const baseOklch = ColorSpaceController.parseToOklch(baseGlassHex);
-          const sourceOklch = ColorSpaceController.parseToOklch(tintSource);
-          const blend = Math.min(0.5, tintStrength);
-          bg = ColorSpaceController.formatWithAlpha(
-            {
-              l: baseOklch.l + (sourceOklch.l - baseOklch.l) * blend,
-              c: baseOklch.c + (sourceOklch.c - baseOklch.c) * blend,
-              h: sourceOklch.c > 0.001 ? sourceOklch.h : baseOklch.h,
-              alpha,
-            },
+        // Glass is made of the brand's own surface color, tinted toward the page behind it.
+        const glass = ColorSpaceController.parseToOklch(schemeTokens.surface);
+        const page = ColorSpaceController.parseToOklch(schemeTokens.canvas);
+        const tint = Math.min(0.5, config.surface.translucency.tintStrength);
+        const bg = ColorSpaceController.formatWithAlpha(
+          {
+            l: glass.l + (page.l - glass.l) * tint,
+            c: glass.c + (page.c - glass.c) * tint,
+            h: glass.c > 0.001 ? glass.h : page.h,
             alpha,
-          );
-        } else if (isDark) {
-          bg = isFrosted ? `rgba(24, 28, 36, ${alpha})` : `rgba(18, 22, 32, ${alpha})`;
-        } else {
-          bg = `rgba(255, 255, 255, ${alpha})`;
-        }
+          },
+          alpha,
+        );
         return {
           backgroundColor: bg,
           foregroundColor: schemeTokens.foreground,

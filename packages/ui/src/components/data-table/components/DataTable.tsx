@@ -34,6 +34,7 @@ import {
   DomInteractionController,
   SurfaceEffectsResolver,
   TextSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { Pagination } from "../../pagination/index.js";
 import { TextField } from "../../text-field/index.js";
@@ -1757,6 +1758,7 @@ export function DataTable<
                             fontSize: tokens.typography.xs.fontSize,
                             lineHeight: `${tokens.typography.xs.lineHeight}px`,
                             fontWeight: weights.semibold,
+                            ...UiLabelStyleResolver.resolve(config),
                             color:
                               sortDesc !== undefined
                                 ? schemeTokens.foreground
@@ -1813,6 +1815,7 @@ export function DataTable<
                           fontSize: tokens.typography.xs.fontSize,
                           lineHeight: `${tokens.typography.xs.lineHeight}px`,
                           fontWeight: weights.semibold,
+                          ...UiLabelStyleResolver.resolve(config),
                           color: schemeTokens.foregroundMuted,
                         }}
                       >

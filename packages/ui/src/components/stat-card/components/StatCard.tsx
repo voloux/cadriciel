@@ -19,7 +19,11 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { Text } from "../../text/index.js";
 import { SPARKLINE_HEIGHT } from "../constants/sparkline_height.js";
 import { StatCardController } from "../controllers/stat_card_controller.js";
@@ -276,6 +280,7 @@ export function StatCard(props: StatCardProps): ReactElement {
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
               color: schemeTokens.foregroundMuted,
+              ...UiLabelStyleResolver.resolve(config),
             }}
             testId={testId !== undefined ? `${testId}-label` : undefined}
           >

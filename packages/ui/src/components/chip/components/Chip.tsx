@@ -8,7 +8,11 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { ChipController } from "../controllers/chip_controller.js";
 
 import type { ReactElement } from "react";
@@ -195,7 +199,9 @@ export function Chip(props: ChipProps): ReactElement {
             {props.leadingIcon}
           </Box>
         ) : null}
-        <TextPrimitive as="span">{props.label}</TextPrimitive>
+        <TextPrimitive as="span" style={UiLabelStyleResolver.resolve(config)}>
+          {props.label}
+        </TextPrimitive>
       </SurfaceFrame>
     );
   }
@@ -265,7 +271,9 @@ export function Chip(props: ChipProps): ReactElement {
           type="button"
         >
           {leadingSlot}
-          <TextPrimitive as="span">{props.label}</TextPrimitive>
+          <TextPrimitive as="span" style={UiLabelStyleResolver.resolve(config)}>
+            {props.label}
+          </TextPrimitive>
         </PressablePrimitive>
         {onRemove !== undefined ? (
           <PressablePrimitive

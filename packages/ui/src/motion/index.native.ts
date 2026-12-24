@@ -40,6 +40,7 @@ export type { PresenceOptions } from "./types/presence_options.js";
 export type { PresenceResult } from "./types/presence_result.js";
 export type { PressMotionOptions } from "./types/press_motion_options.js";
 export type { PressMotionResult } from "./types/press_motion_result.js";
+export type { ReducedMotionOptions } from "./types/reduced_motion_options.js";
 export type { ResolvedMotionTiming } from "./types/resolved_motion_timing.js";
 export type { SlidingIndicatorOptions } from "./types/sliding_indicator_options.js";
 export type { SlidingIndicatorResult } from "./types/sliding_indicator_result.js";

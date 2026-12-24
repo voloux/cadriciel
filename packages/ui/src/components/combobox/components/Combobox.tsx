@@ -539,7 +539,12 @@ export function Combobox(props: ComboboxProps): ReactElement {
                           gap: 8,
                           paddingBlock: 7,
                           paddingInline: 10,
-                          borderRadius: tokens.radii.sm,
+                          borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                            tokens,
+                            "popoverRadius",
+                            tokens.radii.md,
+                            4,
+                          ),
                           borderWidth: 0,
                           backgroundColor,
                           color: schemeTokens.foreground,
@@ -630,7 +635,12 @@ export function Combobox(props: ComboboxProps): ReactElement {
                     gap: 8,
                     paddingBlock: 7,
                     paddingInline: 10,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                      tokens,
+                      "popoverRadius",
+                      tokens.radii.md,
+                      4,
+                    ),
                     borderWidth: 0,
                     backgroundColor:
                       state.clampedActiveIndex === state.filteredOptions.length

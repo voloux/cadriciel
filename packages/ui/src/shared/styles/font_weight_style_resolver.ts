@@ -1,40 +1,16 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
-
-export class FontWeightStyleResolver extends BaseStyleResolver<
-  number,
-  NonNullable<PrimitiveStyle["fontWeight"]>
-> {
-  static resolve(weight: number): NonNullable<PrimitiveStyle["fontWeight"]> {
-    if (weight <= 150) {
-      return 100;
-    }
-    if (weight <= 250) {
-      return 200;
-    }
-    if (weight <= 350) {
-      return 300;
-    }
-    if (weight <= 450) {
-      return 400;
-    }
-    if (weight <= 550) {
-      return 500;
-    }
-    if (weight <= 650) {
-      return 600;
-    }
-    if (weight <= 750) {
-      return 700;
-    }
-    if (weight <= 850) {
-      return 800;
-    }
-    return 900;
+/**
+ * Keeps a configured weight exact, because variable fonts have every step in between (`450`,
+ * `510`). A font without that step falls back to its nearest one. The React Native primitives round
+ * the weight themselves, since the platform only knows multiples of 100.
+ */
+export class FontWeightStyleResolver extends BaseStyleResolver<number, number> {
+  static resolve(weight: number): number {
+    return Math.min(1000, Math.max(1, weight));
   }
 
-  resolve(weight: number): NonNullable<PrimitiveStyle["fontWeight"]> {
+  resolve(weight: number): number {
     return FontWeightStyleResolver.resolve(weight);
   }
 }

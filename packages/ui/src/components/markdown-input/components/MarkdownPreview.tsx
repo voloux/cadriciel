@@ -2,7 +2,7 @@ import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, HeadingTextStyleResolver } from "../../../shared/index.js";
 import { parseMarkdownBlocks } from "../utils/parse_markdown_blocks.js";
 import { parseMarkdownInline } from "../utils/parse_markdown_inline.js";
 
@@ -26,7 +26,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
           style={{
             margin: 0,
             fontSize: tokens.typography.sm.fontSize,
-            color: schemeTokens.ramps.neutral.step10,
+            color: schemeTokens.foregroundMuted,
           }}
         >
           Nothing to preview
@@ -42,7 +42,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
         flexDirection: "column",
         gap: 8,
         padding: 12,
-        color: schemeTokens.ramps.neutral.step12,
+        color: schemeTokens.foreground,
       }}
       testId={props.testId}
     >
@@ -120,13 +120,13 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
 
         if (block.kind === "heading") {
           let headingTag: "h1" | "h2" | "h3" = "h1";
-          let headingSize = tokens.typography.xl.fontSize;
+          let headingScale = tokens.typography.xl;
           if (block.level === 2) {
             headingTag = "h2";
-            headingSize = tokens.typography.lg.fontSize;
+            headingScale = tokens.typography.lg;
           } else if (block.level === 3) {
             headingTag = "h3";
-            headingSize = tokens.typography.md.fontSize;
+            headingScale = tokens.typography.md;
           }
 
           return (
@@ -134,8 +134,8 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
               as={headingTag}
               key={block.id}
               style={{
+                ...HeadingTextStyleResolver.resolve(config, headingScale),
                 margin: 0,
-                fontSize: headingSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.bold),
               }}
             >
@@ -156,7 +156,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
                 borderInlineStartWidth: 3,
                 borderStyle: "solid",
                 borderInlineStartColor: schemeTokens.ramps.brand.step7,
-                color: schemeTokens.ramps.neutral.step11,
+                color: schemeTokens.foregroundMuted,
               }}
             >
               <TextPrimitive
@@ -165,7 +165,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
                   margin: 0,
                   fontSize: tokens.typography.md.fontSize,
                   lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-                  color: schemeTokens.ramps.neutral.step11,
+                  color: schemeTokens.foregroundMuted,
                 }}
               >
                 {inlineChildren}

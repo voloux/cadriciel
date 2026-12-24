@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { Fragment, createElement } from "react";
+import { Fragment, act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
 import {
   AlertDialog,
   BottomSheet,
+  BottomTabBar,
   Button,
   Card,
   ChartSuite,
@@ -20,6 +21,7 @@ import {
   Combobox,
   CommandPalette,
   CurrencyInput,
+  DataTable,
   DatePicker,
   Drawer,
   DropdownMenu,
@@ -29,6 +31,7 @@ import {
   MarkdownInput,
   Modal,
   MultiSelect,
+  NavigationRail,
   NotificationCenter,
   NumberInput,
   PasswordInput,
@@ -42,10 +45,14 @@ import {
   SearchInput,
   SegmentedControl,
   Select,
+  Sidebar,
   SignaturePad,
   Slider,
+  StatCard,
   Switch,
+  Tabs,
   TagInput,
+  Text,
   TextArea,
   TextField,
   TimePicker,
@@ -81,6 +88,23 @@ function findByText(page: HTMLElement, text: string): HTMLElement {
   );
   assert.ok(match !== undefined, `"${text}" is rendered`);
   return match;
+}
+
+/** Corner radius of the first row in a dropdown whose panel has the given radius. */
+function rowRadius(radius: string, selector: string, element: ReactElement): string {
+  let found = "";
+  const tokens = { popoverRadius: radius, modalRadius: radius };
+  withBrand({ defaults: { tokens } }, element, (page) => {
+    if (page.querySelector(selector) === null) {
+      act(() => {
+        page.querySelector<HTMLElement>("button")?.click();
+      });
+    }
+    const row = page.querySelector<HTMLElement>(selector);
+    assert.ok(row !== null, `${selector} is rendered`);
+    found = row.style.borderRadius;
+  });
+  return found;
 }
 
 /** Style value set on the element or on the closest ancestor that sets it. */
@@ -419,6 +443,127 @@ await describe("@voloux/ui brand configuration", async () => {
           );
         }
       }
+    }
+  });
+
+  await it("draws text in the exact weights of a variable font", () => {
+    withBrand(
+      { typographyScale: { weights: { regular: 430, medium: 510, semibold: 590 } } },
+      createElement(
+        Fragment,
+        null,
+        createElement("p", null, "Plain"),
+        createElement(Text, null, "Body"),
+        createElement(Text, { weight: "medium" }, "Label"),
+        createElement(Button, null, "Save"),
+      ),
+      (page) => {
+        for (const [text, weight] of [
+          ["Plain", "430"],
+          ["Body", "430"],
+          ["Label", "510"],
+          ["Save", "590"],
+        ] as const) {
+          assert.equal(inheritedStyle(findByText(page, text), "font-weight"), weight, text);
+        }
+      },
+    );
+  });
+
+  await it("cases every control label like the configured interface text", () => {
+    const items = [
+      { id: "home", label: "Home", icon: null },
+      { id: "inbox", label: "Inbox", icon: null },
+    ];
+    const options = [
+      { value: "day", label: "Day" },
+      { value: "week", label: "Week" },
+    ];
+    const labels: ReadonlyArray<readonly [string, ReactElement]> = [
+      ["Day", createElement(Tabs, { items: options })],
+      ["Day", createElement(SegmentedControl, { options })],
+      ["Draft", createElement(Chip, { label: "Draft" })],
+      ["Remote", createElement(Chip, { label: "Remote", onPress: noop })],
+      ["Home", createElement(BottomTabBar, { items, activeId: "home", onSelect: noop })],
+      ["Home", createElement(NavigationRail, { items, activeId: "home", onSelect: noop })],
+      ["Home", createElement(Sidebar, { sections: [{ id: "main", items }], activeId: "home" })],
+      ["Revenue", createElement(StatCard, { label: "Revenue", value: "42" })],
+      [
+        "Owner",
+        createElement(DataTable, {
+          columns: [{ id: "owner", header: "Owner" }],
+          rows: [{ owner: "Ada" }],
+          getRowId: () => "1",
+        }),
+      ],
+    ];
+    for (const [label, element] of labels) {
+      withBrand({ typographyScale: { uiTransform: "uppercase" } }, element, (page) => {
+        const transform = inheritedStyle(findByText(page, label), "text-transform");
+        assert.equal(transform, "uppercase", label);
+      });
+      withBrand({}, element, (page) => {
+        assert.equal(inheritedStyle(findByText(page, label), "text-transform"), "", label);
+      });
+    }
+  });
+
+  await it("gives the rows of every dropdown the corners of their panel", () => {
+    const options = [
+      { value: "a", label: "Alpha" },
+      { value: "b", label: "Beta" },
+    ];
+    const menuItems = [{ id: "a", label: "Alpha" }];
+    const panels: ReadonlyArray<readonly [string, string, ReactElement]> = [
+      ["Select", '[role="option"]', createElement(Select, { options })],
+      ["Combobox", '[role="option"]', createElement(Combobox, { options })],
+      ["MultiSelect", '[role="option"]', createElement(MultiSelect, { options })],
+      [
+        "DropdownMenu",
+        '[role="menuitem"]',
+        createElement(DropdownMenu, { trigger: "Open", items: menuItems }),
+      ],
+      [
+        "CommandPalette",
+        '[role="option"]',
+        createElement(CommandPalette, { open: true, items: menuItems }),
+      ],
+    ];
+    for (const [name, selector, element] of panels) {
+      assert.equal(rowRadius("0px", selector, element), "0px", `${name} in a square panel`);
+      const roundRadius = Number.parseInt(rowRadius("24px", selector, element), 10);
+      assert.ok(roundRadius >= 16 && roundRadius < 24, `${name} in a round panel`);
+    }
+  });
+
+  await it("uses the configured heading font and text color in the Markdown preview", () => {
+    withBrand(
+      {
+        color: { foreground: { light: "#3a0ca3" } },
+        typographyScale: { fontFamily: { serif: ["Fraunces"] }, roles: { heading: "serif" } },
+      },
+      createElement(MarkdownInput, { defaultMode: "preview", defaultValue: "# Plan\n\nBody" }),
+      (page) => {
+        assert.equal(inheritedStyle(findByText(page, "Plan"), "font-family"), "Fraunces");
+        assert.equal(inheritedStyle(findByText(page, "Body"), "color"), "#3a0ca3");
+      },
+    );
+  });
+
+  await it("reports misuse in the console only while the configuration allows it", () => {
+    const originalWarn = console.warn;
+    let warnings = 0;
+    console.warn = (): void => {
+      warnings += 1;
+    };
+    try {
+      const unsafeLink = createElement(Link, { href: ["javascript", "alert(1)"].join(":") }, "Go");
+      withBrand({ interaction: { diagnostics: false } }, unsafeLink, noop);
+      assert.equal(warnings, 0);
+      withBrand({}, unsafeLink, noop);
+      assert.equal(warnings, 1);
+    } finally {
+      console.warn = originalWarn;
     }
   });
 });

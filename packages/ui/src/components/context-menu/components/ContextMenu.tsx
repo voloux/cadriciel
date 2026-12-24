@@ -17,7 +17,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver, TokenCompilerController } from "@voloux/ui/tokens";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
@@ -205,10 +205,11 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
   }
 
   const panelPadding = tokens.spacing["1.5"] ?? 6;
-  const itemRadius = TokenCompilerController.computeConcentricRadius(
+  const itemRadius = ComponentTokenOverrideResolver.resolveRowRadius(
+    tokens,
+    "popoverRadius",
     tokens.radii.md,
     panelPadding,
-    config.geometry.concentricRadius,
   );
 
   return (

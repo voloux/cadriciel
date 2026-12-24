@@ -1,6 +1,10 @@
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle, RichTextInputTheme } from "@voloux/ui/primitives";
@@ -42,7 +46,7 @@ export class RichTextEditorStyleResolver {
       markerColor: schemeTokens.foregroundMuted,
       syntaxColor: schemeTokens.ramps.neutral.step9,
       codeBackground: TonalFillResolver.resolve(schemeTokens),
-      codeColor: schemeTokens.ramps.neutral.step12,
+      codeColor: schemeTokens.foreground,
       codeBlockBackground: TonalFillResolver.resolve(schemeTokens),
       codeBlockBorder: schemeTokens.borderSubtle,
       quoteBorderColor: schemeTokens.ramps.brand.step7,
@@ -101,16 +105,15 @@ export class RichTextEditorStyleResolver {
   }): PrimitiveStyle {
     const { active, enabled, faded, hovered, pressed, reducedMotion, tokens, schemeTokens } =
       options;
-    const neutral = schemeTokens.ramps.neutral;
     const brand = schemeTokens.ramps.brand;
     let backgroundColor = "transparent";
-    let color = neutral.step11;
+    let color = schemeTokens.foregroundMuted;
     if (active) {
       backgroundColor = hovered && enabled ? brand.step5 : brand.step4;
       color = brand.step11;
     } else if (hovered && enabled) {
       backgroundColor = TonalFillResolver.resolve(schemeTokens);
-      color = neutral.step12;
+      color = schemeTokens.foreground;
     }
     return {
       display: "inline-flex",
@@ -260,7 +263,12 @@ export class RichTextEditorStyleResolver {
       gap: 10,
       paddingBlock: 6,
       paddingInline: 8,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+        tokens,
+        "popoverRadius",
+        tokens.radii.md,
+        6,
+      ),
       borderWidth: 0,
       backgroundColor: highlighted
         ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")

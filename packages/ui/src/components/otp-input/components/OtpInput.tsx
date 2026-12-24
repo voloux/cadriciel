@@ -216,7 +216,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
                 fontSize: cellFontSize,
                 fontVariantNumeric: "tabular-nums",
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                color: fieldTokens.ramps.neutral.step12,
+                color: fieldTokens.foreground,
                 animation:
                   cellValue.length > 0 && !reducedMotion
                     ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"

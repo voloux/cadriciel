@@ -295,9 +295,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                     backgroundColor: isShortcutHovered
                       ? TonalFillResolver.resolve(fieldTokens)
                       : "transparent",
-                    color: isShortcutHovered
-                      ? fieldTokens.ramps.neutral.step12
-                      : fieldTokens.ramps.neutral.step11,
+                    color: isShortcutHovered ? fieldTokens.foreground : fieldTokens.foregroundMuted,
                     opacity:
                       shortcutDisabled && !isDisabled ? config.interaction.disabledOpacity : 1,
                     cursor: shortcutDisabled ? "not-allowed" : "pointer",
@@ -380,7 +378,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   fontFamily: config.typography.fontFamily.mono.join(", "),
                   fontSize: editorFontSize,
                   lineHeight: `${String(editorLineHeight)}px`,
-                  color: fieldTokens.ramps.neutral.step12,
+                  color: fieldTokens.foreground,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
                 value={content}
@@ -422,7 +420,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             style={{
               fontSize: tokens.typography.xs.fontSize,
               fontVariantNumeric: "tabular-nums",
-              color: fieldTokens.ramps.neutral.step11,
+              color: fieldTokens.foregroundMuted,
             }}
             testId={props.testId !== undefined ? `${props.testId}-count` : undefined}
           >

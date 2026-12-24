@@ -268,10 +268,10 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: TonalFillResolver.resolve(fieldTokens),
-              color: fieldTokens.ramps.neutral.step11,
+              color: fieldTokens.foregroundMuted,
               fontFamily: monoFontFamily,
               ...MicroTextStyleResolver.resolve(tokens),
-              fontWeight: 600,
+              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
               letterSpacing: "0.04em",
               paddingBlock: 2,
               paddingInline: 5,
@@ -288,7 +288,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               lineHeight,
               fontVariantNumeric: "tabular-nums",
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-              color: fieldTokens.ramps.neutral.step12,
+              color: fieldTokens.foreground,
             }}
           >
             {selectedCountry.dialCode}
@@ -338,7 +338,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
             fontSize,
             lineHeight,
             fontVariantNumeric: "tabular-nums",
-            color: fieldTokens.ramps.neutral.step12,
+            color: fieldTokens.foreground,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={activeValue}
@@ -422,7 +422,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                 fontFamily,
                 fontSize: tokens.typography.sm.fontSize,
                 backgroundColor: "transparent",
-                color: schemeTokens.ramps.neutral.step12,
+                color: schemeTokens.foreground,
               }}
               testId={props.testId !== undefined ? `${props.testId}-country-search` : undefined}
               value={searchQuery}
@@ -466,7 +466,12 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                     justifyContent: "space-between",
                     paddingBlock: 6,
                     paddingInline: 8,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                      tokens,
+                      "popoverRadius",
+                      tokens.radii.md,
+                      8,
+                    ),
                     borderWidth: 0,
                     backgroundColor:
                       isSelected || isHighlighted
@@ -496,10 +501,12 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                         alignItems: "center",
                         justifyContent: "center",
                         backgroundColor: TonalFillResolver.resolve(schemeTokens),
-                        color: schemeTokens.ramps.neutral.step11,
+                        color: schemeTokens.foregroundMuted,
                         fontFamily: monoFontFamily,
                         ...MicroTextStyleResolver.resolve(tokens),
-                        fontWeight: 600,
+                        fontWeight: FontWeightStyleResolver.resolve(
+                          config.typography.weights.semibold,
+                        ),
                         letterSpacing: "0.04em",
                         paddingBlock: 2,
                         paddingInline: 5,
@@ -513,7 +520,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                       style={{
                         fontFamily,
                         fontSize: tokens.typography.sm.fontSize,
-                        color: schemeTokens.ramps.neutral.step12,
+                        color: schemeTokens.foreground,
                       }}
                     >
                       {country.name}
@@ -525,7 +532,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                       fontFamily,
                       fontSize: tokens.typography.sm.fontSize,
                       fontVariantNumeric: "tabular-nums",
-                      color: schemeTokens.ramps.neutral.step11,
+                      color: schemeTokens.foregroundMuted,
                     }}
                   >
                     {country.dialCode}

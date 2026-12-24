@@ -13,7 +13,7 @@ import type { SpringState } from "../../types/spring_state.js";
 export function useAnimatedNumber(target: number, options?: AnimatedNumberOptions): number {
   const defaultFrameSeconds = 1 / 60;
   const motionConfig = useContext(MotionConfigContext);
-  const webReducedMotion = useReducedMotion();
+  const webReducedMotion = useReducedMotion({ systemOnly: true });
   const systemReducedMotion = motionConfig?.systemReducedMotion ?? webReducedMotion;
 
   const effectiveReducedMotion = options?.reducedMotion ?? motionConfig?.reducedMotion ?? "system";

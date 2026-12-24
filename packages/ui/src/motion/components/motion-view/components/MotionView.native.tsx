@@ -30,7 +30,7 @@ export function MotionView(props: MotionViewProps): ReactElement {
   } = props;
 
   const motionConfig = useContext(MotionConfigContext);
-  const systemReducedMotion = useReducedMotion();
+  const systemReducedMotion = useReducedMotion({ systemOnly: true });
 
   const [state] = useMvcController<MotionViewState, MotionViewController>(
     () =>

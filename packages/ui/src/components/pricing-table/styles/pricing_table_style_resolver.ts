@@ -5,6 +5,7 @@ import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SegmentedStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -33,6 +34,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       cycleTrackRadius,
       space1,
       config.geometry.concentricRadius,
+      config.geometry.concentricRadiusFloor,
     );
 
     const inactiveCycleColor = SegmentedStyleResolver.resolveInactiveColor(
@@ -65,6 +67,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       fontSize: tokens.typography.xs.fontSize,
       fontWeight: semibold,
       color: selected ? schemeTokens.ramps.brand.onSolid : inactiveCycleColor,
+      ...UiLabelStyleResolver.resolve(tokens.config),
     });
 
     const resolveSavingsTextStyle = (selected: boolean): PrimitiveStyle => ({

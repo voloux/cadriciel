@@ -14,7 +14,7 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
   const { open, keepMounted = false, durationMs, forceAnimateInNonBrowser } = options;
 
   const motionConfig = useContext(MotionConfigContext);
-  const webReducedMotion = useReducedMotion();
+  const webReducedMotion = useReducedMotion({ systemOnly: true });
   const systemReducedMotion = motionConfig?.systemReducedMotion ?? webReducedMotion;
 
   const durationScale = motionConfig?.durationScale ?? 1;

@@ -507,7 +507,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                       fontFamily,
                       fontSize: tokens.typography.sm.fontSize,
                       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                      color: fieldTokens.ramps.neutral.step12,
+                      color: fieldTokens.foreground,
                       padding: 0,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-edit-${tag}` : undefined}
@@ -590,7 +590,7 @@ export function TagInput(props: TagInputProps): ReactElement {
             backgroundColor: "transparent",
             fontFamily,
             fontSize: inputFontSize,
-            color: fieldTokens.ramps.neutral.step12,
+            color: fieldTokens.foreground,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={draft}

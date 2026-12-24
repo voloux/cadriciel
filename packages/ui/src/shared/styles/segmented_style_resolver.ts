@@ -59,6 +59,7 @@ export class SegmentedStyleResolver extends BaseStyleResolver<
       trackRadius,
       SegmentedStyleResolver.#TRACK_PADDING_PX,
       config.geometry.concentricRadius,
+      config.geometry.concentricRadiusFloor,
     );
     const isDark = schemeTokens.scheme === "dark";
     // Layers of the text color stay visible on whatever surface the switch is placed.

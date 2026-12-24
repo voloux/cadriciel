@@ -111,7 +111,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
   );
   const weights = BreadcrumbsStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
-  const itemRadius = BreadcrumbsStyleResolver.resolveHiddenItemRadius(tokens, config);
+  const itemRadius = BreadcrumbsStyleResolver.resolveHiddenItemRadius(tokens);
 
   const renderSeparator = (): ReactElement => (
     <Box

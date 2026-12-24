@@ -11,7 +11,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver, TokenCompilerController } from "@voloux/ui/tokens";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { DropdownMenuPanelController } from "../controllers/dropdown_menu_panel_controller.js";
@@ -107,10 +107,11 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
   );
 
   const panelPadding = tokens.spacing["1.5"] ?? 6;
-  const itemRadius = TokenCompilerController.computeConcentricRadius(
+  const itemRadius = ComponentTokenOverrideResolver.resolveRowRadius(
+    tokens,
+    "popoverRadius",
     tokens.radii.md,
     panelPadding,
-    config.geometry.concentricRadius,
   );
   const hasCheckable = useMemo(
     () => items.some((item) => item.type === "checkbox" || item.type === "radio"),

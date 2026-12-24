@@ -368,7 +368,12 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           {suggestions.map((query, index) => (
             <SearchSuggestionRow
               activeBackground={TonalFillResolver.resolve(schemeTokens, "subtle", "brand")}
-              borderRadius={tokens.radii.sm}
+              borderRadius={ComponentTokenOverrideResolver.resolveRowRadius(
+                tokens,
+                "popoverRadius",
+                tokens.radii.md,
+                tokens.spacing["1"] ?? 4,
+              )}
               durationScale={config.motion.durationScale}
               fontFamily={fontFamily}
               fontSize={tokens.typography.sm.fontSize}

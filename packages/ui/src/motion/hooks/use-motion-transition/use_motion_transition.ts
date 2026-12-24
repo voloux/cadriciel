@@ -16,7 +16,7 @@ export function useMotionTransition(tier: MotionTier = "standard"): MotionTransi
   const defaultBaseDurationMs = 180;
 
   const motionConfig = useContext(MotionConfigContext);
-  const webReducedMotion = useReducedMotion();
+  const webReducedMotion = useReducedMotion({ systemOnly: true });
   const systemReducedMotion = motionConfig?.systemReducedMotion ?? webReducedMotion;
 
   const profile = motionConfig?.profile ?? "fluid";

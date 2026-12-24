@@ -7,6 +7,19 @@ import { DomTestController } from "@voloux/test-utils";
 
 import { useReducedMotion as useElectronReducedMotion } from "../../../../../dist/motion/hooks/use-reduced-motion/index.electron.js";
 import { useReducedMotion } from "../../../../../dist/motion/hooks/use-reduced-motion/index.web.js";
+import { MotionConfigContext } from "../../../../../dist/motion/index.web.js";
+
+import type { MotionConfigContextValue } from "@voloux/ui/motion";
+
+function readWithin(value: MotionConfigContextValue, systemOnly = false): string {
+  return DomTestController.renderSsr(
+    createElement(
+      MotionConfigContext,
+      { value },
+      createElement(() => createElement("span", null, String(useReducedMotion({ systemOnly })))),
+    ),
+  );
+}
 
 await describe("useReducedMotion", async () => {
   await it("returns false in SSR and tracks matchMedia prefers-reduced-motion changes on web", () => {
@@ -88,5 +101,13 @@ await describe("useReducedMotion", async () => {
       }),
     );
     assert.ok(html.includes(">false<"));
+  });
+
+  await it("follows a configuration that asks for less motion than the system does", () => {
+    assert.ok(readWithin({ reducedMotion: "system", durationScale: 1 }).includes(">false<"));
+    assert.ok(readWithin({ reducedMotion: "fade" }).includes(">true<"));
+    assert.ok(readWithin({ reducedMotion: "instant" }).includes(">true<"));
+    assert.ok(readWithin({ reducedMotion: "system", durationScale: 0 }).includes(">true<"));
+    assert.ok(readWithin({ reducedMotion: "fade" }, true).includes(">false<"));
   });
 });

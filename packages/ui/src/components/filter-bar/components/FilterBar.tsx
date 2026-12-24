@@ -489,7 +489,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 >
                   <SurfaceFrame
                     emphasis="outline"
-                    padding={0}
+                    padding={tokens.spacing["1"] ?? 4}
                     radius={ComponentTokenOverrideResolver.resolveRadius(
                       tokens,
                       "popoverRadius",
@@ -498,7 +498,6 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     style={{
                       display: "flex",
                       flexDirection: "column",
-                      paddingBlock: tokens.spacing["1"] ?? 4,
                       boxSizing: "border-box",
                       width: "100%",
                     }}
@@ -522,6 +521,12 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                             justifyContent: "space-between",
                             paddingInline: tokens.spacing["2"] ?? 8,
                             paddingBlock: tokens.spacing["1.5"] ?? 6,
+                            borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                              tokens,
+                              "popoverRadius",
+                              tokens.radii.md,
+                              tokens.spacing["1"] ?? 4,
+                            ),
                             borderWidth: 0,
                             backgroundColor: isOptionSelected
                               ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")

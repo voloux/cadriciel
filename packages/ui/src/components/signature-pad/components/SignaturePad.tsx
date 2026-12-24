@@ -56,7 +56,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     fill: fieldFill,
   });
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
-  const strokeColor = props.strokeColor ?? fieldTokens.ramps.neutral.step12;
+  const strokeColor = props.strokeColor ?? fieldTokens.foreground;
   const tactile = useTactileFeedback();
 
   const [hoveredAction, setHoveredAction] = useState<"undo" | "redo" | "clear" | "export" | null>(
@@ -354,7 +354,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               style={{
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.ramps.neutral.step12,
+                color: schemeTokens.foreground,
               }}
             >
               {messages.undo}
@@ -409,7 +409,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               style={{
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.ramps.neutral.step12,
+                color: schemeTokens.foreground,
               }}
             >
               Redo
@@ -466,7 +466,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               style={{
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.ramps.neutral.step12,
+                color: schemeTokens.foreground,
               }}
             >
               {messages.clear}

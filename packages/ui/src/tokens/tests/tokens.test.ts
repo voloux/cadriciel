@@ -648,4 +648,38 @@ await describe("@voloux/ui/tokens", async () => {
     assert.ok(css.includes("hover: hover") && css.includes("pointer: fine"));
     assert.ok(css.includes("pointer: coarse"));
   });
+
+  await it("emits a native module that type-checks", () => {
+    const tokens = TokenCompilerController.compile(ConfigController.resolve({ preset: "flat" }));
+    const source = NativeTokenModuleView.render(tokens);
+    // TypeScript only accepts a const assertion on the object literal, not on the frozen result.
+    assert.ok(source.startsWith("export const volouxNativeTokens = Object.freeze({"));
+    assert.ok(source.endsWith("} as const);\n"));
+  });
+
+  await it("maps Tailwind's scales onto the configured type, spacing, and breakpoints", () => {
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({
+        preset: "flat",
+        geometry: { spacingUnit: 4 },
+        geometryScale: { density: "compact" },
+        layout: { breakpoints: { md: 800 } },
+        typography: { baseSize: 14 },
+        typographyScale: { weights: { medium: 510 } },
+      }),
+    );
+    const css = TailwindThemeCssView.render(tokens);
+    const { sm, md, displayLg } = tokens.typography;
+    for (const line of [
+      "--spacing: 3.4px;",
+      "--breakpoint-md: 800px;",
+      "--font-weight-medium: 510;",
+      `--text-sm: ${String(sm.fontSize)}px;`,
+      `--text-base: ${String(md.fontSize)}px;`,
+      `--text-base--line-height: ${String(md.lineHeight)}px;`,
+      `--text-4xl--letter-spacing: ${String(displayLg.letterSpacing)}em;`,
+    ]) {
+      assert.ok(css.includes(line), `${line} in\n${css}`);
+    }
+  });
 });

@@ -2,7 +2,11 @@ import { MotionView, usePressMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { FontWeightStyleResolver, NoJitterLabel } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  NoJitterLabel,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -120,6 +124,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
                 isSelected ? config.typography.weights.semibold : config.typography.weights.medium,
               ),
               color: textColor,
+              ...UiLabelStyleResolver.resolve(config),
             }}
           />
         ) : (
@@ -133,6 +138,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
                 isSelected ? config.typography.weights.semibold : config.typography.weights.medium,
               ),
               color: textColor,
+              ...UiLabelStyleResolver.resolve(config),
             }}
           >
             {option.label}

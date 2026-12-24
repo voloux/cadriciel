@@ -176,7 +176,7 @@ Use the bundled `voloux-ui` binary to scaffold configs, validate schemas, compil
    npx voloux-ui validate voloux.config.json
    ```
 
-3. **Compile design tokens:** Emit `voloux.css`, `voloux.tokens.native.ts`, `voloux.schema.json`, and an optional `voloux.tailwind.css` file into `--out-dir` (defaults to `voloux-generated`).
+3. **Compile design tokens:** Emit `voloux.css`, `voloux.tokens.native.ts`, `voloux.schema.json`, and an optional `voloux.tailwind.css` file into `--out-dir` (defaults to `voloux-generated`). The Tailwind CSS v4 theme covers colors, radii, spacing with density, breakpoints, text sizes, font weights, font stacks, and easing curves, so `text-sm` or `p-4` match the components next to them.
 
    ```bash
    npx voloux-ui compile voloux.config.json --tailwind --out-dir ./src/generated/voloux

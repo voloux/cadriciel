@@ -48,6 +48,7 @@ export class TabsStyleResolver {
       trackRadius,
       padding,
       options.config.geometry.concentricRadius,
+      options.config.geometry.concentricRadiusFloor,
     );
     const tabMinHeight = Math.max(28, options.tokens.controlHeights.md - padding * 2);
     return { padding, trackRadius, radius, tabMinHeight };

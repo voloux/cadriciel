@@ -10,7 +10,7 @@ import type { PresenceResult } from "../../types/presence_result.js";
 export function usePresence(present: boolean, options?: PresenceOptions): PresenceResult {
   const defaultExitDurationMs = 160;
   const motionConfig = useContext(MotionConfigContext);
-  const webReducedMotion = useReducedMotion();
+  const webReducedMotion = useReducedMotion({ systemOnly: true });
   const systemReducedMotion = motionConfig?.systemReducedMotion ?? webReducedMotion;
 
   const durationScale = motionConfig?.durationScale ?? 1;

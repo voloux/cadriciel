@@ -20,10 +20,23 @@ import {
   ThemeInitScriptView,
 } from "../../../dist/surface/index.web.js";
 
-import type { VolouxPreset } from "@voloux/ui/config";
+import type { PartialVolouxConfig, VolouxPreset } from "@voloux/ui/config";
+import type { OklchColor } from "@voloux/ui/tokens";
 
 function resolveHighContrastTheme(config: object): ReturnType<typeof ThemeController.resolveTheme> {
   return ThemeController.resolveTheme(JSON.stringify(config), null, null, null, true);
+}
+
+function resolveGlass(config: PartialVolouxConfig, scheme: "light" | "dark"): OklchColor {
+  const tokens = TokenCompilerController.compile(ConfigController.resolve(config));
+  const recipe = SurfaceRecipeController.resolve(tokens, {
+    scheme,
+    tier: "raised",
+    emphasis: "glass",
+    tone: "neutral",
+    state: "rest",
+  });
+  return ColorSpaceController.parseToOklch(recipe.backgroundColor);
 }
 
 function buildTokensForPreset(
@@ -1355,6 +1368,22 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
         false,
         `expected ${stripped} to be stripped`,
       );
+    }
+  });
+
+  await it("makes glass from the brand's own surface color in both schemes", () => {
+    for (const preset of ["elevated", "liquid-glass", "frosted-acrylic"] as const) {
+      const gray = resolveGlass({ preset, palette: { neutral: "#737373" } }, "dark");
+      assert.ok(gray.c < 0.003, `${preset}: a gray brand gets gray glass`);
+
+      const surface = { light: "#fdf6e3", dark: "#2b1d14" };
+      for (const scheme of ["light", "dark"] as const) {
+        const glass = resolveGlass({ preset, color: { surface } }, scheme);
+        const expected = ColorSpaceController.parseToOklch(surface[scheme]);
+        assert.ok(Math.abs(glass.h - expected.h) < 8, `${preset}: ${scheme} glass keeps the hue`);
+        assert.ok(Math.abs(glass.l - expected.l) < 0.05, `${preset}: ${scheme} glass lightness`);
+        assert.ok(glass.alpha < 1, `${preset}: ${scheme} glass stays translucent`);
+      }
     }
   });
 });

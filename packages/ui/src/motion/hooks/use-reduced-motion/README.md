@@ -1,6 +1,8 @@
 # `useReducedMotion`
 
-Subscribes to the operating system reduced-motion preference across Web, Native, and Electron. Exported from `@voloux/ui/motion`.
+Tells whether to leave out spatial motion across Web, Native, and Electron. Exported from `@voloux/ui/motion`.
+
+Returns `true` when the operating system prefers reduced motion, and also when the configuration of the surrounding `<VolouxProvider>` asks for it with `motion.reducedMotion: "fade"`, `motion.reducedMotion: "instant"`, or `motion.durationScale: 0`.
 
 ## Usage
 
@@ -15,10 +17,10 @@ export function Example() {
 
 ## Parameters and Return Value
 
-| Parameter    | Type      | Default | Description                          |
-| ------------ | --------- | ------- | ------------------------------------ |
-| None         | `void`    | None    | Takes zero parameters                |
-| Return value | `boolean` | None    | Value returned by `useReducedMotion` |
+| Parameter            | Type      | Default | Description                                                                     |
+| -------------------- | --------- | ------- | ------------------------------------------------------------------------------- |
+| `options.systemOnly` | `boolean` | `false` | Reports only the system preference and leaves out the surrounding configuration |
+| Return value         | `boolean` | None    | `true` when spatial motion should be left out                                   |
 
 _Source: `packages/ui/src/motion/hooks/use-reduced-motion/use_reduced_motion.web.ts`._
 

@@ -1,6 +1,4 @@
-import { TokenCompilerController } from "@voloux/ui/tokens";
-
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -25,11 +23,12 @@ export class BreadcrumbsStyleResolver {
     };
   }
 
-  static resolveHiddenItemRadius(tokens: CompiledTokenSet, config: ResolvedVolouxConfig): number {
-    return TokenCompilerController.computeConcentricRadius(
+  static resolveHiddenItemRadius(tokens: CompiledTokenSet): number {
+    return ComponentTokenOverrideResolver.resolveRowRadius(
+      tokens,
+      "popoverRadius",
       tokens.radii.lg,
       tokens.spacing["1"] ?? 4,
-      config.geometry.concentricRadius,
     );
   }
 }

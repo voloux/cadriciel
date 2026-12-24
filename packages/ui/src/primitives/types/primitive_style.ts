@@ -138,15 +138,7 @@ export interface PrimitiveStyle {
     | "700"
     | "800"
     | "900"
-    | 100
-    | 200
-    | 300
-    | 400
-    | 500
-    | 600
-    | 700
-    | 800
-    | 900
+    | number
     | undefined;
   readonly fontStyle?: "normal" | "italic" | undefined;
   readonly fontVariantNumeric?: string | undefined;

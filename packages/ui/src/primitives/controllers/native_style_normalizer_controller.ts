@@ -303,7 +303,7 @@ export class NativeStyleNormalizerController {
       }
 
       if (key === "fontWeight" && (typeof value === "number" || typeof value === "string")) {
-        extractedTextStyle.fontWeight = String(value);
+        extractedTextStyle.fontWeight = NativeStyleNormalizerController.#normalizeFontWeight(value);
         continue;
       }
 
@@ -432,14 +432,20 @@ export class NativeStyleNormalizerController {
     if (inherited.color !== undefined) {
       record.color = inherited.color;
     }
-    if (inherited.fontFamily !== undefined) {
-      record.fontFamily = inherited.fontFamily;
+    const fontFamily =
+      inherited.fontFamily === undefined
+        ? undefined
+        : NativeStyleNormalizerController.#normalizeFontFamily(inherited.fontFamily);
+    if (fontFamily !== undefined) {
+      record.fontFamily = fontFamily;
     }
     if (inherited.fontSize !== undefined) {
       record.fontSize = inherited.fontSize;
     }
     if (inherited.fontWeight !== undefined) {
-      record.fontWeight = String(inherited.fontWeight);
+      record.fontWeight = NativeStyleNormalizerController.#normalizeFontWeight(
+        inherited.fontWeight,
+      );
     }
     if (inherited.lineHeight !== undefined) {
       record.lineHeight = inherited.lineHeight;
@@ -502,6 +508,14 @@ export class NativeStyleNormalizerController {
       }
     }
     return undefined;
+  }
+
+  /** React Native only knows the weights 100 to 900, in steps of 100. */
+  static #normalizeFontWeight(value: number | string): string {
+    const weight = Number(value);
+    return Number.isFinite(weight)
+      ? String(Math.min(900, Math.max(100, Math.round(weight / 100) * 100)))
+      : String(value);
   }
 
   static #normalizeAspectRatio(value: number | string): number | undefined {

@@ -133,6 +133,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       accentColor: activeTokens.ramps.brand.step9,
       fontFamily: bodyFamily,
       fontSize: typography.baseSize,
+      fontWeight: typography.weights.regular,
       fontVariantNumeric: typography.tabularNumerals ? "tabular-nums" : "normal",
       fontOpticalSizing: typography.opticalSizing ? "auto" : "none",
       ...(scheme === "dark"

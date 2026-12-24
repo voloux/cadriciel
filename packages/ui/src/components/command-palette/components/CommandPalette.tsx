@@ -736,7 +736,12 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               width: "100%",
                               paddingInline: tokens.spacing["2.5"] ?? 10,
                               paddingBlock: tokens.spacing["2"] ?? 8,
-                              borderRadius: tokens.radii.sm,
+                              borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                                tokens,
+                                "modalRadius",
+                                tokens.radii.lg,
+                                tokens.spacing["1.5"] ?? 6,
+                              ),
                               borderWidth: 0,
                               backgroundColor: isActive
                                 ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")

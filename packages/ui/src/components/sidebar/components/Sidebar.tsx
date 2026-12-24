@@ -16,6 +16,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { UiLabelStyleResolver } from "../../../shared/index.js";
 import { SidebarController } from "../controllers/sidebar_controller.js";
 import { SidebarStyleResolver } from "../styles/sidebar_style_resolver.js";
 import { formatSidebarBadge } from "../utils/format_sidebar_badge.js";
@@ -239,6 +240,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${tokens.typography.sm.lineHeight}px`,
                     fontWeight: isActive ? weights.semibold : weights.medium,
+                    ...UiLabelStyleResolver.resolve(config),
                     color: foreground,
                     flex: 1,
                     textAlign: "start",

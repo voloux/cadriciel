@@ -18,6 +18,7 @@ import {
   IconSlot,
   NoJitterLabel,
   TextSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { TabsController } from "../controllers/tabs_controller.js";
 import { TabsStyleResolver } from "../styles/tabs_style_resolver.js";
@@ -255,6 +256,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
               fontWeight: visuals.labelFontWeight,
               color: visuals.textColor,
+              ...UiLabelStyleResolver.resolve(config),
             }}
           />
         ) : (
@@ -266,6 +268,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
               lineHeight: `${tokens.typography.sm.lineHeight}px`,
               fontWeight: visuals.labelFontWeight,
               color: visuals.textColor,
+              ...UiLabelStyleResolver.resolve(config),
             }}
           />
         )}

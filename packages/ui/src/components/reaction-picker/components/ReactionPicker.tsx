@@ -467,7 +467,12 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                           width: "100%",
                           paddingBlock: 6,
                           paddingInline: 4,
-                          borderRadius: tokens.radii.sm,
+                          borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                            tokens,
+                            "popoverRadius",
+                            tokens.radii.lg,
+                            10,
+                          ),
                           borderWidth: 1,
                           borderStyle: "solid",
                           borderColor:

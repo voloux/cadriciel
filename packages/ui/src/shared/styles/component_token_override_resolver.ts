@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -54,6 +55,24 @@ export class ComponentTokenOverrideResolver extends BaseStyleResolver<
     return baseRadius > 0
       ? Math.round((configuredRadius * partRadius) / baseRadius)
       : configuredRadius;
+  }
+
+  /**
+   * Radius of a row that sits `inset` pixels inside a surface drawn with the token's radius, such
+   * as an option in a dropdown. Both corners run parallel, so a square panel gets square rows.
+   */
+  static resolveRowRadius(
+    tokens: CompiledTokenSet,
+    token: ComponentRadiusToken,
+    fallback: number,
+    inset: number,
+  ): number {
+    return TokenCompilerController.computeConcentricRadius(
+      ComponentTokenOverrideResolver.resolveRadius(tokens, token, fallback),
+      inset,
+      tokens.config.geometry.concentricRadius,
+      tokens.config.geometry.concentricRadiusFloor,
+    );
   }
 
   static parseRadiusToken(tokenValue: string | undefined, fallback: number): number {

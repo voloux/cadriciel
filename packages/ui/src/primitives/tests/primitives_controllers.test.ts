@@ -81,6 +81,10 @@ const ALL_STRUCTURAL_ICON_NAMES: readonly StructuralIconName[] = [
   "skip-forward",
 ];
 
+function normalizeFontWeight(fontWeight: number): unknown {
+  return NativeStyleNormalizerController.normalizeTextStyle({ fontWeight }).fontWeight;
+}
+
 await describe("primitives controllers and SSR safety", async () => {
   await it("exposes all 2,078 Bootstrap Icons with valid paths, type guard, and structural mapping", () => {
     assert.equal(bootstrapIconNames.length, 2078);
@@ -422,5 +426,22 @@ await describe("primitives controllers and SSR safety", async () => {
     assert.ok(html.includes("SSR Primitives"));
     assert.ok(html.includes('data-vx-icon="check"'));
     assert.ok(html.includes("SSR Portal"));
+  });
+
+  await it("rounds font weights to the steps React Native knows and inherits the brand's font", () => {
+    assert.deepEqual(
+      [40, 440, 510, 650, 980].map((weight) => normalizeFontWeight(weight)),
+      ["100", "400", "500", "700", "900"],
+    );
+    assert.deepEqual(
+      NativeStyleNormalizerController.normalizeTextStyle(
+        { fontSize: 14 },
+        NativeStyleNormalizerController.inheritedToRecord({
+          fontFamily: "'Brand Sans', system-ui, sans-serif",
+          fontWeight: 430,
+        }),
+      ),
+      { fontFamily: "Brand Sans", fontSize: 14, fontWeight: "400" },
+    );
   });
 });

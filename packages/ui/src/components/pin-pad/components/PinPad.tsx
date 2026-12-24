@@ -319,7 +319,7 @@ export function PinPad(props: PinPadProps): ReactElement {
               rippleColor={schemeTokens.ramps.brand.step6}
               surfaceState={controller.deriveKeyState(keyId, isDisabled)}
               testId={props.testId !== undefined ? `${props.testId}-key-${digit}` : undefined}
-              textColor={schemeTokens.ramps.neutral.step12}
+              textColor={schemeTokens.foreground}
             />
           );
         })}
@@ -431,7 +431,7 @@ export function PinPad(props: PinPadProps): ReactElement {
           rippleColor={schemeTokens.ramps.brand.step6}
           surfaceState={controller.deriveKeyState(`digit-${lastDigit}`, isDisabled)}
           testId={props.testId !== undefined ? `${props.testId}-key-${lastDigit}` : undefined}
-          textColor={schemeTokens.ramps.neutral.step12}
+          textColor={schemeTokens.foreground}
         />
 
         <MotionView

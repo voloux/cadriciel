@@ -121,6 +121,7 @@ export function SegmentedControl<TValue extends string = string>(
     outerRadius,
     trackPadding,
     config.geometry.concentricRadius,
+    config.geometry.concentricRadiusFloor,
   );
   const controlHeight = tokens.controlHeights[size];
   const itemHeight = Math.max(24, controlHeight - trackPadding * 2);

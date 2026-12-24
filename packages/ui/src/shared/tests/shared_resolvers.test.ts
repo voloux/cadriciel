@@ -168,13 +168,13 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     );
   });
 
-  await it("quantizes numeric font weights in FontWeightStyleResolver and tokenizes code lines", () => {
+  await it("keeps the weights of variable fonts exact and tokenizes code lines", () => {
     const resolver = new FontWeightStyleResolver();
-    assert.equal(resolver.resolve(120), 100);
-    assert.equal(resolver.resolve(440), 400);
-    assert.equal(resolver.resolve(580), 600);
-    assert.equal(resolver.resolve(720), 700);
-    assert.equal(resolver.resolve(950), 900);
+    assert.equal(resolver.resolve(400), 400);
+    assert.equal(resolver.resolve(450), 450);
+    assert.equal(resolver.resolve(510), 510);
+    assert.equal(resolver.resolve(0), 1);
+    assert.equal(resolver.resolve(1200), 1000);
 
     assert.deepEqual(CodeTokenizer.tokenizeCodeLine("", "ts"), []);
     assert.deepEqual(CodeTokenizer.tokenizeCodeLine("plain text"), [

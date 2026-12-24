@@ -624,7 +624,12 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                     gap: tokens.spacing["2"] ?? 8,
                     paddingInline: tokens.spacing["2.5"] ?? 10,
                     paddingBlock: tokens.spacing["1.5"] ?? 6,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                      tokens,
+                      "popoverRadius",
+                      tokens.radii.md,
+                      tokens.spacing["1"] ?? 4,
+                    ),
                     borderWidth: 0,
                     backgroundColor: itemBackground,
                     boxShadow: isItemFocused ? focusRingShadow : undefined,

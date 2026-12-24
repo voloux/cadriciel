@@ -58,4 +58,16 @@ await describe("@voloux/ui/core/diagnostics", async () => {
     });
     assert.equal(resumed.length, 1);
   });
+
+  await it("stays quiet when either the application or its configuration turns it off", () => {
+    DevDiagnosticsController.resetForTests();
+    DevDiagnosticsController.applyConfig(false);
+    assert.equal(DevDiagnosticsController.isDev(), false);
+    DevDiagnosticsController.applyConfig(true);
+    assert.equal(DevDiagnosticsController.isDev(), true);
+    DevDiagnosticsController.setEnabled(false);
+    DevDiagnosticsController.applyConfig(true);
+    assert.equal(DevDiagnosticsController.isDev(), false);
+    DevDiagnosticsController.resetForTests();
+  });
 });

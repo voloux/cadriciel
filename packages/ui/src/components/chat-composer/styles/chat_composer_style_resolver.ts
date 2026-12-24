@@ -1,7 +1,7 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -35,7 +35,12 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         justifyContent: "space-between",
         paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: tokens.spacing["2"] ?? 8,
-        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+        borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+          tokens,
+          "popoverRadius",
+          tokens.radii.md,
+          tokens.spacing["1"] ?? 4,
+        ),
         borderWidth: 0,
         backgroundColor: isHighlighted
           ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
