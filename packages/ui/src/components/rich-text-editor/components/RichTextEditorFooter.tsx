@@ -21,7 +21,7 @@ export function RichTextEditorFooter(props: RichTextEditorFooterProps): ReactEle
     <Box
       ariaLive="polite"
       id={countId}
-      style={RichTextEditorStyleResolver.footerStyle(schemeTokens)}
+      style={RichTextEditorStyleResolver.footerStyle(tokens, schemeTokens)}
       testId={testId === undefined ? undefined : `${testId}-count`}
     >
       {showCount ? (

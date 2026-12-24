@@ -16,6 +16,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -331,9 +332,11 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               paddingBlock: 5,
               paddingInline: 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.ramps.neutral.step6,
+              ...BorderStyleResolver.resolve(
+                tokens,
+                schemeTokens,
+                BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step6"),
+              ),
               backgroundColor:
                 hoveredAction === "undo" && canUndo
                   ? TonalFillResolver.resolve(schemeTokens)
@@ -386,9 +389,11 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               paddingBlock: 5,
               paddingInline: 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.ramps.neutral.step6,
+              ...BorderStyleResolver.resolve(
+                tokens,
+                schemeTokens,
+                BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step6"),
+              ),
               backgroundColor:
                 hoveredAction === "redo" && canRedo
                   ? TonalFillResolver.resolve(schemeTokens)
@@ -441,9 +446,11 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               paddingBlock: 5,
               paddingInline: 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: schemeTokens.ramps.neutral.step6,
+              ...BorderStyleResolver.resolve(
+                tokens,
+                schemeTokens,
+                BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step6"),
+              ),
               backgroundColor:
                 hoveredAction === "clear" && strokes.length > 0
                   ? TonalFillResolver.resolve(schemeTokens)
@@ -499,9 +506,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             paddingBlock: 5,
             paddingInline: 10,
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-            borderWidth: 1,
-            borderStyle: "solid",
-            borderColor: schemeTokens.ramps.brand.step7,
+            ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.brand.step7),
             backgroundColor:
               hoveredAction === "export" && strokes.length > 0
                 ? TonalFillResolver.resolve(schemeTokens, "medium", "brand")

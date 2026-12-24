@@ -6,7 +6,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@vol
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { CheckboxController } from "../controllers/checkbox_controller.js";
 import { CheckboxStyleResolver } from "../styles/checkbox_style_resolver.js";
@@ -141,6 +141,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
       ariaLabel={props.ariaLabel}
       ariaRequired={isRequired ? true : undefined}
       disabled={isDisabled}
+      expandHitTarget={props.label === undefined && props.description === undefined}
       id={props.id ?? formField?.fieldId}
       onBlur={() => {
         handleBlur();
@@ -182,7 +183,10 @@ export function Checkbox(props: CheckboxProps): ReactElement {
             width: indicatorSize,
             height: indicatorSize,
             boxSizing: "border-box",
-            borderColor: isFilled ? undefined : schemeTokens.ramps.neutral.step7,
+            borderWidth: BorderStyleResolver.capFrameWidth(tokens, indicatorSize),
+            borderColor: isFilled
+              ? undefined
+              : BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step7"),
             // The whole control is already faded when disabled.
             opacity: 1,
             transition: reducedMotion

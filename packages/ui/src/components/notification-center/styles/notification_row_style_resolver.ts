@@ -2,7 +2,11 @@ import { BaseStyleResolver } from "@voloux/ui/core";
 import { BackdropColorResolver } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 
 import type { NotificationRowStyleInput } from "../types/notification_row_style_input.js";
 import type { NotificationRowStyles } from "../types/notification_row_styles.js";
@@ -55,7 +59,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         position: "relative",
         overflow: "hidden",
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
         opacity: archiving ? 0 : 1,

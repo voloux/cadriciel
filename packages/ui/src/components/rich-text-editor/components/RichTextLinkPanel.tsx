@@ -74,7 +74,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
         ariaLabel="Link"
         onMouseDown={RichTextEditorController.preventDefault}
         role="group"
-        style={RichTextEditorStyleResolver.panelStyle(schemeTokens)}
+        style={RichTextEditorStyleResolver.panelStyle(tokens, schemeTokens)}
         testId={testIdFor("preview")}
       >
         <Icon name="link-45deg" size={14} />
@@ -128,7 +128,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
       ariaLabel={draft.editing ? "Edit link" : "Insert link"}
       onKeyDown={handleKeyDown}
       role="group"
-      style={RichTextEditorStyleResolver.panelStyle(schemeTokens)}
+      style={RichTextEditorStyleResolver.panelStyle(tokens, schemeTokens)}
       testId={testIdFor("editor")}
     >
       {draft.needsText ? (

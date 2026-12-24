@@ -2,6 +2,7 @@ import { BaseStyleResolver } from "@voloux/ui/core";
 import { CornerRadiusResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
@@ -248,9 +249,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: 2,
         borderRadius: tokens.radii.full,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: schemeTokens.ramps.brand.step7,
+        ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.brand.step7),
         backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         cursor: "pointer",
       },
@@ -267,7 +266,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         paddingTop: tokens.spacing["2"] ?? 8,
         borderWidth: 0,
-        borderTopWidth: 1,
+        borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderTopColor: schemeTokens.borderSubtle,
         opacity: actionsEntered ? 1 : 0,

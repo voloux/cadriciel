@@ -51,7 +51,7 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
         <Box
           ariaHidden
           key={`separator-${String(index)}`}
-          style={RichTextEditorStyleResolver.toolbarSeparatorStyle(schemeTokens)}
+          style={RichTextEditorStyleResolver.toolbarSeparatorStyle(tokens, schemeTokens)}
         />,
       );
       previousGroup = action.group;
@@ -101,7 +101,7 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
       onKeyDown={handleKeyDown}
       onMouseDown={RichTextEditorController.preventDefault}
       role="toolbar"
-      style={RichTextEditorStyleResolver.toolbarStyle(schemeTokens)}
+      style={RichTextEditorStyleResolver.toolbarStyle(tokens, schemeTokens)}
       testId={testId === undefined ? undefined : `${testId}-toolbar`}
     >
       {children}

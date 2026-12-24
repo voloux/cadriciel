@@ -1,7 +1,11 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -43,9 +47,11 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       paddingInline: space2,
       paddingBlock: 2,
       borderRadius: tokens.radii.full,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: reacted ? schemeTokens.ramps.brand.step7 : schemeTokens.borderSubtle,
+      ...BorderStyleResolver.resolve(
+        tokens,
+        schemeTokens,
+        reacted ? schemeTokens.ramps.brand.step7 : schemeTokens.borderSubtle,
+      ),
       backgroundColor: reacted
         ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
         : TonalFillResolver.resolve(schemeTokens),
@@ -125,9 +131,11 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         paddingInline: space2,
         paddingBlock: 2,
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: resolved ? schemeTokens.ramps.success.step7 : schemeTokens.borderSubtle,
+        ...BorderStyleResolver.resolve(
+          tokens,
+          schemeTokens,
+          resolved ? schemeTokens.ramps.success.step7 : schemeTokens.borderSubtle,
+        ),
         backgroundColor: resolved ? schemeTokens.ramps.success.step3 : "transparent",
         cursor: "pointer",
       },
@@ -228,9 +236,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         paddingInline: space2,
         paddingBlock: space1,
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: schemeTokens.borderSubtle,
+        ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
         backgroundColor: TonalFillResolver.resolve(schemeTokens),
         cursor: "pointer",
       },

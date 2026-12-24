@@ -1,6 +1,8 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { BorderStyleResolver } from "../../../shared/index.js";
+
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { InlineCodeStyleInput } from "../types/inline_code_style_input.js";
@@ -48,9 +50,7 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       paddingInline: padX + 2,
       paddingBlock: padY,
       borderRadius: tokens.radii.xs,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: pillBorder,
+      ...BorderStyleResolver.resolve(tokens, schemeTokens, pillBorder),
       backgroundColor: pillBg,
       verticalAlign: "baseline",
       transition: state.reducedMotion
@@ -72,9 +72,7 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       paddingBlock: 2,
       borderRadius: tokens.radii.xs,
       backgroundColor: schemeTokens.ramps.success.step3,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: schemeTokens.ramps.success.step7,
+      ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.success.step7),
       whiteSpace: "nowrap",
       pointerEvents: "none",
       zIndex: config.layout.zIndex.tooltip,

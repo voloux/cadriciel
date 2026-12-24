@@ -9,6 +9,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
@@ -151,9 +152,11 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
               padding: 0,
               margin: 0,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: copyHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+              ...BorderStyleResolver.resolve(
+                tokens,
+                schemeTokens,
+                copyHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+              ),
               outlineStyle: "none",
               backgroundColor: copyHovered
                 ? TonalFillResolver.resolve(schemeTokens)

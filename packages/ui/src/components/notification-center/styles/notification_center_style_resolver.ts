@@ -2,6 +2,7 @@ import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
@@ -52,7 +53,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         paddingInline: space4,
         paddingBlock: space3,
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
         gap: space2,
@@ -115,7 +116,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         gap: space2,
         height: refreshing ? 36 : Math.max(24, Math.round(pullDistance)),
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
         backgroundColor: TonalFillResolver.resolve(schemeTokens),
@@ -152,7 +153,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         paddingBlock: space1,
         backgroundColor: TonalFillResolver.resolve(schemeTokens),
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
       },

@@ -25,6 +25,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -473,12 +474,13 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                             tokens.radii.lg,
                             10,
                           ),
-                          borderWidth: 1,
-                          borderStyle: "solid",
-                          borderColor:
+                          ...BorderStyleResolver.resolve(
+                            tokens,
+                            schemeTokens,
                             isSelected || isHighlighted
                               ? schemeTokens.ramps.brand.step8
                               : schemeTokens.borderSubtle,
+                          ),
                           backgroundColor: itemBg,
                           cursor: isDisabled ? "not-allowed" : "pointer",
                           transition: reducedMotion

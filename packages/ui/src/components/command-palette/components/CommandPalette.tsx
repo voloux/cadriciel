@@ -36,7 +36,11 @@ import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ButtonRadiusResolver, ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+} from "../../../shared/index.js";
 import { Highlight } from "../../highlight/index.js";
 import { Kbd } from "../../kbd/index.js";
 import { CommandPaletteController } from "../controllers/command_palette_controller.js";
@@ -389,7 +393,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   paddingInline: tokens.spacing["3.5"] ?? 14,
                   paddingBlock: tokens.spacing["2.5"] ?? 10,
                   borderWidth: 0,
-                  borderBottomWidth: 1,
+                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}

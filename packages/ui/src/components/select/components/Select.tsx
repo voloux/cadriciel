@@ -25,6 +25,7 @@ import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentatio
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  BorderStyleResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -582,7 +583,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1.5"] ?? 6,
                   borderWidth: 0,
-                  borderBottomWidth: 1,
+                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}

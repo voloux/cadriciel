@@ -18,7 +18,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useNarrowContainer } from "../../../hooks/use-narrow-container/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ButtonRadiusResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, ButtonRadiusResolver } from "../../../shared/index.js";
 import { Calendar, CalendarLocaleFormatter } from "../../calendar/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { DateRangePickerController } from "../controllers/date_range_picker_controller.js";
@@ -168,7 +168,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   gap: tokens.spacing["1.5"] ?? 6,
                   paddingBottom: tokens.spacing["2"] ?? 8,
                   borderWidth: 0,
-                  borderBottomWidth: 1,
+                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderBottomColor: schemeTokens.borderSubtle,
                 }
@@ -178,7 +178,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   gap: tokens.spacing["1.5"] ?? 6,
                   paddingInlineEnd: tokens.spacing["3"] ?? 12,
                   borderWidth: 0,
-                  borderInlineEndWidth: 1,
+                  borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderInlineEndColor: schemeTokens.borderSubtle,
                   minWidth: 120,
@@ -664,7 +664,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             justifyContent: "space-between",
             paddingTop: tokens.spacing["2"] ?? 8,
             borderWidth: 0,
-            borderTopWidth: 1,
+            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
             borderTopColor: schemeTokens.borderSubtle,
           }}

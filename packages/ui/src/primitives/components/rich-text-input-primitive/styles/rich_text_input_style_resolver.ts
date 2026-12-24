@@ -169,7 +169,7 @@ export class RichTextInputStyleResolver {
           lineHeight: 1.55,
           backgroundColor: theme.codeBlockBackground,
           color: theme.codeColor,
-          borderWidth: 1,
+          borderWidth: theme.borderWidth ?? 1,
           borderStyle: "solid",
           borderColor: theme.codeBlockBorder,
           borderRadius: theme.radius,
@@ -191,7 +191,12 @@ export class RichTextInputStyleResolver {
   }
 
   static dividerLineStyle(theme: RichTextInputTheme): CSSProperties {
-    return { height: 1, borderWidth: 0, margin: 0, backgroundColor: theme.dividerColor };
+    return {
+      height: theme.borderWidth ?? 1,
+      borderWidth: 0,
+      margin: 0,
+      backgroundColor: theme.dividerColor,
+    };
   }
 
   static markerStyle(theme: RichTextInputTheme): CSSProperties {
@@ -218,8 +223,9 @@ export class RichTextInputStyleResolver {
       height: size,
       marginTop: Math.max(0, Math.round((theme.lineHeight - size) / 2)),
       marginInlineEnd: RichTextInputStyleResolver.MARKER_WIDTH - size,
-      borderRadius: Math.max(3, Math.round(theme.radius / 2)),
-      borderWidth: 1.5,
+      // Never so round that it looks like a radio button.
+      borderRadius: Math.min(theme.radius, Math.round(size * 0.25)),
+      borderWidth: Math.min(Math.max(1.5, theme.borderWidth ?? 1), size * 0.15),
       borderStyle: "solid",
       borderColor: checked ? theme.checkboxCheckedBackground : theme.checkboxBorderColor,
       backgroundColor: checked ? theme.checkboxCheckedBackground : "transparent",

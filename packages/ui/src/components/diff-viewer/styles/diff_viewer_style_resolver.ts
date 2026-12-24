@@ -2,6 +2,7 @@ import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   LineNumberStyleResolver,
@@ -86,7 +87,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       alignItems: "flex-start",
       paddingInline: space2,
       backgroundColor: isRemoved ? schemeTokens.ramps.danger.step3 : "transparent",
-      borderInlineEndWidth: 1,
+      borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
       borderInlineEndStyle: "solid",
       borderInlineEndColor: schemeTokens.borderSubtle,
       gap: space2,
@@ -195,7 +196,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         paddingInline: space3,
         paddingBlock: space2,
         borderWidth: 0,
-        borderBottomWidth: 1,
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
         gap: space2,
@@ -278,8 +279,8 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         paddingBlock: space1,
         backgroundColor: TonalFillResolver.resolve(schemeTokens),
         borderWidth: 0,
-        borderTopWidth: 1,
-        borderBottomWidth: 1,
+        borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
+        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderColor: schemeTokens.borderSubtle,
       },

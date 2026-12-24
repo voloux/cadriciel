@@ -24,6 +24,7 @@ import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentatio
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   InputSurfaceStyleResolver,
@@ -372,7 +373,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     gap: tokens.spacing["1.5"] ?? 6,
                     paddingBottom: tokens.spacing["1.5"] ?? 6,
                     borderWidth: 0,
-                    borderBottomWidth: 1,
+                    borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                     borderStyle: "solid",
                     borderBottomColor: schemeTokens.borderSubtle,
                   }}
@@ -403,11 +404,13 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                           paddingInline: tokens.spacing["2"] ?? 8,
                           paddingBlock: tokens.spacing["1"] ?? 4,
                           borderRadius: tokens.radii.full,
-                          borderWidth: 1,
-                          borderStyle: "solid",
-                          borderColor: isPresetSelected
-                            ? schemeTokens.ramps[tone].step7
-                            : schemeTokens.borderSubtle,
+                          ...BorderStyleResolver.resolve(
+                            tokens,
+                            schemeTokens,
+                            isPresetSelected
+                              ? schemeTokens.ramps[tone].step7
+                              : schemeTokens.borderSubtle,
+                          ),
                           backgroundColor: isPresetSelected
                             ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
                             : schemeTokens.canvas,
@@ -467,7 +470,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   justifyContent: "space-between",
                   paddingTop: tokens.spacing["1.5"] ?? 6,
                   borderWidth: 0,
-                  borderTopWidth: 1,
+                  borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderTopColor: schemeTokens.borderSubtle,
                 }}

@@ -5,6 +5,7 @@ import { ConfigController } from "@voloux/ui/config";
 import { ContrastGuardModel, TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   ButtonFillResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
@@ -34,6 +35,10 @@ function compile(overrides: PartialVolouxConfig = {}): CompiledTokenSet {
   );
 }
 
+function compileBorder(width: number): CompiledTokenSet {
+  return compile({ surface: { border: { width } } });
+}
+
 await describe("@voloux/ui/shared brand styles", async () => {
   await it("reads configured radii in px and rem and keeps the component radius without one", () => {
     const configured = compile({
@@ -43,6 +48,40 @@ await describe("@voloux/ui/shared brand styles", async () => {
     assert.equal(ComponentTokenOverrideResolver.resolveRadius(configured, "modalRadius", 4), 24);
     assert.equal(ComponentTokenOverrideResolver.resolveRadius(configured, "popoverRadius", 4), 0);
     assert.equal(ComponentTokenOverrideResolver.resolveRadius(configured, "toastRadius", 4), 4);
+  });
+
+  await it("draws lines in the configured border width and at least as a hairline", () => {
+    assert.equal(BorderStyleResolver.resolveWidth(compileBorder(0)), 1);
+    assert.equal(BorderStyleResolver.resolveWidth(compileBorder(3)), 3);
+
+    // A thick border must leave room for the mark inside of a check box.
+    assert.equal(BorderStyleResolver.resolveControlWidth(compileBorder(3), 40), 3);
+    assert.equal(BorderStyleResolver.resolveControlWidth(compileBorder(8), 20), 3);
+    assert.equal(BorderStyleResolver.capFrameWidth(compileBorder(8), 20), 3);
+    assert.equal(BorderStyleResolver.capFrameWidth(compileBorder(0), 20), undefined);
+    assert.equal(BorderStyleResolver.capFrameWidth(compileBorder(2), 20), undefined);
+  });
+
+  await it("draws lines in the color of the text when the brand asks for it", () => {
+    const plain = compile();
+    assert.equal(BorderStyleResolver.resolveColor(plain, plain.light, "#123456"), "#123456");
+    assert.equal(
+      BorderStyleResolver.resolveControlColor(plain, plain.light, "step7"),
+      plain.light.ramps.neutral.step7,
+    );
+
+    const inked = compile({ surface: { border: { colorMode: "foreground" } } });
+    assert.deepEqual(BorderStyleResolver.resolve(inked, inked.dark, "#123456"), {
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: inked.dark.foreground,
+    });
+
+    const colored = compile({ color: { borderStrong: { light: "#C0392B" } } });
+    assert.equal(
+      BorderStyleResolver.resolveControlColor(colored, colored.light, "step7"),
+      colored.light.borderStrong,
+    );
   });
 
   await it("scales a configured radius for parts drawn on another step of the radius scale", () => {

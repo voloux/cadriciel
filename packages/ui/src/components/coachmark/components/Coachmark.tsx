@@ -14,6 +14,7 @@ import {
 import {
   BackdropColorResolver,
   SurfaceFrame,
+  SurfaceRecipeController,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
@@ -25,6 +26,7 @@ import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
@@ -46,7 +48,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { direction } = useVolouxContext();
+  const { direction, reducedTransparency } = useVolouxContext();
   const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
@@ -280,12 +282,22 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
   const caretSide = floatingPos.placement.split("-")[0];
   let caretStyle: PrimitiveStyle | null = null;
   if (hasSpotlightTarget) {
+    const { borderColor, borderWidth } = SurfaceRecipeController.resolve(tokens, {
+      scheme,
+      tier: "overlay",
+      emphasis: "soft",
+      tone: "neutral",
+      state: "rest",
+      reducedTransparency,
+    });
+    // Half of the arrow lies outside of the card, however thick the border of the card is.
+    const caretOutset = -5 - Math.max(0, borderWidth - 1);
     const baseCaret: PrimitiveStyle = {
       position: "absolute",
       width: 10,
       height: 10,
       backgroundColor: BackdropColorResolver.resolve(schemeTokens),
-      borderColor: schemeTokens.borderSubtle,
+      borderColor,
       borderStyle: "solid",
       borderWidth: 0,
       transform: "rotate(45deg)",
@@ -294,38 +306,38 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
     if (caretSide === "top") {
       caretStyle = {
         ...baseCaret,
-        bottom: -5,
+        bottom: caretOutset,
         left: "50%",
         marginLeft: -5,
-        borderBottomWidth: 1,
-        borderRightWidth: 1,
+        borderBottomWidth: borderWidth,
+        borderRightWidth: borderWidth,
       };
     } else if (caretSide === "left") {
       caretStyle = {
         ...baseCaret,
-        right: -5,
+        right: caretOutset,
         top: "50%",
         marginTop: -5,
-        borderTopWidth: 1,
-        borderRightWidth: 1,
+        borderTopWidth: borderWidth,
+        borderRightWidth: borderWidth,
       };
     } else if (caretSide === "right") {
       caretStyle = {
         ...baseCaret,
-        left: -5,
+        left: caretOutset,
         top: "50%",
         marginTop: -5,
-        borderBottomWidth: 1,
-        borderLeftWidth: 1,
+        borderBottomWidth: borderWidth,
+        borderLeftWidth: borderWidth,
       };
     } else {
       caretStyle = {
         ...baseCaret,
-        top: -5,
+        top: caretOutset,
         left: "50%",
         marginLeft: -5,
-        borderTopWidth: 1,
-        borderLeftWidth: 1,
+        borderTopWidth: borderWidth,
+        borderLeftWidth: borderWidth,
       };
     }
   }
@@ -542,9 +554,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                     paddingInline: 10,
                     paddingBlock: 6,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: schemeTokens.borderSubtle,
+                    ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
                     outlineStyle: "none",
                     backgroundColor:
                       hoveredBtn === "back"

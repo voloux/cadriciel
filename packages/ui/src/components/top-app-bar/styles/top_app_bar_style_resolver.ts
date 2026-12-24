@@ -1,9 +1,9 @@
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SurfaceEmphasis, SurfaceTier } from "@voloux/ui/surface";
-import type { SchemeTokenSet } from "@voloux/ui/tokens";
+import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class TopAppBarStyleResolver {
   static resolveSurfaceProps(
@@ -25,6 +25,7 @@ export class TopAppBarStyleResolver {
     readonly isScrolled: boolean;
     readonly isMotionReduced: boolean;
     readonly config: ResolvedVolouxConfig;
+    readonly tokens: CompiledTokenSet;
     readonly schemeTokens: SchemeTokenSet;
     readonly style?: PrimitiveStyle | undefined;
   }): PrimitiveStyle {
@@ -39,9 +40,15 @@ export class TopAppBarStyleResolver {
       width: "100%",
       boxSizing: "border-box",
       borderWidth: 0,
-      borderBottomWidth: options.isScrolled ? 1 : 0,
+      borderBottomWidth: options.isScrolled ? BorderStyleResolver.resolveWidth(options.tokens) : 0,
       borderStyle: options.isScrolled ? "solid" : undefined,
-      borderBottomColor: options.isScrolled ? options.schemeTokens.borderSubtle : "transparent",
+      borderBottomColor: options.isScrolled
+        ? BorderStyleResolver.resolveColor(
+            options.tokens,
+            options.schemeTokens,
+            options.schemeTokens.borderSubtle,
+          )
+        : "transparent",
       transition: transitionValue,
     };
 

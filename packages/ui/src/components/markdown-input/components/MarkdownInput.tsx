@@ -21,6 +21,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   InputSurfaceStyleResolver,
   SegmentedStyleResolver,
@@ -210,7 +211,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             paddingBlock: 6,
             paddingInline: 8,
             borderWidth: 0,
-            borderBottomWidth: 1,
+            borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
             borderBottomColor: fieldTokens.borderSubtle,
           }}
@@ -329,7 +330,8 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             <Box
               style={{
                 borderWidth: 0,
-                borderInlineEndWidth: activeMode === "split" ? 1 : 0,
+                borderInlineEndWidth:
+                  activeMode === "split" ? BorderStyleResolver.resolveWidth(tokens) : 0,
                 borderStyle: "solid",
                 borderInlineEndColor: fieldTokens.borderSubtle,
                 animation: reducedMotion
@@ -410,7 +412,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             paddingBlock: 6,
             paddingInline: 12,
             borderWidth: 0,
-            borderTopWidth: 1,
+            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
             borderTopColor: fieldTokens.borderSubtle,
           }}

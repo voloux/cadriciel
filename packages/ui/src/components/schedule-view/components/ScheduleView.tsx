@@ -16,7 +16,11 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ButtonRadiusResolver, SegmentedStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  SegmentedStyleResolver,
+} from "../../../shared/index.js";
 import { scheduleViewModes } from "../constants/schedule_view_modes.js";
 import { ScheduleViewController } from "../controllers/schedule_view_controller.js";
 import { ScheduleViewStyleResolver } from "../styles/schedule_view_style_resolver.js";
@@ -246,9 +250,11 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                       paddingInline: tokens.spacing["3"] ?? 12,
                       paddingBlock: tokens.spacing["2"] ?? 8,
                       borderRadius: ButtonRadiusResolver.resolve(tokens),
-                      borderWidth: 1,
-                      borderStyle: "solid",
-                      borderColor: schemeTokens.ramps[eventTone].step6,
+                      ...BorderStyleResolver.resolve(
+                        tokens,
+                        schemeTokens,
+                        schemeTokens.ramps[eventTone].step6,
+                      ),
                       backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", eventTone),
                       color: schemeTokens.ramps[eventTone].step11,
                       textAlign: "start",
@@ -383,7 +389,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                         alignItems: "center",
                         justifyContent: "center",
                         borderWidth: 0,
-                        borderBottomWidth: 1,
+                        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                         borderStyle: "solid",
                         borderBottomColor: schemeTokens.borderSubtle,
                       }}

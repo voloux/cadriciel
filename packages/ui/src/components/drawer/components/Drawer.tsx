@@ -26,6 +26,7 @@ import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
@@ -261,30 +262,36 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   );
 
   const panelStyle: PrimitiveStyle = useMemo(() => {
+    const edgeWidth = BorderStyleResolver.resolveWidth(tokens);
+    const edgeColor = BorderStyleResolver.resolveColor(
+      tokens,
+      schemeTokens,
+      schemeTokens.borderSubtle,
+    );
     let edgeBorder: PrimitiveStyle;
     if (layout.physicalSide === "left") {
       edgeBorder = {
-        borderRightWidth: 1,
+        borderRightWidth: edgeWidth,
         borderRightStyle: "solid",
-        borderRightColor: schemeTokens.borderSubtle,
+        borderRightColor: edgeColor,
       };
     } else if (layout.physicalSide === "right") {
       edgeBorder = {
-        borderLeftWidth: 1,
+        borderLeftWidth: edgeWidth,
         borderLeftStyle: "solid",
-        borderLeftColor: schemeTokens.borderSubtle,
+        borderLeftColor: edgeColor,
       };
     } else if (layout.physicalSide === "top") {
       edgeBorder = {
-        borderBottomWidth: 1,
+        borderBottomWidth: edgeWidth,
         borderBottomStyle: "solid",
-        borderBottomColor: schemeTokens.borderSubtle,
+        borderBottomColor: edgeColor,
       };
     } else {
       edgeBorder = {
-        borderTopWidth: 1,
+        borderTopWidth: edgeWidth,
         borderTopStyle: "solid",
-        borderTopColor: schemeTokens.borderSubtle,
+        borderTopColor: edgeColor,
       };
     }
 
@@ -303,7 +310,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       return { ...base, ...props.style };
     }
     return base;
-  }, [layout.physicalSide, schemeTokens.borderSubtle, tokens.spacing, props.style]);
+  }, [layout.physicalSide, schemeTokens, tokens, props.style]);
 
   const shouldBlurBackdrop = props.backdropBlur ?? config.defaults.sheet.backdropBlur;
   const backdropBlurStyle = useMemo(

@@ -2,7 +2,11 @@ import { MotionView, usePressMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -87,7 +91,10 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           width: 20,
           height: 20,
           boxSizing: "border-box",
-          borderColor: isSelected ? undefined : schemeTokens.ramps.neutral.step7,
+          borderWidth: BorderStyleResolver.capFrameWidth(tokens, 20),
+          borderColor: isSelected
+            ? undefined
+            : BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step7"),
           // The whole option is already faded when disabled.
           opacity: 1,
           transition: reducedMotion

@@ -5,7 +5,11 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 import { Checkbox } from "../../checkbox/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { CheckboxGroupController } from "../controllers/checkbox_group_controller.js";
@@ -141,7 +145,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
           style={{
             paddingBottom: tokens.spacing["2"] ?? 8,
             borderWidth: 0,
-            borderBottomWidth: 1,
+            borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
             borderBottomColor: schemeTokens.borderSubtle,
           }}

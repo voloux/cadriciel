@@ -9,6 +9,7 @@ import { ButtonRadiusResolver, ControlLabelStyleResolver } from "../../../shared
 import { ButtonGroupContext } from "../context/button_group_context.js";
 import { ButtonGroupController } from "../controllers/button_group_controller.js";
 import { flattenGroupChildren } from "../utils/flatten_group_children.js";
+import { resolveGroupEmphasis } from "../utils/resolve_group_emphasis.js";
 
 import type { ReactElement } from "react";
 
@@ -99,24 +100,30 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
     return baseStyle;
   }, [state.activeElement, attached, isElevated, orientation, tokens.spacing, style]);
 
-  const joinedChildren = useMemo((): readonly ReactElement[] => {
-    const items = attached ? flattenGroupChildren(children) : [];
-    return items.map(({ key, node }, index) => {
-      let position: ButtonGroupPosition = "middle";
-      if (items.length === 1) {
-        position = "only";
-      } else if (index === 0) {
-        position = "first";
-      } else if (index === items.length - 1) {
-        position = "last";
-      }
-      return (
-        <ButtonGroupContext key={key} value={{ ...contextValue, position }}>
-          {node}
-        </ButtonGroupContext>
-      );
-    });
-  }, [attached, children, contextValue]);
+  const joinedItems = useMemo(
+    () => (attached ? flattenGroupChildren(children) : []),
+    [attached, children],
+  );
+
+  const joinedChildren = useMemo(
+    (): readonly ReactElement[] =>
+      joinedItems.map(({ key, node }, index) => {
+        let position: ButtonGroupPosition = "middle";
+        if (joinedItems.length === 1) {
+          position = "only";
+        } else if (index === 0) {
+          position = "first";
+        } else if (index === joinedItems.length - 1) {
+          position = "last";
+        }
+        return (
+          <ButtonGroupContext key={key} value={{ ...contextValue, position }}>
+            {node}
+          </ButtonGroupContext>
+        );
+      }),
+    [joinedItems, contextValue],
+  );
 
   if (attached) {
     // The buttons draw their own fill and border. The group only casts the shadow of the whole bar,
@@ -134,7 +141,10 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
           ariaLabel={ariaLabel}
           elevated={!isDisabled}
           emitContentVars={false}
-          emphasis={emphasis ?? tokens.config.defaults.button.emphasis}
+          emphasis={resolveGroupEmphasis(
+            joinedItems,
+            emphasis ?? tokens.config.defaults.button.emphasis,
+          )}
           id={id}
           radius={radius}
           ref={containerRef}

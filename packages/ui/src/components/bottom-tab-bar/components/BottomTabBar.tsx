@@ -14,7 +14,12 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { IconSlot, MicroTextStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  IconSlot,
+  MicroTextStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { bottomSafeEdges } from "../constants/bottom_safe_edges.js";
 import { BottomTabBarController } from "../controllers/bottom_tab_bar_controller.js";
 import { BottomTabBarStyleResolver } from "../styles/bottom_tab_bar_style_resolver.js";
@@ -91,9 +96,13 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
           ? {}
           : {
               borderWidth: 0,
-              borderTopWidth: 1,
+              borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
               borderTopStyle: "solid",
-              borderTopColor: schemeTokens.borderSubtle,
+              borderTopColor: BorderStyleResolver.resolveColor(
+                tokens,
+                schemeTokens,
+                schemeTokens.borderSubtle,
+              ),
             }),
         boxSizing: "border-box",
       }}

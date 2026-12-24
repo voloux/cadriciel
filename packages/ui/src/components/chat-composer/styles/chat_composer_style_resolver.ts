@@ -1,7 +1,11 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -226,11 +230,11 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         width: buttonSize,
         height: buttonSize,
         borderRadius: tokens.radii.full,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: state.isRecording
-          ? schemeTokens.ramps.danger.step7
-          : schemeTokens.borderSubtle,
+        ...BorderStyleResolver.resolve(
+          tokens,
+          schemeTokens,
+          state.isRecording ? schemeTokens.ramps.danger.step7 : schemeTokens.borderSubtle,
+        ),
         backgroundColor: state.isRecording ? schemeTokens.ramps.danger.step3 : "transparent",
         cursor: state.disabled ? "not-allowed" : "pointer",
       },

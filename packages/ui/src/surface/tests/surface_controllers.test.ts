@@ -906,6 +906,27 @@ await describe("SurfaceRecipeController", async () => {
     }
   });
 
+  await it("honors a configured border width under every preset in both schemes", () => {
+    for (const preset of validPresets) {
+      const tokens = TokenCompilerController.compile(
+        ConfigController.resolve({ preset, surface: { border: { width: 3 } } }),
+      );
+      for (const scheme of ["light", "dark"] as const) {
+        for (const emphasis of ["soft", "outline"] as const) {
+          const recipe = SurfaceRecipeController.resolve(tokens, {
+            tier: "raised",
+            emphasis,
+            tone: "neutral",
+            state: "rest",
+            scheme,
+          });
+          assert.equal(recipe.borderWidth, 3, `${preset} ${scheme} ${emphasis}`);
+          assert.notEqual(recipe.borderStyle, "hairline");
+        }
+      }
+    }
+  });
+
   await it("emits borderStyle none for border.width 0 and preserves folded Fresnel rim alphas", () => {
     const borderlessTokens = TokenCompilerController.compile(
       ConfigController.resolve({

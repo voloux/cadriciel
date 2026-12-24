@@ -13,7 +13,7 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { CAROUSEL_SNAP_TRANSITION } from "../constants/carousel_snap_transition.js";
 import { CarouselController } from "../controllers/carousel_controller.js";
 import { CarouselStyleResolver } from "../styles/carousel_style_resolver.js";
@@ -218,11 +218,11 @@ export function Carousel(props: CarouselProps): ReactElement {
                 width: 36,
                 height: 36,
                 borderRadius: tokens.radii.full,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: state.prevHovered
-                  ? schemeTokens.borderStrong
-                  : schemeTokens.borderSubtle,
+                ...BorderStyleResolver.resolve(
+                  tokens,
+                  schemeTokens,
+                  state.prevHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+                ),
                 outlineStyle: "none",
                 backgroundColor: state.prevHovered ? controlHoverBg : controlRestBg,
                 backdropFilter: "blur(8px)",
@@ -404,11 +404,11 @@ export function Carousel(props: CarouselProps): ReactElement {
                 width: 36,
                 height: 36,
                 borderRadius: tokens.radii.full,
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: state.nextHovered
-                  ? schemeTokens.borderStrong
-                  : schemeTokens.borderSubtle,
+                ...BorderStyleResolver.resolve(
+                  tokens,
+                  schemeTokens,
+                  state.nextHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
+                ),
                 outlineStyle: "none",
                 backgroundColor: state.nextHovered ? controlHoverBg : controlRestBg,
                 backdropFilter: "blur(8px)",

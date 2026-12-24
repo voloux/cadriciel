@@ -1,7 +1,11 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, HeadingTextStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -53,7 +57,9 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         justifyContent: "space-between",
         gap: space4,
         padding: space5,
-        borderColor: recommended ? schemeTokens.ramps.brand.step8 : schemeTokens.borderSubtle,
+        borderColor: recommended
+          ? schemeTokens.ramps.brand.step8
+          : BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderSubtle),
       },
       topColumnStyle: { display: "flex", flexDirection: "column", gap: space3 },
       headerRowStyle: {
@@ -119,7 +125,11 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
       },
-      dividerStyle: { height: 1, width: "100%", backgroundColor: schemeTokens.borderSubtle },
+      dividerStyle: {
+        height: BorderStyleResolver.resolveWidth(tokens),
+        width: "100%",
+        backgroundColor: schemeTokens.borderSubtle,
+      },
       featuresListStyle: {
         listStyle: "none",
         margin: 0,

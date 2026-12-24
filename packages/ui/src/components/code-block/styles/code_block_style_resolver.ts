@@ -2,6 +2,7 @@ import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   LineNumberStyleResolver,
@@ -175,7 +176,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       paddingInline: tokens.spacing["3"] ?? 12,
       paddingBlock: tokens.spacing["2"] ?? 8,
       borderWidth: 0,
-      borderBottomWidth: 1,
+      borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
       borderStyle: "solid",
       borderBottomColor: schemeTokens.borderSubtle,
       gap: tokens.spacing["2"] ?? 8,
@@ -210,9 +211,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       paddingInline: tokens.spacing["2"] ?? 8,
       paddingBlock: tokens.spacing["1"] ?? 4,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: wrapBorderColor,
+      ...BorderStyleResolver.resolve(tokens, schemeTokens, wrapBorderColor),
       backgroundColor: wrapBgColor,
       color: wrapTextColor,
       boxShadow: state.wrapFocused ? focusRingShadow : undefined,
@@ -234,9 +233,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       paddingInline: tokens.spacing["2"] ?? 8,
       paddingBlock: tokens.spacing["1"] ?? 4,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: copyBorderColor,
+      ...BorderStyleResolver.resolve(tokens, schemeTokens, copyBorderColor),
       backgroundColor: copyBgColor,
       color: copyTextColor,
       boxShadow: state.copyFocused ? focusRingShadow : undefined,
@@ -314,7 +311,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       justifyContent: "center",
       paddingBlock: tokens.spacing["2"] ?? 8,
       borderWidth: 0,
-      borderTopWidth: 1,
+      borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
       borderStyle: "solid",
       borderTopColor: schemeTokens.borderSubtle,
     };

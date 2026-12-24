@@ -108,10 +108,11 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
         isScrolled,
         isMotionReduced,
         config,
+        tokens,
         schemeTokens,
         style: props.style,
       }),
-    [isSticky, isScrolled, isMotionReduced, config, schemeTokens, props.style],
+    [isSticky, isScrolled, isMotionReduced, config, tokens, schemeTokens, props.style],
   );
 
   const renderSubtitle = (

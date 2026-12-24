@@ -70,6 +70,42 @@ function readCorners(style: CSSStyleDeclaration | undefined): readonly number[] 
   });
 }
 
+function resolveSeparator(
+  emphasis: "solid" | "outline" | "soft",
+  width: number,
+): ReturnType<typeof ButtonGroupItemStyleResolver.resolveSeparator> {
+  const tokens = TokenCompilerController.compile(
+    ConfigController.resolve({ ...TEST_CONFIG, surface: { border: { width } } }),
+  );
+  return ButtonGroupItemStyleResolver.resolveSeparator({
+    tokens,
+    schemeTokens: tokens.light,
+    emphasis,
+    tone: "neutral",
+  });
+}
+
+/** Emphasis of the surface that casts the shadow of an attached group. */
+function readGroupEmphasis(emphasis: "ghost" | "solid" | undefined): string | null {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: TEST_CONFIG },
+      createElement(
+        ButtonGroup,
+        { attached: true, testId: "group" },
+        createElement(Button, { emphasis }, "A"),
+        createElement(Button, { emphasis }, "B"),
+      ),
+    ),
+  );
+  try {
+    return tree.getByTestId("group").getAttribute("data-vx-emphasis");
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("ButtonGroup", async () => {
   await it("propagates shared emphasis, tone, and attached radius via context", () => {
     const tree = DomTestController.renderWeb(
@@ -156,6 +192,21 @@ await describe("ButtonGroup", async () => {
       assert.equal(spaced.radius, 10);
       assert.deepEqual(spaced.containerStyle, {});
     }
+  });
+
+  await it("draws separators in the width of the brand's borders", () => {
+    assert.equal(resolveSeparator("outline", 3).width, 3);
+    assert.equal(resolveSeparator("outline", 3).opacity, 1);
+    // Without a border of their own, filled buttons are told apart by a faint line.
+    assert.equal(resolveSeparator("solid", 0).width, 1);
+    assert.ok(resolveSeparator("solid", 0).opacity < 1);
+    assert.notEqual(resolveSeparator("soft", 0).backgroundColor, "transparent");
+  });
+
+  await it("casts no shadow around buttons without a surface", () => {
+    assert.equal(readGroupEmphasis("ghost"), "ghost");
+    assert.equal(readGroupEmphasis("solid"), "solid");
+    assert.equal(readGroupEmphasis(undefined), "solid");
   });
 
   await it("supports vertical orientation in SSR", () => {

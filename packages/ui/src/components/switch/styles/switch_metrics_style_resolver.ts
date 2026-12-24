@@ -1,5 +1,7 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
+import { BorderStyleResolver } from "../../../shared/index.js";
+
 import type { SwitchMetrics } from "../types/switch_metrics.js";
 import type { SwitchMetricsInput } from "../types/switch_metrics_input.js";
 import type { SwitchSize } from "../types/switch_size.js";
@@ -25,9 +27,12 @@ export class SwitchMetricsStyleResolver extends BaseStyleResolver<
   };
 
   static resolve(input: SwitchMetricsInput): SwitchMetrics {
-    const { tokens, size, borderInset = 0 } = input;
+    const { tokens, size } = input;
     const dims = SwitchMetricsStyleResolver.#DIMENSIONS_BY_SIZE[size];
-    const inset = Math.max(0, borderInset);
+    const inset = Math.max(
+      0,
+      input.borderInset ?? BorderStyleResolver.resolveControlWidth(tokens, dims.trackHeight),
+    );
     const thumbSize = Math.max(8, dims.trackHeight - dims.trackPadding * 2 - inset * 2);
     const translateDistance = Math.max(
       0,
@@ -38,6 +43,7 @@ export class SwitchMetricsStyleResolver extends BaseStyleResolver<
     return {
       trackWidth: dims.trackWidth,
       trackHeight: dims.trackHeight,
+      trackBorderWidth: inset,
       thumbSize,
       trackPadding: dims.trackPadding,
       translateDistance,

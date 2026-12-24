@@ -30,12 +30,14 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   DomInteractionController,
   SurfaceEffectsResolver,
   TextSlot,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
+import { Checkbox } from "../../checkbox/index.js";
 import { Pagination } from "../../pagination/index.js";
 import { TextField } from "../../text-field/index.js";
 import { EXPAND_COLUMN_WIDTH } from "../constants/expand_column_width.js";
@@ -541,7 +543,10 @@ export function DataTable<
             isRowDropTarget && !state.rowDropsAfterTarget
               ? schemeTokens.ramps.brand.step9
               : undefined,
-          borderBottomWidth: isRowDropTarget && state.rowDropsAfterTarget ? 2 : 1,
+          borderBottomWidth:
+            isRowDropTarget && state.rowDropsAfterTarget
+              ? 2
+              : BorderStyleResolver.resolveWidth(tokens),
           borderBottomColor:
             isRowDropTarget && state.rowDropsAfterTarget
               ? schemeTokens.ramps.brand.step9
@@ -663,48 +668,15 @@ export function DataTable<
                   : {}),
               }}
             >
-              <PressablePrimitive
-                ariaChecked={isSelected}
+              <Checkbox
                 ariaLabel={formatMessage(messages.selectRow, { id: rowId })}
-                expandHitTarget
-                onBlur={() => {
-                  controller.clearFocusedControlKey(`select-${rowId}`);
+                checked={isSelected}
+                onCheckedChange={() => {
+                  controller.handleToggleRowSelection(rowId, { onSelectionChange });
                 }}
-                onFocus={() => {
-                  controller.focusControl(`select-${rowId}`, focusModality.shouldShowFocusRing());
-                }}
-                onPress={() => {
-                  controller.handleToggleRowSelection(rowId, {
-                    onSelectionChange,
-                    onTactile: tactile.trigger,
-                  });
-                }}
-                role="checkbox"
-                style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: isSelected
-                    ? schemeTokens.ramps.brand.step9
-                    : schemeTokens.borderStrong,
-                  backgroundColor: isSelected ? schemeTokens.ramps.brand.step9 : "transparent",
-                  outlineStyle: "none",
-                  boxShadow:
-                    state.focusedControlKey === `select-${rowId}` ? focusRingShadow : undefined,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: 0,
-                }}
+                size="sm"
                 testId={props.testId !== undefined ? `${props.testId}-select-${rowId}` : undefined}
-                type="button"
-              >
-                {isSelected ? (
-                  <Icon color={schemeTokens.ramps.brand.onSolid} name="check-lg" size={12} />
-                ) : null}
-              </PressablePrimitive>
+              />
             </Box>
           ) : null}
 
@@ -1291,7 +1263,7 @@ export function DataTable<
             padding: tokens.spacing["3"] ?? 12,
             borderWidth: 0,
             borderStyle: "solid",
-            borderBottomWidth: 1,
+            borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
             borderBottomColor: schemeTokens.borderSubtle,
           }}
         >
@@ -1380,9 +1352,7 @@ export function DataTable<
                 height: tokens.controlHeights.sm,
                 paddingInline: tokens.spacing["3"] ?? 12,
                 borderRadius: ButtonRadiusResolver.resolve(tokens),
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.borderStrong,
+                ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderStrong),
                 outlineStyle: "none",
                 backgroundColor:
                   state.hoveredControlKey === "export-csv"
@@ -1457,7 +1427,7 @@ export function DataTable<
                 backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 borderWidth: 0,
                 borderStyle: "solid",
-                borderBottomWidth: 1,
+                borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                 borderBottomColor: schemeTokens.borderSubtle,
               }}
             >
@@ -1498,46 +1468,16 @@ export function DataTable<
                       : {}),
                   }}
                 >
-                  <PressablePrimitive
-                    ariaChecked={state.selectAllChecked}
+                  <Checkbox
                     ariaLabel={messages.selectAllRows}
-                    expandHitTarget
-                    onPress={() => {
-                      controller.handleToggleSelectAll({
-                        onSelectionChange,
-                        onTactile: tactile.trigger,
-                      });
+                    checked={state.selectAllChecked === true}
+                    indeterminate={state.selectAllChecked === "mixed"}
+                    onCheckedChange={() => {
+                      controller.handleToggleSelectAll({ onSelectionChange });
                     }}
-                    role="checkbox"
-                    style={{
-                      width: 18,
-                      height: 18,
-                      borderRadius: tokens.radii.sm,
-                      borderWidth: 1,
-                      borderStyle: "solid",
-                      borderColor:
-                        state.allVisibleSelected || state.someVisibleSelected
-                          ? schemeTokens.ramps.brand.step9
-                          : schemeTokens.borderStrong,
-                      backgroundColor:
-                        state.allVisibleSelected || state.someVisibleSelected
-                          ? schemeTokens.ramps.brand.step9
-                          : "transparent",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      padding: 0,
-                    }}
+                    size="sm"
                     testId={props.testId !== undefined ? `${props.testId}-select-all` : undefined}
-                    type="button"
-                  >
-                    {state.allVisibleSelected ? (
-                      <Icon color={schemeTokens.ramps.brand.onSolid} name="check-lg" size={12} />
-                    ) : null}
-                    {state.someVisibleSelected ? (
-                      <Icon color={schemeTokens.ramps.brand.onSolid} name="dash-lg" size={12} />
-                    ) : null}
-                  </PressablePrimitive>
+                  />
                 </Box>
               ) : null}
 
@@ -1969,7 +1909,7 @@ export function DataTable<
             paddingBlock: tokens.spacing["2.5"] ?? 10,
             borderWidth: 0,
             borderStyle: "solid",
-            borderTopWidth: 1,
+            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
             borderTopColor: schemeTokens.borderSubtle,
             backgroundColor: TonalFillResolver.resolve(schemeTokens),
           }}

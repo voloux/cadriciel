@@ -3,6 +3,7 @@ import { BackdropColorResolver } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
   MicroTextStyleResolver,
@@ -59,9 +60,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
       paddingInline: 8,
       paddingBlock: 4,
       borderRadius: options.tokens.radii.sm,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: schemeTokens.borderSubtle,
+      ...BorderStyleResolver.resolve(options.tokens, schemeTokens, schemeTokens.borderSubtle),
       backgroundColor: schemeTokens.canvas,
       opacity: options.isHidden || options.isDimmed ? 0.45 : 1,
       transition: options.reducedMotion
@@ -139,9 +138,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         paddingBlock: tokens.spacing["0.5"] ?? 2,
         minHeight: 28,
         borderRadius: tokens.radii.sm,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: schemeTokens.borderSubtle,
+        ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
         backgroundColor: schemeTokens.canvas,
         color: schemeTokens.foreground,
         display: "inline-flex",
@@ -230,7 +227,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         padding: tokens.spacing["2"] ?? 8,
         gap: tokens.spacing["3"] ?? 12,
         borderWidth: 0,
-        borderTopWidth: 1,
+        borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
         borderStyle: "solid",
         borderTopColor: schemeTokens.borderSubtle,
       },

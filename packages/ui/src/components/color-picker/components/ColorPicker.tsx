@@ -21,6 +21,7 @@ import {
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -342,9 +343,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 height: 28,
                 padding: 0,
                 borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                borderWidth: 1,
-                borderStyle: "solid",
-                borderColor: schemeTokens.borderSubtle,
+                ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
                 backgroundColor: schemeTokens.canvas,
                 color: copied ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted,
                 boxShadow: state.focusedControl === "copy" ? focusRingShadow : undefined,
@@ -390,9 +389,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   height: 28,
                   padding: 0,
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: schemeTokens.borderSubtle,
+                  ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
                   backgroundColor: schemeTokens.canvas,
                   color: schemeTokens.foregroundMuted,
                   boxShadow: state.focusedControl === "eyedropper" ? focusRingShadow : undefined,

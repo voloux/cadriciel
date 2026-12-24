@@ -201,6 +201,22 @@ function findUnreadableTexts(root: HTMLElement): readonly string[] {
   });
 }
 
+/** Every width a border has on the page of a brand with borders of 3px. */
+function lineWidths(element: ReactElement): ReadonlySet<number> {
+  const widths = new Set<number>();
+  withBrand({ surface: { border: { width: 3 } } }, element, (page) => {
+    for (const { style } of page.querySelectorAll<HTMLElement>("*")) {
+      for (const side of ["", "-top", "-right", "-bottom", "-left"]) {
+        const width = Number.parseFloat(style.getPropertyValue(`border${side}-width`));
+        if (width > 0) {
+          widths.add(width);
+        }
+      }
+    }
+  });
+  return widths;
+}
+
 await describe("@voloux/ui brand configuration", async () => {
   await it("uses the heading role for every title", () => {
     const plan = {
@@ -654,6 +670,33 @@ await describe("@voloux/ui brand configuration", async () => {
         assert.equal(amount?.parentElement?.style.flexWrap, "wrap");
         assert.ok(Number.parseFloat(amount.style.flexBasis) > 100);
       },
+    );
+  });
+
+  await it("draws every line of a component in the brand's border width", () => {
+    const rows = [{ id: "1", region: "Oslo" }];
+    const table = { columns: [{ id: "region", header: "Region" }], getRowId: () => "1", rows };
+
+    for (const element of [
+      createElement(BottomTabBar, {
+        activeId: "a",
+        items: [{ id: "a", label: "Home", icon: "house" }],
+        onSelect: noop,
+      }),
+      createElement(Card, null, "Content"),
+      createElement(CodeBlock, { code: "const a = 1;", title: "a.ts" }),
+      createElement(DataTable, table),
+      createElement(Drawer, { open: true, title: "Filters" }, "Content"),
+      createElement(MarkdownInput, { defaultValue: "Text" }),
+      createElement(TopAppBar, { scrolled: true, title: "Settings" }),
+    ]) {
+      assert.deepEqual([...lineWidths(element)], [3]);
+    }
+
+    // The frame of a check box stays thin enough for the mark inside.
+    assert.deepEqual(
+      lineWidths(createElement(DataTable, { ...table, selectable: true })),
+      new Set([3, 2]),
     );
   });
 

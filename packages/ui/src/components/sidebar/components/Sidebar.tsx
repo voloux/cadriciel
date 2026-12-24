@@ -16,7 +16,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { UiLabelStyleResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 import { SidebarController } from "../controllers/sidebar_controller.js";
 import { SidebarStyleResolver } from "../styles/sidebar_style_resolver.js";
 import { formatSidebarBadge } from "../utils/format_sidebar_badge.js";
@@ -374,9 +374,13 @@ export function Sidebar(props: SidebarProps): ReactElement {
           width: "100%",
           gap: tokens.spacing["3"] ?? 12,
           borderWidth: 0,
-          borderInlineEndWidth: 1,
+          borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
           borderInlineEndStyle: "solid",
-          borderInlineEndColor: schemeTokens.borderSubtle,
+          borderInlineEndColor: BorderStyleResolver.resolveColor(
+            tokens,
+            schemeTokens,
+            schemeTokens.borderSubtle,
+          ),
           boxSizing: "border-box",
         }}
         tier="raised"
@@ -599,7 +603,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
             style={{
               paddingTop: tokens.spacing["2"] ?? 8,
               borderWidth: 0,
-              borderTopWidth: 1,
+              borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
               borderStyle: "solid",
               borderTopColor: schemeTokens.borderSubtle,
             }}

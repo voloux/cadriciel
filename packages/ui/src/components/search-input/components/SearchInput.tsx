@@ -21,6 +21,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  BorderStyleResolver,
   ComponentTokenOverrideResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
@@ -293,9 +294,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
               color: fieldTokens.foregroundMuted,
-              borderWidth: 1,
-              borderStyle: "solid",
-              borderColor: fieldTokens.borderSubtle,
+              ...BorderStyleResolver.resolve(tokens, fieldTokens, fieldTokens.borderSubtle),
               borderRadius: tokens.radii.xs,
               paddingInline: tokens.spacing["1.5"] ?? 6,
               paddingBlock: 1,

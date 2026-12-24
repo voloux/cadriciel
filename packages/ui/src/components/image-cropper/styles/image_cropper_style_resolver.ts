@@ -2,6 +2,7 @@ import { BaseStyleResolver } from "@voloux/ui/core";
 import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
@@ -37,12 +38,13 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
       height: 32,
       paddingInline: tokens.spacing["2"] ?? 8,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor:
+      ...BorderStyleResolver.resolve(
+        tokens,
+        schemeTokens,
         state.hoveredControl === controlId && disabled !== true
           ? schemeTokens.borderStrong
           : schemeTokens.borderSubtle,
+      ),
       backgroundColor:
         state.hoveredControl === controlId && disabled !== true
           ? TonalFillResolver.resolve(schemeTokens)

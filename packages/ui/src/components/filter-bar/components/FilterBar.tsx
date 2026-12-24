@@ -10,6 +10,7 @@ import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SegmentedStyleResolver,
@@ -161,9 +162,11 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     top: 0,
                     left: 0,
                     borderRadius: tokens.radii.full,
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: schemeTokens.ramps.brand.step9,
+                    ...BorderStyleResolver.resolve(
+                      tokens,
+                      schemeTokens,
+                      schemeTokens.ramps.brand.step9,
+                    ),
                     backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
                     pointerEvents: "none",
                     boxSizing: "border-box",
@@ -210,9 +213,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                       height: tokens.controlHeights.sm,
                       paddingInline: tokens.spacing["2.5"] ?? 10,
                       borderRadius: tokens.radii.full,
-                      borderWidth: 1,
-                      borderStyle: "solid",
-                      borderColor: viewBorderColor,
+                      ...BorderStyleResolver.resolve(tokens, schemeTokens, viewBorderColor),
                       backgroundColor: viewBgColor,
                       color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
                       transition: reducedMotion
@@ -308,7 +309,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
             paddingTop: hasTopRow ? (tokens.spacing["2"] ?? 8) : 0,
             borderWidth: 0,
             borderStyle: "solid",
-            borderTopWidth: hasTopRow ? 1 : 0,
+            borderTopWidth: hasTopRow ? BorderStyleResolver.resolveWidth(tokens) : 0,
             borderTopColor: schemeTokens.borderSubtle,
           }}
         >

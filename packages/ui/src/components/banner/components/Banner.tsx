@@ -11,6 +11,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
@@ -87,9 +88,12 @@ export function Banner(props: BannerProps): ReactElement | null {
       paddingInline: tokens.spacing["4"] ?? 16,
       paddingBlock: tokens.spacing["3"] ?? 12,
       borderWidth: 0,
-      borderBottomWidth: 1,
+      borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
       borderBottomStyle: "solid",
-      borderBottomColor: emphasis === "solid" ? "transparent" : ramp.step6,
+      borderBottomColor:
+        emphasis === "solid"
+          ? "transparent"
+          : BorderStyleResolver.resolveColor(tokens, schemeTokens, ramp.step6),
       boxShadow: "none",
       boxSizing: "border-box",
     };
@@ -97,7 +101,7 @@ export function Banner(props: BannerProps): ReactElement | null {
       return { ...base, ...props.style };
     }
     return base;
-  }, [tokens.spacing, emphasis, ramp.step6, props.style]);
+  }, [tokens, schemeTokens, emphasis, ramp.step6, props.style]);
 
   if (!dismissCollapsible.isMounted) {
     return null;
@@ -262,9 +266,8 @@ export function Banner(props: BannerProps): ReactElement | null {
                     paddingInline: 10,
                     paddingBlock: 4,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                    borderWidth: 1,
-                    borderStyle: "solid",
-                    borderColor: emphasis === "solid" ? ramp.onSolid : ramp.step8,
+                    ...BorderStyleResolver.resolve(tokens, schemeTokens, ramp.step8),
+                    ...(emphasis === "solid" ? { borderColor: ramp.onSolid } : undefined),
                     outlineStyle: "none",
                     backgroundColor: actionBg,
                     boxShadow: focusedBtn === "action" ? focusRingShadow : undefined,

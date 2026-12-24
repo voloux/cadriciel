@@ -15,7 +15,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
-import { ButtonRadiusResolver, TextSlot } from "../../../shared/index.js";
+import { BorderStyleResolver, ButtonRadiusResolver, TextSlot } from "../../../shared/index.js";
 import { calendarMonthNames } from "../constants/calendar_month_names.js";
 import { CalendarController } from "../controllers/calendar_controller.js";
 import { CalendarStyleResolver } from "../styles/calendar_style_resolver.js";
@@ -754,7 +754,7 @@ export function Calendar(props: CalendarProps): ReactElement {
             justifyContent: "flex-start",
             paddingTop: tokens.spacing["1.5"] ?? 6,
             borderWidth: 0,
-            borderTopWidth: 1,
+            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
             borderTopColor: schemeTokens.borderSubtle,
           }}

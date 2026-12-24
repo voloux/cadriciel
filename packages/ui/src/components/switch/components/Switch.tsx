@@ -14,7 +14,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { SwitchController } from "../controllers/switch_controller.js";
 import { SwitchMetricsStyleResolver } from "../styles/switch_metrics_style_resolver.js";
@@ -63,9 +63,8 @@ export function Switch(props: SwitchProps): ReactElement {
   );
 
   const isChecked = state.checked;
-  const trackBorderInset = 1;
   const metrics = useMemo(
-    () => SwitchMetricsStyleResolver.resolve({ tokens, size, borderInset: trackBorderInset }),
+    () => SwitchMetricsStyleResolver.resolve({ tokens, size }),
     [tokens, size],
   );
   const pressMotion = usePressMotion({
@@ -249,9 +248,11 @@ export function Switch(props: SwitchProps): ReactElement {
             boxSizing: "border-box",
             flexShrink: 0,
             marginTop: props.description !== undefined ? 2 : 0,
-            borderWidth: trackBorderInset,
+            borderWidth: metrics.trackBorderWidth,
             borderStyle: "solid",
-            borderColor: visualChecked ? "transparent" : schemeTokens.ramps.neutral.step6,
+            borderColor: visualChecked
+              ? BorderStyleResolver.resolveColor(tokens, schemeTokens, "transparent")
+              : BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step6"),
             backgroundColor: visualChecked ? undefined : uncheckedTrackBg,
             // The whole control is already faded when disabled.
             opacity: 1,

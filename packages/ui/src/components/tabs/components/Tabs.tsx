@@ -14,6 +14,7 @@ import {
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   FontWeightStyleResolver,
   IconSlot,
   NoJitterLabel,
@@ -141,6 +142,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
   const segmentedGeometry = TabsStyleResolver.resolveSegmentedGeometry({ config, tokens });
   const trackStyle = TabsStyleResolver.resolveTrackStyle(fullWidth);
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const lineWidth = Math.max(2, BorderStyleResolver.resolveWidth(tokens));
 
   const tabButtons = items.map((item, idx) => {
     const isSelected = idx === state.activeIndex;
@@ -219,10 +221,10 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
             variant === "segmented" ? (tokens.spacing["1"] ?? 4) : (tokens.spacing["1.5"] ?? 6),
           borderWidth: 0,
           borderStyle: variant === "underline" ? "solid" : undefined,
-          borderBottomWidth: variant === "underline" && !isVertical ? 2 : 0,
+          borderBottomWidth: variant === "underline" && !isVertical ? lineWidth : 0,
           borderBottomColor:
             variant === "underline" && !isVertical ? visuals.borderBottomColor : undefined,
-          borderInlineEndWidth: variant === "underline" && isVertical ? 2 : 0,
+          borderInlineEndWidth: variant === "underline" && isVertical ? lineWidth : 0,
           borderInlineEndColor:
             variant === "underline" && isVertical ? visuals.borderInlineEndColor : undefined,
           ...visuals.cornerStyle,
@@ -368,8 +370,8 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
             style={{
               position: "absolute",
               ...(isVertical
-                ? { top: 0, bottom: 0, insetInlineEnd: 0, width: 2 }
-                : { left: 0, right: 0, bottom: 0, height: 2 }),
+                ? { top: 0, bottom: 0, insetInlineEnd: 0, width: lineWidth }
+                : { left: 0, right: 0, bottom: 0, height: lineWidth }),
               backgroundColor: schemeTokens.ramps[tone].step9,
               borderRadius: tokens.radii.full,
             }}
@@ -417,10 +419,12 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
         gap: variant === "segmented" ? 0 : (tokens.spacing["1"] ?? 4),
         borderWidth: 0,
         borderStyle: variant === "underline" ? "solid" : undefined,
-        borderBottomWidth: variant === "underline" && !isVertical ? 1 : 0,
+        borderBottomWidth:
+          variant === "underline" && !isVertical ? BorderStyleResolver.resolveWidth(tokens) : 0,
         borderBottomColor:
           variant === "underline" && !isVertical ? schemeTokens.borderSubtle : undefined,
-        borderInlineEndWidth: variant === "underline" && isVertical ? 1 : 0,
+        borderInlineEndWidth:
+          variant === "underline" && isVertical ? BorderStyleResolver.resolveWidth(tokens) : 0,
         borderInlineEndColor:
           variant === "underline" && isVertical ? schemeTokens.borderSubtle : undefined,
         overflowX: isVertical ? undefined : "auto",

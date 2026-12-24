@@ -1,8 +1,11 @@
 import { SurfaceRecipeController } from "@voloux/ui/surface";
 import { ColorSpaceController, ContrastGuardModel } from "@voloux/ui/tokens";
 
+import { BorderStyleResolver } from "../../../shared/index.js";
+
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
+import type { ButtonGroupEdgeInput } from "../types/button_group_edge_input.js";
 import type { ButtonGroupItemStyleInput } from "../types/button_group_item_style_input.js";
 import type { ButtonGroupItemStyles } from "../types/button_group_item_styles.js";
 
@@ -30,8 +33,10 @@ export class ButtonGroupItemStyleResolver {
 
     const isVertical = group.orientation === "vertical";
     const follows = position === "middle" || position === "last";
-    const { borderWidth, separatorColor } = ButtonGroupItemStyleResolver.#resolveEdge(input);
+    const { borderWidth, isBorderVisible } = ButtonGroupItemStyleResolver.#resolveEdge(input);
     const overlap = follows ? -borderWidth : 0;
+    const { width: separatorWidth, ...separator } =
+      ButtonGroupItemStyleResolver.resolveSeparator(input);
 
     return {
       isJoined: true,
@@ -49,18 +54,36 @@ export class ButtonGroupItemStyleResolver {
         Math.min(radius, height / 2),
       ),
       separatorStyle:
-        follows && separatorColor !== undefined
+        follows && !isBorderVisible && input.emphasis !== "ghost"
           ? {
               position: "absolute",
               insetInlineStart: 0,
               top: 0,
-              ...(isVertical ? { insetInlineEnd: 0, height: 1 } : { bottom: 0, width: 1 }),
-              backgroundColor: separatorColor,
-              opacity: ButtonGroupItemStyleResolver.#SEPARATOR_OPACITY,
+              ...(isVertical
+                ? { insetInlineEnd: 0, height: separatorWidth }
+                : { bottom: 0, width: separatorWidth }),
+              ...separator,
               pointerEvents: "none",
             }
           : undefined,
     };
+  }
+
+  /** Line between two buttons: their border if it stands out from the fill, else a faint line. */
+  static resolveSeparator(input: ButtonGroupEdgeInput): {
+    readonly backgroundColor: string;
+    readonly opacity: number;
+    readonly width: number;
+  } {
+    const { borderColor, borderWidth, inkColor, isBorderVisible } =
+      ButtonGroupItemStyleResolver.#resolveEdge(input);
+    return isBorderVisible
+      ? { backgroundColor: borderColor, opacity: 1, width: borderWidth }
+      : {
+          backgroundColor: inkColor,
+          opacity: ButtonGroupItemStyleResolver.#SEPARATOR_OPACITY,
+          width: BorderStyleResolver.resolveWidth(input.tokens),
+        };
   }
 
   static #resolveCorners(
@@ -81,9 +104,11 @@ export class ButtonGroupItemStyleResolver {
     return {};
   }
 
-  static #resolveEdge(input: ButtonGroupItemStyleInput): {
+  static #resolveEdge(input: ButtonGroupEdgeInput): {
+    readonly borderColor: string;
     readonly borderWidth: number;
-    readonly separatorColor: string | undefined;
+    readonly inkColor: string;
+    readonly isBorderVisible: boolean;
   } {
     const { tokens, schemeTokens, emphasis, tone, fill } = input;
     const recipe = SurfaceRecipeController.resolve(tokens, {
@@ -93,8 +118,10 @@ export class ButtonGroupItemStyleResolver {
       state: "rest",
       scheme: schemeTokens.scheme,
     });
+    const inkColor = fill?.color ?? recipe.foregroundColor;
+    const { borderColor } = recipe;
     if (emphasis === "ghost") {
-      return { borderWidth: 0, separatorColor: undefined };
+      return { borderColor, borderWidth: 0, inkColor, isBorderVisible: false };
     }
     const borderWidth = recipe.borderStyle === "none" ? 0 : recipe.borderWidth;
     const background = ButtonGroupItemStyleResolver.#paint(
@@ -104,13 +131,10 @@ export class ButtonGroupItemStyleResolver {
     const isBorderVisible =
       borderWidth > 0 &&
       new ContrastGuardModel().computeWcagRatio(
-        ButtonGroupItemStyleResolver.#paint(recipe.borderColor, background),
+        ButtonGroupItemStyleResolver.#paint(borderColor, background),
         background,
       ) >= ButtonGroupItemStyleResolver.#VISIBLE_EDGE_RATIO;
-    return {
-      borderWidth,
-      separatorColor: isBorderVisible ? undefined : (fill?.color ?? recipe.foregroundColor),
-    };
+    return { borderColor, borderWidth, inkColor, isBorderVisible };
   }
 
   static #paint(color: string, backdrop: string): string {

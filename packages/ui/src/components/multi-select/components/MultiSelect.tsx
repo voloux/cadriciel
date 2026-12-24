@@ -25,6 +25,7 @@ import { useFloatingPosition } from "../../../hooks/use-floating-position/index.
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  BorderStyleResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -615,7 +616,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1.5"] ?? 6,
                   borderWidth: 0,
-                  borderBottomWidth: 1,
+                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                   borderStyle: "solid",
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
@@ -668,7 +669,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 paddingInline: tokens.spacing["2"] ?? 8,
                 paddingBlock: tokens.spacing["1"] ?? 4,
                 borderWidth: 0,
-                borderBottomWidth: 1,
+                borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                 borderStyle: "solid",
                 borderBottomColor: schemeTokens.borderSubtle,
               }}

@@ -867,6 +867,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     const ramp = schemeTokens.ramps[coords.tone];
     const dangerRamp = schemeTokens.ramps.danger;
     const configured = config.surface.border;
+    // A hairline is the thinnest line a screen can show. A wider border is an ordinary one.
+    const lineStyle =
+      configured.style === "hairline" && configured.width > 1 ? "solid" : configured.style;
     const isInvalid = coords.invalid === true || coords.state === "invalid";
     const isSelected = coords.selected === true || coords.state === "selected";
     const isActiveEdge = coords.state === "hover" || coords.state === "press" || isSelected;
@@ -946,7 +949,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return {
         borderColor: glassBorderColor,
         borderWidth: Math.max(1, configured.width),
-        borderStyle: configured.style,
+        borderStyle: lineStyle,
       };
     }
 
@@ -954,30 +957,23 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return { borderColor: "transparent", borderWidth: 0, borderStyle: "none" };
     }
 
-    const effectiveWidth =
-      configured.style === "hairline" ? Math.min(1, configured.width) : configured.width;
-
     if (coords.tone === "neutral" && schemeTokens.hasCustomBorder) {
       return {
         borderColor: isActiveEdge ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
-        borderWidth: effectiveWidth,
-        borderStyle: configured.style,
+        borderWidth: configured.width,
+        borderStyle: lineStyle,
       };
     }
 
     if (configured.colorMode === "tone") {
-      return {
-        borderColor: ramp.step9,
-        borderWidth: effectiveWidth,
-        borderStyle: configured.style,
-      };
+      return { borderColor: ramp.step9, borderWidth: configured.width, borderStyle: lineStyle };
     }
 
     if (configured.colorMode === "strong" && coords.tone === "neutral") {
       return {
         borderColor: schemeTokens.borderStrong,
-        borderWidth: effectiveWidth,
-        borderStyle: configured.style,
+        borderWidth: configured.width,
+        borderStyle: lineStyle,
       };
     }
 
@@ -997,7 +993,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return {
         borderColor: "rgba(255, 255, 255, 0.09)",
         borderWidth: Math.max(1, configured.width),
-        borderStyle: configured.style,
+        borderStyle: lineStyle,
       };
     }
 
@@ -1008,11 +1004,11 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
           0.28,
         ),
         borderWidth: Math.max(1, configured.width),
-        borderStyle: configured.style,
+        borderStyle: lineStyle,
       };
     }
 
-    if (isDark && config.color.darkModel === "hairline" && configured.style === "hairline") {
+    if (isDark && config.color.darkModel === "hairline" && lineStyle === "hairline") {
       const hairlineAlpha = Number(Math.max(0.1, configured.opacity * 0.7).toFixed(3));
       return {
         borderColor: `rgba(255, 255, 255, ${hairlineAlpha})`,
@@ -1035,11 +1031,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         configured.opacity,
       );
     }
-    return {
-      borderColor: baseBorderColor,
-      borderWidth: effectiveWidth,
-      borderStyle: configured.style,
-    };
+    return { borderColor: baseBorderColor, borderWidth: configured.width, borderStyle: lineStyle };
   }
 
   static #resolveHoverGlow(

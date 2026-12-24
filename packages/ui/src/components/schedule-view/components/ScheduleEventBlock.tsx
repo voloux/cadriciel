@@ -5,7 +5,11 @@ import { CornerRadiusResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, MicroTextStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FontWeightStyleResolver,
+  MicroTextStyleResolver,
+} from "../../../shared/index.js";
 import { ScheduleEventBlockController } from "../controllers/schedule_event_block_controller.js";
 import { formatScheduleTime } from "../utils/format_schedule_time.js";
 import { snapScheduleMinutes } from "../utils/snap_schedule_minutes.js";
@@ -224,9 +228,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
           height: "100%",
           padding,
           borderRadius: CornerRadiusResolver.fit(tokens.radii.sm, padding),
-          borderWidth: 1,
-          borderStyle: "solid",
-          borderColor: schemeTokens.ramps[eventTone].step7,
+          ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps[eventTone].step7),
           backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", eventTone),
           color: schemeTokens.ramps[eventTone].step11,
           display: "flex",

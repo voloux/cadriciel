@@ -10,6 +10,8 @@ export class PopoverArrowStyleResolver extends BaseStyleResolver<
   static resolve(input: PopoverArrowInput): PopoverArrowResult {
     const { placement, arrowX, arrowY, floatingWidth, floatingHeight, panelRadius, borderWidth } =
       input;
+    // Half of the arrow lies outside of the panel, however thick the border of the panel is.
+    const outset = -4 - Math.max(0, borderWidth - 1);
 
     if (placement.startsWith("top")) {
       let left: number | undefined = undefined;
@@ -21,7 +23,7 @@ export class PopoverArrowStyleResolver extends BaseStyleResolver<
       }
       return {
         left,
-        bottom: -4,
+        bottom: outset,
         borderStyle: { borderBottomWidth: borderWidth, borderRightWidth: borderWidth },
       };
     }
@@ -36,7 +38,7 @@ export class PopoverArrowStyleResolver extends BaseStyleResolver<
       }
       return {
         left,
-        top: -4,
+        top: outset,
         borderStyle: { borderTopWidth: borderWidth, borderLeftWidth: borderWidth },
       };
     }
@@ -50,7 +52,7 @@ export class PopoverArrowStyleResolver extends BaseStyleResolver<
         top = clampedY - 4;
       }
       return {
-        right: -4,
+        right: outset,
         top,
         borderStyle: { borderTopWidth: borderWidth, borderRightWidth: borderWidth },
       };
@@ -64,7 +66,7 @@ export class PopoverArrowStyleResolver extends BaseStyleResolver<
       top = clampedY - 4;
     }
     return {
-      left: -4,
+      left: outset,
       top,
       borderStyle: { borderBottomWidth: borderWidth, borderLeftWidth: borderWidth },
     };

@@ -13,7 +13,11 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 import { DropdownMenuPanelController } from "../controllers/dropdown_menu_panel_controller.js";
 
 import type { ReactElement } from "react";
@@ -156,7 +160,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                 key={item.id}
                 role="separator"
                 style={{
-                  height: 1,
+                  height: BorderStyleResolver.resolveWidth(tokens),
                   backgroundColor: schemeTokens.borderSubtle,
                   marginBlock: tokens.spacing["1"] ?? 4,
                 }}

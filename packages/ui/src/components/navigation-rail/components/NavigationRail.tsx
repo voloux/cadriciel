@@ -8,7 +8,12 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { IconSlot, MicroTextStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  IconSlot,
+  MicroTextStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { NavigationRailController } from "../controllers/navigation_rail_controller.js";
 import { NavigationRailStyleResolver } from "../styles/navigation_rail_style_resolver.js";
 import { formatRailBadge } from "../utils/format_rail_badge.js";
@@ -169,9 +174,13 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
           width: "100%",
           gap: tokens.spacing["3"] ?? 12,
           borderWidth: 0,
-          borderInlineEndWidth: 1,
+          borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
           borderInlineEndStyle: "solid",
-          borderInlineEndColor: schemeTokens.borderSubtle,
+          borderInlineEndColor: BorderStyleResolver.resolveColor(
+            tokens,
+            schemeTokens,
+            schemeTokens.borderSubtle,
+          ),
           boxSizing: "border-box",
         }}
         tier="raised"

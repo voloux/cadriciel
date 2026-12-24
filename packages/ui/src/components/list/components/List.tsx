@@ -19,7 +19,11 @@ import {
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
-import { DomInteractionController, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  DomInteractionController,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 import { ListController } from "../controllers/list_controller.js";
 import { ListStyleResolver } from "../styles/list_style_resolver.js";
 
@@ -258,7 +262,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
           paddingBlock: tokens.spacing["2"] ?? 8,
           borderWidth: 0,
           borderStyle: "solid",
-          borderBottomWidth: 1,
+          borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
           borderBottomColor: schemeTokens.borderSubtle,
         }}
       >
@@ -349,7 +353,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                 backgroundColor: sectionHeaderBg,
                 borderWidth: 0,
                 borderStyle: "solid",
-                borderBottomWidth: 1,
+                borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
                 borderBottomColor: schemeTokens.borderSubtle,
               }}
               testId={
@@ -385,7 +389,8 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                     alignItems: "center",
                     borderWidth: 0,
                     borderStyle: "solid",
-                    borderBottomWidth: idx < section.items.length - 1 ? 1 : 0,
+                    borderBottomWidth:
+                      idx < section.items.length - 1 ? BorderStyleResolver.resolveWidth(tokens) : 0,
                     borderBottomColor: schemeTokens.borderSubtle,
                     boxSizing: "border-box",
                   }}
@@ -507,7 +512,8 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                   height: slot.size,
                   borderWidth: 0,
                   borderStyle: "solid",
-                  borderBottomWidth: slot.index < items.length - 1 ? 1 : 0,
+                  borderBottomWidth:
+                    slot.index < items.length - 1 ? BorderStyleResolver.resolveWidth(tokens) : 0,
                   borderBottomColor: schemeTokens.borderSubtle,
                   boxSizing: "border-box",
                   backgroundColor: isSelected

@@ -31,7 +31,11 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 import { defaultContextMenuFloatingRect } from "../constants/default_context_menu_floating_rect.js";
 import { ContextMenuController } from "../controllers/context_menu_controller.js";
 import { ContextMenuOriginStyleResolver } from "../styles/context_menu_origin_style_resolver.js";
@@ -314,7 +318,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                             key={item.id}
                             role="separator"
                             style={{
-                              height: 1,
+                              height: BorderStyleResolver.resolveWidth(tokens),
                               backgroundColor: schemeTokens.borderSubtle,
                               marginBlock: tokens.spacing["1"] ?? 4,
                             }}

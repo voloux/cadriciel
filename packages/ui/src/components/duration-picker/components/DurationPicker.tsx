@@ -15,6 +15,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { BorderStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { formatTimeSegment } from "../../time-picker/index.js";
 import { defaultDurationPresets } from "../constants/default_duration_presets.js";
@@ -535,11 +536,11 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1"] ?? 4,
                   borderRadius: tokens.radii.full,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: isSelected
-                    ? schemeTokens.ramps[tone].step9
-                    : schemeTokens.borderSubtle,
+                  ...BorderStyleResolver.resolve(
+                    tokens,
+                    schemeTokens,
+                    isSelected ? schemeTokens.ramps[tone].step9 : schemeTokens.borderSubtle,
+                  ),
                   backgroundColor: isSelected
                     ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
                     : "transparent",

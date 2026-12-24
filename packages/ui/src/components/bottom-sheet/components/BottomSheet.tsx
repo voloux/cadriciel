@@ -24,6 +24,7 @@ import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js"
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
@@ -215,9 +216,13 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
       borderEndStartRadius: 0,
       borderEndEndRadius: 0,
       borderWidth: 0,
-      borderTopWidth: 1,
+      borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
       borderTopStyle: "solid",
-      borderTopColor: schemeTokens.borderSubtle,
+      borderTopColor: BorderStyleResolver.resolveColor(
+        tokens,
+        schemeTokens,
+        schemeTokens.borderSubtle,
+      ),
       overflow: "hidden",
       boxSizing: "border-box",
       transition:
@@ -229,14 +234,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
       return { ...base, ...props.style };
     }
     return base;
-  }, [
-    activeDetent,
-    state.isDragging,
-    isMotionReduced,
-    schemeTokens.borderSubtle,
-    tokens.spacing,
-    props.style,
-  ]);
+  }, [activeDetent, state.isDragging, isMotionReduced, schemeTokens, tokens, props.style]);
 
   const backdropBlurStyle = useMemo(
     () =>

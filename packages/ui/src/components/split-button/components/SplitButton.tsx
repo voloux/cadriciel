@@ -34,6 +34,7 @@ import {
   DomInteractionController,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
+import { ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { SplitButtonController } from "../controllers/split_button_controller.js";
 
@@ -292,7 +293,13 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     typeof configuredFill.color === "string"
       ? configuredFill.color
       : schemeTokens.ramps[tone].onSolid;
-  const dividerColor = emphasis === "solid" ? solidInk : schemeTokens.borderSubtle;
+  const separatorStyle = ButtonGroupItemStyleResolver.resolveSeparator({
+    tokens,
+    schemeTokens,
+    emphasis,
+    tone,
+    fill: configuredFill,
+  });
 
   // Each half rounds its own outer corners instead of being clipped by the frame, which would cut
   // off the focus ring as well.
@@ -459,16 +466,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             ) : null}
           </TextPrimitive>
         </PressablePrimitive>
-        <Box
-          ariaHidden
-          style={{
-            width: 1,
-            flexShrink: 0,
-            alignSelf: "stretch",
-            backgroundColor: dividerColor,
-            opacity: 0.25,
-          }}
-        />
+        <Box ariaHidden style={{ flexShrink: 0, alignSelf: "stretch", ...separatorStyle }} />
         <PressablePrimitive
           accessibleDisabled={isDisabled && isAccessibleDisabled}
           ariaControls={menuPresence.isMounted ? menuId : undefined}

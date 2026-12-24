@@ -1,6 +1,7 @@
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
@@ -48,17 +49,26 @@ export class RichTextEditorStyleResolver {
       codeBackground: TonalFillResolver.resolve(schemeTokens),
       codeColor: schemeTokens.foreground,
       codeBlockBackground: TonalFillResolver.resolve(schemeTokens),
-      codeBlockBorder: schemeTokens.borderSubtle,
+      codeBlockBorder: BorderStyleResolver.resolveColor(
+        tokens,
+        schemeTokens,
+        schemeTokens.borderSubtle,
+      ),
       quoteBorderColor: schemeTokens.ramps.brand.step7,
       quoteColor: schemeTokens.foregroundMuted,
       dividerColor: schemeTokens.borderSubtle,
-      checkboxBorderColor: schemeTokens.borderStrong,
+      checkboxBorderColor: BorderStyleResolver.resolveColor(
+        tokens,
+        schemeTokens,
+        schemeTokens.borderStrong,
+      ),
       checkboxCheckedBackground: schemeTokens.ramps.brand.step9,
       checkboxCheckColor: schemeTokens.ramps.brand.onSolid,
       radius: tokens.radii.sm,
+      borderWidth: BorderStyleResolver.resolveWidth(tokens),
       blockSpacing: Math.round(fontSize * 0.75),
       listIndent: Math.round(fontSize * 1.5),
-      padding: 12,
+      padding: tokens.spacing["3"] ?? 12,
     };
   }
 
@@ -73,24 +83,32 @@ export class RichTextEditorStyleResolver {
     return style === undefined ? base : { ...base, ...style };
   }
 
-  static toolbarStyle(schemeTokens: SchemeTokenSet): PrimitiveStyle {
+  static toolbarStyle(tokens: CompiledTokenSet, schemeTokens: SchemeTokenSet): PrimitiveStyle {
     return {
       display: "flex",
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
-      gap: 2,
-      paddingBlock: 6,
-      paddingInline: 8,
+      gap: tokens.spacing["0.5"] ?? 2,
+      paddingBlock: tokens.spacing["1.5"] ?? 6,
+      paddingInline: tokens.spacing["2"] ?? 8,
       borderWidth: 0,
-      borderBottomWidth: 1,
+      borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
       borderStyle: "solid",
       borderBottomColor: schemeTokens.borderSubtle,
     };
   }
 
-  static toolbarSeparatorStyle(schemeTokens: SchemeTokenSet): PrimitiveStyle {
-    return { width: 1, height: 18, marginInline: 4, backgroundColor: schemeTokens.borderSubtle };
+  static toolbarSeparatorStyle(
+    tokens: CompiledTokenSet,
+    schemeTokens: SchemeTokenSet,
+  ): PrimitiveStyle {
+    return {
+      width: BorderStyleResolver.resolveWidth(tokens),
+      height: 18,
+      marginInline: tokens.spacing["1"] ?? 4,
+      backgroundColor: schemeTokens.borderSubtle,
+    };
   }
 
   static toolbarButtonStyle(options: {
@@ -142,17 +160,17 @@ export class RichTextEditorStyleResolver {
     minWidth: 0,
   };
 
-  static panelStyle(schemeTokens: SchemeTokenSet): PrimitiveStyle {
+  static panelStyle(tokens: CompiledTokenSet, schemeTokens: SchemeTokenSet): PrimitiveStyle {
     return {
       display: "flex",
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
-      gap: 6,
-      paddingBlock: 6,
-      paddingInline: 8,
+      gap: tokens.spacing["1.5"] ?? 6,
+      paddingBlock: tokens.spacing["1.5"] ?? 6,
+      paddingInline: tokens.spacing["2"] ?? 8,
       borderWidth: 0,
-      borderBottomWidth: 1,
+      borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
       borderStyle: "solid",
       borderBottomColor: schemeTokens.borderSubtle,
       backgroundColor: "transparent",
@@ -168,12 +186,11 @@ export class RichTextEditorStyleResolver {
     return {
       display: "inline-flex",
       alignItems: "center",
-      gap: 4,
+      gap: tokens.spacing["1"] ?? 4,
       height: 28,
-      paddingInline: 10,
-      borderWidth: primary ? 0 : 1,
-      borderStyle: "solid",
-      borderColor: schemeTokens.borderSubtle,
+      paddingInline: tokens.spacing["2.5"] ?? 10,
+      ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
+      ...(primary ? { borderWidth: 0 } : {}),
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       backgroundColor: primary ? schemeTokens.ramps.brand.step9 : "transparent",
       color: primary ? schemeTokens.ramps.brand.onSolid : schemeTokens.foreground,
@@ -197,16 +214,16 @@ export class RichTextEditorStyleResolver {
     };
   }
 
-  static footerStyle(schemeTokens: SchemeTokenSet): PrimitiveStyle {
+  static footerStyle(tokens: CompiledTokenSet, schemeTokens: SchemeTokenSet): PrimitiveStyle {
     return {
       display: "flex",
       flexDirection: "row",
       justifyContent: "flex-end",
-      gap: 12,
-      paddingBlock: 6,
-      paddingInline: 12,
+      gap: tokens.spacing["3"] ?? 12,
+      paddingBlock: tokens.spacing["1.5"] ?? 6,
+      paddingInline: tokens.spacing["3"] ?? 12,
       borderWidth: 0,
-      borderTopWidth: 1,
+      borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
       borderStyle: "solid",
       borderTopColor: schemeTokens.borderSubtle,
     };
@@ -287,9 +304,7 @@ export class RichTextEditorStyleResolver {
       height: 28,
       flexShrink: 0,
       borderRadius: tokens.radii.sm,
-      borderWidth: 1,
-      borderStyle: "solid",
-      borderColor: schemeTokens.borderSubtle,
+      ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
       backgroundColor: schemeTokens.surface,
       color: schemeTokens.foreground,
     };

@@ -21,6 +21,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
@@ -310,7 +311,12 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
         <Box
           ariaHidden
-          style={{ width: 1, height: 20, backgroundColor: fieldTokens.borderSubtle }}
+          style={{
+            width: BorderStyleResolver.resolveWidth(tokens),
+            height: 20,
+            flexShrink: 0,
+            backgroundColor: fieldTokens.borderSubtle,
+          }}
         />
 
         <TextInputPrimitive
@@ -380,7 +386,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               paddingBlock: 6,
               paddingInline: 6,
               borderWidth: 0,
-              borderBottomWidth: 1,
+              borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
               borderStyle: "solid",
               borderColor: schemeTokens.borderSubtle,
             }}
