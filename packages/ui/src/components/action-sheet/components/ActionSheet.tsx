@@ -19,6 +19,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
@@ -494,10 +495,10 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             borderTopColor: schemeTokens.borderSubtle,
                             backgroundColor: (() => {
                               if (pressedId === action.id) {
-                                return schemeTokens.ramps.neutral.step4;
+                                return TonalFillResolver.resolve(schemeTokens, "medium");
                               }
                               if (hoveredId === action.id) {
-                                return schemeTokens.ramps.neutral.step3;
+                                return TonalFillResolver.resolve(schemeTokens);
                               }
                               return "transparent";
                             })(),
@@ -724,10 +725,10 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                     borderWidth: 0,
                     backgroundColor: (() => {
                       if (pressedId === cancelRowId) {
-                        return schemeTokens.ramps.neutral.step4;
+                        return TonalFillResolver.resolve(schemeTokens, "medium");
                       }
                       if (hoveredId === cancelRowId) {
-                        return schemeTokens.ramps.neutral.step3;
+                        return TonalFillResolver.resolve(schemeTokens);
                       }
                       return "transparent";
                     })(),

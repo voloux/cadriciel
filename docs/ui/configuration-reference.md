@@ -127,6 +127,8 @@ _Source: `packages/ui/src/config/types/color_axis_config.ts`, `packages/ui/src/c
 
 - **Readable on every page surface:** Foreground, muted, and tone text (`step11`) are checked against the canvas, `surface`, and `surfaceRecessed` fills together. A configured color is kept exact while it passes on all of them, and otherwise shifts in lightness only as far as the active `color.contrast` mode requires.
 - **Content on solid and inverted surfaces:** Text, icons, borders, focus rings, and nested controls inside a `SurfaceFrame`, `Surface`, or `Card` with `emphasis="solid"` or `tier="inverted"` switch to tokens derived from that fill. Custom components get the same tokens from `useVolouxContext()`, or from `useSurfaceContent({ tier, emphasis, tone })` when they draw the surface themselves. Portals and nested `<VolouxProvider>` elements return to the page tokens.
+- **Quiet shapes on any surface:** Hover states, chips, placeholders, count badges, and the tint of selected rows keep the ramp's steps where those stand out, and take a lighter or darker shade of the surface where they would disappear, such as a gray chip on a gray card or the selection of a black brand. See [Colors That Follow the Surface](usage-and-patterns.md#colors-that-follow-the-surface).
+- **Fields always show their edge:** A text field or switcher track with the color of the page takes a hairline from the neutral ramp, or a fill of its own when `surface.border.width` is `0`. A color set in `color.border` is never replaced.
 
 Inside `TokenCompilerController.compile` and `TokenCompilerController.generateTonalRamp`, three compilation rules govern custom dark canvases, custom borders, and brand fills:
 
@@ -135,7 +137,7 @@ Inside `TokenCompilerController.compile` and `TokenCompilerController.generateTo
 
 #### Exact Brand-Seed Preservation
 
-When `color.preserveBrandSeed` is `true`, `ramps.brand.step9` keeps the exact brand hex on solid resting and selected controls (checked `Switch`, `Checkbox`, and active `ToggleButton`) whenever `onSolid` passes contrast. Likewise, `ramps.brand.step11` keeps that hex for active `Tabs`, brand text, and links whenever `step1` text contrast passes; failing pairs fall back to tonal search.
+When `color.preserveBrandSeed` is `true`, `ramps.brand.step9` keeps the exact brand hex on solid resting and selected controls (checked `Switch`, `Checkbox`, and active `ToggleButton`) whenever `onSolid` passes contrast. Likewise, `ramps.brand.step11` keeps that hex for active `Tabs`, brand text, and links whenever `step1` text contrast passes; failing pairs fall back to tonal search. Without the flag, links and selected labels use a darker or lighter variant of the brand color, except where the brand color itself is already strong enough: black, navy, and maroon on light pages, or yellow and white on dark ones, stay exact.
 
 A solid brand fill also has to be visible. When `palette.brand` would disappear into the page—black or deep navy on a dark canvas, white on a light one—the compiler lifts or darkens `step9` until it stands out with at least 3:1, and swaps pure black and white between schemes. A color set explicitly through `color.brand.light` or `color.brand.dark` is never lifted, so use those fields to choose the exact color per scheme.
 

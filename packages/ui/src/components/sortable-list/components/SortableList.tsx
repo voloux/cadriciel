@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -450,7 +451,7 @@ export function SortableList(props: SortableListProps): ReactElement {
                     outlineStyle: "none",
                     backgroundColor:
                       state.hoveredBtnKey === `up-${item.id}` && canMovePrev
-                        ? schemeTokens.ramps.neutral.step3
+                        ? TonalFillResolver.resolve(schemeTokens)
                         : "transparent",
                     boxShadow:
                       state.focusedBtnKey === `up-${item.id}` ? focusRingShadow : undefined,
@@ -509,7 +510,7 @@ export function SortableList(props: SortableListProps): ReactElement {
                     outlineStyle: "none",
                     backgroundColor:
                       state.hoveredBtnKey === `down-${item.id}` && canMoveNext
-                        ? schemeTokens.ramps.neutral.step3
+                        ? TonalFillResolver.resolve(schemeTokens)
                         : "transparent",
                     boxShadow:
                       state.focusedBtnKey === `down-${item.id}` ? focusRingShadow : undefined,

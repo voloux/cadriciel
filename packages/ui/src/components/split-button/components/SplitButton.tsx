@@ -24,7 +24,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
@@ -300,11 +300,11 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   const hoverOverlay =
     emphasis === "solid"
       ? ColorSpaceController.formatWithAlpha(ColorSpaceController.parseToOklch(solidInk), 0.1)
-      : schemeTokens.ramps.neutral.step3;
+      : TonalFillResolver.resolve(schemeTokens);
   const pressOverlay =
     emphasis === "solid"
       ? ColorSpaceController.formatWithAlpha(ColorSpaceController.parseToOklch(solidInk), 0.18)
-      : schemeTokens.ramps.neutral.step4;
+      : TonalFillResolver.resolve(schemeTokens, "medium");
 
   let primaryBackground = "transparent";
   if (primaryPressed) {
@@ -576,9 +576,9 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
               let itemBackground = "transparent";
               if (isItemPressed) {
-                itemBackground = schemeTokens.ramps.neutral.step5;
+                itemBackground = TonalFillResolver.resolve(schemeTokens, "strong");
               } else if (isItemActive) {
-                itemBackground = schemeTokens.ramps.neutral.step4;
+                itemBackground = TonalFillResolver.resolve(schemeTokens, "medium");
               }
 
               return (

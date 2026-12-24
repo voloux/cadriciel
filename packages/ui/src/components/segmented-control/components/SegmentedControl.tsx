@@ -10,7 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import { TonalFillResolver, TokenCompilerController } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -238,9 +238,9 @@ export function SegmentedControl<TValue extends string = string>(
           let itemBg = "transparent";
           if (!isSelected && !isItemDisabled) {
             if (isPressed) {
-              itemBg = schemeTokens.ramps.neutral.step4;
+              itemBg = TonalFillResolver.resolve(schemeTokens, "medium");
             } else if (isHovered) {
-              itemBg = schemeTokens.ramps.neutral.step3;
+              itemBg = TonalFillResolver.resolve(schemeTokens);
             }
           }
 

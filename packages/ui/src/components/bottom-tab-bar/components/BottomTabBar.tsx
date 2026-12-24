@@ -10,10 +10,11 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { IconSlot } from "../../../shared/index.js";
+import { IconSlot, MicroTextStyleResolver } from "../../../shared/index.js";
 import { bottomSafeEdges } from "../constants/bottom_safe_edges.js";
 import { BottomTabBarController } from "../controllers/bottom_tab_bar_controller.js";
 import { BottomTabBarStyleResolver } from "../styles/bottom_tab_bar_style_resolver.js";
@@ -76,6 +77,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   );
   const weights = BottomTabBarStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const badgeHeight = MicroTextStyleResolver.resolvePillHeight(tokens, 16);
 
   const tabListContent = (
     <SurfaceFrame
@@ -224,7 +226,9 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                 borderRadius: isFloating ? tokens.radii.full : tokens.radii.md,
                 borderWidth: 0,
                 backgroundColor:
-                  isActive && !indicator.ready ? schemeTokens.ramps[tone].step3 : "transparent",
+                  isActive && !indicator.ready
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
+                    : "transparent",
                 color: itemColor,
                 opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                 transition: !isMotionReduced
@@ -255,9 +259,10 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                     style={{
                       position: "absolute",
                       top: -6,
-                      insetInlineEnd: -12,
-                      minWidth: 16,
-                      height: 16,
+                      // Anchored by its start edge, so a longer count grows away from the icon.
+                      insetInlineStart: 12,
+                      minWidth: badgeHeight,
+                      height: badgeHeight,
                       paddingInline: 4,
                       borderRadius: tokens.radii.full,
                       backgroundColor: schemeTokens.ramps.danger.step9,
@@ -277,8 +282,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                       as="span"
                       style={{
                         fontFamily: uiFontFamily,
-                        fontSize: 10,
-                        lineHeight: "12px",
+                        ...MicroTextStyleResolver.resolve(tokens),
                         fontWeight: weights.semibold,
                         fontVariantNumeric: "tabular-nums",
                         color: schemeTokens.ramps.danger.onSolid,

@@ -1,4 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
@@ -98,13 +100,21 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
       },
-      rightGroupStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: 8 },
+      rightGroupStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        // At full volume the thumb reaches past the end of its track.
+        gap: tokens.spacing["3"] ?? 12,
+      },
       muteButtonStyle: {
         width: 28,
         height: 28,
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
-        backgroundColor: state.muteHovered ? schemeTokens.ramps.neutral.step4 : "transparent",
+        backgroundColor: state.muteHovered
+          ? TonalFillResolver.resolve(schemeTokens)
+          : "transparent",
         color: schemeTokens.foreground,
         display: "inline-flex",
         alignItems: "center",
@@ -131,7 +141,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         width: "100%",
         height: 4,
         borderRadius: tokens.radii.full,
-        backgroundColor: schemeTokens.ramps.neutral.step5,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "strong"),
         overflow: "hidden",
       },
       volumeFillStyle: {
@@ -150,7 +160,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         backgroundColor: schemeTokens.ramps.brand.step9,
         borderWidth: 1.5,
         borderStyle: "solid",
-        borderColor: schemeTokens.canvas,
+        borderColor: BackdropColorResolver.resolve(schemeTokens),
         transform: state.isRtl ? "translate(50%, -50%)" : "translate(-50%, -50%)",
         pointerEvents: "none",
       },
@@ -160,8 +170,8 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: state.rateHovered
-          ? schemeTokens.ramps.neutral.step4
-          : schemeTokens.ramps.neutral.step3,
+          ? TonalFillResolver.resolve(schemeTokens, "medium")
+          : TonalFillResolver.resolve(schemeTokens),
         color: schemeTokens.foreground,
         display: "inline-flex",
         alignItems: "center",

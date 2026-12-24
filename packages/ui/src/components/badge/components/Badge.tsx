@@ -4,7 +4,13 @@ import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  BackdropColorResolver,
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { BadgeController } from "../controllers/badge_controller.js";
@@ -26,9 +32,10 @@ export function Badge(props: BadgeProps): ReactElement | null {
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
   const tone = props.tone ?? "brand";
-  const emphasis = props.emphasis ?? config.defaults.badge.emphasis;
   const max = props.max ?? 99;
   const isDot = props.dot === true;
+  // A dot speaks through its color alone, so it stays filled where text badges are only outlined.
+  const emphasis = props.emphasis ?? (isDot ? "solid" : config.defaults.badge.emphasis);
   const isPulse = props.pulse === true;
   const pulseRef = useRef<unknown>(null);
   const pulsePaused = useAnimationPaused(
@@ -91,6 +98,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
   );
 
   const isAnchored = props.children !== undefined && !isStandaloneTextChild;
+  const ringColor = BackdropColorResolver.resolve(schemeTokens);
 
   const badgeStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = isDot
@@ -127,14 +135,13 @@ export function Badge(props: BadgeProps): ReactElement | null {
               : undefined,
         };
 
+    // A count starts just inside the corner and grows outwards, so a long one never covers the text
+    // of the element it is attached to.
+    const corner: PrimitiveStyle = isDot
+      ? { top: -2, insetInlineEnd: -2 }
+      : { top: -8, insetInlineStart: "100%", marginInlineStart: -12 };
     const anchored: PrimitiveStyle = isAnchored
-      ? {
-          ...base,
-          position: "absolute",
-          top: isDot ? -2 : -6,
-          insetInlineEnd: isDot ? -2 : -6,
-          boxShadow: `0 0 0 2px ${schemeTokens.canvas}`,
-        }
+      ? { ...base, ...corner, position: "absolute", boxShadow: `0 0 0 2px ${ringColor}` }
       : base;
 
     if (props.style !== undefined) {
@@ -150,7 +157,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
     config.typography.roles.ui,
     config.typography.weights.semibold,
     tokens.typography.xs.fontSize,
-    schemeTokens.canvas,
+    ringColor,
     isMotionReduced,
     props.style,
   ]);
@@ -163,11 +170,15 @@ export function Badge(props: BadgeProps): ReactElement | null {
   const indicator =
     content === null ? null : (
       <SurfaceFrame
+        ariaLabel={props.ariaLabel}
         as="span"
         distinct
+        // The ring around an anchored badge shows the surface behind it, not the badge's own color.
+        emitContentVars={false}
         emphasis={emphasis}
         id={isAnchored ? undefined : props.id}
         radius={badgeRadius}
+        role={props.ariaLabel === undefined ? undefined : "img"}
         style={badgeStyle}
         testID={indicatorTestId}
         tier="base"
@@ -207,7 +218,6 @@ export function Badge(props: BadgeProps): ReactElement | null {
   if (isAnchored) {
     return (
       <Box
-        ariaLabel={props.ariaLabel}
         id={props.id}
         style={{
           position: "relative",

@@ -1,4 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { avatarSizeMap } from "../constants/avatar_size_map.js";
@@ -72,7 +74,7 @@ export class AvatarStyleResolver extends BaseStyleResolver<AvatarStyleInput, Ava
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: ramp.step3,
+      backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", state.resolvedTone),
       color: ramp.step11,
       borderWidth: 1,
       borderStyle: "solid",
@@ -119,7 +121,7 @@ export class AvatarStyleResolver extends BaseStyleResolver<AvatarStyleInput, Ava
             backgroundColor: presenceColor,
             borderWidth: 2,
             borderStyle: "solid",
-            borderColor: schemeTokens.canvas,
+            borderColor: BackdropColorResolver.resolve(schemeTokens),
             boxSizing: "border-box",
           }
         : undefined;

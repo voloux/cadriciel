@@ -4,6 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -256,7 +257,9 @@ export function PinPad(props: PinPadProps): ReactElement {
                   width: 14,
                   height: 14,
                   borderRadius: tokens.radii.full,
-                  backgroundColor: filled ? dotActiveColor : schemeTokens.ramps.neutral.step5,
+                  backgroundColor: filled
+                    ? dotActiveColor
+                    : TonalFillResolver.resolve(schemeTokens, "strong"),
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",

@@ -133,6 +133,9 @@ export function RadioGroup<TValue extends string = string>(
           flexDirection: orientation === "horizontal" ? "row" : "column",
           flexWrap: orientation === "horizontal" ? "wrap" : "nowrap",
           gap: variant === "card" ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["2"] ?? 8),
+          // Side by side, options must sit further apart than a box and its own label.
+          columnGap:
+            variant === "card" ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["5"] ?? 20),
         }}
       >
         {props.options.map((option, idx) => {

@@ -11,6 +11,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -335,7 +336,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               borderColor: schemeTokens.ramps.neutral.step6,
               backgroundColor:
                 hoveredAction === "undo" && canUndo
-                  ? schemeTokens.ramps.neutral.step3
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
               opacity: canUndo ? 1 : config.interaction.disabledOpacity,
               cursor: isDisabled || !canUndo ? "not-allowed" : "pointer",
@@ -390,7 +391,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               borderColor: schemeTokens.ramps.neutral.step6,
               backgroundColor:
                 hoveredAction === "redo" && canRedo
-                  ? schemeTokens.ramps.neutral.step3
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
               opacity: canRedo ? 1 : config.interaction.disabledOpacity,
               cursor: isDisabled || !canRedo ? "not-allowed" : "pointer",
@@ -445,7 +446,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               borderColor: schemeTokens.ramps.neutral.step6,
               backgroundColor:
                 hoveredAction === "clear" && strokes.length > 0
-                  ? schemeTokens.ramps.neutral.step3
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
               opacity: isDisabled || strokes.length === 0 ? config.interaction.disabledOpacity : 1,
               cursor: isDisabled || strokes.length === 0 ? "not-allowed" : "pointer",
@@ -503,8 +504,8 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             borderColor: schemeTokens.ramps.brand.step7,
             backgroundColor:
               hoveredAction === "export" && strokes.length > 0
-                ? schemeTokens.ramps.brand.step4
-                : schemeTokens.ramps.brand.step3,
+                ? TonalFillResolver.resolve(schemeTokens, "medium", "brand")
+                : TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
             opacity: isDisabled || strokes.length === 0 ? config.interaction.disabledOpacity : 1,
             cursor: isDisabled || strokes.length === 0 ? "not-allowed" : "pointer",
             transform:

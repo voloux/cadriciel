@@ -310,4 +310,30 @@ await describe("MapSurface", async () => {
     assert.equal(controller.getState().activeZoom, 12);
     assert.equal(typeof MapSurfaceStyleResolver.resolve, "function");
   });
+
+  await it("points a pin at its location and centers a cluster on it", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MapSurface, {
+          center: { lat: 40.7128, lng: -74.006 },
+          markers: MAP_MARKERS,
+          testId: "pins",
+        }),
+      ),
+    );
+    try {
+      const pin = view.getByTestId("pins-marker-hq").style;
+      // A square with three round corners, turned so that the fourth one points down.
+      assert.ok(pin.transform.includes("rotate(-45deg)"), pin.transform);
+      assert.ok(pin.transform.includes("translateY(-17px)"), pin.transform);
+      assert.equal(
+        view.getByTestId("pins-marker-hub").style.transform,
+        "translate(-50%, -50%) scale(1)",
+      );
+    } finally {
+      view.unmount();
+    }
+  });
 });

@@ -18,6 +18,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -429,9 +430,9 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                   const isHighlighted = idx === state.activeGridIndex;
                   let itemBg = "transparent";
                   if (isSelected) {
-                    itemBg = schemeTokens.ramps.brand.step3;
+                    itemBg = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
                   } else if (isHighlighted) {
-                    itemBg = schemeTokens.ramps.neutral.step3;
+                    itemBg = TonalFillResolver.resolve(schemeTokens);
                   }
                   return (
                     <Box

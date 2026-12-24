@@ -212,6 +212,19 @@ const tailwindCss = TailwindThemeCssView.render(tokens);
 const nativeModule = NativeTokenModuleView.render(tokens);
 ```
 
+### Colors That Follow the Surface
+
+Every surface publishes custom properties for the content drawn on it. Use them in your own components instead of fixed ramp steps, which can match the card behind them:
+
+| Custom property                                  | Tailwind class            | Use it for                                                                 |
+| ------------------------------------------------ | ------------------------- | -------------------------------------------------------------------------- |
+| `--vx-backdrop`                                  | —                         | Cut-outs that show the surface behind, such as rings around avatars        |
+| `--vx-fill-subtle`                               | `bg-fill-subtle`          | Chips, placeholders, and the hover state of plain buttons                  |
+| `--vx-fill-medium`, `--vx-fill-strong`           | `bg-fill-medium`, …       | The hover and pressed states of shapes that already have a fill, or tracks |
+| `--vx-fill-brand-subtle`, `…-medium`, `…-strong` | `bg-fill-brand-subtle`, … | Selected rows and drop targets                                             |
+
+In TypeScript, `TonalFillResolver.resolve(schemeTokens, "medium", "brand")` returns the same reference with a fallback for the page. The React Native primitives resolve it too, and `useSurfaceVariables()` returns the plain values for other native views.
+
 ## Rich Text Editor
 
 `RichTextEditor` provides a dependency-free rich text editing surface backed by a Markdown string value (`value`, `defaultValue`, and `onChange`). On web and Electron, the editor renders a WYSIWYG `contentEditable` document through `RichTextInputPrimitive`; on React Native, the same `RichTextEngineController` edits live-styled Markdown inside `TextInput` with matching toolbar actions and serialization.

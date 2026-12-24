@@ -11,6 +11,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -403,7 +404,9 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     paddingInline: tokens.spacing["1.5"] ?? 6,
                     paddingBlock: tokens.spacing["1"] ?? 4,
-                    backgroundColor: isSelected ? fieldTokens.ramps.brand.step3 : "transparent",
+                    backgroundColor: isSelected
+                      ? TonalFillResolver.resolve(fieldTokens, "subtle", "brand")
+                      : "transparent",
                     color: isSelected
                       ? fieldTokens.ramps.brand.step11
                       : fieldTokens.foregroundMuted,

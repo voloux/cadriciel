@@ -1,7 +1,7 @@
 import { useCallback, useContext, useMemo } from "react";
 import { Linking, Pressable } from "react-native";
 
-import { InheritedTextStyleContext } from "@voloux/ui/surface";
+import { InheritedTextStyleContext, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { PressablePrimitiveController } from "../controllers/pressable_primitive_controller.js";
@@ -104,9 +104,10 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     }
   }, [isEffectivelyDisabled, onLongPress]);
 
+  const surfaceVariables = useSurfaceVariables();
   const normalized = useMemo(
-    () => NativeStyleNormalizerController.normalizeViewStyle(style),
-    [style],
+    () => NativeStyleNormalizerController.normalizeViewStyle(style, "ltr", surfaceVariables),
+    [style, surfaceVariables],
   );
   const nativeStyle: ViewStyle | undefined = style !== undefined ? normalized.viewStyle : undefined;
 

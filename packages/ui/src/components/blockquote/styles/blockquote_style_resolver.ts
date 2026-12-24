@@ -99,7 +99,11 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
       color: schemeTokens.foreground,
     };
 
-    const separatorTextStyle: PrimitiveStyle = { color: schemeTokens.foregroundMuted };
+    // The comma sits right after the author, so it takes back the gap that precedes it.
+    const separatorTextStyle: PrimitiveStyle = {
+      marginInlineStart: -(tokens.spacing["1"] ?? 4),
+      color: schemeTokens.foregroundMuted,
+    };
 
     const citeTextStyle: PrimitiveStyle = {
       fontStyle: "italic",

@@ -17,7 +17,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import { TonalFillResolver, TokenCompilerController } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
@@ -341,7 +341,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                         : schemeTokens.foreground;
                       const highlightedBg = isDanger
                         ? schemeTokens.ramps.danger.step3
-                        : schemeTokens.ramps.neutral.step4;
+                        : TonalFillResolver.resolve(schemeTokens, "medium");
 
                       return (
                         <Box

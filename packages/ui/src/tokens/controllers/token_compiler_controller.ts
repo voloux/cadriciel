@@ -243,21 +243,29 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     const step11BaseC = neutralMode
       ? Math.min(0.018, scaledChroma * (scheme === "light" ? 0.88 : 0.78))
       : scaledChroma * (scheme === "light" ? 0.88 : 0.78);
-    const step11 = guard.resolveNearestReadable(
-      options?.preserveExactSeed === true
-        ? seed
-        : OklchColorModel.parseToOklch(
-            TokenCompilerController.#resolveAccessibleTextStep(
-              seed.h,
-              step11BaseL,
-              step11BaseC,
-              step1,
-              scheme,
-              guard,
-            ),
-          ),
-      inkBackgrounds,
-    );
+    const solidInk = OklchColorModel.parseToOklch(solid.step9);
+    const isSolidStrongInk =
+      scheme === "light" ? solidInk.l <= step11BaseL : solidInk.l >= step11BaseL;
+    let ink: OklchColor;
+    if (options?.preserveExactSeed === true) {
+      ink = seed;
+    } else if (isSolidStrongInk && !isNeutral) {
+      // Black and navy on light pages, or yellow and white on dark ones, are strong enough as text.
+      // A lighter or darker variant would turn the brand's links and selected labels gray.
+      ink = solidInk;
+    } else {
+      ink = OklchColorModel.parseToOklch(
+        TokenCompilerController.#resolveAccessibleTextStep(
+          seed.h,
+          step11BaseL,
+          step11BaseC,
+          step1,
+          scheme,
+          guard,
+        ),
+      );
+    }
+    const step11 = guard.resolveNearestReadable(ink, inkBackgrounds);
 
     const step12L = scheme === "light" ? 0.175 : 0.93;
     const step12C = neutralMode

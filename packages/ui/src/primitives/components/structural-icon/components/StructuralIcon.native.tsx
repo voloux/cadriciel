@@ -1,7 +1,12 @@
 import { Fragment, useContext, useMemo } from "react";
 import { View } from "react-native";
 
-import { InheritedTextStyleContext, VolouxContext } from "@voloux/ui/surface";
+import {
+  CssVariableResolver,
+  InheritedTextStyleContext,
+  VolouxContext,
+  useSurfaceVariables,
+} from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { IconAdapterContext } from "../../icon/context/icon_adapter_context.js";
@@ -31,8 +36,9 @@ export function StructuralIcon(props: StructuralIconProps): ReactElement {
   const resolvedOpticalWeightMatch =
     explicitDefaults?.opticalWeightMatch ?? presetIcons?.opticalWeightMatch;
   const size = props.size ?? resolvedDefaultSize;
+  const requestedColor = CssVariableResolver.resolve(props.color, useSurfaceVariables());
   const color = StructuralIconController.resolveNativeColor(
-    props.color,
+    typeof requestedColor === "string" ? requestedColor : undefined,
     inheritedTextStyle?.color,
     volouxCtx?.activeTokens.foreground,
   );

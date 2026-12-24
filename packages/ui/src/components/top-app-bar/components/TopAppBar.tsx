@@ -17,6 +17,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
 import { ButtonRadiusResolver, HeadingTextStyleResolver, TextSlot } from "../../../shared/index.js";
@@ -192,7 +193,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                 borderRadius: tokens.radii.full,
                 borderWidth: 0,
                 backgroundColor: backInteraction.hovered
-                  ? schemeTokens.ramps.neutral.step3
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
                 color: schemeTokens.foreground,
                 flexShrink: 0,

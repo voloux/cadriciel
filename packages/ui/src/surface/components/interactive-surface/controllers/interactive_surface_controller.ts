@@ -92,7 +92,15 @@ export class InteractiveSurfaceController extends BaseController<
     return "rest";
   }
 
-  static splitWebStyles(extraStyle: InteractiveSurfaceProps["style"]): SplitWebStyles {
+  static splitWebStyles(
+    extraStyle: InteractiveSurfaceProps["style"],
+    isBlock = false,
+  ): SplitWebStyles {
+    if (isBlock) {
+      return InteractiveSurfaceController.#toBlockLayout(
+        InteractiveSurfaceController.splitWebStyles(extraStyle),
+      );
+    }
     if (extraStyle === undefined) {
       return {
         buttonLayout: {},
@@ -141,6 +149,25 @@ export class InteractiveSurfaceController extends BaseController<
       isStretchable,
       hasOverflow,
       strippedFrameStyle: hasFrame ? frame : undefined,
+    };
+  }
+
+  /**
+   * A `<button>` is only as wide as its content, even with `display: block`. The full width makes
+   * up for that, and a content-based `flexBasis` keeps the control from claiming a whole row.
+   */
+  static #toBlockLayout(layout: SplitWebStyles): SplitWebStyles {
+    const { buttonLayout, display, hasWidth } = layout;
+    const hasOwnBasis = "flex" in buttonLayout || "flexBasis" in buttonLayout;
+    return {
+      ...layout,
+      buttonLayout: {
+        ...(hasWidth ? {} : { width: "100%" }),
+        ...(hasWidth || hasOwnBasis ? {} : { flexBasis: "content" }),
+        ...buttonLayout,
+      },
+      display: display ?? "flex",
+      hasWidth: true,
     };
   }
 

@@ -11,6 +11,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -202,7 +203,9 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 borderRadius: tokens.radii.md,
                 borderWidth: 0,
                 backgroundColor:
-                  isActive && !indicator.ready ? schemeTokens.ramps[tone].step3 : "transparent",
+                  isActive && !indicator.ready
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
+                    : "transparent",
                 color: foreground,
                 opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                 width: "100%",
@@ -260,7 +263,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     color: schemeTokens.foregroundMuted,
                     paddingInline: tokens.spacing["1.5"] ?? 6,
                     borderRadius: tokens.radii.full,
-                    backgroundColor: schemeTokens.ramps.neutral.step3,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens),
                   }}
                 >
                   {badgeText}

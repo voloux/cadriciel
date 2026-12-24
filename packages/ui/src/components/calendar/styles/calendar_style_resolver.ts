@@ -1,3 +1,5 @@
+import { TonalFillResolver } from "@voloux/ui/tokens";
+
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
@@ -96,10 +98,10 @@ export class CalendarStyleResolver {
       bgColor = schemeTokens.ramps[tone].step9;
       textColor = schemeTokens.ramps[tone].onSolid;
     } else if (cell.isInRange) {
-      bgColor = schemeTokens.ramps[tone].step3;
+      bgColor = TonalFillResolver.resolve(schemeTokens, "subtle", tone);
       textColor = schemeTokens.ramps[tone].step11;
     } else if (isHovered) {
-      bgColor = schemeTokens.ramps.neutral.step3;
+      bgColor = TonalFillResolver.resolve(schemeTokens);
     }
 
     const cellOpacity = isDisabled ? tokens.config.interaction.disabledOpacity : 1;

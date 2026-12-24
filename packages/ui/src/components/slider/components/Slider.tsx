@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -204,7 +205,7 @@ export function Slider(props: SliderProps): ReactElement {
               overflow: "hidden",
               boxSizing: "border-box",
               borderWidth: 0,
-              backgroundColor: schemeTokens.ramps.neutral.step4,
+              backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
             }}
             suppressTransform
             tier="recessed"

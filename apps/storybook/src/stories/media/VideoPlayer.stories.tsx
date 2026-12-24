@@ -134,7 +134,7 @@ const ControlledPlaybackTelemetryDemo = () => {
         src={sampleMedia.sampleVideo}
         title="Interactive Telemetry Demo"
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         State: {playing ? "Playing" : "Paused"} | Time: {Math.round(currentTime)}s | Rate: {rate}x |
         Audio: {muted ? "Muted" : "Unmuted"} | Captions: {captions ? "On" : "Off"}
       </Text>

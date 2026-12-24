@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -279,7 +280,10 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               outlineStyle: "none",
-              backgroundColor: hoveredControl === "action" ? ramp.step4 : "transparent",
+              backgroundColor:
+                hoveredControl === "action"
+                  ? TonalFillResolver.resolve(schemeTokens, "medium", surfaceTone)
+                  : "transparent",
               boxShadow: focusedControl === "action" ? focusRingShadow : undefined,
               color: ramp.step11,
               fontSize: tokens.typography.xs.fontSize,
@@ -331,7 +335,10 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               outlineStyle: "none",
-              backgroundColor: hoveredControl === "undo" ? ramp.step4 : "transparent",
+              backgroundColor:
+                hoveredControl === "undo"
+                  ? TonalFillResolver.resolve(schemeTokens, "medium", surfaceTone)
+                  : "transparent",
               boxShadow: focusedControl === "undo" ? focusRingShadow : undefined,
               color: ramp.step11,
               fontSize: tokens.typography.xs.fontSize,
@@ -387,7 +394,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               outlineStyle: "none",
               backgroundColor:
                 hoveredControl === "dismiss" || focusedControl === "dismiss"
-                  ? schemeTokens.ramps.neutral.step4
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
               boxShadow: focusedControl === "dismiss" ? focusRingShadow : undefined,
               color: schemeTokens.foregroundMuted,

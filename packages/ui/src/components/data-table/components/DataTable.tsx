@@ -18,12 +18,14 @@ import {
   useClipboard,
 } from "@voloux/ui/primitives";
 import {
+  BackdropColorResolver,
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -458,12 +460,12 @@ export function DataTable<
       state.rowDropTargetId === rowId && state.draggingRowId !== null && !isRowDragging;
     let rowBgColor = "transparent";
     if (isSelected) {
-      rowBgColor = schemeTokens.ramps.brand.step2;
+      rowBgColor = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
     } else if (isRowHovered) {
-      rowBgColor = schemeTokens.ramps.neutral.step2;
+      rowBgColor = TonalFillResolver.resolve(schemeTokens);
     }
     const pinnedRowBgColor =
-      rowBgColor === "transparent" ? schemeTokens.ramps.neutral.step1 : rowBgColor;
+      rowBgColor === "transparent" ? BackdropColorResolver.resolve(schemeTokens) : rowBgColor;
 
     const rowIdx = rowMeta?.rowIdx ?? 0;
     const treeLevel = rowMeta?.level ?? 1;
@@ -659,6 +661,7 @@ export function DataTable<
               <PressablePrimitive
                 ariaChecked={isSelected}
                 ariaLabel={formatMessage(messages.selectRow, { id: rowId })}
+                expandHitTarget
                 onBlur={() => {
                   controller.clearFocusedControlKey(`select-${rowId}`);
                 }}
@@ -722,6 +725,7 @@ export function DataTable<
               <PressablePrimitive
                 ariaExpanded={isExpanded}
                 ariaLabel={formatMessage(messages.expandRow, { id: rowId })}
+                expandHitTarget
                 onBlur={() => {
                   controller.clearFocusedControlKey(`expand-${rowId}`);
                 }}
@@ -745,7 +749,7 @@ export function DataTable<
                   outlineStyle: "none",
                   backgroundColor:
                     state.hoveredControlKey === `expand-${rowId}`
-                      ? schemeTokens.ramps.neutral.step3
+                      ? TonalFillResolver.resolve(schemeTokens, "medium")
                       : "transparent",
                   boxShadow:
                     state.focusedControlKey === `expand-${rowId}` ? focusRingShadow : undefined,
@@ -836,9 +840,9 @@ export function DataTable<
             }
             let cellBgColor: string | undefined;
             if (isInGridRange) {
-              cellBgColor = schemeTokens.ramps.brand.step3;
+              cellBgColor = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
             } else if (isCellHovered && isEditableCol) {
-              cellBgColor = schemeTokens.ramps.neutral.step3;
+              cellBgColor = TonalFillResolver.resolve(schemeTokens, "medium");
             }
 
             return (
@@ -1082,6 +1086,7 @@ export function DataTable<
                       <PressablePrimitive
                         ariaExpanded={isTreeExpanded}
                         ariaLabel={isTreeExpanded ? `Collapse ${rowId}` : `Expand ${rowId}`}
+                        expandHitTarget
                         onPress={() => {
                           toggleTreeRow(rowId);
                         }}
@@ -1157,7 +1162,7 @@ export function DataTable<
         {props.renderExpandedRow !== undefined ? (
           <DataTableExpandedRow
             animateLayout={animateLayout}
-            backgroundColor={schemeTokens.ramps.neutral.step2}
+            backgroundColor={TonalFillResolver.resolve(schemeTokens)}
             borderTopColor={schemeTokens.borderSubtle}
             open={isExpanded}
             padding={tokens.spacing["3"] ?? 12}
@@ -1318,7 +1323,7 @@ export function DataTable<
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: 2,
                   borderRadius: tokens.radii.full,
-                  backgroundColor: schemeTokens.ramps.neutral.step3,
+                  backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-match-count` : undefined}
               >
@@ -1376,7 +1381,7 @@ export function DataTable<
                 outlineStyle: "none",
                 backgroundColor:
                   state.hoveredControlKey === "export-csv"
-                    ? schemeTokens.ramps.neutral.step3
+                    ? TonalFillResolver.resolve(schemeTokens)
                     : schemeTokens.canvas,
                 boxShadow: state.focusedControlKey === "export-csv" ? focusRingShadow : undefined,
                 color: schemeTokens.foreground,
@@ -1450,7 +1455,7 @@ export function DataTable<
                 display: "flex",
                 flexDirection: "row",
                 alignItems: "center",
-                backgroundColor: schemeTokens.ramps.neutral.step2,
+                backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 borderWidth: 0,
                 borderStyle: "solid",
                 borderBottomWidth: 1,
@@ -1468,7 +1473,7 @@ export function DataTable<
                           position: "sticky",
                           insetInlineStart: 0,
                           zIndex: 3,
-                          backgroundColor: schemeTokens.ramps.neutral.step2,
+                          backgroundColor: TonalFillResolver.resolve(schemeTokens),
                         }
                       : {}),
                   }}
@@ -1489,7 +1494,7 @@ export function DataTable<
                           position: "sticky",
                           insetInlineStart: gripColumnWidth,
                           zIndex: 3,
-                          backgroundColor: schemeTokens.ramps.neutral.step2,
+                          backgroundColor: TonalFillResolver.resolve(schemeTokens),
                         }
                       : {}),
                   }}
@@ -1497,6 +1502,7 @@ export function DataTable<
                   <PressablePrimitive
                     ariaChecked={state.selectAllChecked}
                     ariaLabel={messages.selectAllRows}
+                    expandHitTarget
                     onPress={() => {
                       controller.handleToggleSelectAll({
                         onSelectionChange,
@@ -1547,7 +1553,7 @@ export function DataTable<
                           position: "sticky",
                           insetInlineStart: gripColumnWidth + selectColumnWidth,
                           zIndex: 3,
-                          backgroundColor: schemeTokens.ramps.neutral.step2,
+                          backgroundColor: TonalFillResolver.resolve(schemeTokens),
                         }
                       : {}),
                   }}
@@ -1696,6 +1702,7 @@ export function DataTable<
                     {isSortable ? (
                       <PressablePrimitive
                         ariaLabel={formatMessage(messages.sortBy, { column: col.header })}
+                        expandHitTarget
                         onBlur={() => {
                           controller.clearFocusedControlKey(`sort-${col.id}`);
                         }}
@@ -1724,7 +1731,7 @@ export function DataTable<
                           outlineStyle: "none",
                           backgroundColor:
                             state.hoveredControlKey === `sort-${col.id}`
-                              ? schemeTokens.ramps.neutral.step3
+                              ? TonalFillResolver.resolve(schemeTokens, "medium")
                               : "transparent",
                           boxShadow:
                             state.focusedControlKey === `sort-${col.id}`
@@ -1962,7 +1969,7 @@ export function DataTable<
             borderStyle: "solid",
             borderTopWidth: 1,
             borderTopColor: schemeTokens.borderSubtle,
-            backgroundColor: schemeTokens.ramps.neutral.step2,
+            backgroundColor: TonalFillResolver.resolve(schemeTokens),
           }}
           testId={props.testId !== undefined ? `${props.testId}-footer` : undefined}
         >

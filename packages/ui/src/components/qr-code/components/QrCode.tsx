@@ -69,6 +69,7 @@ export function QrCode(props: QrCodeProps): ReactElement {
 
   return (
     <SurfaceFrame
+      fill={state.backgroundColor}
       id={id}
       radius={tokens.radii.md}
       ref={ref}

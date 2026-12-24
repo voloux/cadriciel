@@ -117,7 +117,7 @@ export const SizesAndShapes: Story = {
           {sizes.map((size) => (
             <Stack align="center" gap="1" key={size}>
               <Avatar name="Elena Rostova" shape="circle" size={size} src={samplePortraitSvg} />
-              <Text size="xs" tone="secondary">
+              <Text muted size="xs">
                 {size}
               </Text>
             </Stack>
@@ -133,7 +133,7 @@ export const SizesAndShapes: Story = {
           {sizes.map((size) => (
             <Stack align="center" gap="1" key={size}>
               <Avatar name="Marcus Vance" shape="squircle" size={size} />
-              <Text size="xs" tone="secondary">
+              <Text muted size="xs">
                 {size}
               </Text>
             </Stack>
@@ -150,7 +150,7 @@ export const SemanticTones: Story = {
       {tones.map((tone) => (
         <Stack align="center" gap="1" key={tone}>
           <Avatar name={tone} size="lg" tone={tone} />
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             {tone}
           </Text>
         </Stack>
@@ -165,7 +165,7 @@ export const PresenceStates: Story = {
       {presences.map((presence) => (
         <Stack align="center" gap="1" key={presence}>
           <Avatar name="Sora Takahashi" presence={presence} size="lg" src={samplePortraitSvg} />
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             {presence}
           </Text>
         </Stack>
@@ -179,19 +179,19 @@ export const FallbacksAndStoryRing: Story = {
     <Stack align="center" direction="horizontal" gap="5" wrap>
       <Stack align="center" gap="1">
         <Avatar name="Ada Lovelace" size="lg" storyRing />
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Initials + Story Ring
         </Text>
       </Stack>
       <Stack align="center" gap="1">
         <Avatar name="Grace Hopper" presence="online" size="lg" src={samplePortraitSvg} storyRing />
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Image + Story Ring
         </Text>
       </Stack>
       <Stack align="center" gap="1">
         <Avatar decorative size="lg" />
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Empty Fallback
         </Text>
       </Stack>

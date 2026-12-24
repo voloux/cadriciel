@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
@@ -142,7 +143,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
   const stepButtonStyle = TimePickerStyleResolver.resolveStepButtonStyle(tokens, schemeTokens);
-  const stepHoverBg = schemeTokens.ramps.neutral.step3;
+  const stepHoverBg = TonalFillResolver.resolve(schemeTokens);
   const stepHoverColor = schemeTokens.foreground;
   const semiboldWeight = TimePickerStyleResolver.resolveSemiboldWeight(config);
   const frameState = TimePickerStyleResolver.resolveFrameState({

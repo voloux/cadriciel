@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
@@ -45,7 +46,9 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       borderWidth: 1,
       borderStyle: "solid",
       borderColor: reacted ? schemeTokens.ramps.brand.step7 : schemeTokens.borderSubtle,
-      backgroundColor: reacted ? schemeTokens.ramps.brand.step3 : schemeTokens.ramps.neutral.step2,
+      backgroundColor: reacted
+        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+        : TonalFillResolver.resolve(schemeTokens),
       cursor: "pointer",
       transition: reducedMotion
         ? undefined
@@ -226,7 +229,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: schemeTokens.borderSubtle,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
         cursor: "pointer",
       },
       hiddenRepliesTextStyle: {

@@ -16,6 +16,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
 import { DomInteractionController, FontWeightStyleResolver } from "../../../shared/index.js";
@@ -273,7 +274,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
             paddingInline: tokens.spacing["3"] ?? 12,
             paddingBlock: tokens.spacing["1"] ?? 4,
             borderRadius: tokens.radii.full,
-            backgroundColor: schemeTokens.ramps.neutral.step3,
+            backgroundColor: TonalFillResolver.resolve(schemeTokens),
             color: schemeTokens.foreground,
             borderWidth: 0,
           }}
@@ -346,8 +347,6 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                 paddingInline: tokens.spacing["4"] ?? 16,
                 paddingBlock: tokens.spacing["2"] ?? 8,
                 backgroundColor: sectionHeaderBg,
-                backdropFilter: "blur(8px)",
-                WebkitBackdropFilter: "blur(8px)",
                 borderWidth: 0,
                 borderStyle: "solid",
                 borderBottomWidth: 1,
@@ -497,7 +496,9 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                   width: slot.size,
                   height: "100%",
                   boxSizing: "border-box",
-                  backgroundColor: isSelected ? schemeTokens.ramps.brand.step3 : undefined,
+                  backgroundColor: isSelected
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+                    : undefined,
                 }
               : {
                   position: "absolute",
@@ -509,7 +510,9 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                   borderBottomWidth: slot.index < items.length - 1 ? 1 : 0,
                   borderBottomColor: schemeTokens.borderSubtle,
                   boxSizing: "border-box",
-                  backgroundColor: isSelected ? schemeTokens.ramps.brand.step3 : undefined,
+                  backgroundColor: isSelected
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+                    : undefined,
                 }
           }
           tabIndex={itemTabIndex}

@@ -1,4 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
@@ -71,7 +73,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         justifyContent: isRevealingRead ? "flex-start" : "flex-end",
         paddingInline: space4,
         backgroundColor: isRevealingRead
-          ? schemeTokens.ramps.brand.step3
+          ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
           : schemeTokens.ramps.danger.step3,
         pointerEvents: "none",
       },
@@ -87,7 +89,9 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         gap: space3,
         paddingInline: space4,
         paddingBlock: space3,
-        backgroundColor: rowHovered ? schemeTokens.ramps.neutral.step2 : schemeTokens.canvas,
+        backgroundColor: rowHovered
+          ? TonalFillResolver.resolve(schemeTokens)
+          : BackdropColorResolver.resolve(schemeTokens),
         touchAction: swipeEnabled ? "pan-y" : undefined,
         transform: rowTransform,
         transition:
@@ -154,7 +158,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor:
-          hoveredButton === "read" ? schemeTokens.ramps.neutral.step3 : "transparent",
+          hoveredButton === "read" ? TonalFillResolver.resolve(schemeTokens) : "transparent",
         cursor: "pointer",
       },
       archiveActionButtonStyle: {
@@ -166,7 +170,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor:
-          hoveredButton === "archive" ? schemeTokens.ramps.neutral.step3 : "transparent",
+          hoveredButton === "archive" ? TonalFillResolver.resolve(schemeTokens) : "transparent",
         cursor: "pointer",
       },
       actionIconColor: schemeTokens.foregroundMuted,

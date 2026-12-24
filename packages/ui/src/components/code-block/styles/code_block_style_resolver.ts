@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
@@ -99,7 +100,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
           flexDirection: "row",
           alignItems: "flex-start",
           paddingInline: padX,
-          backgroundColor: schemeTokens.ramps.brand.step3,
+          backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
           borderWidth: 0,
           borderInlineStartWidth: 2,
           borderInlineStartStyle: "solid",
@@ -143,11 +144,11 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
     let wrapTextColor = schemeTokens.foregroundMuted;
     if (state.wrapped) {
       wrapBorderColor = schemeTokens.ramps.brand.step7;
-      wrapBgColor = schemeTokens.ramps.brand.step3;
+      wrapBgColor = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
       wrapTextColor = schemeTokens.ramps.brand.step11;
     } else if (state.wrapHovered) {
       wrapBorderColor = schemeTokens.borderStrong;
-      wrapBgColor = schemeTokens.ramps.neutral.step3;
+      wrapBgColor = TonalFillResolver.resolve(schemeTokens);
       wrapTextColor = schemeTokens.foreground;
     }
 
@@ -160,7 +161,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       copyTextColor = schemeTokens.ramps.success.step11;
     } else if (state.copyHovered) {
       copyBorderColor = schemeTokens.borderStrong;
-      copyBgColor = schemeTokens.ramps.neutral.step3;
+      copyBgColor = TonalFillResolver.resolve(schemeTokens);
       copyTextColor = schemeTokens.foreground;
     }
 
@@ -326,7 +327,9 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       paddingBlock: tokens.spacing["1"] ?? 4,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
-      backgroundColor: state.expandHovered ? schemeTokens.ramps.brand.step3 : "transparent",
+      backgroundColor: state.expandHovered
+        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+        : "transparent",
       color: schemeTokens.ramps.brand.step11,
       boxShadow: state.expandFocused ? focusRingShadow : undefined,
       outline: "none",

@@ -11,6 +11,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
@@ -505,7 +506,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               borderWidth: 0,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               backgroundColor:
-                decHovered && canDecrement ? fieldTokens.ramps.neutral.step3 : "transparent",
+                decHovered && canDecrement ? TonalFillResolver.resolve(fieldTokens) : "transparent",
               color: canDecrement ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: decFocused
                 ? SurfaceEffectsResolver.resolveFocusRingShadow(
@@ -552,36 +553,21 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: 2,
               paddingInline: 4,
               height: stepperButtonSize,
               cursor: "ew-resize",
               touchAction: "none",
               userSelect: "none",
               flexShrink: 0,
-              opacity: scrub.isScrubbing ? 1 : 0.55,
             }}
             testId={props.testId !== undefined ? `${props.testId}-scrub` : undefined}
           >
-            <Box
-              style={{
-                width: 2,
-                height: 10,
-                borderRadius: 1,
-                backgroundColor: scrub.isScrubbing
-                  ? fieldTokens.ramps.brand.step9
-                  : fieldTokens.foregroundMuted,
-              }}
-            />
-            <Box
-              style={{
-                width: 2,
-                height: 10,
-                borderRadius: 1,
-                backgroundColor: scrub.isScrubbing
-                  ? fieldTokens.ramps.brand.step9
-                  : fieldTokens.foregroundMuted,
-              }}
+            <Icon
+              color={
+                scrub.isScrubbing ? fieldTokens.ramps.brand.step11 : fieldTokens.foregroundMuted
+              }
+              name="arrows"
+              size={14}
             />
           </Box>
         ) : null}
@@ -690,7 +676,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               borderWidth: 0,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               backgroundColor:
-                incHovered && canIncrement ? fieldTokens.ramps.neutral.step3 : "transparent",
+                incHovered && canIncrement ? TonalFillResolver.resolve(fieldTokens) : "transparent",
               color: canIncrement ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: incFocused
                 ? SurfaceEffectsResolver.resolveFocusRingShadow(

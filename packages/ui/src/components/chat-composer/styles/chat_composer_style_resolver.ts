@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
@@ -36,7 +37,9 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         paddingBlock: tokens.spacing["2"] ?? 8,
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
-        backgroundColor: isHighlighted ? schemeTokens.ramps.brand.step3 : "transparent",
+        backgroundColor: isHighlighted
+          ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+          : "transparent",
         cursor: "pointer",
         textAlign: "start",
       },
@@ -74,7 +77,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
       borderWidth: 1,
       borderStyle: "solid",
       borderColor: isDropTarget ? schemeTokens.ramps.brand.step9 : "transparent",
-      backgroundColor: schemeTokens.ramps.neutral.step3,
+      backgroundColor: TonalFillResolver.resolve(schemeTokens),
       opacity: isDragged ? 0.6 : 1,
       cursor: canReorder ? "grab" : undefined,
       userSelect: canReorder ? "none" : undefined,
@@ -86,7 +89,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
     const schemeTokens = tokens[scheme];
     const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
-    let submitBackground = schemeTokens.ramps.neutral.step4;
+    let submitBackground = TonalFillResolver.resolve(schemeTokens, "medium");
     let submitIconColor = schemeTokens.foregroundMuted;
     let submitIconKey = "idle";
     if (state.streaming) {

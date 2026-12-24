@@ -1,4 +1,8 @@
-import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  TonalFillResolver,
+  TokenCompilerController,
+} from "@voloux/ui/tokens";
 
 import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
@@ -116,7 +120,7 @@ export class TabsStyleResolver {
         }
       } else if (isHovered) {
         textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step2;
+        backgroundColor = TonalFillResolver.resolve(schemeTokens);
       }
     } else if (variant === "segmented") {
       radius = segmentedRadius;
@@ -127,22 +131,22 @@ export class TabsStyleResolver {
         textColor = schemeTokens.ramps[tone].onSolid;
       } else if (isHovered) {
         textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step3;
+        backgroundColor = TonalFillResolver.resolve(schemeTokens);
       }
     } else {
       radius = tokens.radii.full;
       if (isSelected) {
         if (!indicatorReady) {
-          backgroundColor = schemeTokens.ramps[tone].step3;
+          backgroundColor = TonalFillResolver.resolve(schemeTokens, "subtle", tone);
         }
         textColor = schemeTokens.ramps[tone].step11;
       } else if (isHovered) {
         textColor = schemeTokens.foreground;
-        backgroundColor = schemeTokens.ramps.neutral.step3;
+        backgroundColor = TonalFillResolver.resolve(schemeTokens);
       }
     }
 
-    let badgeBg = schemeTokens.ramps.neutral.step3;
+    let badgeBg = TonalFillResolver.resolve(schemeTokens, isHovered ? "medium" : "subtle");
     let badgeColor = textColor;
     if (isSelected) {
       if (variant === "segmented") {
@@ -152,7 +156,7 @@ export class TabsStyleResolver {
           0.2,
         );
       } else {
-        badgeBg = schemeTokens.ramps[tone].step4;
+        badgeBg = TonalFillResolver.resolve(schemeTokens, "medium", tone);
         badgeColor = schemeTokens.ramps[tone].step11;
       }
     }
@@ -179,7 +183,7 @@ export class TabsStyleResolver {
         };
       } else {
         dropPreviewStyle = {
-          backgroundColor: schemeTokens.ramps[tone].step2,
+          backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
           borderRadius: tokens.radii.md,
         };
       }

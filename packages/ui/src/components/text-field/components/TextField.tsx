@@ -17,6 +17,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -195,6 +196,14 @@ export function TextField(props: TextFieldProps): ReactElement {
     [fieldTokens.foreground, fontFamily, metrics.fontSize, metrics.lineHeight, isFloating],
   );
 
+  const affixTextStyle: PrimitiveStyle = {
+    fontFamily,
+    fontSize: metrics.fontSize,
+    lineHeight: `${String(metrics.lineHeight)}px`,
+    color: fieldTokens.foregroundMuted,
+    whiteSpace: "nowrap",
+  };
+
   return (
     <Box
       onPointerEnter={handlePointerEnter}
@@ -257,7 +266,7 @@ export function TextField(props: TextFieldProps): ReactElement {
               color: fieldTokens.foregroundMuted,
             }}
           >
-            <TextSlot content={props.prefix} style={{ color: fieldTokens.foregroundMuted }} />
+            <TextSlot content={props.prefix} style={affixTextStyle} />
           </Box>
         ) : null}
 
@@ -320,6 +329,7 @@ export function TextField(props: TextFieldProps): ReactElement {
         {showClearButton ? (
           <PressablePrimitive
             ariaLabel={props.clearLabel ?? messages.clearInput}
+            expandHitTarget
             onBlur={() => {
               setClearFocused(false);
             }}
@@ -342,7 +352,9 @@ export function TextField(props: TextFieldProps): ReactElement {
               flexShrink: 0,
               borderWidth: 0,
               borderRadius: tokens.radii.full,
-              backgroundColor: clearHovered ? fieldTokens.ramps.neutral.step3 : "transparent",
+              backgroundColor: clearHovered
+                ? TonalFillResolver.resolve(fieldTokens)
+                : "transparent",
               color:
                 clearHovered || clearFocused ? fieldTokens.foreground : fieldTokens.foregroundMuted,
               boxShadow: clearFocused
@@ -378,7 +390,7 @@ export function TextField(props: TextFieldProps): ReactElement {
               color: fieldTokens.foregroundMuted,
             }}
           >
-            <TextSlot content={props.suffix} style={{ color: fieldTokens.foregroundMuted }} />
+            <TextSlot content={props.suffix} style={affixTextStyle} />
           </Box>
         ) : null}
       </SurfaceFrame>

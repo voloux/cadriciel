@@ -4,11 +4,13 @@ import { useMvcController } from "@voloux/ui/core";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import {
+  BackdropColorResolver,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { SkeletonController } from "../controllers/skeleton_controller.js";
 
@@ -48,9 +50,12 @@ export function Skeleton(props: SkeletonProps): ReactElement {
   const rootRef = useRef<unknown>(null);
   const animationPaused = useAnimationPaused(rootRef, config.motion.pauseOffscreenAnimations);
   const isRtl = direction === "rtl";
-  const fillColor = schemeTokens.ramps.neutral.step3;
+  const fillColor = TonalFillResolver.resolve(schemeTokens);
+  // The sweep is a brighter band: the surface itself on light themes, a stronger fill on dark ones.
   const shimmerHighlight =
-    scheme === "dark" ? schemeTokens.ramps.neutral.step5 : schemeTokens.ramps.neutral.step1;
+    scheme === "dark"
+      ? TonalFillResolver.resolve(schemeTokens, "strong")
+      : BackdropColorResolver.resolve(schemeTokens);
   const shimmerStyle: PrimitiveStyle = useMemo(
     () =>
       isMotionReduced

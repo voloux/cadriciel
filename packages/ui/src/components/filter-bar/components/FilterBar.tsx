@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -164,7 +165,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   borderWidth: 1,
                   borderStyle: "solid",
                   borderColor: schemeTokens.ramps.brand.step9,
-                  backgroundColor: schemeTokens.ramps.brand.step3,
+                  backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
                   pointerEvents: "none",
                   boxSizing: "border-box",
                   transform: `translate3d(${String(savedViewIndicator.rect.x)}px, ${String(savedViewIndicator.rect.y)}px, 0)`,
@@ -186,7 +187,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 viewBorderColor = indicatorCoversView
                   ? "transparent"
                   : schemeTokens.ramps.brand.step9;
-                viewBgColor = indicatorCoversView ? "transparent" : schemeTokens.ramps.brand.step3;
+                viewBgColor = indicatorCoversView
+                  ? "transparent"
+                  : TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
               }
               return (
                 <PressablePrimitive
@@ -521,7 +524,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                             paddingBlock: tokens.spacing["1.5"] ?? 6,
                             borderWidth: 0,
                             backgroundColor: isOptionSelected
-                              ? schemeTokens.ramps.brand.step3
+                              ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
                               : "transparent",
                             cursor: "pointer",
                           }}
@@ -690,6 +693,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 </TextPrimitive>
                 <PressablePrimitive
                   ariaLabel={`Remove filter ${summary}`}
+                  expandHitTarget
                   onBlur={() => {
                     controller.handleBlurControl(removeKey);
                   }}
@@ -716,7 +720,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     outlineStyle: "none",
                     backgroundColor:
                       state.hoveredControlKey === removeKey
-                        ? schemeTokens.ramps.brand.step4
+                        ? TonalFillResolver.resolve(schemeTokens, "medium", "brand")
                         : "transparent",
                     boxShadow: state.focusedControlKey === removeKey ? focusRingShadow : undefined,
                     padding: 0,

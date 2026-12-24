@@ -172,4 +172,32 @@ await describe("Carousel", async () => {
     assert.equal(controller.getState().activeIndex, 0);
     assert.deepEqual(changes, [2, 0]);
   });
+
+  await it("gives its small dots a press area that is easy to hit", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Carousel, {
+          slides: [
+            { id: "a", content: "One" },
+            { id: "b", content: "Two" },
+          ],
+          testId: "dots",
+        }),
+      ),
+    );
+    try {
+      for (const [index, width] of [20, 8].entries()) {
+        const dot = tree.getByTestId(`dots-dot-${String(index)}`);
+        assert.equal(dot.style.height, "24px");
+        const mark = dot.firstElementChild;
+        assert.ok(mark instanceof HTMLElement);
+        assert.equal(mark.style.height, "8px");
+        assert.equal(mark.style.width, `${String(width)}px`);
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
 });

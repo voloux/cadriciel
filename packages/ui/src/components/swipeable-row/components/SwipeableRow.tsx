@@ -4,6 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
+  BackdropColorResolver,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
@@ -337,7 +338,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
               gap: tokens.spacing["1.5"] ?? 6,
               paddingInlineStart: 28,
               paddingInlineEnd: tokens.spacing["2"] ?? 8,
-              backgroundImage: `linear-gradient(to ${isRtl ? "left" : "right"}, transparent 0%, ${schemeTokens.canvas} 32%)`,
+              backgroundImage: `linear-gradient(to ${isRtl ? "left" : "right"}, transparent 0%, ${BackdropColorResolver.resolve(schemeTokens)} 32%)`,
             }}
             testId={props.testId !== undefined ? `${props.testId}-hover-tray` : undefined}
           >

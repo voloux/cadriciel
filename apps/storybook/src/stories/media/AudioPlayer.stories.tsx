@@ -153,7 +153,7 @@ const InteractivePlaybackDemo = () => {
         variant="expanded"
         waveform={sampleWaveform}
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         {playing ? "Playing" : "Paused"} at {Math.round(position)}s ({rate}x speed)
       </Text>
     </Stack>

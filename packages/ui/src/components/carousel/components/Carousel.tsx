@@ -341,8 +341,9 @@ export function Carousel(props: CarouselProps): ReactElement {
                       flexShrink: 0,
                       flexBasis: "100%",
                       width: "100%",
+                      // Content spans the slide and stays centered top to bottom.
                       display: "flex",
-                      alignItems: "center",
+                      flexDirection: "column",
                       justifyContent: "center",
                     }}
                     testId={slideTestId}
@@ -437,7 +438,8 @@ export function Carousel(props: CarouselProps): ReactElement {
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "center",
-            gap: tokens.spacing["2"] ?? 8,
+            // The dots' press areas reach past what is drawn, without moving the layout.
+            marginBlock: -8,
           }}
           testId={testId !== undefined ? `${testId}-indicators` : undefined}
         >
@@ -453,22 +455,36 @@ export function Carousel(props: CarouselProps): ReactElement {
                 }}
                 role="tab"
                 style={{
-                  padding: 0,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  height: 24,
+                  paddingBlock: 0,
+                  paddingInline: 6,
                   margin: 0,
-                  width: isActive ? 20 : 8,
-                  height: 8,
                   borderRadius: tokens.radii.full,
                   borderWidth: 0,
-                  backgroundColor: isActive
-                    ? schemeTokens.ramps.brand.step9
-                    : schemeTokens.borderStrong,
-                  transition: reducedMotion
-                    ? "none"
-                    : "width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                  backgroundColor: "transparent",
                 }}
                 testId={testId !== undefined ? `${testId}-dot-${String(idx)}` : undefined}
                 type="button"
-              />
+              >
+                <Box
+                  ariaHidden
+                  as="span"
+                  style={{
+                    display: "block",
+                    width: isActive ? 20 : 8,
+                    height: 8,
+                    borderRadius: tokens.radii.full,
+                    backgroundColor: isActive
+                      ? schemeTokens.ramps.brand.step9
+                      : schemeTokens.borderStrong,
+                    transition: reducedMotion
+                      ? "none"
+                      : "width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                  }}
+                />
+              </PressablePrimitive>
             );
           })}
         </Box>

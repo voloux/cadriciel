@@ -13,6 +13,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
@@ -107,7 +108,9 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
         cursor: canReorder ? "grab" : undefined,
         boxShadow: dropLineShadow,
         borderRadius: showDropGhost ? tokens.radii.md : undefined,
-        backgroundColor: showDropGhost ? schemeTokens.ramps.brand.step3 : undefined,
+        backgroundColor: showDropGhost
+          ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+          : undefined,
       }}
       tabIndex={canReorder ? 0 : undefined}
     >
@@ -171,7 +174,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     width: 40,
                     height: 40,
                     borderRadius: tokens.radii.sm,
-                    backgroundColor: schemeTokens.ramps.neutral.step3,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens),
                     flexShrink: 0,
                   }}
                   testId={testId !== undefined ? `${testId}-icon-${item.id}` : undefined}
@@ -245,6 +248,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     backgroundColor: "transparent",
                     color: schemeTokens.foreground,
                     cursor: isDisabled ? "not-allowed" : "pointer",
+                    opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                   }}
                   testId={testId !== undefined ? `${testId}-retry-${item.id}` : undefined}
                   type="button"
@@ -272,6 +276,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     backgroundColor: "transparent",
                     color: schemeTokens.foregroundMuted,
                     cursor: isDisabled ? "not-allowed" : "pointer",
+                    opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                   }}
                   testId={testId !== undefined ? `${testId}-remove-${item.id}` : undefined}
                   type="button"
@@ -293,7 +298,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
               width: "100%",
               height: 4,
               borderRadius: tokens.radii.full,
-              backgroundColor: schemeTokens.ramps.neutral.step4,
+              backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
               overflow: "hidden",
             }}
             testId={testId !== undefined ? `${testId}-progress-${item.id}` : undefined}

@@ -12,12 +12,14 @@ import {
   TextPrimitive,
 } from "@voloux/ui/primitives";
 import {
+  BackdropColorResolver,
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
@@ -282,7 +284,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
       position: "absolute",
       width: 10,
       height: 10,
-      backgroundColor: schemeTokens.ramps.neutral.step2,
+      backgroundColor: BackdropColorResolver.resolve(schemeTokens),
       borderColor: schemeTokens.borderSubtle,
       borderStyle: "solid",
       borderWidth: 0,
@@ -497,7 +499,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                   borderWidth: 0,
                   outlineStyle: "none",
                   backgroundColor:
-                    hoveredBtn === "skip" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                    hoveredBtn === "skip" ? TonalFillResolver.resolve(schemeTokens) : "transparent",
                   boxShadow: focusedBtn === "skip" ? focusRingShadow : undefined,
                   color: schemeTokens.foregroundMuted,
                   fontSize: tokens.typography.xs.fontSize,
@@ -545,7 +547,9 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                     borderColor: schemeTokens.borderSubtle,
                     outlineStyle: "none",
                     backgroundColor:
-                      hoveredBtn === "back" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                      hoveredBtn === "back"
+                        ? TonalFillResolver.resolve(schemeTokens)
+                        : "transparent",
                     boxShadow: focusedBtn === "back" ? focusRingShadow : undefined,
                     color: schemeTokens.foreground,
                     fontSize: tokens.typography.xs.fontSize,

@@ -98,6 +98,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
             <PressablePrimitive
               ariaLabel={resolved ? "Reopen comment thread" : "Resolve comment thread"}
               ariaPressed={resolved}
+              expandHitTarget
               onPress={() => {
                 props.onToggleResolve?.(comment.id, !resolved);
               }}
@@ -151,6 +152,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
           {props.onReply !== undefined ? (
             <PressablePrimitive
               ariaExpanded={state.replyOpen}
+              expandHitTarget
               onPress={() => {
                 controller.toggleReplyOpen();
               }}
@@ -225,6 +227,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
           <Box style={styles.repliesColumnStyle}>
             {isCollapsed ? (
               <PressablePrimitive
+                expandHitTarget
                 onPress={() => {
                   onToggleCollapse(comment.id);
                 }}

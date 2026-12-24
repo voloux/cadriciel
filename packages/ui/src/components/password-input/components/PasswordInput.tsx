@@ -17,6 +17,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -285,6 +286,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
           ariaLabel={messages.showPassword}
           ariaPressed={revealed}
           disabled={isDisabled}
+          expandHitTarget
           onBlur={() => {
             setToggleFocused(false);
             setTogglePressed(false);
@@ -316,7 +318,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             justifyContent: "center",
             borderWidth: 0,
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-            backgroundColor: toggleHovered ? fieldTokens.ramps.neutral.step3 : "transparent",
+            backgroundColor: toggleHovered ? TonalFillResolver.resolve(fieldTokens) : "transparent",
             color:
               toggleHovered || toggleFocused ? fieldTokens.foreground : fieldTokens.foregroundMuted,
             boxShadow: toggleFocused

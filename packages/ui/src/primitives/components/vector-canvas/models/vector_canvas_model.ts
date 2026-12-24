@@ -1,4 +1,5 @@
 import { BaseModel } from "@voloux/ui/core";
+import { CssVariableResolver } from "@voloux/ui/surface";
 
 import type { VectorCanvasState } from "../types/vector_canvas_state.js";
 import type { VectorPathCommand } from "../types/vector_path_command.js";
@@ -34,11 +35,19 @@ export class VectorCanvasModel extends BaseModel<VectorCanvasState> {
   static resolveNativePaths(
     paths: readonly VectorPathCommand[],
     fallbackColor: string,
+    variables?: Readonly<Record<string, string>>,
   ): readonly VectorPathCommand[] {
+    const resolvePaint = (color: string | undefined): string | undefined => {
+      const value = CssVariableResolver.resolve(color, variables);
+      return VectorCanvasModel.resolvePaintColor(
+        typeof value === "string" ? value : undefined,
+        fallbackColor,
+      );
+    };
     return paths.map((path) => ({
       ...path,
-      fill: VectorCanvasModel.resolvePaintColor(path.fill, fallbackColor),
-      stroke: VectorCanvasModel.resolvePaintColor(path.stroke, fallbackColor),
+      fill: resolvePaint(path.fill),
+      stroke: resolvePaint(path.stroke),
     }));
   }
 

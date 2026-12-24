@@ -14,7 +14,7 @@ const faqItems: AccordionItems = [
     title: "How are design tokens structured?",
     subtitle: "Semantic layers and theme overrides",
     content: (
-      <Text size="sm" tone="secondary">
+      <Text muted size="sm">
         Tokens are split into primitive scales, semantic roles, and component-level recipes so light
         and dark themes switch without layout shifts.
       </Text>
@@ -25,7 +25,7 @@ const faqItems: AccordionItems = [
     title: "What keyboard shortcuts are supported?",
     subtitle: "WAI-ARIA accordion authoring practices",
     content: (
-      <Text size="sm" tone="secondary">
+      <Text muted size="sm">
         Use Arrow Up and Arrow Down to move between headers, Home and End to jump to the first or
         last item, and Enter or Space to toggle panels.
       </Text>
@@ -36,7 +36,7 @@ const faqItems: AccordionItems = [
     title: "How does reduced motion behave?",
     subtitle: "Respects prefers-reduced-motion",
     content: (
-      <Text size="sm" tone="secondary">
+      <Text muted size="sm">
         When reduced motion is enabled, spring transitions fall back to instant opacity changes
         while preserving focus management.
       </Text>
@@ -146,7 +146,7 @@ export const MultipleControlled: Story = {
           >
             Collapse All
           </Button>
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Open: {openIds.length > 0 ? openIds.join(", ") : "None"}
           </Text>
         </Stack>

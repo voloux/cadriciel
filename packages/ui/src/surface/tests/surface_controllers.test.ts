@@ -2,9 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { ConfigController, defaultBreakpoints, validPresets } from "@voloux/ui/config";
-import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  ContrastGuardModel,
+  TokenCompilerController,
+  TonalFillResolver,
+} from "@voloux/ui/tokens";
 
 import {
+  BackdropColorResolver,
   BreakpointController,
   FocusRingShadowResolver,
   NativeSurfaceStyleNormalizer,
@@ -52,6 +58,7 @@ function resolveNeutralFill(
     state,
     scheme: "light",
     backdrop,
+    distinct: true,
   }).backgroundColor;
 }
 
@@ -486,6 +493,114 @@ await describe("SurfaceRecipeController", async () => {
     for (const preset of ["elevated", "outlined", "brutalist"] as const) {
       const fill = resolveNeutralFill(preset, "rest");
       assert.equal(resolveNeutralFill(preset, "rest", fill), fill, preset);
+    }
+  });
+
+  await it("shows where a field is on the page and on a card under every preset", () => {
+    const guard = new ContrastGuardModel("standard");
+    for (const preset of validPresets) {
+      const tokens = buildTokensForPreset(preset);
+      const { input, card } = tokens.config.defaults;
+      for (const scheme of ["light", "dark"] as const) {
+        const { canvas } = tokens[scheme];
+        const cardFill = SurfaceRecipeController.resolve(tokens, {
+          tier: "raised",
+          emphasis: card.emphasis,
+          tone: "neutral",
+          state: "rest",
+          scheme,
+        }).backgroundColor;
+        for (const backdrop of [canvas, BackdropColorResolver.flatten(cardFill, canvas)]) {
+          const field = SurfaceRecipeController.resolve(tokens, {
+            tier: "recessed",
+            emphasis: input.emphasis,
+            tone: "neutral",
+            state: "rest",
+            scheme,
+            backdrop,
+          });
+          const fill = BackdropColorResolver.flatten(field.backgroundColor, backdrop);
+          const edge =
+            field.borderWidth > 0
+              ? guard.computeWcagRatio(
+                  BackdropColorResolver.flatten(field.borderColor, fill),
+                  backdrop,
+                )
+              : 1;
+          assert.ok(
+            TonalFillResolver.isVisibleOn(fill, backdrop) || edge >= 1.15,
+            `${preset} ${scheme}: ${fill} on ${backdrop}, edge ${edge.toFixed(2)}`,
+          );
+        }
+      }
+    }
+  });
+
+  await it("keeps the border color a brand sets for its fields", () => {
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({ preset: "elevated", color: { border: { light: "#f1f1f4" } } }),
+    );
+    const field = SurfaceRecipeController.resolve(tokens, {
+      tier: "recessed",
+      emphasis: "soft",
+      tone: "neutral",
+      state: "rest",
+      scheme: "light",
+    });
+    assert.equal(field.borderColor, "#f1f1f4");
+  });
+
+  await it("highlights a plain button on the card it is placed on", () => {
+    for (const preset of validPresets) {
+      const tokens = buildTokensForPreset(preset);
+      for (const scheme of ["light", "dark"] as const) {
+        const backdrop = tokens[scheme].ramps.neutral.step3;
+        for (const tone of ["neutral", "brand"] as const) {
+          const [rest, hover, press] = (["rest", "hover", "press"] as const).map(
+            (state) =>
+              SurfaceRecipeController.resolve(tokens, {
+                tier: "base",
+                emphasis: "ghost",
+                tone,
+                state,
+                scheme,
+                backdrop,
+              }).backgroundColor,
+          );
+          const label = `${preset} ${scheme} ${tone}`;
+          assert.ok(rest !== undefined && hover !== undefined && press !== undefined);
+          assert.equal(rest, "transparent", label);
+          assert.ok(TonalFillResolver.isVisibleOn(hover, backdrop), `${label}: ${hover}`);
+          assert.notEqual(press, hover, label);
+        }
+      }
+    }
+  });
+
+  await it("keeps a toned badge readable on a selected card of the same tone", () => {
+    const guard = new ContrastGuardModel("standard");
+    for (const preset of validPresets) {
+      const tokens = buildTokensForPreset(preset);
+      for (const scheme of ["light", "dark"] as const) {
+        for (const tone of ["brand", "success", "warning", "danger", "info"] as const) {
+          let backdrop = tokens[scheme].canvas;
+          for (const state of ["selected", "rest"] as const) {
+            const recipe = SurfaceRecipeController.resolve(tokens, {
+              tier: "raised",
+              emphasis: "soft",
+              tone,
+              state,
+              scheme,
+              backdrop,
+            });
+            backdrop = BackdropColorResolver.flatten(recipe.backgroundColor, backdrop);
+            assert.ok(
+              guard.passes(recipe.foregroundColor, backdrop, "text"),
+              `${preset} ${scheme} ${tone} ${state}: ${recipe.foregroundColor} on ${backdrop}`,
+            );
+          }
+        }
+      }
     }
   });
 

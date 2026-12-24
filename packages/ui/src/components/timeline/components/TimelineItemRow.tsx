@@ -1,6 +1,7 @@
 import { useCollapsible } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { TIMELINE_NODE_SIZE } from "../constants/timeline_node_size.js";
@@ -95,7 +96,9 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
               flexShrink: 0,
               boxSizing: "border-box",
               boxShadow:
-                status === "active" ? `0 0 0 3px ${schemeTokens.ramps[tone].step4}` : undefined,
+                status === "active"
+                  ? `0 0 0 3px ${TonalFillResolver.resolve(schemeTokens, "medium", tone)}`
+                  : undefined,
             }}
             tier="base"
             tone={tone}
@@ -199,6 +202,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
             <PressablePrimitive
               ariaControls={detailsCollapsible.isMounted ? detailsId : undefined}
               ariaExpanded={isExpanded}
+              expandHitTarget
               onPress={() => {
                 onToggle(item.id);
               }}

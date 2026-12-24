@@ -56,6 +56,7 @@ export function Surface(props: SurfaceProps): ReactElement {
       <InteractiveSurface
         accessibilityLabel={props.accessibilityLabel}
         accessibilityRole={props.accessibilityRole}
+        block
         className={props.className}
         disabled={props.disabled}
         emphasis={props.emphasis}
@@ -66,12 +67,15 @@ export function Surface(props: SurfaceProps): ReactElement {
         onHoverChange={props.onHoverChange}
         onPress={props.onPress}
         padding={state.resolvedPadding}
+        pointerAngle={props.pointerAngle}
         radius={state.resolvedRadius}
         ref={props.ref}
         selected={props.selected}
+        sheen={props.sheen}
         style={resolvedStyle}
         testID={props.testId}
         tier={props.tier}
+        tilt={props.tilt}
         tone={props.tone}
       >
         {props.children}

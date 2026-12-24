@@ -286,6 +286,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   {props.onRemoveAttachment !== undefined ? (
                     <PressablePrimitive
                       ariaLabel={formatMessage(messages.removeItem, { label: attachment.name })}
+                      expandHitTarget
                       onPress={() => {
                         props.onRemoveAttachment?.(attachment.id);
                       }}

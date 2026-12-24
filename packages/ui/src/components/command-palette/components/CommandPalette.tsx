@@ -29,6 +29,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
@@ -415,7 +416,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       paddingBlock: 2,
                       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                       borderWidth: 0,
-                      backgroundColor: schemeTokens.ramps.neutral.step3,
+                      backgroundColor: TonalFillResolver.resolve(schemeTokens),
                       color: schemeTokens.foreground,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-back` : undefined}
@@ -491,7 +492,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: state.closeHovered
-                      ? schemeTokens.ramps.neutral.step3
+                      ? TonalFillResolver.resolve(schemeTokens)
                       : "transparent",
                     color: state.closeHovered
                       ? schemeTokens.foreground
@@ -650,10 +651,15 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     const hasSubpage = item.children !== undefined && item.children.length > 0;
                     const previousEntry =
                       itemIndex > 0 ? state.filteredItems[itemIndex - 1] : undefined;
+                    const followsRecent =
+                      previousEntry !== undefined && state.recentSet.has(previousEntry.item.id);
+                    // Recent rows are lifted out of their group and tagged "Recent", so the group's
+                    // header stays with the rows that remain in it.
                     const showGroupHeader =
+                      !isRecent &&
                       item.group !== undefined &&
                       item.group.length > 0 &&
-                      item.group !== previousEntry?.item.group;
+                      (followsRecent || item.group !== previousEntry?.item.group);
                     const shortcutKeys =
                       item.shortcut !== undefined
                         ? CommandPaletteController.parseShortcutKeys(item.shortcut, isApplePlatform)
@@ -733,7 +739,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               borderRadius: tokens.radii.sm,
                               borderWidth: 0,
                               backgroundColor: isActive
-                                ? schemeTokens.ramps.brand.step3
+                                ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
                                 : "transparent",
                               color: schemeTokens.foreground,
                               opacity:

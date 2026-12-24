@@ -132,7 +132,7 @@ export const NumericCountsAndDot: Story = {
 
 export const AttachedToElements: Story = {
   render: () => (
-    <Stack direction="horizontal" gap="5" wrap>
+    <Stack direction="horizontal" gap="8" wrap>
       <Badge count={3} emphasis="solid" tone="danger">
         <Button emphasis="outline" size="sm">
           Inbox

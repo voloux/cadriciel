@@ -1,5 +1,6 @@
 import { BaseView } from "../../core/mvc/index.js";
 import { OklchColorModel } from "../models/oklch_color_model.js";
+import { TonalFillResolver } from "../utils/tonal_fill_resolver.js";
 import { FocusRingCssVarsView } from "./focus_ring_css_vars_view.js";
 import { MotionCssVarsView } from "./motion_css_vars_view.js";
 import { RuntimeCssView } from "./runtime_css_view.js";
@@ -52,7 +53,12 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
     const runtimeLines = RuntimeCssView.render()
       .split("\n")
       .map((line) => `  ${line}`);
-    const { scheme: configuredScheme, wideGamut, respectSystemContrast } = tokens.config.color;
+    const {
+      contrast,
+      scheme: configuredScheme,
+      wideGamut,
+      respectSystemContrast,
+    } = tokens.config.color;
     const rootScheme = configuredScheme === "dark" ? tokens.dark : tokens.light;
     // A forced scheme never follows the operating system.
     const systemDarkLines =
@@ -60,7 +66,7 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
         ? [
             "  @media (prefers-color-scheme: dark) {",
             '    :root:not([data-vx-scheme="light"]) {',
-            ...this.#emitSchemeVars(tokens.dark).map((line) => `    ${line}`),
+            ...this.#emitSchemeVars(tokens.dark, contrast).map((line) => `    ${line}`),
             "    }",
             "  }",
           ]
@@ -104,14 +110,14 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
       ...radiusLines.map((line) => `  ${line}`),
       ...heightLines.map((line) => `  ${line}`),
       ...zIndexLines.map((line) => `  ${line}`),
-      ...this.#emitSchemeVars(rootScheme).map((line) => `  ${line}`),
+      ...this.#emitSchemeVars(rootScheme, contrast).map((line) => `  ${line}`),
       ...componentTokenLines.map((line) => `  ${line}`),
       "  }",
       '  [data-vx-scheme="light"] {',
-      ...this.#emitSchemeVars(tokens.light).map((line) => `  ${line}`),
+      ...this.#emitSchemeVars(tokens.light, contrast).map((line) => `  ${line}`),
       "  }",
       '  [data-vx-scheme="dark"] {',
-      ...this.#emitSchemeVars(tokens.dark).map((line) => `  ${line}`),
+      ...this.#emitSchemeVars(tokens.dark, contrast).map((line) => `  ${line}`),
       "  }",
       ...systemDarkLines,
       ...wideGamutLines,
@@ -141,11 +147,17 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
     ].join("\n");
   }
 
-  #emitSchemeVars(scheme: SchemeTokenSet): string[] {
+  #emitSchemeVars(
+    scheme: SchemeTokenSet,
+    contrast: CompiledTokenSet["config"]["color"]["contrast"],
+  ): string[] {
     const lines: string[] = [
       `  --vx-canvas: ${scheme.canvas};`,
       `  --vx-surface: ${scheme.surface};`,
       `  --vx-surface-recessed: ${scheme.surfaceRecessed};`,
+      ...Object.entries(TonalFillResolver.buildCssVars(scheme, scheme.canvas, contrast)).map(
+        ([name, value]) => `  ${name}: ${value};`,
+      ),
       `  --vx-fg: ${scheme.foreground};`,
       `  --vx-fg-muted: ${scheme.foregroundMuted};`,
       `  --vx-brand: ${scheme.ramps.brand.step9};`,

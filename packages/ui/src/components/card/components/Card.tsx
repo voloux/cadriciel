@@ -20,6 +20,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { CardController } from "../controllers/card_controller.js";
 import { CardStyleResolver } from "../styles/card_style_resolver.js";
+import { isStackElement } from "../utils/is_stack_element.js";
 
 import type { ReactElement } from "react";
 
@@ -168,13 +169,7 @@ export function Card(props: CardProps): ReactElement {
       >
         {props.header !== undefined ? (
           <Box
-            style={{
-              display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: tokens.spacing["2"] ?? 8,
-            }}
+            style={CardStyleResolver.resolveSlotStyle(isStackElement(props.header), tokens)}
             testId={props.testId !== undefined ? `${props.testId}-header` : undefined}
           >
             {props.header}
@@ -193,11 +188,7 @@ export function Card(props: CardProps): ReactElement {
         {props.footer !== undefined ? (
           <Box
             style={{
-              display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: tokens.spacing["2"] ?? 8,
+              ...CardStyleResolver.resolveSlotStyle(isStackElement(props.footer), tokens),
               paddingTop: tokens.spacing["3"] ?? 12,
               borderStyle: "solid",
               borderWidth: 0,

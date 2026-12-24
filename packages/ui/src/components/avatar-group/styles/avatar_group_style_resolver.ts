@@ -1,4 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { avatarSizeMap, resolveAvatarRadius } from "../../avatar/index.js";
@@ -44,7 +46,7 @@ export class AvatarGroupStyleResolver extends BaseStyleResolver<
       borderRadius: badgeRadius,
       borderWidth: 2,
       borderStyle: "solid",
-      borderColor: schemeTokens.canvas,
+      borderColor: BackdropColorResolver.resolve(schemeTokens),
       boxSizing: "content-box",
       zIndex: itemZIndex,
       transform: fanTransform,
@@ -78,8 +80,8 @@ export class AvatarGroupStyleResolver extends BaseStyleResolver<
         borderRadius: badgeRadius,
         borderWidth: 2,
         borderStyle: "solid",
-        borderColor: schemeTokens.canvas,
-        backgroundColor: schemeTokens.ramps.neutral.step4,
+        borderColor: BackdropColorResolver.resolve(schemeTokens),
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
         color: schemeTokens.foreground,
         display: "inline-flex",
         alignItems: "center",

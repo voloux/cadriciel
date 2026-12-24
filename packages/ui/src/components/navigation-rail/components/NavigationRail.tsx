@@ -4,10 +4,11 @@ import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { IconSlot } from "../../../shared/index.js";
+import { IconSlot, MicroTextStyleResolver } from "../../../shared/index.js";
 import { NavigationRailController } from "../controllers/navigation_rail_controller.js";
 import { NavigationRailStyleResolver } from "../styles/navigation_rail_style_resolver.js";
 import { formatRailBadge } from "../utils/format_rail_badge.js";
@@ -79,6 +80,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
   );
   const weights = NavigationRailStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const badgeHeight = MicroTextStyleResolver.resolvePillHeight(tokens, 18);
 
   return (
     <Box
@@ -245,6 +247,49 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
               const foreground = isActive
                 ? schemeTokens.ramps[tone].step11
                 : schemeTokens.foregroundMuted;
+              const badge =
+                badgeText !== null ? (
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      // With only icons showing, the badge hangs on the icon's top corner and a
+                      // longer count grows away from it.
+                      ...(isExpanded
+                        ? {}
+                        : {
+                            position: "absolute",
+                            top: -1,
+                            insetInlineStart: "50%",
+                            marginInlineStart: 2,
+                          }),
+                      minWidth: badgeHeight,
+                      height: badgeHeight,
+                      paddingInline: 5,
+                      borderRadius: tokens.radii.full,
+                      backgroundColor: schemeTokens.ramps[tone].step9,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      boxSizing: "border-box",
+                    }}
+                    testId={
+                      props.testId !== undefined ? `${props.testId}-badge-${item.id}` : undefined
+                    }
+                  >
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily: uiFontFamily,
+                        ...MicroTextStyleResolver.resolve(tokens),
+                        fontWeight: weights.semibold,
+                        fontVariantNumeric: "tabular-nums",
+                        color: schemeTokens.ramps[tone].onSolid,
+                      }}
+                    >
+                      {badgeText}
+                    </TextPrimitive>
+                  </TextPrimitive>
+                ) : null;
 
               return (
                 <Box
@@ -307,7 +352,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       borderWidth: 0,
                       backgroundColor:
                         isExpanded && isActive && !indicator.ready
-                          ? schemeTokens.ramps[tone].step3
+                          ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
                           : "transparent",
                       color: foreground,
                       opacity: isDisabled ? config.interaction.disabledOpacity : 1,
@@ -343,7 +388,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                         borderRadius: tokens.radii.full,
                         backgroundColor:
                           !isExpanded && isActive && !indicator.ready
-                            ? schemeTokens.ramps[tone].step3
+                            ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
                             : "transparent",
                         transition: !isMotionReduced
                           ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), min-width var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
@@ -356,6 +401,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       }
                     >
                       <IconSlot color={foreground} icon={iconNode} size={20} />
+                      {isExpanded ? null : badge}
                     </TextPrimitive>
 
                     <TextPrimitive
@@ -383,41 +429,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       {item.label}
                     </TextPrimitive>
 
-                    {badgeText !== null ? (
-                      <TextPrimitive
-                        as="span"
-                        style={{
-                          minWidth: 18,
-                          height: 18,
-                          paddingInline: 5,
-                          borderRadius: tokens.radii.full,
-                          backgroundColor: schemeTokens.ramps[tone].step9,
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          boxSizing: "border-box",
-                        }}
-                        testId={
-                          props.testId !== undefined
-                            ? `${props.testId}-badge-${item.id}`
-                            : undefined
-                        }
-                      >
-                        <TextPrimitive
-                          as="span"
-                          style={{
-                            fontFamily: uiFontFamily,
-                            fontSize: 10,
-                            lineHeight: "12px",
-                            fontWeight: weights.semibold,
-                            fontVariantNumeric: "tabular-nums",
-                            color: schemeTokens.ramps[tone].onSolid,
-                          }}
-                        >
-                          {badgeText}
-                        </TextPrimitive>
-                      </TextPrimitive>
-                    ) : null}
+                    {isExpanded ? badge : null}
                   </PressablePrimitive>
                 </Box>
               );

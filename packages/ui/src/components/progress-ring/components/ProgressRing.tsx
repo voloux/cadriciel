@@ -4,6 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useAnimatedNumber, useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { ProgressRingController } from "../controllers/progress_ring_controller.js";
@@ -50,6 +51,7 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
   const { size, strokeWidth, center, radius, circumference, clampedValue } = state;
 
   const ramp = schemeTokens.ramps[tone];
+  const trackColor = TonalFillResolver.resolve(schemeTokens, "medium", tone);
 
   const animatedValue = useAnimatedNumber(clampedValue, {
     disabled: indeterminate || isMotionReduced,
@@ -75,14 +77,14 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
         endAngleDeg: 110,
       });
       return [
-        { d: trackPath, stroke: ramp.step4, strokeWidth, strokeLinecap: lineCap },
+        { d: trackPath, stroke: trackColor, strokeWidth, strokeLinecap: lineCap },
         { d: indeterminateArc, stroke: ramp.step9, strokeWidth, strokeLinecap: lineCap },
       ];
     }
 
     const dashOffset = circumference * (1 - clampedValue / 100);
     return [
-      { d: trackPath, stroke: ramp.step4, strokeWidth, strokeLinecap: lineCap },
+      { d: trackPath, stroke: trackColor, strokeWidth, strokeLinecap: lineCap },
       {
         d: trackPath,
         stroke: ramp.step9,
@@ -103,7 +105,7 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
     circumference,
     indeterminate,
     clampedValue,
-    ramp.step4,
+    trackColor,
     ramp.step9,
     strokeWidth,
     lineCap,

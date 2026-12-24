@@ -1,7 +1,7 @@
 import { Fragment, useContext, useMemo } from "react";
 import { View } from "react-native";
 
-import { InheritedTextStyleContext, VolouxContext } from "@voloux/ui/surface";
+import { InheritedTextStyleContext, VolouxContext, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { VectorRendererAdapterContext } from "../context/vector_renderer_adapter_context.js";
@@ -23,9 +23,10 @@ export function VectorCanvas(props: VectorCanvasProps): ReactElement {
     volouxCtx?.activeTokens.foreground,
   );
 
+  const surfaceVariables = useSurfaceVariables();
   const resolvedPaths = useMemo(
-    () => VectorCanvasController.resolveNativePaths(paths, fallbackColor),
-    [paths, fallbackColor],
+    () => VectorCanvasController.resolveNativePaths(paths, fallbackColor, surfaceVariables),
+    [paths, fallbackColor, surfaceVariables],
   );
 
   const nativeStyle: ViewStyle = useMemo(() => {

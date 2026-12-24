@@ -17,6 +17,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
@@ -310,6 +311,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         {showClear ? (
           <PressablePrimitive
             ariaLabel={messages.clearSearch}
+            expandHitTarget
             onPress={handleClear}
             style={{
               display: "inline-flex",
@@ -365,7 +367,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         >
           {suggestions.map((query, index) => (
             <SearchSuggestionRow
-              activeBackground={schemeTokens.ramps.brand.step3}
+              activeBackground={TonalFillResolver.resolve(schemeTokens, "subtle", "brand")}
               borderRadius={tokens.radii.sm}
               durationScale={config.motion.durationScale}
               fontFamily={fontFamily}

@@ -1,3 +1,6 @@
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
+
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
@@ -67,9 +70,9 @@ export class DataTableStyleResolver {
     const pinnedShadowColor = scheme === "dark" ? "rgba(0, 0, 0, 0.45)" : "rgba(0, 0, 0, 0.12)";
     const resolvedRowBg =
       rowBgColor === undefined || rowBgColor === "transparent"
-        ? schemeTokens.ramps.neutral.step1
+        ? BackdropColorResolver.resolve(schemeTokens)
         : rowBgColor;
-    const bgColor = isHeader ? schemeTokens.ramps.neutral.step2 : resolvedRowBg;
+    const bgColor = isHeader ? TonalFillResolver.resolve(schemeTokens) : resolvedRowBg;
 
     if (col.pinned === "left") {
       return {

@@ -16,6 +16,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
@@ -294,7 +295,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
                 borderRadius: tokens.radii.full,
                 borderWidth: 0,
                 backgroundColor: state.clearHovered
-                  ? schemeTokens.ramps.neutral.step4
+                  ? TonalFillResolver.resolve(schemeTokens)
                   : "transparent",
                 boxShadow: state.clearFocused ? focusRingShadow : undefined,
                 outline: "none",

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useMemo } from "react";
 import { View } from "react-native";
 
-import { InheritedTextStyleContext } from "@voloux/ui/surface";
+import { InheritedTextStyleContext, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { BoxController } from "../controllers/box_controller.js";
@@ -48,9 +48,10 @@ export function Box(props: BoxProps): ReactElement {
     ],
   );
 
+  const surfaceVariables = useSurfaceVariables();
   const normalized = useMemo(
-    () => NativeStyleNormalizerController.normalizeViewStyle(props.style),
-    [props.style],
+    () => NativeStyleNormalizerController.normalizeViewStyle(props.style, "ltr", surfaceVariables),
+    [props.style, surfaceVariables],
   );
   const nativeStyle: ViewStyle | undefined =
     props.style !== undefined ? normalized.viewStyle : undefined;

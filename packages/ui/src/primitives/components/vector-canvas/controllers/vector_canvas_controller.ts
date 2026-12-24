@@ -24,8 +24,9 @@ export class VectorCanvasController extends BaseController<VectorCanvasState, Ve
   static resolveNativePaths(
     paths: readonly VectorPathCommand[],
     fallbackColor: string,
+    variables?: Readonly<Record<string, string>>,
   ): readonly VectorPathCommand[] {
-    return VectorCanvasModel.resolveNativePaths(paths, fallbackColor);
+    return VectorCanvasModel.resolveNativePaths(paths, fallbackColor, variables);
   }
 
   static resolvePathStyle(cmd: VectorPathCommand): Record<string, unknown> | undefined {

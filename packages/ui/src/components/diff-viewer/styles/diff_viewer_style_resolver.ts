@@ -1,8 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  MicroTextStyleResolver,
   SegmentedStyleResolver,
 } from "../../../shared/index.js";
 
@@ -60,7 +62,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       gridTemplateColumns: `${String(splitPercent)}% ${String(100 - splitPercent)}%`,
       width: "100%",
       outline: isActiveHunk ? `1px solid ${schemeTokens.ramps.brand.step8}` : undefined,
-      backgroundColor: isHovered ? schemeTokens.ramps.neutral.step2 : "transparent",
+      backgroundColor: isHovered ? TonalFillResolver.resolve(schemeTokens) : "transparent",
       transition: reducedMotion
         ? undefined
         : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -95,7 +97,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       height: 18,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "xs"),
       borderWidth: 0,
-      backgroundColor: schemeTokens.ramps.brand.step3,
+      backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
       cursor: "pointer",
       flexShrink: 0,
       opacity: visible ? 1 : 0,
@@ -135,9 +137,9 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
 
       let effectiveRowBg = baseBg;
       if (isDragSelected) {
-        effectiveRowBg = schemeTokens.ramps.brand.step3;
+        effectiveRowBg = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
       } else if (baseBg === "transparent" && isHovered) {
-        effectiveRowBg = schemeTokens.ramps.neutral.step2;
+        effectiveRowBg = TonalFillResolver.resolve(schemeTokens);
       }
 
       return {
@@ -250,7 +252,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       },
       splitHudTextStyle: {
         fontFamily: monoFont,
-        fontSize: 10,
+        fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.ramps.neutral.step1,
       },
@@ -259,7 +261,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         justifyContent: "center",
         paddingBlock: space1,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
         borderWidth: 0,
         borderTopWidth: 1,
         borderBottomWidth: 1,

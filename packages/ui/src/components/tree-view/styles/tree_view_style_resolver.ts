@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SchemeTokenSet } from "@voloux/ui/tokens";
@@ -42,7 +43,7 @@ export class TreeViewStyleResolver extends BaseStyleResolver<
     }
     if (position === "inside") {
       return {
-        backgroundColor: schemeTokens.ramps.brand.step3,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         boxShadow: `inset 0 0 0 1.5px ${schemeTokens.ramps.brand.step9}`,
       };
     }
@@ -55,10 +56,10 @@ export class TreeViewStyleResolver extends BaseStyleResolver<
     schemeTokens: SchemeTokenSet,
   ): string {
     if (isSelected) {
-      return schemeTokens.ramps.brand.step3;
+      return TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
     }
     if (isHovered) {
-      return schemeTokens.ramps.neutral.step2;
+      return TonalFillResolver.resolve(schemeTokens);
     }
     return "transparent";
   }

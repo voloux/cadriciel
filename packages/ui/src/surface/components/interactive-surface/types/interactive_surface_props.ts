@@ -18,6 +18,14 @@ export interface InteractiveSurfaceProps {
   readonly invalid?: boolean | undefined;
   /** Keeps a neutral soft fill visible on a surface of the same color. */
   readonly distinct?: boolean | undefined;
+  /**
+   * Lays the control out like a block element: it fills its container, and hugs its content next to
+   * others in a row. Native views always do.
+   */
+  readonly block?: boolean | undefined;
+  readonly tilt?: boolean | undefined;
+  readonly sheen?: boolean | undefined;
+  readonly pointerAngle?: number | undefined;
   readonly expandHitTarget?: boolean | undefined;
   readonly onPress?: (() => void) | undefined;
   readonly onHoverChange?: ((hovered: boolean) => void) | undefined;

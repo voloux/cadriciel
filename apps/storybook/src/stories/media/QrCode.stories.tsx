@@ -85,7 +85,7 @@ export const ErrorCorrectionLevels: Story = {
             size={144}
             value="https://voloux.dev/verify/session-8492"
           />
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Level {level}
           </Text>
         </Stack>
@@ -108,7 +108,7 @@ export const RoundedAndBranded: Story = {
           size={192}
           value="https://voloux.dev/app/invite/team-alpha"
         />
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Rounded + Center Logo
         </Text>
       </Stack>
@@ -123,7 +123,7 @@ export const RoundedAndBranded: Story = {
           size={192}
           value="otpauth://totp/Voloux:alex@voloux.dev?secret=JBSWY3DPEHPK3PXP"
         />
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Inverted Palette + Quiet Zone
         </Text>
       </Stack>

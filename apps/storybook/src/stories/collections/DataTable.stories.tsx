@@ -267,7 +267,7 @@ export const InteractiveSelectionAndExport: Story = {
 
     return (
       <Stack gap="3">
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Selected rows: {selectedIds.length > 0 ? selectedIds.join(", ") : "None"}
         </Text>
         <DataTable<ServiceRow>
@@ -308,7 +308,7 @@ export const ExpandableRows: Story = {
           <Text size="xs" weight="semibold">
             {row.name} — Diagnostic Summary
           </Text>
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Maintained by {row.owner} in {row.region}. Current P95 latency is {row.latencyMs} ms.
           </Text>
         </Stack>

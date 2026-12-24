@@ -17,6 +17,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
@@ -211,7 +212,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             borderWidth: 0,
             borderBottomWidth: 1,
             borderStyle: "solid",
-            borderBottomColor: fieldTokens.ramps.neutral.step5,
+            borderBottomColor: fieldTokens.borderSubtle,
           }}
         >
           <Box ariaLabel="Editor view mode" role="tablist" style={segmented.trackStyle}>
@@ -292,7 +293,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: isShortcutHovered
-                      ? fieldTokens.ramps.neutral.step3
+                      ? TonalFillResolver.resolve(fieldTokens)
                       : "transparent",
                     color: isShortcutHovered
                       ? fieldTokens.ramps.neutral.step12
@@ -332,7 +333,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                 borderWidth: 0,
                 borderInlineEndWidth: activeMode === "split" ? 1 : 0,
                 borderStyle: "solid",
-                borderInlineEndColor: fieldTokens.ramps.neutral.step5,
+                borderInlineEndColor: fieldTokens.borderSubtle,
                 animation: reducedMotion
                   ? undefined
                   : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
@@ -413,7 +414,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             borderWidth: 0,
             borderTopWidth: 1,
             borderStyle: "solid",
-            borderTopColor: fieldTokens.ramps.neutral.step5,
+            borderTopColor: fieldTokens.borderSubtle,
           }}
         >
           <TextPrimitive

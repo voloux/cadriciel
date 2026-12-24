@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
@@ -95,7 +96,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
       sansFont,
       ownBubbleBackground: schemeTokens.ramps.brand.step9,
       ownBubbleForeground: schemeTokens.ramps.brand.onSolid,
-      otherBubbleBackground: schemeTokens.ramps.neutral.step3,
+      otherBubbleBackground: TonalFillResolver.resolve(schemeTokens),
       otherBubbleForeground: schemeTokens.foreground,
       brandAccentColor: schemeTokens.ramps.brand.step11,
       mutedColor: schemeTokens.foregroundMuted,
@@ -182,7 +183,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         paddingInline: tokens.spacing["3"] ?? 12,
         paddingBlock: tokens.spacing["2"] ?? 8,
         borderRadius: tokens.radii.full,
-        backgroundColor: schemeTokens.ramps.neutral.step3,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
         alignSelf: "flex-start",
         opacity: typingEntered ? 1 : 0,
         transform: typingEntered
@@ -226,7 +227,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: schemeTokens.ramps.brand.step7,
-        backgroundColor: schemeTokens.ramps.brand.step3,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         color: schemeTokens.ramps.brand.step11,
         cursor: "pointer",
       },

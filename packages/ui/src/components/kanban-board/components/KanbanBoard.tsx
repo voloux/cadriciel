@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -181,7 +182,9 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
               opacity: isDraggingColumn ? 0.9 : 1,
               position: isDraggingColumn ? "relative" : undefined,
               zIndex: isDraggingColumn ? 6 : undefined,
-              backgroundColor: isColumnDropTarget ? schemeTokens.ramps.brand.step2 : undefined,
+              backgroundColor: isColumnDropTarget
+                ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+                : undefined,
               transition: reducedMotion
                 ? undefined
                 : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -643,7 +646,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               outlineStyle: "none",
                               backgroundColor:
                                 state.hoveredBtnKey === `left-${card.id}` && canMoveLeft
-                                  ? schemeTokens.ramps.neutral.step3
+                                  ? TonalFillResolver.resolve(schemeTokens)
                                   : "transparent",
                               boxShadow:
                                 state.focusedBtnKey === `left-${card.id}`
@@ -709,7 +712,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               outlineStyle: "none",
                               backgroundColor:
                                 state.hoveredBtnKey === `right-${card.id}` && canMoveRight
-                                  ? schemeTokens.ramps.neutral.step3
+                                  ? TonalFillResolver.resolve(schemeTokens)
                                   : "transparent",
                               boxShadow:
                                 state.focusedBtnKey === `right-${card.id}`

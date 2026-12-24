@@ -1,3 +1,5 @@
+import { CssVariableResolver } from "./css_variable_resolver.js";
+
 import type { CSSProperties } from "react";
 
 export class NativeSurfaceStyleNormalizer {
@@ -82,10 +84,14 @@ export class NativeSurfaceStyleNormalizer {
 
   static readonly #WEB_UNIT_PATTERN = /calc\(|\d(?:d|s|l)?v[wh]\b/i;
 
-  static normalize(extraStyle: CSSProperties | Record<string, unknown>): Record<string, unknown> {
+  static normalize(
+    extraStyle: CSSProperties | Record<string, unknown>,
+    variables?: Readonly<Record<string, string>>,
+  ): Record<string, unknown> {
     const normalized: Record<string, unknown> = {};
     const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(extraStyle);
-    for (const [rawKey, value] of entries) {
+    for (const [rawKey, rawValue] of entries) {
+      const value = CssVariableResolver.resolve(rawValue, variables);
       if (value === undefined || NativeSurfaceStyleNormalizer.#isStrippedWebKey(rawKey)) {
         continue;
       }
@@ -125,7 +131,10 @@ export class NativeSurfaceStyleNormalizer {
     return false;
   }
 
-  normalize(extraStyle: CSSProperties | Record<string, unknown>): Record<string, unknown> {
-    return NativeSurfaceStyleNormalizer.normalize(extraStyle);
+  normalize(
+    extraStyle: CSSProperties | Record<string, unknown>,
+    variables?: Readonly<Record<string, string>>,
+  ): Record<string, unknown> {
+    return NativeSurfaceStyleNormalizer.normalize(extraStyle, variables);
   }
 }

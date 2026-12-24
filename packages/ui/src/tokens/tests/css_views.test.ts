@@ -112,4 +112,22 @@ await describe("WebCssView and RuntimeCssView", async () => {
     });
     assert.ok(alwaysGlow.includes("--vx-focus-ring-pointer-glow: 0 0"));
   });
+
+  await it("extends small press targets to 24px, and to the configured size for touch", () => {
+    const css = RuntimeCssView.render();
+    const area = '[data-vx-hit-expand="true"]::after';
+    assert.ok(ruleBody(css, area).includes("min(24px, var(--vx-touch-target-min, 44px))"));
+    const touch = cssFrom(css, "@media (pointer: coarse)");
+    assert.ok(ruleBody(touch, area).includes("max(100%, var(--vx-touch-target-min, 44px))"));
+  });
+
+  await it("publishes the fills of the page for each scheme", () => {
+    const css = renderCss({ preset: "flat" });
+    for (const name of ["--vx-fill-subtle", "--vx-fill-strong", "--vx-fill-brand-subtle"]) {
+      const values = [...css.matchAll(new RegExp(`${name}: (#[0-9a-f]{6});`, "gu"))].map(
+        (match) => match[1],
+      );
+      assert.ok(new Set(values).size >= 2, `${name}: ${values.join(", ")}`);
+    }
+  });
 });

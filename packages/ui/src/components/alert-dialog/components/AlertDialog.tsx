@@ -19,6 +19,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
@@ -286,7 +287,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     width: 36,
                     height: 36,
                     borderRadius: tokens.radii.md,
-                    backgroundColor: schemeTokens.ramps[tone].step3,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
                     flexShrink: 0,
                   }}
                 >

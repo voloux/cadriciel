@@ -1,3 +1,5 @@
+import { TonalFillResolver } from "@voloux/ui/tokens";
+
 import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
@@ -39,9 +41,9 @@ export class RichTextEditorStyleResolver {
       linkColor: schemeTokens.ramps.brand.step11,
       markerColor: schemeTokens.foregroundMuted,
       syntaxColor: schemeTokens.ramps.neutral.step9,
-      codeBackground: schemeTokens.ramps.neutral.step3,
+      codeBackground: TonalFillResolver.resolve(schemeTokens),
       codeColor: schemeTokens.ramps.neutral.step12,
-      codeBlockBackground: schemeTokens.ramps.neutral.step2,
+      codeBlockBackground: TonalFillResolver.resolve(schemeTokens),
       codeBlockBorder: schemeTokens.borderSubtle,
       quoteBorderColor: schemeTokens.ramps.brand.step7,
       quoteColor: schemeTokens.foregroundMuted,
@@ -79,17 +81,12 @@ export class RichTextEditorStyleResolver {
       borderWidth: 0,
       borderBottomWidth: 1,
       borderStyle: "solid",
-      borderBottomColor: schemeTokens.ramps.neutral.step5,
+      borderBottomColor: schemeTokens.borderSubtle,
     };
   }
 
   static toolbarSeparatorStyle(schemeTokens: SchemeTokenSet): PrimitiveStyle {
-    return {
-      width: 1,
-      height: 18,
-      marginInline: 4,
-      backgroundColor: schemeTokens.ramps.neutral.step5,
-    };
+    return { width: 1, height: 18, marginInline: 4, backgroundColor: schemeTokens.borderSubtle };
   }
 
   static toolbarButtonStyle(options: {
@@ -112,7 +109,7 @@ export class RichTextEditorStyleResolver {
       backgroundColor = hovered && enabled ? brand.step5 : brand.step4;
       color = brand.step11;
     } else if (hovered && enabled) {
-      backgroundColor = neutral.step3;
+      backgroundColor = TonalFillResolver.resolve(schemeTokens);
       color = neutral.step12;
     }
     return {
@@ -154,8 +151,8 @@ export class RichTextEditorStyleResolver {
       borderWidth: 0,
       borderBottomWidth: 1,
       borderStyle: "solid",
-      borderBottomColor: schemeTokens.ramps.neutral.step5,
-      backgroundColor: schemeTokens.ramps.neutral.step2,
+      borderBottomColor: schemeTokens.borderSubtle,
+      backgroundColor: "transparent",
     };
   }
 
@@ -208,7 +205,7 @@ export class RichTextEditorStyleResolver {
       borderWidth: 0,
       borderTopWidth: 1,
       borderStyle: "solid",
-      borderTopColor: schemeTokens.ramps.neutral.step4,
+      borderTopColor: schemeTokens.borderSubtle,
     };
   }
 
@@ -265,7 +262,9 @@ export class RichTextEditorStyleResolver {
       paddingInline: 8,
       borderRadius: tokens.radii.sm,
       borderWidth: 0,
-      backgroundColor: highlighted ? schemeTokens.ramps.brand.step3 : "transparent",
+      backgroundColor: highlighted
+        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+        : "transparent",
       cursor: "pointer",
       textAlign: "start",
     };

@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver, HeadingTextStyleResolver } from "../../../shared/index.js";
 
@@ -71,7 +72,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         paddingInline: space2,
         paddingBlock: 2,
         borderRadius: tokens.radii.full,
-        backgroundColor: schemeTokens.ramps.brand.step3,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         animation: reducedMotion
           ? undefined
           : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",

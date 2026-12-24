@@ -491,6 +491,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
             <PressablePrimitive
               ariaLabel={state.showRemaining ? "Show elapsed time" : "Show remaining time"}
               ariaPressed={state.showRemaining}
+              expandHitTarget
               onPress={() => {
                 controller.toggleRemainingTime();
               }}

@@ -229,7 +229,7 @@ export const FullWidthAndTones: Story = {
 export const RtlDirection: Story = {
   name: "RTL Direction",
   render: () => (
-    <div dir="rtl">
+    <VolouxProvider config={{ layout: { direction: "rtl" } }}>
       <Tabs
         ariaLabel="أقسام المشروع"
         defaultValue="overview"
@@ -265,7 +265,7 @@ export const RtlDirection: Story = {
         ]}
         variant="pill"
       />
-    </div>
+    </VolouxProvider>
   ),
 };
 

@@ -2,6 +2,7 @@ import { BaseController } from "@voloux/ui/core";
 import {
   ColorSpaceController,
   ContrastGuardModel,
+  TonalFillResolver,
   TokenCompilerController,
 } from "@voloux/ui/tokens";
 
@@ -28,8 +29,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
   static readonly #EDGELESS_ELEVATION: ReadonlySet<
     ResolvedVolouxConfig["surface"]["elevation"]["model"]
   > = new Set(["none", "hover-lift", "ambient-glow"]);
-  /** Contrast from which a fill or border is told apart from the color next to it. */
-  static readonly #VISIBLE_FILL_RATIO = 1.06;
+  /** Contrast from which a border is told apart from the color next to it. */
   static readonly #VISIBLE_EDGE_RATIO = 1.15;
 
   constructor(
@@ -74,7 +74,12 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
 
     // Layer 3: Refraction, specular highlight, Fresnel perimeter rim & border
     const angle = SurfaceRecipeController.#resolveLightAngle(config, coords);
-    const border = SurfaceRecipeController.#resolveBorder(schemeTokens, config, coords);
+    const border = SurfaceRecipeController.#outlineWell(
+      SurfaceRecipeController.#resolveBorder(schemeTokens, config, coords),
+      layer1.backgroundColor,
+      schemeTokens,
+      coords,
+    );
     const specularGradient = SurfaceRecipeController.#resolveSpecularGradient(
       config,
       coords,
@@ -96,7 +101,11 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     const elevation = SurfaceRecipeController.#resolveElevation(schemeTokens, config, coords);
     const focusRingShadow =
       coords.focused === true || coords.state === "focus"
-        ? FocusRingShadowResolver.resolve(config.interaction.focusRing, schemeTokens)
+        ? FocusRingShadowResolver.resolve(
+            config.interaction.focusRing,
+            schemeTokens,
+            coords.backdrop,
+          )
         : null;
     const transform = SurfaceRecipeController.#resolveTransform(config, coords);
     const noiseOpacity =
@@ -130,15 +139,23 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     const innerRadius =
       borderRadius > 0 ? Math.max(Math.min(radiusFloor, borderRadius), rawInnerRadius) : 0;
 
+    const backgroundColor = SurfaceRecipeController.#separateFromBackdrop(
+      layer1.backgroundColor,
+      border,
+      schemeTokens,
+      config,
+      coords,
+    );
+
     return {
-      backgroundColor: SurfaceRecipeController.#separateFromBackdrop(
-        layer1.backgroundColor,
-        border,
+      backgroundColor,
+      foregroundColor: SurfaceRecipeController.#resolveReadableInk(
+        layer1.foregroundColor,
+        backgroundColor,
         schemeTokens,
         config,
         coords,
       ),
-      foregroundColor: layer1.foregroundColor,
       borderColor: border.borderColor,
       borderWidth: border.borderWidth,
       borderStyle: border.borderStyle,
@@ -163,8 +180,81 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
   }
 
   /**
-   * Cards and neutral soft buttons share one fill. On a card, a button without a visible border or
-   * shadow would show only its label, so its fill steps away from the card instead.
+   * The text color of a tone is chosen for the page. Tints add up when a badge sits on a card of
+   * the same tone, so there the text takes the tone's strongest step if the usual one gets too
+   * faint.
+   */
+  static #resolveReadableInk(
+    ink: string,
+    fill: string,
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    coords: SurfaceCoordinates,
+  ): string {
+    const { step11, step12 } = schemeTokens.ramps[coords.tone];
+    if (coords.tone === "neutral" || coords.emphasis === "solid" || ink !== step11) {
+      return ink;
+    }
+    const painted = BackdropColorResolver.flatten(fill, coords.backdrop ?? schemeTokens.canvas);
+    return new ContrastGuardModel(config.color.contrast).passes(ink, painted, "text")
+      ? ink
+      : step12;
+  }
+
+  /**
+   * A text field or a switcher track is often as light or as dark as the page it is set into. Its
+   * hairline is then the only thing that shows where it is, so it takes the ramp's border colors
+   * when the configured one cannot be seen there. A border color set by the brand stays as it is.
+   */
+  static #outlineWell<
+    TBorder extends Pick<SurfaceRecipe, "borderColor" | "borderStyle" | "borderWidth">,
+  >(
+    border: TBorder,
+    fill: string,
+    schemeTokens: SchemeTokenSet,
+    coords: SurfaceCoordinates,
+  ): TBorder {
+    const backdrop = coords.backdrop ?? schemeTokens.canvas;
+    if (
+      coords.tier !== "recessed" ||
+      coords.tone !== "neutral" ||
+      coords.emphasis === "ghost" ||
+      border.borderStyle === "none" ||
+      border.borderWidth === 0 ||
+      schemeTokens.hasCustomBorder ||
+      SurfaceRecipeController.#isFillVisibleOn(fill, backdrop) ||
+      SurfaceRecipeController.#isEdgeVisibleOn(
+        // A translucent border is painted over the fill of its own surface.
+        BackdropColorResolver.flatten(
+          border.borderColor,
+          BackdropColorResolver.flatten(fill, backdrop),
+        ),
+        backdrop,
+      )
+    ) {
+      return border;
+    }
+    const { neutral } = schemeTokens.ramps;
+    const isActiveEdge = coords.state === "hover" || coords.state === "press";
+    return { ...border, borderColor: isActiveEdge ? neutral.step7 : neutral.step6 };
+  }
+
+  static #isFillVisibleOn(fill: string, backdrop: string): boolean {
+    return TonalFillResolver.isVisibleOn(BackdropColorResolver.flatten(fill, backdrop), backdrop);
+  }
+
+  static #isEdgeVisibleOn(color: string, backdrop: string): boolean {
+    const painted = BackdropColorResolver.flatten(color, backdrop);
+    return (
+      new ContrastGuardModel().computeWcagRatio(painted, backdrop) >=
+      SurfaceRecipeController.#VISIBLE_EDGE_RATIO
+    );
+  }
+
+  /**
+   * Cards and neutral parts share one fill. On a card, a button without a visible border or shadow
+   * would show only its label, a borderless field only its placeholder, and a plain button would
+   * not react to the pointer, so their fill steps away from the card instead.
    */
   static #separateFromBackdrop(
     fill: string,
@@ -174,58 +264,51 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     coords: SurfaceCoordinates,
   ): string {
     const { backdrop, emphasis, tone } = coords;
-    const { elevation } = config.surface;
     if (
       backdrop === undefined ||
-      emphasis !== "soft" ||
-      tone !== "neutral" ||
-      (elevation.intensity > 0 && !SurfaceRecipeController.#EDGELESS_ELEVATION.has(elevation.model))
+      (tone !== "neutral" && tone !== "brand") ||
+      fill === "transparent"
     ) {
       return fill;
     }
-    const guard = new ContrastGuardModel();
+    const fills = TonalFillResolver.resolveOn(schemeTokens, backdrop, config.color.contrast, tone);
+    const isPressed = coords.state === "press";
+    if (emphasis === "ghost") {
+      return isPressed ? fills.medium : fills.subtle;
+    }
+    const { elevation } = config.surface;
+    // The shadow of a well falls inside it, so it never draws the outline.
+    const isOutlinedByShadow =
+      coords.tier !== "recessed" &&
+      elevation.intensity > 0 &&
+      !SurfaceRecipeController.#EDGELESS_ELEVATION.has(elevation.model);
+    if (
+      emphasis !== "soft" ||
+      (coords.distinct !== true && coords.tier !== "recessed") ||
+      isOutlinedByShadow
+    ) {
+      return fill;
+    }
     const restFill = SurfaceRecipeController.#resolveLayer1Colors(
       schemeTokens,
       config,
       { ...coords, state: "rest", selected: false },
       coords.reducedTransparency === true,
     ).backgroundColor;
-    const isFillVisible =
-      guard.computeWcagRatio(BackdropColorResolver.flatten(restFill, backdrop), backdrop) >=
-      SurfaceRecipeController.#VISIBLE_FILL_RATIO;
+    const isFillVisible = SurfaceRecipeController.#isFillVisibleOn(restFill, backdrop);
     const isBorderVisible =
       border.borderStyle !== "none" &&
       border.borderWidth > 0 &&
-      guard.computeWcagRatio(
-        BackdropColorResolver.flatten(border.borderColor, backdrop),
-        backdrop,
-      ) >= SurfaceRecipeController.#VISIBLE_EDGE_RATIO;
+      SurfaceRecipeController.#isEdgeVisibleOn(border.borderColor, backdrop);
     if (isFillVisible || isBorderVisible) {
       return fill;
     }
-
-    let step = 0.045;
-    if (coords.state === "press") {
-      step = 0.105;
-    } else if (
-      coords.state === "hover" ||
-      coords.state === "selected" ||
-      coords.selected === true
-    ) {
-      step = 0.075;
+    if (isPressed) {
+      return fills.strong;
     }
-    const behind = ColorSpaceController.parseToOklch(backdrop);
-    // Pure white and gray cards have no tint of their own, so the fill takes the brand's neutral.
-    const tint =
-      behind.c < 0.004
-        ? ColorSpaceController.parseToOklch(schemeTokens.ramps.neutral.step4)
-        : behind;
-    return ColorSpaceController.oklchToSrgbHex({
-      l: behind.l > 0.5 ? behind.l - step : behind.l + step,
-      c: tint.c,
-      h: tint.h,
-      alpha: 1,
-    });
+    const isHighlighted =
+      coords.state === "hover" || coords.state === "selected" || coords.selected === true;
+    return isHighlighted ? fills.medium : fills.subtle;
   }
 
   static #getTierElevationMultiplier(tier: SurfaceTier): number {

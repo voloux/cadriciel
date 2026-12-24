@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
@@ -37,7 +38,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
     const monoFont = config.typography.fontFamily.mono.join(", ");
 
     let statusColor = schemeTokens.ramps.brand.step11;
-    let statusBg = schemeTokens.ramps.brand.step3;
+    let statusBg = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
     if (status === "complete") {
       statusColor = schemeTokens.ramps.success.step11;
       statusBg = schemeTokens.ramps.success.step3;
@@ -108,14 +109,14 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
     if (state.selectedFeedback === "positive") {
       positiveBg = schemeTokens.ramps.success.step3;
     } else if (state.hoveredAction === "positive") {
-      positiveBg = schemeTokens.ramps.neutral.step3;
+      positiveBg = TonalFillResolver.resolve(schemeTokens);
     }
 
     let negativeBg = "transparent";
     if (state.selectedFeedback === "negative") {
       negativeBg = schemeTokens.ramps.danger.step3;
     } else if (state.hoveredAction === "negative") {
-      negativeBg = schemeTokens.ramps.neutral.step3;
+      negativeBg = TonalFillResolver.resolve(schemeTokens);
     }
 
     const baseActionButtonStyle: PrimitiveStyle = {
@@ -161,7 +162,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         padding: tokens.spacing["2"] ?? 8,
         borderRadius: tokens.radii.md,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
       },
       reasoningToggleStyle: {
         display: "flex",
@@ -250,7 +251,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: schemeTokens.ramps.brand.step7,
-        backgroundColor: schemeTokens.ramps.brand.step3,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         cursor: "pointer",
       },
       citationLabelStyle: {
@@ -278,13 +279,15 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
       copyButtonStyle: {
         ...baseActionButtonStyle,
         backgroundColor:
-          state.hoveredAction === "copy" ? schemeTokens.ramps.neutral.step3 : "transparent",
+          state.hoveredAction === "copy" ? TonalFillResolver.resolve(schemeTokens) : "transparent",
         boxShadow: state.focusedAction === "copy" ? focusRingShadow : undefined,
       },
       regenerateButtonStyle: {
         ...baseActionButtonStyle,
         backgroundColor:
-          state.hoveredAction === "regenerate" ? schemeTokens.ramps.neutral.step3 : "transparent",
+          state.hoveredAction === "regenerate"
+            ? TonalFillResolver.resolve(schemeTokens)
+            : "transparent",
         boxShadow: state.focusedAction === "regenerate" ? focusRingShadow : undefined,
       },
       feedbackGroupStyle: {

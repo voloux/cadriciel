@@ -104,6 +104,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
         <Box style={styles.reasoningCardStyle}>
           <PressablePrimitive
             ariaExpanded={state.reasoningExpanded}
+            expandHitTarget
             onPress={() => {
               controller.toggleReasoning();
             }}
@@ -245,6 +246,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
         >
           <PressablePrimitive
             ariaLabel={copied ? "Copied message" : "Copy message"}
+            expandHitTarget
             onBlur={() => {
               controller.setFocusedAction(null);
             }}

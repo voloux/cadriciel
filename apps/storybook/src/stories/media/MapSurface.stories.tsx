@@ -132,7 +132,7 @@ const InteractiveSelectionAndZoomDemo = () => {
         width={600}
         zoom={zoom}
       />
-      <Text size="sm" tone="secondary">
+      <Text muted size="sm">
         Zoom: {zoom} | Selected: {activeMarker !== undefined ? activeMarker.label : "None"}
       </Text>
     </Stack>

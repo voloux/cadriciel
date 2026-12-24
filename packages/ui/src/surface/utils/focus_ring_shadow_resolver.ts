@@ -13,14 +13,17 @@ export class FocusRingShadowResolver {
   static readonly #GLOW_ALPHA = 0.45;
   static readonly #DOUBLE_SEPARATOR_PX = 2;
 
-  /** Ring around an element, honoring `width`, `offset` (negative values move inside), and `style`. */
+  /**
+   * Ring around an element, honoring `width`, `offset` (negative values move inside), and `style`.
+   * `gap` is the color between element and ring: by default, that of the nearest surface.
+   */
   static resolve(
     focusRing: ResolvedVolouxConfig["interaction"]["focusRing"],
     schemeTokens: SchemeTokenSet,
+    gap = BackdropColorResolver.resolve(schemeTokens),
   ): string {
     const { width, offset, style } = focusRing;
     const ring = schemeTokens.focusRing;
-    const gap = BackdropColorResolver.resolve(schemeTokens);
     const layers: string[] = [];
 
     if (offset < 0) {

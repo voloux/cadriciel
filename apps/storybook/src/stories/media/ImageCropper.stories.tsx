@@ -121,7 +121,7 @@ const ControlledCropReadoutDemo = () => {
         straightenAngle={crop.straightenAngle}
         zoom={crop.zoom}
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         Zoom: {crop.zoom.toFixed(2)}x | Rotation: {crop.rotation}deg | Straighten:{" "}
         {crop.straightenAngle}deg | Offset: ({Math.round(crop.offsetX)}, {Math.round(crop.offsetY)})
       </Text>

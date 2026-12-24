@@ -11,7 +11,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import { TonalFillResolver, TokenCompilerController } from "@voloux/ui/tokens";
 
 import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { DropdownMenuPanelController } from "../controllers/dropdown_menu_panel_controller.js";
@@ -197,7 +197,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
           const itemColor = isDanger ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground;
           const highlightedBg = isDanger
             ? schemeTokens.ramps.danger.step3
-            : schemeTokens.ramps.neutral.step4;
+            : TonalFillResolver.resolve(schemeTokens, "medium");
 
           return (
             <Box

@@ -67,7 +67,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
   const isEffectivelyDisabled = isDisabled || isLoading;
   const actions = props.actions ?? [];
   const hasActions = actions.length > 0;
-  const isDefaultPlusIcon = props.icon === "plus" || props.icon === undefined;
+  const isPlusIcon = props.icon === undefined || props.icon === "plus" || props.icon === "plus-lg";
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const showLabel =
     props.extended === true &&
@@ -336,9 +336,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                         alignItems: "center",
                         justifyContent: "center",
                         transform:
-                          dialOpen && hasActions && isDefaultPlusIcon
-                            ? "rotate(45deg)"
-                            : "rotate(0deg)",
+                          dialOpen && hasActions && isPlusIcon ? "rotate(45deg)" : "rotate(0deg)",
                         transition: reducedMotion
                           ? undefined
                           : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",

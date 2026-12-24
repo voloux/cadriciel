@@ -11,6 +11,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -187,7 +188,9 @@ export function Calendar(props: CalendarProps): ReactElement {
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
-                state.navHovered === "prev" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                state.navHovered === "prev"
+                  ? TonalFillResolver.resolve(schemeTokens)
+                  : "transparent",
               boxShadow: state.navFocused === "prev" ? focusRingShadow : undefined,
               outline: "none",
               cursor: "pointer",
@@ -230,7 +233,9 @@ export function Calendar(props: CalendarProps): ReactElement {
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
-                state.navHovered === "title" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                state.navHovered === "title"
+                  ? TonalFillResolver.resolve(schemeTokens)
+                  : "transparent",
               boxShadow: state.navFocused === "title" ? focusRingShadow : undefined,
               outline: "none",
               cursor: "pointer",
@@ -291,7 +296,9 @@ export function Calendar(props: CalendarProps): ReactElement {
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
-                state.navHovered === "next" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                state.navHovered === "next"
+                  ? TonalFillResolver.resolve(schemeTokens)
+                  : "transparent",
               boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
               outline: "none",
               cursor: "pointer",
@@ -625,7 +632,7 @@ export function Calendar(props: CalendarProps): ReactElement {
             if (isCurrent) {
               monthBg = schemeTokens.ramps[tone].step9;
             } else if (isHovered) {
-              monthBg = schemeTokens.ramps.neutral.step3;
+              monthBg = TonalFillResolver.resolve(schemeTokens);
             }
             return (
               <PressablePrimitive
@@ -694,7 +701,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               yearBg = schemeTokens.ramps[tone].step9;
               yearColor = schemeTokens.ramps[tone].onSolid;
             } else if (isHovered) {
-              yearBg = schemeTokens.ramps.neutral.step3;
+              yearBg = TonalFillResolver.resolve(schemeTokens);
             }
             return (
               <PressablePrimitive
@@ -787,8 +794,8 @@ export function Calendar(props: CalendarProps): ReactElement {
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "today"
-                  ? schemeTokens.ramps[tone].step4
-                  : schemeTokens.ramps[tone].step3,
+                  ? TonalFillResolver.resolve(schemeTokens, "medium", tone)
+                  : TonalFillResolver.resolve(schemeTokens, "subtle", tone),
               color: schemeTokens.ramps[tone].step11,
               boxShadow: state.navFocused === "today" ? focusRingShadow : undefined,
               outline: "none",

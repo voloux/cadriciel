@@ -96,9 +96,19 @@ function inheritedStyle(element: HTMLElement, property: string): string {
   return "";
 }
 
+/** The color a `var(--name, fallback)` style ends up with. Other colors stay as they are. */
+function resolveColor(element: HTMLElement, color: string): string {
+  const match = /^var\((--[\w-]+), (.+)\)$/u.exec(color);
+  if (match === null) {
+    return color;
+  }
+  const inherited = inheritedStyle(element, match[1] ?? "");
+  return inherited === "" ? (match[2] ?? "") : inherited;
+}
+
 /** The element's own fill, or `undefined` when it paints none. */
 function ownFill(element: HTMLElement): string | undefined {
-  const fill = element.style.backgroundColor;
+  const fill = resolveColor(element, element.style.backgroundColor);
   return ["", "transparent", "inherit"].includes(fill) ? undefined : fill;
 }
 

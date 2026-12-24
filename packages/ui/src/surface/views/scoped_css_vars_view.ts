@@ -1,5 +1,5 @@
 import { BaseView } from "@voloux/ui/core";
-import { FocusRingCssVarsView, MotionCssVarsView } from "@voloux/ui/tokens";
+import { FocusRingCssVarsView, MotionCssVarsView, TonalFillResolver } from "@voloux/ui/tokens";
 
 import type { CSSProperties } from "react";
 
@@ -64,6 +64,11 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       "--vx-canvas": activeTokens.canvas,
       "--vx-surface": activeTokens.surface,
       "--vx-surface-recessed": activeTokens.surfaceRecessed,
+      ...TonalFillResolver.buildCssVars(
+        activeTokens,
+        activeTokens.canvas,
+        tokens.config.color.contrast,
+      ),
       "--vx-fg": activeTokens.foreground,
       "--vx-fg-muted": activeTokens.foregroundMuted,
       "--vx-brand": activeTokens.ramps.brand.step9,

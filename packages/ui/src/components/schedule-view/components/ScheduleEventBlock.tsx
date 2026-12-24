@@ -1,10 +1,11 @@
 import { useMvcController } from "@voloux/ui/core";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, MicroTextStyleResolver } from "../../../shared/index.js";
 import { ScheduleEventBlockController } from "../controllers/schedule_event_block_controller.js";
 import { formatScheduleTime } from "../utils/format_schedule_time.js";
 import { snapScheduleMinutes } from "../utils/snap_schedule_minutes.js";
@@ -225,7 +226,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
           borderWidth: 1,
           borderStyle: "solid",
           borderColor: schemeTokens.ramps[eventTone].step7,
-          backgroundColor: schemeTokens.ramps[eventTone].step3,
+          backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", eventTone),
           color: schemeTokens.ramps[eventTone].step11,
           display: "flex",
           flexDirection: "column",
@@ -316,7 +317,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
             as="span"
             style={{
               fontFamily: config.typography.fontFamily.mono.join(", "),
-              fontSize: 10,
+              fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
               fontVariantNumeric: "tabular-nums",
               color: schemeTokens.ramps.neutral.step1,
             }}

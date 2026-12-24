@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { ScrollView } from "react-native";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { ScrollViewPrimitiveController } from "../controllers/scroll_view_primitive_controller.js";
@@ -49,20 +50,23 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
     [controller, onScroll],
   );
 
+  const surfaceVariables = useSurfaceVariables();
   const nativeStyle: ViewStyle | undefined = useMemo(
     () =>
       style !== undefined
-        ? NativeStyleNormalizerController.normalizeViewStyle(style).viewStyle
+        ? NativeStyleNormalizerController.normalizeViewStyle(style, "ltr", surfaceVariables)
+            .viewStyle
         : undefined,
-    [style],
+    [style, surfaceVariables],
   );
 
   const nativeContentStyle: ViewStyle | undefined = useMemo(
     () =>
       contentStyle !== undefined
-        ? NativeStyleNormalizerController.normalizeViewStyle(contentStyle).viewStyle
+        ? NativeStyleNormalizerController.normalizeViewStyle(contentStyle, "ltr", surfaceVariables)
+            .viewStyle
         : undefined,
-    [contentStyle],
+    [contentStyle, surfaceVariables],
   );
 
   const showIndicator = ScrollViewPrimitiveController.shouldShowNativeIndicator(

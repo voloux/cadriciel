@@ -22,6 +22,7 @@ export { ComponentTokenOverrideResolver } from "./styles/component_token_overrid
 export { FontWeightStyleResolver } from "./styles/font_weight_style_resolver.js";
 export { HeadingTextStyleResolver } from "./styles/heading_text_style_resolver.js";
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";
+export { MicroTextStyleResolver } from "./styles/micro_text_style_resolver.js";
 export { SegmentedStyleResolver } from "./styles/segmented_style_resolver.js";
 export { SurfaceEffectsResolver } from "./styles/surface_effects_resolver.js";
 export { UiLabelStyleResolver } from "./styles/ui_label_style_resolver.js";

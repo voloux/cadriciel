@@ -163,7 +163,9 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
                 </TextPrimitive>
               ) : null}
 
-              <Box style={styles.bubbleRowStyle}>
+              <Box
+                style={{ ...styles.bubbleRowStyle, flexDirection: isOwn ? "row-reverse" : "row" }}
+              >
                 <ChatMessageBubble
                   bubbleBackground={bubbleBackground}
                   bubbleForeground={bubbleForeground}

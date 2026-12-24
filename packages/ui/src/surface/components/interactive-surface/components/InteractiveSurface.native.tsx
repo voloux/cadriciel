@@ -135,11 +135,14 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
         focused={surfaceState.focusVisible}
         invalid={props.invalid}
         padding={props.padding}
+        pointerAngle={props.pointerAngle}
         radius={props.radius}
         selected={props.selected}
+        sheen={props.sheen}
         state={derivedState}
         style={frameStyle}
         tier={props.tier}
+        tilt={props.tilt}
         tone={props.tone}
       >
         {props.children}

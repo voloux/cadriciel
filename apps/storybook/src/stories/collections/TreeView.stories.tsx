@@ -102,7 +102,7 @@ export const MultiSelectControlled: Story = {
 
     return (
       <Stack gap="3" style={{ maxWidth: 360 }}>
-        <Text size="xs" tone="secondary">
+        <Text muted size="xs">
           Selected nodes: {selectedIds.length > 0 ? selectedIds.join(", ") : "None"}
         </Text>
         <TreeView

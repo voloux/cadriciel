@@ -129,7 +129,7 @@ const InteractiveReviewWorkflowDemo = () => {
         onReply={handleReply}
         onToggleResolve={handleToggleResolve}
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         {lastEvent}
       </Text>
     </Stack>

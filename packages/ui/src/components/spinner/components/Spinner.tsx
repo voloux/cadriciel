@@ -4,6 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, VectorCanvas } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { SpinnerController } from "../controllers/spinner_controller.js";
 
@@ -28,6 +29,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
   const size = props.size ?? "md";
   const tone = props.tone ?? "brand";
   const ramp = schemeTokens.ramps[tone];
+  const trackColor = TonalFillResolver.resolve(schemeTokens, "medium", tone);
 
   const [state] = useMvcController<SpinnerState, SpinnerController>(
     () => new SpinnerController({ variant, size }),
@@ -64,7 +66,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
     return [
       {
         d: `M ${c.toFixed(2)} ${topY.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 1 1 ${(c - 0.01).toFixed(2)} ${topY.toFixed(2)}`,
-        stroke: ramp.step4,
+        stroke: trackColor,
         strokeWidth,
         strokeLinecap: lineCap,
         opacity: 0.65,
@@ -91,7 +93,7 @@ export function Spinner(props: SpinnerProps): ReactElement {
         opacity: 1,
       },
     ];
-  }, [dimension, ramp.step4, ramp.step9, lineCap]);
+  }, [dimension, trackColor, ramp.step9, lineCap]);
 
   return (
     <Box

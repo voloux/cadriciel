@@ -10,6 +10,7 @@ import {
   TextPrimitive,
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -256,7 +257,9 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                   borderWidth: dropzoneBorderWidth,
                   borderStyle: "dashed",
                   borderColor: dropzoneBorderColor,
-                  backgroundColor: state.dragOver ? schemeTokens.ramps.brand.step2 : undefined,
+                  backgroundColor: state.dragOver
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+                    : undefined,
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",

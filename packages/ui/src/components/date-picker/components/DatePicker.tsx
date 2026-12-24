@@ -18,6 +18,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
@@ -160,7 +161,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
       >
         {isSegmented ? (
           <DatePickerSegmentedInput
-            activeBg={fieldTokens.ramps[tone].step3}
+            activeBg={TonalFillResolver.resolve(fieldTokens, "subtle", tone)}
             activeColor={fieldTokens.ramps[tone].step11}
             ariaDescribedBy={formField?.describedBy}
             ariaErrorMessage={isInvalid ? formField.errorId : undefined}
@@ -291,7 +292,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             height: 28,
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             borderWidth: 0,
-            backgroundColor: state.triggerHovered ? fieldTokens.ramps.neutral.step3 : "transparent",
+            backgroundColor: state.triggerHovered
+              ? TonalFillResolver.resolve(fieldTokens)
+              : "transparent",
             boxShadow: state.triggerFocused ? focusRingShadow : undefined,
             outline: "none",
             cursor: isDisabled || isReadOnly ? "not-allowed" : "pointer",
@@ -406,7 +409,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                             ? schemeTokens.ramps[tone].step7
                             : schemeTokens.borderSubtle,
                           backgroundColor: isPresetSelected
-                            ? schemeTokens.ramps[tone].step3
+                            ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
                             : schemeTokens.canvas,
                           color: isPresetSelected
                             ? schemeTokens.ramps[tone].step11
@@ -488,7 +491,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     paddingBlock: tokens.spacing["1"] ?? 4,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
-                    backgroundColor: schemeTokens.ramps[tone].step3,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
                     color: schemeTokens.ramps[tone].step11,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: weights.medium,

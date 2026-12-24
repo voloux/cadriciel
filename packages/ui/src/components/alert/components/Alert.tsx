@@ -4,7 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
@@ -88,7 +88,7 @@ export function Alert(props: AlertProps): ReactElement | null {
             ColorSpaceController.parseToOklch(ramp.onSolid),
             0.16,
           )
-        : ramp.step4;
+        : TonalFillResolver.resolve(schemeTokens, "medium", tone);
   }
 
   return (
@@ -217,11 +217,10 @@ export function Alert(props: AlertProps): ReactElement | null {
             </Box>
 
             {props.details !== undefined ? (
-              <Box
-                style={{ display: "flex", flexDirection: "column", gap: 8, paddingInlineStart: 30 }}
-              >
+              <Box style={{ display: "flex", flexDirection: "column", paddingInlineStart: 30 }}>
                 <PressablePrimitive
                   ariaExpanded={detailsOpen}
+                  expandHitTarget
                   onBlur={() => {
                     controller.handleDetailsBlur();
                   }}
@@ -280,6 +279,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                     {detailsCollapsible.isMounted ? (
                       <Box
                         style={{
+                          paddingTop: tokens.spacing["2"] ?? 8,
                           fontSize: tokens.typography.xs.fontSize,
                           lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                           color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,

@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
@@ -61,12 +62,15 @@ export class SortableListStyleResolver extends BaseStyleResolver<
       return {};
     }
     if (dropPreviewStyle === "ghost") {
-      return { backgroundColor: schemeTokens.ramps.brand.step3, opacity: 0.72 };
+      return {
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
+        opacity: 0.72,
+      };
     }
     return {
       borderStyle: "dashed",
       borderColor: schemeTokens.ramps.brand.step8,
-      backgroundColor: schemeTokens.ramps.brand.step2,
+      backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
     };
   }
 

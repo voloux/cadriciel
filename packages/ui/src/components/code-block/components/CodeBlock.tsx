@@ -12,6 +12,7 @@ import {
   VectorCanvas,
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -196,6 +197,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
               <PressablePrimitive
                 ariaLabel={state.wrapped ? "Disable word wrap" : "Enable word wrap"}
                 ariaPressed={state.wrapped}
+                expandHitTarget
                 onBlur={() => {
                   controller.setWrapFocused(false);
                 }}
@@ -301,9 +303,9 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
               line.number <= state.selectedRange.end;
             let rowBackground = lineStyle.rowStyle.backgroundColor;
             if (isSelected) {
-              rowBackground = schemeTokens.ramps.brand.step3;
+              rowBackground = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
             } else if (isHovered && line.kind === "normal") {
-              rowBackground = schemeTokens.ramps.neutral.step3;
+              rowBackground = TonalFillResolver.resolve(schemeTokens);
             }
             return (
               <Box

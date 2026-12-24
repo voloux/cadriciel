@@ -16,7 +16,6 @@ export class QrCodeStyleResolver extends BaseStyleResolver<QrCodeStyleInput, QrC
       width: state.safeSize,
       height: state.safeSize,
       overflow: "hidden",
-      backgroundColor: state.backgroundColor,
       boxSizing: "border-box",
     };
 

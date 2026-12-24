@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef } from "react";
 import { View } from "react-native";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { MeasuredViewController } from "../controllers/measured_view_controller.js";
@@ -59,12 +60,14 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
     [controller, onMeasure],
   );
 
+  const surfaceVariables = useSurfaceVariables();
   const nativeStyle: ViewStyle | undefined = useMemo(
     () =>
       style !== undefined
-        ? NativeStyleNormalizerController.normalizeViewStyle(style).viewStyle
+        ? NativeStyleNormalizerController.normalizeViewStyle(style, "ltr", surfaceVariables)
+            .viewStyle
         : undefined,
-    [style],
+    [style, surfaceVariables],
   );
 
   return (

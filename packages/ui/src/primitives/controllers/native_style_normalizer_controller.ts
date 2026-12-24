@@ -1,3 +1,5 @@
+import { CssVariableResolver } from "@voloux/ui/surface";
+
 import type { InheritedTextStyle } from "@voloux/ui/surface";
 
 import type { NormalizedNativeViewStyle } from "../types/normalized_native_view_style.js";
@@ -142,12 +144,11 @@ export class NativeStyleNormalizerController {
   static readonly VIEWPORT_UNIT_REGEX = /^-?\d+(?:\.\d+)?(?:[dsl]?vh|[dsl]?vw|vmin|vmax)$/i;
   static readonly CSS_MATH_FN_REGEX = /^(?:calc|min|max|clamp)\(/i;
 
-  /** `var(--name, fallback)` with its fallback captured. */
-  static readonly CSS_VAR_REGEX = /^var\(\s*--[\w-]+\s*(?:,\s*(.+))?\)$/i;
-
+  /** `variables` holds the custom properties of the nearest surface (`useSurfaceVariables`). */
   static normalizeViewStyle(
     style: PrimitiveStyle | undefined,
     direction: "ltr" | "rtl" = "ltr",
+    variables?: Readonly<Record<string, string>>,
   ): NormalizedNativeViewStyle {
     const viewStyle: Record<string, unknown> = {};
     const extractedTextStyle: Record<string, unknown> = {};
@@ -205,7 +206,7 @@ export class NativeStyleNormalizerController {
     }
 
     for (const [key, rawValue] of Object.entries(style)) {
-      const value = NativeStyleNormalizerController.#resolveCssVariable(rawValue);
+      const value = CssVariableResolver.resolve(rawValue, variables);
       if (
         value === undefined ||
         key === "inset" ||
@@ -472,15 +473,6 @@ export class NativeStyleNormalizerController {
     return undefined;
   }
 
-  /** React Native has no custom properties, so a variable resolves to its fallback or is dropped. */
-  static #resolveCssVariable(value: unknown): unknown {
-    if (typeof value !== "string") {
-      return value;
-    }
-    const match = NativeStyleNormalizerController.CSS_VAR_REGEX.exec(value.trim());
-    return match === null ? value : match[1]?.trim();
-  }
-
   static #normalizeDimension(value: unknown): unknown {
     if (typeof value === "number") {
       return value;
@@ -740,8 +732,9 @@ export class NativeStyleNormalizerController {
   normalizeViewStyle(
     style: PrimitiveStyle | undefined,
     direction: "ltr" | "rtl" = "ltr",
+    variables?: Readonly<Record<string, string>>,
   ): NormalizedNativeViewStyle {
-    return NativeStyleNormalizerController.normalizeViewStyle(style, direction);
+    return NativeStyleNormalizerController.normalizeViewStyle(style, direction, variables);
   }
 
   normalizeTextStyle(

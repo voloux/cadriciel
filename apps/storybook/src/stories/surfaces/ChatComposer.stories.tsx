@@ -164,7 +164,7 @@ const InteractiveControlledComposerDemo = () => {
         recording={recording}
         value={draft}
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         Recording: {recording ? "Active" : "Idle"} | Sent count: {sentMessages.length}
       </Text>
     </Stack>

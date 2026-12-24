@@ -1,5 +1,5 @@
 import { BaseController, WebStyleNormalizer } from "@voloux/ui/core";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { SurfaceRecipeController } from "../../../controllers/surface_recipe_controller.js";
@@ -17,6 +17,7 @@ import type { SurfaceEmphasis } from "../../../types/surface_emphasis.js";
 import type { SurfaceInteractionState } from "../../../types/surface_interaction_state.js";
 import type { SurfaceRecipe } from "../../../types/surface_recipe.js";
 import type { PendingPointerVars } from "../types/pending_pointer_vars.js";
+import type { SurfaceContentVarsInput } from "../types/surface_content_vars_input.js";
 import type { SurfaceFrameProps } from "../types/surface_frame_props.js";
 import type { SurfaceFrameState } from "../types/surface_frame_state.js";
 
@@ -28,8 +29,6 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     overflow: "hidden",
     pointerEvents: "none",
   };
-
-  static readonly #OPAQUE_HEX = /^#[\da-f]{6}$/iu;
 
   #rafId: number | null = null;
   #pendingPointer: PendingPointerVars | null = null;
@@ -154,26 +153,21 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
   }
 
   /**
-   * Custom properties a surface publishes for its content: its own fill, which separates nested
-   * focus rings from the element they surround, and the full color set when the fill needs its own
-   * theme.
+   * Custom properties a surface publishes for its content: its own color, which separates nested
+   * focus rings from the element they surround, neutral fills that stand out from that color, and
+   * the full color set when the surface needs its own theme.
    */
-  static buildContentVars(
-    surfaceStyle: CSSProperties,
-    recipe: SurfaceRecipe,
-    contentTokens: SchemeTokenSet | null,
-  ): CSSProperties {
+  static buildContentVars(input: SurfaceContentVarsInput): CSSProperties {
+    const { fill, backdrop, contentTokens, activeTokens, contrast } = input;
     const vars = contentTokens === null ? {} : SurfaceContentController.buildCssVars(contentTokens);
-    const fill = surfaceStyle.backgroundColor;
-    // A focused frame draws its ring over whatever is behind it, so it keeps the inherited value.
-    if (
-      recipe.focusRingShadow === null &&
-      fill !== undefined &&
-      SurfaceFrameController.#OPAQUE_HEX.test(fill)
-    ) {
-      Reflect.set(vars, BackdropColorResolver.CSS_VAR, fill);
+    if (fill === undefined || fill === "transparent") {
+      return vars;
     }
-    return vars;
+    return Object.assign(
+      vars,
+      TonalFillResolver.buildCssVars(contentTokens ?? activeTokens, backdrop, contrast),
+      { [BackdropColorResolver.CSS_VAR]: backdrop },
+    );
   }
 
   static buildNoiseStyle(recipe: SurfaceRecipe): CSSProperties | null {
@@ -345,6 +339,7 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     suppressTransform: boolean,
     extraStyle: SurfaceFrameProps["style"],
     hairlineWidth: number,
+    surfaceVariables?: Readonly<Record<string, string>>,
   ): Record<string, unknown> {
     const style: Record<string, unknown> = {
       position: "relative",
@@ -406,7 +401,7 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     }
 
     if (extraStyle !== undefined) {
-      const normalizedExtra = NativeSurfaceStyleNormalizer.normalize(extraStyle);
+      const normalizedExtra = NativeSurfaceStyleNormalizer.normalize(extraStyle, surfaceVariables);
       return { ...style, ...normalizedExtra };
     }
     return style;

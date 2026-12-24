@@ -19,6 +19,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import {
@@ -513,8 +514,8 @@ export function Combobox(props: ComboboxProps): ReactElement {
                     const backgroundColor = ComboboxController.resolveOptionBackground(
                       isActive,
                       isSelected,
-                      schemeTokens.ramps.brand.step3,
-                      schemeTokens.ramps.neutral.step3,
+                      TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
+                      TonalFillResolver.resolve(schemeTokens),
                     );
 
                     return (
@@ -633,7 +634,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                     borderWidth: 0,
                     backgroundColor:
                       state.clampedActiveIndex === state.filteredOptions.length
-                        ? schemeTokens.ramps.brand.step3
+                        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
                         : "transparent",
                     color: schemeTokens.ramps.brand.step11,
                     cursor: "pointer",

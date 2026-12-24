@@ -59,7 +59,7 @@ const meta = {
       <Surface padding="3" tier="raised">
         <Stack gap="2">
           <Text size="sm">Max concurrency: 8 workers</Text>
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             Health check grace period: 30 seconds before automatic rollback.
           </Text>
         </Stack>
@@ -89,7 +89,7 @@ export const ControlledState: Story = {
           >
             {open ? "Close Externally" : "Open Externally"}
           </Button>
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             State: {open ? "Expanded" : "Collapsed"}
           </Text>
         </Stack>
@@ -105,7 +105,7 @@ export const ControlledState: Story = {
           }
         >
           <Surface padding="3" tier="raised">
-            <Text size="xs" tone="secondary">
+            <Text muted size="xs">
               Compiled 142 modules in 1.8 seconds with 0 warnings. Content stays mounted when
               collapsed via keepMounted.
             </Text>
@@ -121,7 +121,7 @@ export const DisabledCollapsed: Story = {
     defaultOpen: false,
     disabled: true,
     trigger: (
-      <Text size="sm" tone="secondary">
+      <Text muted size="sm">
         Locked Environment Variables (Admin Only)
       </Text>
     ),

@@ -11,6 +11,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -248,7 +249,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                       borderWidth: 1,
                       borderStyle: "solid",
                       borderColor: schemeTokens.ramps[eventTone].step6,
-                      backgroundColor: schemeTokens.ramps[eventTone].step3,
+                      backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", eventTone),
                       color: schemeTokens.ramps[eventTone].step11,
                       textAlign: "start",
                       width: "100%",
@@ -490,7 +491,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                           borderWidth: 1,
                           borderStyle: "dashed",
                           borderColor: schemeTokens.ramps[tone].step9,
-                          backgroundColor: schemeTokens.ramps[tone].step3,
+                          backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
                           opacity: 0.75,
                           pointerEvents: "none",
                           zIndex: 3,

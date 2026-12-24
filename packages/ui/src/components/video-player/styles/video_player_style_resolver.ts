@@ -27,6 +27,8 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
     const mediaSurfaceBg =
       scheme === "dark" ? schemeTokens.canvas : schemeTokens.ramps.neutral.step12;
     const mediaControlBg = tokens.dark.scrim;
+    // The controls sit on a dark shade in both schemes, where only the dark scheme's fill shows up.
+    const brandFill = tokens.dark.ramps.brand.step9;
     const mediaShadeSource = tokens.dark.canvas;
 
     const oklch = ColorSpaceController.parseToOklch(onMediaText);
@@ -195,7 +197,7 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
       scrubFillStyle: {
         width: `${String(state.progressPercent)}%`,
         height: "100%",
-        backgroundColor: schemeTokens.ramps.brand.step9,
+        backgroundColor: brandFill,
         borderRadius: tokens.radii.full,
       },
       scrubThumbStyle: {
@@ -280,7 +282,7 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
       volumeFillStyle: {
         width: `${String(Math.round(state.effectiveVolume * 100))}%`,
         height: "100%",
-        backgroundColor: schemeTokens.ramps.brand.step9,
+        backgroundColor: brandFill,
         borderRadius: tokens.radii.full,
       },
       captionsBtnStyle: {

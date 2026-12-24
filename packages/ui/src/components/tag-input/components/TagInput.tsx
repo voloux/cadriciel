@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
-import { useVolouxMessages } from "@voloux/ui/i18n";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -18,6 +18,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -443,7 +444,9 @@ export function TagInput(props: TagInputProps): ReactElement {
                   ? `${isRtl ? "2px" : "-2px"} 0 0 0 ${fieldTokens.ramps.brand.step9}`
                   : undefined,
                 borderRadius: showDropGhost ? tokens.radii.sm : undefined,
-                backgroundColor: showDropGhost ? fieldTokens.ramps.brand.step3 : undefined,
+                backgroundColor: showDropGhost
+                  ? TonalFillResolver.resolve(fieldTokens, "subtle", "brand")
+                  : undefined,
                 animation: reducedMotion
                   ? undefined
                   : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -522,7 +525,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                   </TextPrimitive>
                 )}
                 <PressablePrimitive
-                  ariaLabel={messages.removeItem.replace("{label}", tag)}
+                  ariaLabel={formatMessage(messages.removeItem, { label: tag })}
                   disabled={isDisabled}
                   onPress={() => {
                     handleRemoveTagAtIndex(tagIndex);
@@ -530,8 +533,14 @@ export function TagInput(props: TagInputProps): ReactElement {
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
+                    justifyContent: "center",
+                    // A comfortable press area that takes no room in the chip.
+                    width: 20,
+                    height: 20,
+                    marginBlock: -4,
+                    marginInline: -4,
                     padding: 0,
-                    margin: 0,
+                    borderRadius: tokens.radii.full,
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     cursor: isDisabled ? "not-allowed" : "pointer",

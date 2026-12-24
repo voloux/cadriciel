@@ -4,7 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -110,7 +110,7 @@ export function Banner(props: BannerProps): ReactElement | null {
             ColorSpaceController.parseToOklch(ramp.onSolid),
             0.14,
           )
-        : ramp.step4;
+        : TonalFillResolver.resolve(schemeTokens, "medium", tone);
   }
   let dismissBg = "transparent";
   if (hoveredBtn === "dismiss" || focusedBtn === "dismiss") {
@@ -120,7 +120,7 @@ export function Banner(props: BannerProps): ReactElement | null {
             ColorSpaceController.parseToOklch(ramp.onSolid),
             0.16,
           )
-        : ramp.step4;
+        : TonalFillResolver.resolve(schemeTokens, "medium", tone);
   }
 
   return (

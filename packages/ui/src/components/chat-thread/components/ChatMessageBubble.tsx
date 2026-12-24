@@ -1,5 +1,6 @@
 import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
@@ -85,7 +86,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
             width: 22,
             height: 22,
             borderRadius: tokens.radii.full,
-            backgroundColor: schemeTokens.ramps.brand.step3,
+            backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
             pointerEvents: "none",
           }}
         >

@@ -12,6 +12,7 @@ import {
   DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  MicroTextStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../dist/shared/index.js";
 
@@ -228,5 +229,20 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     } finally {
       env.dispose();
     }
+  });
+
+  await it("scales count and axis text with the brand's text size", () => {
+    const sizes = [12, 16, 22].map((baseSize) =>
+      MicroTextStyleResolver.resolveFontSize(
+        TokenCompilerController.compile(ConfigController.resolve({ typography: { baseSize } })),
+      ),
+    );
+    const [small, regular, large] = sizes;
+    assert.ok(small !== undefined && regular !== undefined && large !== undefined);
+    assert.ok(small >= 9 && small < regular && regular < large, sizes.join(", "));
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({ typography: { baseSize: 22 } }),
+    );
+    assert.ok(MicroTextStyleResolver.resolvePillHeight(tokens, 18) > large);
   });
 });

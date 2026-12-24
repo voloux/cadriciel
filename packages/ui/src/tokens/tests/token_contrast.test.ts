@@ -38,6 +38,27 @@ function deltaE(first: string, second: string): number {
 }
 
 await describe("Token contrast across brands", async () => {
+  await it("writes links and selected labels in the brand color itself where it reads as text", () => {
+    const light = { black: "#000000", navy: "#122645", aubergine: "#4a154b", brown: "#5c3d2e" };
+    for (const [name, brand] of Object.entries(light)) {
+      assert.equal(
+        compile({ palette: { brand, neutral: "#64748B" } }).light.ramps.brand.step11,
+        brand,
+        name,
+      );
+    }
+    for (const [name, brand] of Object.entries({ white: "#ffffff", yellow: "#ffd400" })) {
+      assert.equal(
+        compile({ palette: { brand, neutral: "#64748B" } }).dark.ramps.brand.step11,
+        brand,
+        name,
+      );
+    }
+    // Neutral text stays muted, even when the gray it comes from is almost black.
+    const { neutral } = compile({ palette: { brand: "#2563EB", neutral: "#111827" } }).light.ramps;
+    assert.notEqual(neutral.step11, neutral.step9);
+  });
+
   await it("keeps solid fills visible on every page surface for any brand", () => {
     const guard = new ContrastGuardModel("standard");
     for (const [name, brand] of Object.entries(BRANDS)) {

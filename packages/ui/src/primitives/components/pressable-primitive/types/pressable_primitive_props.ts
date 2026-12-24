@@ -18,6 +18,10 @@ export interface PressablePrimitiveProps {
   readonly ariaBusy?: boolean | undefined;
   readonly type?: "button" | "submit" | "reset" | undefined;
   readonly hitSlop?: number | HitSlopInsets | undefined;
+  /**
+   * Lets a small control respond to presses around it: at least 24px across for a mouse, and
+   * `geometryScale.touchTargetMin` for touch. Nothing moves, so use it where neighbors leave room.
+   */
   readonly expandHitTarget?: boolean | undefined;
   readonly role?: string | undefined;
   readonly ariaLabel?: string | undefined;

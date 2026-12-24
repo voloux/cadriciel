@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -177,8 +178,8 @@ export function Switch(props: SwitchProps): ReactElement {
   const thumbTransformOrigin = (visualChecked ? !isRtl : isRtl) ? "right center" : "left center";
 
   const uncheckedTrackBg = state.hovered
-    ? schemeTokens.ramps.neutral.step5
-    : schemeTokens.ramps.neutral.step4;
+    ? TonalFillResolver.resolve(schemeTokens, "strong")
+    : TonalFillResolver.resolve(schemeTokens, "medium");
 
   const switchShape = props.shape ?? config.defaults.switch.shape;
   let trackRadius = tokens.radii.full;

@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { SurfaceEffectsResolver } from "../../../shared/index.js";
 
@@ -27,8 +28,8 @@ export class ImageStyleResolver extends BaseStyleResolver<ImageStyleInput, Image
       schemeTokens,
     );
     const resolvedRadius = radius ?? tokens.radii.md;
-    const resolvedPlaceholder = placeholderColor ?? schemeTokens.ramps.neutral.step3;
-    const shimmerHighlight = schemeTokens.ramps.neutral.step4;
+    const resolvedPlaceholder = placeholderColor ?? TonalFillResolver.resolve(schemeTokens);
+    const shimmerHighlight = TonalFillResolver.resolve(schemeTokens, "medium");
 
     const baseFrameStyle: PrimitiveStyle = {
       position: "relative",

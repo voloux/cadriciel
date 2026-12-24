@@ -17,6 +17,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
@@ -25,6 +26,7 @@ import {
   DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  MicroTextStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { defaultPhoneCountries } from "../constants/default_phone_countries.js";
@@ -265,16 +267,15 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: fieldTokens.ramps.neutral.step3,
+              backgroundColor: TonalFillResolver.resolve(fieldTokens),
               color: fieldTokens.ramps.neutral.step11,
               fontFamily: monoFontFamily,
-              fontSize: 10,
+              ...MicroTextStyleResolver.resolve(tokens),
               fontWeight: 600,
               letterSpacing: "0.04em",
               paddingBlock: 2,
               paddingInline: 5,
               borderRadius: tokens.radii.xs,
-              lineHeight: "12px",
             }}
           >
             {selectedCountry.flag ?? selectedCountry.code}
@@ -309,7 +310,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
         <Box
           ariaHidden
-          style={{ width: 1, height: 20, backgroundColor: fieldTokens.ramps.neutral.step5 }}
+          style={{ width: 1, height: 20, backgroundColor: fieldTokens.borderSubtle }}
         />
 
         <TextInputPrimitive
@@ -468,7 +469,9 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                     borderRadius: tokens.radii.sm,
                     borderWidth: 0,
                     backgroundColor:
-                      isSelected || isHighlighted ? schemeTokens.ramps.brand.step3 : "transparent",
+                      isSelected || isHighlighted
+                        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+                        : "transparent",
                     cursor: "pointer",
                   }}
                   testId={
@@ -492,16 +495,15 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        backgroundColor: schemeTokens.ramps.neutral.step3,
+                        backgroundColor: TonalFillResolver.resolve(schemeTokens),
                         color: schemeTokens.ramps.neutral.step11,
                         fontFamily: monoFontFamily,
-                        fontSize: 10,
+                        ...MicroTextStyleResolver.resolve(tokens),
                         fontWeight: 600,
                         letterSpacing: "0.04em",
                         paddingBlock: 2,
                         paddingInline: 5,
                         borderRadius: tokens.radii.xs,
-                        lineHeight: "12px",
                       }}
                     >
                       {country.flag ?? country.code}

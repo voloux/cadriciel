@@ -6,7 +6,11 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  TokenCompilerController,
+  TonalFillResolver,
+} from "@voloux/ui/tokens";
 
 import {
   SurfaceFrame,
@@ -38,6 +42,49 @@ await describe("SurfaceFrame", async () => {
       assert.ok(el.style.borderColor.length > 0);
       assert.ok(el.style.borderWidth.length > 0);
       assert.equal(el.style.paddingLeft, "12px");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("publishes its color and matching fills for the shapes drawn on it", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat" }, scheme: "light" },
+        createElement(
+          SurfaceFrame,
+          { testID: "outer", tier: "raised" },
+          createElement(SurfaceFrame, { testID: "clear", emphasis: "ghost" }, "Clear"),
+          createElement(SurfaceFrame, { testID: "leaf", emitContentVars: false }, "Leaf"),
+          createElement(SurfaceFrame, { testID: "inner", fill: "#1e293b" }, "Inner"),
+        ),
+      ),
+    );
+    try {
+      const read = (testId: string, name: string): string =>
+        tree.getByTestId(testId).style.getPropertyValue(name);
+      for (const testId of ["outer", "inner"]) {
+        const backdrop = read(testId, "--vx-backdrop");
+        assert.equal(
+          backdrop,
+          ColorSpaceController.compositeOver(
+            tree.getByTestId(testId).style.backgroundColor,
+            "#ffffff",
+          ),
+        );
+        for (const name of ["--vx-fill-subtle", "--vx-fill-strong", "--vx-fill-brand-subtle"]) {
+          assert.ok(
+            TonalFillResolver.isVisibleOn(read(testId, name), backdrop),
+            `${testId}: ${name} ${read(testId, name)} on ${backdrop}`,
+          );
+        }
+      }
+      // A see-through frame shows the card, and a leaf has no content that reads the variables.
+      for (const testId of ["clear", "leaf"]) {
+        assert.equal(read(testId, "--vx-backdrop"), "", testId);
+        assert.equal(read(testId, "--vx-fill-subtle"), "", testId);
+      }
     } finally {
       tree.unmount();
     }

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { isComposingKeyEvent, useMvcController, ViewportWindowController } from "@voloux/ui/core";
-import { useVolouxMessages } from "@voloux/ui/i18n";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -19,6 +19,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -446,8 +447,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       style={{ display: "inline-flex" }}
                     >
                       <PressablePrimitive
-                        ariaLabel={messages.removeItem.replace("{label}", opt.label)}
+                        ariaLabel={formatMessage(messages.removeItem, { label: opt.label })}
                         disabled={isDisabled}
+                        expandHitTarget
                         onPress={() => {
                           setHighlightedChipValue(null);
                           controller.removeChip(opt.value, triggerSelectionFeedback);
@@ -824,9 +826,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       const isHighlighted = idx === state.activeIndex;
                       let optionBg = "transparent";
                       if (isHighlighted) {
-                        optionBg = schemeTokens.ramps.neutral.step4;
+                        optionBg = TonalFillResolver.resolve(schemeTokens, "medium");
                       } else if (isSelected) {
-                        optionBg = schemeTokens.ramps.neutral.step3;
+                        optionBg = TonalFillResolver.resolve(schemeTokens);
                       }
 
                       return (

@@ -258,7 +258,12 @@ await describe("@voloux/ui/tokens", async () => {
     assert.ok(runtimeCss.includes('[data-vx-scrollbar="overlay-thin"]'));
     assert.ok(runtimeCss.includes('[data-vx-scrollbar="hidden"]'));
     assert.ok(runtimeCss.includes('[data-vx-pressable="true"]:focus-visible'));
-    assert.ok(runtimeCss.includes("from { opacity: 0.16; transform: scale(0); }"));
+    assert.ok(runtimeCss.includes("from { opacity: 0.16; scale: 0; }"));
+    const keyframes = runtimeCss.match(/@keyframes [\w-]+ \{\n(?: .*\n)+\}/g) ?? [];
+    assert.ok(keyframes.length > 30);
+    for (const rule of keyframes) {
+      assert.doesNotMatch(rule, /transform: (?:translate|scale|rotate)/, "replaces own transform");
+    }
     assert.ok(runtimeCss.includes("input::placeholder"));
     assert.ok(runtimeCss.includes("-webkit-search-cancel-button"));
     assert.ok(runtimeCss.includes("-webkit-font-smoothing: antialiased;"));

@@ -179,6 +179,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
 
             {props.onMarkAllRead !== undefined && unreadCount > 0 ? (
               <PressablePrimitive
+                expandHitTarget
                 onPress={() => {
                   controller.handleMarkAllRead(props.onMarkAllRead, tactile.trigger);
                 }}

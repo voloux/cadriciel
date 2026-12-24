@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
@@ -45,7 +45,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
           : schemeTokens.borderSubtle,
       backgroundColor:
         state.hoveredControl === controlId && disabled !== true
-          ? schemeTokens.ramps.neutral.step3
+          ? TonalFillResolver.resolve(schemeTokens)
           : schemeTokens.canvas,
       color: schemeTokens.foreground,
       opacity: disabled === true ? tokens.config.interaction.disabledOpacity : 1,

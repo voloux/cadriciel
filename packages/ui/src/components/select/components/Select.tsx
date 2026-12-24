@@ -19,6 +19,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
@@ -694,7 +695,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                           borderRadius: tokens.radii.sm,
                           borderWidth: 0,
                           backgroundColor: isHighlighted
-                            ? schemeTokens.ramps.neutral.step4
+                            ? TonalFillResolver.resolve(schemeTokens, "medium")
                             : "transparent",
                           color: schemeTokens.foreground,
                           opacity: isItemDisabled ? config.interaction.disabledOpacity : 1,

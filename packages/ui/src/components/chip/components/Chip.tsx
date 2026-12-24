@@ -5,6 +5,7 @@ import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
@@ -33,7 +34,6 @@ export function Chip(props: ChipProps): ReactElement {
   const isAccessibleDisabled = props.accessibleDisabled === true;
   const tone = props.tone ?? (selected ? "brand" : "neutral");
   const emphasis = selected ? "soft" : "outline";
-  const ramp = schemeTokens.ramps[tone];
   const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
     config.interaction.focusRing,
     schemeTokens,
@@ -300,7 +300,10 @@ export function Chip(props: ChipProps): ReactElement {
               borderRadius: radius === 0 ? 0 : tokens.radii.full,
               borderWidth: 0,
               outlineStyle: "none",
-              backgroundColor: removeHovered || removeFocused ? ramp.step4 : "transparent",
+              backgroundColor:
+                removeHovered || removeFocused
+                  ? TonalFillResolver.resolve(schemeTokens, "medium", tone)
+                  : "transparent",
               boxShadow: removeFocused ? focusRingShadow : undefined,
               color: "inherit",
               transform: removeHovered && !isMotionReduced ? "scale(1.04)" : "scale(1)",

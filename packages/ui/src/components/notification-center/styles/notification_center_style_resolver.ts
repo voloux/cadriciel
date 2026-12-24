@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
@@ -71,7 +72,9 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         paddingBlock: 2,
         borderRadius: tokens.radii.full,
         backgroundColor:
-          unreadCount > 0 ? schemeTokens.ramps.brand.step9 : schemeTokens.ramps.neutral.step3,
+          unreadCount > 0
+            ? schemeTokens.ramps.brand.step9
+            : TonalFillResolver.resolve(schemeTokens),
       },
       unreadBadgeTextStyle: {
         fontFamily: sansFont,
@@ -115,7 +118,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         borderBottomWidth: 1,
         borderStyle: "solid",
         borderBottomColor: schemeTokens.borderSubtle,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
       },
       pullRefreshTextStyle: {
         fontFamily: sansFont,
@@ -147,7 +150,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
       categoryHeaderStyle: {
         paddingInline: space4,
         paddingBlock: space1,
-        backgroundColor: schemeTokens.ramps.neutral.step2,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
         borderWidth: 0,
         borderBottomWidth: 1,
         borderStyle: "solid",

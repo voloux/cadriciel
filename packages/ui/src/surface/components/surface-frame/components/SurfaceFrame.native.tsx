@@ -6,6 +6,7 @@ import { InheritedTextStyleContext } from "../../../context/inherited_text_style
 import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
+import { useSurfaceVariables } from "../../../hooks/use-surface-variables/index.js";
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
@@ -20,8 +21,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const context = useVolouxContext();
   const { config, tokens, scheme, activeTokens, reducedTransparency } = context;
   const parentRadius = useContext(ConcentricRadiusContext);
-  const behind = useContext(SurfaceBackdropContext) ?? context.activeTokens.canvas;
-  const backdrop = props.distinct === true ? behind : undefined;
+  const behind = useContext(SurfaceBackdropContext) ?? activeTokens.canvas;
   const parentTextStyle = useContext(InheritedTextStyleContext);
 
   const tier = props.tier ?? "base";
@@ -30,6 +30,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const state = props.state ?? "rest";
   const suppressTransform = props.suppressTransform === true;
   const { fill } = props;
+  const surfaceVariables = useSurfaceVariables();
   const contentContext = SurfaceContentController.resolveContext(context, {
     tier,
     emphasis,
@@ -48,7 +49,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
         invalid: props.invalid,
         selected: props.selected,
         elevated: props.elevated,
-        backdrop,
+        backdrop: behind,
+        distinct: props.distinct,
         scheme,
         reducedTransparency,
         pointerAngle: props.pointerAngle,
@@ -66,7 +68,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       props.invalid,
       props.selected,
       props.elevated,
-      backdrop,
+      behind,
+      props.distinct,
       scheme,
       reducedTransparency,
       props.pointerAngle,
@@ -95,6 +98,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
         suppressTransform,
         SurfaceFrameController.withFill(props.style, fill, undefined),
         StyleSheet.hairlineWidth,
+        surfaceVariables,
       ),
     [
       recipe,
@@ -109,6 +113,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       suppressTransform,
       props.style,
       fill,
+      surfaceVariables,
     ],
   );
 

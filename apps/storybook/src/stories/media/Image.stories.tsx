@@ -165,7 +165,7 @@ const InteractivePressDemo = () => {
         style={{ maxWidth: "100%" }}
         width={320}
       />
-      <Text size="sm" tone="secondary">
+      <Text muted size="sm">
         Image pressed {pressCount} {pressCount === 1 ? "time" : "times"}.
       </Text>
     </Stack>
@@ -181,7 +181,7 @@ export const FallbackState: Story = {
       aspectRatio="16 / 9"
       fallback={
         <Surface padding="4" tier="raised">
-          <Text size="sm" tone="secondary">
+          <Text muted size="sm">
             Preview unavailable
           </Text>
         </Surface>

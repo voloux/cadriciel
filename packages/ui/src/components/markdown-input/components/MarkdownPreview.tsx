@@ -1,5 +1,6 @@
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { parseMarkdownBlocks } from "../utils/parse_markdown_blocks.js";
@@ -55,7 +56,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
                 margin: 0,
                 padding: 10,
                 borderRadius: tokens.radii.sm,
-                backgroundColor: schemeTokens.ramps.neutral.step3,
+                backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 overflowX: "auto",
               }}
             >
@@ -103,7 +104,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
                   fontFamily: config.typography.fontFamily.mono.join(", "),
                   paddingInline: 4,
                   borderRadius: tokens.radii.xs,
-                  backgroundColor: schemeTokens.ramps.neutral.step3,
+                  backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 }}
               >
                 {segment.text}

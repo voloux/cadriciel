@@ -1,3 +1,5 @@
+import { TonalFillResolver } from "@voloux/ui/tokens";
+
 import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
@@ -101,8 +103,8 @@ export class DurationPickerStyleResolver {
       height: 36,
       borderRadius: InputSurfaceStyleResolver.resolvePartRadius(options.tokens, "sm"),
       backgroundColor: options.isFocused
-        ? options.schemeTokens.ramps[options.tone].step3
-        : options.schemeTokens.ramps.neutral.step3,
+        ? TonalFillResolver.resolve(options.schemeTokens, "subtle", options.tone)
+        : TonalFillResolver.resolve(options.schemeTokens),
       boxShadow:
         options.isFocused && options.focusVisible
           ? SurfaceEffectsResolver.resolveFocusRingShadow(

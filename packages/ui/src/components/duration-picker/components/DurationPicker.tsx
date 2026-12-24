@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
@@ -132,7 +133,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
   const stepButtonStyle = DurationPickerStyleResolver.resolveStepButtonStyle(tokens, schemeTokens);
-  const stepHoverBg = schemeTokens.ramps.neutral.step3;
+  const stepHoverBg = TonalFillResolver.resolve(schemeTokens);
   const stepHoverColor = schemeTokens.foreground;
   const weights = DurationPickerStyleResolver.resolveFontWeights(config);
   const unitSuffixStyle: PrimitiveStyle = {
@@ -539,7 +540,9 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
                   borderColor: isSelected
                     ? schemeTokens.ramps[tone].step9
                     : schemeTokens.borderSubtle,
-                  backgroundColor: isSelected ? schemeTokens.ramps[tone].step3 : "transparent",
+                  backgroundColor: isSelected
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
+                    : "transparent",
                   color: isSelected ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground,
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: isSelected ? weights.semibold : weights.regular,

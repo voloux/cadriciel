@@ -9,6 +9,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -112,7 +113,7 @@ export function Rating(props: RatingProps): ReactElement {
   }, [max]);
 
   const activeColor = schemeTokens.ramps[tone].step9;
-  const emptyColor = schemeTokens.ramps.neutral.step5;
+  const emptyColor = TonalFillResolver.resolve(schemeTokens, "strong");
   const displayValue = isInteractive && state.hoverValue !== null ? state.hoverValue : currentValue;
 
   return (

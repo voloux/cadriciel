@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 
-import { SegmentedControl, Stack, Text } from "@voloux/ui";
+import { SegmentedControl, Stack, Text, VolouxProvider } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -191,7 +191,7 @@ export const SemanticTones: Story = {
 export const RtlDirection: Story = {
   name: "RTL Direction",
   render: () => (
-    <div dir="rtl">
+    <VolouxProvider config={{ layout: { direction: "rtl" } }}>
       <Stack gap="4">
         <SegmentedControl
           ariaLabel="نطاق عرض التقويم"
@@ -214,7 +214,7 @@ export const RtlDirection: Story = {
           ]}
         />
       </Stack>
-    </div>
+    </VolouxProvider>
   ),
 };
 

@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SchemeTokenSet } from "@voloux/ui/tokens";
@@ -34,10 +34,7 @@ export class ListStyleResolver extends BaseStyleResolver<
   }
 
   static resolveSectionHeaderBackground(schemeTokens: SchemeTokenSet): string {
-    return ColorSpaceController.formatWithAlpha(
-      ColorSpaceController.parseToOklch(schemeTokens.ramps.neutral.step2),
-      0.85,
-    );
+    return TonalFillResolver.resolve(schemeTokens);
   }
 
   resolve(input: {

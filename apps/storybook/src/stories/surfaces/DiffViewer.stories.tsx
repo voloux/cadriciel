@@ -154,7 +154,7 @@ const InteractiveModeAndLineCommentsDemo = () => {
         onModeChange={setMode}
         title="packages/ui/src/tokens/app-theme.ts"
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         Mode: {mode} | Last commented line:{" "}
         {lastComment !== null
           ? `${lastComment.side} L${lastComment.lineNumber} (${lastComment.content.trim()})`

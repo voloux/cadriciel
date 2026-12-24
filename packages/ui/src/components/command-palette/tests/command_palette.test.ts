@@ -298,4 +298,38 @@ await describe("CommandPalette", async () => {
     assert.equal(html.includes("<img src=x"), false);
     assert.ok(html.includes("&lt;img"));
   });
+
+  await it("shows a group's header above the rows that stay in it, not above recent ones", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: [
+            { id: "open", label: "Open file", group: "Files" },
+            { id: "save", label: "Save file", group: "Files" },
+            { id: "theme", label: "Switch theme", group: "View" },
+          ],
+          recentIds: ["save"],
+          testId: "cmd",
+        }),
+      ),
+    );
+    try {
+      const headers = [...view.container.querySelectorAll("[data-testid^='cmd-group-']")];
+      assert.deepEqual(
+        headers.map((header) => header.textContent),
+        ["Files", "View"],
+      );
+      const [files] = headers;
+      const order = (testId: string): number =>
+        files?.compareDocumentPosition(view.getByTestId(testId)) ?? 0;
+      assert.equal(order("cmd-item-save"), Node.DOCUMENT_POSITION_PRECEDING);
+      assert.equal(order("cmd-item-open"), Node.DOCUMENT_POSITION_FOLLOWING);
+    } finally {
+      view.unmount();
+    }
+  });
 });

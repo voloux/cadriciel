@@ -4,8 +4,10 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { InputModalityController } from "@voloux/ui/core";
 import { SurfaceFrame, VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   InteractiveSurface,
@@ -379,7 +381,12 @@ await describe("InteractiveSurface", async () => {
       });
       assert.equal(surface.getAttribute("data-focus-visible"), "true");
       const ring = surface.querySelector<HTMLElement>("[data-vx-surface]")?.style.boxShadow ?? "";
-      assert.ok(ring.includes("--vx-backdrop"));
+      const { light } = TokenCompilerController.compile(
+        ConfigController.resolve({ preset: "elevated" }),
+      );
+      // The gap has the color of the page behind the surface, not of the surface itself.
+      assert.ok(ring.includes(`0 0 0 2px ${light.canvas}`), ring);
+      assert.ok(ring.includes(light.focusRing), ring);
     } finally {
       InputModalityController.resetForTests();
       tree.unmount();

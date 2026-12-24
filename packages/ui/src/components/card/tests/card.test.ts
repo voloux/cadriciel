@@ -13,6 +13,7 @@ import {
   isFocusFromDescendant,
   isNestedInteractiveEvent,
 } from "../../../../dist/components/card/index.js";
+import { Stack } from "../../../../dist/components/stack/index.js";
 
 await describe("Card", async () => {
   await it("renders polymorphic slots and stops press propagation from nested controls", () => {
@@ -223,6 +224,32 @@ await describe("Card", async () => {
       assert.equal(card.getAttribute("data-vx-radius"), "16");
       assert.equal(card.style.containerType, "inline-size");
       assert.ok(card.style.backgroundColor.length > 0);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("lets a lone Stack lay out the whole header or footer row", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Card,
+          {
+            testId: "card",
+            header: createElement("span", null, "Title"),
+            footer: createElement(Stack, { direction: "horizontal", justify: "end" }, "Actions"),
+          },
+          "Body",
+        ),
+      ),
+    );
+    try {
+      // Loose parts are spread over the row. A column stretches the Stack to its full width.
+      assert.equal(tree.getByTestId("card-header").style.flexDirection, "row");
+      assert.equal(tree.getByTestId("card-header").style.justifyContent, "space-between");
+      assert.equal(tree.getByTestId("card-footer").style.flexDirection, "column");
     } finally {
       tree.unmount();
     }

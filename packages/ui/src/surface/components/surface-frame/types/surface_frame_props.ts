@@ -33,8 +33,9 @@ export interface SurfaceFrameProps {
    */
   readonly fill?: string | undefined;
   /**
-   * Solid and inverted surfaces redeclare the `--vx-*` color variables for their content. Pass
-   * `false` for leaf surfaces such as buttons, whose content never reads them.
+   * Surfaces publish their color (`--vx-backdrop`) and matching neutral fills (`--vx-fill-*`) for
+   * their content, and solid and inverted ones redeclare every `--vx-*` color. Pass `false` for a
+   * leaf surface whose content never reads them.
    */
   readonly emitContentVars?: boolean | undefined;
   readonly as?:

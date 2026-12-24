@@ -1,7 +1,12 @@
 import { Fragment, useContext, useMemo } from "react";
 import { View } from "react-native";
 
-import { InheritedTextStyleContext, VolouxContext } from "@voloux/ui/surface";
+import {
+  CssVariableResolver,
+  InheritedTextStyleContext,
+  VolouxContext,
+  useSurfaceVariables,
+} from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { VectorRendererAdapterContext } from "../../vector-canvas/context/vector_renderer_adapter_context.js";
@@ -37,8 +42,9 @@ export function Icon(props: IconProps): ReactElement {
         : volouxCtx.activeTokens.ramps[props.tone].step11;
   }
 
+  const requestedColor = CssVariableResolver.resolve(props.color, useSurfaceVariables());
   const color = IconController.resolveNativeColor(
-    props.color,
+    typeof requestedColor === "string" ? requestedColor : undefined,
     toneColor,
     explicitDefaults?.color,
     inheritedTextStyle?.color,

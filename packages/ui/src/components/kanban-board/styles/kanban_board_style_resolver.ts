@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
 
@@ -57,7 +58,7 @@ export class KanbanBoardStyleResolver extends BaseStyleResolver<
     }
     if (dropPreviewStyle === "ghost") {
       return {
-        backgroundColor: schemeTokens.ramps.brand.step3,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         borderRadius: ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "md"),
         paddingTop: 4,
       };
@@ -67,7 +68,7 @@ export class KanbanBoardStyleResolver extends BaseStyleResolver<
       borderStyle: "dashed",
       borderColor: schemeTokens.ramps.brand.step8,
       borderRadius: ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "md"),
-      backgroundColor: schemeTokens.ramps.brand.step2,
+      backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
       paddingTop: 4,
     };
   }

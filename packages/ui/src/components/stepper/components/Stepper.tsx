@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { StepperController } from "../controllers/stepper_controller.js";
 import { StepperStyleResolver } from "../styles/stepper_style_resolver.js";
@@ -124,7 +125,9 @@ export function Stepper(props: StepperProps): ReactElement {
                   flexShrink: 0,
                   boxSizing: "border-box",
                   boxShadow:
-                    status === "active" ? `0 0 0 3px ${schemeTokens.ramps.brand.step3}` : undefined,
+                    status === "active"
+                      ? `0 0 0 3px ${TonalFillResolver.resolve(schemeTokens, "subtle", "brand")}`
+                      : undefined,
                   animation:
                     (status === "completed" || status === "active") && !isMotionReduced
                       ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"

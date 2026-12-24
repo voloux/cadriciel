@@ -210,7 +210,7 @@ const InteractiveInboxDemo = () => {
         }}
         title="Workspace Inbox"
       />
-      <Text size="xs" tone="secondary">
+      <Text muted size="xs">
         Filter: {filter} | Remaining: {items.length} | Selected: {selectedTitle ?? "None"}
       </Text>
     </Stack>

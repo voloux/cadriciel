@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SchemeTokenSet } from "@voloux/ui/tokens";
@@ -43,10 +44,10 @@ export class AccordionStyleResolver extends BaseStyleResolver<
     schemeTokens: SchemeTokenSet,
   ): string {
     if (isPressed) {
-      return schemeTokens.ramps.neutral.step3;
+      return TonalFillResolver.resolve(schemeTokens, "medium");
     }
     if (isHovered) {
-      return schemeTokens.ramps.neutral.step2;
+      return TonalFillResolver.resolve(schemeTokens);
     }
     return "transparent";
   }

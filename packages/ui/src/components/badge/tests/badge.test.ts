@@ -139,4 +139,53 @@ await describe("Badge", async () => {
     );
     assert.ok(html.includes('data-vx-radius="0"'));
   });
+
+  await it("fills dots under every badge emphasis and gives them an accessible name", () => {
+    for (const emphasis of ["solid", "soft", "outline"] as const) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated", defaults: { badge: { emphasis } } } },
+          createElement(Badge, { ariaLabel: "Online", dot: true, testId: "dot" }),
+          createElement(
+            Badge,
+            { ariaLabel: "3 unread", count: 3, testId: "inbox" },
+            createElement("button", { type: "button" }, "Inbox"),
+          ),
+        ),
+      );
+      try {
+        const dot = view.getByTestId("dot");
+        assert.equal(dot.getAttribute("data-vx-emphasis"), "solid", emphasis);
+        for (const [testId, name] of [
+          ["dot", "Online"],
+          ["inbox-indicator", "3 unread"],
+        ] as const) {
+          assert.equal(view.getByTestId(testId).getAttribute("role"), "img");
+          assert.equal(view.getByTestId(testId).getAttribute("aria-label"), name);
+        }
+        assert.equal(view.getByTestId("inbox").getAttribute("aria-label"), null);
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  await it("lets long counts grow away from the element they are attached to", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Badge, { count: 1200, testId: "wide" }, createElement("i", null, "Mail")),
+      ),
+    );
+    try {
+      const { style } = view.getByTestId("wide-indicator");
+      assert.equal(style.insetInlineStart, "100%");
+      assert.equal(style.marginInlineStart, "-12px");
+      assert.equal(style.insetInlineEnd, "");
+    } finally {
+      view.unmount();
+    }
+  });
 });

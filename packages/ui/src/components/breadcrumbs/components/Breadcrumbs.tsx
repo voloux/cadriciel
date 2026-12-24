@@ -19,6 +19,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
@@ -171,6 +172,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
       const linkColor = isHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted;
       return (
         <PressablePrimitive
+          expandHitTarget
           href={item.href}
           onHoverIn={() => {
             controller.setHoveredKey(itemKey);
@@ -349,7 +351,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                   borderWidth: 0,
                   backgroundColor:
                     state.menuOpen || state.ellipsisHovered
-                      ? schemeTokens.ramps.neutral.step3
+                      ? TonalFillResolver.resolve(schemeTokens)
                       : "transparent",
                   color:
                     state.menuOpen || state.ellipsisHovered
@@ -464,7 +466,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                               borderRadius: itemRadius,
                               borderWidth: 0,
                               backgroundColor: isHiddenHovered
-                                ? schemeTokens.ramps.neutral.step3
+                                ? TonalFillResolver.resolve(schemeTokens)
                                 : "transparent",
                               color: schemeTokens.foreground,
                               textDecoration: "none",

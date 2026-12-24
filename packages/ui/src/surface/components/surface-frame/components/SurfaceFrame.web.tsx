@@ -17,10 +17,9 @@ import type { SurfaceFrameState } from "../types/surface_frame_state.js";
 
 export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const context = useVolouxContext();
-  const { config, tokens, scheme, reducedTransparency } = context;
+  const { activeTokens, config, tokens, scheme, reducedTransparency } = context;
   const parentRadius = useContext(ConcentricRadiusContext);
-  const behind = useContext(SurfaceBackdropContext) ?? context.activeTokens.canvas;
-  const backdrop = props.distinct === true ? behind : undefined;
+  const behind = useContext(SurfaceBackdropContext) ?? activeTokens.canvas;
   const [frameState, frameController] = useMvcController<SurfaceFrameState, SurfaceFrameController>(
     () => new SurfaceFrameController(),
   );
@@ -124,7 +123,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
         invalid: props.invalid,
         selected: props.selected,
         elevated: props.elevated,
-        backdrop,
+        backdrop: behind,
+        distinct: props.distinct,
         scheme,
         reducedTransparency,
         pointerAngle: props.pointerAngle,
@@ -142,7 +142,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       props.invalid,
       props.selected,
       props.elevated,
-      backdrop,
+      behind,
+      props.distinct,
       scheme,
       reducedTransparency,
       props.pointerAngle,
@@ -154,8 +155,19 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
 
   const fillInk =
     fill !== undefined && contentTokens !== null ? contentTokens.foreground : undefined;
-  const computedStyle = useMemo(() => {
-    const surfaceStyle = SurfaceFrameController.buildWebSurfaceStyle(
+  const surfaceStyle = useMemo(
+    () =>
+      SurfaceFrameController.buildWebSurfaceStyle(
+        recipe,
+        config.motion,
+        state,
+        props.padding,
+        suppressTransform,
+        enableTilt,
+        useCssPointerAngle,
+        SurfaceFrameController.withFill(props.style, fill, fillInk),
+      ),
+    [
       recipe,
       config.motion,
       state,
@@ -163,32 +175,33 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       suppressTransform,
       enableTilt,
       useCssPointerAngle,
-      SurfaceFrameController.withFill(props.style, fill, fillInk),
-    );
-    return emitsContentVars
-      ? {
-          ...SurfaceFrameController.buildContentVars(surfaceStyle, recipe, contentTokens),
-          ...surfaceStyle,
-        }
-      : surfaceStyle;
-  }, [
-    recipe,
-    config.motion,
-    state,
-    props.padding,
-    suppressTransform,
-    enableTilt,
-    useCssPointerAngle,
-    props.style,
-    contentTokens,
-    emitsContentVars,
-    fill,
-    fillInk,
-  ]);
+      props.style,
+      fill,
+      fillInk,
+    ],
+  );
 
   const contentBackdrop = useMemo(
-    () => BackdropColorResolver.flatten(computedStyle.backgroundColor, behind),
-    [computedStyle.backgroundColor, behind],
+    () => BackdropColorResolver.flatten(surfaceStyle.backgroundColor, behind),
+    [surfaceStyle.backgroundColor, behind],
+  );
+
+  const { contrast } = config.color;
+  const computedStyle = useMemo(
+    () =>
+      emitsContentVars
+        ? {
+            ...SurfaceFrameController.buildContentVars({
+              fill: surfaceStyle.backgroundColor,
+              backdrop: contentBackdrop,
+              activeTokens,
+              contentTokens,
+              contrast,
+            }),
+            ...surfaceStyle,
+          }
+        : surfaceStyle,
+    [emitsContentVars, surfaceStyle, contentBackdrop, activeTokens, contentTokens, contrast],
   );
 
   const noiseStyle = useMemo(() => SurfaceFrameController.buildNoiseStyle(recipe), [recipe]);

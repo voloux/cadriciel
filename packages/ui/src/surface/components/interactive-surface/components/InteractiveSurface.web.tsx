@@ -200,8 +200,8 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   );
 
   const layout = useMemo(
-    () => InteractiveSurfaceController.splitWebStyles(props.style),
-    [props.style],
+    () => InteractiveSurfaceController.splitWebStyles(props.style, props.block),
+    [props.style, props.block],
   );
 
   const buttonResetStyle = useMemo(
@@ -277,16 +277,18 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     >
       <SurfaceFrame
         distinct={props.distinct}
-        emitContentVars={false}
         emphasis={props.emphasis}
         focused={surfaceState.focusVisible}
         invalid={props.invalid}
         padding={props.padding}
+        pointerAngle={props.pointerAngle}
         radius={props.radius}
         selected={props.selected}
+        sheen={props.sheen}
         state={derivedState}
         style={frameStyle}
         tier={props.tier}
+        tilt={props.tilt}
         tone={props.tone}
       >
         {surfaceState.ripples.map((item) => (

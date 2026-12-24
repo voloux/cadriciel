@@ -1,6 +1,12 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { BackdropColorResolver } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, HeadingTextStyleResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  MicroTextStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -96,7 +102,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
             bottom: 0,
             left: `${String((state.brushRange[0] / state.categories.length) * 100)}%`,
             width: `${String(((state.brushRange[1] - state.brushRange[0] + 1) / state.categories.length) * 100)}%`,
-            backgroundColor: schemeTokens.ramps.brand.step4,
+            backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium", "brand"),
             opacity: 0.45,
             borderInlineStartWidth: 1,
             borderInlineEndWidth: 1,
@@ -110,7 +116,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
       palette,
       gridColor: schemeTokens.borderSubtle,
       crosshairColor: schemeTokens.foregroundMuted,
-      sliceSeparatorColor: schemeTokens.canvas,
+      sliceSeparatorColor: BackdropColorResolver.resolve(schemeTokens),
       brandColor: schemeTokens.ramps.brand.step9,
       rootStyle: style !== undefined ? { ...baseRootStyle, ...style } : baseRootStyle,
       headerStyle: {
@@ -203,7 +209,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
       tableHeaderRowStyle: {
         display: "flex",
         flexDirection: "row",
-        backgroundColor: schemeTokens.ramps.neutral.step3,
+        backgroundColor: TonalFillResolver.resolve(schemeTokens),
         padding: tokens.spacing["2"] ?? 8,
         gap: tokens.spacing["3"] ?? 12,
       },
@@ -248,7 +254,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         insetInlineEnd: 0,
         transform: "translateY(-50%)",
         fontFamily: monoFontFamily,
-        fontSize: 10,
+        fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foregroundMuted,
         lineHeight: 1,
@@ -266,7 +272,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
       xTickStyle: {
         flex: state.type === "bar" ? 1 : undefined,
         fontFamily: uiFontFamily,
-        fontSize: 10,
+        fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
         fontVariantNumeric: config.typography.tabularNumerals ? "tabular-nums" : undefined,
         color: schemeTokens.foregroundMuted,
         textAlign: "center",

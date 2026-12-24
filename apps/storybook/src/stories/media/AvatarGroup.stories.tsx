@@ -120,7 +120,7 @@ export const SizesAndShapes: Story = {
     <Stack gap="4">
       {(["sm", "md", "lg", "xl"] as const).map((size) => (
         <Stack align="center" direction="horizontal" gap="4" key={size}>
-          <Text size="xs" tone="secondary">
+          <Text muted size="xs">
             {size}
           </Text>
           <AvatarGroup items={teamMembers} max={4} shape="circle" size={size} />

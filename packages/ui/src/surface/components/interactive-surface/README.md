@@ -32,7 +32,11 @@ export function Example() {
 | `selected`           | `boolean`                                                                         | `undefined` | Marks the element as actively selected                                      |
 | `invalid`            | `boolean`                                                                         | `undefined` | Applies error tone styling and `aria-invalid` semantics                     |
 | `distinct`           | `boolean`                                                                         | `undefined` | Keeps a neutral soft fill visible on a surface of the same color            |
-| `expandHitTarget`    | `boolean`                                                                         | `undefined` | Configures expand hit target behavior                                       |
+| `block`              | `boolean`                                                                         | `undefined` | Fills the container like a block element, and hugs the content in a row     |
+| `tilt`               | `boolean`                                                                         | `undefined` | Tilts the surface towards the pointer when hover magnetism is on            |
+| `sheen`              | `boolean`                                                                         | `undefined` | Sweeps a highlight across the surface on hover                              |
+| `pointerAngle`       | `number`                                                                          | `undefined` | Fixes the light angle of pointer-reactive surfaces, in degrees              |
+| `expandHitTarget`    | `boolean`                                                                         | `undefined` | Extends the press area to the configured touch target                       |
 | `onPress`            | `(() => void)`                                                                    | `undefined` | Callback invoked on primary pointer click or keyboard activation            |
 | `onHoverChange`      | `((hovered: boolean) => void)`                                                    | `undefined` | Callback invoked on hover change                                            |
 | `onFocusChange`      | `((focused: boolean) => void)`                                                    | `undefined` | Callback invoked on focus change                                            |

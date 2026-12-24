@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -15,7 +16,11 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
     const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
     const ramp = schemeTokens.ramps[state.tone];
     const color = state.tone === "neutral" ? schemeTokens.foreground : ramp.step11;
-    const pillBg = state.hovered && state.copyable ? ramp.step4 : ramp.step3;
+    const pillBg = TonalFillResolver.resolve(
+      schemeTokens,
+      state.hovered && state.copyable ? "medium" : "subtle",
+      state.tone,
+    );
     const pillBorder = state.tone === "neutral" ? schemeTokens.borderSubtle : ramp.step6;
 
     const baseCodeStyle: PrimitiveStyle = {

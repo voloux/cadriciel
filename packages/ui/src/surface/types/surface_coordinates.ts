@@ -15,10 +15,15 @@ export interface SurfaceCoordinates {
   /** `false` for one part of a larger surface that casts the shadow for all of its parts. */
   readonly elevated?: boolean | undefined;
   /**
-   * Opaque color behind a small part such as a button. A neutral soft fill that would disappear on
-   * it moves away from it, unless a border or a shadow already draws the part's shape.
+   * Opaque color behind the surface. The gap of the focus ring shows it, and the highlight of a
+   * plain (`ghost`) part stands out from it.
    */
   readonly backdrop?: string | undefined;
+  /**
+   * Marks a small part such as a button. Its neutral soft fill moves away from `backdrop` when it
+   * would disappear there, unless a border or a shadow already draws the part's shape.
+   */
+  readonly distinct?: boolean | undefined;
   readonly scheme: "light" | "dark";
   readonly reducedTransparency?: boolean | undefined;
   readonly pointerAngle?: number | undefined;

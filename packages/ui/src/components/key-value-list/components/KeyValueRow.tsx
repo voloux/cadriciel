@@ -4,6 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -154,7 +155,9 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
               borderStyle: "solid",
               borderColor: copyHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,
               outlineStyle: "none",
-              backgroundColor: copyHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
+              backgroundColor: copyHovered
+                ? TonalFillResolver.resolve(schemeTokens)
+                : "transparent",
               boxShadow: copyFocused ? focusRingShadow : undefined,
               color: copied ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted,
               transition: reducedMotion

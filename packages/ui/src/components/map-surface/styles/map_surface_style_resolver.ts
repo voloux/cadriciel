@@ -3,6 +3,7 @@ import { BaseStyleResolver } from "@voloux/ui/core";
 import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  MicroTextStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 
@@ -44,25 +45,41 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
       pinZIndex = 3;
     }
 
+    const isRaised = isHovered || isSelected;
+    // A pin is a square with one sharp corner, turned so the corner points straight down. Its tip
+    // lies 17px below the center of the square and marks the location; a cluster is centered on it.
+    const shapeStyle: PrimitiveStyle = isCluster
+      ? {
+          transform: `translate(-50%, -50%) scale(${isRaised ? "1.06" : "1"})`,
+          minWidth: 30,
+          height: 30,
+          paddingInline: 8,
+          borderRadius: tokens.radii.full,
+          boxShadow: "0 3px 8px rgba(0, 0, 0, 0.28)",
+        }
+      : {
+          transform: isRaised
+            ? "translate(-50%, -50%) translateY(-20px) rotate(-45deg) scale(1.06)"
+            : "translate(-50%, -50%) translateY(-17px) rotate(-45deg)",
+          width: 26,
+          height: 26,
+          paddingInline: 0,
+          borderRadius: "50% 50% 50% 4px",
+          boxShadow: "-2px 2px 8px rgba(0, 0, 0, 0.28)",
+        };
+
     return {
       buttonStyle: {
+        ...shapeStyle,
         position: "absolute",
         left: `${String(xPercent)}%`,
         top: `${String(yPercent)}%`,
-        transform:
-          isHovered || isSelected
-            ? "translate(-50%, -100%) translateY(-3px) scale(1.06)"
-            : "translate(-50%, -100%)",
-        minWidth: isCluster ? 30 : 26,
-        height: isCluster ? 30 : 26,
-        paddingInline: isCluster ? 8 : 6,
-        borderRadius: isCluster ? tokens.radii.full : "50% 50% 50% 4px",
+        boxSizing: "border-box",
         borderWidth: 2,
         borderStyle: "solid",
         borderColor: schemeTokens.canvas,
         backgroundColor: pinBg,
         color: pinFg,
-        boxShadow: "0 3px 8px rgba(0, 0, 0, 0.28)",
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
@@ -79,6 +96,8 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         fontVariantNumeric: "tabular-nums",
         color: pinFg,
         lineHeight: 1,
+        display: "inline-block",
+        transform: isCluster ? undefined : "rotate(45deg)",
       },
     };
   }
@@ -263,7 +282,7 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
       recenterStyle: baseControlBtnStyle,
       zoomLevelStyle: {
         fontFamily: monoFontFamily,
-        fontSize: 10,
+        fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foregroundMuted,
       },

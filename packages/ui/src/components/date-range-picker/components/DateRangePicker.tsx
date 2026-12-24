@@ -12,6 +12,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useNarrowContainer } from "../../../hooks/use-narrow-container/index.js";
@@ -221,7 +222,9 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   paddingBlock: tokens.spacing["1.5"] ?? 6,
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
-                  backgroundColor: isSelected ? schemeTokens.ramps[tone].step3 : "transparent",
+                  backgroundColor: isSelected
+                    ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
+                    : "transparent",
                   color: isSelected ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground,
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: isSelected ? weights.semibold : weights.regular,
@@ -281,7 +284,9 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                 borderWidth: 0,
                 backgroundColor:
-                  state.navHovered === "prev" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                  state.navHovered === "prev"
+                    ? TonalFillResolver.resolve(schemeTokens)
+                    : "transparent",
                 boxShadow: state.navFocused === "prev" ? focusRingShadow : undefined,
                 outline: "none",
                 cursor: isDisabled ? "not-allowed" : "pointer",
@@ -326,7 +331,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 borderWidth: 0,
                 backgroundColor:
                   state.navHovered === "left-title"
-                    ? schemeTokens.ramps.neutral.step3
+                    ? TonalFillResolver.resolve(schemeTokens)
                     : "transparent",
                 boxShadow: state.navFocused === "left-title" ? focusRingShadow : undefined,
                 outline: "none",
@@ -389,7 +394,9 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
-                    state.navHovered === "next" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                    state.navHovered === "next"
+                      ? TonalFillResolver.resolve(schemeTokens)
+                      : "transparent",
                   boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
                   outline: "none",
                   cursor: isDisabled ? "not-allowed" : "pointer",
@@ -448,7 +455,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   borderWidth: 0,
                   backgroundColor:
                     state.navHovered === "right-title"
-                      ? schemeTokens.ramps.neutral.step3
+                      ? TonalFillResolver.resolve(schemeTokens)
                       : "transparent",
                   boxShadow: state.navFocused === "right-title" ? focusRingShadow : undefined,
                   outline: "none",
@@ -510,7 +517,9 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
-                    state.navHovered === "next" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                    state.navHovered === "next"
+                      ? TonalFillResolver.resolve(schemeTokens)
+                      : "transparent",
                   boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
                   outline: "none",
                   cursor: isDisabled ? "not-allowed" : "pointer",
@@ -712,8 +721,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "today"
-                  ? schemeTokens.ramps[tone].step4
-                  : schemeTokens.ramps[tone].step3,
+                  ? TonalFillResolver.resolve(schemeTokens, "medium", tone)
+                  : TonalFillResolver.resolve(schemeTokens, "subtle", tone),
               color: schemeTokens.ramps[tone].step11,
               boxShadow: state.navFocused === "today" ? focusRingShadow : undefined,
               outline: "none",
@@ -760,7 +769,9 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
-                state.navHovered === "clear" ? schemeTokens.ramps.neutral.step3 : "transparent",
+                state.navHovered === "clear"
+                  ? TonalFillResolver.resolve(schemeTokens)
+                  : "transparent",
               color: schemeTokens.foregroundMuted,
               boxShadow: state.navFocused === "clear" ? focusRingShadow : undefined,
               outline: "none",
