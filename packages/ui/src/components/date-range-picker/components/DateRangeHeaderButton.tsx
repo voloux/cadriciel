@@ -51,6 +51,7 @@ export function DateRangeHeaderButton(props: DateRangeHeaderButtonProps): ReactE
       <PressablePrimitive
         ariaLabel={ariaLabel}
         disabled={disabled}
+        expandHitTarget
         hitSlop={hitSlop}
         onBlur={onBlur}
         onFocus={onFocus}

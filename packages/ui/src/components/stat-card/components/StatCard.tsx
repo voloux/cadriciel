@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useAnimatedNumber, useReducedMotion, useSupportsCssMotion } from "@voloux/ui/motion";
@@ -21,7 +21,9 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   ComponentTokenOverrideResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
+  PressTarget,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { Text } from "../../text/index.js";
@@ -38,7 +40,6 @@ import type { BoundingRect } from "@voloux/ui/core";
 import type { PrimitiveStyle, VectorPathCommand } from "@voloux/ui/primitives";
 
 import type { SparklinePointerEvent } from "../types/sparkline_pointer_event.js";
-import type { StatCardKeyEvent } from "../types/stat_card_key_event.js";
 import type { StatCardProps } from "../types/stat_card_props.js";
 import type { StatCardState } from "../types/stat_card_state.js";
 
@@ -124,6 +125,9 @@ export function StatCard(props: StatCardProps): ReactElement {
     geometry !== null && state.hoveredPointIndex !== null
       ? (geometry.points[state.hoveredPointIndex] ?? null)
       : null;
+  const pointRefs = useRef<unknown[]>([]);
+  // Tab enters the sparkline at its latest value.
+  const activePointIndex = activePoint?.index ?? pointCount - 1;
 
   const lineCap = config.icons.lineCap;
   const lineJoin = lineCap === "square" ? "miter" : "round";
@@ -205,9 +209,9 @@ export function StatCard(props: StatCardProps): ReactElement {
     controller.handleCardPress(onPress, tactile.trigger);
   }, [controller, onPress, tactile.trigger]);
 
-  const handleCardKeyDown = useCallback(
-    (event: StatCardKeyEvent): void => {
-      controller.handleCardKeyDown(event, onPress, tactile.trigger);
+  const handleCardClick = useCallback(
+    (event: unknown): void => {
+      controller.handleCardClick(event, onPress, tactile.trigger);
     },
     [controller, onPress, tactile.trigger],
   );
@@ -228,28 +232,24 @@ export function StatCard(props: StatCardProps): ReactElement {
       ariaLabel={ariaLabel ?? label}
       as="article"
       id={id}
-      onBlur={
-        onPress !== undefined
-          ? () => {
-              controller.handleCardBlur();
-            }
-          : undefined
-      }
-      onClick={onPress !== undefined ? handleCardPress : undefined}
-      onFocus={
-        onPress !== undefined
-          ? (...args: readonly unknown[]) => {
-              controller.handleCardFocus(args[0], focusModality.shouldShowFocusRing());
-            }
-          : undefined
-      }
-      onKeyDown={onPress !== undefined ? handleCardKeyDown : undefined}
+      onClick={onPress !== undefined ? handleCardClick : undefined}
       ref={ref}
-      role={onPress !== undefined ? "button" : undefined}
-      style={{ width: "100%", outlineStyle: onPress !== undefined ? "none" : undefined }}
-      tabIndex={onPress !== undefined ? 0 : undefined}
+      style={{ position: "relative", width: "100%" }}
       testId={testId}
     >
+      {onPress !== undefined ? (
+        <PressTarget
+          ariaLabel={ariaLabel ?? `${label}: ${String(value)}`}
+          onBlur={() => {
+            controller.handleCardBlur();
+          }}
+          onFocus={() => {
+            controller.handleCardFocus(focusModality.shouldShowFocusRing());
+          }}
+          onPress={handleCardPress}
+          testId={testId !== undefined ? `${testId}-interactive` : undefined}
+        />
+      ) : null}
       <SurfaceFrame
         emphasis={emphasis}
         fill={fill}
@@ -466,6 +466,17 @@ export function StatCard(props: StatCardProps): ReactElement {
               ) : null}
               <Box
                 dir="ltr"
+                onKeyDown={(event) => {
+                  const next = StatCardController.resolvePointIndexForKey(
+                    event.key,
+                    activePointIndex,
+                    geometry.points.length,
+                  );
+                  if (next !== null) {
+                    event.preventDefault();
+                    DomInteractionController.focusDomElement(pointRefs.current[next]);
+                  }
+                }}
                 style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "row" }}
               >
                 {geometry.points.map((point) => (
@@ -482,6 +493,9 @@ export function StatCard(props: StatCardProps): ReactElement {
                     onPress={() => {
                       controller.setHoveredPointIndex(point.index);
                     }}
+                    ref={(element) => {
+                      pointRefs.current[point.index] = element;
+                    }}
                     style={{
                       flex: 1,
                       height: "100%",
@@ -490,6 +504,7 @@ export function StatCard(props: StatCardProps): ReactElement {
                       borderWidth: 0,
                       backgroundColor: "transparent",
                     }}
+                    tabIndex={point.index === activePointIndex ? 0 : -1}
                     testId={
                       testId !== undefined ? `${testId}-point-${String(point.index)}` : undefined
                     }

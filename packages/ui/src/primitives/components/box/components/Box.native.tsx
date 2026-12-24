@@ -136,6 +136,7 @@ export function Box(props: BoxProps): ReactElement {
       accessibilityState={a11y.accessibilityState}
       accessibilityValue={a11y.accessibilityValue}
       accessibilityViewIsModal={props.ariaModal}
+      accessible={props.ariaHidden === true ? undefined : a11y.accessible}
       importantForAccessibility={props.ariaHidden === true ? "no-hide-descendants" : undefined}
       nativeID={props.id}
       onMoveShouldSetResponder={onPointerMove !== undefined ? shouldSetResponder : undefined}

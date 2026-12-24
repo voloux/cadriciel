@@ -27,6 +27,10 @@ const SAVED_VIEWS = [
   },
 ];
 
+function noop(): void {
+  // The rendered markup is all these tests look at.
+}
+
 await describe("FilterBar", async () => {
   await it("supports saved views, operator switching, removing chips, and reset filters", () => {
     let latestFilters: readonly ActiveFilter[] = [
@@ -114,31 +118,31 @@ await describe("FilterBar", async () => {
       assert.equal(toolbar.getAttribute("role"), "toolbar");
       assert.equal(toolbar.getAttribute("aria-label"), "Filter toolbar");
 
-      const trigger = tree.getByTestId("scoped-filter-value");
+      const trigger = (): HTMLElement => tree.getByTestId("scoped-filter-value-trigger");
       act(() => {
-        trigger.click();
+        trigger().click();
       });
-      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      assert.equal(trigger().getAttribute("aria-expanded"), "true");
 
       // Escape dismisses the option list without choosing anything.
       act(() => {
-        trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        trigger().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       });
-      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.equal(trigger().getAttribute("aria-expanded"), "false");
 
       act(() => {
-        trigger.click();
+        trigger().click();
       });
       act(() => {
         tree.getByTestId("scoped-filter-value-option-open").click();
       });
-      assert.ok(trigger.textContent.includes("open"));
+      assert.ok(trigger().textContent.includes("open"));
 
       // "open" is a Status value; switching to Owner must not carry it over.
       act(() => {
         tree.getByTestId("scoped-filter-facet-owner").click();
       });
-      assert.ok(!trigger.textContent.includes("open"));
+      assert.ok(!trigger().textContent.includes("open"));
       act(() => {
         tree.getByTestId("scoped-filter-add").click();
       });
@@ -149,7 +153,7 @@ await describe("FilterBar", async () => {
         tree.getByTestId("scoped-filter-facet-status").click();
       });
       act(() => {
-        trigger.click();
+        trigger().click();
       });
       act(() => {
         tree.getByTestId("scoped-filter-value-option-open").click();
@@ -162,6 +166,36 @@ await describe("FilterBar", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("draws the line between its rows only when both rows have content", () => {
+    const facetRowBorder = (props: { readonly onSearchChange?: () => void }): string => {
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(FilterBar, {
+            activeFilters: [],
+            facets: FACETS,
+            onChange: noop,
+            testId: "bar",
+            ...props,
+          }),
+        ),
+      );
+      try {
+        const rows = [...tree.getByTestId("bar").children];
+        const facetRow = rows.at(-1);
+        assert.ok(facetRow instanceof HTMLElement);
+        assert.equal(rows.length, props.onSearchChange === undefined ? 1 : 2);
+        return facetRow.style.borderTopWidth;
+      } finally {
+        tree.unmount();
+      }
+    };
+
+    assert.equal(facetRowBorder({}), "0px");
+    assert.equal(facetRowBorder({ onSearchChange: noop }), "1px");
   });
 
   await it("renders active filter chips in SSR", () => {

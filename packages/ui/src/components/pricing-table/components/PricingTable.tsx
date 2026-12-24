@@ -88,6 +88,7 @@ export function PricingTable(props: PricingTableProps): ReactElement {
               <PressablePrimitive
                 key={cycle}
                 ariaChecked={selected}
+                expandHitTarget
                 onKeyDown={(event) => {
                   controller.handleCycleKeyDown(event, cycle, cycleRefs.current, {
                     onBillingCycleChange: props.onBillingCycleChange,

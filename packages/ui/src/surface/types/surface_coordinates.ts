@@ -20,8 +20,8 @@ export interface SurfaceCoordinates {
    */
   readonly backdrop?: string | undefined;
   /**
-   * Marks a small part such as a button. Its neutral soft fill moves away from `backdrop` when it
-   * would disappear there, unless a border or a shadow already draws the part's shape.
+   * Marks a small part such as a button. Its neutral or brand soft fill moves away from `backdrop`
+   * when it would disappear there, unless a border or a shadow already draws the part's shape.
    */
   readonly distinct?: boolean | undefined;
   readonly scheme: "light" | "dark";

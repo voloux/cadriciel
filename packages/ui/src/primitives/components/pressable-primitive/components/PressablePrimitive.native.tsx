@@ -21,6 +21,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     hitSlop,
     role,
     ariaLabel,
+    ariaLabelledBy,
     ariaPressed,
     ariaExpanded,
     ariaSelected,
@@ -135,6 +136,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   return (
     <Pressable
       accessibilityLabel={a11y.accessibilityLabel}
+      accessibilityLabelledBy={ariaLabelledBy?.split(" ")}
       accessibilityRole={accessibilityRole}
       accessibilityState={a11y.accessibilityState}
       disabled={disabled === true}

@@ -49,6 +49,7 @@ export function CalendarHeaderButton(props: CalendarHeaderButtonProps): ReactEle
     >
       <PressablePrimitive
         ariaLabel={ariaLabel}
+        expandHitTarget
         hitSlop={hitSlop}
         onBlur={onBlur}
         onFocus={onFocus}

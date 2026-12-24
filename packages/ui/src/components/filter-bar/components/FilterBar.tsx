@@ -1,26 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
-import { usePresence, useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
+import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import {
-  SurfaceFrame,
-  useColorScheme,
-  useVolouxConfig,
-  useVolouxContext,
-  useVolouxTokens,
-} from "@voloux/ui/surface";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   ButtonRadiusResolver,
-  ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   SegmentedStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
+import { Select } from "../../select/index.js";
 import { TextField } from "../../text-field/index.js";
 import { FILTER_OPERATORS } from "../constants/filter_operators.js";
 import { FilterBarController } from "../controllers/filter_bar_controller.js";
@@ -40,7 +34,6 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const segmented = SegmentedStyleResolver.resolve({ tokens, schemeTokens, reducedMotion });
-  const isRtl = useVolouxContext().direction === "rtl";
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
     config.interaction.focusRing,
@@ -58,7 +51,6 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const [activeViewElement, setActiveViewElement] = useState<unknown>(null);
   const savedViewsContainerRef = useRef<unknown>(null);
   const savedViewRefs = useRef<Map<string, unknown>>(new Map());
-  const optionTriggerRef = useRef<unknown>(null);
 
   const { activeViewId, savedViews, activeFilters, onChange, onSearchChange, onSelectView } = props;
   useEffect(() => {
@@ -67,7 +59,6 @@ export function FilterBar(props: FilterBarProps): ReactElement {
     setActiveViewElement((previous: unknown) => (previous === next ? previous : next));
   }, [activeViewId, savedViews]);
 
-  const optionPickerPresence = usePresence(state.optionPickerOpen, { reducedMotion });
   const savedViewIndicator = useSlidingIndicator({
     containerRef: savedViewsContainerRef,
     activeElement: activeViewElement,
@@ -97,6 +88,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const hasActiveState =
     activeFilters.length > 0 || (props.searchQuery !== undefined && props.searchQuery.length > 0);
 
+  const hasSavedViews = props.savedViews !== undefined && props.savedViews.length > 0;
+  const hasTopRow = onSearchChange !== undefined || hasSavedViews || hasActiveState;
+
   const containerStyle = useMemo(
     () => FilterBarStyleResolver.resolveContainerStyle({ tokens, style: props.style }),
     [tokens, props.style],
@@ -116,184 +110,188 @@ export function FilterBar(props: FilterBarProps): ReactElement {
       tier="raised"
       tone="neutral"
     >
-      <Box
-        style={{
-          display: "flex",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: tokens.spacing["2"] ?? 8,
-        }}
-      >
-        {onSearchChange !== undefined ? (
-          <TextField
-            ariaLabel="Search filters"
-            inputType="search"
-            onChange={onSearchChange}
-            placeholder={props.searchPlaceholder ?? "Search…"}
-            prefix={<Icon name="search" size={14} />}
-            size="sm"
-            style={{ width: 200 }}
-            testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
-            value={props.searchQuery ?? ""}
-          />
-        ) : null}
+      {hasTopRow ? (
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: tokens.spacing["2"] ?? 8,
+          }}
+        >
+          {onSearchChange !== undefined ? (
+            <TextField
+              ariaLabel="Search filters"
+              inputType="search"
+              onChange={onSearchChange}
+              placeholder={props.searchPlaceholder ?? "Search…"}
+              prefix={<Icon name="search" size={14} />}
+              size="sm"
+              style={{ width: 200 }}
+              testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
+              value={props.searchQuery ?? ""}
+            />
+          ) : null}
 
-        {props.savedViews !== undefined && props.savedViews.length > 0 ? (
-          <Box
-            ref={(el) => {
-              savedViewsContainerRef.current = el;
-            }}
-            style={{
-              position: "relative",
-              display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: tokens.spacing["1"] ?? 4,
-            }}
-          >
-            {activeViewElement !== null &&
-            savedViewIndicator.ready &&
-            savedViewIndicator.rect !== null ? (
-              <Box
-                ariaHidden
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  borderRadius: tokens.radii.full,
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: schemeTokens.ramps.brand.step9,
-                  backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
-                  pointerEvents: "none",
-                  boxSizing: "border-box",
-                  transform: `translate3d(${String(savedViewIndicator.rect.x)}px, ${String(savedViewIndicator.rect.y)}px, 0)`,
-                  width: savedViewIndicator.rect.width,
-                  height: savedViewIndicator.rect.height,
-                  transition:
-                    typeof savedViewIndicator.indicatorStyle.transition === "string"
-                      ? savedViewIndicator.indicatorStyle.transition
-                      : undefined,
-                }}
-              />
-            ) : null}
-            {props.savedViews.map((view) => {
-              const isActive = props.activeViewId === view.id;
-              const indicatorCoversView = activeViewElement !== null && savedViewIndicator.ready;
-              let viewBorderColor = schemeTokens.borderSubtle;
-              let viewBgColor = schemeTokens.canvas;
-              if (isActive) {
-                viewBorderColor = indicatorCoversView
-                  ? "transparent"
-                  : schemeTokens.ramps.brand.step9;
-                viewBgColor = indicatorCoversView
-                  ? "transparent"
-                  : TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
-              }
-              return (
-                <PressablePrimitive
-                  ariaPressed={isActive}
-                  key={view.id}
-                  onPress={() => {
-                    controller.selectView(view, onChange, onSelectView, haptics.trigger);
-                  }}
-                  ref={(el) => {
-                    if (el === null) {
-                      savedViewRefs.current.delete(view.id);
-                    } else {
-                      savedViewRefs.current.set(view.id, el);
-                    }
-                  }}
+          {props.savedViews !== undefined && hasSavedViews ? (
+            <Box
+              ref={(el) => {
+                savedViewsContainerRef.current = el;
+              }}
+              style={{
+                position: "relative",
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: tokens.spacing["1"] ?? 4,
+              }}
+            >
+              {activeViewElement !== null &&
+              savedViewIndicator.ready &&
+              savedViewIndicator.rect !== null ? (
+                <Box
+                  ariaHidden
                   style={{
-                    position: "relative",
-                    zIndex: 1,
-                    height: tokens.controlHeights.sm,
-                    paddingInline: tokens.spacing["2.5"] ?? 10,
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
                     borderRadius: tokens.radii.full,
                     borderWidth: 1,
                     borderStyle: "solid",
-                    borderColor: viewBorderColor,
-                    backgroundColor: viewBgColor,
-                    color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
-                    transition: reducedMotion
-                      ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    borderColor: schemeTokens.ramps.brand.step9,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
+                    pointerEvents: "none",
+                    boxSizing: "border-box",
+                    transform: `translate3d(${String(savedViewIndicator.rect.x)}px, ${String(savedViewIndicator.rect.y)}px, 0)`,
+                    width: savedViewIndicator.rect.width,
+                    height: savedViewIndicator.rect.height,
+                    transition:
+                      typeof savedViewIndicator.indicatorStyle.transition === "string"
+                        ? savedViewIndicator.indicatorStyle.transition
+                        : undefined,
                   }}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-view-${view.id}` : undefined
-                  }
-                  type="button"
-                >
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                      fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                      color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
+                />
+              ) : null}
+              {props.savedViews.map((view) => {
+                const isActive = props.activeViewId === view.id;
+                const indicatorCoversView = activeViewElement !== null && savedViewIndicator.ready;
+                let viewBorderColor = schemeTokens.borderSubtle;
+                let viewBgColor = schemeTokens.canvas;
+                if (isActive) {
+                  viewBorderColor = indicatorCoversView
+                    ? "transparent"
+                    : schemeTokens.ramps.brand.step9;
+                  viewBgColor = indicatorCoversView
+                    ? "transparent"
+                    : TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
+                }
+                return (
+                  <PressablePrimitive
+                    ariaPressed={isActive}
+                    key={view.id}
+                    onPress={() => {
+                      controller.selectView(view, onChange, onSelectView, haptics.trigger);
                     }}
+                    ref={(el) => {
+                      if (el === null) {
+                        savedViewRefs.current.delete(view.id);
+                      } else {
+                        savedViewRefs.current.set(view.id, el);
+                      }
+                    }}
+                    style={{
+                      position: "relative",
+                      zIndex: 1,
+                      height: tokens.controlHeights.sm,
+                      paddingInline: tokens.spacing["2.5"] ?? 10,
+                      borderRadius: tokens.radii.full,
+                      borderWidth: 1,
+                      borderStyle: "solid",
+                      borderColor: viewBorderColor,
+                      backgroundColor: viewBgColor,
+                      color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
+                      transition: reducedMotion
+                        ? undefined
+                        : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                    }}
+                    testId={
+                      props.testId !== undefined ? `${props.testId}-view-${view.id}` : undefined
+                    }
+                    type="button"
                   >
-                    {view.label}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              );
-            })}
-          </Box>
-        ) : null}
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                        fontWeight: FontWeightStyleResolver.resolve(
+                          config.typography.weights.medium,
+                        ),
+                        color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
+                      }}
+                    >
+                      {view.label}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+          ) : null}
 
-        {hasActiveState ? (
-          <PressablePrimitive
-            ariaLabel="Reset filters"
-            onBlur={() => {
-              controller.handleBlurControl("reset");
-            }}
-            onFocus={() => {
-              controller.handleFocusControl("reset", focusModality.shouldShowFocusRing());
-            }}
-            onHoverIn={() => {
-              controller.handleHoverInControl("reset");
-            }}
-            onHoverOut={() => {
-              controller.handleHoverOutControl("reset");
-            }}
-            onPress={handleReset}
-            style={{
-              marginInlineStart: "auto",
-              height: tokens.controlHeights.sm,
-              paddingInline: tokens.spacing["2.5"] ?? 10,
-              borderRadius: ButtonRadiusResolver.resolve(tokens),
-              borderWidth: 0,
-              outlineStyle: "none",
-              backgroundColor:
-                state.hoveredControlKey === "reset"
-                  ? schemeTokens.ramps.danger.step3
-                  : "transparent",
-              boxShadow: state.focusedControlKey === "reset" ? focusRingShadow : undefined,
-              color: schemeTokens.ramps.danger.step11,
-              transition: reducedMotion
-                ? undefined
-                : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-            }}
-            testId={props.testId !== undefined ? `${props.testId}-reset` : undefined}
-            type="button"
-          >
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily,
-                fontSize: tokens.typography.xs.fontSize,
-                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.ramps.danger.step11,
+          {hasActiveState ? (
+            <PressablePrimitive
+              ariaLabel="Reset filters"
+              onBlur={() => {
+                controller.handleBlurControl("reset");
               }}
+              onFocus={() => {
+                controller.handleFocusControl("reset", focusModality.shouldShowFocusRing());
+              }}
+              onHoverIn={() => {
+                controller.handleHoverInControl("reset");
+              }}
+              onHoverOut={() => {
+                controller.handleHoverOutControl("reset");
+              }}
+              onPress={handleReset}
+              style={{
+                marginInlineStart: "auto",
+                height: tokens.controlHeights.sm,
+                paddingInline: tokens.spacing["2.5"] ?? 10,
+                borderRadius: ButtonRadiusResolver.resolve(tokens),
+                borderWidth: 0,
+                outlineStyle: "none",
+                backgroundColor:
+                  state.hoveredControlKey === "reset"
+                    ? schemeTokens.ramps.danger.step3
+                    : "transparent",
+                boxShadow: state.focusedControlKey === "reset" ? focusRingShadow : undefined,
+                color: schemeTokens.ramps.danger.step11,
+                transition: reducedMotion
+                  ? undefined
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-reset` : undefined}
+              type="button"
             >
-              Reset filters
-            </TextPrimitive>
-          </PressablePrimitive>
-        ) : null}
-      </Box>
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontFamily,
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
+                  color: schemeTokens.ramps.danger.step11,
+                }}
+              >
+                Reset filters
+              </TextPrimitive>
+            </PressablePrimitive>
+          ) : null}
+        </Box>
+      ) : null}
 
       {props.facets.length > 0 ? (
         <Box
@@ -303,10 +301,10 @@ export function FilterBar(props: FilterBarProps): ReactElement {
             flexWrap: "wrap",
             alignItems: "center",
             gap: tokens.spacing["2"] ?? 8,
-            paddingTop: tokens.spacing["2"] ?? 8,
+            paddingTop: hasTopRow ? (tokens.spacing["2"] ?? 8) : 0,
             borderWidth: 0,
             borderStyle: "solid",
-            borderTopWidth: 1,
+            borderTopWidth: hasTopRow ? 1 : 0,
             borderTopColor: schemeTokens.borderSubtle,
           }}
         >
@@ -401,164 +399,19 @@ export function FilterBar(props: FilterBarProps): ReactElement {
           {activeFacetOptions !== undefined &&
           activeFacetOptions.length > 0 &&
           state.selectedOperator !== "between" ? (
-            <Box
-              onKeyDown={(event) => {
-                controller.handleOptionPickerEscape(event, optionTriggerRef.current);
+            <Select
+              ariaLabel="Filter value"
+              key={effectiveFacetId}
+              onChange={(next) => {
+                controller.setDraftValue(next);
               }}
-              style={{ position: "relative" }}
-            >
-              <PressablePrimitive
-                ariaExpanded={state.optionPickerOpen}
-                ariaHasPopup="listbox"
-                ariaLabel="Filter value"
-                onPress={() => {
-                  controller.toggleOptionPicker();
-                }}
-                ref={(el) => {
-                  optionTriggerRef.current = el;
-                }}
-                style={{
-                  display: "inline-flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: tokens.spacing["2"] ?? 8,
-                  height: tokens.controlHeights.sm,
-                  minWidth: 120,
-                  paddingInline: tokens.spacing["2"] ?? 8,
-                  borderRadius: ButtonRadiusResolver.resolve(tokens),
-                  borderWidth: 1,
-                  borderStyle: "solid",
-                  borderColor: schemeTokens.borderStrong,
-                  backgroundColor: schemeTokens.canvas,
-                  color: schemeTokens.foreground,
-                  boxSizing: "border-box",
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
-                type="button"
-              >
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontFamily,
-                    fontSize: tokens.typography.sm.fontSize,
-                    color:
-                      state.draftValue.length > 0
-                        ? schemeTokens.foreground
-                        : schemeTokens.foregroundMuted,
-                  }}
-                >
-                  {state.draftValue.length > 0 ? state.draftValue : "Select value…"}
-                </TextPrimitive>
-                <Box
-                  ariaHidden
-                  as="span"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    transform: state.optionPickerOpen ? "rotate(180deg)" : "rotate(0deg)",
-                    transition: reducedMotion
-                      ? undefined
-                      : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-                  }}
-                >
-                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={12} />
-                </Box>
-              </PressablePrimitive>
-
-              {optionPickerPresence.isMounted ? (
-                <Box
-                  ariaLabel="Filter value options"
-                  role="listbox"
-                  style={{
-                    position: "absolute",
-                    top: "100%",
-                    insetInlineStart: 0,
-                    marginTop: 4,
-                    minWidth: "100%",
-                    zIndex: config.layout.zIndex.dropdown,
-                    transformOrigin: isRtl ? "top right" : "top left",
-                    pointerEvents: optionPickerPresence.phase === "exiting" ? "none" : undefined,
-                    animation: FilterBarStyleResolver.resolveOptionPickerAnimation(
-                      reducedMotion,
-                      optionPickerPresence.phase,
-                    ),
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-value-listbox` : undefined}
-                >
-                  <SurfaceFrame
-                    emphasis="outline"
-                    padding={tokens.spacing["1"] ?? 4}
-                    radius={ComponentTokenOverrideResolver.resolveRadius(
-                      tokens,
-                      "popoverRadius",
-                      tokens.radii.md,
-                    )}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      boxSizing: "border-box",
-                      width: "100%",
-                    }}
-                    tier="overlay"
-                    tone="neutral"
-                  >
-                    {activeFacetOptions.map((option) => {
-                      const isOptionSelected = state.draftValue === option;
-                      return (
-                        <PressablePrimitive
-                          ariaSelected={isOptionSelected}
-                          key={option}
-                          onPress={() => {
-                            controller.selectOptionValue(option, optionTriggerRef.current);
-                          }}
-                          role="option"
-                          style={{
-                            display: "flex",
-                            flexDirection: "row",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            paddingInline: tokens.spacing["2"] ?? 8,
-                            paddingBlock: tokens.spacing["1.5"] ?? 6,
-                            borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
-                              tokens,
-                              "popoverRadius",
-                              tokens.radii.md,
-                              tokens.spacing["1"] ?? 4,
-                            ),
-                            borderWidth: 0,
-                            backgroundColor: isOptionSelected
-                              ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
-                              : "transparent",
-                            cursor: "pointer",
-                          }}
-                          testId={
-                            props.testId !== undefined
-                              ? `${props.testId}-value-option-${option}`
-                              : undefined
-                          }
-                          type="button"
-                        >
-                          <TextPrimitive
-                            as="span"
-                            style={{
-                              fontFamily,
-                              fontSize: tokens.typography.sm.fontSize,
-                              color: isOptionSelected
-                                ? schemeTokens.ramps.brand.step11
-                                : schemeTokens.foreground,
-                            }}
-                          >
-                            {option}
-                          </TextPrimitive>
-                        </PressablePrimitive>
-                      );
-                    })}
-                  </SurfaceFrame>
-                </Box>
-              ) : null}
-            </Box>
+              options={activeFacetOptions.map((option) => ({ label: option, value: option }))}
+              placeholder="Select value…"
+              size="sm"
+              style={{ minWidth: 140 }}
+              testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
+              value={state.draftValue}
+            />
           ) : (
             <TextField
               ariaLabel="Filter value"

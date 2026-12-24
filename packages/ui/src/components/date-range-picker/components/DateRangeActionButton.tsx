@@ -52,6 +52,7 @@ export function DateRangeActionButton(props: DateRangeActionButtonProps): ReactE
         ariaLabel={ariaLabel}
         ariaPressed={ariaPressed}
         disabled={disabled}
+        expandHitTarget
         onBlur={onBlur}
         onFocus={onFocus}
         onHoverIn={() => {

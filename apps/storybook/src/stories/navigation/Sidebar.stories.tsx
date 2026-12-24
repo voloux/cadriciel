@@ -167,7 +167,11 @@ export const Playground: Story = {
     };
 
     return (
-      <Surface padding={0} style={{ display: "flex", minHeight: 440 }} tier="raised">
+      <Surface
+        padding={0}
+        style={{ display: "flex", minHeight: 440, overflow: "hidden" }}
+        tier="raised"
+      >
         <Sidebar
           {...args}
           activeId={activeId}
@@ -206,7 +210,11 @@ export const ControlledCollapseState: Story = {
     const [collapsed, setCollapsed] = useState(true);
 
     return (
-      <Surface padding={0} style={{ display: "flex", minHeight: 420 }} tier="raised">
+      <Surface
+        padding={0}
+        style={{ display: "flex", minHeight: 420, overflow: "hidden" }}
+        tier="raised"
+      >
         <Sidebar
           activeId={activeId}
           ariaLabel="Collapsible workspace sidebar"
@@ -244,7 +252,12 @@ export const FlatSectionsAndToneVariants: Story = {
     return (
       <Stack direction="horizontal" gap="4" wrap>
         {(["neutral", "brand", "accent", "success"] as const).map((tone) => (
-          <Surface key={tone} padding={0} style={{ minHeight: 240 }} tier="raised">
+          <Surface
+            key={tone}
+            padding={0}
+            style={{ minHeight: 240, overflow: "hidden" }}
+            tier="raised"
+          >
             <Sidebar
               activeId="inbox"
               ariaLabel={`${tone} tone sidebar`}

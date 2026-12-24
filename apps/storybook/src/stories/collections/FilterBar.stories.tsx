@@ -177,7 +177,7 @@ export const Playground: Story = {
     await userEvent.click(resetButton);
     await expect(canvas.getByText(/Active filters: 0/i)).toBeInTheDocument();
 
-    const valuePicker = canvas.getByRole("button", { name: "Filter value" });
+    const valuePicker = canvas.getByRole("combobox", { name: "Filter value" });
     await userEvent.click(valuePicker);
     const blockedOption = canvas.getByRole("option", { name: "Blocked" });
     await userEvent.click(blockedOption);

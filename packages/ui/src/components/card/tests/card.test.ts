@@ -10,7 +10,6 @@ import {
   Card,
   CardController,
   CardModel,
-  isFocusFromDescendant,
   isNestedInteractiveEvent,
 } from "../../../../dist/components/card/index.js";
 import { Stack } from "../../../../dist/components/stack/index.js";
@@ -72,6 +71,16 @@ await describe("Card", async () => {
 
       const interactiveSurface = tree.getByTestId("project-card-interactive");
 
+      // A button inside a button is lost to screen readers, so the card's own lies next to them.
+      assert.equal(interactiveSurface.tagName, "BUTTON");
+      assert.equal(interactiveSurface.childElementCount, 0);
+      assert.equal(nestedBtn.parentElement?.closest("button, [role=button]"), null);
+      assert.equal(interactiveSurface.getAttribute("aria-pressed"), "true");
+      const title = tree.container.querySelector(
+        `[id="${interactiveSurface.getAttribute("aria-labelledby") ?? ""}"]`,
+      );
+      assert.equal(title?.textContent, "Project Alpha");
+
       // Pressing or focusing the nested control is not a press / focus of the card.
       act(() => {
         nestedBtn.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
@@ -106,6 +115,12 @@ await describe("Card", async () => {
         interactiveSurface.click();
       });
       assert.equal(cardPressCount, 1);
+
+      // The whole card answers to a click, not only the part the button shows.
+      act(() => {
+        tree.getByTestId("project-card-body").click();
+      });
+      assert.equal(cardPressCount, 2);
     } finally {
       tree.unmount();
     }
@@ -198,7 +213,6 @@ await describe("Card", async () => {
 
     const nestedTarget = { tagName: "BUTTON", parentElement: null };
     assert.equal(isNestedInteractiveEvent({ target: nestedTarget, currentTarget: {} }), true);
-    assert.equal(isFocusFromDescendant({ target: nestedTarget, currentTarget: {} }), true);
 
     controller.syncExternal(true, false);
     assert.equal(controller.resolveSurfaceState(true), "disabled");

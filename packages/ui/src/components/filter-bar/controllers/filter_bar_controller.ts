@@ -1,6 +1,5 @@
 import { BaseController } from "@voloux/ui/core";
 
-import { DomInteractionController } from "../../../shared/index.js";
 import { FilterBarModel } from "../models/filter_bar_model.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
@@ -43,31 +42,6 @@ export class FilterBarController extends BaseController<FilterBarState, FilterBa
 
   setDraftValueTo(value: string): void {
     this.model.setDraftValueTo(value);
-  }
-
-  toggleOptionPicker(): void {
-    this.model.toggleOptionPicker();
-  }
-
-  handleOptionPickerEscape(
-    event: {
-      readonly key: string;
-      readonly preventDefault: () => void;
-      readonly stopPropagation: () => void;
-    },
-    triggerNode: unknown,
-  ): void {
-    if (event.key === "Escape" && this.getState().optionPickerOpen) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.model.setOptionPickerOpen(false);
-      DomInteractionController.focusDomElement(triggerNode);
-    }
-  }
-
-  selectOptionValue(option: string, triggerNode: unknown): void {
-    this.model.selectOptionValue(option);
-    DomInteractionController.focusDomElement(triggerNode);
   }
 
   handleFocusControl(key: string, shouldShowFocusRing: boolean): void {

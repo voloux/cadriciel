@@ -16,7 +16,6 @@ export class FilterBarModel extends BaseModel<FilterBarState> {
       selectedOperator: "is",
       draftValue: "",
       draftValueTo: "",
-      optionPickerOpen: false,
       hoveredControlKey: null,
       focusedControlKey: null,
     });
@@ -39,12 +38,11 @@ export class FilterBarModel extends BaseModel<FilterBarState> {
       selectedFacetId: facetId,
       draftValue: facetId !== currentEffective ? "" : prev.draftValue,
       draftValueTo: facetId !== currentEffective ? "" : prev.draftValueTo,
-      optionPickerOpen: false,
     }));
   }
 
   selectOperator(operator: FilterOperator): void {
-    this.updateState((prev) => ({ ...prev, selectedOperator: operator, optionPickerOpen: false }));
+    this.updateState((prev) => ({ ...prev, selectedOperator: operator }));
   }
 
   setDraftValue(value: string): void {
@@ -55,20 +53,6 @@ export class FilterBarModel extends BaseModel<FilterBarState> {
     this.updateState((prev) =>
       prev.draftValueTo === value ? prev : { ...prev, draftValueTo: value },
     );
-  }
-
-  setOptionPickerOpen(open: boolean): void {
-    this.updateState((prev) =>
-      prev.optionPickerOpen === open ? prev : { ...prev, optionPickerOpen: open },
-    );
-  }
-
-  toggleOptionPicker(): void {
-    this.updateState((prev) => ({ ...prev, optionPickerOpen: !prev.optionPickerOpen }));
-  }
-
-  selectOptionValue(option: string): void {
-    this.updateState((prev) => ({ ...prev, draftValue: option, optionPickerOpen: false }));
   }
 
   setHoveredControlKey(key: string | null): void {
@@ -120,12 +104,7 @@ export class FilterBarModel extends BaseModel<FilterBarState> {
           : undefined,
     };
 
-    this.updateState((prev) => ({
-      ...prev,
-      draftValue: "",
-      draftValueTo: "",
-      optionPickerOpen: false,
-    }));
+    this.updateState((prev) => ({ ...prev, draftValue: "", draftValueTo: "" }));
 
     return nextFilter;
   }

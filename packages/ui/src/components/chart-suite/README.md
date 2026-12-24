@@ -53,5 +53,5 @@ _Source: `packages/ui/src/components/chart-suite/types/chart_suite_props.ts`._
 
 - **Architecture and state:** Separates state in `ChartSuiteModel`, behavior in `ChartSuiteController`, and style resolution in `ChartSuiteStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.scrubbing`, `config.layout.direction`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.tabularNumerals` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="cell"`, `role="columnheader"`, `role="img"`, `role="row"`, `role="table"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="cell"`, `role="columnheader"`, `role="img"`, `role="row"`, `role="table"`. The data points are one Tab stop; arrow keys, `Home`, and `End` move between them, and `Escape` closes the tooltip.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

@@ -16,7 +16,7 @@ export interface InteractiveSurfaceProps {
   readonly loading?: boolean | undefined;
   readonly selected?: boolean | undefined;
   readonly invalid?: boolean | undefined;
-  /** Keeps a neutral soft fill visible on a surface of the same color. */
+  /** Keeps a neutral or brand soft fill visible on a surface of the same color. */
   readonly distinct?: boolean | undefined;
   /**
    * Lays the control out like a block element: it fills its container, and hugs its content next to

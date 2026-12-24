@@ -17,8 +17,9 @@ export interface SurfaceFrameProps {
   /** Pass `false` for one part of a larger surface that casts the shadow for all of its parts. */
   readonly elevated?: boolean | undefined;
   /**
-   * Keeps a neutral soft fill visible on a surface of the same color. Set it on small parts, such
-   * as buttons, chips and badges, that have to stand out from the card they are placed on.
+   * Keeps a neutral or brand soft fill visible on a surface of the same color. Set it on small
+   * parts, such as buttons, chips and badges, that have to stand out from the card they are placed
+   * on.
    */
   readonly distinct?: boolean | undefined;
   readonly radius?: number | undefined;

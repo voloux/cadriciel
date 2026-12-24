@@ -238,6 +238,33 @@ await describe("ChartSuite", async () => {
       );
       assert.equal(view.getByTestId("named-stage").getAttribute("role"), "group");
 
+      // The categories are one Tab stop. Arrow keys take focus along, so each value is announced.
+      const slice = (index: number): HTMLElement =>
+        view.getByTestId(`named-slice-${String(index)}`);
+      const stops = view
+        .getByTestId("named-stage")
+        .querySelectorAll('[tabindex="0"], button:not([tabindex])');
+      assert.deepEqual([...stops], [slice(0)]);
+      act(() => {
+        slice(0).focus();
+      });
+      act(() => {
+        slice(0).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      });
+      assert.equal(document.activeElement, slice(1));
+      assert.ok(view.getByTestId("named-tooltip").textContent.includes("Feb"));
+
+      // Leaving the chart closes the tooltip.
+      act(() => {
+        slice(1).blur();
+      });
+      assert.equal(slice(1).tabIndex, 0);
+      assert.equal(
+        view.container.querySelector<HTMLElement>('[data-testid="named-tooltip"]')?.style.opacity ??
+          "0",
+        "0",
+      );
+
       assert.equal(view.getByTestId("pie-slice-1").getAttribute("aria-label"), "Feb: Revenue 180");
       assert.equal(view.getByTestId("pie-legend-slice-3").textContent, "Apr");
       assert.equal(view.container.querySelector('[data-testid="pie-legend-cost"]'), null);

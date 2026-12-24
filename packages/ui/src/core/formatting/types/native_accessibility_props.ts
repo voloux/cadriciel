@@ -1,4 +1,6 @@
 export interface NativeAccessibilityProps {
+  /** Set for roles that are read out as one element, such as a button, a slider, or an image. */
+  readonly accessible?: true | undefined;
   readonly accessibilityRole?:
     | "none"
     | "button"

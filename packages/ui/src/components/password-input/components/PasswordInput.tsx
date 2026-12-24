@@ -377,7 +377,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
                     flexGrow: 1,
                     height: 4,
                     borderRadius: tokens.radii.full,
-                    backgroundColor: schemeTokens.borderSubtle,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                     overflow: "hidden",
                   }}
                 >

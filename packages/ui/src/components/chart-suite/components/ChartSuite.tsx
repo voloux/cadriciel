@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -18,6 +18,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { DomInteractionController } from "../../../shared/index.js";
 import { ChartSuiteController } from "../controllers/chart_suite_controller.js";
 import { ChartSuiteStyleResolver } from "../styles/chart_suite_style_resolver.js";
 import { buildChartPaths } from "../utils/build_chart_paths.js";
@@ -100,6 +101,14 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
     displayTooltipIndex !== null ? state.categories[displayTooltipIndex] : undefined;
   const isTooltipVisible = tooltipPresence.phase === "entered";
 
+  // The categories are one Tab stop. Arrow keys move focus from one to the next.
+  const sliceRefs = useRef<unknown[]>([]);
+  const movingFocusRef = useRef(false);
+  const activeSliceIndex = Math.min(
+    state.hoveredIndex ?? state.lastHoveredIndex ?? 0,
+    state.categories.length - 1,
+  );
+
   const styles = useMemo(
     () =>
       ChartSuiteStyleResolver.resolve({
@@ -148,9 +157,15 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
     <Box
       ariaLabel={state.type !== "sparkline" ? "Chart data points" : undefined}
       onKeyDown={(event) => {
-        controller.handleStageKeyDown(event, (haptic) => {
+        const next = controller.handleStageKeyDown(event, (haptic) => {
           tactile.trigger(haptic);
         });
+        if (next !== null) {
+          // Moving on to the next category is not leaving the chart.
+          movingFocusRef.current = true;
+          DomInteractionController.focusDomElement(sliceRefs.current[next]);
+          movingFocusRef.current = false;
+        }
       }}
       onLostPointerCapture={(event) => {
         controller.handleStagePointerEnd(event, {
@@ -194,7 +209,6 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
       }}
       role={state.type !== "sparkline" ? "group" : undefined}
       style={styles.stageStyle}
-      tabIndex={state.type !== "sparkline" ? 0 : undefined}
       testId={testId !== undefined ? `${testId}-stage` : undefined}
     >
       <VectorCanvas
@@ -220,6 +234,11 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
             <PressablePrimitive
               ariaLabel={controller.describeCategory(idx)}
               key={`${cat}-${String(idx)}`}
+              onBlur={() => {
+                if (!movingFocusRef.current) {
+                  controller.handleStagePointerLeave();
+                }
+              }}
               onFocus={() => {
                 controller.activateCategoryByIndex(idx);
               }}
@@ -233,7 +252,11 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               onPress={() => {
                 controller.activateCategoryByIndex(idx);
               }}
+              ref={(element) => {
+                sliceRefs.current[idx] = element;
+              }}
               style={styles.sliceButtonStyle}
+              tabIndex={idx === activeSliceIndex ? 0 : -1}
               testId={testId !== undefined ? `${testId}-slice-${String(idx)}` : undefined}
               type="button"
             />
@@ -453,6 +476,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
               <PressablePrimitive
                 ariaLabel={`Toggle series ${s.label}`}
                 ariaPressed={!isHidden}
+                expandHitTarget
                 key={s.id}
                 onHoverIn={() => {
                   if (!isHidden) {

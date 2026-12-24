@@ -395,6 +395,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
                 <PressablePrimitive
                   ariaPressed={isSelected}
                   disabled={isDisabled || isReadOnly}
+                  expandHitTarget
                   key={code}
                   onPress={() => {
                     handleSelectCurrency(code);

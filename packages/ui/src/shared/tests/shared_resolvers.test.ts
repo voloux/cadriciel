@@ -10,6 +10,7 @@ import {
   CodeTokenizer,
   ComponentTokenOverrideResolver,
   DomInteractionController,
+  FillHeightStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   MicroTextStyleResolver,
@@ -229,6 +230,18 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     } finally {
       env.dispose();
     }
+  });
+
+  await it("fills a container without switching off its stretching, unless given a height", () => {
+    assert.deepEqual(FillHeightStyleResolver.resolve(undefined), {
+      minHeight: "100%",
+      maxHeight: "100%",
+    });
+    assert.deepEqual(FillHeightStyleResolver.resolve({ width: 200 }), {
+      minHeight: "100%",
+      maxHeight: "100%",
+    });
+    assert.deepEqual(FillHeightStyleResolver.resolve({ height: 480 }), {});
   });
 
   await it("scales count and axis text with the brand's text size", () => {

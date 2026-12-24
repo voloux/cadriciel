@@ -9,6 +9,7 @@ import {
 } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { TableOfContentsController } from "../controllers/table_of_contents_controller.js";
 import { TableOfContentsStyleResolver } from "../styles/table_of_contents_style_resolver.js";
@@ -193,7 +194,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
                 style={{
                   position: "relative",
                   width: 2,
-                  backgroundColor: schemeTokens.borderSubtle,
+                  backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                   borderRadius: tokens.radii.full,
                   flexShrink: 0,
                 }}

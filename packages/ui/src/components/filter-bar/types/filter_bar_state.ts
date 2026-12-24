@@ -5,7 +5,6 @@ export interface FilterBarState {
   readonly selectedOperator: FilterOperator;
   readonly draftValue: string;
   readonly draftValueTo: string;
-  readonly optionPickerOpen: boolean;
   readonly hoveredControlKey: string | null;
   readonly focusedControlKey: string | null;
 }

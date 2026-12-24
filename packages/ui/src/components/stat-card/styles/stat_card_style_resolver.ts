@@ -17,6 +17,7 @@ export class StatCardStyleResolver extends BaseStyleResolver<
     readonly style?: PrimitiveStyle | undefined;
   }): PrimitiveStyle {
     const base: PrimitiveStyle = {
+      position: "relative",
       display: "flex",
       flexDirection: "column",
       gap: options.tokens.spacing["2.5"] ?? 10,

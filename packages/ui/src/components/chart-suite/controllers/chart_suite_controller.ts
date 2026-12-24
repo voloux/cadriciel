@@ -30,6 +30,26 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
     );
   }
 
+  static #resolveCategoryForKey(key: string, current: number | null, count: number): number | null {
+    switch (key) {
+      case "ArrowLeft": {
+        return Math.max(0, (current ?? count) - 1);
+      }
+      case "ArrowRight": {
+        return Math.min(count - 1, (current ?? -1) + 1);
+      }
+      case "Home": {
+        return 0;
+      }
+      case "End": {
+        return count - 1;
+      }
+      default: {
+        return null;
+      }
+    }
+  }
+
   syncOptions(options: ChartSuiteOptions): void {
     this.model.syncOptions(options);
   }
@@ -175,46 +195,34 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
     this.model.setInteractionState({ hoveredIndex: null, pointerPos: null });
   }
 
-  handleStageKeyDown(event: ChartStageKeyEvent, onHaptic?: (event: HapticEvent) => void): void {
+  /** Returns the category an arrow key, Home, or End moved to, so that focus can follow. */
+  handleStageKeyDown(
+    event: ChartStageKeyEvent,
+    onHaptic?: (event: HapticEvent) => void,
+  ): number | null {
     const state = this.getState();
     if (state.type === "sparkline" || state.categories.length === 0) {
-      return;
-    }
-    const lastIdx = state.categories.length - 1;
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      const current = state.hoveredIndex ?? -1;
-      const next = Math.min(lastIdx, current + 1);
-      onHaptic?.(next === current ? "boundary" : "selection");
-      this.activateCategoryByIndex(next);
-      return;
-    }
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      const current = state.hoveredIndex ?? state.categories.length;
-      const next = Math.max(0, current - 1);
-      onHaptic?.(next === current ? "boundary" : "selection");
-      this.activateCategoryByIndex(next);
-      return;
-    }
-    if (event.key === "Home") {
-      event.preventDefault();
-      onHaptic?.("selection");
-      this.activateCategoryByIndex(0);
-      return;
-    }
-    if (event.key === "End") {
-      event.preventDefault();
-      onHaptic?.("selection");
-      this.activateCategoryByIndex(lastIdx);
-      return;
+      return null;
     }
     if (event.key === "Escape") {
       event.preventDefault();
       this.#brushAnchor = null;
       this.#brushRange = null;
       this.model.setInteractionState({ hoveredIndex: null, pointerPos: null, brushRange: null });
+      return null;
     }
+    const next = ChartSuiteController.#resolveCategoryForKey(
+      event.key,
+      state.hoveredIndex,
+      state.categories.length,
+    );
+    if (next === null) {
+      return null;
+    }
+    event.preventDefault();
+    onHaptic?.(next === state.hoveredIndex ? "boundary" : "selection");
+    this.activateCategoryByIndex(next);
+    return next;
   }
 
   protected override onMount(): void {

@@ -265,6 +265,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                   return (
                     <Box key={row.key} style={styles.foldedRowStyle}>
                       <PressablePrimitive
+                        expandHitTarget
                         onPress={() => {
                           controller.expandFold(row.foldId, tactile.trigger);
                         }}
@@ -418,6 +419,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                   return (
                     <Box key={row.key} style={styles.foldedRowStyle}>
                       <PressablePrimitive
+                        expandHitTarget
                         onPress={() => {
                           controller.expandFold(row.foldId, tactile.trigger);
                         }}

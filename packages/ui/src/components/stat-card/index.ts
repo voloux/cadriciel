@@ -15,7 +15,6 @@ export type { ParsedStatValue } from "./types/parsed_stat_value.js";
 export type { SparklineGeometry } from "./types/sparkline_geometry.js";
 export type { SparklinePoint } from "./types/sparkline_point.js";
 export type { SparklinePointerEvent } from "./types/sparkline_pointer_event.js";
-export type { StatCardKeyEvent } from "./types/stat_card_key_event.js";
 export type { StatCardModelOptions } from "./types/stat_card_model_options.js";
 export type { StatCardProps } from "./types/stat_card_props.js";
 export type { StatCardState } from "./types/stat_card_state.js";

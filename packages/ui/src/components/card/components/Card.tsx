@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useId, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
@@ -17,7 +17,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, PressTarget } from "../../../shared/index.js";
 import { CardController } from "../controllers/card_controller.js";
 import { CardStyleResolver } from "../styles/card_style_resolver.js";
 import { isStackElement } from "../utils/is_stack_element.js";
@@ -26,7 +26,6 @@ import type { ReactElement } from "react";
 
 import type { InteractionState } from "@voloux/ui/core";
 
-import type { CardKeyEvent } from "../types/card_key_event.js";
 import type { CardProps } from "../types/card_props.js";
 
 export function Card(props: CardProps): ReactElement {
@@ -116,12 +115,9 @@ export function Card(props: CardProps): ReactElement {
     [controller, isInteractive, onPress, tactile.trigger],
   );
 
-  const handleKeyDown = useCallback(
-    (event: CardKeyEvent): void => {
-      controller.handleKeyDown(event, isInteractive, onPress, tactile.trigger);
-    },
-    [controller, isInteractive, onPress, tactile.trigger],
-  );
+  const generatedId = useId();
+  const headerId = `${props.id ?? generatedId}-header`;
+  const contentId = `${props.id ?? generatedId}-content`;
 
   const surfaceStyle = useMemo(() => {
     const containerQueryStyle =
@@ -169,6 +165,7 @@ export function Card(props: CardProps): ReactElement {
       >
         {props.header !== undefined ? (
           <Box
+            id={isInteractive ? headerId : undefined}
             style={CardStyleResolver.resolveSlotStyle(isStackElement(props.header), tokens)}
             testId={props.testId !== undefined ? `${props.testId}-header` : undefined}
           >
@@ -241,18 +238,33 @@ export function Card(props: CardProps): ReactElement {
         />
       ))}
       {isInteractive ? (
-        <Box
-          ariaDisabled={isDisabled ? true : undefined}
+        <PressTarget
           ariaLabel={props.ariaLabel}
+          ariaLabelledBy={props.header !== undefined ? headerId : contentId}
           ariaPressed={props.selected}
+          disabled={isDisabled}
           onBlur={() => {
             controller.handleBlur();
           }}
-          onClick={handleClick}
-          onFocus={(...args: readonly unknown[]) => {
-            controller.handleFocus(args[0], focusModality.shouldShowFocusRing());
+          onFocus={() => {
+            controller.handleFocus(focusModality.shouldShowFocusRing());
           }}
-          onKeyDown={handleKeyDown}
+          onPress={() => {
+            handleClick(undefined);
+          }}
+          onPressIn={() => {
+            controller.handlePointerDown(undefined);
+          }}
+          onPressOut={() => {
+            controller.handlePointerUp();
+          }}
+          testId={props.testId !== undefined ? `${props.testId}-interactive` : undefined}
+        />
+      ) : null}
+      {isInteractive ? (
+        <Box
+          id={contentId}
+          onClick={handleClick}
           onPointerCancel={(event) => {
             controller.handlePointerCancel();
             longPress.handlers.onPointerCancel(event);
@@ -277,16 +289,13 @@ export function Card(props: CardProps): ReactElement {
             controller.handlePointerUp();
             longPress.handlers.onPointerUp(event);
           }}
-          role="button"
           style={{
+            position: "relative",
             display: "flex",
             flexDirection: "column",
             flex: 1,
             width: "100%",
-            outline: "none",
           }}
-          tabIndex={isDisabled ? -1 : 0}
-          testId={props.testId !== undefined ? `${props.testId}-interactive` : undefined}
         >
           {bodyContent}
         </Box>

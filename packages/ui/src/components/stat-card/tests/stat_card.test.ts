@@ -12,6 +12,12 @@ import {
   StatCardModel,
 } from "../../../../dist/components/stat-card/index.js";
 
+function press(key: string): void {
+  act(() => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  });
+}
+
 await describe("StatCard", async () => {
   await it("renders KPI metric, delta, baseline, sparkline VectorCanvas, and scrub point preview", () => {
     const tree = DomTestController.renderWeb(
@@ -69,25 +75,66 @@ await describe("StatCard", async () => {
     );
 
     try {
-      const card = tree.getByTestId("sessions");
+      const card = tree.getByTestId("sessions-interactive");
       const point = tree.getByTestId("sessions-point-1");
       act(() => {
-        point.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
-        );
+        point.click();
       });
       assert.equal(pressCount, 0);
       act(() => {
-        card.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
-        );
+        card.click();
       });
       assert.equal(pressCount, 1);
+      act(() => {
+        tree.getByTestId("sessions-value").click();
+      });
+      assert.equal(pressCount, 2);
+
+      // The button lies next to the points and announces the label together with the value.
+      assert.equal(card.tagName, "BUTTON");
+      assert.equal(card.contains(point), false);
+      assert.equal(card.getAttribute("aria-label"), "Sessions: 1,204");
 
       // The chart is drawn LTR, so its hit targets must not mirror with the page.
       assert.equal(point.parentElement?.getAttribute("dir"), "ltr");
       // typographyScale.tabularNumerals: false is honoured by the headline value.
       assert.equal(tree.getByTestId("sessions-value").style.fontVariantNumeric, "");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("enters the sparkline with one Tab stop and moves along it with the arrow keys", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(StatCard, {
+          label: "Sessions",
+          sparklineData: [3, 5, 4],
+          testId: "sessions",
+          value: 4,
+        }),
+      ),
+    );
+    const tabStops = (): string[] =>
+      [...tree.container.querySelectorAll('button[tabindex="0"]')].map(
+        (stop) => stop.getAttribute("data-testid") ?? "",
+      );
+
+    try {
+      assert.deepEqual(tabStops(), ["sessions-point-2"]);
+      act(() => {
+        tree.getByTestId("sessions-point-2").focus();
+      });
+      press("ArrowLeft");
+      assert.equal(document.activeElement, tree.getByTestId("sessions-point-1"));
+      assert.equal(tree.getByTestId("sessions-scrub-value").textContent, "5");
+      press("Home");
+      press("ArrowLeft");
+      assert.deepEqual(tabStops(), ["sessions-point-0"]);
+      press("End");
+      assert.equal(document.activeElement, tree.getByTestId("sessions-point-2"));
     } finally {
       tree.unmount();
     }

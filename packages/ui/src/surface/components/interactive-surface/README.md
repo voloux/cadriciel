@@ -31,7 +31,7 @@ export function Example() {
 | `loading`            | `boolean`                                                                         | `undefined` | Displays loading feedback and suppresses duplicate activation while pending |
 | `selected`           | `boolean`                                                                         | `undefined` | Marks the element as actively selected                                      |
 | `invalid`            | `boolean`                                                                         | `undefined` | Applies error tone styling and `aria-invalid` semantics                     |
-| `distinct`           | `boolean`                                                                         | `undefined` | Keeps a neutral soft fill visible on a surface of the same color            |
+| `distinct`           | `boolean`                                                                         | `undefined` | Keeps a neutral or brand soft fill visible on a surface of the same color   |
 | `block`              | `boolean`                                                                         | `undefined` | Fills the container like a block element, and hugs the content in a row     |
 | `tilt`               | `boolean`                                                                         | `undefined` | Tilts the surface towards the pointer when hover magnetism is on            |
 | `sheen`              | `boolean`                                                                         | `undefined` | Sweeps a highlight across the surface on hover                              |

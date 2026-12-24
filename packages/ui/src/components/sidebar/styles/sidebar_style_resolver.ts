@@ -1,4 +1,4 @@
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FillHeightStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -19,7 +19,7 @@ export class SidebarStyleResolver {
     const base: PrimitiveStyle = {
       position: "relative",
       width: options.isCollapsed ? options.collapsedWidth : options.currentExpandedWidth,
-      height: "100%",
+      ...FillHeightStyleResolver.resolve(options.style),
       display: "flex",
       flexDirection: "column",
       boxSizing: "border-box",

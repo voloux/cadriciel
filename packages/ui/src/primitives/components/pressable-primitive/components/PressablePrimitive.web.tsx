@@ -32,6 +32,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     expandHitTarget,
     role,
     ariaLabel,
+    ariaLabelledBy,
     ariaPressed,
     ariaExpanded,
     ariaSelected,
@@ -369,6 +370,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       "aria-expanded": ariaExpanded,
       "aria-haspopup": ariaHasPopup,
       "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
       "aria-pressed": ariaPressed,
       "aria-selected": ariaSelected,
       className,
@@ -413,6 +415,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         aria-haspopup={ariaHasPopup}
         aria-invalid={ariaInvalid === true ? true : undefined}
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         aria-pressed={ariaPressed}
         aria-required={ariaRequired === true ? true : undefined}
         aria-selected={ariaSelected}
@@ -456,6 +459,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     "aria-haspopup": ariaHasPopup,
     "aria-invalid": ariaInvalid === true ? true : undefined,
     "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabelledBy,
     "aria-pressed": ariaPressed,
     "aria-required": ariaRequired === true ? true : undefined,
     "aria-selected": ariaSelected,

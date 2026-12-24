@@ -243,7 +243,7 @@ export function Stepper(props: StepperProps): ReactElement {
                         width: 2,
                         height: 24,
                         marginInlineStart: StepperStyleResolver.stepBadgeSize / 2 + 3,
-                        backgroundColor: schemeTokens.borderSubtle,
+                        backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                         borderRadius: tokens.radii.full,
                         overflow: "hidden",
                       }
@@ -253,7 +253,7 @@ export function Stepper(props: StepperProps): ReactElement {
                         height: 2,
                         minWidth: 24,
                         marginInline: tokens.spacing["2"] ?? 8,
-                        backgroundColor: schemeTokens.borderSubtle,
+                        backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                         borderRadius: tokens.radii.full,
                         overflow: "hidden",
                       }

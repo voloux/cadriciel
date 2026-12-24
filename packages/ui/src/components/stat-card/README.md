@@ -42,5 +42,5 @@ _Source: `packages/ui/src/components/stat-card/types/stat_card_props.ts`._
 
 - **Architecture and state:** Separates state in `StatCardModel`, behavior in `StatCardController`, and style resolution in `StatCardStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.card`, `config.defaults.tokens`, `config.icons.lineCap`, `config.interaction.focusRing`, `config.interaction.scrubbing`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="img"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="img"`. With `onPress`, one button behind the content announces the label and the value. The sparkline is one Tab stop; arrow keys, `Home`, and `End` move along its points.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

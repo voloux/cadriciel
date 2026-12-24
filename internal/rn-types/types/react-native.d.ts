@@ -114,6 +114,8 @@ declare module "react-native" {
   export interface AccessibilityProps {
     readonly accessible?: boolean | undefined;
     readonly accessibilityLabel?: string | undefined;
+    /** Android only: the `nativeID` of the views that name this one. */
+    readonly accessibilityLabelledBy?: string | string[] | undefined;
     readonly accessibilityHint?: string | undefined;
     readonly accessibilityRole?: AccessibilityRole | undefined;
     readonly accessibilityState?: AccessibilityState | undefined;

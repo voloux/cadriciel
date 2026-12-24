@@ -46,6 +46,7 @@ export function DurationPresetButton(props: DurationPresetButtonProps): ReactEle
       <PressablePrimitive
         ariaPressed={isSelected}
         disabled={disabled}
+        expandHitTarget
         onHoverIn={() => {
           if (!disabled) {
             interactionController.send({ type: "POINTER_ENTER", pointerType: "fine" });

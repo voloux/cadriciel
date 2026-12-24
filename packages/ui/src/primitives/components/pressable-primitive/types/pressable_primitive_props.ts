@@ -25,6 +25,7 @@ export interface PressablePrimitiveProps {
   readonly expandHitTarget?: boolean | undefined;
   readonly role?: string | undefined;
   readonly ariaLabel?: string | undefined;
+  readonly ariaLabelledBy?: string | undefined;
   readonly ariaPressed?: boolean | "mixed" | undefined;
   readonly ariaExpanded?: boolean | undefined;
   readonly ariaSelected?: boolean | undefined;

@@ -1,14 +1,11 @@
 import { InteractionController } from "@voloux/ui/core";
 
 import { CardModel } from "../models/card_model.js";
-import { isFocusFromDescendant } from "../utils/is_focus_from_descendant.js";
 import { isNestedInteractiveEvent } from "../utils/is_nested_interactive_event.js";
 
 import type { InteractionOptions } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
-
-import type { CardKeyEvent } from "../types/card_key_event.js";
 
 export class CardController extends InteractionController {
   readonly #cardModel: CardModel;
@@ -57,9 +54,8 @@ export class CardController extends InteractionController {
     onLongPress?.();
   }
 
-  handleFocus(event: unknown, shouldShowFocusRing: boolean): void {
-    const visible = !isFocusFromDescendant(event) && shouldShowFocusRing;
-    this.send({ type: "FOCUS", visible });
+  handleFocus(shouldShowFocusRing: boolean): void {
+    this.send({ type: "FOCUS", visible: shouldShowFocusRing });
   }
 
   handleBlur(): void {
@@ -83,24 +79,6 @@ export class CardController extends InteractionController {
     onTactile?.("selection");
     onPress?.();
     return true;
-  }
-
-  handleKeyDown(
-    event: CardKeyEvent,
-    interactive: boolean,
-    onPress?: () => void,
-    onTactile?: (event: HapticEvent) => void,
-  ): boolean {
-    if (!interactive || this.getState().disabled || isNestedInteractiveEvent(event)) {
-      return false;
-    }
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onTactile?.("selection");
-      onPress?.();
-      return true;
-    }
-    return false;
   }
 
   resolveSurfaceState(interactive: boolean): SurfaceInteractionState {

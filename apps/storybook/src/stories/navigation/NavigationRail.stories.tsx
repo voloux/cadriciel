@@ -94,7 +94,11 @@ export const Playground: Story = {
     };
 
     return (
-      <Surface padding={0} style={{ display: "flex", minHeight: 380 }} tier="raised">
+      <Surface
+        padding={0}
+        style={{ display: "flex", minHeight: 380, overflow: "hidden" }}
+        tier="raised"
+      >
         <NavigationRail
           {...args}
           activeId={activeId}
@@ -122,7 +126,11 @@ export const ExpandableWithHeaderAndFooter: Story = {
     const [expanded, setExpanded] = useState(true);
 
     return (
-      <Surface padding={0} style={{ display: "flex", minHeight: 420 }} tier="raised">
+      <Surface
+        padding={0}
+        style={{ display: "flex", minHeight: 420, overflow: "hidden" }}
+        tier="raised"
+      >
         <NavigationRail
           activeId={activeId}
           expanded={expanded}

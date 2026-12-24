@@ -1,4 +1,4 @@
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FillHeightStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -11,7 +11,7 @@ export class NavigationRailStyleResolver {
   }): PrimitiveStyle {
     const base: PrimitiveStyle = {
       width: options.isExpanded ? 220 : 76,
-      height: "100%",
+      ...FillHeightStyleResolver.resolve(options.style),
       display: "flex",
       flexDirection: "column",
       boxSizing: "border-box",

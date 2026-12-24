@@ -1,5 +1,6 @@
 export { IconSlot, IconSlotController, IconSlotModel } from "./components/icon-slot/index.js";
 export { NoJitterLabel } from "./components/no-jitter-label/index.js";
+export { PressTarget } from "./components/press-target/index.js";
 export { TextSlot, TextSlotController, TextSlotModel } from "./components/text-slot/index.js";
 export { AdaptivePresentationController } from "./controllers/adaptive_presentation_controller.js";
 export { BodyScrollLockController } from "./controllers/body_scroll_lock_controller.js";
@@ -19,6 +20,7 @@ export { SwipeGestureController } from "./controllers/swipe_gesture_controller.j
 export { ButtonFillResolver } from "./styles/button_fill_resolver.js";
 export { ButtonRadiusResolver } from "./styles/button_radius_resolver.js";
 export { ComponentTokenOverrideResolver } from "./styles/component_token_override_resolver.js";
+export { FillHeightStyleResolver } from "./styles/fill_height_style_resolver.js";
 export { FontWeightStyleResolver } from "./styles/font_weight_style_resolver.js";
 export { HeadingTextStyleResolver } from "./styles/heading_text_style_resolver.js";
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";
@@ -29,6 +31,7 @@ export { UiLabelStyleResolver } from "./styles/ui_label_style_resolver.js";
 export { CodeTokenizer } from "./utils/code_tokenizer.js";
 
 export type { IconSlotProps, IconSlotState } from "./components/icon-slot/index.js";
+export type { PressTargetProps } from "./components/press-target/index.js";
 export type { TextSlotProps, TextSlotState } from "./components/text-slot/index.js";
 export type { AdaptivePresentationInput } from "./types/adaptive_presentation_input.js";
 export type { AdaptivePresentationMode } from "./types/adaptive_presentation_mode.js";

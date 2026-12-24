@@ -31,6 +31,18 @@ await describe("@voloux/ui/core/formatting", async () => {
     assert.equal(native.accessibilityRole, "adjustable");
     assert.equal(native.accessibilityLabel, "Volume");
     assert.equal(native.accessibilityValue?.now, 42);
+
+    // Native screen readers only stop at a view that says it is one element. A container must not
+    // say so, or its content is out of reach.
+    assert.equal(native.accessible, true);
+    const meter = AccessibilityMapper.mapAriaToNativeAccessibility({ role: "meter" });
+    assert.deepEqual([meter.accessible, meter.accessibilityRole], [true, "progressbar"]);
+    for (const role of ["dialog", "group", "list", "toolbar", undefined]) {
+      assert.equal(
+        AccessibilityMapper.mapAriaToNativeAccessibility({ role }).accessible,
+        undefined,
+      );
+    }
   });
 
   await it("formats currency minor units including zero-decimal currencies and normalizes E.164 phones", () => {
