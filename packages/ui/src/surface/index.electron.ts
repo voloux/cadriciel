@@ -18,6 +18,7 @@ export { VolouxThemeScript } from "./components/voloux-theme-script/index.js";
 export { ConcentricRadiusContext } from "./context/concentric_radius_context.js";
 export { InheritedTextStyleContext } from "./context/inherited_text_style_context.js";
 export { LiveAnnouncerContext } from "./context/live_announcer_context.js";
+export { SurfaceBackdropContext } from "./context/surface_backdrop_context.js";
 export { VolouxContext } from "./context/voloux_context.js";
 export { BreakpointController } from "./controllers/breakpoint_controller.js";
 export { SurfaceContentController } from "./controllers/surface_content_controller.js";

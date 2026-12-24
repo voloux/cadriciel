@@ -399,6 +399,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 >
                   <SurfaceFrame
                     as="span"
+                    distinct
                     emphasis={isChipHighlighted ? "solid" : "soft"}
                     radius={tokens.radii.sm}
                     style={{
@@ -490,6 +491,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           {state.overflowCount > 0 ? (
             <SurfaceFrame
               as="span"
+              distinct
               emphasis="soft"
               radius={tokens.radii.sm}
               style={{

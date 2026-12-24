@@ -282,6 +282,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
           >
             <SurfaceFrame
               as="span"
+              distinct
               elevated={!isJoined}
               focused={focusVisible}
               emphasis={emphasis}

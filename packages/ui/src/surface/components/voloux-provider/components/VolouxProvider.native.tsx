@@ -8,6 +8,7 @@ import { MotionConfigContext, useReducedMotion } from "@voloux/ui/motion";
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { InheritedTextStyleContext } from "../../../context/inherited_text_style_context.js";
 import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
+import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { usePrefersContrast } from "../../../hooks/use-prefers-contrast/index.native.js";
@@ -121,9 +122,11 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
       <LiveAnnouncerContext value={announcerController}>
         <MotionConfigContext value={motionContextValue}>
           <ConcentricRadiusContext value={null}>
-            <InheritedTextStyleContext value={rootTextStyle}>
-              {wrappedI18n}
-            </InheritedTextStyleContext>
+            <SurfaceBackdropContext value={null}>
+              <InheritedTextStyleContext value={rootTextStyle}>
+                {wrappedI18n}
+              </InheritedTextStyleContext>
+            </SurfaceBackdropContext>
           </ConcentricRadiusContext>
         </MotionConfigContext>
       </LiveAnnouncerContext>

@@ -376,6 +376,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     } else {
       indicatorElement = (
         <SurfaceFrame
+          distinct
           emphasis={indicatorEmphasis}
           radius={indicatorRadius}
           style={{

@@ -448,6 +448,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
           >
             {indicator.ready && indicator.rect !== null && props.activeId !== undefined ? (
               <SurfaceFrame
+                distinct
                 emphasis="soft"
                 radius={tokens.radii.md}
                 style={{

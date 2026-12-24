@@ -31,6 +31,7 @@ export function Example() {
 | `loading`            | `boolean`                                                                         | `undefined` | Displays loading feedback and suppresses duplicate activation while pending |
 | `selected`           | `boolean`                                                                         | `undefined` | Marks the element as actively selected                                      |
 | `invalid`            | `boolean`                                                                         | `undefined` | Applies error tone styling and `aria-invalid` semantics                     |
+| `distinct`           | `boolean`                                                                         | `undefined` | Keeps a neutral soft fill visible on a surface of the same color            |
 | `expandHitTarget`    | `boolean`                                                                         | `undefined` | Configures expand hit target behavior                                       |
 | `onPress`            | `(() => void)`                                                                    | `undefined` | Callback invoked on primary pointer click or keyboard activation            |
 | `onHoverChange`      | `((hovered: boolean) => void)`                                                    | `undefined` | Callback invoked on hover change                                            |

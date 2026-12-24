@@ -164,6 +164,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
     content === null ? null : (
       <SurfaceFrame
         as="span"
+        distinct
         emphasis={emphasis}
         id={isAnchored ? undefined : props.id}
         radius={badgeRadius}

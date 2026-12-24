@@ -145,6 +145,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
       >
         {indicator.ready && indicator.rect !== null && state.activeIndex >= 0 ? (
           <SurfaceFrame
+            distinct
             emphasis="soft"
             radius={isFloating ? tokens.radii.full : tokens.radii.md}
             style={{

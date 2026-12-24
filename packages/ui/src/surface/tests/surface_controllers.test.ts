@@ -40,6 +40,25 @@ function extractFirstColorLuminance(boxShadow: string): number {
   return ColorSpaceController.parseToOklch(match[0]).l;
 }
 
+function resolveNeutralFill(
+  preset: VolouxPreset,
+  state: "rest" | "hover" | "press",
+  backdrop?: string,
+): string {
+  return SurfaceRecipeController.resolve(buildTokensForPreset(preset), {
+    tier: "raised",
+    emphasis: "soft",
+    tone: "neutral",
+    state,
+    scheme: "light",
+    backdrop,
+  }).backgroundColor;
+}
+
+function lightnessOf(color: string): number {
+  return ColorSpaceController.parseToOklch(color).l;
+}
+
 await describe("SurfaceRecipeController", async () => {
   await it("resolves deterministic 4-layer surface recipes across all 8 presets, schemes, and reduced transparency", () => {
     for (const preset of validPresets) {
@@ -450,6 +469,24 @@ await describe("SurfaceRecipeController", async () => {
       scheme: "light",
     });
     assert.notEqual(lightNeutralRest.backgroundColor, "#ffffff");
+  });
+
+  await it("moves a neutral soft control away from a card of the same color", () => {
+    const card = resolveNeutralFill("flat", "rest");
+    const [rest, hover, press] = (["rest", "hover", "press"] as const).map((state) =>
+      lightnessOf(resolveNeutralFill("flat", state, card)),
+    );
+    assert.ok(rest !== undefined && hover !== undefined && press !== undefined);
+    assert.ok(lightnessOf(card) - rest > 0.04);
+    assert.ok(rest > hover && hover > press);
+
+    // Next to a color it already differs from, and where a border or shadow draws its shape, the
+    // control keeps the fill it has everywhere else.
+    assert.equal(resolveNeutralFill("flat", "rest", "#ffffff"), card);
+    for (const preset of ["elevated", "outlined", "brutalist"] as const) {
+      const fill = resolveNeutralFill(preset, "rest");
+      assert.equal(resolveNeutralFill(preset, "rest", fill), fill, preset);
+    }
   });
 
   await it("tints paper surfaces like the page instead of with a fixed beige", () => {

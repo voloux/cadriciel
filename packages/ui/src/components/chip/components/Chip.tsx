@@ -179,6 +179,7 @@ export function Chip(props: ChipProps): ReactElement {
     return (
       <SurfaceFrame
         as="span"
+        distinct
         emphasis={emphasis}
         id={props.id}
         radius={radius}
@@ -209,6 +210,7 @@ export function Chip(props: ChipProps): ReactElement {
     >
       <SurfaceFrame
         as="span"
+        distinct
         emphasis={emphasis}
         radius={radius}
         state={surfaceState}

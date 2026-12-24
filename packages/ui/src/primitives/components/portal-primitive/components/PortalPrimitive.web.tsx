@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import {
   ConcentricRadiusContext,
   ScopedCssVarsView,
+  SurfaceBackdropContext,
   SurfaceContentController,
   VolouxContext,
 } from "@voloux/ui/surface";
@@ -121,7 +122,9 @@ export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
       style={wrapperStyle}
     >
       <VolouxContext value={volouxCtx}>
-        <ConcentricRadiusContext value={null}>{layeredChildren}</ConcentricRadiusContext>
+        <ConcentricRadiusContext value={null}>
+          <SurfaceBackdropContext value={null}>{layeredChildren}</SurfaceBackdropContext>
+        </ConcentricRadiusContext>
       </VolouxContext>
     </div>,
     target,

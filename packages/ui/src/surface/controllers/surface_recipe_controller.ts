@@ -1,7 +1,12 @@
 import { BaseController } from "@voloux/ui/core";
-import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  ContrastGuardModel,
+  TokenCompilerController,
+} from "@voloux/ui/tokens";
 
 import { SurfaceRecipeModel } from "../models/surface_recipe_model.js";
+import { BackdropColorResolver } from "../utils/backdrop_color_resolver.js";
 import { FocusRingShadowResolver } from "../utils/focus_ring_shadow_resolver.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
@@ -19,6 +24,13 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     "inner-glow",
     "neon-edge",
   ]);
+  /** Elevation models that leave the outline of a resting surface undrawn. */
+  static readonly #EDGELESS_ELEVATION: ReadonlySet<
+    ResolvedVolouxConfig["surface"]["elevation"]["model"]
+  > = new Set(["none", "hover-lift", "ambient-glow"]);
+  /** Contrast from which a fill or border is told apart from the color next to it. */
+  static readonly #VISIBLE_FILL_RATIO = 1.06;
+  static readonly #VISIBLE_EDGE_RATIO = 1.15;
 
   constructor(
     modelOrInput:
@@ -119,7 +131,13 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       borderRadius > 0 ? Math.max(Math.min(radiusFloor, borderRadius), rawInnerRadius) : 0;
 
     return {
-      backgroundColor: layer1.backgroundColor,
+      backgroundColor: SurfaceRecipeController.#separateFromBackdrop(
+        layer1.backgroundColor,
+        border,
+        schemeTokens,
+        config,
+        coords,
+      ),
       foregroundColor: layer1.foregroundColor,
       borderColor: border.borderColor,
       borderWidth: border.borderWidth,
@@ -142,6 +160,72 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       borderRadius,
       innerRadius,
     };
+  }
+
+  /**
+   * Cards and neutral soft buttons share one fill. On a card, a button without a visible border or
+   * shadow would show only its label, so its fill steps away from the card instead.
+   */
+  static #separateFromBackdrop(
+    fill: string,
+    border: Pick<SurfaceRecipe, "borderColor" | "borderStyle" | "borderWidth">,
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    coords: SurfaceCoordinates,
+  ): string {
+    const { backdrop, emphasis, tone } = coords;
+    const { elevation } = config.surface;
+    if (
+      backdrop === undefined ||
+      emphasis !== "soft" ||
+      tone !== "neutral" ||
+      (elevation.intensity > 0 && !SurfaceRecipeController.#EDGELESS_ELEVATION.has(elevation.model))
+    ) {
+      return fill;
+    }
+    const guard = new ContrastGuardModel();
+    const restFill = SurfaceRecipeController.#resolveLayer1Colors(
+      schemeTokens,
+      config,
+      { ...coords, state: "rest", selected: false },
+      coords.reducedTransparency === true,
+    ).backgroundColor;
+    const isFillVisible =
+      guard.computeWcagRatio(BackdropColorResolver.flatten(restFill, backdrop), backdrop) >=
+      SurfaceRecipeController.#VISIBLE_FILL_RATIO;
+    const isBorderVisible =
+      border.borderStyle !== "none" &&
+      border.borderWidth > 0 &&
+      guard.computeWcagRatio(
+        BackdropColorResolver.flatten(border.borderColor, backdrop),
+        backdrop,
+      ) >= SurfaceRecipeController.#VISIBLE_EDGE_RATIO;
+    if (isFillVisible || isBorderVisible) {
+      return fill;
+    }
+
+    let step = 0.045;
+    if (coords.state === "press") {
+      step = 0.105;
+    } else if (
+      coords.state === "hover" ||
+      coords.state === "selected" ||
+      coords.selected === true
+    ) {
+      step = 0.075;
+    }
+    const behind = ColorSpaceController.parseToOklch(backdrop);
+    // Pure white and gray cards have no tint of their own, so the fill takes the brand's neutral.
+    const tint =
+      behind.c < 0.004
+        ? ColorSpaceController.parseToOklch(schemeTokens.ramps.neutral.step4)
+        : behind;
+    return ColorSpaceController.oklchToSrgbHex({
+      l: behind.l > 0.5 ? behind.l - step : behind.l + step,
+      c: tint.c,
+      h: tint.h,
+      alpha: 1,
+    });
   }
 
   static #getTierElevationMultiplier(tier: SurfaceTier): number {

@@ -359,6 +359,7 @@ export function Button(props: ButtonProps): ReactElement {
         >
           <SurfaceFrame
             as="span"
+            distinct
             elevated={!isJoined}
             focused={focused}
             emphasis={emphasis}

@@ -331,6 +331,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   return (
     <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
       <SurfaceFrame
+        distinct
         emitContentVars={false}
         emphasis={emphasis}
         radius={metrics.radius}

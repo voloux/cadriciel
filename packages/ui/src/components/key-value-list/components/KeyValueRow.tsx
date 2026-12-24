@@ -106,6 +106,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
         {item.badge !== undefined && item.badge.length > 0 ? (
           <SurfaceFrame
             as="span"
+            distinct
             emphasis="soft"
             radius={tokens.radii.full}
             style={{

@@ -3,9 +3,11 @@ import { StyleSheet, View } from "react-native";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { InheritedTextStyleContext } from "../../../context/inherited_text_style_context.js";
+import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
+import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
 
 import type { ReactElement } from "react";
@@ -18,6 +20,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const context = useVolouxContext();
   const { config, tokens, scheme, activeTokens, reducedTransparency } = context;
   const parentRadius = useContext(ConcentricRadiusContext);
+  const behind = useContext(SurfaceBackdropContext) ?? context.activeTokens.canvas;
+  const backdrop = props.distinct === true ? behind : undefined;
   const parentTextStyle = useContext(InheritedTextStyleContext);
 
   const tier = props.tier ?? "base";
@@ -44,6 +48,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
         invalid: props.invalid,
         selected: props.selected,
         elevated: props.elevated,
+        backdrop,
         scheme,
         reducedTransparency,
         pointerAngle: props.pointerAngle,
@@ -61,6 +66,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       props.invalid,
       props.selected,
       props.elevated,
+      backdrop,
       scheme,
       reducedTransparency,
       props.pointerAngle,
@@ -106,6 +112,10 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     ],
   );
 
+  const contentBackdrop = useMemo(
+    () => BackdropColorResolver.flatten(nativeStyle.backgroundColor, behind),
+    [nativeStyle.backgroundColor, behind],
+  );
   const inheritedTextStyle = useMemo<InheritedTextStyle>(
     () => ({ ...parentTextStyle, color: fillInk ?? recipe.foregroundColor }),
     [parentTextStyle, fillInk, recipe.foregroundColor],
@@ -121,9 +131,11 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     >
       <VolouxContext value={contentContext}>
         <ConcentricRadiusContext value={recipe.innerRadius}>
-          <InheritedTextStyleContext value={inheritedTextStyle}>
-            {props.children}
-          </InheritedTextStyleContext>
+          <SurfaceBackdropContext value={contentBackdrop}>
+            <InheritedTextStyleContext value={inheritedTextStyle}>
+              {props.children}
+            </InheritedTextStyleContext>
+          </SurfaceBackdropContext>
         </ConcentricRadiusContext>
       </VolouxContext>
     </View>

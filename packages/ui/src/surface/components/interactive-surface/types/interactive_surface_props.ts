@@ -16,6 +16,8 @@ export interface InteractiveSurfaceProps {
   readonly loading?: boolean | undefined;
   readonly selected?: boolean | undefined;
   readonly invalid?: boolean | undefined;
+  /** Keeps a neutral soft fill visible on a surface of the same color. */
+  readonly distinct?: boolean | undefined;
   readonly expandHitTarget?: boolean | undefined;
   readonly onPress?: (() => void) | undefined;
   readonly onHoverChange?: ((hovered: boolean) => void) | undefined;

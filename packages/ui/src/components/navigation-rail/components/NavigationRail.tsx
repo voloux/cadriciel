@@ -213,6 +213,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
           >
             {indicator.ready && indicator.rect !== null && state.activeIndex >= 0 ? (
               <SurfaceFrame
+                distinct
                 emphasis="soft"
                 radius={isExpanded ? tokens.radii.lg : tokens.radii.full}
                 style={{

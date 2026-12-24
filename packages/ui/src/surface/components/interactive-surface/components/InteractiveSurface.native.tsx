@@ -130,6 +130,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       testID={props.testID}
     >
       <SurfaceFrame
+        distinct={props.distinct}
         emphasis={props.emphasis}
         focused={surfaceState.focusVisible}
         invalid={props.invalid}

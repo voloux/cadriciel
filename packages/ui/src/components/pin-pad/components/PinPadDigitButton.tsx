@@ -76,6 +76,7 @@ export function PinPadDigitButton(props: PinPadDigitButtonProps): ReactElement {
       >
         <SurfaceFrame
           as="span"
+          distinct
           emphasis="soft"
           radius={props.radiusFull}
           state={props.surfaceState}

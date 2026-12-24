@@ -285,6 +285,7 @@ export function StatCard(props: StatCardProps): ReactElement {
           {activePoint !== null ? (
             <SurfaceFrame
               as="span"
+              distinct
               emphasis="soft"
               radius={tokens.radii.sm}
               style={{ display: "inline-flex", alignItems: "center", paddingInline: 6, height: 20 }}
@@ -331,6 +332,7 @@ export function StatCard(props: StatCardProps): ReactElement {
           {delta !== undefined ? (
             <SurfaceFrame
               as="span"
+              distinct
               emphasis="soft"
               radius={tokens.radii.full}
               style={{

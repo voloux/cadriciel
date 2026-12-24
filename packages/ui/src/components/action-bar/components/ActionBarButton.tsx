@@ -40,6 +40,7 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
       <InteractiveSurface
         accessibilityLabel={action.label}
         disabled={action.disabled}
+        distinct
         emphasis="soft"
         onPress={() => {
           onSelect(action);

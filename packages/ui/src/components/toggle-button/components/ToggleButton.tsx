@@ -289,6 +289,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
         >
           <SurfaceFrame
             as="span"
+            distinct
             elevated={!isJoined}
             focused={focusVisible}
             emphasis={emphasis}

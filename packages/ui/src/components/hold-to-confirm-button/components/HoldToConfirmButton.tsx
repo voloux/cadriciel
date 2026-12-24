@@ -275,6 +275,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       >
         <SurfaceFrame
           as="span"
+          distinct
           emphasis={emphasis}
           radius={metrics.radius}
           state={surfaceState}

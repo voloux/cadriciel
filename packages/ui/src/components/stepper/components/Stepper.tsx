@@ -111,6 +111,7 @@ export function Stepper(props: StepperProps): ReactElement {
             >
               <SurfaceFrame
                 as="span"
+                distinct
                 emphasis={badgeEmphasis}
                 radius={tokens.radii.full}
                 state={isStepDisabled ? "disabled" : "rest"}

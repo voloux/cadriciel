@@ -276,6 +276,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       type="button"
     >
       <SurfaceFrame
+        distinct={props.distinct}
         emitContentVars={false}
         emphasis={props.emphasis}
         focused={surfaceState.focusVisible}

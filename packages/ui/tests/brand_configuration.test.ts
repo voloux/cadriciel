@@ -368,4 +368,47 @@ await describe("@voloux/ui brand configuration", async () => {
       }
     }
   });
+
+  await it("keeps neutral buttons visible on a card of the same color", () => {
+    const guard = new ContrastGuardModel();
+    for (const preset of ["flat", "soft"] as const) {
+      for (const surface of [undefined, { light: "#ffffff", dark: "#1a1d23" }]) {
+        for (const scheme of ["light", "dark"] as const) {
+          withBrand(
+            { preset, color: { scheme, ...(surface === undefined ? {} : { surface }) } },
+            createElement(
+              Card,
+              { testId: "card" },
+              createElement(Button, { emphasis: "soft", testId: "button" }, "Cancel"),
+            ),
+            (page) => {
+              const label = `${preset} ${scheme} ${surface === undefined ? "default" : "custom"}`;
+              const card = page.querySelector<HTMLElement>("[data-testid=card]");
+              const face = page.querySelector<HTMLElement>(
+                "[data-testid=button] [data-vx-surface]",
+              );
+              assert.ok(card !== null && face !== null, label);
+              const cardFill = ColorSpaceController.compositeOver(
+                card.style.backgroundColor,
+                scheme === "dark" ? "#000000" : "#ffffff",
+              );
+              const buttonFill = ColorSpaceController.compositeOver(
+                face.style.backgroundColor,
+                cardFill,
+              );
+              const edge =
+                face.style.borderStyle === "solid"
+                  ? ColorSpaceController.compositeOver(face.style.borderColor, cardFill)
+                  : cardFill;
+              const visibility = Math.max(
+                guard.computeWcagRatio(buttonFill, cardFill),
+                guard.computeWcagRatio(edge, cardFill),
+              );
+              assert.ok(visibility > 1.1, `${label}: ${visibility.toFixed(2)}`);
+            },
+          );
+        }
+      }
+    }
+  });
 });

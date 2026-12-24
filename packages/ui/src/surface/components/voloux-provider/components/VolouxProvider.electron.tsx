@@ -21,6 +21,7 @@ import { WebCssView } from "@voloux/ui/tokens";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
+import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { ThemeController } from "../../../controllers/theme_controller.js";
@@ -269,7 +270,9 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     <VolouxContext value={contextValue}>
       <LiveAnnouncerContext value={announcerController}>
         <MotionConfigContext value={motionContextValue}>
-          <ConcentricRadiusContext value={null}>{wrappedI18n}</ConcentricRadiusContext>
+          <ConcentricRadiusContext value={null}>
+            <SurfaceBackdropContext value={null}>{wrappedI18n}</SurfaceBackdropContext>
+          </ConcentricRadiusContext>
         </MotionConfigContext>
       </LiveAnnouncerContext>
     </VolouxContext>

@@ -82,6 +82,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
           <SurfaceFrame
             ariaLabel={statusLabel}
             as="span"
+            distinct
             emphasis={emphasis}
             radius={tokens.radii.full}
             role={statusLabel !== undefined ? "img" : undefined}

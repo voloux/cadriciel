@@ -542,6 +542,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                 >
                   <SurfaceFrame
                     as="span"
+                    distinct
                     emphasis={config.defaults.button.emphasis}
                     radius={actionRadius}
                     state={(() => {

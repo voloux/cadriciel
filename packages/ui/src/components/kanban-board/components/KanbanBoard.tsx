@@ -333,6 +333,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
 
                 <SurfaceFrame
                   as="span"
+                  distinct
                   emphasis="soft"
                   radius={tokens.radii.full}
                   style={{
