@@ -4,6 +4,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  LineNumberStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 
@@ -137,7 +138,6 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
     const bodyFont = config.typography.fontFamily[config.typography.roles.body].join(", ");
     const monoFont = config.typography.fontFamily.mono.join(", ");
     const mediumWeight = FontWeightStyleResolver.resolve(config.typography.weights.medium);
-    const gutterWidth = Math.max(24, String(lineCount).length * 9 + 8);
 
     let wrapBorderColor = schemeTokens.borderSubtle;
     let wrapBgColor = "transparent";
@@ -287,14 +287,14 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
     };
 
     const gutterBaseStyle: PrimitiveStyle = {
+      ...LineNumberStyleResolver.resolve(
+        lineCount,
+        tokens.typography.sm.fontSize,
+        tokens.spacing["3"] ?? 12,
+      ),
       display: "inline-block",
-      minWidth: gutterWidth,
-      paddingInlineEnd: tokens.spacing["3"] ?? 12,
-      textAlign: "right",
-      fontVariantNumeric: "tabular-nums",
       cursor: "pointer",
       userSelect: "none",
-      flexShrink: 0,
     };
 
     const diffMarkerBaseStyle: PrimitiveStyle = {

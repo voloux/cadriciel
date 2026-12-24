@@ -190,6 +190,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
       }}
       ref={setRootRef}
       role="region"
+      style={{ borderRadius: tokens.radii.lg }}
       tabIndex={0}
       testId={testId}
     >

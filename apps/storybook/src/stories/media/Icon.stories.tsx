@@ -216,6 +216,7 @@ function BootstrapIconCatalogDemo(): ReactElement {
             return (
               <button
                 aria-label={`Copy ${name} icon`}
+                data-vx-focus-ring="outside"
                 key={name}
                 onClick={() => {
                   void handleCopy(name);

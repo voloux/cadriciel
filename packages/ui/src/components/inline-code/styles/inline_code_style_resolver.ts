@@ -92,6 +92,7 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       alignItems: "baseline",
       width: "fit-content",
       padding: 0,
+      borderRadius: tokens.radii.xs,
       borderWidth: 0,
       backgroundColor: "transparent",
       cursor: "pointer",

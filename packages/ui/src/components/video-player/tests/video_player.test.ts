@@ -327,6 +327,84 @@ await describe("VideoPlayer", async () => {
     }
   });
 
+  await it("fills the screen in fullscreen, whatever size it has on the page", async () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(VideoPlayer, {
+          src: "https://example.com/demo.mp4",
+          style: { maxWidth: 480, borderRadius: 24 },
+          testId: "screen",
+        }),
+      ),
+    );
+
+    try {
+      const root = view.getByTestId("screen");
+      const viewport = view.getByTestId("screen-viewport");
+      const frame = viewport.parentElement;
+      assert.ok(frame !== null);
+      assert.equal(viewport.style.aspectRatio, "16 / 9");
+      assert.equal(frame.style.maxWidth, "480px");
+
+      let fullscreenElement: Element | null = null;
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        get: () => fullscreenElement,
+      });
+      Object.defineProperty(root, "requestFullscreen", {
+        value: () => {
+          fullscreenElement = root;
+        },
+      });
+      const toggle = view.getByTestId("screen-fullscreen-toggle");
+      await act(async () => {
+        toggle.click();
+        await Promise.resolve();
+      });
+      assert.equal(toggle.getAttribute("aria-label"), "Exit fullscreen");
+      assert.equal(viewport.style.aspectRatio, "");
+      assert.equal(frame.style.height, "100%");
+      assert.equal(frame.style.maxWidth, "none");
+      assert.equal(frame.style.borderRadius, "0px");
+      assert.equal(view.getByTestId("screen-video").style.objectFit, "contain");
+
+      // Escape leaves fullscreen without going through the button.
+      fullscreenElement = null;
+      act(() => {
+        document.dispatchEvent(new Event("fullscreenchange"));
+      });
+      assert.equal(toggle.getAttribute("aria-label"), "Enter fullscreen");
+      assert.equal(frame.style.maxWidth, "480px");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("opens the video itself in fullscreen where only videos support it", () => {
+    let entered = 0;
+    const controller = new VideoPlayerController();
+    const env = DomTestController.createDomEnv();
+    try {
+      const root = document.createElement("div");
+      const video = document.createElement("video");
+      root.append(video);
+      Object.defineProperty(root, "requestFullscreen", { value: undefined });
+      Object.defineProperty(video, "webkitEnterFullscreen", {
+        value: () => {
+          entered += 1;
+        },
+      });
+      controller.setRootNode(root);
+      controller.toggleFullscreen();
+      assert.equal(entered, 1);
+      assert.equal(controller.getState().isFullscreen, false);
+    } finally {
+      env.dispose();
+    }
+  });
+
   await it("extends MediaPlaybackModel and MediaPlaybackController", () => {
     const model = new VideoPlayerModel({
       durationSec: 180,

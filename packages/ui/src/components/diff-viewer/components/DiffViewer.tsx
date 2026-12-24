@@ -86,6 +86,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
     config,
     tokens,
     scheme,
+    lineCount: diffData.lineCount,
     splitPercent: state.splitPercent,
     splitHitWidthPx: splitResize.hitWidthPx,
     reducedMotion,

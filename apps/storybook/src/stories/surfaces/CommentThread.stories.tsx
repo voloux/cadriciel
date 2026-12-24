@@ -138,4 +138,6 @@ const InteractiveReviewWorkflowDemo = () => {
 
 export const InteractiveReviewWorkflow: Story = { render: () => <InteractiveReviewWorkflowDemo /> };
 
-export const EmptyComments: Story = { args: { comments: [], ariaLabel: "Empty review comments" } };
+export const EmptyComments: Story = {
+  args: { comments: [], ariaLabel: "Empty review comments", emptyText: "No review comments yet." },
+};

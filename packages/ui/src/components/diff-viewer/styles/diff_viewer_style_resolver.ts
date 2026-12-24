@@ -4,6 +4,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  LineNumberStyleResolver,
   MicroTextStyleResolver,
   SegmentedStyleResolver,
 } from "../../../shared/index.js";
@@ -21,7 +22,16 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
   static readonly instance = new DiffViewerStyleResolver();
 
   resolve(input: DiffViewerStyleInput): DiffViewerStyles {
-    const { config, tokens, scheme, splitPercent, splitHitWidthPx, reducedMotion, style } = input;
+    const {
+      config,
+      tokens,
+      scheme,
+      lineCount,
+      splitPercent,
+      splitHitWidthPx,
+      reducedMotion,
+      style,
+    } = input;
     const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
     const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
     const monoFont = config.typography.fontFamily.mono.join(", ");
@@ -286,12 +296,10 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         color: schemeTokens.ramps.brand.step11,
       },
       lineNumberStyle: {
-        minWidth: 28,
-        textAlign: "right",
+        // Three digits at least, so the two columns stay apart in short texts.
+        ...LineNumberStyleResolver.resolve(Math.max(100, lineCount), tokens.typography.xs.fontSize),
         color: schemeTokens.foregroundMuted,
         fontFamily: monoFont,
-        fontVariantNumeric: "tabular-nums",
-        flexShrink: 0,
       },
       codeCellStyle: { flex: 1 },
       codeTextStyle: { whiteSpace: "pre", fontFamily: monoFont, color: schemeTokens.foreground },

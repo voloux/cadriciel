@@ -35,6 +35,16 @@ function setInputValue(element: HTMLElement, nextValue: string): void {
   }
 }
 
+function renderEmpty(emptyText?: string): string {
+  return DomTestController.renderSsr(
+    createElement(
+      VolouxProvider,
+      { locale: "de", messages: { noItems: "Keine Kommentare" } },
+      createElement(CommentThread, { comments: [], emptyText }),
+    ),
+  );
+}
+
 await describe("CommentThread", async () => {
   await it("supports collapsible vertical rail with hidden reply count, resolve toggle, and inline reply composer", () => {
     const resolvedEvents: Array<{ readonly id: string; readonly resolved: boolean }> = [];
@@ -143,6 +153,12 @@ await describe("CommentThread", async () => {
     assert.deepEqual(posted, [{ parentId: "c1", body: "Looks great" }]);
     assert.equal(itemModel.getState().replyOpen, false);
     assert.equal(itemModel.getState().replyDraft, "");
+  });
+
+  await it("says so in the application's language when there are no comments", () => {
+    assert.ok(renderEmpty().includes("Keine Kommentare"));
+    assert.ok(!renderEmpty().includes("<ul"));
+    assert.ok(renderEmpty("Be the first to comment").includes("Be the first to comment"));
   });
 
   await it("supports SSR rendering", () => {

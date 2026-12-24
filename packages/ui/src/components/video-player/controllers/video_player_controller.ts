@@ -37,6 +37,17 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     );
   }
 
+  static #hasVideoFullscreen(
+    node: unknown,
+  ): node is { readonly webkitEnterFullscreen: () => void } {
+    return (
+      typeof node === "object" &&
+      node !== null &&
+      "webkitEnterFullscreen" in node &&
+      typeof node.webkitEnterFullscreen === "function"
+    );
+  }
+
   static async #runFullscreenOp(op: () => Promise<void> | void): Promise<void> {
     try {
       await op();
@@ -344,6 +355,12 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
           );
         }
       });
+      return;
+    }
+    // An iPhone shows only the video itself in fullscreen, with the controls of the system.
+    const video = DomInteractionController.isHtmlElement(el) ? el.querySelector("video") : null;
+    if (VideoPlayerController.#hasVideoFullscreen(video)) {
+      video.webkitEnterFullscreen();
     }
   }
 

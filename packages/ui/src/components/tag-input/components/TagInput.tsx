@@ -446,7 +446,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                 boxShadow: showDropLine
                   ? `${isRtl ? "2px" : "-2px"} 0 0 0 ${fieldTokens.ramps.brand.step9}`
                   : undefined,
-                borderRadius: showDropGhost ? tokens.radii.sm : undefined,
+                borderRadius: showDropLine ? undefined : tokens.radii.sm,
                 backgroundColor: showDropGhost
                   ? TonalFillResolver.resolve(fieldTokens, "subtle", "brand")
                   : undefined,

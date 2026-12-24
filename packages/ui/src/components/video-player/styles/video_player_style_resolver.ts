@@ -51,6 +51,17 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
       width: "100%",
       boxSizing: "border-box",
     };
+    // The player covers the whole screen, whatever size and frame it has on the page.
+    const fullscreenRootStyle: PrimitiveStyle = {
+      width: "100%",
+      maxWidth: "none",
+      height: "100%",
+      maxHeight: "none",
+      margin: 0,
+      borderWidth: 0,
+      borderRadius: 0,
+      boxShadow: "none",
+    };
 
     const iconBtnStyle: PrimitiveStyle = {
       display: "inline-flex",
@@ -68,18 +79,27 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
 
     return {
       onMediaText,
-      rootStyle: style !== undefined ? { ...baseRootStyle, ...style } : baseRootStyle,
+      rootStyle: {
+        ...baseRootStyle,
+        ...style,
+        ...(state.isFullscreen ? fullscreenRootStyle : undefined),
+      },
       viewportStyle: {
         position: "relative",
         width: "100%",
-        aspectRatio: "16 / 9",
+        ...(state.isFullscreen ? { flex: 1, minHeight: 0 } : { aspectRatio: "16 / 9" }),
         backgroundColor: mediaSurfaceBg,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",
       },
-      videoStyle: { width: "100%", height: "100%", objectFit: "cover", display: "block" },
+      videoStyle: {
+        width: "100%",
+        height: "100%",
+        objectFit: state.isFullscreen ? "contain" : "cover",
+        display: "block",
+      },
       gestureLayerStyle: {
         position: "absolute",
         inset: 0,

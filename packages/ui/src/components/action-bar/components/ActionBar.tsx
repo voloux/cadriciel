@@ -143,7 +143,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
           id={props.id}
           onKeyDown={handleKeyDown}
           role="toolbar"
-          style={{ maxWidth: "100%" }}
+          style={{ maxWidth: "100%", borderRadius: tokens.radii.full }}
           tabIndex={-1}
           testId={props.testId}
         >

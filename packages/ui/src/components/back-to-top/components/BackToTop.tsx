@@ -109,6 +109,7 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
           padding: 0,
           margin: 0,
           borderWidth: 0,
+          borderRadius: tokens.radii.full,
           backgroundColor: "transparent",
           animation: !isMotionReduced
             ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"

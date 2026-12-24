@@ -204,6 +204,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       }}
       ref={ref}
       role="region"
+      style={{ borderRadius: tokens.radii.lg }}
       tabIndex={0}
       testId={testId}
     >

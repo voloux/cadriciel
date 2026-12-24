@@ -10,10 +10,10 @@ export function buildDiffRows(options: {
   readonly expandedFoldIds: ReadonlySet<string>;
 }): DiffRowsResult {
   const { before, after, contextLines, expandedFoldIds } = options;
-  const maxLines = Math.max(before.split("\n").length, after.split("\n").length) + 1;
+  const lineCount = Math.max(before.split("\n").length, after.split("\n").length);
 
   const foldedResult = LineDiffEngine.computeLineDiff(before, after, { contextLines });
-  const fullResult = LineDiffEngine.computeLineDiff(before, after, { contextLines: maxLines });
+  const fullResult = LineDiffEngine.computeLineDiff(before, after, { contextLines: lineCount + 1 });
 
   const rows: DiffDisplayRow[] = [];
   let fullCursor = 0;
@@ -56,5 +56,5 @@ export function buildDiffRows(options: {
     }
   }
 
-  return { rows, additions: foldedResult.additions, deletions: foldedResult.deletions };
+  return { rows, additions: foldedResult.additions, deletions: foldedResult.deletions, lineCount };
 }

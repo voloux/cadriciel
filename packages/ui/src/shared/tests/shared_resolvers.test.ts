@@ -13,6 +13,7 @@ import {
   FillHeightStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  LineNumberStyleResolver,
   MicroTextStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../dist/shared/index.js";
@@ -242,6 +243,17 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       maxHeight: "100%",
     });
     assert.deepEqual(FillHeightStyleResolver.resolve({ height: 480 }), {});
+  });
+
+  await it("reserves the width of the longest line number at every text size", () => {
+    const short = LineNumberStyleResolver.resolve(8, 14, 12);
+    assert.equal(short.minWidth, "calc(2ch + 12px)");
+    assert.equal(short.minWidth, LineNumberStyleResolver.resolve(99, 14, 12).minWidth);
+    const long = LineNumberStyleResolver.resolve(1200, 14, 12);
+    assert.equal(long.minWidth, "calc(4ch + 12px)");
+    const enlarged = LineNumberStyleResolver.resolve(1200, 24, 12);
+    assert.ok(Number(short.flexBasis) < Number(long.flexBasis));
+    assert.ok(Number(long.flexBasis) < Number(enlarged.flexBasis));
   });
 
   await it("scales count and axis text with the brand's text size", () => {

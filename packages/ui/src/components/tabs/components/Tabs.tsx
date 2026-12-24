@@ -540,6 +540,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
           role="tabpanel"
           style={{
             flex: 1,
+            borderRadius: tokens.radii.md,
             animation: panelAnimation,
             transform:
               panelSwipe.offsetPx !== 0

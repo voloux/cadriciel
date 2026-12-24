@@ -84,6 +84,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
           style={{
             display: "flex",
             padding: 0,
+            borderRadius: tokens.radii.md,
             borderWidth: 0,
             backgroundColor: "transparent",
             width: "100%",

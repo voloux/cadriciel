@@ -15,7 +15,11 @@ import {
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { DomInteractionController, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { ToastController } from "../controllers/toast_controller.js";
 import { ToastPositionStyleResolver } from "../styles/toast_position_style_resolver.js";
 import { ToastCard } from "./ToastCard.js";
@@ -355,16 +359,28 @@ export function Toast(props: ToastProps): ReactElement | null {
   }, []);
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
-    const base = ToastPositionStyleResolver.resolve({
-      tokens,
-      position,
-      zIndex: config.layout.zIndex.toast,
-    });
+    const base: PrimitiveStyle = {
+      ...ToastPositionStyleResolver.resolve({
+        tokens,
+        position,
+        zIndex: config.layout.zIndex.toast,
+      }),
+      borderRadius: ComponentTokenOverrideResolver.parseRadiusToken(
+        config.defaults.tokens.toastRadius,
+        tokens.radii.md,
+      ),
+    };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [tokens, position, config.layout.zIndex.toast, props.style]);
+  }, [
+    tokens,
+    position,
+    config.layout.zIndex.toast,
+    config.defaults.tokens.toastRadius,
+    props.style,
+  ]);
 
   if (!presence.isMounted || activeQueue.visible.length === 0) {
     return null;
