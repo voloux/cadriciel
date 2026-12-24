@@ -11,6 +11,8 @@ import { SurfaceController } from "../controllers/surface_controller.js";
 
 import type { ReactElement } from "react";
 
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
 import type { SurfaceProps } from "../types/surface_props.js";
 import type { SurfaceState } from "../types/surface_state.js";
 
@@ -18,11 +20,6 @@ export function Surface(props: SurfaceProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const concentricRadius = useConcentricRadius(0);
-  const resolvedStyle =
-    props.containerQuery === true && config.layout.containerQueries
-      ? { containerType: "inline-size" as const, ...props.style }
-      : props.style;
-
   const [state] = useMvcController<SurfaceState, SurfaceController>(
     () =>
       new SurfaceController({
@@ -50,6 +47,18 @@ export function Surface(props: SurfaceProps): ReactElement {
       });
     },
   );
+
+  // A length the surface cannot calculate with, such as "1rem", still applies as it is.
+  const cssPadding = state.resolvedPadding === undefined ? props.padding : undefined;
+  const isContainer = props.containerQuery === true && config.layout.containerQueries;
+  const resolvedStyle: PrimitiveStyle | undefined =
+    cssPadding !== undefined || isContainer
+      ? {
+          padding: cssPadding,
+          containerType: isContainer ? "inline-size" : undefined,
+          ...props.style,
+        }
+      : props.style;
 
   if (props.interactive === true) {
     return (

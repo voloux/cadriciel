@@ -125,6 +125,8 @@ export function SegmentedControl<TValue extends string = string>(
   );
   const controlHeight = tokens.controlHeights[size];
   const itemHeight = Math.max(24, controlHeight - trackPadding * 2);
+  // Segments that share a given width only need a small gap around their labels.
+  const itemPaddingInline = fullWidth ? (tokens.spacing["1"] ?? 4) : (tokens.spacing["3"] ?? 12);
   const typo = tokens.typography[size];
   const optionCount = props.options.length;
   const animateIndicator = config.motion.layoutTransitions && !reducedMotion;
@@ -180,7 +182,7 @@ export function SegmentedControl<TValue extends string = string>(
           display: "grid",
           gridTemplateColumns:
             optionCount > 0 ? `repeat(${String(optionCount)}, minmax(0, 1fr))` : undefined,
-          alignItems: "center",
+          alignItems: "stretch",
           minHeight: controlHeight,
           width: fullWidth ? "100%" : undefined,
           boxSizing: "border-box",
@@ -290,6 +292,7 @@ export function SegmentedControl<TValue extends string = string>(
                 controller.handleItemPressOut(idx);
               }}
               option={option}
+              paddingInline={itemPaddingInline}
               reducedMotion={reducedMotion}
               setItemRef={(node) => {
                 itemRefs.current[idx] = node;

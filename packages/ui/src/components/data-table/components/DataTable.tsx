@@ -118,6 +118,8 @@ export function DataTable<
   } | null>(null);
   const [treeExpandedIds, setTreeExpandedIds] = useState<readonly string[]>([]);
 
+  // Columns without a width of their own hold about the same number of letters at any text size.
+  const defaultColumnWidth = Math.round(160 * Math.max(1, tokens.typography.sm.fontSize / 14));
   const columnDescriptors = useMemo(
     () =>
       props.columns.map((col) => ({
@@ -126,10 +128,10 @@ export function DataTable<
         sortable: col.sortable,
         pinned: col.pinned,
         align: col.align,
-        widthPx: col.widthPx,
+        widthPx: col.widthPx ?? defaultColumnWidth,
         minWidthPx: col.minWidthPx,
       })),
-    [props.columns],
+    [props.columns, defaultColumnWidth],
   );
 
   const modelOptions = {
@@ -245,7 +247,8 @@ export function DataTable<
     const avgColWidth = Math.max(
       80,
       Math.round(
-        unpinnedCols.reduce((sum, col) => sum + (col.widthPx ?? 160), 0) / unpinnedCols.length,
+        unpinnedCols.reduce((sum, col) => sum + (col.widthPx ?? defaultColumnWidth), 0) /
+          unpinnedCols.length,
       ),
     );
     const colWindow = ViewportWindowController.createVirtualWindow({
@@ -269,6 +272,7 @@ export function DataTable<
       trailingSpacerPx: trailingPx,
     };
   }, [
+    defaultColumnWidth,
     leftPinnedCols,
     orderedColumns,
     props.viewportWidth,
@@ -1578,7 +1582,7 @@ export function DataTable<
                 const sortDesc = sortIndex !== -1 ? state.sortDescriptors[sortIndex] : undefined;
                 const isSortable = col.sortable !== false;
                 const width = controller.getColumnWidth(col.id);
-                const defaultColWidth = col.widthPx ?? 160;
+                const defaultColWidth = col.widthPx ?? defaultColumnWidth;
                 const pinnedStyle = DataTableStyleResolver.resolvePinnedStyle({
                   col,
                   isHeader: true,

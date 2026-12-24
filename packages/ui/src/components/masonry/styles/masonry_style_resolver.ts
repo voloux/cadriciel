@@ -1,5 +1,7 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
+import { SpacingValueResolver } from "../../../shared/index.js";
+
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { MasonryStyleInput } from "../types/masonry_style_input.js";
@@ -7,7 +9,7 @@ import type { MasonryStyles } from "../types/masonry_styles.js";
 
 export class MasonryStyleResolver extends BaseStyleResolver<MasonryStyleInput, MasonryStyles> {
   static resolve(input: MasonryStyleInput): MasonryStyles {
-    const resolvedGap = MasonryStyleResolver.#resolveGap(input.gap, input.spacing);
+    const resolvedGap = SpacingValueResolver.resolve(input.gap ?? "md", input.spacing);
     const gapTransition =
       input.layoutTransitions && !input.reducedMotion
         ? "gap var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
@@ -35,23 +37,6 @@ export class MasonryStyleResolver extends BaseStyleResolver<MasonryStyleInput, M
     };
 
     return { rootStyle, columnStyle };
-  }
-
-  static #resolveGap(
-    gap: number | string | undefined,
-    spacing: Record<string, number>,
-  ): number | string {
-    if (gap === undefined) {
-      return spacing["4"] ?? 16;
-    }
-    if (typeof gap === "number") {
-      return gap;
-    }
-    const tokenVal = spacing[gap];
-    if (tokenVal !== undefined) {
-      return tokenVal;
-    }
-    return gap;
   }
 
   resolve(input: MasonryStyleInput): MasonryStyles {

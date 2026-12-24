@@ -1,7 +1,8 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
+import { SpacingValueResolver } from "../../../shared/index.js";
+
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { GridProps } from "../types/grid_props.js";
 import type { GridStyleInput } from "../types/grid_style_input.js";
@@ -9,9 +10,9 @@ import type { GridStyleInput } from "../types/grid_style_input.js";
 export class GridStyleResolver extends BaseStyleResolver<GridStyleInput, PrimitiveStyle> {
   static resolve(input: GridStyleInput): PrimitiveStyle {
     const { props, tokens, layoutTransitions, reducedMotion } = input;
-    const resolvedGap = GridStyleResolver.#resolveSpacing(props.gap, tokens);
-    const resolvedRowGap = GridStyleResolver.#resolveSpacing(props.rowGap, tokens);
-    const resolvedColumnGap = GridStyleResolver.#resolveSpacing(props.columnGap, tokens);
+    const resolvedGap = SpacingValueResolver.resolve(props.gap, tokens.spacing);
+    const resolvedRowGap = SpacingValueResolver.resolve(props.rowGap, tokens.spacing);
+    const resolvedColumnGap = SpacingValueResolver.resolve(props.columnGap, tokens.spacing);
     const hasAxisGap = resolvedRowGap !== undefined || resolvedColumnGap !== undefined;
 
     let gapStyle: PrimitiveStyle = {};
@@ -51,23 +52,6 @@ export class GridStyleResolver extends BaseStyleResolver<GridStyleInput, Primiti
     }
 
     return mergedStyle;
-  }
-
-  static #resolveSpacing(
-    value: number | string | undefined,
-    tokens: CompiledTokenSet,
-  ): number | string | undefined {
-    if (value === undefined) {
-      return undefined;
-    }
-    if (typeof value === "number") {
-      return value;
-    }
-    const tokenValue = tokens.spacing[value];
-    if (tokenValue !== undefined) {
-      return tokenValue;
-    }
-    return value;
   }
 
   static #resolveTemplateColumns(

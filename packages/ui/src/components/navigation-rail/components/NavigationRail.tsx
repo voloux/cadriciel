@@ -74,9 +74,10 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
       NavigationRailStyleResolver.resolveContainerStyle({
         isExpanded,
         isMotionReduced,
+        tokens,
         style: props.style,
       }),
-    [isExpanded, isMotionReduced, props.style],
+    [isExpanded, isMotionReduced, tokens, props.style],
   );
   const weights = NavigationRailStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
@@ -156,7 +157,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
     >
       <SurfaceFrame
         emphasis="soft"
-        padding={tokens.spacing["2"] ?? 8}
+        padding={NavigationRailStyleResolver.resolvePadding(tokens, isExpanded)}
         radius={tokens.radii.none}
         style={{
           display: "flex",
@@ -345,9 +346,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       gap: isExpanded ? (tokens.spacing["3"] ?? 12) : (tokens.spacing["1"] ?? 4),
                       width: "100%",
                       minHeight: isExpanded ? tokens.controlHeights.md : 56,
-                      paddingInline: isExpanded
-                        ? (tokens.spacing["3"] ?? 12)
-                        : (tokens.spacing["1.5"] ?? 6),
+                      paddingInline: isExpanded ? (tokens.spacing["3"] ?? 12) : 0,
                       paddingBlock: tokens.spacing["1.5"] ?? 6,
                       borderRadius: tokens.radii.lg,
                       borderWidth: 0,
@@ -407,6 +406,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
 
                     <TextPrimitive
                       as="span"
+                      numberOfLines={1}
                       style={{
                         fontFamily: uiFontFamily,
                         fontSize: isExpanded
@@ -417,10 +417,12 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                           : `${tokens.typography.xs.lineHeight}px`,
                         fontWeight: isActive ? weights.semibold : weights.medium,
                         color: foreground,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        flex: isExpanded ? 1 : undefined,
+                        ...(isExpanded
+                          ? { flex: 1, minWidth: 0 }
+                          : {
+                              maxWidth:
+                                NavigationRailStyleResolver.resolveCollapsedLabelMaxWidth(tokens),
+                            }),
                         opacity: 1,
                         ...UiLabelStyleResolver.resolve(config),
                         transition: !isMotionReduced

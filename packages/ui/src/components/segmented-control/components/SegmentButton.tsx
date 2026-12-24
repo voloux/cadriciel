@@ -25,6 +25,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
     isPressed,
     isFocused,
     itemHeight,
+    paddingInline,
     innerRadius,
     itemBg,
     textColor,
@@ -75,8 +76,10 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
+        minWidth: 0,
         minHeight: itemHeight,
-        paddingInline: tokens.spacing["3"] ?? 12,
+        paddingInline,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderWidth: 0,
         borderRadius: innerRadius,
         backgroundColor: itemBg,
@@ -85,7 +88,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
         color: textColor,
         cursor: isItemDisabled ? "not-allowed" : "pointer",
         opacity: isFaded ? config.interaction.disabledOpacity : 1,
-        whiteSpace: "nowrap",
+        textAlign: "center",
         transition: reducedMotion
           ? undefined
           : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -103,11 +106,17 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
           alignItems: "center",
           justifyContent: "center",
           gap: tokens.spacing["1.5"] ?? 6,
+          minWidth: 0,
+          maxWidth: "100%",
         }}
         tier="micro"
       >
         {option.icon !== undefined ? (
-          <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+          <Box
+            ariaHidden
+            as="span"
+            style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}
+          >
             {option.icon}
           </Box>
         ) : null}
@@ -126,10 +135,12 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
               color: textColor,
               ...UiLabelStyleResolver.resolve(config),
             }}
+            numberOfLines={2}
           />
         ) : (
           <TextPrimitive
             as="span"
+            numberOfLines={2}
             style={{
               fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
               fontSize,

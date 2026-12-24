@@ -143,6 +143,9 @@ export class NativeStyleNormalizerController {
   static readonly TRANSFORM_FN_REGEX = /([a-zA-Z0-9]+)\(([^)]+)\)/g;
   static readonly VIEWPORT_UNIT_REGEX = /^-?\d+(?:\.\d+)?(?:[dsl]?vh|[dsl]?vw|vmin|vmax)$/i;
   static readonly CSS_MATH_FN_REGEX = /^(?:calc|min|max|clamp)\(/i;
+  static readonly REM_REGEX = /^(-?\d+(?:\.\d+)?)rem$/i;
+  /** Yoga knows `max-content` and `fit-content`, but neither `min-content` nor font-relative units. */
+  static readonly UNKNOWN_LENGTH_REGEX = /^(?:min-content|-?\d+(?:\.\d+)?(?:ch|em|ex|cap|ic|lh))$/i;
 
   /** `variables` holds the custom properties of the nearest surface (`useSurfaceVariables`). */
   static normalizeViewStyle(
@@ -460,7 +463,8 @@ export class NativeStyleNormalizerController {
     const trimmed = value.trim();
     return (
       NativeStyleNormalizerController.VIEWPORT_UNIT_REGEX.test(trimmed) ||
-      NativeStyleNormalizerController.CSS_MATH_FN_REGEX.test(trimmed)
+      NativeStyleNormalizerController.CSS_MATH_FN_REGEX.test(trimmed) ||
+      NativeStyleNormalizerController.UNKNOWN_LENGTH_REGEX.test(trimmed)
     );
   }
 
@@ -472,6 +476,10 @@ export class NativeStyleNormalizerController {
     const pxMatch = NativeStyleNormalizerController.PX_REGEX.exec(trimmed);
     if (pxMatch?.[1] !== undefined) {
       return Number(pxMatch[1]);
+    }
+    const remMatch = NativeStyleNormalizerController.REM_REGEX.exec(trimmed);
+    if (remMatch?.[1] !== undefined) {
+      return Number(remMatch[1]) * NativeStyleNormalizerController.DEFAULT_FONT_SIZE;
     }
     if (NativeStyleNormalizerController.NUMERIC_REGEX.test(trimmed)) {
       return Number(trimmed);

@@ -12,6 +12,7 @@ export interface SegmentButtonProps {
   readonly isPressed: boolean;
   readonly isFocused: boolean;
   readonly itemHeight: number;
+  readonly paddingInline: number;
   readonly innerRadius: number;
   readonly itemBg: string;
   readonly textColor: string;

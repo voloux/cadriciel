@@ -207,6 +207,10 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     contrastRamp = schemeTokens.ramps.warning;
   }
 
+  // Hex digits are all equally wide, so the field only has to grow with the text size.
+  const hexFieldWidth = Math.round(
+    (showAlpha ? 108 : 96) * Math.max(1, tokens.typography.sm.fontSize / 14),
+  );
   let hexInputState: "disabled" | "focus" | "rest" = "rest";
   if (isDisabled) {
     hexInputState = "disabled";
@@ -282,7 +286,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                width: showAlpha ? 108 : 96,
+                width: hexFieldWidth,
                 boxSizing: "border-box",
                 ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
                   emphasis: config.defaults.input.emphasis,

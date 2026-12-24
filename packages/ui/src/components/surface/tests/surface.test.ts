@@ -14,6 +14,21 @@ import {
   resolveSurfaceRadius,
 } from "../../../../dist/components/surface/index.js";
 
+function renderedPadding(padding: string): string {
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      null,
+      createElement(Surface, { padding, testId: "padded" }, "Text"),
+    ),
+  );
+  try {
+    return view.getByTestId("padded").style.padding;
+  } finally {
+    view.unmount();
+  }
+}
+
 await describe("Surface", async () => {
   await it("renders a non-interactive material surface with token radius and padding", () => {
     const view = DomTestController.renderWeb(
@@ -69,6 +84,11 @@ await describe("Surface", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("applies padding given as a size or as a CSS length", () => {
+    assert.equal(renderedPadding("lg"), "24px");
+    assert.equal(renderedPadding("1rem"), "1rem");
   });
 
   await it("renders an InteractiveSurface when interactive is true and handles press", () => {

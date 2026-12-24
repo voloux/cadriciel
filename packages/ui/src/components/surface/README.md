@@ -27,7 +27,7 @@ export function Example() {
 | `state`              | `SurfaceInteractionState`                                                         | `undefined` | Configures state behavior                                                   |
 | `interactive`        | `boolean`                                                                         | `undefined` | Enables interactive hover, press, and focus styling                         |
 | `radius`             | `keyof CompiledTokenSet["radii"] \| number`                                       | `undefined` | Corner radius override in pixels or radius token key                        |
-| `padding`            | `number \| string`                                                                | `undefined` | Inner padding in pixels or spacing token key                                |
+| `padding`            | `number \| string`                                                                | `undefined` | Inner space: pixels, a spacing step (`"3"`), or a size (`"md"`)             |
 | `containerQuery`     | `boolean`                                                                         | `undefined` | Enables CSS inline-size container query containment when config permits     |
 | `pointerAngle`       | `number`                                                                          | `undefined` | Configures pointer angle behavior                                           |
 | `tilt`               | `boolean`                                                                         | `undefined` | Enables subtle perspective tilt tracking pointer movement                   |

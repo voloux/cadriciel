@@ -27,6 +27,7 @@ export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver
 export { LineNumberStyleResolver } from "./styles/line_number_style_resolver.js";
 export { MicroTextStyleResolver } from "./styles/micro_text_style_resolver.js";
 export { SegmentedStyleResolver } from "./styles/segmented_style_resolver.js";
+export { SpacingValueResolver } from "./styles/spacing_value_resolver.js";
 export { SurfaceEffectsResolver } from "./styles/surface_effects_resolver.js";
 export { UiLabelStyleResolver } from "./styles/ui_label_style_resolver.js";
 export { CodeTokenizer } from "./utils/code_tokenizer.js";

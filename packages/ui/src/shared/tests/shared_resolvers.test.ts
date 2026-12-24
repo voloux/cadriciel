@@ -15,6 +15,7 @@ import {
   InputSurfaceStyleResolver,
   LineNumberStyleResolver,
   MicroTextStyleResolver,
+  SpacingValueResolver,
   SurfaceEffectsResolver,
 } from "../../../dist/shared/index.js";
 
@@ -254,6 +255,22 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     const enlarged = LineNumberStyleResolver.resolve(1200, 24, 12);
     assert.ok(Number(short.flexBasis) < Number(long.flexBasis));
     assert.ok(Number(long.flexBasis) < Number(enlarged.flexBasis));
+  });
+
+  await it("resolves layout spacing from pixels, steps, sizes, and CSS lengths", () => {
+    const { spacing } = compileTestTokens();
+    assert.equal(SpacingValueResolver.resolve(undefined, spacing), undefined);
+    assert.equal(SpacingValueResolver.resolve(10, spacing), 10);
+    assert.equal(SpacingValueResolver.resolve("3", spacing), 12);
+    assert.deepEqual(
+      ["xs", "sm", "md", "lg", "xl", "2xl"].map((size) =>
+        SpacingValueResolver.resolve(size, spacing),
+      ),
+      [4, 8, 16, 24, 32, 48],
+    );
+    assert.equal(SpacingValueResolver.resolve("1rem", spacing), "1rem");
+    assert.equal(SpacingValueResolver.resolvePixels("1rem", spacing), undefined);
+    assert.equal(SpacingValueResolver.resolvePixels("10px", spacing), 10);
   });
 
   await it("scales count and axis text with the brand's text size", () => {

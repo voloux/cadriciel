@@ -332,6 +332,18 @@ await describe("primitives controllers and SSR safety", async () => {
     }
   });
 
+  await it("converts rem lengths and drops the ones React Native cannot lay out", () => {
+    const { viewStyle } = NativeStyleNormalizerController.normalizeViewStyle({
+      padding: "1rem",
+      gap: "0.5rem",
+      width: "fit-content",
+      minWidth: "min-content",
+      flexBasis: "12ch",
+      marginTop: "2em",
+    });
+    assert.deepEqual(viewStyle, { padding: 16, gap: 8, width: "fit-content" });
+  });
+
   await it("keeps percentage translates and unitless string line heights in native styles", () => {
     const centred = NativeStyleNormalizerController.normalizeViewStyle({
       transform: "translate(-50%, -50%) scale(1.18)",

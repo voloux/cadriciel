@@ -36,7 +36,7 @@ export function Example() {
 | `tier`           | `SurfaceTier`                                | `config.defaults.card.tier`     | Surface elevation tier controlling depth, translucency, and backdrop blur |
 | `tilt`           | `boolean`                                    | `undefined`                     | Enables subtle perspective tilt tracking pointer movement                 |
 | `sheen`          | `boolean`                                    | `undefined`                     | Enables pointer-reactive specular sheen highlight on hover                |
-| `padding`        | `number`                                     | Derived                         | Inner padding in pixels or spacing token key                              |
+| `padding`        | `number`                                     | Derived                         | Inner padding in pixels                                                   |
 | `radius`         | `number`                                     | `undefined`                     | Corner radius override in pixels or radius token key                      |
 | `containerQuery` | `boolean`                                    | `undefined`                     | Enables CSS inline-size container query containment when config permits   |
 | `ariaLabel`      | `string`                                     | `undefined`                     | Accessible label exposed to assistive technologies                        |

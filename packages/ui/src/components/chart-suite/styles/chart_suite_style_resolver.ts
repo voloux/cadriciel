@@ -132,8 +132,10 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         color: schemeTokens.foreground,
       },
       tableToggleStyle: {
+        flexShrink: 0,
         paddingInline: tokens.spacing["2.5"] ?? 10,
-        height: 28,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
+        minHeight: 28,
         borderRadius: tokens.radii.sm,
         borderWidth: 1,
         borderStyle: "solid",
@@ -148,6 +150,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         fontFamily: uiFontFamily,
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foreground,
+        whiteSpace: "nowrap",
       },
       stageStyle: {
         position: "relative",

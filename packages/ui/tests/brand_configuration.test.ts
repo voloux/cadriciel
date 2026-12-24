@@ -550,6 +550,46 @@ await describe("@voloux/ui brand configuration", async () => {
     );
   });
 
+  await it("makes room for large text instead of cutting it off", () => {
+    const widthOf = (baseSize: number, element: ReactElement, testId: string): number => {
+      let width = Number.NaN;
+      withBrand({ typography: { baseSize } }, element, (page) => {
+        const node = page.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+        width = Number.parseFloat(node?.style.width ?? "");
+      });
+      return width;
+    };
+    const rail = createElement(NavigationRail, {
+      activeId: "home",
+      items: [{ id: "home", label: "Dashboard", icon: "house" }],
+      onSelect: noop,
+      testId: "rail",
+    });
+    assert.equal(widthOf(16, rail, "rail"), 76);
+    assert.ok(widthOf(22, rail, "rail") > 95);
+
+    const table = createElement(DataTable, {
+      columns: [{ id: "region", header: "Region" }],
+      getRowId: () => "1",
+      rows: [{ region: "eu-central-1" }],
+      testId: "table",
+    });
+    withBrand({ typography: { baseSize: 22 } }, table, (page) => {
+      const header = findByText(page, "Region").closest<HTMLElement>('[role="columnheader"]');
+      assert.ok(Number.parseFloat(header?.style.width ?? "") > 200);
+    });
+
+    withBrand(
+      { typography: { baseSize: 22 } },
+      createElement(CurrencyInput, { currencies: ["USD", "EUR", "GBP"], testId: "amount" }),
+      (page) => {
+        const amount = page.querySelector<HTMLElement>('[data-testid="amount"]');
+        assert.equal(amount?.parentElement?.style.flexWrap, "wrap");
+        assert.ok(Number.parseFloat(amount.style.flexBasis) > 100);
+      },
+    );
+  });
+
   await it("reports misuse in the console only while the configuration allows it", () => {
     const originalWarn = console.warn;
     let warnings = 0;

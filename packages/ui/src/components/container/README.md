@@ -22,7 +22,7 @@ export function Example() {
 | Name             | Type                                              | Default     | Description                                                              |
 | ---------------- | ------------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
 | `maxWidth`       | `"sm" \| "md" \| "lg" \| "xl" \| "xxl" \| "full"` | `undefined` | Configures max width behavior                                            |
-| `padding`        | `number \| string`                                | `undefined` | Inner padding in pixels or spacing token key                             |
+| `padding`        | `number \| string`                                | `undefined` | Inner space: pixels, a spacing step (`"3"`), or a size (`"md"`)          |
 | `centered`       | `boolean`                                         | `undefined` | Configures centered behavior                                             |
 | `safeArea`       | `boolean`                                         | `undefined` | Wraps layout edges with safe-area insets when enabled                    |
 | `containerQuery` | `boolean`                                         | `undefined` | Enables CSS inline-size container query containment when config permits  |

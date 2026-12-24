@@ -26,7 +26,45 @@ function firePointer(element: Element, type: string, clientX: number, clientY = 
   });
 }
 
+function segmentPadding(fullWidth: boolean): string {
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      null,
+      createElement(SegmentedControl, {
+        ariaLabel: "Precision",
+        defaultValue: "fine",
+        fullWidth,
+        options: [
+          { value: "fine", label: "Fine (Alt)" },
+          { value: "coarse", label: "Coarse (Shift)" },
+        ],
+        testId: "precision",
+      }),
+    ),
+  );
+  try {
+    const segment = view.getByTestId("precision-option-coarse");
+    const label = [...segment.querySelectorAll("span")].find(
+      (node) => node.childElementCount === 0 && node.style.visibility !== "hidden",
+    );
+    assert.ok(label !== undefined);
+    assert.equal(label.style.overflow, "hidden");
+    assert.equal(label.style.textOverflow, "ellipsis");
+    assert.equal(label.style.maxWidth, "100%");
+    assert.notEqual(segment.style.whiteSpace, "nowrap");
+    return segment.style.paddingInline;
+  } finally {
+    view.unmount();
+  }
+}
+
 await describe("SegmentedControl", async () => {
+  await it("keeps long labels inside their segments", () => {
+    assert.equal(segmentPadding(false), "12px");
+    assert.equal(segmentPadding(true), "4px");
+  });
+
   await it("switches selection on click and horizontal arrow keys", () => {
     const observed: string[] = [];
 

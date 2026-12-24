@@ -268,10 +268,13 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         style={{
           display: "flex",
           flexDirection: "row",
+          // In a narrow field the currencies move below the amount instead of covering it.
+          flexWrap: "wrap",
           alignItems: "center",
           minHeight: tokens.controlHeights.md,
           paddingInline: tokens.spacing["3"] ?? 12,
-          gap: tokens.spacing["2"] ?? 8,
+          paddingBlock: tokens.spacing["1"] ?? 4,
+          columnGap: tokens.spacing["2"] ?? 8,
           width: "100%",
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
@@ -310,7 +313,9 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           ref={props.ref}
           style={{
             flexGrow: 1,
-            width: "100%",
+            flexShrink: 1,
+            // Room for about ten digits.
+            flexBasis: Math.round(inputFontSize * 6),
             minWidth: 0,
             borderWidth: 0,
             outline: "none",
