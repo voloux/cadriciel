@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { CornerRadiusResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
@@ -161,7 +161,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         flexDirection: "column",
         gap: tokens.spacing["2"] ?? 8,
         padding: tokens.spacing["2"] ?? 8,
-        borderRadius: tokens.radii.md,
+        borderRadius: CornerRadiusResolver.fit(tokens.radii.md, tokens.spacing["2"] ?? 8),
         backgroundColor: TonalFillResolver.resolve(schemeTokens),
       },
       reasoningToggleStyle: {

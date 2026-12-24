@@ -73,7 +73,11 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
   );
 
   const isElevated = controller.isElevated(attached);
-  const radius = ButtonRadiusResolver.resolve(tokens);
+  const buttonSize = size ?? "md";
+  const radius = Math.min(
+    ButtonRadiusResolver.resolveForSize(tokens, buttonSize),
+    tokens.controlHeights[buttonSize] / 2,
+  );
 
   const layoutStyle: PrimitiveStyle = useMemo(() => {
     const baseStyle: PrimitiveStyle = {

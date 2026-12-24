@@ -118,10 +118,11 @@ export function IconButton(props: IconButtonProps): ReactElement {
         emphasis,
         tone,
         radius,
+        height: dimension,
         fill: configuredFill,
         isActive: isRaised,
       }),
-    [group, tokens, activeTokens, emphasis, tone, radius, configuredFill, isRaised],
+    [group, tokens, activeTokens, emphasis, tone, radius, dimension, configuredFill, isRaised],
   );
   const { isJoined } = joint;
 

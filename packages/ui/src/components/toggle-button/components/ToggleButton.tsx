@@ -116,10 +116,21 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
         emphasis,
         tone,
         radius: metrics.radius,
+        height: metrics.height,
         fill: configuredFill,
         isActive,
       }),
-    [group, tokens, activeTokens, emphasis, tone, metrics.radius, configuredFill, isActive],
+    [
+      group,
+      tokens,
+      activeTokens,
+      emphasis,
+      tone,
+      metrics.radius,
+      metrics.height,
+      configuredFill,
+      isActive,
+    ],
   );
   const { isJoined } = joint;
 

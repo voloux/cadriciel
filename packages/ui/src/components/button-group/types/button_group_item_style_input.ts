@@ -11,6 +11,8 @@ export interface ButtonGroupItemStyleInput {
   readonly tone: SemanticTone;
   /** Corner radius the button has outside of a group. */
   readonly radius: number;
+  /** Height of the button. Its corners in a group never get larger than half of it. */
+  readonly height: number;
   /** Fill and label color that replace the surface's own, from `defaults.tokens.buttonBg`. */
   readonly fill?:
     | { readonly backgroundColor?: string | undefined; readonly color?: string | undefined }

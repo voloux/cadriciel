@@ -78,7 +78,7 @@ export class TabsStyleResolver {
     readonly textColor: string;
     readonly borderBottomColor: string;
     readonly borderInlineEndColor: string;
-    readonly radius: number;
+    readonly cornerStyle: PrimitiveStyle;
     readonly badgeBg: string;
     readonly badgeColor: string;
     readonly opacity: number;
@@ -106,10 +106,15 @@ export class TabsStyleResolver {
     let textColor = schemeTokens.foregroundMuted;
     let borderBottomColor = "transparent";
     let borderInlineEndColor = "transparent";
-    let radius: number;
+    let cornerStyle: PrimitiveStyle;
 
     if (variant === "underline") {
-      radius = tokens.radii.sm;
+      // Only the corners away from the line are round, so the line stays straight.
+      const radius = Math.min(tokens.radii.sm, tokens.controlHeights.sm / 2);
+      cornerStyle = {
+        borderStartStartRadius: radius,
+        ...(isVertical ? { borderEndStartRadius: radius } : { borderStartEndRadius: radius }),
+      };
       if (isSelected) {
         textColor = schemeTokens.ramps[tone].step11;
         if (!indicatorReady) {
@@ -124,7 +129,7 @@ export class TabsStyleResolver {
         backgroundColor = TonalFillResolver.resolve(schemeTokens);
       }
     } else if (variant === "segmented") {
-      radius = segmentedRadius;
+      cornerStyle = { borderRadius: segmentedRadius };
       if (isSelected) {
         if (!indicatorReady) {
           backgroundColor = schemeTokens.ramps[tone].step9;
@@ -135,7 +140,7 @@ export class TabsStyleResolver {
         backgroundColor = TonalFillResolver.resolve(schemeTokens);
       }
     } else {
-      radius = tokens.radii.full;
+      cornerStyle = { borderRadius: tokens.radii.full };
       if (isSelected) {
         if (!indicatorReady) {
           backgroundColor = TonalFillResolver.resolve(schemeTokens, "subtle", tone);
@@ -207,7 +212,7 @@ export class TabsStyleResolver {
       textColor,
       borderBottomColor,
       borderInlineEndColor,
-      radius,
+      cornerStyle,
       badgeBg,
       badgeColor,
       opacity,

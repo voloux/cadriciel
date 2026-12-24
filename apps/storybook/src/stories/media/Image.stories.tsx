@@ -101,7 +101,6 @@ const meta = {
     fit: "cover",
     width: 360,
     style: { maxWidth: "100%" },
-    radius: 12,
     loading: "lazy",
     decorative: false,
   },
@@ -123,7 +122,6 @@ export const FitAndAspectRatios: Story = {
           alt="Twilight mountain silhouette with cover fit"
           aspectRatio="16 / 9"
           fit="cover"
-          radius={12}
           src={landscapeSvg}
           style={{ maxWidth: "100%" }}
           width={280}
@@ -139,7 +137,6 @@ export const FitAndAspectRatios: Story = {
           aspectRatio={1}
           fit="contain"
           placeholderColor="#1e293b"
-          radius={12}
           src={landscapeSvg}
           width={200}
         />
@@ -160,7 +157,6 @@ const InteractivePressDemo = () => {
         onPress={() => {
           setPressCount((count) => count + 1);
         }}
-        radius={12}
         src={landscapeSvg}
         style={{ maxWidth: "100%" }}
         width={320}
@@ -186,7 +182,6 @@ export const FallbackState: Story = {
           </Text>
         </Surface>
       }
-      radius={12}
       src="invalid://broken-image-source"
       style={{ maxWidth: "100%" }}
       width={320}

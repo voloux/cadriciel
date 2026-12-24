@@ -120,8 +120,6 @@ const meta = {
     sheen: false,
     selected: false,
     disabled: false,
-    padding: 16,
-    radius: 12,
     header: (
       <Stack align="center" direction="horizontal" gap="3" justify="between">
         <Text size="md" weight="semibold">

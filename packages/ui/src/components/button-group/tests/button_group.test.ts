@@ -30,11 +30,12 @@ const TEST_CONFIG: VolouxConfig = {
 
 function renderButtonStyles(
   orientation: "horizontal" | "vertical",
+  shape: "rounded" | "pill" = "rounded",
 ): readonly CSSStyleDeclaration[] {
   const tree = DomTestController.renderWeb(
     createElement(
       VolouxProvider,
-      { config: TEST_CONFIG },
+      { config: { ...TEST_CONFIG, defaults: { button: { shape } } } },
       createElement(
         ButtonGroup,
         { emphasis: "outline", orientation, testId: "group" },
@@ -114,6 +115,13 @@ await describe("ButtonGroup", async () => {
     assert.deepEqual(readCorners(bottom), [0, 0, 10, 10]);
   });
 
+  await it("gives a stack of pill buttons the corners of one button", () => {
+    const [top, middle, bottom] = renderButtonStyles("vertical", "pill");
+    assert.deepEqual(readCorners(top), [20, 20, 0, 0]);
+    assert.deepEqual(readCorners(middle), [0, 0, 0, 0]);
+    assert.deepEqual(readCorners(bottom), [0, 0, 20, 20]);
+  });
+
   await it("separates fills without a visible border and leaves spaced buttons alone", () => {
     const tokens = TokenCompilerController.compile(ConfigController.resolve(TEST_CONFIG));
     const resolve = (
@@ -127,6 +135,7 @@ await describe("ButtonGroup", async () => {
         emphasis,
         tone: "brand",
         radius: 10,
+        height: 40,
         isActive: false,
       });
     const last: ButtonGroupContextValue = {

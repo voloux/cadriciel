@@ -50,27 +50,36 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
     };
   }
 
+  /**
+   * Radius of a field. One with several lines keeps the corners of a single line, so that all
+   * fields of a form look alike and large corners never cut into the text.
+   */
   static resolveRadius(
     tokens: CompiledTokenSet,
     shape: "rounded" | "pill" | "sharp",
     multiline?: boolean,
     explicitShape?: boolean,
   ): number {
-    let baseRadius: number;
+    let radius = tokens.radii.md;
     if (shape === "pill") {
-      baseRadius = multiline === true ? tokens.radii.xl : tokens.radii.full;
+      radius = tokens.radii.full;
     } else if (shape === "sharp") {
-      baseRadius = 0;
-    } else {
-      baseRadius = tokens.radii.md;
+      radius = 0;
     }
+    if (explicitShape !== true) {
+      radius = ComponentTokenOverrideResolver.parseRadiusToken(
+        tokens.config.defaults.tokens.inputRadius,
+        radius,
+      );
+    }
+    return multiline === true ? Math.min(radius, tokens.controlHeights.md / 2) : radius;
+  }
 
-    if (explicitShape === true) {
-      return baseRadius;
-    }
-    return ComponentTokenOverrideResolver.parseRadiusToken(
-      tokens.config.defaults.tokens.inputRadius,
-      baseRadius,
+  /** Radius of a box with `padding` around a text field that grows with its text. */
+  static resolveBoxRadius(tokens: CompiledTokenSet, step: RadiusStep, padding: number): number {
+    return Math.min(
+      InputSurfaceStyleResolver.resolvePartRadius(tokens, step),
+      tokens.controlHeights.md / 2 + padding,
     );
   }
 

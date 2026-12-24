@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver } from "../../../shared/index.js";
 
 import type { ButtonMetrics } from "../types/button_metrics.js";
 import type { ButtonMetricsInput } from "../types/button_metrics_input.js";
@@ -79,27 +79,8 @@ export class ButtonMetricsStyleResolver extends BaseStyleResolver<
         tokens.spacing[ButtonMetricsStyleResolver.#GAP_KEY[size]] ??
         ButtonMetricsStyleResolver.#GAP_FALLBACK[size],
       iconSize: ButtonMetricsStyleResolver.#ICON_SIZE_BY_SIZE[size],
-      radius: ButtonMetricsStyleResolver.#resolveRadius(input),
+      radius: ButtonRadiusResolver.resolveForSize(tokens, size, input.shape),
     };
-  }
-
-  /** An explicit `shape` is exact; otherwise the configured shape and button radius apply. */
-  static #resolveRadius({ tokens, size, shape }: ButtonMetricsInput): number {
-    const { button } = tokens.config.defaults;
-    const resolvedShape = shape ?? button.shape;
-    let radius = tokens.radii.md;
-    if (resolvedShape === "pill") {
-      radius = tokens.radii.full;
-    } else if (resolvedShape === "sharp") {
-      radius = 0;
-    } else if (size === "xs" || size === "sm") {
-      radius = tokens.radii.sm;
-    } else if (size === "lg" || size === "xl") {
-      radius = tokens.radii.lg;
-    }
-    return shape === undefined
-      ? ComponentTokenOverrideResolver.resolveRadius(tokens, "buttonRadius", radius)
-      : radius;
   }
 
   resolve(input: ButtonMetricsInput): ButtonMetrics {

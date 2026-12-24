@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   Surface,
@@ -136,7 +138,21 @@ await describe("Surface", async () => {
     assert.equal(SurfaceModel.resolveNonInteractiveState({ selected: true }), "selected");
     assert.equal(SurfaceModel.resolveNonInteractiveState({ state: "hover" }), "hover");
     assert.equal(typeof resolveSurfacePadding, "function");
-    assert.equal(typeof resolveSurfaceRadius, "function");
+  });
+
+  await it("takes numbers exactly and keeps the radius steps out of its padding", () => {
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({
+        preset: "elevated",
+        geometry: { spacingUnit: 4, radiusBase: 40 },
+      }),
+    );
+    assert.equal(resolveSurfaceRadius("lg", tokens, null), tokens.radii.lg);
+    assert.equal(resolveSurfaceRadius("lg", tokens, null, 24), tokens.radii.lg);
+    assert.equal(resolveSurfaceRadius("lg", tokens, null, 8), 27);
+    assert.equal(resolveSurfaceRadius("full", tokens, null, 8), tokens.radii.full);
+    assert.equal(resolveSurfaceRadius(64, tokens, null, 8), 64);
+    assert.equal(resolveSurfaceRadius(undefined, tokens, 6, 8), 6);
   });
 
   await it("takes up the same space with and without interaction", () => {

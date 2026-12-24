@@ -225,7 +225,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
           borderInlineEndWidth: variant === "underline" && isVertical ? 2 : 0,
           borderInlineEndColor:
             variant === "underline" && isVertical ? visuals.borderInlineEndColor : undefined,
-          borderRadius: variant === "underline" ? tokens.radii.none : visuals.radius,
+          ...visuals.cornerStyle,
           backgroundColor: visuals.backgroundColor,
           color: visuals.textColor,
           opacity: visuals.opacity,

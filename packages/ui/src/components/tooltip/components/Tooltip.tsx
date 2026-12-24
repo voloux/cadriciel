@@ -9,6 +9,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { CornerRadiusResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { DomInteractionController } from "../../../shared/index.js";
@@ -220,7 +221,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
                 <SurfaceFrame
                   emphasis="solid"
                   padding={tokens.spacing["1.5"] ?? 6}
-                  radius={tokens.radii.sm}
+                  radius={CornerRadiusResolver.fit(tokens.radii.sm, tokens.spacing["1.5"] ?? 6)}
                   style={{
                     paddingInline: tokens.spacing["2.5"] ?? 10,
                     maxWidth: 260,

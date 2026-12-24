@@ -20,6 +20,7 @@ import {
 | `ColorSpaceController`    | Controller |
 | `ContrastAuditController` | Controller |
 | `ContrastGuardModel`      | Model      |
+| `CornerRadiusResolver`    | Resolver   |
 | `MotionCssVarsView`       | View       |
 | `NativeTokenModuleView`   | View       |
 | `OklchColorModel`         | Model      |
@@ -34,6 +35,6 @@ _Source: `packages/ui/src/tokens/index.ts`._
 
 ## Responsibilities
 
-- **Architecture and state:** Separates state in `ContrastGuardModel`, `OklchColorModel`, `TokenSetModel`, behavior in `ColorSpaceController`, `ContrastAuditController`, `TokenCompilerController`, fills that follow the surface in `TonalFillResolver`, and output serialization in `MotionCssVarsView`, `NativeTokenModuleView`, `RuntimeCssView`, `TailwindThemeCssView`, `WebCssView` under unidirectional `MVC` layer rules.
+- **Architecture and state:** Separates state in `ContrastGuardModel`, `OklchColorModel`, `TokenSetModel`, behavior in `ColorSpaceController`, `ContrastAuditController`, `TokenCompilerController`, fills that follow the surface in `TonalFillResolver`, radii that leave the content of a box alone in `CornerRadiusResolver`, and output serialization in `MotionCssVarsView`, `NativeTokenModuleView`, `RuntimeCssView`, `TailwindThemeCssView`, `WebCssView` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.color.border`, `config.color.borderStrong`, `config.color.brand`, `config.color.canvas`, `config.color.chromaScale`, `config.color.contrast` from the active `VolouxProvider` context.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

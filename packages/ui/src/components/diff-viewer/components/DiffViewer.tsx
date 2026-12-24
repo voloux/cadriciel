@@ -4,6 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { CornerRadiusResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
@@ -124,7 +125,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
     <SurfaceFrame
       emphasis="outline"
       id={props.id}
-      radius={tokens.radii.md}
+      radius={CornerRadiusResolver.fit(
+        tokens.radii.md,
+        tokens.spacing["3"] ?? 12,
+        tokens.spacing["2"] ?? 8,
+      )}
       style={styles.frameStyle}
       testID={props.testId}
       tier="recessed"

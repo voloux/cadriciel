@@ -16,7 +16,7 @@ export class ButtonGroupItemStyleResolver {
   static readonly #SEPARATOR_OPACITY = 0.25;
 
   static resolve(input: ButtonGroupItemStyleInput): ButtonGroupItemStyles {
-    const { group, radius, isActive } = input;
+    const { group, height, isActive, radius } = input;
     const position = group?.attached === true ? group.position : undefined;
     if (group === null || position === undefined) {
       return {
@@ -43,7 +43,11 @@ export class ButtonGroupItemStyleResolver {
           ? { width: "100%", marginTop: overlap }
           : { minWidth: 0, flexShrink: 1, marginInlineStart: overlap }),
       },
-      cornerStyle: ButtonGroupItemStyleResolver.#resolveCorners(position, isVertical, radius),
+      cornerStyle: ButtonGroupItemStyleResolver.#resolveCorners(
+        position,
+        isVertical,
+        Math.min(radius, height / 2),
+      ),
       separatorStyle:
         follows && separatorColor !== undefined
           ? {

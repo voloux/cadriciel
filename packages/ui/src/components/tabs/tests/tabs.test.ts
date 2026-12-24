@@ -20,7 +20,31 @@ const TAB_ITEMS = [
   { value: "team", label: "Team", content: createElement("p", null, "Team content") },
 ];
 
+/** Rounded corners of the first tab, by the names of their CSS properties. */
+function roundCornersOf(orientation: "horizontal" | "vertical"): readonly string[] {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(Tabs, { items: TAB_ITEMS, orientation, testId: "t", variant: "underline" }),
+    ),
+  );
+  try {
+    const { style } = tree.getByTestId("t-tab-overview");
+    return ["start-start", "start-end", "end-end", "end-start"].filter(
+      (corner) => Number.parseFloat(style.getPropertyValue(`border-${corner}-radius`)) > 0,
+    );
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("Tabs", async () => {
+  await it("rounds underline tabs only on the sides away from the line", () => {
+    assert.deepEqual(roundCornersOf("horizontal"), ["start-start", "start-end"]);
+    assert.deepEqual(roundCornersOf("vertical"), ["start-start", "end-start"]);
+  });
+
   await it("navigates tabs with arrow, Home, End keys and updates tabpanel", () => {
     const changes: string[] = [];
 

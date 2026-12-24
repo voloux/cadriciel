@@ -48,13 +48,15 @@ export class SurfaceModel extends PresentationModel<SurfaceState> {
   }
 
   static resolveState(options: SurfaceOptions): SurfaceState {
+    const resolvedPadding = resolveSurfacePadding(options.padding, options.tokens);
     return {
       ready: true,
-      resolvedPadding: resolveSurfacePadding(options.padding, options.tokens),
+      resolvedPadding,
       resolvedRadius: resolveSurfaceRadius(
         options.radius,
         options.tokens,
         options.concentricRadius,
+        resolvedPadding,
       ),
       nonInteractiveState: SurfaceModel.resolveNonInteractiveState(options),
     };

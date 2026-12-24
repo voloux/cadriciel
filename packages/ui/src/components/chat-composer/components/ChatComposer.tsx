@@ -202,7 +202,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
       <SurfaceFrame
         emphasis="outline"
         focused={state.inputFocused || state.dragOverFiles}
-        radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "lg")}
+        radius={InputSurfaceStyleResolver.resolveBoxRadius(tokens, "lg", tokens.spacing["3"] ?? 12)}
         state={state.disabled ? "disabled" : "rest"}
         style={styles.composerFrameStyle}
         tier="raised"

@@ -119,12 +119,25 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     assert.equal(InputSurfaceStyleResolver.resolveRadius(customTokens, "sharp", false, true), 0);
     assert.equal(
       InputSurfaceStyleResolver.resolveRadius(customTokens, "pill", true, true),
-      customTokens.radii.xl,
+      customTokens.controlHeights.md / 2,
+      "a field with several lines keeps the corners of a pill with one",
     );
     assert.equal(
       InputSurfaceStyleResolver.resolveRadius(customTokens, "pill", false, true),
       customTokens.radii.full,
     );
+  });
+
+  await it("keeps the corners of fields with several lines out of the text", () => {
+    const tokens = compileTestTokens();
+    const singleLine = tokens.controlHeights.md / 2;
+    assert.equal(InputSurfaceStyleResolver.resolveRadius(tokens, "rounded", true), tokens.radii.md);
+    assert.equal(InputSurfaceStyleResolver.resolveBoxRadius(tokens, "lg", 12), tokens.radii.lg);
+
+    const round = compileTestTokens({ inputRadius: "48px" });
+    assert.equal(InputSurfaceStyleResolver.resolveRadius(round, "rounded"), 48);
+    assert.equal(InputSurfaceStyleResolver.resolveRadius(round, "rounded", true), singleLine);
+    assert.equal(InputSurfaceStyleResolver.resolveBoxRadius(round, "md", 12), singleLine + 12);
   });
 
   await it("resolves backdrop blur and solid, glow, and double focus ring shadows in SurfaceEffectsResolver", () => {

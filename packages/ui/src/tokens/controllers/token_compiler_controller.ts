@@ -4,6 +4,7 @@ import { BaseController } from "../../core/mvc/index.js";
 import { ContrastGuardModel } from "../models/contrast_guard_model.js";
 import { OklchColorModel } from "../models/oklch_color_model.js";
 import { TokenSetModel } from "../models/token_set_model.js";
+import { CornerRadiusResolver } from "../utils/corner_radius_resolver.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 
@@ -142,6 +143,9 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
 
     const r = config.geometry.radiusBase;
     const cap = config.geometry.borderRadiusCap;
+    // Very round themes keep the corners of cards and dialogs outside of their padding.
+    const cardCap = CornerRadiusResolver.fit(cap, spacing["3"] ?? 0);
+    const dialogCap = CornerRadiusResolver.fit(cap, spacing["5"] ?? 0);
     const hRatio = config.geometry.controlHeightRatio * densityMult;
     const baseFont = config.typography.baseSize;
     const ratio = config.typography.scaleRatio;
@@ -155,11 +159,11 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       spacing,
       radii: {
         none: 0,
-        xs: Math.min(cap, Math.round(r * 0.5)),
-        sm: Math.min(cap, Math.round(r * 0.75)),
-        md: Math.min(cap, r),
-        lg: Math.min(cap, Math.round(r * 1.5)),
-        xl: Math.min(cap, Math.round(r * 2)),
+        xs: Math.min(cardCap, Math.round(r * 0.5)),
+        sm: Math.min(cardCap, Math.round(r * 0.75)),
+        md: Math.min(cardCap, r),
+        lg: Math.min(cardCap, Math.round(r * 1.5)),
+        xl: Math.min(dialogCap, Math.round(r * 2)),
         full: Math.min(cap, 9999),
       },
       controlHeights: {

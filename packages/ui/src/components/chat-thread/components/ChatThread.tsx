@@ -114,7 +114,11 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
           isOwn,
           isFirstInGroup,
           isLastInGroup,
-          fullRadius: tokens.radii.lg,
+          // Bubbles with several lines keep the corners of those with one.
+          fullRadius: Math.min(
+            tokens.radii.lg,
+            tokens.typography.sm.lineHeight / 2 + (tokens.spacing["2"] ?? 8),
+          ),
           tightRadius: tokens.radii.xs,
         });
 

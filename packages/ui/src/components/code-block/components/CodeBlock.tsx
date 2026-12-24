@@ -12,7 +12,7 @@ import {
   VectorCanvas,
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { CornerRadiusResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -169,7 +169,11 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
     <SurfaceFrame
       emphasis="outline"
       id={props.id}
-      radius={tokens.radii.md}
+      radius={CornerRadiusResolver.fit(
+        tokens.radii.md,
+        tokens.spacing["3"] ?? 12,
+        tokens.spacing["2"] ?? 8,
+      )}
       style={styles.frameStyle}
       testID={props.testId}
       tier="recessed"

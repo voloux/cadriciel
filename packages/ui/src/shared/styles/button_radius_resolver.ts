@@ -17,4 +17,29 @@ export class ButtonRadiusResolver {
     }
     return ComponentTokenOverrideResolver.resolvePartRadius(tokens, "buttonRadius", step);
   }
+
+  /**
+   * Corner radius of a `Button` of this size. An explicit `shape` is exact; otherwise the
+   * configured shape and button radius apply.
+   */
+  static resolveForSize(
+    tokens: CompiledTokenSet,
+    size: RadiusStep,
+    shape?: "rounded" | "pill" | "sharp",
+  ): number {
+    const resolvedShape = shape ?? tokens.config.defaults.button.shape;
+    let radius = tokens.radii.md;
+    if (resolvedShape === "pill") {
+      radius = tokens.radii.full;
+    } else if (resolvedShape === "sharp") {
+      radius = 0;
+    } else if (size === "xs" || size === "sm") {
+      radius = tokens.radii.sm;
+    } else if (size === "lg" || size === "xl") {
+      radius = tokens.radii.lg;
+    }
+    return shape === undefined
+      ? ComponentTokenOverrideResolver.resolveRadius(tokens, "buttonRadius", radius)
+      : radius;
+  }
 }

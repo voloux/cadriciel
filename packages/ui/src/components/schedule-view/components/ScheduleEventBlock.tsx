@@ -1,7 +1,7 @@
 import { useMvcController } from "@voloux/ui/core";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { CornerRadiusResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -104,6 +104,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
   const topPx = ((clampedStart - startMinutes) / totalMinutesSpan) * gridHeight;
   const heightPx = Math.max(20, ((clampedEnd - clampedStart) / totalMinutesSpan) * gridHeight);
   const showHud = blockState.isMoving || resizeHandle.showHud;
+  const padding = tokens.spacing["1.5"] ?? 6;
 
   let blockZIndex = 1;
   if (blockState.isMoving || resizeHandle.isResizing) {
@@ -221,8 +222,8 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
         style={{
           width: "100%",
           height: "100%",
-          padding: tokens.spacing["1.5"] ?? 6,
-          borderRadius: tokens.radii.sm,
+          padding,
+          borderRadius: CornerRadiusResolver.fit(tokens.radii.sm, padding),
           borderWidth: 1,
           borderStyle: "solid",
           borderColor: schemeTokens.ramps[eventTone].step7,
@@ -253,6 +254,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
         <TextPrimitive
           as="span"
           style={{
+            maxWidth: "100%",
             fontSize: tokens.typography.xs.fontSize,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
           }}

@@ -13,16 +13,19 @@ import {
   Card,
   ChartSuite,
   ChatComposer,
+  ChatThread,
   Checkbox,
   CheckboxGroup,
   Chip,
   Coachmark,
+  CodeBlock,
   ColorPicker,
   Combobox,
   CommandPalette,
   CurrencyInput,
   DataTable,
   DatePicker,
+  DiffViewer,
   Drawer,
   DropdownMenu,
   EmptyState,
@@ -42,6 +45,7 @@ import {
   RangeSlider,
   ReactionPicker,
   RichTextEditor,
+  ScheduleView,
   SearchInput,
   SegmentedControl,
   Select,
@@ -49,6 +53,7 @@ import {
   SignaturePad,
   Slider,
   StatCard,
+  StreamingMessage,
   Switch,
   Tabs,
   TagInput,
@@ -118,6 +123,27 @@ function inheritedStyle(element: HTMLElement, property: string): string {
     current = current.parentElement;
   }
   return "";
+}
+
+/** Largest corner radius of the box closest to the element, the element included. */
+function closestRadius(element: HTMLElement): number {
+  let current: HTMLElement | null = element;
+  while (current !== null) {
+    const { style } = current;
+    const radii = [
+      style.borderRadius,
+      ...["start-start", "start-end", "end-end", "end-start"].map((corner) =>
+        style.getPropertyValue(`border-${corner}-radius`),
+      ),
+    ]
+      .map((radius) => Number.parseFloat(radius))
+      .filter((radius) => radius > 0);
+    if (radii.length > 0) {
+      return Math.max(...radii);
+    }
+    current = current.parentElement;
+  }
+  return 0;
 }
 
 /** The color a `var(--name, fallback)` style ends up with. Other colors stay as they are. */
@@ -548,6 +574,47 @@ await describe("@voloux/ui brand configuration", async () => {
         assert.equal(inheritedStyle(findByText(page, "Body"), "color"), "#3a0ca3");
       },
     );
+  });
+
+  await it("keeps the corners of a very round brand out of the text", () => {
+    const text = "Ship it";
+    const message = { id: "m1", senderId: "ada", senderName: "Ada", body: text, timestamp: "9:00" };
+    const event = { id: "e1", title: text, startMinutes: 540, endMinutes: 600, dayIndex: 0 };
+    const boxes: ReadonlyArray<readonly [string, number, ReactElement]> = [
+      ["ScheduleView", 20, createElement(ScheduleView, { events: [event], defaultView: "day" })],
+      [
+        "StreamingMessage",
+        27,
+        createElement(StreamingMessage, {
+          content: "",
+          defaultReasoningExpanded: true,
+          reasoning: text,
+        }),
+      ],
+      ["CodeBlock", 33, createElement(CodeBlock, { code: "a", language: text })],
+      ["DiffViewer", 33, createElement(DiffViewer, { before: "a", after: "b", title: text })],
+      ["ChatThread", 20, createElement(ChatThread, { currentUserId: "me", messages: [message] })],
+    ];
+    const config = { geometry: { spacingUnit: 4, radiusBase: 200 } };
+    for (const [name, largest, element] of boxes) {
+      withBrand(config, element, (page) => {
+        const radius = closestRadius(findByText(page, text));
+        assert.ok(radius > 10 && radius <= largest, `${name} has corners of ${radius}px`);
+      });
+    }
+
+    const fields: ReadonlyArray<readonly [string, number, ReactElement]> = [
+      ["TextArea", 20, createElement(TextArea, {})],
+      ["MarkdownInput", 20, createElement(MarkdownInput, {})],
+      ["ChatComposer", 32, createElement(ChatComposer, {})],
+    ];
+    for (const [name, largest, element] of fields) {
+      withBrand({ ...config, defaults: { input: { shape: "pill" } } }, element, (page) => {
+        const field = page.querySelector<HTMLElement>("textarea");
+        assert.ok(field !== null, `${name} has a field`);
+        assert.equal(closestRadius(field), largest, name);
+      });
+    }
   });
 
   await it("makes room for large text instead of cutting it off", () => {
