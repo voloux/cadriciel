@@ -10,7 +10,12 @@ import {
   TextPrimitive,
   VectorCanvas,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -53,8 +58,9 @@ export function StatCard(props: StatCardProps): ReactElement {
 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = tokens[scheme];
+  const { emphasis, tier } = config.defaults.card;
+  const fill = ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.cardBg);
+  const { activeTokens: schemeTokens } = useSurfaceContent({ tier, emphasis, fill });
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const supportsCssMotion = useSupportsCssMotion();
@@ -202,16 +208,11 @@ export function StatCard(props: StatCardProps): ReactElement {
     [controller, onPress, tactile.trigger],
   );
 
-  const cardStyle = useMemo(() => {
-    const tokenCardBg = ComponentTokenOverrideResolver.resolveColorToken(
-      config.defaults.tokens.cardBg,
-    );
-    return StatCardStyleResolver.resolveCardStyle({
-      interactive: onPress !== undefined,
-      tokens,
-      style: tokenCardBg !== undefined ? { backgroundColor: tokenCardBg, ...style } : style,
-    });
-  }, [config.defaults.tokens.cardBg, onPress, tokens, style]);
+  const cardStyle = useMemo(
+    () =>
+      StatCardStyleResolver.resolveCardStyle({ interactive: onPress !== undefined, tokens, style }),
+    [onPress, tokens, style],
+  );
 
   let sparklineCursor: PrimitiveStyle["cursor"];
   if (scrubbingEnabled) {
@@ -246,14 +247,15 @@ export function StatCard(props: StatCardProps): ReactElement {
       testId={testId}
     >
       <SurfaceFrame
-        emphasis={config.defaults.card.emphasis}
+        emphasis={emphasis}
+        fill={fill}
         focused={state.cardFocused}
         radius={ComponentTokenOverrideResolver.parseRadiusToken(
           config.defaults.tokens.cardRadius,
           tokens.radii[config.defaults.card.radius],
         )}
         style={cardStyle}
-        tier={config.defaults.card.tier}
+        tier={tier}
         tilt={tilt}
         tone="neutral"
       >

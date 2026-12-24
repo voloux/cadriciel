@@ -3,12 +3,12 @@ import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { SurfaceFrame, useVolouxConfig, useVolouxContext } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { ButtonFillResolver } from "../../../shared/index.js";
 import { ButtonGroupContext } from "../../button-group/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { ToggleButtonController } from "../controllers/toggle_button_controller.js";
@@ -22,7 +22,7 @@ import type { ToggleButtonProps } from "../types/toggle_button_props.js";
 
 export function ToggleButton(props: ToggleButtonProps): ReactElement {
   const config = useVolouxConfig();
-  const tokens = useVolouxTokens();
+  const { tokens, activeTokens } = useVolouxContext();
   const group = useContext(ButtonGroupContext);
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
@@ -78,16 +78,15 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
   const tone = props.tone ?? group?.tone ?? "brand";
   const emphasis = props.emphasis ?? group?.emphasis ?? (isPressed ? "soft" : "outline");
 
-  const resolvedShape = props.shape ?? config.defaults.button.shape;
   const metrics = useMemo(
     () =>
       ButtonMetricsStyleResolver.resolve({
         tokens,
         size,
         baseSize: config.typography.baseSize,
-        shape: resolvedShape,
+        shape: props.shape,
       }),
-    [tokens, size, config.typography.baseSize, resolvedShape],
+    [tokens, size, config.typography.baseSize, props.shape],
   );
   const textStyle = useMemo(
     () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),
@@ -181,15 +180,15 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
       lineHeight: `${String(metrics.lineHeight)}px`,
       fontWeight: textStyle.fontWeight,
       whiteSpace: "nowrap",
-      ...(emphasis !== "ghost" &&
-      emphasis !== "outline" &&
-      ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.buttonBg) !==
-        undefined
-        ? {
-            backgroundColor: ComponentTokenOverrideResolver.resolveColorToken(
-              config.defaults.tokens.buttonBg,
-            ),
-          }
+      ...(emphasis === "solid"
+        ? ButtonFillResolver.resolve({
+            tokens,
+            schemeTokens: activeTokens,
+            emphasis,
+            tone,
+            hasExplicitTone: true,
+            state: surfaceState,
+          })
         : {}),
     };
 
@@ -198,7 +197,10 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
     }
     return base;
   }, [
-    config.defaults.tokens.buttonBg,
+    tokens,
+    activeTokens,
+    tone,
+    surfaceState,
     config.geometry.opticalIconPadding,
     emphasis,
     hasLabel,
@@ -211,15 +213,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
     props.style,
   ]);
 
-  let resolvedRadius = metrics.radius;
-  if (isAttached) {
-    resolvedRadius = 0;
-  } else if (props.shape === undefined) {
-    resolvedRadius = ComponentTokenOverrideResolver.parseRadiusToken(
-      config.defaults.tokens.buttonRadius,
-      metrics.radius,
-    );
-  }
+  const resolvedRadius = isAttached ? 0 : metrics.radius;
 
   return (
     <Box

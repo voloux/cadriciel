@@ -7,7 +7,11 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { SignaturePadController } from "../controllers/signature_pad_controller.js";
 
@@ -256,7 +260,6 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 style={{
                   fontSize: tokens.typography.sm.fontSize,
                   color: schemeTokens.foregroundMuted,
-                  opacity: 0.6,
                   userSelect: "none",
                 }}
               >
@@ -310,7 +313,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             style={{
               paddingBlock: 5,
               paddingInline: 10,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 1,
               borderStyle: "solid",
               borderColor: schemeTokens.ramps.neutral.step6,
@@ -318,7 +321,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 hoveredAction === "undo" && canUndo
                   ? schemeTokens.ramps.neutral.step3
                   : "transparent",
-              opacity: canUndo ? 1 : 0.45,
+              opacity: canUndo ? 1 : config.interaction.disabledOpacity,
               cursor: isDisabled || !canUndo ? "not-allowed" : "pointer",
               transform:
                 pressedAction === "undo" && canUndo && !reducedMotion ? "scale(0.95)" : undefined,
@@ -365,7 +368,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             style={{
               paddingBlock: 5,
               paddingInline: 10,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 1,
               borderStyle: "solid",
               borderColor: schemeTokens.ramps.neutral.step6,
@@ -373,7 +376,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 hoveredAction === "redo" && canRedo
                   ? schemeTokens.ramps.neutral.step3
                   : "transparent",
-              opacity: canRedo ? 1 : 0.45,
+              opacity: canRedo ? 1 : config.interaction.disabledOpacity,
               cursor: isDisabled || !canRedo ? "not-allowed" : "pointer",
               transform:
                 pressedAction === "redo" && canRedo && !reducedMotion ? "scale(0.95)" : undefined,
@@ -420,7 +423,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             style={{
               paddingBlock: 5,
               paddingInline: 10,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 1,
               borderStyle: "solid",
               borderColor: schemeTokens.ramps.neutral.step6,
@@ -428,7 +431,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 hoveredAction === "clear" && strokes.length > 0
                   ? schemeTokens.ramps.neutral.step3
                   : "transparent",
-              opacity: strokes.length > 0 ? 1 : 0.45,
+              opacity: isDisabled || strokes.length === 0 ? config.interaction.disabledOpacity : 1,
               cursor: isDisabled || strokes.length === 0 ? "not-allowed" : "pointer",
               transform:
                 pressedAction === "clear" && strokes.length > 0 && !reducedMotion
@@ -478,7 +481,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
           style={{
             paddingBlock: 5,
             paddingInline: 10,
-            borderRadius: tokens.radii.sm,
+            borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             borderWidth: 1,
             borderStyle: "solid",
             borderColor: schemeTokens.ramps.brand.step7,
@@ -486,7 +489,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               hoveredAction === "export" && strokes.length > 0
                 ? schemeTokens.ramps.brand.step4
                 : schemeTokens.ramps.brand.step3,
-            opacity: strokes.length > 0 ? 1 : 0.45,
+            opacity: isDisabled || strokes.length === 0 ? config.interaction.disabledOpacity : 1,
             cursor: isDisabled || strokes.length === 0 ? "not-allowed" : "pointer",
             transform:
               pressedAction === "export" && strokes.length > 0 && !reducedMotion

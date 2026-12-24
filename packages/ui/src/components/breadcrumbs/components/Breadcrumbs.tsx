@@ -23,6 +23,7 @@ import {
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ButtonRadiusResolver, ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { BreadcrumbsController } from "../controllers/breadcrumbs_controller.js";
 import { BreadcrumbsStyleResolver } from "../styles/breadcrumbs_style_resolver.js";
 import { getBreadcrumbItemKey } from "../utils/get_breadcrumb_item_key.js";
@@ -344,7 +345,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                   minWidth: 28,
                   height: 24,
                   paddingInline: tokens.spacing["1"] ?? 4,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
                     state.menuOpen || state.ellipsisHovered
@@ -411,7 +412,11 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                     <SurfaceFrame
                       emphasis="glass"
                       padding={tokens.spacing["1"] ?? 4}
-                      radius={tokens.radii.lg}
+                      radius={ComponentTokenOverrideResolver.resolveRadius(
+                        tokens,
+                        "popoverRadius",
+                        tokens.radii.lg,
+                      )}
                       style={{ display: "flex", flexDirection: "column", gap: 0 }}
                       tier="floating"
                       tone="neutral"

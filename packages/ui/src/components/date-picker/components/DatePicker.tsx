@@ -21,6 +21,7 @@ import {
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { ButtonRadiusResolver, ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { Calendar } from "../../calendar/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { DatePickerController } from "../controllers/date_picker_controller.js";
@@ -275,7 +276,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             justifyContent: "center",
             width: 28,
             height: 28,
-            borderRadius: tokens.radii.sm,
+            borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             borderWidth: 0,
             backgroundColor: state.triggerHovered
               ? schemeTokens.ramps.neutral.step3
@@ -331,7 +332,11 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               emphasis="soft"
               id={popoverId}
               padding={tokens.spacing["2"] ?? 8}
-              radius={tokens.radii.lg}
+              radius={ComponentTokenOverrideResolver.resolveRadius(
+                tokens,
+                "popoverRadius",
+                tokens.radii.lg,
+              )}
               role="dialog"
               style={{
                 display: "flex",
@@ -470,7 +475,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   style={{
                     paddingInline: tokens.spacing["2"] ?? 8,
                     paddingBlock: tokens.spacing["1"] ?? 4,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: schemeTokens.ramps[tone].step3,
                     color: schemeTokens.ramps[tone].step11,
@@ -498,7 +503,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   style={{
                     paddingInline: tokens.spacing["2"] ?? 8,
                     paddingBlock: tokens.spacing["1"] ?? 4,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     color: schemeTokens.foregroundMuted,

@@ -8,12 +8,14 @@ import {
   SurfaceRecipeController,
   useColorScheme,
   useVolouxConfig,
+  useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ButtonRadiusResolver, SegmentedStyleResolver } from "../../../shared/index.js";
 import { scheduleViewModes } from "../constants/schedule_view_modes.js";
 import { ScheduleViewController } from "../controllers/schedule_view_controller.js";
 import { ScheduleViewStyleResolver } from "../styles/schedule_view_style_resolver.js";
@@ -34,7 +36,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const tabRefs = useRef<unknown[]>([]);
 
@@ -102,6 +104,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
   const weights = ScheduleViewStyleResolver.resolveFontWeights(config);
+  const segmented = SegmentedStyleResolver.resolve({ tokens, schemeTokens, reducedMotion });
   const focusRingShadow = ScheduleViewStyleResolver.resolveFocusRingShadow(config, schemeTokens);
   const eventHoverShadow = useMemo(
     () =>
@@ -144,18 +147,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
           Schedule
         </TextPrimitive>
 
-        <Box
-          ariaLabel="Schedule view mode"
-          role="tablist"
-          style={{
-            display: "inline-flex",
-            flexDirection: "row",
-            gap: tokens.spacing["1"] ?? 4,
-            padding: 2,
-            borderRadius: tokens.radii.md,
-            backgroundColor: schemeTokens.ramps.neutral.step3,
-          }}
-        >
+        <Box ariaLabel="Schedule view mode" role="tablist" style={segmented.trackStyle}>
           {scheduleViewModes.map((mode, modeIdx) => {
             const isSelected = state.activeView === mode.id;
             const isTabFocused = state.focusedTabIdx === modeIdx;
@@ -185,26 +177,19 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                 }}
                 role="tab"
                 style={{
-                  paddingInline: tokens.spacing["2.5"] ?? 10,
-                  paddingBlock: tokens.spacing["1"] ?? 4,
-                  borderRadius: tokens.radii.sm,
-                  borderWidth: 0,
-                  backgroundColor: isSelected ? schemeTokens.ramps[tone].step9 : "transparent",
-                  color: isSelected ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
-                  boxShadow: isTabFocused ? focusRingShadow : undefined,
+                  ...segmented.resolveSegmentStyle({
+                    selected: isSelected,
+                    focusRingShadow: isTabFocused ? focusRingShadow : undefined,
+                  }),
                   outline: "none",
-                  fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: isSelected ? weights.semibold : weights.medium,
-                  cursor: "pointer",
-                  transition: reducedMotion
-                    ? undefined
-                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                 }}
                 tabIndex={isSelected ? 0 : -1}
                 testId={prefix !== undefined ? `${prefix}view-${mode.id}` : undefined}
                 type="button"
               >
-                <TextPrimitive as="span">{mode.label}</TextPrimitive>
+                <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
+                  {mode.label}
+                </TextPrimitive>
               </PressablePrimitive>
             );
           })}
@@ -259,7 +244,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                       justifyContent: "space-between",
                       paddingInline: tokens.spacing["3"] ?? 12,
                       paddingBlock: tokens.spacing["2"] ?? 8,
-                      borderRadius: tokens.radii.md,
+                      borderRadius: ButtonRadiusResolver.resolve(tokens),
                       borderWidth: 1,
                       borderStyle: "solid",
                       borderColor: schemeTokens.ramps[eventTone].step6,

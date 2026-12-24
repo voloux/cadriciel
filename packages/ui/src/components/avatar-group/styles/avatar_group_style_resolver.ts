@@ -106,7 +106,7 @@ export class AvatarGroupStyleResolver extends BaseStyleResolver<
         display: "flex",
         flexDirection: "column",
         gap: tokens.spacing["2"] ?? 8,
-        transformOrigin: config.layout.direction === "rtl" ? "top right" : "top left",
+        transformOrigin: state.inlineSign < 0 ? "top right" : "top left",
         animation: state.reducedMotion
           ? undefined
           : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",

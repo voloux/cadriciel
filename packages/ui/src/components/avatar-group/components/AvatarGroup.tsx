@@ -3,8 +3,15 @@ import { useCallback, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive, useOutsidePress } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
+import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { Avatar } from "../../avatar/index.js";
 import { AvatarGroupController } from "../controllers/avatar_group_controller.js";
 import { AvatarGroupStyleResolver } from "../styles/avatar_group_style_resolver.js";
@@ -23,7 +30,7 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const resolvedShape = shape ?? config.defaults.avatar.shape;
-  const rtl = config.layout.direction === "rtl";
+  const rtl = useVolouxContext().direction === "rtl";
 
   const [state, controller] = useMvcController<AvatarGroupState, AvatarGroupController>(
     () =>
@@ -138,7 +145,11 @@ export function AvatarGroup(props: AvatarGroupProps): ReactElement {
       {state.popoverOpen && state.overflowCount > 0 ? (
         <SurfaceFrame
           ariaLabel={`Members (${String(items.length)})`}
-          radius={tokens.radii.md}
+          radius={ComponentTokenOverrideResolver.resolveRadius(
+            tokens,
+            "popoverRadius",
+            tokens.radii.md,
+          )}
           role="dialog"
           style={styles.popoverStyle}
           testID={testId !== undefined ? `${testId}-popover` : undefined}

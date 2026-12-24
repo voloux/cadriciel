@@ -1,13 +1,61 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
+import type { ComponentRadiusToken } from "../types/component_radius_token.js";
 import type { ComponentTokenOverrideInput } from "../types/component_token_override_input.js";
+import type { RadiusStep } from "../types/radius_step.js";
 
 export class ComponentTokenOverrideResolver extends BaseStyleResolver<
   ComponentTokenOverrideInput,
   PrimitiveStyle
 > {
+  static readonly #REM_PX = 16;
+
+  /** Step of the radius scale that each token stands in for. */
+  static readonly #BASE_STEP: Readonly<Record<ComponentRadiusToken, RadiusStep>> = {
+    buttonRadius: "md",
+    cardRadius: "lg",
+    inputRadius: "md",
+    modalRadius: "xl",
+    popoverRadius: "md",
+    toastRadius: "md",
+  };
+
+  /** Radius from `defaults.tokens`, or the component's own radius when it is not configured. */
+  static resolveRadius(
+    tokens: CompiledTokenSet,
+    token: ComponentRadiusToken,
+    fallback: number,
+  ): number {
+    return ComponentTokenOverrideResolver.parseRadiusToken(
+      tokens.config.defaults.tokens[token],
+      fallback,
+    );
+  }
+
+  /**
+   * Radius of a part that is drawn on another step of the radius scale than the token itself, such
+   * as a compact button inside a field or a card inside a board lane. The configured radius is
+   * scaled by the same ratio, so small parts do not end up looking rounder than the large ones.
+   */
+  static resolvePartRadius(
+    tokens: CompiledTokenSet,
+    token: ComponentRadiusToken,
+    step: RadiusStep,
+  ): number {
+    const partRadius = tokens.radii[step];
+    const baseRadius = tokens.radii[ComponentTokenOverrideResolver.#BASE_STEP[token]];
+    const configuredRadius = ComponentTokenOverrideResolver.resolveRadius(tokens, token, -1);
+    if (configuredRadius < 0) {
+      return partRadius;
+    }
+    return baseRadius > 0
+      ? Math.round((configuredRadius * partRadius) / baseRadius)
+      : configuredRadius;
+  }
+
   static parseRadiusToken(tokenValue: string | undefined, fallback: number): number {
     if (tokenValue === undefined) {
       return fallback;
@@ -16,7 +64,7 @@ export class ComponentTokenOverrideResolver extends BaseStyleResolver<
     if (trimmed.length === 0) {
       return fallback;
     }
-    const match = /^(-?\d+(?:\.\d+)?)\s*(?:px)?$/i.exec(trimmed);
+    const match = /^(-?\d+(?:\.\d+)?)\s*(px|rem)?$/i.exec(trimmed);
     if (match === null) {
       return fallback;
     }
@@ -24,7 +72,8 @@ export class ComponentTokenOverrideResolver extends BaseStyleResolver<
     if (!Number.isFinite(parsed)) {
       return fallback;
     }
-    return Math.max(0, parsed);
+    const scale = match[2]?.toLowerCase() === "rem" ? ComponentTokenOverrideResolver.#REM_PX : 1;
+    return Math.max(0, parsed * scale);
   }
 
   static resolveColorToken(tokenValue: string | undefined): string | undefined {

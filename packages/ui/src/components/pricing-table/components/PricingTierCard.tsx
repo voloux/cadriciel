@@ -1,58 +1,37 @@
-import { useMvcController } from "@voloux/ui/core";
-import { MotionView, useAnimatedNumber, usePressMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useAnimatedNumber } from "@voloux/ui/motion";
+import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { Button } from "../../button/index.js";
 import { PricingTierCardController } from "../controllers/pricing_tier_card_controller.js";
 import { PricingTierCardStyleResolver } from "../styles/pricing_tier_card_style_resolver.js";
 
 import type { ReactElement } from "react";
 
 import type { PricingTierCardProps } from "../types/pricing_tier_card_props.js";
-import type { PricingTierCardState } from "../types/pricing_tier_card_state.js";
 
 export function PricingTierCard(props: PricingTierCardProps): ReactElement {
   const { tier, activeCycle, currency, locale, reducedMotion, testId, onSelectTier } = props;
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
-
-  const [state, controller] = useMvcController<PricingTierCardState, PricingTierCardController>(
-    () => PricingTierCardController.create(),
-  );
 
   const recommended = tier.recommended === true;
-  const ctaMotion = usePressMotion({
-    pressed: state.ctaPressed,
-    hovered: state.ctaHovered,
-    disabled: false,
-    pressScale: config.interaction.press.scale,
-    pressOpacity: config.interaction.press.opacity,
-    hoverLift: config.interaction.hover.lift,
-    reducedMotion,
-  });
-  const activePrice = controller.resolveActivePrice(tier, activeCycle);
+  const activePrice = PricingTierCardController.resolveActivePrice(tier, activeCycle);
   const animatedPrice = useAnimatedNumber(activePrice, {
     durationMs: 280,
     disabled: reducedMotion,
   });
-  const { exactFormattedPrice, formattedPrice, isMorphingPrice } = controller.formatDisplayPrices(
-    activePrice,
-    animatedPrice,
-    currency,
-    locale,
-  );
-  const periodSuffix = controller.resolvePeriodSuffix(activeCycle);
+  const { exactFormattedPrice, formattedPrice, isMorphingPrice } =
+    PricingTierCardController.formatDisplayPrices(activePrice, animatedPrice, currency, locale);
+  const periodSuffix = PricingTierCardController.resolvePeriodSuffix(activeCycle);
 
   const styles = PricingTierCardStyleResolver.instance.resolve({
     config,
     tokens,
     scheme,
     recommended,
-    ctaHovered: state.ctaHovered,
-    ctaFocused: state.ctaFocused,
     reducedMotion,
   });
 
@@ -60,7 +39,7 @@ export function PricingTierCard(props: PricingTierCardProps): ReactElement {
     <SurfaceFrame
       ariaLabel={tier.name}
       emphasis="outline"
-      radius={tokens.radii.lg}
+      radius={ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "lg")}
       role="group"
       style={styles.cardStyle}
       testID={testId !== undefined ? `${testId}-tier-${tier.id}` : undefined}
@@ -114,7 +93,7 @@ export function PricingTierCard(props: PricingTierCardProps): ReactElement {
             const included = typeof feature === "string" ? true : feature.included !== false;
 
             return (
-              <Box key={label} as="li" style={styles.resolveFeatureRowStyle(included)}>
+              <Box key={label} as="li" style={styles.featureRowStyle}>
                 <Icon
                   color={styles.resolveFeatureIconColor(included)}
                   name={included ? "check-lg" : "dash-lg"}
@@ -134,44 +113,17 @@ export function PricingTierCard(props: PricingTierCardProps): ReactElement {
         </Box>
       </Box>
 
-      <MotionView
-        opacity={ctaMotion.opacity}
-        scale={ctaMotion.scale}
-        style={styles.ctaMotionStyle}
-        tier="micro"
-        translateY={ctaMotion.translateY}
+      <Button
+        emphasis={recommended ? "solid" : "outline"}
+        fullWidth
+        onPress={() => {
+          onSelectTier?.(tier, activeCycle);
+        }}
+        testId={testId !== undefined ? `${testId}-cta-${tier.id}` : undefined}
+        tone={recommended ? "brand" : "neutral"}
       >
-        <PressablePrimitive
-          onBlur={() => {
-            controller.setCtaFocused(false);
-          }}
-          onFocus={() => {
-            controller.setCtaFocused(focusModality.shouldShowFocusRing());
-          }}
-          onHoverIn={() => {
-            controller.setCtaHovered(true);
-          }}
-          onHoverOut={() => {
-            controller.setCtaHovered(false);
-          }}
-          onPress={() => {
-            onSelectTier?.(tier, activeCycle);
-          }}
-          onPressIn={() => {
-            controller.setCtaPressed(true);
-          }}
-          onPressOut={() => {
-            controller.setCtaPressed(false);
-          }}
-          style={styles.ctaButtonStyle}
-          testId={testId !== undefined ? `${testId}-cta-${tier.id}` : undefined}
-          type="button"
-        >
-          <TextPrimitive as="span" style={styles.ctaTextStyle}>
-            {tier.ctaLabel ?? `Choose ${tier.name}`}
-          </TextPrimitive>
-        </PressablePrimitive>
-      </MotionView>
+        {tier.ctaLabel ?? `Choose ${tier.name}`}
+      </Button>
     </SurfaceFrame>
   );
 }

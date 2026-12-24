@@ -17,7 +17,11 @@ import { useFloatingPosition } from "../../../hooks/use-floating-position/index.
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 import { ReactionPickerController } from "../controllers/reaction_picker_controller.js";
 
 import type { ReactElement } from "react";
@@ -170,6 +174,10 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
         {quickReactions.map((item) => {
           const isSelected = selectedSet.has(item.id);
           const count = controller.computeDisplayCount(item, isSelected);
+          let pillState: "disabled" | "rest" | "selected" = isSelected ? "selected" : "rest";
+          if (isDisabled) {
+            pillState = "disabled";
+          }
 
           return (
             <Box
@@ -215,7 +223,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                   emphasis={isSelected ? "soft" : config.defaults.input.emphasis}
                   focused={state.focusedId === item.id}
                   radius={tokens.radii.full}
-                  state={isSelected ? "selected" : "rest"}
+                  state={pillState}
                   style={{
                     display: "inline-flex",
                     flexDirection: "row",
@@ -295,6 +303,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               emphasis={config.defaults.input.emphasis}
               focused={state.focusedId === "__expand__"}
               radius={tokens.radii.full}
+              state={isDisabled ? "disabled" : "rest"}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -331,7 +340,11 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
           >
             <SurfaceFrame
               emphasis="soft"
-              radius={tokens.radii.lg}
+              radius={ComponentTokenOverrideResolver.resolveRadius(
+                tokens,
+                "popoverRadius",
+                tokens.radii.lg,
+              )}
               style={{
                 minWidth: 260,
                 display: "flex",
@@ -348,7 +361,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
             >
               <SurfaceFrame
                 emphasis={config.defaults.input.emphasis}
-                radius={tokens.radii.sm}
+                radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm")}
                 style={{
                   display: "flex",
                   flexDirection: "row",

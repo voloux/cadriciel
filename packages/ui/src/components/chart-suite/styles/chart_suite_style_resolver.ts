@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, HeadingTextStyleResolver } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -121,8 +121,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
       },
       titleStyle: {
-        fontFamily: uiFontFamily,
-        fontSize: tokens.typography.sm.fontSize,
+        ...HeadingTextStyleResolver.resolve(config, tokens.typography.sm),
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
         color: schemeTokens.foreground,
       },

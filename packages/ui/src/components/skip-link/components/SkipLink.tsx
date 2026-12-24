@@ -7,6 +7,7 @@ import { PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { ButtonRadiusResolver } from "../../../shared/index.js";
 import { SkipLinkController } from "../controllers/skip_link_controller.js";
 import { SkipLinkStyleResolver } from "../styles/skip_link_style_resolver.js";
 
@@ -67,7 +68,7 @@ export function SkipLink(props: SkipLinkProps): ReactElement {
       <SurfaceFrame
         as="span"
         emphasis="solid"
-        radius={tokens.radii.md}
+        radius={ButtonRadiusResolver.resolve(tokens)}
         style={{
           display: "inline-flex",
           alignItems: "center",

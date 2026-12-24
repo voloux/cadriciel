@@ -26,8 +26,10 @@ import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
+  HeadingTextStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { ModalController } from "../controllers/modal_controller.js";
@@ -460,15 +462,11 @@ export function Modal(props: ModalProps): ReactElement | null {
                           id={titleId}
                           style={{
                             margin: 0,
-                            fontFamily:
-                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                            fontSize: tokens.typography.lg.fontSize,
-                            lineHeight: `${String(tokens.typography.lg.lineHeight)}px`,
+                            ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
                             fontWeight: FontWeightStyleResolver.resolve(
                               config.typography.weights.semibold,
                             ),
                             color: schemeTokens.foreground,
-                            textWrap: config.typography.textWrapHeadings,
                           }}
                         >
                           {props.title}
@@ -500,7 +498,7 @@ export function Modal(props: ModalProps): ReactElement | null {
                         expandHitTarget
                         onHoverChange={setCloseHovered}
                         onPress={handleClose}
-                        radius={tokens.radii.sm}
+                        radius={ButtonRadiusResolver.resolve(tokens, "sm")}
                         style={{
                           display: "inline-flex",
                           alignItems: "center",

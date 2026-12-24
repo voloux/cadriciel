@@ -303,6 +303,31 @@ await describe("primitives controllers and SSR safety", async () => {
     assert.equal(second.extractedTextStyle.color, undefined);
   });
 
+  await it("resolves custom property fallbacks and hidden underlines in native styles", () => {
+    const surface = NativeStyleNormalizerController.normalizeViewStyle({
+      backgroundColor: "var(--vx-backdrop, #ffffff)",
+      borderColor: "var(--vx-backdrop, rgb(1, 2, 3))",
+    });
+    assert.equal(surface.viewStyle.backgroundColor, "#ffffff");
+    assert.equal(surface.viewStyle.borderColor, "rgb(1, 2, 3)");
+
+    const visible = NativeStyleNormalizerController.normalizeTextStyle({
+      textDecoration: "underline",
+      textDecorationColor: "#2563eb",
+      textDecorationThickness: "from-font",
+      textUnderlineOffset: "0.18em",
+    });
+    assert.equal(visible.textDecorationLine, "underline");
+    const hidden = NativeStyleNormalizerController.normalizeTextStyle({
+      textDecoration: "underline",
+      textDecorationColor: "transparent",
+    });
+    assert.equal(hidden.textDecorationLine, "none");
+    for (const key of ["textDecorationThickness", "textUnderlineOffset", "textDecorationColor"]) {
+      assert.equal(Object.hasOwn(visible, key), false, key);
+    }
+  });
+
   await it("keeps percentage translates and unitless string line heights in native styles", () => {
     const centred = NativeStyleNormalizerController.normalizeViewStyle({
       transform: "translate(-50%, -50%) scale(1.18)",

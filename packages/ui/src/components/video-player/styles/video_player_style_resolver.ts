@@ -1,7 +1,11 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -53,7 +57,7 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
       minWidth: 32,
       height: 32,
       paddingInline: 6,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: "transparent",
       color: onMediaText,

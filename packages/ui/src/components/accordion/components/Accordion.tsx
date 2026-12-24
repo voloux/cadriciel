@@ -162,7 +162,7 @@ export function Accordion(props: AccordionProps): ReactElement {
                   backgroundColor: triggerBg,
                   boxShadow: state.focusedId === item.id ? focusRingShadow : undefined,
                   textAlign: "start",
-                  opacity: isDisabled ? 0.5 : 1,
+                  opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",

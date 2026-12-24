@@ -7,7 +7,11 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { AlertController } from "../controllers/alert_controller.js";
 
 import type { ReactElement } from "react";
@@ -194,7 +198,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                     height: 28,
                     marginTop: -2,
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     outlineStyle: "none",
                     backgroundColor: dismissBg,

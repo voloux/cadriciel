@@ -6,7 +6,11 @@ import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { DomInteractionController, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  DomInteractionController,
+  FontWeightStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../context/form_field_context.js";
 import { FormFieldController } from "../controllers/form_field_controller.js";
 import { runFormFieldValidation } from "../utils/run_form_field_validation.js";
@@ -284,13 +288,16 @@ export function FormField(props: FormFieldProps): ReactElement {
       gap: tokens.spacing["1.5"] ?? 6,
       width: "100%",
       boxSizing: "border-box",
-      opacity: state.disabled ? 0.6 : 1,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [tokens.spacing, state.disabled, props.style]);
+  }, [tokens.spacing, props.style]);
+
+  // Only the field's own text fades here: a disabled control already fades itself, and fading the
+  // whole group on top of that would make it unreadable.
+  const disabledOpacity = state.disabled ? config.interaction.disabledOpacity : undefined;
 
   const counterColor = FormFieldController.resolveCounterColor(
     state.characterCount,
@@ -389,6 +396,7 @@ export function FormField(props: FormFieldProps): ReactElement {
               alignItems: "center",
               justifyContent: "space-between",
               gap: tokens.spacing["1"] ?? 4,
+              opacity: disabledOpacity,
               cursor: canScrubLabel ? "ew-resize" : undefined,
               touchAction: canScrubLabel ? "none" : undefined,
               userSelect: canScrubLabel ? "none" : undefined,
@@ -404,9 +412,7 @@ export function FormField(props: FormFieldProps): ReactElement {
                 lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: state.hasError ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
-                textTransform:
-                  config.typography.uiTransform === "uppercase" ? "uppercase" : undefined,
-                letterSpacing: config.typography.uiTransform === "uppercase" ? "0.04em" : undefined,
+                ...UiLabelStyleResolver.resolve(config),
               }}
             >
               {props.label}
@@ -442,6 +448,7 @@ export function FormField(props: FormFieldProps): ReactElement {
               alignItems: "flex-start",
               justifyContent: "space-between",
               gap: tokens.spacing["2"] ?? 8,
+              opacity: disabledOpacity,
             }}
           >
             <Box

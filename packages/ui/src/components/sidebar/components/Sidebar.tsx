@@ -201,7 +201,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 backgroundColor:
                   isActive && !indicator.ready ? schemeTokens.ramps[tone].step3 : "transparent",
                 color: foreground,
-                opacity: isDisabled ? 0.5 : 1,
+                opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                 width: "100%",
                 boxSizing: "border-box",
                 transition: !isMotionReduced

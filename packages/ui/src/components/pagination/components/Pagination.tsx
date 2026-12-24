@@ -17,6 +17,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
+import { ButtonRadiusResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
 import { PaginationController } from "../controllers/pagination_controller.js";
 import { PaginationStyleResolver } from "../styles/pagination_style_resolver.js";
 
@@ -168,7 +169,7 @@ export function Pagination(props: PaginationProps): ReactElement {
           <SurfaceFrame
             as="span"
             emphasis="outline"
-            radius={tokens.radii.sm}
+            radius={ButtonRadiusResolver.resolve(tokens, "sm")}
             state={canGoPrev ? "rest" : "disabled"}
             style={{
               display: "inline-flex",
@@ -300,7 +301,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 <SurfaceFrame
                   as="span"
                   emphasis={isCurrent ? "solid" : "outline"}
-                  radius={tokens.radii.sm}
+                  radius={ButtonRadiusResolver.resolve(tokens, "sm")}
                   state={isDisabled ? "disabled" : "rest"}
                   style={{
                     display: "inline-flex",
@@ -381,7 +382,7 @@ export function Pagination(props: PaginationProps): ReactElement {
           <SurfaceFrame
             as="span"
             emphasis="outline"
-            radius={tokens.radii.sm}
+            radius={ButtonRadiusResolver.resolve(tokens, "sm")}
             state={canGoNext ? "rest" : "disabled"}
             style={{
               display: "inline-flex",
@@ -438,7 +439,7 @@ export function Pagination(props: PaginationProps): ReactElement {
           <SurfaceFrame
             emphasis={config.defaults.input.emphasis}
             focused={state.jumpFocused}
-            radius={tokens.radii.sm}
+            radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm")}
             state={jumpState}
             style={PaginationStyleResolver.resolveJumpFrameStyle({
               config,
@@ -532,7 +533,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 <SurfaceFrame
                   as="span"
                   emphasis={isSelected ? "soft" : "outline"}
-                  radius={tokens.radii.sm}
+                  radius={ButtonRadiusResolver.resolve(tokens, "sm")}
                   state={isDisabled ? "disabled" : "rest"}
                   style={{
                     display: "inline-flex",

@@ -176,7 +176,7 @@ export class TabsStyleResolver {
 
     let opacity = 1;
     if (isDisabled) {
-      opacity = 0.5;
+      opacity = config.interaction.disabledOpacity;
     } else if (isDraggingThis && dragConfig.dropPreviewStyle === "ghost") {
       opacity = 0.45;
     }

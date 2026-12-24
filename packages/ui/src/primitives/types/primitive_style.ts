@@ -156,7 +156,10 @@ export interface PrimitiveStyle {
   readonly listStyle?: string | undefined;
   readonly textAlign?: "left" | "right" | "center" | "justify" | "start" | "end" | undefined;
   readonly textDecoration?: string | undefined;
+  readonly textDecorationColor?: string | undefined;
+  readonly textDecorationThickness?: number | string | undefined;
   readonly textOverflow?: string | undefined;
+  readonly textUnderlineOffset?: number | string | undefined;
   readonly textTransform?: "none" | "uppercase" | "lowercase" | "capitalize" | undefined;
   readonly textWrap?: "wrap" | "nowrap" | "balance" | "pretty" | undefined;
   readonly whiteSpace?: "normal" | "nowrap" | "pre" | "pre-wrap" | "pre-line" | undefined;

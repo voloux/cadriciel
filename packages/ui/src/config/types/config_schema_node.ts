@@ -27,5 +27,7 @@ export type ConfigSchemaNode =
   | { readonly kind: "boolean"; readonly default?: boolean | undefined }
   | { readonly kind: "color" }
   | { readonly kind: "string"; readonly default?: string | undefined }
+  /** A plain number, `px`, or `rem` length written as a string. */
+  | { readonly kind: "length" }
   | { readonly kind: "fontStack" }
   | { readonly kind: "cubicBezier" };

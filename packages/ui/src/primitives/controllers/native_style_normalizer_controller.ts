@@ -97,6 +97,9 @@ export class NativeStyleNormalizerController {
     "WebkitMaskImage",
     "resize",
     "textWrap",
+    "textDecorationColor",
+    "textDecorationThickness",
+    "textUnderlineOffset",
     "boxDecorationBreak",
   ]);
 
@@ -138,6 +141,9 @@ export class NativeStyleNormalizerController {
   static readonly TRANSFORM_FN_REGEX = /([a-zA-Z0-9]+)\(([^)]+)\)/g;
   static readonly VIEWPORT_UNIT_REGEX = /^-?\d+(?:\.\d+)?(?:[dsl]?vh|[dsl]?vw|vmin|vmax)$/i;
   static readonly CSS_MATH_FN_REGEX = /^(?:calc|min|max|clamp)\(/i;
+
+  /** `var(--name, fallback)` with its fallback captured. */
+  static readonly CSS_VAR_REGEX = /^var\(\s*--[\w-]+\s*(?:,\s*(.+))?\)$/i;
 
   static normalizeViewStyle(
     style: PrimitiveStyle | undefined,
@@ -198,7 +204,8 @@ export class NativeStyleNormalizerController {
       }
     }
 
-    for (const [key, value] of Object.entries(style)) {
+    for (const [key, rawValue] of Object.entries(style)) {
+      const value = NativeStyleNormalizerController.#resolveCssVariable(rawValue);
       if (
         value === undefined ||
         key === "inset" ||
@@ -338,7 +345,11 @@ export class NativeStyleNormalizerController {
       }
 
       if (key === "textDecoration" && typeof value === "string") {
-        const normalized = NativeStyleNormalizerController.#normalizeTextDecoration(value);
+        // Web fades an underline in by coloring it; native has to add or remove the line itself.
+        const isInvisible = style.textDecorationColor === "transparent";
+        const normalized = NativeStyleNormalizerController.#normalizeTextDecoration(
+          isInvisible ? "none" : value,
+        );
         if (normalized !== undefined) {
           extractedTextStyle.textDecorationLine = normalized;
         }
@@ -459,6 +470,15 @@ export class NativeStyleNormalizerController {
       return Number(trimmed);
     }
     return undefined;
+  }
+
+  /** React Native has no custom properties, so a variable resolves to its fallback or is dropped. */
+  static #resolveCssVariable(value: unknown): unknown {
+    if (typeof value !== "string") {
+      return value;
+    }
+    const match = NativeStyleNormalizerController.CSS_VAR_REGEX.exec(value.trim());
+    return match === null ? value : match[1]?.trim();
   }
 
   static #normalizeDimension(value: unknown): unknown {

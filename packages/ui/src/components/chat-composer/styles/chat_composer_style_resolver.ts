@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -34,7 +34,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         justifyContent: "space-between",
         paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: tokens.spacing["2"] ?? 8,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: isHighlighted ? schemeTokens.ramps.brand.step3 : "transparent",
         cursor: "pointer",
@@ -126,7 +126,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         flexDirection: "column",
         padding: tokens.spacing["1"] ?? 4,
         gap: tokens.spacing["1"] ?? 4,
-        transformOrigin: config.layout.direction === "rtl" ? "bottom right" : "bottom left",
+        transformOrigin: state.isRtl ? "bottom right" : "bottom left",
         opacity: suggestionsEntered ? 1 : 0,
         transform: suggestionsEntered
           ? "translate3d(0, 0, 0) scale(1)"

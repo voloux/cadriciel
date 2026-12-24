@@ -1,5 +1,7 @@
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
+import { BackdropColorResolver } from "./backdrop_color_resolver.js";
+
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { SchemeTokenSet } from "@voloux/ui/tokens";
 
@@ -11,13 +13,6 @@ export class FocusRingShadowResolver {
   static readonly #GLOW_ALPHA = 0.45;
   static readonly #DOUBLE_SEPARATOR_PX = 2;
 
-  /**
-   * Color shown between the element and its ring. Surfaces publish their own fill through the
-   * custom property, so a ring inside a card, menu, or dialog is separated by that surface's color
-   * instead of a stripe of the page canvas.
-   */
-  static readonly GAP_VAR = "--vx-focus-ring-gap";
-
   /** Ring around an element, honoring `width`, `offset` (negative values move inside), and `style`. */
   static resolve(
     focusRing: ResolvedVolouxConfig["interaction"]["focusRing"],
@@ -25,7 +20,7 @@ export class FocusRingShadowResolver {
   ): string {
     const { width, offset, style } = focusRing;
     const ring = schemeTokens.focusRing;
-    const gap = `var(${FocusRingShadowResolver.GAP_VAR}, ${schemeTokens.canvas})`;
+    const gap = BackdropColorResolver.resolve(schemeTokens);
     const layers: string[] = [];
 
     if (offset < 0) {

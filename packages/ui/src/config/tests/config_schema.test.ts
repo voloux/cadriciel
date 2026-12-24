@@ -22,6 +22,13 @@ function issuePaths(input: unknown): Set<string> {
   return new Set(ConfigController.validate(input).issues.map((issue) => issue.path));
 }
 
+function radiusIssues(cardRadius: string): readonly string[] {
+  return ConfigController.collectIssues({
+    ...MINIMAL_CONFIG,
+    defaults: { tokens: { cardRadius } },
+  }).map((issue) => `${issue.path}: ${issue.message}`);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -154,6 +161,57 @@ await describe("@voloux/ui/config schema contract", async () => {
     assert.equal(codes.get("/geometry/spacingUnit"), "invalid-type");
     assert.equal(codes.get("/geometry/radiusBase"), "missing-required");
     assert.equal(codes.get("/layout/breakpoints"), "inconsistent");
+  });
+
+  await it("accepts only lengths it can calculate with as component radii", () => {
+    for (const valid of ["0", "8", "8px", "0.5rem", "12.5px"]) {
+      assert.deepEqual(radiusIssues(valid), [], valid);
+    }
+    for (const invalid of ["50%", "var(--radius)", "-4px", "large", "8em", ""]) {
+      const [issue = ""] = radiusIssues(invalid);
+      assert.ok(issue.startsWith("/defaults/tokens/cardRadius: Expected a length"), invalid);
+    }
+  });
+
+  await it("resolves the focus ring, scrim, disabled, chip, and link axes", () => {
+    const defaults = ConfigController.resolve(MINIMAL_CONFIG);
+    assert.equal(defaults.interaction.disabledOpacity, 0.5);
+    assert.equal(defaults.defaults.chip.shape, "pill");
+    assert.deepEqual(defaults.defaults.link, { tone: "brand", underline: "hover" });
+
+    const branded = ConfigController.resolve({
+      ...MINIMAL_CONFIG,
+      color: {
+        focusRing: { light: "#FF6600", dark: "#FFCC00" },
+        scrim: { light: "rgb(15 23 42 / 0.6)" },
+      },
+      interaction: { disabledOpacity: 0.38 },
+      defaults: {
+        button: { fontWeight: "regular" },
+        chip: { shape: "rounded" },
+        link: { tone: "neutral", underline: "always" },
+      },
+    });
+    assert.equal(branded.interaction.disabledOpacity, 0.38);
+    assert.equal(branded.defaults.button.fontWeight, "regular");
+    assert.equal(branded.defaults.chip.shape, "rounded");
+    assert.deepEqual(branded.defaults.link, { tone: "neutral", underline: "always" });
+
+    const tokens = TokenCompilerController.compile(branded);
+    assert.equal(tokens.light.focusRing.toLowerCase(), "#ff6600");
+    assert.equal(tokens.dark.focusRing.toLowerCase(), "#ffcc00");
+    assert.ok(tokens.light.scrim.includes("0.6"), `scrim keeps its opacity: ${tokens.light.scrim}`);
+    assert.equal(
+      tokens.dark.scrim,
+      TokenCompilerController.compile(defaults).dark.scrim,
+      "an unset scheme keeps its default scrim",
+    );
+
+    assert.ok(
+      issuePaths({ ...MINIMAL_CONFIG, interaction: { disabledOpacity: 0.1 } }).has(
+        "/interaction/disabledOpacity",
+      ),
+    );
   });
 
   await it("validates partial overrides without requiring the root axes", () => {

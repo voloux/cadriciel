@@ -23,6 +23,7 @@ export interface InteractionAxisConfig {
         readonly visibility?: "keyboard-only" | "always" | undefined;
       }
     | undefined;
+  readonly disabledOpacity?: number | undefined;
   readonly haptics?: "none" | "subtle" | "standard" | "crisp" | undefined;
   readonly audio?: "none" | "subtle" | "tactile" | undefined;
   readonly gestures?:

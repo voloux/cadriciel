@@ -7,6 +7,8 @@ export interface RichTextToolbarButtonProps {
   readonly label: string;
   readonly active: boolean;
   readonly enabled: boolean;
+  /** Whether the button fades itself. In a disabled editor the whole editor fades instead. */
+  readonly faded: boolean;
   readonly hovered: boolean;
   readonly pressed: boolean;
   readonly focusable: boolean;

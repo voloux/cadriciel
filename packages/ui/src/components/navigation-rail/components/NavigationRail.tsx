@@ -309,7 +309,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                           ? schemeTokens.ramps[tone].step3
                           : "transparent",
                       color: foreground,
-                      opacity: isDisabled ? 0.5 : 1,
+                      opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                       boxSizing: "border-box",
                       transform:
                         state.pressedId === item.id && !isMotionReduced

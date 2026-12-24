@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
@@ -204,7 +208,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       alignItems: "center",
       paddingInline: tokens.spacing["2"] ?? 8,
       paddingBlock: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 1,
       borderStyle: "solid",
       borderColor: wrapBorderColor,
@@ -228,7 +232,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       gap: tokens.spacing["1"] ?? 4,
       paddingInline: tokens.spacing["2"] ?? 8,
       paddingBlock: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 1,
       borderStyle: "solid",
       borderColor: copyBorderColor,
@@ -320,7 +324,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       gap: tokens.spacing["1"] ?? 4,
       paddingInline: tokens.spacing["3"] ?? 12,
       paddingBlock: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: state.expandHovered ? schemeTokens.ramps.brand.step3 : "transparent",
       color: schemeTokens.ramps.brand.step11,

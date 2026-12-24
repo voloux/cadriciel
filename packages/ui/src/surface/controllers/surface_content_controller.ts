@@ -1,3 +1,4 @@
+import { ConfigController } from "@voloux/ui/config";
 import { ColorSpaceController, ContrastGuardModel } from "@voloux/ui/tokens";
 
 import type { CSSProperties } from "react";
@@ -50,35 +51,76 @@ export class SurfaceContentController {
     context: VolouxContextValue,
     input: SurfaceContentInput,
   ): VolouxContextValue {
+    if (input.fill !== undefined) {
+      return SurfaceContentController.#resolveFillContext(context, input.fill);
+    }
     if (!SurfaceContentController.needsContentTheme(input)) {
       return context;
     }
     const isSolid = input.emphasis === "solid";
     const tone = input.tone ?? "neutral";
-    const key = isSolid ? `solid:${tone}` : "inverted";
+    return SurfaceContentController.#cached(context, isSolid ? `solid:${tone}` : "inverted", () => {
+      const ramp = context.activeTokens.ramps[isSolid ? tone : "neutral"];
+      return SurfaceContentController.#deriveContext(
+        context,
+        isSolid ? ramp.step9 : ramp.step12,
+        isSolid ? ramp.onSolid : ramp.step1,
+      );
+    });
+  }
+
+  /** Keeps the page theme on a configured fill unless its text colors would be hard to read there. */
+  static #resolveFillContext(context: VolouxContextValue, fill: string): VolouxContextValue {
+    if (!ConfigController.isValidColorInput(fill)) {
+      return context;
+    }
+    return SurfaceContentController.#cached(context, `fill:${fill}`, () => {
+      const { canvas, foreground, foregroundMuted, scheme } = context.activeTokens;
+      const guard = new ContrastGuardModel(context.config.color.contrast);
+      const opaqueFill = ColorSpaceController.compositeOver(fill, canvas);
+      if ([foreground, foregroundMuted].every((ink) => guard.passes(ink, opaqueFill, "text"))) {
+        return context;
+      }
+      // A fill of the opposite lightness (a dark card on a light page) uses the text color of the
+      // other color scheme, not a page color that was shifted until it is barely readable.
+      const opposite = context.tokens[scheme === "dark" ? "light" : "dark"].foreground;
+      const ink =
+        [foreground, opposite].find((item) => guard.passes(item, opaqueFill, "text")) ??
+        guard.selectOnSolidForeground(opaqueFill);
+      return SurfaceContentController.#deriveContext(context, opaqueFill, ink);
+    });
+  }
+
+  static #cached(
+    context: VolouxContextValue,
+    key: string,
+    create: () => VolouxContextValue,
+  ): VolouxContextValue {
     let variants = SurfaceContentController.#derived.get(context);
     if (variants === undefined) {
       variants = new Map();
       SurfaceContentController.#derived.set(context, variants);
     }
-    const cached = variants.get(key);
-    if (cached !== undefined) {
-      return cached;
+    let derived = variants.get(key);
+    if (derived === undefined) {
+      derived = create();
+      variants.set(key, derived);
     }
+    return derived;
+  }
 
-    const ramp = context.activeTokens.ramps[isSolid ? tone : "neutral"];
-    const content = SurfaceContentController.#buildContentTokens(
-      context.tokens,
-      isSolid ? ramp.step9 : ramp.step12,
-      isSolid ? ramp.onSolid : ramp.step1,
-    );
+  static #deriveContext(
+    context: VolouxContextValue,
+    fill: string,
+    ink: string,
+  ): VolouxContextValue {
+    const content = SurfaceContentController.#buildContentTokens(context.tokens, fill, ink);
     const derived: VolouxContextValue = {
       ...context,
       scheme: content.scheme,
       activeTokens: content,
       tokens: { ...context.tokens, [content.scheme]: content },
     };
-    variants.set(key, derived);
     SurfaceContentController.#origins.set(
       derived,
       SurfaceContentController.resolvePageContext(context),

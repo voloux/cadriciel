@@ -19,7 +19,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
-import { TextSlot } from "../../../shared/index.js";
+import { ButtonRadiusResolver, HeadingTextStyleResolver, TextSlot } from "../../../shared/index.js";
 import { DropdownMenu } from "../../dropdown-menu/index.js";
 import { topBarSafeEdges } from "../constants/top_bar_safe_edges.js";
 import { TopAppBarController } from "../controllers/top_app_bar_controller.js";
@@ -252,9 +252,8 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                   as="h1"
                   style={{
                     margin: 0,
-                    fontFamily: uiFontFamily,
-                    fontSize: tokens.typography.lg.fontSize,
-                    lineHeight: `${tokens.typography.lg.lineHeight}px`,
+                    ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
+                    textWrap: undefined,
                     fontWeight: weights.semibold,
                     color: schemeTokens.foreground,
                     overflow: "hidden",
@@ -302,7 +301,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                   gap: tokens.spacing["1.5"] ?? 6,
                   minHeight: tokens.controlHeights.sm,
                   paddingInline: tokens.spacing["2.5"] ?? 10,
-                  borderRadius: tokens.radii.md,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens),
                   borderWidth: 0,
                   backgroundColor: "transparent",
                   color: schemeTokens.foreground,
@@ -375,12 +374,9 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
               as="h1"
               style={{
                 margin: 0,
-                fontFamily: uiFontFamily,
-                fontSize: tokens.typography.displaySm.fontSize,
-                lineHeight: `${tokens.typography.displaySm.lineHeight}px`,
+                ...HeadingTextStyleResolver.resolve(config, tokens.typography.displaySm),
                 fontWeight: weights.bold,
                 color: schemeTokens.foreground,
-                textWrap: config.typography.textWrapHeadings,
               }}
               testId={props.testId !== undefined ? `${props.testId}-title` : undefined}
             >

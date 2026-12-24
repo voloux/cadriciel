@@ -8,6 +8,7 @@ import type { SurfaceEmphasis, SurfaceInteractionState } from "@voloux/ui/surfac
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 import type { InputSurfaceStyleInput } from "../types/input_surface_style_input.js";
+import type { RadiusStep } from "../types/radius_step.js";
 
 export class InputSurfaceStyleResolver extends BaseStyleResolver<
   InputSurfaceStyleInput,
@@ -67,6 +68,15 @@ export class InputSurfaceStyleResolver extends BaseStyleResolver<
       tokens.config.defaults.tokens.inputRadius,
       baseRadius,
     );
+  }
+
+  /** Radius for the text fields that components draw themselves, such as a reply or filter box. */
+  static resolvePartRadius(tokens: CompiledTokenSet, step: RadiusStep = "md"): number {
+    const { input, tokens: overrides } = tokens.config.defaults;
+    if (overrides.inputRadius === undefined && input.shape !== "rounded") {
+      return input.shape === "pill" ? tokens.radii.full : 0;
+    }
+    return ComponentTokenOverrideResolver.resolvePartRadius(tokens, "inputRadius", step);
   }
 
   resolve(input: InputSurfaceStyleInput): PrimitiveStyle {

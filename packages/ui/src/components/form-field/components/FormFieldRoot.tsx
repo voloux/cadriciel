@@ -258,13 +258,12 @@ export function FormFieldRoot(props: FormFieldProps): ReactElement {
       gap: tokens.spacing["1.5"] ?? 6,
       width: "100%",
       boxSizing: "border-box",
-      opacity: isDisabled ? 0.6 : 1,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [isDisabled, props.style, tokens.spacing]);
+  }, [props.style, tokens.spacing]);
 
   return (
     <FormFieldContext value={contextValue}>

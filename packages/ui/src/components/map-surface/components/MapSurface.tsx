@@ -16,6 +16,7 @@ import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { mapSurfaceDefaults } from "../constants/map_surface_defaults.js";
 import { MapSurfaceController } from "../controllers/map_surface_controller.js";
 import { MapSurfaceStyleResolver } from "../styles/map_surface_style_resolver.js";
@@ -334,7 +335,11 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
 
           {selectedMarker !== undefined ? (
             <SurfaceFrame
-              radius={tokens.radii.md}
+              radius={ComponentTokenOverrideResolver.resolveRadius(
+                tokens,
+                "popoverRadius",
+                tokens.radii.md,
+              )}
               style={styles.detailCardStyle}
               testID={testId !== undefined ? `${testId}-detail-card` : undefined}
               tier="floating"

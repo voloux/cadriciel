@@ -1,4 +1,9 @@
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -23,7 +28,7 @@ export class TimePickerStyleResolver {
       fontFamily: options.config.typography.fontFamily.mono.join(", "),
       fontVariantNumeric: "tabular-nums",
       color: options.schemeTokens.foreground,
-      opacity: options.isDisabled ? 0.5 : 1,
+      opacity: options.isDisabled ? options.config.interaction.disabledOpacity : 1,
       boxSizing: "border-box",
     };
     if (options.style !== undefined) {
@@ -59,7 +64,7 @@ export class TimePickerStyleResolver {
       justifyContent: "center",
       width: 32,
       height: 24,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: "transparent",
       color: schemeTokens.foregroundMuted,
@@ -83,7 +88,7 @@ export class TimePickerStyleResolver {
       justifyContent: "center",
       minWidth: 44,
       height: 36,
-      borderRadius: options.tokens.radii.sm,
+      borderRadius: InputSurfaceStyleResolver.resolvePartRadius(options.tokens, "sm"),
       backgroundColor: options.isFocused
         ? options.schemeTokens.ramps[options.tone].step3
         : options.schemeTokens.ramps.neutral.step3,

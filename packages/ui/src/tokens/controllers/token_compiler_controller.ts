@@ -530,8 +530,12 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     }
 
     const neutralDarkOklch = OklchColorModel.parseToOklch(ramps.neutral.step12);
+    const customScrim = config.color.scrim[scheme];
     let scrim: string;
-    if (config.color.hueTintedNeutrals) {
+    if (customScrim !== undefined) {
+      const parsedScrim = OklchColorModel.parseToOklch(customScrim);
+      scrim = OklchColorModel.formatWithAlpha(parsedScrim, parsedScrim.alpha);
+    } else if (config.color.hueTintedNeutrals) {
       scrim = OklchColorModel.formatWithAlpha(
         {
           l: scheme === "light" ? 0.16 : 0.06,
@@ -547,13 +551,22 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       scrim = "rgba(2, 6, 23, 0.62)";
     }
 
-    const focusRing = TokenCompilerController.#resolveAccessibleFocusRing(
-      ramps.brand.step9,
-      canvas,
-      surface,
-      scheme,
-      guard,
-    );
+    // A configured ring color is a deliberate choice, so it stays exact; the contrast audit reports
+    // it when it is hard to see.
+    const customFocusRing = config.color.focusRing[scheme];
+    const focusRing =
+      customFocusRing !== undefined
+        ? OklchColorModel.oklchToSrgbHex({
+            ...OklchColorModel.parseToOklch(customFocusRing),
+            alpha: 1,
+          })
+        : TokenCompilerController.#resolveAccessibleFocusRing(
+            ramps.brand.step9,
+            canvas,
+            surface,
+            scheme,
+            guard,
+          );
 
     return {
       scheme,

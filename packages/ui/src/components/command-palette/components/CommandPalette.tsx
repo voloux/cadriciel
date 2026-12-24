@@ -35,6 +35,7 @@ import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ButtonRadiusResolver, ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { Highlight } from "../../highlight/index.js";
 import { Kbd } from "../../kbd/index.js";
 import { CommandPaletteController } from "../controllers/command_palette_controller.js";
@@ -369,7 +370,11 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
           >
             <SurfaceFrame
               emphasis="soft"
-              radius={tokens.radii.lg}
+              radius={ComponentTokenOverrideResolver.resolveRadius(
+                tokens,
+                "modalRadius",
+                tokens.radii.lg,
+              )}
               style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
               tier="floating"
               tone="neutral"
@@ -406,7 +411,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       gap: 4,
                       paddingInline: 8,
                       paddingBlock: 2,
-                      borderRadius: tokens.radii.sm,
+                      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                       borderWidth: 0,
                       backgroundColor: schemeTokens.ramps.neutral.step3,
                       color: schemeTokens.foreground,
@@ -481,7 +486,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     height: 32,
                     flexShrink: 0,
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: state.closeHovered
                       ? schemeTokens.ramps.neutral.step3
@@ -606,7 +611,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                         <SurfaceFrame
                           as="span"
                           emphasis={config.defaults.button.emphasis}
-                          radius={tokens.radii.sm}
+                          radius={ButtonRadiusResolver.resolve(tokens, "sm")}
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
@@ -729,7 +734,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 ? schemeTokens.ramps.brand.step3
                                 : "transparent",
                               color: schemeTokens.foreground,
-                              opacity: item.disabled === true ? 0.5 : 1,
+                              opacity:
+                                item.disabled === true ? config.interaction.disabledOpacity : 1,
                               textAlign: "start",
                               transition: !isMotionReduced
                                 ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"

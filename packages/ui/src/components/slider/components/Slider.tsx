@@ -169,7 +169,7 @@ export function Slider(props: SliderProps): ReactElement {
         width: "100%",
         paddingTop: props.showValueTooltip === true ? 28 : 8,
         paddingBottom: props.showTicks === true ? 12 : 8,
-        opacity: isDisabled ? 0.5 : 1,
+        opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         fontFamily,
         userSelect: "none",
         ...props.style,
@@ -322,6 +322,8 @@ export function Slider(props: SliderProps): ReactElement {
                 height: "100%",
                 boxSizing: "border-box",
                 pointerEvents: "none",
+                // The whole slider is already faded when disabled.
+                opacity: 1,
               }}
               suppressTransform
               tier="raised"

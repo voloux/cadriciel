@@ -15,7 +15,11 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { ComboboxController } from "../controllers/combobox_controller.js";
 
@@ -368,7 +372,11 @@ export function Combobox(props: ComboboxProps): ReactElement {
       {presence.isMounted ? (
         <SurfaceFrame
           emphasis="soft"
-          radius={tokens.radii.md}
+          radius={ComponentTokenOverrideResolver.resolveRadius(
+            tokens,
+            "popoverRadius",
+            tokens.radii.md,
+          )}
           style={{
             position: "absolute",
             ...(openUpward ? { bottom: "100%", marginBottom: 6 } : { top: "100%", marginTop: 6 }),
@@ -519,7 +527,8 @@ export function Combobox(props: ComboboxProps): ReactElement {
                           borderWidth: 0,
                           backgroundColor,
                           color: schemeTokens.foreground,
-                          opacity: option.disabled === true ? 0.5 : 1,
+                          opacity:
+                            option.disabled === true ? config.interaction.disabledOpacity : 1,
                           cursor: option.disabled === true ? "not-allowed" : "pointer",
                           textAlign: "start",
                           width: "100%",

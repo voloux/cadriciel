@@ -8,13 +8,17 @@ import {
   SurfaceFrame,
   useLiveAnnouncer,
   useVolouxConfig,
-  useVolouxTokens,
+  useVolouxContext,
 } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ComponentTokenOverrideResolver, IconSlot } from "../../../shared/index.js";
+import {
+  ButtonFillResolver,
+  ComponentTokenOverrideResolver,
+  IconSlot,
+} from "../../../shared/index.js";
 import { ButtonGroupContext } from "../../button-group/index.js";
 import { IconButtonController } from "../controllers/icon_button_controller.js";
 import { IconButtonRadiusStyleResolver } from "../styles/icon_button_radius_style_resolver.js";
@@ -28,7 +32,7 @@ import type { IconButtonProps } from "../types/icon_button_props.js";
 
 export function IconButton(props: IconButtonProps): ReactElement {
   const config = useVolouxConfig();
-  const tokens = useVolouxTokens();
+  const { tokens, activeTokens } = useVolouxContext();
   const { messages } = useVolouxMessages();
   const { announce } = useLiveAnnouncer();
   const group = useContext(ButtonGroupContext);
@@ -40,6 +44,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const size = props.size ?? group?.size ?? "md";
   const emphasis = props.emphasis ?? group?.emphasis ?? config.defaults.button.emphasis;
   const tone = props.tone ?? group?.tone ?? "neutral";
+  const hasExplicitTone = props.tone !== undefined || group?.tone !== undefined;
   const shape = props.shape ?? "rounded";
   const isActive = props.active === true;
   const isDisabled = props.disabled === true || group?.disabled === true;
@@ -151,10 +156,6 @@ export function IconButton(props: IconButtonProps): ReactElement {
   }, [controller]);
 
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
-    const tokenButtonBg =
-      emphasis !== "ghost" && emphasis !== "outline"
-        ? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.buttonBg)
-        : undefined;
     const base: PrimitiveStyle = {
       position: "relative",
       overflow: "hidden",
@@ -164,14 +165,21 @@ export function IconButton(props: IconButtonProps): ReactElement {
       width: dimension,
       height: dimension,
       boxSizing: "border-box",
-      ...(tokenButtonBg !== undefined ? { backgroundColor: tokenButtonBg } : {}),
+      ...ButtonFillResolver.resolve({
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone,
+        hasExplicitTone,
+        state: surfaceState,
+      }),
     };
 
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.defaults.tokens.buttonBg, dimension, emphasis, props.style]);
+  }, [tokens, activeTokens, tone, hasExplicitTone, surfaceState, dimension, emphasis, props.style]);
 
   const showTooltip =
     props.tooltip !== undefined && props.tooltip.length > 0 && (hovered || focused);

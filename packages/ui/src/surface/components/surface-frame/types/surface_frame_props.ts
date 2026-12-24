@@ -21,6 +21,11 @@ export interface SurfaceFrameProps {
   readonly tilt?: boolean | undefined;
   readonly sheen?: boolean | undefined;
   /**
+   * Color painted instead of the tier's own fill. When the page's text colors are not readable on
+   * it, the content gets a theme resolved against this color.
+   */
+  readonly fill?: string | undefined;
+  /**
    * Solid and inverted surfaces redeclare the `--vx-*` color variables for their content. Pass
    * `false` for leaf surfaces such as buttons, whose content never reads them.
    */

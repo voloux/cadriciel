@@ -93,22 +93,27 @@ export function Chip(props: ChipProps): ReactElement {
 
   const hasLeading = selected || props.leadingIcon !== undefined;
   const hasTrailingRemove = onRemove !== undefined;
+  const isStatusOnly = variant === "status" && onPress === undefined && onRemove === undefined;
+  const labelPaddingStart = hasLeading ? 8 : 10;
+  let radius = tokens.radii.full;
+  if (config.defaults.chip.shape !== "pill") {
+    radius = config.defaults.chip.shape === "sharp" ? 0 : tokens.radii.sm;
+  }
 
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
+      alignItems: isStatusOnly ? "center" : "stretch",
+      gap: isStatusOnly ? 6 : 0,
       height: tokens.controlHeights.sm,
-      paddingInlineStart: hasLeading ? 8 : 10,
-      paddingInlineEnd: hasTrailingRemove ? 6 : 10,
+      ...(isStatusOnly ? { paddingInlineStart: labelPaddingStart, paddingInlineEnd: 10 } : {}),
       boxSizing: "border-box",
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-      opacity: pressMotion.opacity,
+      opacity: disabled ? config.interaction.disabledOpacity : pressMotion.opacity,
       boxShadow: focused ? focusRingShadow : undefined,
       transform: !isMotionReduced
         ? `translateY(${String(pressMotion.translateY)}px) scale(${String(pressMotion.scale)})`
@@ -125,8 +130,10 @@ export function Chip(props: ChipProps): ReactElement {
     tokens.controlHeights.sm,
     tokens.typography.xs.fontSize,
     tokens.typography.xs.lineHeight,
-    hasLeading,
-    hasTrailingRemove,
+    isStatusOnly,
+    labelPaddingStart,
+    disabled,
+    config.interaction.disabledOpacity,
     config.typography.fontFamily,
     config.typography.roles.ui,
     config.typography.weights.medium,
@@ -168,15 +175,13 @@ export function Chip(props: ChipProps): ReactElement {
     return null;
   }, [selected, isMotionReduced, props.testId, props.leadingIcon]);
 
-  const isStatusOnly = variant === "status" && onPress === undefined && onRemove === undefined;
-
   if (isStatusOnly) {
     return (
       <SurfaceFrame
         as="span"
         emphasis={emphasis}
         id={props.id}
-        radius={tokens.radii.full}
+        radius={radius}
         role="status"
         state={disabled ? "disabled" : "rest"}
         style={frameStyle}
@@ -205,7 +210,7 @@ export function Chip(props: ChipProps): ReactElement {
       <SurfaceFrame
         as="span"
         emphasis={emphasis}
-        radius={tokens.radii.full}
+        radius={radius}
         state={surfaceState}
         style={frameStyle}
         suppressTransform
@@ -242,7 +247,11 @@ export function Chip(props: ChipProps): ReactElement {
             flexDirection: "row",
             alignItems: "center",
             gap: 6,
-            padding: 0,
+            // The label fills the chip up to its edges, so the whole chip can be pressed.
+            paddingBlock: 0,
+            paddingInlineStart: labelPaddingStart,
+            paddingInlineEnd: hasTrailingRemove ? 4 : 10,
+            borderRadius: radius,
             borderWidth: 0,
             outlineStyle: "none",
             backgroundColor: "transparent",
@@ -281,10 +290,12 @@ export function Chip(props: ChipProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 18,
-              height: 18,
+              alignSelf: "center",
+              width: 20,
+              height: 20,
+              marginInlineEnd: 5,
               padding: 0,
-              borderRadius: tokens.radii.full,
+              borderRadius: radius === 0 ? 0 : tokens.radii.full,
               borderWidth: 0,
               outlineStyle: "none",
               backgroundColor: removeHovered || removeFocused ? ramp.step4 : "transparent",
@@ -298,7 +309,7 @@ export function Chip(props: ChipProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-remove` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={12} />
+            <Icon name="x-lg" size={10} />
           </PressablePrimitive>
         ) : null}
       </SurfaceFrame>

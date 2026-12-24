@@ -2,7 +2,7 @@ import { MotionView, usePressMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -88,6 +88,8 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           height: 20,
           boxSizing: "border-box",
           borderColor: isSelected ? undefined : schemeTokens.ramps.neutral.step7,
+          // The whole option is already faded when disabled.
+          opacity: 1,
           transition: reducedMotion
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -166,13 +168,17 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
         padding: variant === "card" ? cardPadding : 0,
         margin: 0,
         borderWidth: 0,
-        borderRadius: variant === "card" ? tokens.radii.md : tokens.radii.sm,
+        borderRadius:
+          variant === "card"
+            ? ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "md")
+            : tokens.radii.sm,
         backgroundColor: "transparent",
         boxShadow: isFocused && variant !== "card" ? focusRingShadow : undefined,
         outline: "none",
         textAlign: "start",
         cursor: isItemDisabled ? "not-allowed" : "pointer",
-        opacity: isItemDisabled ? 0.55 : 1,
+        // In a card, the card surface fades the whole option.
+        opacity: isItemDisabled && variant !== "card" ? config.interaction.disabledOpacity : 1,
         width: variant === "card" ? "100%" : undefined,
         boxSizing: "border-box",
       }}
@@ -198,7 +204,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           emphasis={isSelected ? "soft" : config.defaults.input.emphasis}
           focused={isFocused}
           padding={0}
-          radius={tokens.radii.md}
+          radius={ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "md")}
           state={itemSurfaceState}
           style={{
             display: "flex",

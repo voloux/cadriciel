@@ -9,8 +9,17 @@ import type { ReactElement } from "react";
 import type { RichTextToolbarButtonProps } from "../types/rich_text_toolbar_button_props.js";
 
 export function RichTextToolbarButton(props: RichTextToolbarButtonProps): ReactElement {
-  const { action, active, enabled, hovered, pressed, reducedMotion, onHoverChange, onPressChange } =
-    props;
+  const {
+    action,
+    active,
+    enabled,
+    faded,
+    hovered,
+    pressed,
+    reducedMotion,
+    onHoverChange,
+    onPressChange,
+  } = props;
   const tokens = useVolouxTokens();
   const schemeTokens = tokens[useColorScheme()];
   const toggles = RichTextEditorController.isToggleAction(action.id);
@@ -37,6 +46,7 @@ export function RichTextToolbarButton(props: RichTextToolbarButtonProps): ReactE
       style={RichTextEditorStyleResolver.toolbarButtonStyle({
         active,
         enabled,
+        faded,
         hovered,
         pressed,
         reducedMotion,

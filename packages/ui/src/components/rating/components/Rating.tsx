@@ -153,7 +153,7 @@ export function Rating(props: RatingProps): ReactElement {
         gap: 4,
         padding: 2,
         borderRadius: tokens.radii.sm,
-        opacity: isDisabled ? 0.5 : 1,
+        opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         touchAction: scrubEnabled ? "none" : undefined,
         userSelect: scrubEnabled ? "none" : undefined,
         boxShadow: state.focused

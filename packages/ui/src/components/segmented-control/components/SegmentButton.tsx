@@ -15,6 +15,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
     option,
     isSelected,
     isItemDisabled,
+    isFaded,
     isTabTarget,
     isHovered,
     isPressed,
@@ -79,7 +80,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
         outline: "none",
         color: textColor,
         cursor: isItemDisabled ? "not-allowed" : "pointer",
-        opacity: isItemDisabled ? 0.5 : 1,
+        opacity: isFaded ? config.interaction.disabledOpacity : 1,
         whiteSpace: "nowrap",
         transition: reducedMotion
           ? undefined

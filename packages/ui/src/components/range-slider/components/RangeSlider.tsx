@@ -217,7 +217,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
         width: "100%",
         paddingTop: showTooltips ? 28 : 8,
         paddingBottom: 8,
-        opacity: isDisabled ? 0.5 : 1,
+        opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         fontFamily,
         userSelect: "none",
         ...props.style,
@@ -439,6 +439,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 height: "100%",
                 boxSizing: "border-box",
                 pointerEvents: "none",
+                // The whole slider is already faded when disabled.
+                opacity: 1,
               }}
               suppressTransform
               tier="raised"
@@ -507,6 +509,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 height: "100%",
                 boxSizing: "border-box",
                 pointerEvents: "none",
+                // The whole slider is already faded when disabled.
+                opacity: 1,
               }}
               suppressTransform
               tier="raised"

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useVolouxConfig } from "@voloux/ui/surface";
+import { useVolouxConfig, useVolouxContext } from "@voloux/ui/surface";
 
 import { SwipeGestureController } from "../../shared/controllers/swipe_gesture_controller.js";
 import { useTactileFeedback } from "../use-tactile-feedback/index.js";
@@ -24,8 +24,8 @@ export function useSwipeGesture(options: SwipeGestureOptions): SwipeGestureResul
   const allowNegative = options.allowNegative ?? true;
   const maxOffsetPx = Math.max(thresholdPx, options.maxOffsetPx ?? thresholdPx * 2);
   const rubberBand = gesturesConfig.rubberBand;
-  const dirSign: -1 | 1 =
-    options.axis === "horizontal" && config.layout.direction === "rtl" ? -1 : 1;
+  const isRtl = useVolouxContext().direction === "rtl";
+  const dirSign: -1 | 1 = options.axis === "horizontal" && isRtl ? -1 : 1;
 
   const [offsetPx, setOffsetPx] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);

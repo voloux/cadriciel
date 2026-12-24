@@ -538,7 +538,11 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
           <SurfaceFrame
             emphasis="soft"
             padding={tokens.spacing["1.5"] ?? 6}
-            radius={tokens.radii.md}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
             style={{
               display: "flex",
               flexDirection: "column",
@@ -676,7 +680,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                             ? schemeTokens.ramps.neutral.step4
                             : "transparent",
                           color: schemeTokens.foreground,
-                          opacity: isItemDisabled ? 0.5 : 1,
+                          opacity: isItemDisabled ? config.interaction.disabledOpacity : 1,
                           textAlign: "start",
                           width: "100%",
                           transition: reducedMotion

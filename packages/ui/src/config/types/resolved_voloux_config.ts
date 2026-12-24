@@ -93,6 +93,14 @@ export interface ResolvedVolouxConfig {
       readonly light?: ColorInput | undefined;
       readonly dark?: ColorInput | undefined;
     };
+    readonly focusRing: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
+    readonly scrim: {
+      readonly light?: ColorInput | undefined;
+      readonly dark?: ColorInput | undefined;
+    };
     readonly preserveBrandSeed: boolean;
     readonly chromaScale: number;
     readonly wideGamut: boolean;
@@ -195,6 +203,7 @@ export interface ResolvedVolouxConfig {
       readonly style: "solid" | "glow" | "double";
       readonly visibility: "keyboard-only" | "always";
     };
+    readonly disabledOpacity: number;
     readonly haptics: "none" | "subtle" | "standard" | "crisp";
     readonly audio: "none" | "subtle" | "tactile";
     readonly gestures: {
@@ -271,7 +280,7 @@ export interface ResolvedVolouxConfig {
     readonly button: {
       readonly emphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
       readonly shape: "rounded" | "pill" | "sharp";
-      readonly fontWeight: "medium" | "semibold" | "bold";
+      readonly fontWeight: "regular" | "medium" | "semibold" | "bold";
       readonly textTransform: "none" | "uppercase";
     };
     readonly input: {
@@ -289,6 +298,19 @@ export interface ResolvedVolouxConfig {
       readonly emphasis: "solid" | "soft" | "outline";
       readonly shape: "pill" | "rounded" | "sharp";
       readonly textTransform: "none" | "uppercase";
+    };
+    readonly chip: { readonly shape: "pill" | "rounded" | "sharp" };
+    readonly link: {
+      readonly tone:
+        | "neutral"
+        | "brand"
+        | "secondary"
+        | "accent"
+        | "success"
+        | "warning"
+        | "danger"
+        | "info";
+      readonly underline: "always" | "hover" | "none";
     };
     readonly tabs: { readonly variant: "underline" | "pill" | "segmented" | "glass" };
     readonly avatar: { readonly shape: "circle" | "rounded" | "square" };

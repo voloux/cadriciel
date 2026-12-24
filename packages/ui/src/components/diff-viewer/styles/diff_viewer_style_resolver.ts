@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SegmentedStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -23,7 +27,6 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
     const medium = FontWeightStyleResolver.resolve(config.typography.weights.medium);
     const space1 = tokens.spacing["1"] ?? 4;
     const space2 = tokens.spacing["2"] ?? 8;
-    const space25 = tokens.spacing["2.5"] ?? 10;
     const space3 = tokens.spacing["3"] ?? 12;
 
     const resolveSyntaxColor = (kind: CodeSyntaxToken["kind"]): string => {
@@ -50,32 +53,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       }
     };
 
-    const resolveModeButtonStyle = (
-      selected: boolean,
-      indicatorReady: boolean,
-    ): PrimitiveStyle => ({
-      position: "relative",
-      zIndex: 1,
-      display: "inline-flex",
-      alignItems: "center",
-      paddingInline: space25,
-      paddingBlock: space1,
-      borderRadius: tokens.radii.sm,
-      borderWidth: 0,
-      backgroundColor: selected && !indicatorReady ? schemeTokens.canvas : "transparent",
-      boxShadow: selected && !indicatorReady ? "0 1px 2px rgba(0, 0, 0, 0.14)" : undefined,
-      cursor: "pointer",
-      transition: reducedMotion
-        ? undefined
-        : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-    });
-
-    const resolveModeButtonTextStyle = (selected: boolean): PrimitiveStyle => ({
-      fontFamily: sansFont,
-      fontSize: tokens.typography.xs.fontSize,
-      fontWeight: selected ? semibold : medium,
-      color: selected ? schemeTokens.foreground : schemeTokens.foregroundMuted,
-    });
+    const segmented = SegmentedStyleResolver.resolve({ tokens, schemeTokens, reducedMotion });
 
     const resolveSplitRowStyle = (isActiveHunk: boolean, isHovered: boolean): PrimitiveStyle => ({
       display: "grid",
@@ -115,7 +93,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       justifyContent: "center",
       width: 18,
       height: 18,
-      borderRadius: tokens.radii.xs,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "xs"),
       borderWidth: 0,
       backgroundColor: schemeTokens.ramps.brand.step3,
       cursor: "pointer",
@@ -226,27 +204,8 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.ramps.danger.step11,
       },
-      modeGroupStyle: {
-        position: "relative",
-        display: "inline-flex",
-        flexDirection: "row",
-        padding: 3,
-        borderRadius: tokens.radii.md,
-        backgroundColor: schemeTokens.ramps.neutral.step3,
-        gap: 2,
-      },
-      modeIndicatorBaseStyle: {
-        position: "absolute",
-        top: 0,
-        left: 0,
-        borderRadius: tokens.radii.sm,
-        backgroundColor: schemeTokens.canvas,
-        boxShadow:
-          scheme === "dark" ? "0 1px 2px rgba(0, 0, 0, 0.32)" : "0 1px 2px rgba(0, 0, 0, 0.08)",
-        boxSizing: "border-box",
-        pointerEvents: "none",
-        zIndex: 0,
-      },
+      modeGroupStyle: segmented.trackStyle,
+      modeIndicatorBaseStyle: segmented.indicatorStyle,
       bodyStyle: {
         position: "relative",
         display: "flex",
@@ -330,8 +289,9 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       codeCellStyle: { flex: 1 },
       codeTextStyle: { whiteSpace: "pre", fontFamily: monoFont, color: schemeTokens.foreground },
       commentIconColor: schemeTokens.ramps.brand.step11,
-      resolveModeButtonStyle,
-      resolveModeButtonTextStyle,
+      resolveModeButtonStyle: (selected: boolean, hasIndicator: boolean): PrimitiveStyle =>
+        segmented.resolveSegmentStyle({ selected, hasIndicator }),
+      resolveModeButtonTextStyle: segmented.resolveSegmentTextStyle,
       resolveSplitRowStyle,
       resolveSplitLeftCellStyle,
       resolveSplitRightCellStyle,

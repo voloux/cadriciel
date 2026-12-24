@@ -6,7 +6,11 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
-import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 import { Spinner } from "../../spinner/index.js";
 import { ToastController } from "../controllers/toast_controller.js";
 
@@ -272,7 +276,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               height: 28,
               paddingInline: 8,
               paddingBlock: 4,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               outlineStyle: "none",
               backgroundColor: hoveredControl === "action" ? ramp.step4 : "transparent",
@@ -324,7 +328,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               height: 28,
               paddingInline: 8,
               paddingBlock: 4,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               outlineStyle: "none",
               backgroundColor: hoveredControl === "undo" ? ramp.step4 : "transparent",
@@ -378,7 +382,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               height: 28,
               marginTop: -2,
               padding: 0,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               outlineStyle: "none",
               backgroundColor:

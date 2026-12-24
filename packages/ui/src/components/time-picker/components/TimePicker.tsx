@@ -14,6 +14,7 @@ import {
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ButtonRadiusResolver, SegmentedStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { TimePickerController } from "../controllers/time_picker_controller.js";
 import { TimePickerStyleResolver } from "../styles/time_picker_style_resolver.js";
@@ -538,7 +539,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
         <TimePeriodSwitch
           activeBackgroundColor={schemeTokens.ramps[tone].step9}
           activeColor={schemeTokens.ramps[tone].onSolid}
-          borderRadius={tokens.radii.sm}
+          borderRadius={ButtonRadiusResolver.resolve(tokens, "sm")}
           disabled={isDisabled}
           fontSize={tokens.typography.sm.fontSize}
           isPm={state.isPm}
@@ -549,7 +550,7 @@ export function TimePicker(props: TimePickerProps): ReactElement {
           paddingInline={tokens.spacing["1.5"] ?? 6}
           reducedMotion={reducedMotion}
           testId={prefix !== undefined ? `${prefix}period` : undefined}
-          trackBackgroundColor={schemeTokens.ramps.neutral.step3}
+          trackBackgroundColor={SegmentedStyleResolver.resolveTrackColor(schemeTokens)}
         />
       ) : null}
     </SurfaceFrame>

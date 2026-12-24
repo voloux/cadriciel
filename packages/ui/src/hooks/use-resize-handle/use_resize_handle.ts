@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useVolouxConfig } from "@voloux/ui/surface";
+import { useVolouxConfig, useVolouxContext } from "@voloux/ui/surface";
 
 import { ResizeHandleController } from "../../shared/controllers/resize_handle_controller.js";
 import { useTactileFeedback } from "../use-tactile-feedback/index.js";
@@ -22,7 +22,8 @@ export function useResizeHandle(options: ResizeHandleOptions): ResizeHandleResul
   const showDimensionHud = resizingConfig.showDimensionHud;
   const baseStep = Math.max(1, options.step ?? ResizeHandleController.DEFAULT_KEYBOARD_STEP);
 
-  const isRtl = options.orientation === "horizontal" && config.layout.direction === "rtl";
+  const { direction } = useVolouxContext();
+  const isRtl = options.orientation === "horizontal" && direction === "rtl";
   const invertSign = options.invertDelta === true ? -1 : 1;
   const rtlSign = isRtl ? -1 : 1;
   const deltaSign = invertSign * rtlSign;

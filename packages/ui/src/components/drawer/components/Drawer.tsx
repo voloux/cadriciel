@@ -25,7 +25,12 @@ import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { DrawerController } from "../controllers/drawer_controller.js";
 import { DrawerLayoutStyleResolver } from "../styles/drawer_layout_style_resolver.js";
 
@@ -602,15 +607,11 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                         id={titleId}
                         style={{
                           margin: 0,
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                          fontSize: tokens.typography.lg.fontSize,
-                          lineHeight: `${String(tokens.typography.lg.lineHeight)}px`,
+                          ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
                           fontWeight: FontWeightStyleResolver.resolve(
                             config.typography.weights.semibold,
                           ),
                           color: schemeTokens.foreground,
-                          textWrap: config.typography.textWrapHeadings,
                         }}
                       >
                         {props.title}
@@ -641,7 +642,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                       emphasis="ghost"
                       expandHitTarget
                       onPress={handleClose}
-                      radius={tokens.radii.sm}
+                      radius={ButtonRadiusResolver.resolve(tokens, "sm")}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",

@@ -194,6 +194,28 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     control: { type: "color" },
     table: { category: "2. Color" },
   },
+  focusRingColorLight: {
+    description: "Optional light-mode focus ring color override.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
+  focusRingColorDark: {
+    description: "Optional dark-mode focus ring color override.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
+  scrimLight: {
+    description:
+      "Optional light-mode color behind dialogs and sheets. Include an alpha value, for example #0F172A99.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
+  scrimDark: {
+    description:
+      "Optional dark-mode color behind dialogs and sheets. Include an alpha value, for example #000000B3.",
+    control: { type: "color" },
+    table: { category: "2. Color" },
+  },
   preserveBrandSeed: {
     description: "Keep the exact brand seed color at step 9 instead of shifting lightness.",
     control: { type: "boolean" },
@@ -580,7 +602,7 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   },
   focusRingOffset: {
     description: "Gap between component border and focus ring in pixels.",
-    control: { type: "range", min: 0, max: 6, step: 0.5 },
+    control: { type: "range", min: -8, max: 12, step: 0.5 },
     table: { category: "7. Interaction" },
   },
   focusRingStyle: {
@@ -593,6 +615,11 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     description: "When focus rings are displayed.",
     control: { type: "inline-radio" },
     options: ["keyboard-only", "always"],
+    table: { category: "7. Interaction" },
+  },
+  disabledOpacity: {
+    description: "Opacity of disabled controls.",
+    control: { type: "range", min: 0.2, max: 1, step: 0.05 },
     table: { category: "7. Interaction" },
   },
   hapticsIntensity: {
@@ -854,7 +881,7 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
   defaultButtonFontWeight: {
     description: "Default font weight for Button labels.",
     control: { type: "inline-radio" },
-    options: ["medium", "semibold", "bold"],
+    options: ["regular", "medium", "semibold", "bold"],
     table: { category: "10. Component Defaults" },
   },
   defaultButtonTextTransform: {
@@ -949,6 +976,24 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     description: "Default track and thumb shape for Switch controls.",
     control: { type: "inline-radio" },
     options: ["pill", "rounded", "sharp"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultChipShape: {
+    description: "Default corner shape for Chip.",
+    control: { type: "inline-radio" },
+    options: ["pill", "rounded", "sharp"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultLinkTone: {
+    description: "Default color tone for Link.",
+    control: { type: "select" },
+    options: ["neutral", "brand", "secondary", "accent", "success", "warning", "danger", "info"],
+    table: { category: "10. Component Defaults" },
+  },
+  defaultLinkUnderline: {
+    description: "When links show their underline.",
+    control: { type: "inline-radio" },
+    options: ["always", "hover", "none"],
     table: { category: "10. Component Defaults" },
   },
   defaultFirstDayOfWeek: {

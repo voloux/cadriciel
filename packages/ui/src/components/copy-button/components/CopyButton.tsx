@@ -3,9 +3,10 @@ import { useCallback, useMemo } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
-import { SurfaceFrame, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { SurfaceFrame, useVolouxConfig, useVolouxContext } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { ButtonFillResolver } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { CopyButtonController } from "../controllers/copy_button_controller.js";
 
@@ -18,7 +19,7 @@ import type { CopyButtonProps } from "../types/copy_button_props.js";
 
 export function CopyButton(props: CopyButtonProps): ReactElement {
   const config = useVolouxConfig();
-  const tokens = useVolouxTokens();
+  const { tokens, activeTokens } = useVolouxContext();
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
 
@@ -42,13 +43,8 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
 
   const metrics = useMemo(
     () =>
-      ButtonMetricsStyleResolver.resolve({
-        tokens,
-        size,
-        baseSize: config.typography.baseSize,
-        shape: config.defaults.button.shape,
-      }),
-    [tokens, size, config.typography.baseSize, config.defaults.button.shape],
+      ButtonMetricsStyleResolver.resolve({ tokens, size, baseSize: config.typography.baseSize }),
+    [tokens, size, config.typography.baseSize],
   );
   const textStyle = useMemo(
     () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),
@@ -155,6 +151,14 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
       lineHeight: `${String(metrics.lineHeight)}px`,
       fontWeight: textStyle.fontWeight,
       whiteSpace: "nowrap",
+      ...ButtonFillResolver.resolve({
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone: resolvedTone,
+        hasExplicitTone: resolvedTone !== "neutral" || props.tone !== undefined,
+        state: surfaceState,
+      }),
     };
 
     if (props.style !== undefined) {
@@ -162,6 +166,12 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
     }
     return base;
   }, [
+    tokens,
+    activeTokens,
+    emphasis,
+    resolvedTone,
+    props.tone,
+    surfaceState,
     metrics,
     displayLabel,
     config.typography.fontFamily,

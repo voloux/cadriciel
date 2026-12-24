@@ -23,7 +23,12 @@ import {
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { BottomSheetController } from "../controllers/bottom_sheet_controller.js";
 
 import type { ReactElement } from "react";
@@ -322,7 +327,11 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
               <SurfaceFrame
                 emphasis="soft"
                 padding={tokens.spacing["5"] ?? 20}
-                radius={tokens.radii.xl}
+                radius={ComponentTokenOverrideResolver.resolveRadius(
+                  tokens,
+                  "modalRadius",
+                  tokens.radii.xl,
+                )}
                 style={panelStyle}
                 tier="overlay"
                 tone="neutral"
@@ -398,10 +407,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                         id={titleId}
                         style={{
                           margin: 0,
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                          fontSize: tokens.typography.lg.fontSize,
-                          lineHeight: `${String(tokens.typography.lg.lineHeight)}px`,
+                          ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
                           fontWeight: FontWeightStyleResolver.resolve(
                             config.typography.weights.semibold,
                           ),

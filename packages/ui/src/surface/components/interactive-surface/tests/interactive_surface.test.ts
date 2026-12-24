@@ -379,7 +379,7 @@ await describe("InteractiveSurface", async () => {
       });
       assert.equal(surface.getAttribute("data-focus-visible"), "true");
       const ring = surface.querySelector<HTMLElement>("[data-vx-surface]")?.style.boxShadow ?? "";
-      assert.ok(ring.includes("--vx-focus-ring-gap"));
+      assert.ok(ring.includes("--vx-backdrop"));
     } finally {
       InputModalityController.resetForTests();
       tree.unmount();

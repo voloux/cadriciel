@@ -361,7 +361,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
               backgroundColor: rowBg,
               boxShadow: isFocused ? focusRingShadow : undefined,
               color: isSelected ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
-              opacity: isDisabled || isDraggingNode ? 0.5 : 1,
+              opacity: isDisabled || isDraggingNode ? config.interaction.disabledOpacity : 1,
               cursor: rowCursor,
               outline: "none",
               transition: reducedMotion

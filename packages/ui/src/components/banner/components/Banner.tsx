@@ -9,7 +9,11 @@ import { ColorSpaceController } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { BannerController } from "../controllers/banner_controller.js";
 
 import type { ReactElement } from "react";
@@ -253,7 +257,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                     height: 30,
                     paddingInline: 10,
                     paddingBlock: 4,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 1,
                     borderStyle: "solid",
                     borderColor: emphasis === "solid" ? ramp.onSolid : ramp.step8,
@@ -317,7 +321,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                     width: 28,
                     height: 28,
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     outlineStyle: "none",
                     backgroundColor: dismissBg,

@@ -5,7 +5,7 @@ import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { Checkbox } from "../../checkbox/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { CheckboxGroupController } from "../controllers/checkbox_group_controller.js";
@@ -184,7 +184,11 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
                 padding={tokens.spacing["3"] ?? 12}
                 pressOpacity={config.interaction.press.opacity}
                 pressScale={config.interaction.press.scale}
-                radius={tokens.radii.md}
+                radius={ComponentTokenOverrideResolver.resolvePartRadius(
+                  tokens,
+                  "cardRadius",
+                  "md",
+                )}
                 reducedMotion={reducedMotion}
                 tone={tone}
                 unselectedEmphasis={config.defaults.input.emphasis}

@@ -4,7 +4,11 @@ import { useMvcController } from "@voloux/ui/core";
 import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { FontWeightStyleResolver, IconSlot } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  IconSlot,
+} from "../../../shared/index.js";
 import { EmptyStateController } from "../controllers/empty_state_controller.js";
 
 import type { ReactElement } from "react";
@@ -101,11 +105,8 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
           as="span"
           id={titleId}
           style={{
-            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-            fontSize: titleScale.fontSize,
-            lineHeight: `${String(titleScale.lineHeight)}px`,
+            ...HeadingTextStyleResolver.resolve(config, titleScale),
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-            letterSpacing: `${String(titleScale.letterSpacing)}em`,
             color: schemeTokens.foreground,
           }}
         >

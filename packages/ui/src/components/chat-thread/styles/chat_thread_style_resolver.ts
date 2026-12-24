@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -54,7 +54,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
       justifyContent: "center",
       paddingInline: options.tokens.spacing["2"] ?? 8,
       paddingBlock: options.tokens.spacing["1"] ?? 4,
-      borderRadius: options.tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(options.tokens, "sm"),
       borderWidth: 1,
       borderStyle: "solid",
       borderColor: schemeTokens.borderSubtle,

@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -98,7 +102,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
       muteButtonStyle: {
         width: 28,
         height: 28,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: state.muteHovered ? schemeTokens.ramps.neutral.step4 : "transparent",
         color: schemeTokens.foreground,
@@ -153,7 +157,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
       rateButtonStyle: {
         paddingInline: tokens.spacing["2"] ?? 8,
         height: 28,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: state.rateHovered
           ? schemeTokens.ramps.neutral.step4

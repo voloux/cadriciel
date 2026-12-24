@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { NotificationRowStyleInput } from "../types/notification_row_style_input.js";
 import type { NotificationRowStyles } from "../types/notification_row_styles.js";
@@ -151,7 +151,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         justifyContent: "center",
         width: 26,
         height: 26,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor:
           hoveredButton === "read" ? schemeTokens.ramps.neutral.step3 : "transparent",
@@ -163,7 +163,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         justifyContent: "center",
         width: 26,
         height: 26,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor:
           hoveredButton === "archive" ? schemeTokens.ramps.neutral.step3 : "transparent",

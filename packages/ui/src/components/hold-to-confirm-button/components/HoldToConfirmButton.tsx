@@ -3,7 +3,13 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
@@ -37,7 +43,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
   const emphasis = props.emphasis ?? config.defaults.button.emphasis;
   const size = props.size ?? "md";
   const isDisabled = props.disabled === true;
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const [interactionState, controller] = useMvcController<
     InteractionState,
@@ -51,13 +57,8 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
 
   const metrics = useMemo(
     () =>
-      ButtonMetricsStyleResolver.resolve({
-        tokens,
-        size,
-        baseSize: config.typography.baseSize,
-        shape: config.defaults.button.shape,
-      }),
-    [tokens, size, config.typography.baseSize, config.defaults.button.shape],
+      ButtonMetricsStyleResolver.resolve({ tokens, size, baseSize: config.typography.baseSize }),
+    [tokens, size, config.typography.baseSize],
   );
   const textStyle = useMemo(
     () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),

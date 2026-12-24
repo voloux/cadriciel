@@ -39,6 +39,7 @@ export { useVolouxTokens } from "./hooks/use-voloux-tokens/index.js";
 export { BreakpointModel } from "./models/breakpoint_model.js";
 export { SurfaceRecipeModel } from "./models/surface_recipe_model.js";
 export { ThemeModel } from "./models/theme_model.js";
+export { BackdropColorResolver } from "./utils/backdrop_color_resolver.js";
 export { FocusRingShadowResolver } from "./utils/focus_ring_shadow_resolver.js";
 export { NativeSurfaceStyleNormalizer } from "./utils/native_surface_style_normalizer.js";
 export { ScopedCssVarsView } from "./views/scoped_css_vars_view.js";

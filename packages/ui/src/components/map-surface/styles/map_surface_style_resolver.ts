@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -191,7 +195,7 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
     const baseControlBtnStyle: PrimitiveStyle = {
       width: 28,
       height: 28,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: "transparent",
       color: schemeTokens.foreground,
@@ -249,12 +253,12 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
       zoomInStyle: {
         ...baseControlBtnStyle,
         cursor: state.activeZoom >= state.maxZoom ? "not-allowed" : "pointer",
-        opacity: state.activeZoom >= state.maxZoom ? 0.45 : 1,
+        opacity: state.activeZoom >= state.maxZoom ? config.interaction.disabledOpacity : 1,
       },
       zoomOutStyle: {
         ...baseControlBtnStyle,
         cursor: state.activeZoom <= state.minZoom ? "not-allowed" : "pointer",
-        opacity: state.activeZoom <= state.minZoom ? 0.45 : 1,
+        opacity: state.activeZoom <= state.minZoom ? config.interaction.disabledOpacity : 1,
       },
       recenterStyle: baseControlBtnStyle,
       zoomLevelStyle: {
@@ -297,7 +301,7 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
       detailCloseStyle: {
         width: 24,
         height: 24,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: "transparent",
         color: schemeTokens.foregroundMuted,
@@ -311,7 +315,10 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         inset: 0,
         pointerEvents: "none",
         borderRadius: tokens.radii.lg,
-        boxShadow: `inset 0 0 0 ${String(Math.max(1, config.interaction.focusRing.width))}px ${schemeTokens.focusRing}`,
+        boxShadow: SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+          config.interaction.focusRing,
+          schemeTokens,
+        ),
         zIndex: 6,
       },
       mapGridPaths: MapSurfaceStyleResolver.buildMapGridPaths({

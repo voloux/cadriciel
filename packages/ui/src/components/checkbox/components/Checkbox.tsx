@@ -110,13 +110,19 @@ export function Checkbox(props: CheckboxProps): ReactElement {
       borderWidth: 0,
       backgroundColor: "transparent",
       textAlign: "start",
-      opacity: isDisabled ? 0.55 : 1,
+      opacity: isDisabled ? config.interaction.disabledOpacity : 1,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [props.description, props.style, tokens.spacing, isDisabled]);
+  }, [
+    config.interaction.disabledOpacity,
+    props.description,
+    props.style,
+    tokens.spacing,
+    isDisabled,
+  ]);
 
   const descriptionId = mergeDescribedBy(
     props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined),
@@ -177,6 +183,8 @@ export function Checkbox(props: CheckboxProps): ReactElement {
             height: indicatorSize,
             boxSizing: "border-box",
             borderColor: isFilled ? undefined : schemeTokens.ramps.neutral.step7,
+            // The whole control is already faded when disabled.
+            opacity: 1,
             transition: reducedMotion
               ? undefined
               : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",

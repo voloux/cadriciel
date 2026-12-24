@@ -719,6 +719,10 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
             {renderColor("Border Dark", "borderDark", true)}
             {renderColor("Border Strong Light", "borderStrongLight", true)}
             {renderColor("Border Strong Dark", "borderStrongDark", true)}
+            {renderColor("Focus Ring Light", "focusRingColorLight", true)}
+            {renderColor("Focus Ring Dark", "focusRingColorDark", true)}
+            {renderColor("Overlay Scrim Light", "scrimLight", true)}
+            {renderColor("Overlay Scrim Dark", "scrimDark", true)}
             {renderBool("Preserve Brand Seed", "preserveBrandSeed")}
           </div>
         ) : undefined}
@@ -859,9 +863,10 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
             {renderRange("Hover Glow", "hoverGlow", 0, 1, 0.05)}
             {renderRange("Hover Magnetism", "hoverMagnetism", 0, 1, 0.05)}
             {renderRange("Focus Ring Width", "focusRingWidth", 1, 6, 0.5)}
-            {renderRange("Focus Ring Offset", "focusRingOffset", 0, 6, 0.5)}
+            {renderRange("Focus Ring Offset", "focusRingOffset", -8, 12, 0.5)}
             {renderSelect("Focus Ring Style", "focusRingStyle", ["solid", "glow", "double"])}
             {renderSelect("Focus Visibility", "focusRingVisibility", ["keyboard-only", "always"])}
+            {renderRange("Disabled Opacity", "disabledOpacity", 0.2, 1, 0.05)}
             {renderSelect("Haptics Intensity", "hapticsIntensity", [
               "none",
               "subtle",
@@ -1003,6 +1008,7 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
               "sharp",
             ])}
             {renderSelect("Default Button Weight", "defaultButtonFontWeight", [
+              "regular",
               "medium",
               "semibold",
               "bold",
@@ -1069,6 +1075,22 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
               "pill",
               "rounded",
               "sharp",
+            ])}
+            {renderSelect("Default Chip Shape", "defaultChipShape", ["pill", "rounded", "sharp"])}
+            {renderSelect("Default Link Tone", "defaultLinkTone", [
+              "neutral",
+              "brand",
+              "secondary",
+              "accent",
+              "success",
+              "warning",
+              "danger",
+              "info",
+            ])}
+            {renderSelect("Default Link Underline", "defaultLinkUnderline", [
+              "always",
+              "hover",
+              "none",
             ])}
             {renderSelect("First Day Of Week", "defaultFirstDayOfWeek", [0, 1, 2, 3, 4, 5, 6])}
           </div>

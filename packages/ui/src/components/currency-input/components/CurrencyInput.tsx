@@ -9,7 +9,11 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { CurrencyInputController } from "../controllers/currency_input_controller.js";
 
@@ -382,7 +386,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
                   }}
                   style={{
                     borderWidth: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     paddingInline: tokens.spacing["1.5"] ?? 6,
                     paddingBlock: tokens.spacing["1"] ?? 4,
                     backgroundColor: isSelected ? schemeTokens.ramps.brand.step3 : "transparent",

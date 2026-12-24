@@ -61,6 +61,7 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
       action.shortcut === undefined
         ? action.label
         : `${action.label} (${RichTextEditorController.shortcutLabel(action.shortcut, apple)})`;
+    const enabled = RichTextEditorController.isActionEnabled(action.id, engineState);
     children.push(
       <RichTextToolbarButton
         action={action}
@@ -68,7 +69,8 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
         buttonRef={(node: unknown) => {
           buttonNodes.current[index] = node;
         }}
-        enabled={RichTextEditorController.isActionEnabled(action.id, engineState)}
+        enabled={enabled}
+        faded={!enabled && !engineState.disabled}
         focusable={index === focusIndex}
         hovered={uiState.hoveredControl === controlId}
         key={action.id}

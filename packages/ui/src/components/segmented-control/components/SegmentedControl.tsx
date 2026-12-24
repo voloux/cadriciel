@@ -249,6 +249,7 @@ export function SegmentedControl<TValue extends string = string>(
               focusRingShadow={focusRingShadow}
               fontSize={typo.fontSize}
               innerRadius={innerRadius}
+              isFaded={option.disabled === true && !isGroupDisabled}
               isFocused={isFocused}
               isHovered={isHovered}
               isItemDisabled={isItemDisabled}

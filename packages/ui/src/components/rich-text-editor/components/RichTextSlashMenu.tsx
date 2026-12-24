@@ -1,6 +1,7 @@
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { SurfaceFrame, useVolouxContext } from "@voloux/ui/surface";
 
+import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
 import { RichTextEditorStyleResolver } from "../styles/rich_text_editor_style_resolver.js";
 
@@ -11,9 +12,7 @@ import type { RichTextSlashMenuProps } from "../types/rich_text_slash_menu_props
 /** The `/` command menu. The text surface keeps focus and drives it via `aria-activedescendant`. */
 export function RichTextSlashMenu(props: RichTextSlashMenuProps): ReactElement {
   const { menu, menuId, reducedMotion, onSelect, onHighlight, testId } = props;
-  const config = useVolouxConfig();
-  const tokens = useVolouxTokens();
-  const schemeTokens = tokens[useColorScheme()];
+  const { config, tokens, activeTokens: schemeTokens, direction } = useVolouxContext();
   return (
     <Box
       ariaLabel="Insert block"
@@ -25,8 +24,12 @@ export function RichTextSlashMenu(props: RichTextSlashMenuProps): ReactElement {
     >
       <SurfaceFrame
         emphasis="soft"
-        radius={tokens.radii.md}
-        style={RichTextEditorStyleResolver.slashMenuFrameStyle(config, reducedMotion)}
+        radius={ComponentTokenOverrideResolver.resolveRadius(
+          tokens,
+          "popoverRadius",
+          tokens.radii.md,
+        )}
+        style={RichTextEditorStyleResolver.slashMenuFrameStyle(direction, reducedMotion)}
         tier="floating"
       >
         {menu.items.map((item, index) => {

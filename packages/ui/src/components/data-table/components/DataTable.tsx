@@ -27,7 +27,12 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { DomInteractionController, TextSlot } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  DomInteractionController,
+  InputSurfaceStyleResolver,
+  TextSlot,
+} from "../../../shared/index.js";
 import { Pagination } from "../../pagination/index.js";
 import { EXPAND_COLUMN_WIDTH } from "../constants/expand_column_width.js";
 import { GRIP_COLUMN_WIDTH } from "../constants/grip_column_width.js";
@@ -1294,7 +1299,7 @@ export function DataTable<
                   maxWidth: 280,
                   height: tokens.controlHeights.sm,
                   paddingInline: tokens.spacing["2.5"] ?? 10,
-                  borderRadius: tokens.radii.md,
+                  borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
                   borderWidth: 1,
                   borderStyle: "solid",
                   borderColor: schemeTokens.borderStrong,
@@ -1431,7 +1436,7 @@ export function DataTable<
                 gap: tokens.spacing["1.5"] ?? 6,
                 height: tokens.controlHeights.sm,
                 paddingInline: tokens.spacing["3"] ?? 12,
-                borderRadius: tokens.radii.md,
+                borderRadius: ButtonRadiusResolver.resolve(tokens),
                 borderWidth: 1,
                 borderStyle: "solid",
                 borderColor: schemeTokens.borderStrong,

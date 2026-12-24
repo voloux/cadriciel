@@ -11,7 +11,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { EMPTY_SWIPE_ACTIONS } from "../constants/empty_swipe_actions.js";
 import { SWIPE_REBOUND_TRANSITION } from "../constants/swipe_rebound_transition.js";
 import { SwipeableRowController } from "../controllers/swipeable_row_controller.js";
@@ -90,7 +90,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
           paddingBlock: tokens.spacing["1.5"] ?? 6,
           backgroundColor: ramp.step9,
           color: ramp.onSolid,
-          borderRadius: tokens.radii.sm,
+          borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
           borderWidth: 0,
         }}
         testId={

@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { ConfigController } from "@voloux/ui/config";
+import { ContrastGuardModel, TokenCompilerController } from "@voloux/ui/tokens";
+
+import {
+  ButtonFillResolver,
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  HeadingTextStyleResolver,
+  InputSurfaceStyleResolver,
+  SegmentedStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../dist/shared/index.js";
+
+import type { PartialVolouxConfig } from "@voloux/ui/config";
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
+
+function compile(overrides: PartialVolouxConfig = {}): CompiledTokenSet {
+  return TokenCompilerController.compile(
+    ConfigController.resolve(
+      ConfigController.merge(
+        {
+          version: "1.0",
+          preset: "flat",
+          palette: { brand: "#2563EB", neutral: "#64748B" },
+          typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+          geometry: { spacingUnit: 4, radiusBase: 8 },
+        },
+        overrides,
+      ),
+    ),
+  );
+}
+
+await describe("@voloux/ui/shared brand styles", async () => {
+  await it("reads configured radii in px and rem and keeps the component radius without one", () => {
+    const configured = compile({
+      defaults: { tokens: { cardRadius: "20px", modalRadius: "1.5rem", popoverRadius: "0" } },
+    });
+    assert.equal(ComponentTokenOverrideResolver.resolveRadius(configured, "cardRadius", 4), 20);
+    assert.equal(ComponentTokenOverrideResolver.resolveRadius(configured, "modalRadius", 4), 24);
+    assert.equal(ComponentTokenOverrideResolver.resolveRadius(configured, "popoverRadius", 4), 0);
+    assert.equal(ComponentTokenOverrideResolver.resolveRadius(configured, "toastRadius", 4), 4);
+  });
+
+  await it("scales a configured radius for parts drawn on another step of the radius scale", () => {
+    const plain = compile();
+    assert.equal(
+      ComponentTokenOverrideResolver.resolvePartRadius(plain, "cardRadius", "sm"),
+      plain.radii.sm,
+    );
+
+    const configured = compile({ defaults: { tokens: { cardRadius: "24px" } } });
+    assert.equal(
+      ComponentTokenOverrideResolver.resolvePartRadius(configured, "cardRadius", "lg"),
+      24,
+    );
+    assert.equal(
+      ComponentTokenOverrideResolver.resolvePartRadius(configured, "cardRadius", "sm"),
+      Math.round((24 * configured.radii.sm) / configured.radii.lg),
+    );
+
+    const square = compile({
+      geometry: { radiusBase: 0 },
+      defaults: { tokens: { cardRadius: "12px" } },
+    });
+    assert.equal(ComponentTokenOverrideResolver.resolvePartRadius(square, "cardRadius", "sm"), 12);
+  });
+
+  await it("shapes compact buttons and fields like Button and TextField", () => {
+    const pill = compile({ defaults: { button: { shape: "pill" }, input: { shape: "sharp" } } });
+    assert.equal(ButtonRadiusResolver.resolve(pill, "sm"), pill.radii.full);
+    assert.equal(InputSurfaceStyleResolver.resolvePartRadius(pill, "sm"), 0);
+
+    const rounded = compile({ defaults: { button: { shape: "rounded" } } });
+    assert.equal(ButtonRadiusResolver.resolve(rounded, "sm"), rounded.radii.sm);
+
+    // The exact radius is the more specific setting, so it wins over the shape keyword.
+    const exact = compile({
+      defaults: { button: { shape: "pill" }, tokens: { buttonRadius: "6px" } },
+    });
+    assert.equal(ButtonRadiusResolver.resolve(exact), 6);
+  });
+
+  await it("applies buttonBg to the primary button only and keeps its label readable", () => {
+    const guard = new ContrastGuardModel("standard");
+    for (const buttonBg of ["#FFE600", "#111827", "#FFFFFF", "#7C3AED"]) {
+      const tokens = compile({ defaults: { tokens: { buttonBg } } });
+      const base = {
+        tokens,
+        schemeTokens: tokens.light,
+        emphasis: "solid",
+        tone: "brand",
+        hasExplicitTone: false,
+      } as const;
+      const rest = ButtonFillResolver.resolve({ ...base, state: "rest" });
+      const hover = ButtonFillResolver.resolve({ ...base, state: "hover" });
+      assert.equal(rest.backgroundColor, buttonBg);
+      assert.notEqual(hover.backgroundColor, rest.backgroundColor, `${buttonBg} reacts to hover`);
+      for (const style of [rest, hover]) {
+        assert.ok(style.color !== undefined && style.backgroundColor !== undefined);
+        assert.ok(guard.passes(style.color, style.backgroundColor), `${buttonBg} is readable`);
+      }
+
+      const danger = { ...base, tone: "danger", hasExplicitTone: true, state: "rest" } as const;
+      assert.deepEqual(ButtonFillResolver.resolve(danger), {});
+      const outline = { ...base, emphasis: "outline", state: "rest" } as const;
+      assert.deepEqual(ButtonFillResolver.resolve(outline), {});
+    }
+  });
+
+  await it("styles titles with the heading role and labels with the ui transform", () => {
+    const tokens = compile({
+      typographyScale: {
+        fontFamily: { display: ["Fraunces"] },
+        roles: { heading: "display" },
+        headingLetterSpacing: -0.03,
+        headingTransform: "uppercase",
+        textWrapHeadings: "wrap",
+        uiTransform: "uppercase",
+      },
+    });
+    const title = HeadingTextStyleResolver.resolve(tokens.config, tokens.typography.lg);
+    assert.equal(title.fontFamily, "Fraunces");
+    assert.equal(title.letterSpacing, "-0.03em");
+    assert.equal(title.textTransform, "uppercase");
+    assert.equal(title.textWrap, "wrap");
+    assert.equal(UiLabelStyleResolver.resolve(tokens.config).textTransform, "uppercase");
+    assert.deepEqual(UiLabelStyleResolver.resolve(compile().config), {});
+  });
+
+  await it("draws one selected segment and nests its corners in the track", () => {
+    const tokens = compile({ defaults: { tokens: { buttonRadius: "12px" } } });
+    const segmented = SegmentedStyleResolver.resolve({
+      tokens,
+      schemeTokens: tokens.light,
+      reducedMotion: true,
+    });
+    assert.equal(segmented.trackStyle.borderRadius, 12);
+    assert.equal(segmented.indicatorStyle.borderRadius, 9);
+
+    const selected = segmented.resolveSegmentStyle({ selected: true });
+    assert.equal(selected.backgroundColor, tokens.light.surface);
+    const besideIndicator = segmented.resolveSegmentStyle({ selected: true, hasIndicator: true });
+    assert.equal(besideIndicator.backgroundColor, "transparent");
+    const focused = segmented.resolveSegmentStyle({
+      selected: true,
+      focusRingShadow: "0 0 0 2px red",
+    });
+    assert.equal(focused.boxShadow, "0 0 0 2px red");
+    const hovered = segmented.resolveSegmentStyle({ selected: false, hovered: true });
+    assert.notEqual(hovered.backgroundColor, "transparent");
+    assert.equal(selected.transition, undefined);
+  });
+});

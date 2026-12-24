@@ -14,6 +14,8 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
   DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -235,7 +237,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
             gap: 4,
             paddingBlock: 4,
             paddingInline: 6,
-            borderRadius: tokens.radii.sm,
+            borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             borderWidth: 0,
             backgroundColor: "transparent",
             cursor: isDisabled ? "not-allowed" : "pointer",
@@ -331,7 +333,11 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       {pickerOpen ? (
         <SurfaceFrame
           emphasis="soft"
-          radius={tokens.radii.md}
+          radius={ComponentTokenOverrideResolver.resolveRadius(
+            tokens,
+            "popoverRadius",
+            tokens.radii.md,
+          )}
           style={{
             position: "absolute",
             top: "100%",

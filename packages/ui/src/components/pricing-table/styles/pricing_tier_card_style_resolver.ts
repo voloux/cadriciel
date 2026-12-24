@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, HeadingTextStyleResolver } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -14,7 +14,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
   static readonly instance = new PricingTierCardStyleResolver();
 
   resolve(input: PricingTierCardStyleInput): PricingTierCardStyles {
-    const { config, tokens, scheme, recommended, ctaHovered, ctaFocused, reducedMotion } = input;
+    const { config, tokens, scheme, recommended, reducedMotion } = input;
     const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
     const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
     const semibold = FontWeightStyleResolver.resolve(config.typography.weights.semibold);
@@ -24,34 +24,17 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
     const space3 = tokens.spacing["3"] ?? 12;
     const space4 = tokens.spacing["4"] ?? 16;
     const space5 = tokens.spacing["5"] ?? 20;
-    const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
-      config.interaction.focusRing,
-      schemeTokens,
-    );
-
-    let ctaBorderColor = schemeTokens.borderSubtle;
-    let ctaBackgroundColor = "transparent";
-    if (recommended) {
-      ctaBorderColor = schemeTokens.ramps.brand.step9;
-      ctaBackgroundColor = ctaHovered
-        ? schemeTokens.ramps.brand.step10
-        : schemeTokens.ramps.brand.step9;
-    } else if (ctaHovered) {
-      ctaBorderColor = schemeTokens.borderStrong;
-      ctaBackgroundColor = schemeTokens.ramps.neutral.step3;
-    }
 
     const includedCheckColor = recommended
       ? schemeTokens.ramps.brand.step11
       : schemeTokens.foreground;
 
-    const resolveFeatureRowStyle = (included: boolean): PrimitiveStyle => ({
+    const featureRowStyle: PrimitiveStyle = {
       display: "flex",
       flexDirection: "row",
       alignItems: "center",
       gap: space2,
-      opacity: included ? 1 : 0.55,
-    });
+    };
 
     const resolveFeatureIconColor = (included: boolean): string =>
       included ? includedCheckColor : schemeTokens.foregroundMuted;
@@ -80,8 +63,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         gap: space2,
       },
       tierNameTextStyle: {
-        fontFamily: sansFont,
-        fontSize: tokens.typography.lg.fontSize,
+        ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
         fontWeight: semibold,
         color: schemeTokens.foreground,
       },
@@ -145,33 +127,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         flexDirection: "column",
         gap: space2,
       },
-      ctaMotionStyle: { display: "flex", width: "100%" },
-      ctaButtonStyle: {
-        display: "flex",
-        width: "100%",
-        height: tokens.controlHeights.md,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingInline: space4,
-        borderRadius: tokens.radii.md,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: ctaBorderColor,
-        backgroundColor: ctaBackgroundColor,
-        outlineStyle: "none",
-        boxShadow: ctaFocused ? focusRingShadow : undefined,
-        cursor: "pointer",
-        transition: reducedMotion
-          ? undefined
-          : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-      },
-      ctaTextStyle: {
-        fontFamily: sansFont,
-        fontSize: tokens.typography.sm.fontSize,
-        fontWeight: semibold,
-        color: recommended ? schemeTokens.ramps.brand.onSolid : schemeTokens.foreground,
-      },
-      resolveFeatureRowStyle,
+      featureRowStyle,
       resolveFeatureIconColor,
       resolveFeatureTextStyle,
     };

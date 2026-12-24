@@ -14,6 +14,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  ButtonRadiusResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
@@ -298,7 +299,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             alignItems: "center",
             justifyContent: "center",
             borderWidth: 0,
-            borderRadius: tokens.radii.sm,
+            borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             backgroundColor: toggleHovered ? schemeTokens.ramps.neutral.step3 : "transparent",
             color:
               toggleHovered || toggleFocused

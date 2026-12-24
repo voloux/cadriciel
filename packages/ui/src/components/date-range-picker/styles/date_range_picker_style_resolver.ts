@@ -23,7 +23,7 @@ export class DateRangePickerStyleResolver {
       fontVariantNumeric: "tabular-nums",
       color: options.schemeTokens.foreground,
       boxSizing: "border-box",
-      opacity: options.isDisabled ? 0.5 : 1,
+      opacity: options.isDisabled ? options.config.interaction.disabledOpacity : 1,
       animation: options.reducedMotion
         ? undefined
         : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",

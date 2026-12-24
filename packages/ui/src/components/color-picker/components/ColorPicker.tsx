@@ -15,6 +15,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  ButtonRadiusResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
@@ -213,7 +214,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
         padding: 12,
         width: "100%",
         boxSizing: "border-box",
-        opacity: isDisabled ? 0.55 : 1,
+        opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         fontFamily,
         ...props.style,
       }}
@@ -275,6 +276,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   invalid: false,
                   borderless: false,
                 }),
+                // The whole picker is already faded when disabled.
+                opacity: 1,
               }}
               tier="recessed"
               tone="neutral"
@@ -319,7 +322,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 width: 28,
                 height: 28,
                 padding: 0,
-                borderRadius: tokens.radii.sm,
+                borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                 borderWidth: 1,
                 borderStyle: "solid",
                 borderColor: schemeTokens.borderSubtle,
@@ -367,7 +370,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   width: 28,
                   height: 28,
                   padding: 0,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 1,
                   borderStyle: "solid",
                   borderColor: schemeTokens.borderSubtle,

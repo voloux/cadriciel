@@ -5,6 +5,8 @@ export interface SegmentButtonProps {
   readonly option: SegmentedControlOption;
   readonly isSelected: boolean;
   readonly isItemDisabled: boolean;
+  /** Whether the segment fades itself. In a disabled control the whole track fades instead. */
+  readonly isFaded: boolean;
   readonly isTabTarget: boolean;
   readonly isHovered: boolean;
   readonly isPressed: boolean;

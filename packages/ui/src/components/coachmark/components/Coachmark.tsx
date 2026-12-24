@@ -23,8 +23,11 @@ import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
   DomInteractionController,
   FontWeightStyleResolver,
+  HeadingTextStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { CoachmarkController } from "../controllers/coachmark_controller.js";
@@ -348,7 +351,11 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
         <SurfaceFrame
           as="div"
           emphasis="soft"
-          radius={tokens.radii.lg}
+          radius={ComponentTokenOverrideResolver.resolveRadius(
+            tokens,
+            "popoverRadius",
+            tokens.radii.lg,
+          )}
           style={{
             ...frameStyle,
             position: "relative",
@@ -403,12 +410,9 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
             <TextPrimitive
               as="span"
               style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.md.fontSize,
-                lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                ...HeadingTextStyleResolver.resolve(config, tokens.typography.md),
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                 color: schemeTokens.foreground,
-                textWrap: config.typography.textWrapHeadings,
               }}
             >
               {current.title}
@@ -489,7 +493,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                 style={{
                   paddingInline: 8,
                   paddingBlock: 6,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   outlineStyle: "none",
                   backgroundColor:
@@ -535,7 +539,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                   style={{
                     paddingInline: 10,
                     paddingBlock: 6,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 1,
                     borderStyle: "solid",
                     borderColor: schemeTokens.borderSubtle,
@@ -587,7 +591,7 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
                 style={{
                   paddingInline: 12,
                   paddingBlock: 6,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   outlineStyle: "none",
                   backgroundColor: hoveredBtn === "next" ? toneRamp.step10 : toneRamp.step9,

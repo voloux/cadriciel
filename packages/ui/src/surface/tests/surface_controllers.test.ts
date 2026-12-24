@@ -167,7 +167,7 @@ await describe("SurfaceRecipeController", async () => {
     assert.ok(focused.focusRingShadow !== null);
     assert.ok(
       focused.focusRingShadow.includes(
-        `0 0 0 2px var(--vx-focus-ring-gap, ${elevatedTokens.light.canvas})`,
+        `0 0 0 2px var(--vx-backdrop, ${elevatedTokens.light.canvas})`,
       ),
     );
     assert.ok(focused.focusRingShadow.includes(`0 0 0 4px ${elevatedTokens.light.focusRing}`));
@@ -901,7 +901,7 @@ await describe("FocusRingShadowResolver", async () => {
     ): string =>
       FocusRingShadowResolver.resolve({ width, offset, style, visibility: "keyboard-only" }, light);
     const ring = light.focusRing;
-    const gap = `var(--vx-focus-ring-gap, ${light.canvas})`;
+    const gap = `var(--vx-backdrop, ${light.canvas})`;
 
     assert.equal(resolve(2, 0), `0 0 0 2px ${ring}`);
     assert.equal(resolve(2, 3), `0 0 0 3px ${gap}, 0 0 0 5px ${ring}`);

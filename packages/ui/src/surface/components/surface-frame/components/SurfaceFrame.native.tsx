@@ -25,7 +25,13 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const tone = props.tone ?? "neutral";
   const state = props.state ?? "rest";
   const suppressTransform = props.suppressTransform === true;
-  const contentContext = SurfaceContentController.resolveContext(context, { tier, emphasis, tone });
+  const { fill } = props;
+  const contentContext = SurfaceContentController.resolveContext(context, {
+    tier,
+    emphasis,
+    tone,
+    fill,
+  });
 
   const recipe = useMemo(
     () =>
@@ -62,6 +68,10 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     ],
   );
 
+  const fillInk =
+    fill !== undefined && contentContext !== context
+      ? contentContext.activeTokens.foreground
+      : undefined;
   const nativeStyle = useMemo<ViewStyle>(
     () =>
       SurfaceFrameController.buildNativeSurfaceStyle(
@@ -75,7 +85,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
         props.focused,
         props.padding,
         suppressTransform,
-        props.style,
+        SurfaceFrameController.withFill(props.style, fill, undefined),
         StyleSheet.hairlineWidth,
       ),
     [
@@ -90,12 +100,13 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       props.padding,
       suppressTransform,
       props.style,
+      fill,
     ],
   );
 
   const inheritedTextStyle = useMemo<InheritedTextStyle>(
-    () => ({ ...parentTextStyle, color: recipe.foregroundColor }),
-    [parentTextStyle, recipe.foregroundColor],
+    () => ({ ...parentTextStyle, color: fillInk ?? recipe.foregroundColor }),
+    [parentTextStyle, fillInk, recipe.foregroundColor],
   );
 
   return (

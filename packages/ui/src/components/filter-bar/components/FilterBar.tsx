@@ -9,11 +9,24 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  SegmentedStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { FILTER_OPERATORS } from "../constants/filter_operators.js";
 import { FilterBarController } from "../controllers/filter_bar_controller.js";
 import { FilterBarStyleResolver } from "../styles/filter_bar_style_resolver.js";
@@ -31,7 +44,8 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const haptics = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
-  const isRtl = config.layout.direction === "rtl";
+  const segmented = SegmentedStyleResolver.resolve({ tokens, schemeTokens, reducedMotion });
+  const isRtl = useVolouxContext().direction === "rtl";
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
     config.interaction.focusRing,
@@ -125,7 +139,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               gap: tokens.spacing["1.5"] ?? 6,
               paddingInline: tokens.spacing["2.5"] ?? 10,
               height: tokens.controlHeights.sm,
-              borderRadius: tokens.radii.md,
+              borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
               borderWidth: 1,
               borderStyle: "solid",
               borderColor: schemeTokens.borderStrong,
@@ -283,7 +297,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               marginInlineStart: "auto",
               height: tokens.controlHeights.sm,
               paddingInline: tokens.spacing["2.5"] ?? 10,
-              borderRadius: tokens.radii.md,
+              borderRadius: ButtonRadiusResolver.resolve(tokens),
               borderWidth: 0,
               outlineStyle: "none",
               backgroundColor:
@@ -330,34 +344,10 @@ export function FilterBar(props: FilterBarProps): ReactElement {
             borderTopColor: schemeTokens.borderSubtle,
           }}
         >
-          <Box
-            style={{
-              display: "inline-flex",
-              flexDirection: "row",
-              gap: 2,
-              padding: 2,
-              borderRadius: tokens.radii.md,
-              backgroundColor: schemeTokens.ramps.neutral.step2,
-            }}
-          >
+          <Box style={segmented.trackStyle}>
             {props.facets.map((facet) => {
               const isSelected = facet.id === effectiveFacetId;
               const controlKey = `facet-${facet.id}`;
-              let facetBg = "transparent";
-              if (isSelected) {
-                facetBg = schemeTokens.canvas;
-              } else if (state.hoveredControlKey === controlKey) {
-                facetBg = schemeTokens.ramps.neutral.step3;
-              }
-              let facetShadow: string | undefined;
-              if (state.focusedControlKey === controlKey) {
-                facetShadow = focusRingShadow;
-              } else if (isSelected) {
-                facetShadow =
-                  scheme === "dark"
-                    ? "0 1px 2px rgba(0, 0, 0, 0.35)"
-                    : "0 1px 2px rgba(0, 0, 0, 0.08)";
-              }
               return (
                 <PressablePrimitive
                   ariaPressed={isSelected}
@@ -378,37 +368,20 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     controller.selectFacet(facet.id);
                   }}
                   style={{
-                    height: Math.max(26, tokens.controlHeights.sm - 4),
-                    paddingInline: tokens.spacing["2"] ?? 8,
-                    borderRadius: tokens.radii.sm,
-                    borderWidth: 0,
+                    ...segmented.resolveSegmentStyle({
+                      selected: isSelected,
+                      hovered: state.hoveredControlKey === controlKey,
+                      focusRingShadow:
+                        state.focusedControlKey === controlKey ? focusRingShadow : undefined,
+                    }),
                     outlineStyle: "none",
-                    backgroundColor: facetBg,
-                    boxShadow: facetShadow,
-                    transition: reducedMotion
-                      ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
                   testId={
                     props.testId !== undefined ? `${props.testId}-facet-${facet.id}` : undefined
                   }
                   type="button"
                 >
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: FontWeightStyleResolver.resolve(
-                        isSelected
-                          ? config.typography.weights.semibold
-                          : config.typography.weights.medium,
-                      ),
-                      color: isSelected
-                        ? schemeTokens.ramps.brand.step11
-                        : schemeTokens.foregroundMuted,
-                    }}
-                  >
+                  <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
                     {facet.label}
                   </TextPrimitive>
                 </PressablePrimitive>
@@ -416,26 +389,10 @@ export function FilterBar(props: FilterBarProps): ReactElement {
             })}
           </Box>
 
-          <Box
-            role="group"
-            style={{
-              display: "inline-flex",
-              flexDirection: "row",
-              gap: 2,
-              padding: 2,
-              borderRadius: tokens.radii.md,
-              backgroundColor: schemeTokens.ramps.neutral.step2,
-            }}
-          >
+          <Box role="group" style={segmented.trackStyle}>
             {FILTER_OPERATORS.map((op) => {
               const isSelected = op === state.selectedOperator;
               const controlKey = `op-${op}`;
-              let opBg = "transparent";
-              if (isSelected) {
-                opBg = schemeTokens.ramps.brand.step9;
-              } else if (state.hoveredControlKey === controlKey) {
-                opBg = schemeTokens.ramps.neutral.step3;
-              }
               return (
                 <PressablePrimitive
                   ariaPressed={isSelected}
@@ -456,31 +413,18 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     controller.selectOperator(op);
                   }}
                   style={{
-                    height: Math.max(26, tokens.controlHeights.sm - 4),
-                    paddingInline: tokens.spacing["2"] ?? 8,
-                    borderRadius: tokens.radii.sm,
-                    borderWidth: 0,
+                    ...segmented.resolveSegmentStyle({
+                      selected: isSelected,
+                      hovered: state.hoveredControlKey === controlKey,
+                      focusRingShadow:
+                        state.focusedControlKey === controlKey ? focusRingShadow : undefined,
+                    }),
                     outlineStyle: "none",
-                    backgroundColor: opBg,
-                    boxShadow: state.focusedControlKey === controlKey ? focusRingShadow : undefined,
-                    transition: reducedMotion
-                      ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-op-${op}` : undefined}
                   type="button"
                 >
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                      color: isSelected
-                        ? schemeTokens.ramps.brand.onSolid
-                        : schemeTokens.foreground,
-                    }}
-                  >
+                  <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
                     {op}
                   </TextPrimitive>
                 </PressablePrimitive>
@@ -516,7 +460,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   height: tokens.controlHeights.sm,
                   minWidth: 120,
                   paddingInline: tokens.spacing["2"] ?? 8,
-                  borderRadius: tokens.radii.md,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens),
                   borderWidth: 1,
                   borderStyle: "solid",
                   borderColor: schemeTokens.borderStrong,
@@ -580,7 +524,11 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   <SurfaceFrame
                     emphasis="outline"
                     padding={0}
-                    radius={tokens.radii.md}
+                    radius={ComponentTokenOverrideResolver.resolveRadius(
+                      tokens,
+                      "popoverRadius",
+                      tokens.radii.md,
+                    )}
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -652,7 +600,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 height: tokens.controlHeights.sm,
                 width: 120,
                 paddingInline: tokens.spacing["2"] ?? 8,
-                borderRadius: tokens.radii.md,
+                borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
                 borderWidth: 1,
                 borderStyle: "solid",
                 borderColor: schemeTokens.borderStrong,
@@ -679,7 +627,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 height: tokens.controlHeights.sm,
                 width: 120,
                 paddingInline: tokens.spacing["2"] ?? 8,
-                borderRadius: tokens.radii.md,
+                borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
                 borderWidth: 1,
                 borderStyle: "solid",
                 borderColor: schemeTokens.borderStrong,
@@ -716,7 +664,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               gap: tokens.spacing["1"] ?? 4,
               height: tokens.controlHeights.sm,
               paddingInline: tokens.spacing["2.5"] ?? 10,
-              borderRadius: tokens.radii.md,
+              borderRadius: ButtonRadiusResolver.resolve(tokens),
               borderWidth: 0,
               outlineStyle: "none",
               backgroundColor:

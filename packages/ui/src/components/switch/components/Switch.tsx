@@ -153,13 +153,19 @@ export function Switch(props: SwitchProps): ReactElement {
       borderWidth: 0,
       backgroundColor: "transparent",
       textAlign: "start",
-      opacity: isDisabled ? 0.55 : 1,
+      opacity: isDisabled ? config.interaction.disabledOpacity : 1,
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [props.description, props.style, tokens.spacing, isDisabled]);
+  }, [
+    config.interaction.disabledOpacity,
+    props.description,
+    props.style,
+    tokens.spacing,
+    isDisabled,
+  ]);
 
   const descriptionId = mergeDescribedBy(
     props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined),
@@ -246,6 +252,8 @@ export function Switch(props: SwitchProps): ReactElement {
             borderStyle: "solid",
             borderColor: visualChecked ? "transparent" : schemeTokens.ramps.neutral.step6,
             backgroundColor: visualChecked ? undefined : uncheckedTrackBg,
+            // The whole control is already faded when disabled.
+            opacity: 1,
             transition: reducedMotion
               ? undefined
               : "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",

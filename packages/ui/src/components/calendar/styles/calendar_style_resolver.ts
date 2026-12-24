@@ -102,10 +102,7 @@ export class CalendarStyleResolver {
       bgColor = schemeTokens.ramps.neutral.step3;
     }
 
-    let cellOpacity = cell.isCurrentMonth ? 1 : 0.6;
-    if (isDisabled) {
-      cellOpacity = 0.35;
-    }
+    const cellOpacity = isDisabled ? tokens.config.interaction.disabledOpacity : 1;
 
     let cellRadiusStyle: PrimitiveStyle = { borderRadius: tokens.radii.sm };
     if (isRangeMiddle) {

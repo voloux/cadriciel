@@ -9,10 +9,20 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 import { chatComposerDefaults } from "../constants/chat_composer_defaults.js";
 import { ChatComposerController } from "../controllers/chat_composer_controller.js";
 import { ChatComposerStyleResolver } from "../styles/chat_composer_style_resolver.js";
@@ -29,7 +39,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const disabled = props.disabled === true;
   const streaming = props.streaming === true;
@@ -137,7 +147,11 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
           ariaLabel="Suggestions"
           emphasis="outline"
           id={suggestionsListId}
-          radius={tokens.radii.md}
+          radius={ComponentTokenOverrideResolver.resolveRadius(
+            tokens,
+            "popoverRadius",
+            tokens.radii.md,
+          )}
           role="listbox"
           style={styles.suggestionsFrameStyle}
           testID={props.testId !== undefined ? `${props.testId}-suggestions` : undefined}
@@ -183,7 +197,8 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
       <SurfaceFrame
         emphasis="outline"
         focused={state.inputFocused || state.dragOverFiles}
-        radius={tokens.radii.lg}
+        radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "lg")}
+        state={state.disabled ? "disabled" : "rest"}
         style={styles.composerFrameStyle}
         tier="raised"
         tone={state.dragOverFiles ? "brand" : "neutral"}

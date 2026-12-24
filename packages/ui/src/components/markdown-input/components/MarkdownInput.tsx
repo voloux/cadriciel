@@ -9,10 +9,20 @@ import {
   TextInputPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  InputSurfaceStyleResolver,
+  SegmentedStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { MarkdownInputController } from "../controllers/markdown_input_controller.js";
 import { MarkdownPreview } from "./MarkdownPreview.js";
@@ -36,9 +46,10 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const textareaRef = useRef<unknown>(null);
   const composingRef = useRef(false);
   const tabNodesRef = useRef<Map<MarkdownInputMode, unknown>>(new Map());
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
+  const segmented = SegmentedStyleResolver.resolve({ tokens, schemeTokens, reducedMotion });
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isReadOnly = props.readOnly === true;
@@ -190,11 +201,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             borderBottomColor: schemeTokens.ramps.neutral.step5,
           }}
         >
-          <Box
-            ariaLabel="Editor view mode"
-            role="tablist"
-            style={{ display: "flex", flexDirection: "row", gap: 4 }}
-          >
+          <Box ariaLabel="Editor view mode" role="tablist" style={segmented.trackStyle}>
             {MarkdownInputController.MODE_TABS.map((tab, tabIndex) => {
               const isSelected = activeMode === tab.id;
               return (
@@ -216,40 +223,11 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   }}
                   role="tab"
                   tabIndex={isSelected ? 0 : -1}
-                  style={{
-                    paddingBlock: 4,
-                    paddingInline: 10,
-                    borderRadius: tokens.radii.sm,
-                    borderWidth: 0,
-                    backgroundColor: isSelected ? schemeTokens.ramps.brand.step3 : "transparent",
-                    boxShadow: isSelected
-                      ? `inset 0 -2px 0 ${schemeTokens.ramps.brand.step9}`
-                      : undefined,
-                    cursor: "pointer",
-                    transition: reducedMotion
-                      ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                  }}
+                  style={segmented.resolveSegmentStyle({ selected: isSelected })}
                   testId={props.testId !== undefined ? `${props.testId}-mode-${tab.id}` : undefined}
                   type="button"
                 >
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontSize: tokens.typography.xs.fontSize,
-                      fontWeight: FontWeightStyleResolver.resolve(
-                        isSelected
-                          ? config.typography.weights.semibold
-                          : config.typography.weights.medium,
-                      ),
-                      color: isSelected
-                        ? schemeTokens.ramps.brand.step11
-                        : schemeTokens.ramps.neutral.step11,
-                      transition: reducedMotion
-                        ? undefined
-                        : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                    }}
-                  >
+                  <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
                     {tab.label}
                   </TextPrimitive>
                 </PressablePrimitive>
@@ -298,7 +276,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                     width: 28,
                     height: 28,
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: isShortcutHovered
                       ? schemeTokens.ramps.neutral.step3
@@ -306,7 +284,8 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                     color: isShortcutHovered
                       ? schemeTokens.ramps.neutral.step12
                       : schemeTokens.ramps.neutral.step11,
-                    opacity: shortcutDisabled ? 0.45 : 1,
+                    opacity:
+                      shortcutDisabled && !isDisabled ? config.interaction.disabledOpacity : 1,
                     cursor: shortcutDisabled ? "not-allowed" : "pointer",
                     transform: isShortcutPressed && !reducedMotion ? "scale(0.94)" : undefined,
                     transition: reducedMotion

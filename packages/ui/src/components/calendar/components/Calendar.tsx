@@ -14,7 +14,7 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
-import { TextSlot } from "../../../shared/index.js";
+import { ButtonRadiusResolver, TextSlot } from "../../../shared/index.js";
 import { calendarMonthNames } from "../constants/calendar_month_names.js";
 import { CalendarController } from "../controllers/calendar_controller.js";
 import { CalendarStyleResolver } from "../styles/calendar_style_resolver.js";
@@ -184,7 +184,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               justifyContent: "center",
               width: 32,
               height: 32,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "prev" ? schemeTokens.ramps.neutral.step3 : "transparent",
@@ -227,7 +227,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               gap: tokens.spacing["1"] ?? 4,
               paddingInline: tokens.spacing["2"] ?? 8,
               paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "title" ? schemeTokens.ramps.neutral.step3 : "transparent",
@@ -288,7 +288,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               justifyContent: "center",
               width: 32,
               height: 32,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "next" ? schemeTokens.ramps.neutral.step3 : "transparent",
@@ -687,8 +687,12 @@ export function Calendar(props: CalendarProps): ReactElement {
             const periodKey = `year-${String(cell.year)}`;
             const isHovered = state.hoveredPeriodKey === periodKey;
             let yearBg = "transparent";
+            let yearColor = cell.isCurrentMonth
+              ? schemeTokens.foreground
+              : schemeTokens.foregroundMuted;
             if (isCurrent) {
               yearBg = schemeTokens.ramps[tone].step9;
+              yearColor = schemeTokens.ramps[tone].onSolid;
             } else if (isHovered) {
               yearBg = schemeTokens.ramps.neutral.step3;
             }
@@ -715,8 +719,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   borderRadius: tokens.radii.sm,
                   borderWidth: 0,
                   backgroundColor: yearBg,
-                  color: isCurrent ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
-                  opacity: cell.isCurrentMonth ? 1 : 0.55,
+                  color: yearColor,
                   fontSize: tokens.typography.sm.fontSize,
                   fontVariantNumeric: "tabular-nums",
                   fontWeight: isCurrent ? weights.semibold : weights.regular,
@@ -780,7 +783,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               justifyContent: "center",
               paddingInline: tokens.spacing["2"] ?? 8,
               paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "today"

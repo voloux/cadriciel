@@ -16,6 +16,7 @@ import {
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { ButtonRadiusResolver } from "../../../shared/index.js";
 import { Calendar, CalendarLocaleFormatter } from "../../calendar/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { DateRangePickerController } from "../controllers/date_range_picker_controller.js";
@@ -214,7 +215,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   alignItems: "center",
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1.5"] ?? 6,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor: isSelected ? schemeTokens.ramps[tone].step3 : "transparent",
                   color: isSelected ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground,
@@ -273,7 +274,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 justifyContent: "center",
                 width: 28,
                 height: 28,
-                borderRadius: tokens.radii.sm,
+                borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                 borderWidth: 0,
                 backgroundColor:
                   state.navHovered === "prev" ? schemeTokens.ramps.neutral.step3 : "transparent",
@@ -317,7 +318,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 gap: tokens.spacing["1"] ?? 4,
                 paddingInline: tokens.spacing["2"] ?? 8,
                 paddingBlock: tokens.spacing["1"] ?? 4,
-                borderRadius: tokens.radii.sm,
+                borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                 borderWidth: 0,
                 backgroundColor:
                   state.navHovered === "left-title"
@@ -381,7 +382,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   justifyContent: "center",
                   width: 28,
                   height: 28,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
                     state.navHovered === "next" ? schemeTokens.ramps.neutral.step3 : "transparent",
@@ -439,7 +440,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   gap: tokens.spacing["1"] ?? 4,
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["1"] ?? 4,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
                     state.navHovered === "right-title"
@@ -502,7 +503,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   justifyContent: "center",
                   width: 28,
                   height: 28,
-                  borderRadius: tokens.radii.sm,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
                     state.navHovered === "next" ? schemeTokens.ramps.neutral.step3 : "transparent",
@@ -703,7 +704,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             style={{
               paddingInline: tokens.spacing["2"] ?? 8,
               paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "today"
@@ -752,7 +753,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             style={{
               paddingInline: tokens.spacing["2"] ?? 8,
               paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
                 state.navHovered === "clear" ? schemeTokens.ramps.neutral.step3 : "transparent",

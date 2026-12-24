@@ -6,8 +6,8 @@ import { Box } from "@voloux/ui/primitives";
 import {
   ConcentricRadiusContext,
   SurfaceFrame,
-  useColorScheme,
   useConcentricRadius,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
@@ -31,8 +31,6 @@ import type { CardProps } from "../types/card_props.js";
 export function Card(props: CardProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
   const reducedMotion = useReducedMotion();
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -66,6 +64,13 @@ export function Card(props: CardProps): ReactElement {
   const tone = props.tone ?? (isSelected ? "brand" : "neutral");
   const emphasis = props.emphasis ?? config.defaults.card.emphasis;
   const tier = props.tier ?? config.defaults.card.tier;
+  // The configured card color stands in for the neutral card fill. Toned, solid, and ghost cards ask
+  // for a color (or none) of their own.
+  const fill =
+    tone === "neutral" && emphasis !== "ghost" && props.emphasis !== "solid"
+      ? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.cardBg)
+      : undefined;
+  const { activeTokens: schemeTokens } = useSurfaceContent({ tier, emphasis, tone, fill });
   const resolvedPadding = props.padding ?? tokens.spacing["4"] ?? 16;
   const concentricRadius = useConcentricRadius(0);
   const defaultCardRadius = ComponentTokenOverrideResolver.parseRadiusToken(
@@ -118,10 +123,6 @@ export function Card(props: CardProps): ReactElement {
   );
 
   const surfaceStyle = useMemo(() => {
-    const tokenCardBg =
-      emphasis !== "ghost"
-        ? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.cardBg)
-        : undefined;
     const containerQueryStyle =
       props.containerQuery === true && config.layout.containerQueries
         ? ({ containerType: "inline-size" } as const)
@@ -129,16 +130,10 @@ export function Card(props: CardProps): ReactElement {
     return CardStyleResolver.resolveSurfaceStyle({
       isInteractive,
       isDisabled,
-      style: {
-        ...(tokenCardBg !== undefined ? { backgroundColor: tokenCardBg } : {}),
-        ...containerQueryStyle,
-        ...props.style,
-      },
+      style: { ...containerQueryStyle, ...props.style },
     });
   }, [
-    config.defaults.tokens.cardBg,
     config.layout.containerQueries,
-    emphasis,
     isDisabled,
     isInteractive,
     props.containerQuery,
@@ -222,6 +217,7 @@ export function Card(props: CardProps): ReactElement {
     <SurfaceFrame
       as={props.as ?? "div"}
       emphasis={emphasis}
+      fill={fill}
       id={props.id}
       padding={0}
       radius={resolvedRadius}

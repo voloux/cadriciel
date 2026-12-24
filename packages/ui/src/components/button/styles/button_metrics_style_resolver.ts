@@ -1,5 +1,7 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
+import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+
 import type { ButtonMetrics } from "../types/button_metrics.js";
 import type { ButtonMetricsInput } from "../types/button_metrics_input.js";
 import type { ButtonSize } from "../types/button_size.js";
@@ -57,26 +59,13 @@ export class ButtonMetricsStyleResolver extends BaseStyleResolver<
   };
 
   static resolve(input: ButtonMetricsInput): ButtonMetrics {
-    const { tokens, size, baseSize = 16, shape = "rounded" } = input;
+    const { tokens, size, baseSize = 16 } = input;
     const typo = tokens.typography[size];
     const height = tokens.controlHeights[size];
     const scale = baseSize / 16;
     const fontSize =
       Math.round(ButtonMetricsStyleResolver.#CONTROL_FONT_SIZE_BY_SIZE[size] * scale * 100) / 100;
     const lineHeight = Math.round(fontSize * 1.4);
-
-    let radius = tokens.radii.md;
-    if (size === "xs" || size === "sm") {
-      radius = tokens.radii.sm;
-    } else if (size === "lg" || size === "xl") {
-      radius = tokens.radii.lg;
-    }
-
-    if (shape === "pill") {
-      radius = tokens.radii.full;
-    } else if (shape === "sharp") {
-      radius = 0;
-    }
 
     return {
       height,
@@ -90,8 +79,27 @@ export class ButtonMetricsStyleResolver extends BaseStyleResolver<
         tokens.spacing[ButtonMetricsStyleResolver.#GAP_KEY[size]] ??
         ButtonMetricsStyleResolver.#GAP_FALLBACK[size],
       iconSize: ButtonMetricsStyleResolver.#ICON_SIZE_BY_SIZE[size],
-      radius,
+      radius: ButtonMetricsStyleResolver.#resolveRadius(input),
     };
+  }
+
+  /** An explicit `shape` is exact; otherwise the configured shape and button radius apply. */
+  static #resolveRadius({ tokens, size, shape }: ButtonMetricsInput): number {
+    const { button } = tokens.config.defaults;
+    const resolvedShape = shape ?? button.shape;
+    let radius = tokens.radii.md;
+    if (resolvedShape === "pill") {
+      radius = tokens.radii.full;
+    } else if (resolvedShape === "sharp") {
+      radius = 0;
+    } else if (size === "xs" || size === "sm") {
+      radius = tokens.radii.sm;
+    } else if (size === "lg" || size === "xl") {
+      radius = tokens.radii.lg;
+    }
+    return shape === undefined
+      ? ComponentTokenOverrideResolver.resolveRadius(tokens, "buttonRadius", radius)
+      : radius;
   }
 
   resolve(input: ButtonMetricsInput): ButtonMetrics {

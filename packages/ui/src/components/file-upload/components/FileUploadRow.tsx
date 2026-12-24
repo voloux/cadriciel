@@ -5,10 +5,16 @@ import {
   PressablePrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 import { FileUploadController } from "../controllers/file_upload_controller.js";
 import { formatFileSize } from "../utils/format_file_size.js";
 
@@ -41,7 +47,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
     onDragCancel,
     onKeyboardReorder,
   } = rowProps;
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
   const mediumWeight = FontWeightStyleResolver.resolve(config.typography.weights.medium);
   let dropLineShadow: string | undefined;
   if (showDropLine) {
@@ -232,7 +238,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     width: 26,
                     height: 26,
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     color: schemeTokens.foreground,
@@ -259,7 +265,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     width: 26,
                     height: 26,
                     padding: 0,
-                    borderRadius: tokens.radii.sm,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
                     backgroundColor: "transparent",
                     color: schemeTokens.foregroundMuted,

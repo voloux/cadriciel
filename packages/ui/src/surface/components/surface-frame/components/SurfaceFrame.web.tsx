@@ -26,7 +26,13 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const tone = props.tone ?? "neutral";
   const state = props.state ?? "rest";
   const suppressTransform = props.suppressTransform === true;
-  const contentContext = SurfaceContentController.resolveContext(context, { tier, emphasis, tone });
+  const { fill } = props;
+  const contentContext = SurfaceContentController.resolveContext(context, {
+    tier,
+    emphasis,
+    tone,
+    fill,
+  });
   const contentTokens = contentContext === context ? null : contentContext.activeTokens;
   const emitsContentVars = props.emitContentVars !== false;
 
@@ -138,6 +144,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     ],
   );
 
+  const fillInk =
+    fill !== undefined && contentTokens !== null ? contentTokens.foreground : undefined;
   const computedStyle = useMemo(() => {
     const surfaceStyle = SurfaceFrameController.buildWebSurfaceStyle(
       recipe,
@@ -147,7 +155,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       suppressTransform,
       enableTilt,
       useCssPointerAngle,
-      props.style,
+      SurfaceFrameController.withFill(props.style, fill, fillInk),
     );
     return emitsContentVars
       ? {
@@ -166,6 +174,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     props.style,
     contentTokens,
     emitsContentVars,
+    fill,
+    fillInk,
   ]);
 
   const noiseStyle = useMemo(() => SurfaceFrameController.buildNoiseStyle(recipe), [recipe]);

@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -120,7 +124,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
       gap: tokens.spacing["1"] ?? 4,
       paddingInline: tokens.spacing["2"] ?? 8,
       paddingBlock: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       outlineStyle: "none",
       cursor: "pointer",

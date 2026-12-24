@@ -3,11 +3,22 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { KANBAN_DRAG_SETTLE_TRANSITION } from "../constants/kanban_drag_settle_transition.js";
 import { KanbanBoardController } from "../controllers/kanban_board_controller.js";
 import { KanbanBoardStyleResolver } from "../styles/kanban_board_style_resolver.js";
@@ -29,7 +40,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
   const dndConfig = config.interaction.dragAndDrop;
   const dndEnabled = dndConfig.enabled;
   const activationDistancePx = Math.max(0, dndConfig.activationDistancePx);
@@ -149,7 +160,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
           <SurfaceFrame
             emphasis="soft"
             key={column.id}
-            radius={tokens.radii.lg}
+            radius={ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "lg")}
             ref={(el) => {
               if (el === null) {
                 columnRefs.current.delete(column.id);
@@ -530,7 +541,11 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                     <SurfaceFrame
                       emphasis="outline"
                       focused={state.focusRingCardId === card.id && state.focusedBtnKey === null}
-                      radius={tokens.radii.md}
+                      radius={ComponentTokenOverrideResolver.resolvePartRadius(
+                        tokens,
+                        "cardRadius",
+                        "md",
+                      )}
                       style={{
                         display: "flex",
                         flexDirection: "column",
@@ -622,7 +637,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               height: 24,
                               padding: 0,
                               margin: 0,
-                              borderRadius: tokens.radii.sm,
+                              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                               borderWidth: 0,
                               outlineStyle: "none",
                               backgroundColor:
@@ -688,7 +703,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               height: 24,
                               padding: 0,
                               margin: 0,
-                              borderRadius: tokens.radii.sm,
+                              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                               borderWidth: 0,
                               outlineStyle: "none",
                               backgroundColor:

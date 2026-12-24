@@ -28,6 +28,7 @@ import {
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import {
+  ButtonFillResolver,
   FontWeightStyleResolver,
   IconSlot,
   SurfaceEffectsResolver,
@@ -304,6 +305,14 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                     transition: reducedMotion
                       ? undefined
                       : "padding var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease), gap var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)",
+                    ...ButtonFillResolver.resolve({
+                      tokens,
+                      schemeTokens,
+                      emphasis,
+                      tone,
+                      hasExplicitTone: props.tone !== undefined,
+                      state: fabSurfaceState,
+                    }),
                   }}
                   suppressTransform
                   tier="floating"

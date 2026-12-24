@@ -38,6 +38,12 @@ export interface ColorAxisConfig {
   readonly borderStrong?:
     | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
     | undefined;
+  readonly focusRing?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
+  readonly scrim?:
+    | { readonly light?: ColorInput | undefined; readonly dark?: ColorInput | undefined }
+    | undefined;
   readonly preserveBrandSeed?: boolean | undefined;
   readonly chromaScale?: number | undefined;
   readonly wideGamut?: boolean | undefined;

@@ -3,7 +3,13 @@ import { useMemo, useRef, useState } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, SafeAreaPrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -35,7 +41,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const showLabels = props.showLabels ?? true;
   const useSafeArea = props.safeArea ?? config.layout.safeArea === "auto";
   const tone = props.tone ?? "brand";
-  const isRtl = config.layout.direction === "rtl";
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const modelOptions = { items: props.items, activeId: props.activeId };
   const [state, controller] = useMvcController<BottomTabBarState, BottomTabBarController>(
@@ -219,7 +225,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                 backgroundColor:
                   isActive && !indicator.ready ? schemeTokens.ramps[tone].step3 : "transparent",
                 color: itemColor,
-                opacity: isDisabled ? 0.5 : 1,
+                opacity: isDisabled ? config.interaction.disabledOpacity : 1,
                 transition: !isMotionReduced
                   ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                   : undefined,

@@ -3,7 +3,7 @@ import { ColorSpaceController } from "@voloux/ui/tokens";
 
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { SurfaceRecipeController } from "../../../controllers/surface_recipe_controller.js";
-import { FocusRingShadowResolver } from "../../../utils/focus_ring_shadow_resolver.js";
+import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
 import { NativeSurfaceStyleNormalizer } from "../../../utils/native_surface_style_normalizer.js";
 import { SurfaceFrameModel } from "../models/surface_frame_model.js";
 
@@ -141,6 +141,18 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     return WebStyleNormalizer.normalize(style);
   }
 
+  /** Adds a configured fill and its ink below the caller's own style, which still wins. */
+  static withFill(
+    style: SurfaceFrameProps["style"],
+    fill: string | undefined,
+    ink: string | undefined,
+  ): SurfaceFrameProps["style"] {
+    if (fill === undefined) {
+      return style;
+    }
+    return { backgroundColor: fill, ...(ink === undefined ? {} : { color: ink }), ...style };
+  }
+
   /**
    * Custom properties a surface publishes for its content: its own fill, which separates nested
    * focus rings from the element they surround, and the full color set when the fill needs its own
@@ -159,7 +171,7 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       fill !== undefined &&
       SurfaceFrameController.#OPAQUE_HEX.test(fill)
     ) {
-      Reflect.set(vars, FocusRingShadowResolver.GAP_VAR, fill);
+      Reflect.set(vars, BackdropColorResolver.CSS_VAR, fill);
     }
     return vars;
   }

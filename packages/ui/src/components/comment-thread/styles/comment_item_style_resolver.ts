@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -116,7 +120,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         gap: space1,
         paddingInline: space2,
         paddingBlock: 2,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: resolved ? schemeTokens.ramps.success.step7 : schemeTokens.borderSubtle,
@@ -155,7 +159,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         paddingInline: space2,
         paddingBlock: 2,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: "transparent",
         cursor: "pointer",
@@ -180,7 +184,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         flex: 1,
         paddingInline: space2,
         paddingBlock: space1,
-        borderRadius: tokens.radii.sm,
+        borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm"),
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: schemeTokens.borderSubtle,
@@ -194,10 +198,10 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         paddingInline: space3,
         paddingBlock: space1,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: schemeTokens.ramps.brand.step9,
-        opacity: canSubmitReply ? 1 : 0.45,
+        opacity: canSubmitReply ? 1 : config.interaction.disabledOpacity,
         cursor: canSubmitReply ? "pointer" : "not-allowed",
       },
       replySubmitTextStyle: {
@@ -232,7 +236,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         alignSelf: "flex-start",
         paddingInline: space2,
         paddingBlock: space1,
-        borderRadius: tokens.radii.sm,
+        borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: schemeTokens.borderSubtle,

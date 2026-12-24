@@ -1,6 +1,11 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SegmentedStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -23,6 +28,13 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
     const space4 = tokens.spacing["4"] ?? 16;
     const space5 = tokens.spacing["5"] ?? 20;
 
+    const cycleTrackRadius = ButtonRadiusResolver.resolve(tokens, "lg");
+    const cycleSegmentRadius = TokenCompilerController.computeConcentricRadius(
+      cycleTrackRadius,
+      space1,
+      config.geometry.concentricRadius,
+    );
+
     const resolveCycleButtonStyle = (
       selected: boolean,
       indicatorReady: boolean,
@@ -34,7 +46,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       gap: space1,
       paddingInline: space3,
       paddingBlock: space1,
-      borderRadius: tokens.radii.full,
+      borderRadius: cycleSegmentRadius,
       borderWidth: 0,
       backgroundColor: selected && !indicatorReady ? schemeTokens.ramps.brand.step9 : "transparent",
       cursor: "pointer",
@@ -78,16 +90,16 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         flexDirection: "row",
         alignItems: "center",
-        padding: 4,
-        borderRadius: tokens.radii.full,
-        backgroundColor: schemeTokens.ramps.neutral.step3,
+        padding: space1,
+        borderRadius: cycleTrackRadius,
+        backgroundColor: SegmentedStyleResolver.resolveTrackColor(schemeTokens),
         gap: 4,
       },
       cycleIndicatorBaseStyle: {
         position: "absolute",
         top: 0,
         left: 0,
-        borderRadius: tokens.radii.full,
+        borderRadius: cycleSegmentRadius,
         backgroundColor: schemeTokens.ramps.brand.step9,
         pointerEvents: "none",
         zIndex: 0,

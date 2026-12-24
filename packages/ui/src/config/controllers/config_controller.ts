@@ -269,6 +269,8 @@ export class ConfigController extends BaseController<ResolvedVolouxConfig, Confi
         },
         border: { light: colorAxis.border?.light, dark: colorAxis.border?.dark },
         borderStrong: { light: colorAxis.borderStrong?.light, dark: colorAxis.borderStrong?.dark },
+        focusRing: { light: colorAxis.focusRing?.light, dark: colorAxis.focusRing?.dark },
+        scrim: { light: colorAxis.scrim?.light, dark: colorAxis.scrim?.dark },
         preserveBrandSeed: colorAxis.preserveBrandSeed ?? false,
         chromaScale: colorAxis.chromaScale ?? preset.color.chromaScale,
         wideGamut: colorAxis.wideGamut ?? true,
@@ -347,6 +349,7 @@ export class ConfigController extends BaseController<ResolvedVolouxConfig, Confi
           visibility:
             interactionAxis.focusRing?.visibility ?? preset.interaction.focusRing.visibility,
         },
+        disabledOpacity: interactionAxis.disabledOpacity ?? 0.5,
         haptics: interactionAxis.haptics ?? "standard",
         audio: interactionAxis.audio ?? "none",
         gestures: {
@@ -444,6 +447,11 @@ export class ConfigController extends BaseController<ResolvedVolouxConfig, Confi
           emphasis: defaultsAxis.badge?.emphasis ?? "solid",
           shape: defaultsAxis.badge?.shape ?? "pill",
           textTransform: defaultsAxis.badge?.textTransform ?? "none",
+        },
+        chip: { shape: defaultsAxis.chip?.shape ?? "pill" },
+        link: {
+          tone: defaultsAxis.link?.tone ?? "brand",
+          underline: defaultsAxis.link?.underline ?? "hover",
         },
         tabs: { variant: defaultsAxis.tabs?.variant ?? "underline" },
         avatar: { shape: defaultsAxis.avatar?.shape ?? "circle" },

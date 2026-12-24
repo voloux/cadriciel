@@ -11,7 +11,6 @@ import {
   PricingTableController,
   PricingTableModel,
   PricingTierCardController,
-  PricingTierCardModel,
 } from "../../../../dist/components/pricing-table/index.js";
 
 await describe("PricingTable", async () => {
@@ -114,13 +113,9 @@ await describe("PricingTable", async () => {
     tableController.selectCycle("annual", {});
     assert.equal(tableController.getActiveCycle(), "annual");
 
-    const cardModel = new PricingTierCardModel();
-    const cardController = new PricingTierCardController(cardModel);
-    const prices = cardController.formatDisplayPrices(9.99, 9.99, "USD", "en-US");
+    const prices = PricingTierCardController.formatDisplayPrices(9.99, 9.99, "USD", "en-US");
     assert.equal(prices.exactFormattedPrice, "$9.99");
     assert.equal(prices.isMorphingPrice, false);
-    cardController.setCtaHovered(true);
-    assert.equal(cardModel.getState().ctaHovered, true);
   });
 
   await it("supports SSR rendering", () => {

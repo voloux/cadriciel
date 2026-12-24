@@ -1,7 +1,11 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -32,7 +36,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
       minWidth: 32,
       height: 32,
       paddingInline: tokens.spacing["2"] ?? 8,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 1,
       borderStyle: "solid",
       borderColor:
@@ -44,7 +48,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
           ? schemeTokens.ramps.neutral.step3
           : schemeTokens.canvas,
       color: schemeTokens.foreground,
-      opacity: disabled === true ? 0.45 : 1,
+      opacity: disabled === true ? tokens.config.interaction.disabledOpacity : 1,
       cursor: disabled === true ? "not-allowed" : "pointer",
       outline: "none",
       boxShadow: state.focusedControl === controlId ? focusRingShadow : undefined,
@@ -222,7 +226,10 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         inset: 0,
         pointerEvents: "none",
         borderRadius: tokens.radii.md,
-        boxShadow: `inset 0 0 0 ${String(Math.max(1, config.interaction.focusRing.width))}px ${schemeTokens.focusRing}`,
+        boxShadow: SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+          config.interaction.focusRing,
+          schemeTokens,
+        ),
         zIndex: 6,
       },
       toolbarStyle: {

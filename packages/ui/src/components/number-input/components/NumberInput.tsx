@@ -10,7 +10,11 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { InputSurfaceStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  InputSurfaceStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { NumberInputController } from "../controllers/number_input_controller.js";
 
@@ -485,7 +489,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               width: stepperButtonSize,
               height: stepperButtonSize,
               borderWidth: 0,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               backgroundColor:
                 decHovered && canDecrement ? schemeTokens.ramps.neutral.step3 : "transparent",
               color: canDecrement ? schemeTokens.foreground : schemeTokens.foregroundMuted,
@@ -496,7 +500,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
                   )
                 : undefined,
               outline: "none",
-              opacity: canDecrement ? 1 : 0.4,
+              opacity: canDecrement || isDisabled ? 1 : config.interaction.disabledOpacity,
               cursor: canDecrement ? "pointer" : "not-allowed",
               flexShrink: 0,
               transition: reducedMotion
@@ -670,7 +674,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               width: stepperButtonSize,
               height: stepperButtonSize,
               borderWidth: 0,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               backgroundColor:
                 incHovered && canIncrement ? schemeTokens.ramps.neutral.step3 : "transparent",
               color: canIncrement ? schemeTokens.foreground : schemeTokens.foregroundMuted,
@@ -681,7 +685,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
                   )
                 : undefined,
               outline: "none",
-              opacity: canIncrement ? 1 : 0.4,
+              opacity: canIncrement || isDisabled ? 1 : config.interaction.disabledOpacity,
               cursor: canIncrement ? "pointer" : "not-allowed",
               flexShrink: 0,
               transition: reducedMotion

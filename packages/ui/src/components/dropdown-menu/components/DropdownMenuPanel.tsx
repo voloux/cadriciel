@@ -241,7 +241,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                   borderWidth: 0,
                   backgroundColor: isHighlighted ? highlightedBg : "transparent",
                   color: itemColor,
-                  opacity: isItemDisabled ? 0.5 : 1,
+                  opacity: isItemDisabled ? config.interaction.disabledOpacity : 1,
                   textAlign: "start",
                   width: "100%",
                   boxSizing: "border-box",

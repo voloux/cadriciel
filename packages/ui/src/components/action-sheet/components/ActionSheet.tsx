@@ -25,7 +25,11 @@ import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { ActionSheetController } from "../controllers/action_sheet_controller.js";
 import { StaggeredActionRow } from "./StaggeredActionRow.js";
 
@@ -364,7 +368,11 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
             >
               <SurfaceFrame
                 emphasis="soft"
-                radius={tokens.radii.xl}
+                radius={ComponentTokenOverrideResolver.resolveRadius(
+                  tokens,
+                  "modalRadius",
+                  tokens.radii.xl,
+                )}
                 style={{
                   display: "flex",
                   flexDirection: "column",
@@ -497,9 +505,13 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             outline: "none",
                             boxShadow:
                               focusRingVisible && focusedId === action.id
-                                ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
+                                ? SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+                                    config.interaction.focusRing,
+                                    schemeTokens,
+                                  )
                                 : undefined,
-                            opacity: action.disabled === true ? 0.5 : 1,
+                            opacity:
+                              action.disabled === true ? config.interaction.disabledOpacity : 1,
                             width: "100%",
                             boxSizing: "border-box",
                             transition: !isMotionReduced
@@ -618,9 +630,13 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                             outline: "none",
                             boxShadow:
                               focusRingVisible && focusedId === action.id
-                                ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
+                                ? SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+                                    config.interaction.focusRing,
+                                    schemeTokens,
+                                  )
                                 : undefined,
-                            opacity: action.disabled === true ? 0.5 : 1,
+                            opacity:
+                              action.disabled === true ? config.interaction.disabledOpacity : 1,
                             width: "100%",
                             boxSizing: "border-box",
                             transition: !isMotionReduced
@@ -664,7 +680,11 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
 
               <SurfaceFrame
                 emphasis="soft"
-                radius={tokens.radii.xl}
+                radius={ComponentTokenOverrideResolver.resolveRadius(
+                  tokens,
+                  "modalRadius",
+                  tokens.radii.xl,
+                )}
                 style={{ display: "flex", overflow: "hidden", width: "100%" }}
                 tier="overlay"
                 tone="neutral"
@@ -714,7 +734,10 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                     outline: "none",
                     boxShadow:
                       focusRingVisible && focusedId === cancelRowId
-                        ? `inset 0 0 0 ${String(config.interaction.focusRing.width)}px ${schemeTokens.focusRing}`
+                        ? SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+                            config.interaction.focusRing,
+                            schemeTokens,
+                          )
                         : undefined,
                     width: "100%",
                     boxSizing: "border-box",

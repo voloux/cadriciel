@@ -13,7 +13,10 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { SearchInputController } from "../controllers/search_input_controller.js";
 import { SearchSuggestionRow } from "./SearchSuggestionRow.js";
@@ -321,7 +324,11 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           ariaLabel={props.ariaLabel ?? "Search suggestions"}
           emphasis="soft"
           id={listboxId}
-          radius={tokens.radii.md}
+          radius={ComponentTokenOverrideResolver.resolveRadius(
+            tokens,
+            "popoverRadius",
+            tokens.radii.md,
+          )}
           role="listbox"
           style={{
             position: "absolute",

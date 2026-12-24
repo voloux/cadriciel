@@ -1408,7 +1408,12 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     readonly opacity: number;
   } {
     if (coords.state === "disabled") {
-      return { transformScale: 1, transformTranslateX: 0, transformTranslateY: 0, opacity: 0.48 };
+      return {
+        transformScale: 1,
+        transformTranslateX: 0,
+        transformTranslateY: 0,
+        opacity: config.interaction.disabledOpacity,
+      };
     }
     if (coords.state === "loading") {
       return { transformScale: 1, transformTranslateX: 0, transformTranslateY: 0, opacity: 0.72 };

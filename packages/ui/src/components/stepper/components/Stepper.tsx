@@ -212,7 +212,7 @@ export function Stepper(props: StepperProps): ReactElement {
                   borderWidth: 0,
                   backgroundColor: "transparent",
                   textAlign: "start",
-                  opacity: isStepDisabled ? 0.55 : 1,
+                  opacity: isStepDisabled ? config.interaction.disabledOpacity : 1,
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-step-${step.id}` : undefined}
                 type="button"

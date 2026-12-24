@@ -37,6 +37,10 @@ export interface FlatConfigControls {
   readonly borderDark: string;
   readonly borderStrongLight: string;
   readonly borderStrongDark: string;
+  readonly focusRingColorLight: string;
+  readonly focusRingColorDark: string;
+  readonly scrimLight: string;
+  readonly scrimDark: string;
   readonly preserveBrandSeed: boolean;
 
   // 3. Surface & Optics
@@ -142,6 +146,7 @@ export interface FlatConfigControls {
   readonly focusRingOffset: number;
   readonly focusRingStyle: "solid" | "glow" | "double";
   readonly focusRingVisibility: "keyboard-only" | "always";
+  readonly disabledOpacity: number;
   readonly hapticsIntensity: "none" | "subtle" | "standard" | "crisp";
   readonly audioProfile: "none" | "subtle" | "tactile";
   readonly gesturesEnabled: boolean;
@@ -196,7 +201,7 @@ export interface FlatConfigControls {
   // 10. Component Defaults
   readonly defaultButtonEmphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
   readonly defaultButtonShape: "rounded" | "pill" | "sharp";
-  readonly defaultButtonFontWeight: "medium" | "semibold" | "bold";
+  readonly defaultButtonFontWeight: "regular" | "medium" | "semibold" | "bold";
   readonly defaultButtonTextTransform: "none" | "uppercase";
   readonly defaultInputEmphasis: "solid" | "soft" | "outline" | "ghost" | "glass";
   readonly defaultInputShape: "rounded" | "pill" | "sharp";
@@ -219,6 +224,17 @@ export interface FlatConfigControls {
     | "bottom-center"
     | "bottom-end";
   readonly defaultSwitchShape: "pill" | "rounded" | "sharp";
+  readonly defaultChipShape: "pill" | "rounded" | "sharp";
+  readonly defaultLinkTone:
+    | "neutral"
+    | "brand"
+    | "secondary"
+    | "accent"
+    | "success"
+    | "warning"
+    | "danger"
+    | "info";
+  readonly defaultLinkUnderline: "always" | "hover" | "none";
   readonly defaultFirstDayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   readonly tokenButtonRadius: string;
   readonly tokenInputRadius: string;

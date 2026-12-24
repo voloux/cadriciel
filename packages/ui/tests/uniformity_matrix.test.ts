@@ -4,7 +4,8 @@ import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { StrictMode, createElement } from "react";
+import { StrictMode, act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 
 import { DomTestController } from "@voloux/test-utils";
 import { validPresets } from "@voloux/ui/config";
@@ -516,6 +517,52 @@ await describe("@voloux/ui 126-component cross-preset uniformity matrix", async 
         tree.unmount();
       }
     }
+  });
+
+  await it("renders all 126 components in a right-to-left page exactly as with direction rtl", () => {
+    const samples = buildAllComponentSamples();
+    const renderPage = (direction: "auto" | "ltr" | "rtl"): Map<string, string> => {
+      const env = DomTestController.createDomEnv();
+      env.document.documentElement.setAttribute("dir", "rtl");
+      const container = env.document.createElement("div");
+      env.document.body.append(container);
+      const root = createRoot(container);
+      try {
+        act(() => {
+          root.render(
+            createElement(
+              VolouxProvider,
+              { config: { layout: { direction } } },
+              ...samples.map(([name, element]) =>
+                createElement("section", { key: name, id: name }, element),
+              ),
+            ),
+          );
+        });
+        return new Map(
+          samples.map(([name]) => {
+            const html = env.document.querySelector(`#${name}`)?.innerHTML ?? "";
+            // Generated ids, countdown progress, and the direction attribute itself may differ.
+            return [name, html.replaceAll(/_r_[\da-z]+_| dir="\w+"|width: [\d.]+%/g, "")];
+          }),
+        );
+      } finally {
+        act(() => {
+          root.unmount();
+        });
+        env.dispose();
+      }
+    };
+
+    const explicit = renderPage("rtl");
+    const detected = renderPage("auto");
+    const leftToRight = renderPage("ltr");
+    let mirrored = 0;
+    for (const [name, html] of explicit) {
+      assert.equal(detected.get(name), html, `${name} ignores the direction of the page`);
+      mirrored += leftToRight.get(name) === html ? 0 : 1;
+    }
+    assert.ok(mirrored > 10, "the comparison covers components that mirror their layout");
   });
 
   await it("mounts and rerenders all 126 components under React StrictMode without update loops or style conflicts", () => {

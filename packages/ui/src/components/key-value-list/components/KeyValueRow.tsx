@@ -8,6 +8,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
   TextSlot,
@@ -147,7 +148,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
               height: 24,
               padding: 0,
               margin: 0,
-              borderRadius: tokens.radii.sm,
+              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 1,
               borderStyle: "solid",
               borderColor: copyHovered ? schemeTokens.borderStrong : schemeTokens.borderSubtle,

@@ -141,7 +141,7 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     );
     assert.equal(
       solidRing,
-      `0 0 0 2px var(--vx-focus-ring-gap, ${light.canvas}), 0 0 0 4px ${light.focusRing}`,
+      `0 0 0 2px var(--vx-backdrop, ${light.canvas}), 0 0 0 4px ${light.focusRing}`,
     );
 
     const glowRing = SurfaceEffectsResolver.resolveFocusRingShadow(

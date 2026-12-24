@@ -16,7 +16,11 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { MultiSelectController } from "../controllers/multi_select_controller.js";
 
@@ -329,7 +333,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           paddingBlock: tokens.spacing["1"] ?? 4,
           borderWidth: isBorderless ? 0 : undefined,
           boxSizing: "border-box",
-          opacity: isDisabled ? 0.55 : 1,
+          opacity: isDisabled ? config.interaction.disabledOpacity : 1,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
             emphasis,
             state: triggerSurfaceState,
@@ -559,7 +563,11 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           <SurfaceFrame
             emphasis="soft"
             padding={tokens.spacing["1.5"] ?? 6}
-            radius={tokens.radii.md}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
             style={{
               display: "flex",
               flexDirection: "column",
@@ -823,7 +831,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                             borderRadius: tokens.radii.sm,
                             borderWidth: 0,
                             backgroundColor: optionBg,
-                            opacity: isItemDisabled ? 0.5 : 1,
+                            opacity: isItemDisabled ? config.interaction.disabledOpacity : 1,
                             textAlign: "start",
                             width: "100%",
                             transition: reducedMotion

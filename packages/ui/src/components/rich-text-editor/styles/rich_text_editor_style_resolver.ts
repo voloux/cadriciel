@@ -1,4 +1,8 @@
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle, RichTextInputTheme } from "@voloux/ui/primitives";
@@ -95,13 +99,15 @@ export class RichTextEditorStyleResolver {
   static toolbarButtonStyle(options: {
     readonly active: boolean;
     readonly enabled: boolean;
+    readonly faded: boolean;
     readonly hovered: boolean;
     readonly pressed: boolean;
     readonly reducedMotion: boolean;
     readonly tokens: CompiledTokenSet;
     readonly schemeTokens: SchemeTokenSet;
   }): PrimitiveStyle {
-    const { active, enabled, hovered, pressed, reducedMotion, tokens, schemeTokens } = options;
+    const { active, enabled, faded, hovered, pressed, reducedMotion, tokens, schemeTokens } =
+      options;
     const neutral = schemeTokens.ramps.neutral;
     const brand = schemeTokens.ramps.brand;
     let backgroundColor = "transparent";
@@ -120,11 +126,11 @@ export class RichTextEditorStyleResolver {
       width: 28,
       height: 28,
       padding: 0,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor,
       color,
-      opacity: enabled ? 1 : 0.4,
+      opacity: faded ? tokens.config.interaction.disabledOpacity : 1,
       cursor: enabled ? "pointer" : "not-allowed",
       transform: pressed && enabled && !reducedMotion ? "scale(0.94)" : undefined,
       transition: reducedMotion ? undefined : RichTextEditorStyleResolver.#TRANSITION,
@@ -164,7 +170,7 @@ export class RichTextEditorStyleResolver {
       borderWidth: 1,
       borderStyle: "solid",
       borderColor: invalid ? schemeTokens.ramps.danger.step8 : schemeTokens.borderSubtle,
-      borderRadius: tokens.radii.sm,
+      borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm"),
       backgroundColor: schemeTokens.surface,
       color: schemeTokens.foreground,
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
@@ -188,7 +194,7 @@ export class RichTextEditorStyleResolver {
       borderWidth: primary ? 0 : 1,
       borderStyle: "solid",
       borderColor: schemeTokens.borderSubtle,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       backgroundColor: primary ? schemeTokens.ramps.brand.step9 : "transparent",
       color: primary ? schemeTokens.ramps.brand.onSolid : schemeTokens.foreground,
       fontSize: tokens.typography.sm.fontSize,
@@ -250,7 +256,7 @@ export class RichTextEditorStyleResolver {
     };
   }
 
-  static slashMenuFrameStyle(config: ResolvedVolouxConfig, reducedMotion: boolean): PrimitiveStyle {
+  static slashMenuFrameStyle(direction: "ltr" | "rtl", reducedMotion: boolean): PrimitiveStyle {
     return {
       display: "flex",
       flexDirection: "column",
@@ -258,7 +264,7 @@ export class RichTextEditorStyleResolver {
       padding: 6,
       maxHeight: 320,
       overflowY: "auto",
-      transformOrigin: config.layout.direction === "rtl" ? "top right" : "top left",
+      transformOrigin: direction === "rtl" ? "top right" : "top left",
       animation: reducedMotion
         ? undefined
         : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",

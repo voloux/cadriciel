@@ -27,7 +27,12 @@ import {
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { DomInteractionController, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonFillResolver,
+  ComponentTokenOverrideResolver,
+  DomInteractionController,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { SplitButtonController } from "../controllers/split_button_controller.js";
 
@@ -102,13 +107,8 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
   const metrics = useMemo(
     () =>
-      ButtonMetricsStyleResolver.resolve({
-        tokens,
-        size,
-        baseSize: config.typography.baseSize,
-        shape: config.defaults.button.shape,
-      }),
-    [tokens, size, config.typography.baseSize, config.defaults.button.shape],
+      ButtonMetricsStyleResolver.resolve({ tokens, size, baseSize: config.typography.baseSize }),
+    [tokens, size, config.typography.baseSize],
   );
   const textStyle = useMemo(
     () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),
@@ -278,24 +278,28 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     return base;
   }, [props.style]);
 
-  const dividerColor =
-    emphasis === "solid" ? schemeTokens.ramps[tone].onSolid : schemeTokens.borderSubtle;
-
   const surfaceState = controller.resolveSurfaceState();
+  const configuredFill = ButtonFillResolver.resolve({
+    tokens,
+    schemeTokens,
+    emphasis,
+    tone,
+    hasExplicitTone: props.tone !== undefined,
+    state: "rest",
+  });
+  const solidInk =
+    typeof configuredFill.color === "string"
+      ? configuredFill.color
+      : schemeTokens.ramps[tone].onSolid;
+  const dividerColor = emphasis === "solid" ? solidInk : schemeTokens.borderSubtle;
 
   const hoverOverlay =
     emphasis === "solid"
-      ? ColorSpaceController.formatWithAlpha(
-          ColorSpaceController.parseToOklch(schemeTokens.ramps[tone].onSolid),
-          0.1,
-        )
+      ? ColorSpaceController.formatWithAlpha(ColorSpaceController.parseToOklch(solidInk), 0.1)
       : schemeTokens.ramps.neutral.step3;
   const pressOverlay =
     emphasis === "solid"
-      ? ColorSpaceController.formatWithAlpha(
-          ColorSpaceController.parseToOklch(schemeTokens.foreground),
-          0.12,
-        )
+      ? ColorSpaceController.formatWithAlpha(ColorSpaceController.parseToOklch(solidInk), 0.18)
       : schemeTokens.ramps.neutral.step4;
 
   let primaryBackground = "transparent";
@@ -333,6 +337,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           height: metrics.height,
           boxSizing: "border-box",
           overflow: "hidden",
+          ...configuredFill,
         }}
         suppressTransform
         tier="raised"
@@ -533,7 +538,11 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             emphasis="soft"
             id={menuId}
             padding={tokens.spacing["1"] ?? 4}
-            radius={tokens.radii.md}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
             role="menu"
             style={{ display: "flex", flexDirection: "column", gap: 0 }}
             testID={props.testId !== undefined ? `${props.testId}-menu` : undefined}
@@ -606,7 +615,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                     boxShadow: isItemFocused ? focusRingShadow : undefined,
                     outline: "none",
                     color: itemColor,
-                    opacity: item.disabled === true ? 0.5 : 1,
+                    opacity: item.disabled === true ? config.interaction.disabledOpacity : 1,
                     textAlign: "start",
                     width: "100%",
                     transition: reducedMotion

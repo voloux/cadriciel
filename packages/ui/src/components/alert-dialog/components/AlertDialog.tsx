@@ -27,6 +27,8 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import {
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+  InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver } from "../../button/index.js";
@@ -78,7 +80,6 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
     tokens,
     size: "md",
     baseSize: config.typography.baseSize,
-    shape: config.defaults.button.shape,
   }).radius;
   const actionFontWeight = FontWeightStyleResolver.resolve(
     config.typography.weights[config.defaults.button.fontWeight],
@@ -305,15 +306,11 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     id={titleId}
                     style={{
                       margin: 0,
-                      fontFamily:
-                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                      fontSize: tokens.typography.lg.fontSize,
-                      lineHeight: `${String(tokens.typography.lg.lineHeight)}px`,
+                      ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
                       fontWeight: FontWeightStyleResolver.resolve(
                         config.typography.weights.semibold,
                       ),
                       color: schemeTokens.foreground,
-                      textWrap: config.typography.textWrapHeadings,
                     }}
                   >
                     {props.title}
@@ -401,7 +398,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                       width: "100%",
                       height: tokens.controlHeights.md,
                       paddingInline: tokens.spacing["3"] ?? 12,
-                      borderRadius: tokens.radii.md,
+                      borderRadius: InputSurfaceStyleResolver.resolvePartRadius(tokens),
                       borderWidth: 1,
                       borderStyle: "solid",
                       borderColor: schemeTokens.borderStrong,
@@ -547,7 +544,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     borderRadius: actionRadius,
                     backgroundColor: "transparent",
                     outline: "none",
-                    opacity: isConfirmBlocked ? 0.5 : 1,
+                    opacity: isConfirmBlocked ? config.interaction.disabledOpacity : 1,
                     transform:
                       pressedAction === "confirm" && !isMotionReduced && !isConfirmBlocked
                         ? `scale(${String(config.interaction.press.scale)})`

@@ -3,7 +3,7 @@ export interface ComponentDefaultsConfig {
     | {
         readonly emphasis?: "solid" | "soft" | "outline" | "ghost" | "glass" | undefined;
         readonly shape?: "rounded" | "pill" | "sharp" | undefined;
-        readonly fontWeight?: "medium" | "semibold" | "bold" | undefined;
+        readonly fontWeight?: "regular" | "medium" | "semibold" | "bold" | undefined;
         readonly textTransform?: "none" | "uppercase" | undefined;
       }
     | undefined;
@@ -27,6 +27,22 @@ export interface ComponentDefaultsConfig {
         readonly emphasis?: "solid" | "soft" | "outline" | undefined;
         readonly shape?: "pill" | "rounded" | "sharp" | undefined;
         readonly textTransform?: "none" | "uppercase" | undefined;
+      }
+    | undefined;
+  readonly chip?: { readonly shape?: "pill" | "rounded" | "sharp" | undefined } | undefined;
+  readonly link?:
+    | {
+        readonly tone?:
+          | "neutral"
+          | "brand"
+          | "secondary"
+          | "accent"
+          | "success"
+          | "warning"
+          | "danger"
+          | "info"
+          | undefined;
+        readonly underline?: "always" | "hover" | "none" | undefined;
       }
     | undefined;
   readonly tabs?:

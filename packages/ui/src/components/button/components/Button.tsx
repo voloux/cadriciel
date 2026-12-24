@@ -8,13 +8,13 @@ import {
   SurfaceFrame,
   useLiveAnnouncer,
   useVolouxConfig,
-  useVolouxTokens,
+  useVolouxContext,
 } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { ButtonFillResolver } from "../../../shared/index.js";
 import { ButtonGroupContext } from "../../button-group/index.js";
 import { ButtonController } from "../controllers/button_controller.js";
 import { ButtonMetricsStyleResolver } from "../styles/button_metrics_style_resolver.js";
@@ -29,7 +29,7 @@ import type { ButtonProps } from "../types/button_props.js";
 
 export function Button(props: ButtonProps): ReactElement {
   const config = useVolouxConfig();
-  const tokens = useVolouxTokens();
+  const { tokens, activeTokens } = useVolouxContext();
   const { messages } = useVolouxMessages();
   const { announce } = useLiveAnnouncer();
   const group = useContext(ButtonGroupContext);
@@ -43,6 +43,8 @@ export function Button(props: ButtonProps): ReactElement {
     emphasis === "soft" || emphasis === "outline" || emphasis === "ghost" ? "neutral" : "brand";
   const resolvedTone =
     props.success === true ? "success" : (props.tone ?? group?.tone ?? defaultTone);
+  const hasExplicitTone =
+    props.success === true || props.tone !== undefined || group?.tone !== undefined;
   const size = props.size ?? group?.size ?? "md";
   const isDisabled =
     props.disabled === true || props.accessibleDisabled === true || group?.disabled === true;
@@ -51,7 +53,6 @@ export function Button(props: ButtonProps): ReactElement {
     props.accessibleDisabled === true || props.focusableWhenDisabled === true;
   const isEffectivelyDisabled = isDisabled || isLoading;
   const isAttached = group?.attached === true;
-  const resolvedShape = props.shape ?? config.defaults.button.shape;
 
   const prevLoadingRef = useRef(isLoading);
   useEffect(() => {
@@ -76,9 +77,9 @@ export function Button(props: ButtonProps): ReactElement {
         tokens,
         size,
         baseSize: config.typography.baseSize,
-        shape: resolvedShape,
+        shape: props.shape,
       }),
-    [tokens, size, config.typography.baseSize, resolvedShape],
+    [tokens, size, config.typography.baseSize, props.shape],
   );
   const textStyle = useMemo(
     () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),
@@ -194,10 +195,6 @@ export function Button(props: ButtonProps): ReactElement {
     const paddingInlineEnd = hasTrailingChrome
       ? Math.max(4, metrics.paddingInline - opticalPull)
       : metrics.paddingInline;
-    const tokenButtonBg =
-      emphasis !== "ghost" && emphasis !== "outline"
-        ? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.buttonBg)
-        : undefined;
     const base: PrimitiveStyle = {
       position: "relative",
       overflow: "hidden",
@@ -218,7 +215,14 @@ export function Button(props: ButtonProps): ReactElement {
       fontWeight: textStyle.fontWeight,
       textTransform: textStyle.textTransform,
       whiteSpace: "nowrap",
-      ...(tokenButtonBg !== undefined ? { backgroundColor: tokenButtonBg } : {}),
+      ...ButtonFillResolver.resolve({
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone: resolvedTone,
+        hasExplicitTone,
+        state: surfaceState,
+      }),
     };
 
     if (props.style !== undefined) {
@@ -226,7 +230,11 @@ export function Button(props: ButtonProps): ReactElement {
     }
     return base;
   }, [
-    config.defaults.tokens.buttonBg,
+    tokens,
+    activeTokens,
+    resolvedTone,
+    hasExplicitTone,
+    surfaceState,
     config.geometry.opticalIconPadding,
     emphasis,
     hasLabel,
@@ -290,15 +298,7 @@ export function Button(props: ButtonProps): ReactElement {
   // to <body> when a focused button enters its pending state.
   const nativeDisabled = isDisabled && !isFocusableWhenDisabled;
   const ariaDisabled = isEffectivelyDisabled && !nativeDisabled;
-  let resolvedRadius = metrics.radius;
-  if (isAttached) {
-    resolvedRadius = 0;
-  } else if (props.shape === undefined) {
-    resolvedRadius = ComponentTokenOverrideResolver.parseRadiusToken(
-      config.defaults.tokens.buttonRadius,
-      metrics.radius,
-    );
-  }
+  const resolvedRadius = isAttached ? 0 : metrics.radius;
 
   return (
     <Box

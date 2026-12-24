@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -28,24 +32,15 @@ export class HeadingStyleResolver extends BaseStyleResolver<HeadingStyleInput, H
     const scale = tokens.typography[scaleKey];
     const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
     const color = tone !== undefined ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground;
-    const fontFamily = config.typography.fontFamily[config.typography.roles.heading].join(", ");
     const weightValue =
       level <= 2 ? config.typography.weights.bold : config.typography.weights.semibold;
-    const letterSpacingValue = config.typography.headingLetterSpacing ?? scale.letterSpacing;
-    const textTransform =
-      config.typography.headingTransform === "uppercase" ? "uppercase" : undefined;
 
     const baseHeadingStyle: PrimitiveStyle = {
       margin: 0,
-      fontFamily,
-      fontSize: scale.fontSize,
-      lineHeight: `${String(scale.lineHeight)}px`,
-      letterSpacing: `${String(letterSpacingValue)}em`,
+      ...HeadingTextStyleResolver.resolve(config, scale),
       fontWeight: FontWeightStyleResolver.resolve(weightValue),
       color,
       textAlign: align,
-      textTransform,
-      textWrap: "balance",
     };
 
     const headingStyle: PrimitiveStyle =
@@ -68,7 +63,7 @@ export class HeadingStyleResolver extends BaseStyleResolver<HeadingStyleInput, H
       alignItems: "center",
       gap: tokens.spacing["1"] ?? 4,
       padding: tokens.spacing["1"] ?? 4,
-      borderRadius: tokens.radii.sm,
+      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: "transparent",
       color: anchorColor,
