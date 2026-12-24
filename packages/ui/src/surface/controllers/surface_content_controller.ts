@@ -3,6 +3,7 @@ import { ColorSpaceController, ContrastGuardModel } from "@voloux/ui/tokens";
 
 import type { CSSProperties } from "react";
 
+import type { InheritedTextStyle } from "@voloux/ui/core";
 import type { CompiledTokenSet, SchemeTokenSet, SemanticTone, TonalRamp } from "@voloux/ui/tokens";
 
 import type { SurfaceContentInput } from "../types/surface_content_input.js";
@@ -141,6 +142,23 @@ export class SurfaceContentController {
     context: TContext,
   ): TContext | VolouxContextValue {
     return context === null ? context : (SurfaceContentController.#origins.get(context) ?? context);
+  }
+
+  /**
+   * The text style of content that stands on the page itself. React Native has no cascade to take
+   * it from.
+   */
+  static resolvePageTextStyle({
+    config,
+    activeTokens,
+  }: Pick<VolouxContextValue, "activeTokens" | "config">): InheritedTextStyle {
+    const { typography } = config;
+    return {
+      color: activeTokens.foreground,
+      fontFamily: typography.fontFamily[typography.roles.body].join(", "),
+      fontSize: typography.baseSize,
+      fontWeight: typography.weights.regular,
+    };
   }
 
   /** CSS custom properties that stylesheet rules (placeholders, default focus outlines) rely on. */

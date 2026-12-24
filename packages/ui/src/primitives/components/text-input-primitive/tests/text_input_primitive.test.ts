@@ -6,7 +6,44 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 
 import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
-import { TextInputPrimitive } from "../../../../../dist/primitives/components/text-input-primitive/index.web.js";
+import {
+  TextInputPrimitive,
+  TextInputPrimitiveController,
+} from "../../../../../dist/primitives/components/text-input-primitive/index.web.js";
+
+const LINE_HEIGHT = 20;
+
+function growingBox(value: string): ReturnType<typeof createElement> {
+  return createElement(TextInputPrimitive, {
+    testId: "notes",
+    multiline: true,
+    autoGrow: true,
+    value,
+    onChangeText: () => {},
+  });
+}
+
+/** The test DOM has no layout. Here, each line of a text box is as tall as `LINE_HEIGHT`. */
+function layOutTextBoxes(node: HTMLElement): () => void {
+  const prototype: unknown = Object.getPrototypeOf(node);
+  assert.ok(typeof prototype === "object" && prototype !== null);
+  Object.defineProperties(prototype, {
+    offsetWidth: { configurable: true, get: () => 200 },
+    offsetHeight: { configurable: true, get: () => 2 },
+    clientHeight: { configurable: true, get: () => 0 },
+    scrollHeight: {
+      configurable: true,
+      get(this: HTMLTextAreaElement) {
+        return this.value.split("\n").length * LINE_HEIGHT;
+      },
+    },
+  });
+  return () => {
+    for (const key of ["offsetWidth", "offsetHeight", "clientHeight", "scrollHeight"]) {
+      Reflect.deleteProperty(prototype, key);
+    }
+  };
+}
 
 await describe("TextInputPrimitive", async () => {
   await it("handles single-line, secureTextEntry, multiline, ARIA attributes, and onSubmit", () => {
@@ -106,5 +143,70 @@ await describe("TextInputPrimitive", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("gets as tall as its text with `autoGrow`, and smaller again", () => {
+    const tree = DomTestController.renderWeb(growingBox(""));
+    const node = tree.getByTestId("notes");
+    const restore = layOutTextBoxes(node);
+    try {
+      const heights = ["one", "one\ntwo\nthree", "one"].map((text) => {
+        tree.rerender(growingBox(text));
+        return node.style.height;
+      });
+      // The borders belong to the height, and the copy that is measured is gone.
+      assert.deepEqual(heights, ["22px", "62px", "22px"]);
+      assert.equal(tree.queryAll("textarea").length, 1);
+    } finally {
+      restore();
+      tree.unmount();
+    }
+  });
+
+  await it("leaves the height of a box alone that does not grow", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(TextInputPrimitive, {
+        testId: "notes",
+        multiline: true,
+        style: { height: 80 },
+      }),
+    );
+    const node = tree.getByTestId("notes");
+    const restore = layOutTextBoxes(node);
+    try {
+      tree.rerender(
+        createElement(TextInputPrimitive, {
+          testId: "notes",
+          multiline: true,
+          style: { height: 80 },
+          value: "one\ntwo\nthree\nfour\nfive",
+          onChangeText: () => {},
+        }),
+      );
+      assert.equal(node.style.height, "80px");
+      assert.equal(node.getAttribute("data-vx-autogrow"), null);
+    } finally {
+      restore();
+      tree.unmount();
+    }
+  });
+
+  await it("reads the height of its rows on React Native from the text and the padding", () => {
+    assert.equal(
+      TextInputPrimitiveController.resolveNativeRowsHeight(3, {
+        lineHeight: 20,
+        paddingVertical: 8,
+        borderWidth: 1,
+      }),
+      78,
+    );
+    assert.equal(
+      TextInputPrimitiveController.resolveNativeRowsHeight(2, {
+        fontSize: 15,
+        padding: 4,
+        paddingBottom: 10,
+      }),
+      50,
+    );
   });
 });

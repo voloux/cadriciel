@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  NativeFlowResolver,
+  NativeLengthResolver,
+  NativeStyleNormalizer,
+} from "../../../../dist/core/native-style/index.js";
+
+import type { NativeFlow } from "../../../../dist/core/native-style/index.js";
+
+const BLOCK = NativeFlowResolver.resolve({});
+const ROW = NativeFlowResolver.resolve({ display: "flex" });
+const HUGGING_ROW = NativeFlowResolver.resolve({ display: "flex", width: "fit-content" });
+const HUGGING_COLUMN = NativeFlowResolver.resolve({
+  display: "flex",
+  flexDirection: "column",
+  width: "fit-content",
+});
+const TALL_COLUMN = NativeFlowResolver.resolve({
+  display: "flex",
+  flexDirection: "column",
+  height: 400,
+});
+const SCROLLING_ROW = NativeFlowResolver.resolve({ display: "flex", overflowX: "auto" });
+
+function viewStyleOf(style: object, flow?: NativeFlow): Record<string, unknown> {
+  return NativeStyleNormalizer.normalize(style, "ltr", undefined, flow).viewStyle;
+}
+
+await describe("NativeStyleNormalizer", async () => {
+  await it("maps logical properties and lets single sides win over `inset`", () => {
+    assert.deepEqual(
+      viewStyleOf({ insetInlineStart: 4, marginInlineEnd: "8px", paddingBlock: 2 }),
+      { start: 4, marginEnd: 8, paddingVertical: 2 },
+    );
+    assert.deepEqual(viewStyleOf({ inset: 0, top: 12 }), { right: 0, bottom: 0, left: 0, top: 12 });
+  });
+
+  await it("starts from the defaults of CSS", () => {
+    assert.deepEqual(viewStyleOf({ display: "inline-flex" }), {
+      display: "flex",
+      flexDirection: "row",
+    });
+    assert.deepEqual(viewStyleOf({ position: "sticky", top: 0 }), { position: "relative", top: 0 });
+    assert.deepEqual(viewStyleOf({ visibility: "hidden" }), { opacity: 0, pointerEvents: "none" });
+    assert.deepEqual(viewStyleOf({ minWidth: 0 }), { minWidth: 0, flexShrink: 1 });
+    assert.deepEqual(viewStyleOf({ minWidth: 0, flex: 1 }), { minWidth: 0, flex: 1 });
+  });
+
+  await it("does not align wrapping items by their baseline, which would cut off the last line", () => {
+    assert.deepEqual(viewStyleOf({ display: "flex", flexWrap: "wrap", alignItems: "baseline" }), {
+      display: "flex",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "flex-end",
+      alignContent: "stretch",
+    });
+  });
+
+  await it("leaves out what React Native does not know", () => {
+    assert.deepEqual(
+      viewStyleOf({
+        "--vx-accent": "#ffffff",
+        borderInlineEndStyle: "solid",
+        cursor: "pointer",
+        gridTemplateColumns: "1fr",
+        height: "min-content",
+        maxWidth: "calc(100% - 8px)",
+        overflowWrap: "anywhere",
+        transition: "opacity 1s",
+        whiteSpace: "nowrap",
+      }),
+      {},
+    );
+  });
+
+  await it("reads lengths that depend on the window", () => {
+    const { viewStyle } = NativeStyleNormalizer.normalize(
+      { maxHeight: "calc(100dvh - 48px)", width: "50vw" },
+      "ltr",
+      NativeLengthResolver.buildVariables({ width: 400, height: 800 }),
+    );
+    assert.deepEqual(viewStyle, { maxHeight: 752, width: 200 });
+  });
+
+  await it("draws gradients, except those that move", () => {
+    const backgroundImage = "linear-gradient(#ffffff, #000000)";
+    assert.deepEqual(viewStyleOf({ backgroundImage }), {
+      experimental_backgroundImage: backgroundImage,
+    });
+    assert.deepEqual(viewStyleOf({ backgroundImage, animation: "vx-shimmer 1s infinite" }), {});
+  });
+
+  await it("reads transforms", () => {
+    assert.deepEqual(viewStyleOf({ transform: "translate3d(4px, -50%, 0) scale(0.9)" }), {
+      transform: [{ translateX: 4 }, { translateY: "-50%" }, { scale: 0.9 }],
+    });
+    assert.deepEqual(viewStyleOf({ transform: "rotate(45deg) scaleX(-1)" }), {
+      transform: [{ rotate: "45deg" }, { scaleX: -1 }],
+    });
+  });
+
+  await it("reads the shorthands of `flex`", () => {
+    assert.deepEqual(viewStyleOf({ flex: "none" }), { flexGrow: 0, flexShrink: 0 });
+    assert.deepEqual(viewStyleOf({ flex: "auto" }), { flexGrow: 1, flexShrink: 1 });
+    assert.deepEqual(viewStyleOf({ flex: "2 0 120px" }), {
+      flexGrow: 2,
+      flexShrink: 0,
+      flexBasis: 120,
+    });
+    assert.deepEqual(viewStyleOf({ flex: 1 }, ROW), { flex: 1 });
+    assert.deepEqual(viewStyleOf({ flex: 1 }, HUGGING_ROW), { flexShrink: 1 });
+  });
+
+  await it("keeps items from filling a container that is as wide as its content", () => {
+    assert.deepEqual(viewStyleOf({ width: "100%" }, ROW), { width: "100%" });
+    assert.deepEqual(viewStyleOf({ width: "100%" }, HUGGING_ROW), { flexShrink: 1 });
+    assert.deepEqual(viewStyleOf({ width: "100%" }, HUGGING_COLUMN), { alignSelf: "stretch" });
+    assert.deepEqual(viewStyleOf({ position: "absolute", width: "100%" }, HUGGING_ROW), {
+      position: "absolute",
+      width: "100%",
+    });
+    assert.deepEqual(viewStyleOf({ flexGrow: 1 }, HUGGING_ROW), {});
+  });
+
+  await it("keeps inline boxes as wide as their content in a block", () => {
+    assert.deepEqual(viewStyleOf({ display: "inline-flex" }, BLOCK), {
+      display: "flex",
+      flexDirection: "row",
+      alignSelf: "flex-start",
+    });
+    assert.equal(viewStyleOf({ display: "inline-flex" }, TALL_COLUMN).alignSelf, undefined);
+    assert.equal(viewStyleOf({ display: "inline-flex", width: 40 }, BLOCK).alignSelf, undefined);
+  });
+
+  await it("takes heights in percent from containers with a height only", () => {
+    assert.deepEqual(viewStyleOf({ height: "100%" }, TALL_COLUMN), {
+      height: "100%",
+      flexShrink: 1,
+    });
+    assert.deepEqual(viewStyleOf({ height: "100%" }, BLOCK), {});
+    assert.deepEqual(viewStyleOf({ height: "100%", minHeight: 80 }, BLOCK), { minHeight: 80 });
+    assert.deepEqual(viewStyleOf({ position: "absolute", height: "100%" }, BLOCK), {
+      position: "absolute",
+      height: "100%",
+    });
+  });
+
+  await it("turns the basis of an item into its size where the container scrolls", () => {
+    assert.deepEqual(viewStyleOf({ flexBasis: 260 }, SCROLLING_ROW), { width: 260 });
+    assert.deepEqual(viewStyleOf({ flexBasis: 260 }, ROW), { flexBasis: 260 });
+  });
+});

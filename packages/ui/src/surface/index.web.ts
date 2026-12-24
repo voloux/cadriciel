@@ -1,3 +1,6 @@
+export { CssVariableResolver, InheritedTextStyleContext } from "@voloux/ui/core";
+
+export { ContentLayout } from "./components/content-layout/index.web.js";
 export {
   InteractiveSurface,
   InteractiveSurfaceController,
@@ -16,7 +19,6 @@ export {
 } from "./components/voloux-provider/index.web.js";
 export { VolouxThemeScript } from "./components/voloux-theme-script/index.js";
 export { ConcentricRadiusContext } from "./context/concentric_radius_context.js";
-export { InheritedTextStyleContext } from "./context/inherited_text_style_context.js";
 export { LiveAnnouncerContext } from "./context/live_announcer_context.js";
 export { SurfaceBackdropContext } from "./context/surface_backdrop_context.js";
 export { VolouxContext } from "./context/voloux_context.js";
@@ -42,12 +44,13 @@ export { BreakpointModel } from "./models/breakpoint_model.js";
 export { SurfaceRecipeModel } from "./models/surface_recipe_model.js";
 export { ThemeModel } from "./models/theme_model.js";
 export { BackdropColorResolver } from "./utils/backdrop_color_resolver.js";
-export { CssVariableResolver } from "./utils/css_variable_resolver.js";
 export { FocusRingShadowResolver } from "./utils/focus_ring_shadow_resolver.js";
 export { NativeSurfaceStyleNormalizer } from "./utils/native_surface_style_normalizer.js";
 export { ScopedCssVarsView } from "./views/scoped_css_vars_view.js";
 export { ThemeInitScriptView } from "./views/theme_init_script_view.js";
 
+export type { InheritedTextStyle } from "@voloux/ui/core";
+export type { ContentLayoutProps } from "./components/content-layout/index.web.js";
 export type {
   InteractiveSurfaceProps,
   InteractiveSurfaceState,
@@ -69,7 +72,6 @@ export type {
 export type { VolouxThemeScriptProps } from "./components/voloux-theme-script/index.js";
 export type { BreakpointName } from "./types/breakpoint_name.js";
 export type { BreakpointState } from "./types/breakpoint_state.js";
-export type { InheritedTextStyle } from "./types/inherited_text_style.js";
 export type { ProviderTheme } from "./types/provider_theme.js";
 export type { ScopedCssVarsInput } from "./types/scoped_css_vars_input.js";
 export type { SurfaceContentInput } from "./types/surface_content_input.js";

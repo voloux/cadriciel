@@ -1,6 +1,7 @@
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 import { Modal } from "react-native";
 
+import { InheritedTextStyleContext, NativeFlowContext, SCREEN_FLOW } from "@voloux/ui/core";
 import {
   ConcentricRadiusContext,
   SurfaceBackdropContext,
@@ -15,6 +16,12 @@ import type { PortalPrimitiveProps } from "../types/portal_primitive_props.js";
 export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
   // A portal leaves the surface it is declared in, so it goes back to the page theme.
   const pageContext = SurfaceContentController.resolvePageContext(useContext(VolouxContext));
+
+  const textStyle = useMemo(
+    () =>
+      pageContext === null ? null : SurfaceContentController.resolvePageTextStyle(pageContext),
+    [pageContext],
+  );
 
   if (props.visible === false) {
     return null;
@@ -34,7 +41,11 @@ export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
     >
       <VolouxContext value={pageContext}>
         <ConcentricRadiusContext value={null}>
-          <SurfaceBackdropContext value={null}>{props.children}</SurfaceBackdropContext>
+          <SurfaceBackdropContext value={null}>
+            <InheritedTextStyleContext value={textStyle}>
+              <NativeFlowContext value={SCREEN_FLOW}>{props.children}</NativeFlowContext>
+            </InheritedTextStyleContext>
+          </SurfaceBackdropContext>
         </ConcentricRadiusContext>
       </VolouxContext>
     </Modal>

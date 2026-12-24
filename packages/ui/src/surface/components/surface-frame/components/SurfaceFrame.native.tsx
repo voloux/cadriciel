@@ -1,20 +1,27 @@
 import { useContext, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
+import {
+  InheritedTextStyleContext,
+  NativeFlowContext,
+  NativeScrollStyleResolver,
+} from "@voloux/ui/core";
+
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
-import { InheritedTextStyleContext } from "../../../context/inherited_text_style_context.js";
 import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { useSurfaceVariables } from "../../../hooks/use-surface-variables/index.js";
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
+import { ContentLayout } from "../../content-layout/components/ContentLayout.native.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
 
 import type { ReactElement } from "react";
 import type { ViewStyle } from "react-native";
 
-import type { InheritedTextStyle } from "../../../types/inherited_text_style.js";
+import type { InheritedTextStyle } from "@voloux/ui/core";
+
 import type { SurfaceFrameProps } from "../types/surface_frame_props.js";
 
 export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
@@ -31,6 +38,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const suppressTransform = props.suppressTransform === true;
   const { fill } = props;
   const surfaceVariables = useSurfaceVariables();
+  const flow = useContext(NativeFlowContext);
   const contentContext = SurfaceContentController.resolveContext(context, {
     tier,
     emphasis,
@@ -85,20 +93,24 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       : undefined;
   const nativeStyle = useMemo<ViewStyle>(
     () =>
-      SurfaceFrameController.buildNativeSurfaceStyle(
-        recipe,
-        config,
-        activeTokens,
-        scheme,
-        tone,
-        emphasis,
-        state,
-        props.focused,
-        props.padding,
-        suppressTransform,
-        SurfaceFrameController.withFill(props.style, fill, undefined),
-        StyleSheet.hairlineWidth,
-        surfaceVariables,
+      NativeScrollStyleResolver.resolveFrame(
+        props.style ?? {},
+        SurfaceFrameController.buildNativeSurfaceStyle(
+          recipe,
+          config,
+          activeTokens,
+          scheme,
+          tone,
+          emphasis,
+          state,
+          props.focused,
+          props.padding,
+          suppressTransform,
+          SurfaceFrameController.withFill(props.style, fill, undefined),
+          StyleSheet.hairlineWidth,
+          surfaceVariables,
+          flow,
+        ),
       ),
     [
       recipe,
@@ -114,7 +126,12 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       props.style,
       fill,
       surfaceVariables,
+      flow,
     ],
+  );
+  const contentStyle = useMemo(
+    () => (props.padding === undefined ? props.style : { padding: props.padding, ...props.style }),
+    [props.padding, props.style],
   );
 
   const contentBackdrop = useMemo(
@@ -138,7 +155,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
         <ConcentricRadiusContext value={recipe.innerRadius}>
           <SurfaceBackdropContext value={contentBackdrop}>
             <InheritedTextStyleContext value={inheritedTextStyle}>
-              {props.children}
+              <ContentLayout style={contentStyle}>{props.children}</ContentLayout>
             </InheritedTextStyleContext>
           </SurfaceBackdropContext>
         </ConcentricRadiusContext>

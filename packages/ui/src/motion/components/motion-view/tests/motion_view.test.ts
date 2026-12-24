@@ -213,7 +213,12 @@ await describe("MotionView", async () => {
       backdropFilter: "blur(8px)",
       padding: 12,
     });
-    assert.deepEqual(cleaned, { backgroundColor: "#ffffff", padding: 12 });
+    assert.deepEqual(cleaned, {
+      backgroundColor: "#ffffff",
+      overflow: "scroll",
+      padding: 12,
+      position: "absolute",
+    });
 
     const scaled = MotionViewController.computeScaledSpring(
       { stiffness: 400, damping: 40, mass: 1 },

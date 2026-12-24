@@ -1345,10 +1345,11 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
     assert.equal(normalized.start, 4);
     assert.equal(normalized.borderTopStartRadius, 6);
     assert.equal(normalized.opacity, 0.9);
+    assert.equal(normalized.position, "relative", "a sticky surface scrolls with its content");
+    assert.deepEqual(normalized.transform, [{ translateY: 4 }]);
 
     for (const stripped of [
       "display",
-      "position",
       "cursor",
       "boxShadow",
       "backdropFilter",
@@ -1357,7 +1358,6 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
       "borderTopStyle",
       "color",
       "fontSize",
-      "transform",
       "width",
       "height",
       "backgroundColor",

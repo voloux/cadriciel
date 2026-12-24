@@ -1,7 +1,8 @@
 import { useCallback, useContext, useMemo } from "react";
 import { Linking, Pressable } from "react-native";
 
-import { InheritedTextStyleContext, useSurfaceVariables } from "@voloux/ui/surface";
+import { NativeFlowContext } from "@voloux/ui/core";
+import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { PressablePrimitiveController } from "../controllers/pressable_primitive_controller.js";
@@ -40,7 +41,6 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     children,
   } = props;
 
-  const parentInheritedText = useContext(InheritedTextStyleContext);
   const isEffectivelyDisabled = PressablePrimitiveController.isEffectivelyDisabled(
     disabled,
     ariaDisabled,
@@ -106,32 +106,13 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   }, [isEffectivelyDisabled, onLongPress]);
 
   const surfaceVariables = useSurfaceVariables();
-  const normalized = useMemo(
-    () => NativeStyleNormalizerController.normalizeViewStyle(style, "ltr", surfaceVariables),
-    [style, surfaceVariables],
-  );
-  const nativeStyle: ViewStyle | undefined = style !== undefined ? normalized.viewStyle : undefined;
-
-  const hasExtractedText = Object.keys(normalized.extractedTextStyle).length > 0;
-  const mergedTextStyle = useMemo(
-    () =>
-      hasExtractedText
-        ? NativeStyleNormalizerController.mergeInheritedTextStyle(
-            parentInheritedText,
-            normalized.extractedTextStyle,
-          )
-        : null,
-    [hasExtractedText, parentInheritedText, normalized.extractedTextStyle],
+  const flow = useContext(NativeFlowContext);
+  const nativeStyle = useMemo<ViewStyle | undefined>(
+    () => NativeStyleNormalizerController.normalizeFrameStyle(style, surfaceVariables, flow),
+    [style, surfaceVariables, flow],
   );
 
   const accessibilityRole: AccessibilityRole | undefined = a11y.accessibilityRole;
-
-  const content =
-    mergedTextStyle !== null ? (
-      <InheritedTextStyleContext value={mergedTextStyle}>{children}</InheritedTextStyleContext>
-    ) : (
-      children
-    );
 
   return (
     <Pressable
@@ -154,7 +135,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       style={nativeStyle}
       testID={testId}
     >
-      {content}
+      <ContentLayout style={style}>{children}</ContentLayout>
     </Pressable>
   );
 }

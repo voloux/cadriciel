@@ -1,5 +1,8 @@
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { Platform, SafeAreaView, StatusBar, View } from "react-native";
+
+import { NativeFlowContext } from "@voloux/ui/core";
+import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { SafeAreaPrimitiveController } from "../controllers/safe_area_primitive_controller.js";
@@ -15,10 +18,19 @@ export function SafeAreaPrimitive(props: SafeAreaPrimitiveProps): ReactElement {
   const includeTop = SafeAreaPrimitiveController.includesTopEdge(edges);
   const useSafeAreaView = SafeAreaPrimitiveController.shouldUseNativeSafeAreaView(edges);
 
+  const surfaceVariables = useSurfaceVariables();
+  const flow = useContext(NativeFlowContext);
   const nativeStyle: ViewStyle | undefined = useMemo(() => {
     const base =
       style !== undefined
-        ? { ...NativeStyleNormalizerController.normalizeViewStyle(style).viewStyle }
+        ? {
+            ...NativeStyleNormalizerController.normalizeViewStyle(
+              style,
+              "ltr",
+              surfaceVariables,
+              flow,
+            ).viewStyle,
+          }
         : {};
     const statusBarHeight =
       Platform.OS === "android" && includeTop ? (StatusBar.currentHeight ?? 0) : 0;
@@ -30,19 +42,21 @@ export function SafeAreaPrimitive(props: SafeAreaPrimitiveProps): ReactElement {
     }
 
     return Object.keys(base).length > 0 ? base : undefined;
-  }, [style, includeTop]);
+  }, [style, includeTop, surfaceVariables, flow]);
+
+  const content = <ContentLayout style={style}>{children}</ContentLayout>;
 
   if (useSafeAreaView) {
     return (
       <SafeAreaView style={nativeStyle} testID={testId}>
-        {children}
+        {content}
       </SafeAreaView>
     );
   }
 
   return (
     <View style={nativeStyle} testID={testId}>
-      {children}
+      {content}
     </View>
   );
 }

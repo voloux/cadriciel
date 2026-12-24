@@ -1,7 +1,8 @@
 import { useCallback, useContext, useMemo } from "react";
 import { View } from "react-native";
 
-import { InheritedTextStyleContext, useSurfaceVariables } from "@voloux/ui/surface";
+import { NativeFlowContext } from "@voloux/ui/core";
+import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { BoxController } from "../controllers/box_controller.js";
@@ -13,8 +14,6 @@ import type { BoxProps } from "../types/box_props.js";
 
 export function Box(props: BoxProps): ReactElement {
   const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick } = props;
-
-  const parentInheritedText = useContext(InheritedTextStyleContext);
 
   const a11y = useMemo(
     () =>
@@ -49,23 +48,10 @@ export function Box(props: BoxProps): ReactElement {
   );
 
   const surfaceVariables = useSurfaceVariables();
-  const normalized = useMemo(
-    () => NativeStyleNormalizerController.normalizeViewStyle(props.style, "ltr", surfaceVariables),
-    [props.style, surfaceVariables],
-  );
-  const nativeStyle: ViewStyle | undefined =
-    props.style !== undefined ? normalized.viewStyle : undefined;
-
-  const hasExtractedText = Object.keys(normalized.extractedTextStyle).length > 0;
-  const mergedTextStyle = useMemo(
-    () =>
-      hasExtractedText
-        ? NativeStyleNormalizerController.mergeInheritedTextStyle(
-            parentInheritedText,
-            normalized.extractedTextStyle,
-          )
-        : null,
-    [hasExtractedText, parentInheritedText, normalized.extractedTextStyle],
+  const flow = useContext(NativeFlowContext);
+  const nativeStyle = useMemo<ViewStyle | undefined>(
+    () => NativeStyleNormalizerController.normalizeFrameStyle(props.style, surfaceVariables, flow),
+    [props.style, surfaceVariables, flow],
   );
 
   const hasPointerHandlers =
@@ -118,15 +104,6 @@ export function Box(props: BoxProps): ReactElement {
 
   const accessibilityRole: AccessibilityRole | undefined = a11y.accessibilityRole;
 
-  const content =
-    mergedTextStyle !== null ? (
-      <InheritedTextStyleContext value={mergedTextStyle}>
-        {props.children}
-      </InheritedTextStyleContext>
-    ) : (
-      props.children
-    );
-
   return (
     <View
       accessibilityElementsHidden={props.ariaHidden}
@@ -151,7 +128,7 @@ export function Box(props: BoxProps): ReactElement {
       style={nativeStyle}
       testID={props.testId}
     >
-      {content}
+      <ContentLayout style={props.style}>{props.children}</ContentLayout>
     </View>
   );
 }

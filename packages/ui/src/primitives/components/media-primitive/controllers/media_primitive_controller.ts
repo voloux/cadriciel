@@ -2,6 +2,8 @@ import { BaseController } from "@voloux/ui/core";
 
 import { MediaPrimitiveModel } from "../models/media_primitive_model.js";
 
+import type { NativeViewport } from "@voloux/ui/core";
+
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { MediaPrimitiveProps } from "../types/media_primitive_props.js";
 import type { MediaPrimitiveState } from "../types/media_primitive_state.js";
@@ -27,6 +29,17 @@ export class MediaPrimitiveController extends BaseController<
     objectFit: MediaPrimitiveProps["objectFit"],
   ): "cover" | "contain" | "stretch" | "center" {
     return MediaPrimitiveModel.resolveNativeResizeMode(objectFit);
+  }
+
+  static needsNaturalSize(style: Readonly<Record<string, unknown>>): boolean {
+    return MediaPrimitiveModel.needsNaturalSize(style);
+  }
+
+  static resolveNaturalSizeStyle(
+    natural: NativeViewport,
+    style: Readonly<Record<string, unknown>>,
+  ): Readonly<Record<string, number>> {
+    return MediaPrimitiveModel.resolveNaturalSizeStyle(natural, style);
   }
 
   static hasSource(src: string): boolean {

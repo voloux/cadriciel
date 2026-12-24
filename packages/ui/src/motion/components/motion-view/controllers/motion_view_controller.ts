@@ -1,11 +1,13 @@
 import { defaultMotionProfiles } from "@voloux/ui/config";
 
 import { BaseController, WebStyleNormalizer } from "../../../../core/mvc/index.js";
+import { NativeStyleNormalizer } from "../../../../core/native-style/index.js";
 import { MotionTimingController } from "../../../controllers/motion_timing_controller.js";
 import { MotionViewModel } from "../models/motion_view_model.js";
 
 import type { CSSProperties } from "react";
 
+import type { NativeFlow } from "../../../../core/native-style/index.js";
 import type { MotionConfigContextValue } from "../../../types/motion_config_context_value.js";
 import type { SpringConfig } from "../../../types/spring_config.js";
 import type { MotionViewProps } from "../types/motion_view_props.js";
@@ -13,45 +15,6 @@ import type { MotionViewState } from "../types/motion_view_state.js";
 
 export class MotionViewController extends BaseController<MotionViewState, MotionViewModel> {
   static readonly #DEFAULT_OPACITY_DURATION_MS = 160;
-
-  static readonly #WEB_ONLY_STYLE_KEYS: ReadonlySet<string> = new Set([
-    "animation",
-    "animationDelay",
-    "animationFillMode",
-    "animationPlayState",
-    "transformOrigin",
-    "clipPath",
-    "filter",
-    "gridTemplateColumns",
-    "gridTemplateRows",
-    "borderInlineEndStyle",
-    "borderInlineStartStyle",
-    "borderTopStyle",
-    "borderBottomStyle",
-    "borderLeftStyle",
-    "borderRightStyle",
-    "verticalAlign",
-    "visibility",
-    "perspective",
-    "scrollBehavior",
-    "touchAction",
-    "whiteSpace",
-    "userSelect",
-    "cursor",
-    "boxSizing",
-    "outline",
-    "outlineOffset",
-    "wordBreak",
-    "textOverflow",
-    "scrollbarWidth",
-    "boxShadow",
-    "backdropFilter",
-    "WebkitBackdropFilter",
-    "backgroundImage",
-    "transition",
-    "transitionDelay",
-    "willChange",
-  ]);
 
   constructor(options: {
     readonly props: MotionViewProps;
@@ -196,39 +159,16 @@ export class MotionViewController extends BaseController<MotionViewState, Motion
     return style !== undefined ? WebStyleNormalizer.normalize({ ...style, ...base }) : base;
   }
 
+  /** `MotionView` sets the transform itself, so the one in the style is left out. */
   static cleanNativeStyle(
     style: CSSProperties | Readonly<Record<string, unknown>> | undefined,
+    flow?: NativeFlow,
   ): Record<string, unknown> | undefined {
     if (style === undefined) {
       return undefined;
     }
-
-    const cleaned: Record<string, unknown> = {};
-    const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(style);
-
-    for (const [key, value] of entries) {
-      if (value === undefined || MotionViewController.#WEB_ONLY_STYLE_KEYS.has(key)) {
-        continue;
-      }
-      if (key === "display" && value !== "flex" && value !== "none") {
-        continue;
-      }
-      if (key === "position" && (value === "fixed" || value === "sticky")) {
-        continue;
-      }
-      if (key === "overflow" && value === "auto") {
-        continue;
-      }
-      if (key === "borderStyle" && value === "none") {
-        continue;
-      }
-      if (key === "transform" && typeof value === "string") {
-        continue;
-      }
-      cleaned[key] = value;
-    }
-
-    return cleaned;
+    const { viewStyle } = NativeStyleNormalizer.normalize(style, "ltr", undefined, flow);
+    return Object.fromEntries(Object.entries(viewStyle).filter(([key]) => key !== "transform"));
   }
 
   static computeScaledSpring(

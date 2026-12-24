@@ -23,6 +23,39 @@ export class TextInputPrimitiveController extends BaseController<
     return style !== undefined ? WebStyleNormalizer.normalize(style) : undefined;
   }
 
+  /** Makes a text box as tall as its text. Its own `minHeight` and `maxHeight` still apply. */
+  static fitHeight(node: HTMLTextAreaElement): void {
+    const { offsetWidth, parentNode } = node;
+    if (parentNode === null || !(offsetWidth > 0)) {
+      return;
+    }
+    // Measured on a copy, because the box itself would have to collapse and move the page with it.
+    const copy = node.ownerDocument.createElement("textarea");
+    copy.className = node.className;
+    copy.style.cssText = node.style.cssText;
+    Object.assign(copy.style, {
+      boxSizing: "border-box",
+      height: "0",
+      minHeight: "0",
+      overflow: "hidden",
+      position: "absolute",
+      transition: "none",
+      visibility: "hidden",
+      width: `${String(offsetWidth)}px`,
+    });
+    copy.placeholder = node.placeholder;
+    copy.value = node.value;
+    parentNode.append(copy);
+    const height = copy.scrollHeight + copy.offsetHeight - copy.clientHeight;
+    copy.remove();
+    node.style.setProperty("height", `${String(height)}px`);
+  }
+
+  /** The height of `rows` lines on React Native, where only Android knows such a property. */
+  static resolveNativeRowsHeight(rows: number, style: Readonly<Record<string, unknown>>): number {
+    return TextInputPrimitiveModel.resolveNativeRowsHeight(rows, style);
+  }
+
   static resolveWebInputType(
     secureTextEntry: boolean | undefined,
     inputType: TextInputPrimitiveProps["inputType"],

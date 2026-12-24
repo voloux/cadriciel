@@ -204,6 +204,21 @@ export class InteractiveSurfaceController extends BaseController<
     };
   }
 
+  /**
+   * The style of the outer element on React Native, which the frame fills. Like a `<button>`, it is
+   * an inline box unless it is a block or has a display of its own.
+   */
+  static resolveNativeOuterStyle(
+    { pressableStyle, frameStyle }: SplitNativeStyles,
+    isBlock = false,
+  ): Record<string, unknown> {
+    return {
+      ...pressableStyle,
+      display: isBlock ? "flex" : (frameStyle?.display ?? "inline-flex"),
+      flexDirection: "column",
+    };
+  }
+
   static buildButtonResetStyle(
     layout: SplitWebStyles,
     isNativelyDisabled: boolean,

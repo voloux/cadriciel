@@ -17,6 +17,7 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
     scrollbar,
     style,
     contentStyle,
+    minContentWidth,
     id,
     role,
     ariaLabel,
@@ -76,7 +77,8 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
   const isScrollable = ScrollViewPrimitiveController.isContainerScrollable(containerStyle);
   const resolvedTabIndex = tabIndex ?? (isScrollable ? 0 : undefined);
   const cssContainerStyle: CSSProperties = containerStyle;
-  const innerStyle: CSSProperties | undefined = contentStyle;
+  const innerStyle: CSSProperties | undefined =
+    minContentWidth === undefined ? contentStyle : { minWidth: minContentWidth, ...contentStyle };
 
   return (
     <div

@@ -233,6 +233,8 @@ declare module "react-native" {
 
   export interface ScrollViewProps extends ViewProps {
     readonly horizontal?: boolean | undefined;
+    readonly alwaysBounceHorizontal?: boolean | undefined;
+    readonly alwaysBounceVertical?: boolean | undefined;
     readonly showsHorizontalScrollIndicator?: boolean | undefined;
     readonly showsVerticalScrollIndicator?: boolean | undefined;
     readonly contentContainerStyle?: StyleProp<ViewStyle> | undefined;
@@ -272,7 +274,13 @@ declare module "react-native" {
   export const TextInput: ComponentType<TextInputProps>;
   export const ScrollView: ComponentType<ScrollViewProps>;
   export const Modal: ComponentType<ModalProps>;
-  export const Image: ComponentType<ImageProps>;
+  export const Image: ComponentType<ImageProps> & {
+    readonly getSize: (
+      uri: string,
+      success: (width: number, height: number) => void,
+      failure?: (error: unknown) => void,
+    ) => void;
+  };
 
   export const StyleSheet: {
     readonly create: <T extends Record<string, ViewStyle | TextStyle | ImageStyle>>(styles: T) => T;
@@ -327,6 +335,8 @@ declare module "react-native" {
       handler: (dims: { readonly window: ScaledSize; readonly screen: ScaledSize }) => void,
     ) => EmitterSubscription;
   };
+
+  export function useWindowDimensions(): ScaledSize;
 
   export const Keyboard: {
     readonly addListener: (

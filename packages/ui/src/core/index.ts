@@ -62,6 +62,22 @@ export {
   WebStyleNormalizer,
   useMvcController,
 } from "./mvc/index.js";
+export {
+  CssVariableResolver,
+  InheritedTextStyleContext,
+  NativeFlowContext,
+  NativeFlowResolver,
+  NativeGradientReader,
+  NativeGridController,
+  NativeGridTemplateParser,
+  NativeLengthResolver,
+  NativeScrollStyleResolver,
+  NativeStyleNormalizer,
+  NativeTextStyleResolver,
+  NativeTextWrapper,
+  NativeViewportContext,
+  SCREEN_FLOW,
+} from "./native-style/index.js";
 export { OtpController, OtpModel } from "./otp/index.js";
 export { OverlayStackController, OverlayStackModel } from "./overlay-stack/index.js";
 export { RangeController, RangeModel } from "./range/index.js";
@@ -165,6 +181,22 @@ export type {
   PresentationState,
   TemporalState,
 } from "./mvc/index.js";
+export type {
+  CssTextStyle,
+  InheritedTextStyle,
+  NativeFlow,
+  NativeFlowStyle,
+  NativeGridCell,
+  NativeGridItems,
+  NativeGridPlan,
+  NativeGridRow,
+  NativeGridStyle,
+  NativeGridTemplate,
+  NativeGridTrack,
+  NativeScrollAxis,
+  NativeViewport,
+  NormalizedNativeStyle,
+} from "./native-style/index.js";
 export type { OtpChangeResult, OtpOptions, OtpState } from "./otp/index.js";
 export type { OverlayStackRecord } from "./overlay-stack/index.js";
 export type { RangeOptions, RangeState, RangeValues } from "./range/index.js";

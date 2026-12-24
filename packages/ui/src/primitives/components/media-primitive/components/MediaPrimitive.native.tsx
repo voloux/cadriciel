@@ -1,5 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Image, View } from "react-native";
+
+import { useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { MediaPrimitiveController } from "../controllers/media_primitive_controller.js";
@@ -7,12 +9,18 @@ import { MediaPrimitiveController } from "../controllers/media_primitive_control
 import type { ReactElement } from "react";
 import type { ImageStyle } from "react-native";
 
+import type { NativeViewport } from "@voloux/ui/core";
+
 import type { MediaPrimitiveProps } from "../types/media_primitive_props.js";
 
 export function MediaPrimitive(props: MediaPrimitiveProps): ReactElement {
   const { src, alt, width, height, objectFit, decorative, testId, style, onLoad, onError } = props;
 
-  const nativeStyle: ImageStyle = useMemo(() => {
+  const surfaceVariables = useSurfaceVariables();
+  const [naturalSize, setNaturalSize] = useState<NativeViewport | null>(null);
+  const hasSource = MediaPrimitiveController.hasSource(src);
+
+  const givenStyle: Readonly<Record<string, unknown>> = useMemo(() => {
     const base: Record<string, unknown> = {};
     if (width !== undefined) {
       base.width = width;
@@ -21,14 +29,52 @@ export function MediaPrimitive(props: MediaPrimitiveProps): ReactElement {
       base.height = height;
     }
     if (style !== undefined) {
-      return { ...base, ...NativeStyleNormalizerController.normalizeViewStyle(style).viewStyle };
+      const { viewStyle } = NativeStyleNormalizerController.normalizeViewStyle(
+        style,
+        "ltr",
+        surfaceVariables,
+      );
+      return { ...base, ...viewStyle };
     }
     return base;
-  }, [width, height, style]);
+  }, [width, height, style, surfaceVariables]);
+
+  const needsNaturalSize = hasSource && MediaPrimitiveController.needsNaturalSize(givenStyle);
+
+  useEffect(() => {
+    if (!needsNaturalSize) {
+      return undefined;
+    }
+    let isCurrent = true;
+    Image.getSize(
+      src,
+      (naturalWidth, naturalHeight) => {
+        if (isCurrent) {
+          setNaturalSize({ width: naturalWidth, height: naturalHeight });
+        }
+      },
+      () => {
+        if (isCurrent) {
+          onError?.();
+        }
+      },
+    );
+    return (): void => {
+      isCurrent = false;
+    };
+  }, [needsNaturalSize, onError, src]);
+
+  const nativeStyle: ImageStyle =
+    needsNaturalSize && naturalSize !== null
+      ? {
+          ...givenStyle,
+          ...MediaPrimitiveController.resolveNaturalSizeStyle(naturalSize, givenStyle),
+        }
+      : givenStyle;
 
   const isDecorative = decorative === true;
 
-  if (!MediaPrimitiveController.hasSource(src)) {
+  if (!hasSource) {
     return (
       <View
         accessibilityElementsHidden={isDecorative}

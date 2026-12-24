@@ -11,7 +11,10 @@ export interface TextInputPrimitiveProps {
   readonly disabled?: boolean | undefined;
   readonly readOnly?: boolean | undefined;
   readonly multiline?: boolean | undefined;
+  /** The height of a multiline box in lines of text. */
   readonly rows?: number | undefined;
+  /** Makes a multiline box as tall as its text, between `minHeight` and `maxHeight`. */
+  readonly autoGrow?: boolean | undefined;
   readonly secureTextEntry?: boolean | undefined;
   readonly inputType?:
     | "text"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { TextInputPrimitiveController } from "../controllers/text_input_primitive_controller.js";
 
@@ -23,6 +23,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     readOnly,
     multiline,
     rows,
+    autoGrow,
     secureTextEntry,
     inputType,
     inputMode,
@@ -76,11 +77,20 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     [ref],
   );
 
+  const growsWithText = multiline === true && autoGrow === true;
+  const fitHeight = useCallback((): void => {
+    const node = nodeRef.current;
+    if (growsWithText && node !== null && "rows" in node) {
+      TextInputPrimitiveController.fitHeight(node);
+    }
+  }, [growsWithText]);
+
   const handleChange = useCallback(
     (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
+      fitHeight();
       onChangeText?.(event.currentTarget.value);
     },
-    [onChangeText],
+    [fitHeight, onChangeText],
   );
 
   const handlePaste = useCallback(
@@ -154,10 +164,33 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
 
   const cssStyle: CSSProperties | undefined = TextInputPrimitiveController.resolveWebStyle(style);
 
+  // A new value, font, or padding all change the height.
+  useLayoutEffect(fitHeight);
+
+  // A narrower box needs more lines.
+  useEffect(() => {
+    const node = nodeRef.current;
+    if (!growsWithText || node === null || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    let width = node.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (node.offsetWidth !== width) {
+        width = node.offsetWidth;
+        fitHeight();
+      }
+    });
+    observer.observe(node);
+    return (): void => {
+      observer.disconnect();
+    };
+  }, [growsWithText, fitHeight]);
+
   if (multiline === true) {
     return (
       <textarea
         {...(dataAttributes ?? {})}
+        data-vx-autogrow={growsWithText ? "true" : undefined}
         aria-activedescendant={ariaActiveDescendant}
         aria-controls={ariaControls}
         aria-describedby={ariaDescribedBy}
@@ -190,7 +223,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         required={required}
         role={role}
         rows={rows}
-        style={cssStyle}
+        style={growsWithText ? { boxSizing: "border-box", ...cssStyle } : cssStyle}
         translate={translate}
         value={value}
       />

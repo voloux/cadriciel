@@ -7,7 +7,10 @@ import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
-import { ScrollViewPrimitive } from "../../../../../dist/primitives/components/scroll-view-primitive/index.web.js";
+import {
+  ScrollViewPrimitive,
+  ScrollViewPrimitiveController,
+} from "../../../../../dist/primitives/components/scroll-view-primitive/index.web.js";
 
 await describe("ScrollViewPrimitive", async () => {
   await it("renders horizontal overflow styles and contentStyle wrapper", () => {
@@ -59,5 +62,49 @@ await describe("ScrollViewPrimitive", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("keeps wide content wide with `minContentWidth`", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        ScrollViewPrimitive,
+        { minContentWidth: 960, testId: "table", style: { overflowX: "auto" } },
+        createElement(Box, { testId: "rows" }, "Rows"),
+      ),
+    );
+    try {
+      assert.equal(tree.getByTestId("rows").parentElement?.style.minWidth, "960px");
+      assert.equal(tree.getByTestId("table").style.overflowX, "auto");
+      assert.equal(tree.getByTestId("table").style.overflowY, "auto");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("reports both ways of two nested scroll views together", () => {
+    const controller = new ScrollViewPrimitiveController();
+    const reported: object[] = [];
+    const onScroll = (metrics: object): void => {
+      reported.push(metrics);
+    };
+    const down = {
+      offsetX: 0,
+      offsetY: 50,
+      contentWidth: 960,
+      contentHeight: 800,
+      viewportWidth: 960,
+      viewportHeight: 400,
+    };
+    const across = {
+      offsetX: 120,
+      offsetY: 0,
+      contentWidth: 960,
+      contentHeight: 400,
+      viewportWidth: 320,
+      viewportHeight: 400,
+    };
+    controller.recordAxisScroll(down, "vertical", onScroll);
+    controller.recordAxisScroll(across, "horizontal", onScroll);
+    assert.deepEqual(reported, [down, { ...down, offsetX: 120, viewportWidth: 320 }]);
   });
 });

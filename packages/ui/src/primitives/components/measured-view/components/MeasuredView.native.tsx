@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useContext, useMemo, useRef } from "react";
 import { View } from "react-native";
 
-import { useMvcController } from "@voloux/ui/core";
-import { useSurfaceVariables } from "@voloux/ui/surface";
+import { NativeFlowContext, useMvcController } from "@voloux/ui/core";
+import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { MeasuredViewController } from "../controllers/measured_view_controller.js";
@@ -15,6 +15,7 @@ import type { MeasuredViewProps } from "../types/measured_view_props.js";
 export function MeasuredView(props: MeasuredViewProps): ReactElement {
   const { ref, style, id, testId, onMeasure, children } = props;
   const nodeRef = useRef<unknown>(null);
+  const flow = useContext(NativeFlowContext);
   const [, controller] = useMvcController(() => new MeasuredViewController());
 
   const assignRef = useCallback(
@@ -62,12 +63,8 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
 
   const surfaceVariables = useSurfaceVariables();
   const nativeStyle: ViewStyle | undefined = useMemo(
-    () =>
-      style !== undefined
-        ? NativeStyleNormalizerController.normalizeViewStyle(style, "ltr", surfaceVariables)
-            .viewStyle
-        : undefined,
-    [style, surfaceVariables],
+    () => NativeStyleNormalizerController.normalizeFrameStyle(style, surfaceVariables, flow),
+    [style, surfaceVariables, flow],
   );
 
   return (
@@ -77,10 +74,10 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
       nativeID={id}
       onLayout={onMeasure !== undefined ? handleLayout : undefined}
       ref={assignRef}
-      style={nativeStyle}
+      style={flow.axis === "row" ? [{ flexShrink: 1 }, nativeStyle] : nativeStyle}
       testID={testId}
     >
-      {children}
+      <ContentLayout style={style}>{children}</ContentLayout>
     </View>
   );
 }

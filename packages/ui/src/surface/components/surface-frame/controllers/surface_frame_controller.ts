@@ -1,4 +1,4 @@
-import { BaseController, WebStyleNormalizer } from "@voloux/ui/core";
+import { BaseController, NativeGradientReader, WebStyleNormalizer } from "@voloux/ui/core";
 import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
@@ -10,6 +10,7 @@ import { SurfaceFrameModel } from "../models/surface_frame_model.js";
 import type { CSSProperties } from "react";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
+import type { NativeFlow } from "@voloux/ui/core";
 import type { CompiledTokenSet, SchemeTokenSet, SemanticTone } from "@voloux/ui/tokens";
 
 import type { SurfaceCoordinates } from "../../../types/surface_coordinates.js";
@@ -340,6 +341,7 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     extraStyle: SurfaceFrameProps["style"],
     hairlineWidth: number,
     surfaceVariables?: Readonly<Record<string, string>>,
+    flow?: NativeFlow,
   ): Record<string, unknown> {
     const style: Record<string, unknown> = {
       position: "relative",
@@ -349,6 +351,11 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       ),
       borderRadius: recipe.borderRadius,
     };
+
+    const gradient = NativeGradientReader.read(recipe.specularGradient);
+    if (gradient !== undefined) {
+      style.experimental_backgroundImage = gradient;
+    }
 
     if (padding !== undefined) {
       style.padding = padding;
@@ -401,7 +408,11 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     }
 
     if (extraStyle !== undefined) {
-      const normalizedExtra = NativeSurfaceStyleNormalizer.normalize(extraStyle, surfaceVariables);
+      const normalizedExtra = NativeSurfaceStyleNormalizer.normalize(
+        extraStyle,
+        surfaceVariables,
+        flow,
+      );
       return { ...style, ...normalizedExtra };
     }
     return style;

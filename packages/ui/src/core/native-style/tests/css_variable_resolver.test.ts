@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-  CssVariableResolver,
-  NativeSurfaceStyleNormalizer,
-} from "../../../dist/surface/index.web.js";
+import { CssVariableResolver } from "../../../../dist/core/native-style/index.js";
+import { NativeSurfaceStyleNormalizer } from "../../../../dist/surface/index.web.js";
 
 await describe("CssVariableResolver", async () => {
   await it("prefers a known variable, then the fallback", () => {

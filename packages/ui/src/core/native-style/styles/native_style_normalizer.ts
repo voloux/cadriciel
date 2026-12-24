@@ -1,0 +1,479 @@
+import { BaseStyleResolver } from "../../mvc/styles/base_style_resolver.js";
+import { CssVariableResolver } from "../utils/css_variable_resolver.js";
+import { NativeGradientReader } from "../utils/native_gradient_reader.js";
+import { NativeFlowResolver } from "./native_flow_resolver.js";
+import { NativeLengthResolver } from "./native_length_resolver.js";
+import { NativeTextStyleResolver } from "./native_text_style_resolver.js";
+
+import type { CssTextStyle } from "../types/css_text_style.js";
+import type { NativeFlow } from "../types/native_flow.js";
+import type { NormalizedNativeStyle } from "../types/normalized_native_style.js";
+
+/**
+ * Turns a web style into one React Native lays out the same way: it maps logical properties, reads
+ * CSS lengths and transforms, leaves out what React Native does not know, and adds the defaults in
+ * which the two differ.
+ */
+export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedNativeStyle> {
+  static readonly #WEB_ONLY_KEYS: ReadonlySet<string> = new Set([
+    "anchorName",
+    "boxDecorationBreak",
+    "boxShadow",
+    "boxSizing",
+    "clipPath",
+    "colorScheme",
+    "containerName",
+    "containerType",
+    "cursor",
+    "fieldSizing",
+    "filter",
+    "fontOpticalSizing",
+    "interpolateSize",
+    "justifyItems",
+    "justifySelf",
+    "listStyle",
+    "maskComposite",
+    "maskImage",
+    "objectFit",
+    "order",
+    "overflowWrap",
+    "overflowX",
+    "overflowY",
+    "perspective",
+    "positionAnchor",
+    "positionTryFallbacks",
+    "resize",
+    "scrollBehavior",
+    "scrollbarWidth",
+    "textDecorationColor",
+    "textDecorationThickness",
+    "textOverflow",
+    "textUnderlineOffset",
+    "textWrap",
+    "touchAction",
+    "transformOrigin",
+    "userSelect",
+    "verticalAlign",
+    "whiteSpace",
+    "willChange",
+    "wordBreak",
+  ]);
+  static readonly #WEB_ONLY_PREFIX =
+    /^(?:--|Webkit|animation|backdrop|background(?!Color)|grid|outline|transition)/u;
+  static readonly #SIDE_BORDER_STYLE = /^border.+Style$/u;
+
+  static readonly #LOGICAL_KEYS: Readonly<Record<string, string>> = {
+    borderBlockEndColor: "borderBottomColor",
+    borderBlockEndWidth: "borderBottomWidth",
+    borderBlockStartColor: "borderTopColor",
+    borderBlockStartWidth: "borderTopWidth",
+    borderEndEndRadius: "borderBottomEndRadius",
+    borderEndStartRadius: "borderBottomStartRadius",
+    borderInlineEndColor: "borderEndColor",
+    borderInlineEndWidth: "borderEndWidth",
+    borderInlineStartColor: "borderStartColor",
+    borderInlineStartWidth: "borderStartWidth",
+    borderStartEndRadius: "borderTopEndRadius",
+    borderStartStartRadius: "borderTopStartRadius",
+    insetBlockEnd: "bottom",
+    insetBlockStart: "top",
+    insetInlineEnd: "end",
+    insetInlineStart: "start",
+    marginBlock: "marginVertical",
+    marginBlockEnd: "marginBottom",
+    marginBlockStart: "marginTop",
+    marginInline: "marginHorizontal",
+    marginInlineEnd: "marginEnd",
+    marginInlineStart: "marginStart",
+    paddingBlock: "paddingVertical",
+    paddingBlockEnd: "paddingBottom",
+    paddingBlockStart: "paddingTop",
+    paddingInline: "paddingHorizontal",
+    paddingInlineEnd: "paddingEnd",
+    paddingInlineStart: "paddingStart",
+  };
+  /** Each `inset` shorthand with the sides it sets, unless the style sets that side itself. */
+  static readonly #INSETS: ReadonlyArray<
+    readonly [string, ReadonlyArray<readonly [string, readonly string[]]>]
+  > = [
+    [
+      "inset",
+      [
+        ["top", ["top"]],
+        ["right", ["right"]],
+        ["bottom", ["bottom"]],
+        ["left", ["left"]],
+      ],
+    ],
+    [
+      "insetInline",
+      [
+        ["start", ["insetInlineStart"]],
+        ["end", ["insetInlineEnd"]],
+      ],
+    ],
+    [
+      "insetBlock",
+      [
+        ["top", ["insetBlockStart", "top"]],
+        ["bottom", ["insetBlockEnd", "bottom"]],
+      ],
+    ],
+  ];
+
+  static readonly #NUMBER = /^-?\d+(?:\.\d+)?$/;
+  static readonly #PERCENT = /^-?\d+(?:\.\d+)?%$/;
+  static readonly #TRANSFORM_FUNCTION = /([a-zA-Z0-9]+)\(([^)]+)\)/g;
+  /** Lengths relative to the viewport, the font, or the smallest content. */
+  static readonly #UNKNOWN_LENGTH =
+    /^(?:min-content|-?\d+(?:\.\d+)?(?:[dsl]?v[hwib]|vmin|vmax|cq[whib]|ch|em|ex|cap|ic|lh))$/i;
+  static readonly #UNKNOWN_FUNCTION =
+    /^(?:calc|min|max|clamp|env|var|anchor|anchor-size|oklch|oklab|lch|lab|color|color-mix|light-dark)\(/i;
+  static readonly #CSS_KEYWORD = /^(?:inherit|initial|unset|currentcolor)$/i;
+
+  /**
+   * `variables` holds the custom properties of the nearest surface (`useSurfaceVariables`), and
+   * `flow` tells how the container around the element places it (`NativeFlowContext`).
+   */
+  static normalize(
+    style: object,
+    direction: "ltr" | "rtl" = "ltr",
+    variables?: Readonly<Record<string, string>>,
+    flow?: NativeFlow,
+  ): NormalizedNativeStyle {
+    const source: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(style));
+    const ownStyle: Record<string, unknown> = {};
+
+    for (const [shorthand, sides] of NativeStyleNormalizer.#INSETS) {
+      const value = NativeStyleNormalizer.#readLength(
+        NativeStyleNormalizer.#readValue(source[shorthand], variables),
+      );
+      for (const [side, ownKeys] of sides) {
+        if (value !== undefined && ownKeys.every((key) => source[key] === undefined)) {
+          ownStyle[side] = value;
+        }
+      }
+    }
+
+    for (const [key, raw] of Object.entries(source)) {
+      const value = NativeStyleNormalizer.#readValue(raw, variables);
+      if (value !== undefined && value !== null && !NativeStyleNormalizer.#isLeftOut(key, value)) {
+        Object.assign(ownStyle, NativeStyleNormalizer.#convert(key, value, flow));
+      }
+    }
+
+    // A gradient that is resized or moves is a shimmer, which would stand still on React Native.
+    if (source.backgroundSize === undefined && source.animation === undefined) {
+      const gradient = NativeGradientReader.read(
+        CssVariableResolver.resolve(source.backgroundImage, variables),
+      );
+      if (gradient !== undefined) {
+        ownStyle.experimental_backgroundImage = gradient;
+      }
+    }
+    return {
+      viewStyle: NativeStyleNormalizer.#addLayoutDefaults(ownStyle, source, flow),
+      extractedTextStyle: NativeTextStyleResolver.extract(
+        NativeStyleNormalizer.#readTextStyle(style),
+        direction,
+        variables,
+      ),
+    };
+  }
+
+  /** The `justifyItems` or `alignItems` of a grid as a flex alignment. */
+  static resolveAlignment(value: unknown): string | undefined {
+    if (value === "start" || value === "end") {
+      return `flex-${value}`;
+    }
+    return typeof value === "string" && value !== "normal" ? value : undefined;
+  }
+
+  static #readTextStyle(style: CssTextStyle): CssTextStyle {
+    return style;
+  }
+
+  static #isLeftOut(key: string, value: unknown): boolean {
+    if (key.startsWith("inset")) {
+      return NativeStyleNormalizer.#LOGICAL_KEYS[key] === undefined;
+    }
+    return (
+      NativeTextStyleResolver.TEXT_KEYS.has(key) ||
+      NativeStyleNormalizer.#WEB_ONLY_KEYS.has(key) ||
+      NativeStyleNormalizer.#WEB_ONLY_PREFIX.test(key) ||
+      (key !== "borderStyle" && NativeStyleNormalizer.#SIDE_BORDER_STYLE.test(key)) ||
+      (typeof value === "string" && NativeStyleNormalizer.#CSS_KEYWORD.test(value.trim()))
+    );
+  }
+
+  static #convert(
+    key: string,
+    value: unknown,
+    flow: NativeFlow | undefined,
+  ): Readonly<Record<string, unknown>> {
+    switch (key) {
+      case "display": {
+        return value === "none" || value === "contents" ? { display: value } : {};
+      }
+      case "position": {
+        return { position: value === "absolute" || value === "fixed" ? "absolute" : "relative" };
+      }
+      case "overflow": {
+        return { overflow: value === "auto" ? "scroll" : value };
+      }
+      case "borderStyle": {
+        return value === "none" ? {} : { borderStyle: value };
+      }
+      case "visibility": {
+        return {};
+      }
+      case "aspectRatio": {
+        const ratio = NativeStyleNormalizer.#readRatio(value);
+        return ratio === undefined ? {} : { aspectRatio: ratio };
+      }
+      case "flex": {
+        return NativeStyleNormalizer.#readFlex(value, flow);
+      }
+      case "transform": {
+        const transform =
+          typeof value === "string" ? NativeStyleNormalizer.#readTransform(value) : value;
+        return transform === undefined ? {} : { transform };
+      }
+      default: {
+        const length = NativeStyleNormalizer.#readLength(value);
+        return length === undefined
+          ? {}
+          : { [NativeStyleNormalizer.#LOGICAL_KEYS[key] ?? key]: length };
+      }
+    }
+  }
+
+  /** Where the defaults of CSS and React Native differ, the ones of CSS win. */
+  static #addLayoutDefaults(
+    ownStyle: Readonly<Record<string, unknown>>,
+    source: Readonly<Record<string, unknown>>,
+    flow: NativeFlow | undefined,
+  ): Record<string, unknown> {
+    const { display, visibility } = source;
+    const viewStyle = { ...ownStyle };
+    if (visibility === "hidden") {
+      viewStyle.opacity = 0;
+      viewStyle.pointerEvents = "none";
+    }
+    if (display === "flex" || display === "inline-flex") {
+      viewStyle.display = "flex";
+      viewStyle.flexDirection ??= "row";
+    } else if (display === "grid" || display === "inline-grid") {
+      // Items follow each other from top to bottom, so the axes trade places. `ContentLayout` adds
+      // the columns.
+      delete viewStyle.justifyContent;
+      delete viewStyle.alignContent;
+      delete viewStyle.alignItems;
+      const alignItems = NativeStyleNormalizer.resolveAlignment(source.justifyItems);
+      if (alignItems !== undefined) {
+        viewStyle.alignItems = alignItems;
+      }
+    }
+    if (viewStyle.flexWrap === "wrap") {
+      viewStyle.alignContent ??= "stretch";
+      // React Native leaves the last line out of the height of a container that wraps its items and
+      // aligns them by their baseline.
+      if (viewStyle.alignItems === "baseline") {
+        viewStyle.alignItems = "flex-end";
+      }
+    }
+    if (flow !== undefined && NativeFlowResolver.isInline(source, flow)) {
+      viewStyle.alignSelf ??= "flex-start";
+    }
+    const fitted =
+      flow === undefined ? viewStyle : NativeStyleNormalizer.#fitIntoFlow(viewStyle, flow);
+    // Items shrink by default on the web, and `minWidth: 0` lets them get narrower than their
+    // content. Nothing shrinks by default on React Native.
+    return fitted.minWidth === 0 && fitted.flex === undefined
+      ? { flexShrink: 1, ...fitted }
+      : fitted;
+  }
+
+  /** Sizes that React Native would take from the screen, or leave out, come from the container. */
+  static #fitIntoFlow(
+    ownStyle: Readonly<Record<string, unknown>>,
+    flow: NativeFlow,
+  ): Record<string, unknown> {
+    const isInFlow = ownStyle.position !== "absolute";
+    const { height, minHeight, ...rest } = ownStyle;
+    const viewStyle: Record<string, unknown> = isInFlow
+      ? {
+          ...NativeStyleNormalizer.#fitHeight("height", height, flow),
+          ...NativeStyleNormalizer.#fitHeight("minHeight", minHeight, flow),
+          ...rest,
+        }
+      : { ...ownStyle };
+    // The width of the content is that of the container, not all the width that is available.
+    if (viewStyle.width === "100%" && flow.hugsWidth && isInFlow) {
+      delete viewStyle.width;
+      if (flow.axis === "column") {
+        viewStyle.alignSelf ??= "stretch";
+      } else {
+        viewStyle.flexShrink ??= 1;
+      }
+    }
+    // React Native ignores a basis as long as the container has no size, and content that scrolls
+    // has none to begin with.
+    if (flow.scrolls && typeof viewStyle.flexBasis === "number") {
+      viewStyle[flow.axis === "row" ? "width" : "height"] ??= viewStyle.flexBasis;
+      delete viewStyle.flexBasis;
+    }
+    if (NativeFlowResolver.hugsContent(flow)) {
+      delete viewStyle.flexGrow;
+    }
+    return viewStyle;
+  }
+
+  static #fitHeight(
+    key: "height" | "minHeight",
+    value: unknown,
+    flow: NativeFlow,
+  ): Readonly<Record<string, unknown>> {
+    if (value === undefined) {
+      return {};
+    }
+    return typeof value === "string" && NativeStyleNormalizer.#PERCENT.test(value)
+      ? NativeFlowResolver.resolveHeightPercentage(key, value, flow)
+      : { [key]: value };
+  }
+
+  /** The value without custom properties and, where possible, without the size of the window. */
+  static #readValue(
+    raw: unknown,
+    variables: Readonly<Record<string, string>> | undefined,
+  ): unknown {
+    const value = CssVariableResolver.resolve(raw, variables);
+    return typeof value === "string" && NativeStyleNormalizer.#isUnknown(value.trim())
+      ? (NativeLengthResolver.resolve(value, variables) ?? value)
+      : value;
+  }
+
+  static #isUnknown(value: string): boolean {
+    return (
+      NativeStyleNormalizer.#UNKNOWN_LENGTH.test(value) ||
+      NativeStyleNormalizer.#UNKNOWN_FUNCTION.test(value)
+    );
+  }
+
+  static #readLength(value: unknown): unknown {
+    if (typeof value !== "string") {
+      return value;
+    }
+    const trimmed = value.trim();
+    if (NativeStyleNormalizer.#isUnknown(trimmed)) {
+      return undefined;
+    }
+    return NativeTextStyleResolver.parsePixels(trimmed) ?? value;
+  }
+
+  static #readRatio(value: unknown): number | undefined {
+    if (typeof value === "number") {
+      return Number.isFinite(value) ? value : undefined;
+    }
+    const [width = "", height, ...rest] = String(value)
+      .split("/")
+      .map((part) => part.trim());
+    const ratio =
+      height === undefined || height.length === 0 ? Number(width) : Number(width) / Number(height);
+    return rest.length === 0 && width.length > 0 && Number.isFinite(ratio) ? ratio : undefined;
+  }
+
+  static #readFlex(
+    value: unknown,
+    flow: NativeFlow | undefined,
+  ): Readonly<Record<string, unknown>> {
+    if (typeof value === "number") {
+      return NativeFlowResolver.resolveFlex(value, flow);
+    }
+    const parts = String(value).trim().split(/\s+/);
+    const [first = "", second, third] = parts;
+    if (first === "none") {
+      return { flexGrow: 0, flexShrink: 0 };
+    }
+    if (first === "auto") {
+      return { flexGrow: 1, flexShrink: 1 };
+    }
+    if (second === undefined) {
+      return NativeStyleNormalizer.#NUMBER.test(first)
+        ? NativeFlowResolver.resolveFlex(Number(first), flow)
+        : {};
+    }
+    const result: Record<string, unknown> = {};
+    if (Number.isFinite(Number(first))) {
+      result.flexGrow = Number(first);
+    }
+    const isShrink = NativeStyleNormalizer.#NUMBER.test(second);
+    if (isShrink) {
+      result.flexShrink = Number(second);
+    }
+    const basis = NativeStyleNormalizer.#readLength(isShrink ? third : second);
+    if (basis !== undefined) {
+      result.flexBasis = basis;
+    }
+    return result;
+  }
+
+  static #readTransform(value: string): ReadonlyArray<Record<string, unknown>> | undefined {
+    const transforms: Array<Record<string, unknown>> = [];
+    for (const match of value.matchAll(NativeStyleNormalizer.#TRANSFORM_FUNCTION)) {
+      const [first = "", second] = (match[2] ?? "").split(",").map((part) => part.trim());
+      transforms.push(...NativeStyleNormalizer.#readTransformStep(match[1] ?? "", first, second));
+    }
+    return transforms.length > 0 ? transforms : undefined;
+  }
+
+  static #readTransformStep(
+    name: string,
+    first: string,
+    second: string | undefined,
+  ): ReadonlyArray<Record<string, unknown>> {
+    switch (name) {
+      case "translate":
+      case "translate3d": {
+        return [
+          ...NativeStyleNormalizer.#readTransformStep("translateX", first, undefined),
+          ...NativeStyleNormalizer.#readTransformStep("translateY", second ?? "", undefined),
+        ];
+      }
+      case "translateX":
+      case "translateY": {
+        const offset = NativeStyleNormalizer.#PERCENT.test(first)
+          ? first
+          : NativeTextStyleResolver.parsePixels(first);
+        return offset === undefined ? [] : [{ [name]: offset }];
+      }
+      case "scale": {
+        return second === undefined
+          ? NativeStyleNormalizer.#readScale("scale", first)
+          : [
+              ...NativeStyleNormalizer.#readScale("scaleX", first),
+              ...NativeStyleNormalizer.#readScale("scaleY", second),
+            ];
+      }
+      case "scaleX":
+      case "scaleY": {
+        return NativeStyleNormalizer.#readScale(name, first);
+      }
+      case "rotate": {
+        return first.length > 0 ? [{ rotate: first }] : [];
+      }
+      default: {
+        return [];
+      }
+    }
+  }
+
+  static #readScale(name: string, value: string): ReadonlyArray<Record<string, unknown>> {
+    const factor = Number(value);
+    return value.length > 0 && Number.isFinite(factor) ? [{ [name]: factor }] : [];
+  }
+
+  resolve(style: object): NormalizedNativeStyle {
+    return NativeStyleNormalizer.normalize(style);
+  }
+}

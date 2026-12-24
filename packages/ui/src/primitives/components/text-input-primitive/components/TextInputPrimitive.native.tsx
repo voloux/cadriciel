@@ -1,8 +1,8 @@
 import { useCallback, useContext, useMemo } from "react";
 import { TextInput } from "react-native";
 
-import { useMvcController } from "@voloux/ui/core";
-import { InheritedTextStyleContext, VolouxContext } from "@voloux/ui/surface";
+import { NativeFlowContext, useMvcController } from "@voloux/ui/core";
+import { InheritedTextStyleContext, useSurfaceVariables, VolouxContext } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { TextInputPrimitiveController } from "../controllers/text_input_primitive_controller.js";
@@ -19,6 +19,8 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   );
   const volouxCtx = useContext(VolouxContext);
   const inheritedTextStyle = useContext(InheritedTextStyleContext);
+  const surfaceVariables = useSurfaceVariables();
+  const flow = useContext(NativeFlowContext);
 
   const handleChangeText = useCallback(
     (nextValue: string): void => {
@@ -42,15 +44,29 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     [onKeyDown],
   );
 
+  const { autoGrow, multiline, rows, style } = props;
   const nativeStyle: TextStyle | undefined = useMemo(() => {
-    if (props.style === undefined && inheritedTextStyle === null) {
-      return undefined;
-    }
-    return NativeStyleNormalizerController.normalizeTextStyle(
-      props.style,
+    const textStyle = NativeStyleNormalizerController.normalizeTextStyle(
+      style,
       NativeStyleNormalizerController.inheritedToRecord(inheritedTextStyle),
+      surfaceVariables,
+      flow,
     );
-  }, [props.style, inheritedTextStyle]);
+    if (multiline !== true) {
+      return textStyle;
+    }
+    if (autoGrow === true) {
+      // A multiline `TextInput` without a height is as tall as its text.
+      return { ...textStyle, height: undefined };
+    }
+    const fills = textStyle.flex !== undefined || textStyle.flexGrow !== undefined;
+    return rows === undefined || textStyle.height !== undefined || fills
+      ? textStyle
+      : {
+          ...textStyle,
+          height: TextInputPrimitiveController.resolveNativeRowsHeight(rows, textStyle),
+        };
+  }, [autoGrow, multiline, rows, style, inheritedTextStyle, surfaceVariables, flow]);
 
   const editable = props.disabled !== true && props.readOnly !== true;
   const keyboardType = TextInputPrimitiveController.resolveNativeKeyboardType(

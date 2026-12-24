@@ -14,6 +14,13 @@ import {
   InteractiveSurfaceController,
 } from "../../../../../dist/surface/components/interactive-surface/index.web.js";
 
+function nativeOuterStyle(style: object, isBlock?: boolean): Record<string, unknown> {
+  return InteractiveSurfaceController.resolveNativeOuterStyle(
+    InteractiveSurfaceController.splitNativeStyles(style),
+    isBlock,
+  );
+}
+
 await describe("InteractiveSurface", async () => {
   await it("renders VolouxProvider, nested concentric SurfaceFrame, and InteractiveSurface on Web", () => {
     let pressCount = 0;
@@ -391,5 +398,21 @@ await describe("InteractiveSurface", async () => {
       InputModalityController.resetForTests();
       tree.unmount();
     }
+  });
+
+  await it("is as wide as its content on React Native unless it is a block or has a width", () => {
+    assert.deepEqual(nativeOuterStyle({ padding: 8 }), {
+      display: "inline-flex",
+      flexDirection: "column",
+    });
+    assert.deepEqual(nativeOuterStyle({ padding: 8 }, true), {
+      display: "flex",
+      flexDirection: "column",
+    });
+    assert.deepEqual(nativeOuterStyle({ display: "flex", width: 120 }), {
+      width: 120,
+      display: "flex",
+      flexDirection: "column",
+    });
   });
 });

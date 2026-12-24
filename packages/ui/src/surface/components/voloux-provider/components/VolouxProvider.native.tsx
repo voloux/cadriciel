@@ -1,12 +1,16 @@
 import { useCallback, useContext, useMemo } from "react";
-import { View } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 
-import { LiveAnnouncerController, useMvcController } from "@voloux/ui/core";
+import {
+  InheritedTextStyleContext,
+  LiveAnnouncerController,
+  NativeViewportContext,
+  useMvcController,
+} from "@voloux/ui/core";
 import { VolouxI18nProvider } from "@voloux/ui/i18n";
 import { MotionConfigContext, useReducedMotion } from "@voloux/ui/motion";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
-import { InheritedTextStyleContext } from "../../../context/inherited_text_style_context.js";
 import { LiveAnnouncerContext } from "../../../context/live_announcer_context.js";
 import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
 import { VolouxContext } from "../../../context/voloux_context.js";
@@ -23,7 +27,6 @@ import type { ReactElement } from "react";
 
 import type { MotionConfigContextValue } from "@voloux/ui/motion";
 
-import type { InheritedTextStyle } from "../../../types/inherited_text_style.js";
 import type { VolouxContextValue } from "../../../types/voloux_context_value.js";
 import type { VolouxProviderProps } from "../types/voloux_provider_props.js";
 import type { VolouxProviderState } from "../types/voloux_provider_state.js";
@@ -94,16 +97,13 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     [resolvedConfig, systemReducedMotion],
   );
 
-  const { typography } = resolvedConfig;
-  const rootTextStyle = useMemo<InheritedTextStyle>(
-    () => ({
-      color: activeTokens.foreground,
-      fontFamily: typography.fontFamily[typography.roles.body].join(", "),
-      fontSize: typography.baseSize,
-      fontWeight: typography.weights.regular,
-    }),
-    [activeTokens.foreground, typography],
+  const rootTextStyle = useMemo(
+    () => SurfaceContentController.resolvePageTextStyle({ config: resolvedConfig, activeTokens }),
+    [activeTokens, resolvedConfig],
   );
+
+  const { width, height } = useWindowDimensions();
+  const viewport = useMemo(() => ({ width, height }), [width, height]);
 
   const rootViewStyle = useMemo(() => (parentCtx === null ? { flex: 1 } : undefined), [parentCtx]);
 
@@ -130,7 +130,7 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
           <ConcentricRadiusContext value={null}>
             <SurfaceBackdropContext value={null}>
               <InheritedTextStyleContext value={rootTextStyle}>
-                {wrappedI18n}
+                <NativeViewportContext value={viewport}>{wrappedI18n}</NativeViewportContext>
               </InheritedTextStyleContext>
             </SurfaceBackdropContext>
           </ConcentricRadiusContext>

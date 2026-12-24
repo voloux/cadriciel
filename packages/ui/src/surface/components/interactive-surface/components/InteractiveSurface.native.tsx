@@ -1,10 +1,12 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { Pressable } from "react-native";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NativeFlowContext, NativeFlowResolver, useMvcController } from "@voloux/ui/core";
 import { useHaptics } from "@voloux/ui/motion";
 
+import { useSurfaceVariables } from "../../../hooks/use-surface-variables/index.js";
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
+import { NativeSurfaceStyleNormalizer } from "../../../utils/native_surface_style_normalizer.js";
 import { SurfaceFrame } from "../../surface-frame/components/SurfaceFrame.native.js";
 import { InteractiveSurfaceController } from "../controllers/interactive_surface_controller.js";
 
@@ -69,10 +71,14 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     }
   }, [isDisabled, onPress]);
 
-  const { pressableStyle, frameStyle } = useMemo(
-    () => InteractiveSurfaceController.splitNativeStyles(props.style),
-    [props.style],
-  );
+  const { block, style } = props;
+  const { frameStyle, outerStyle } = useMemo(() => {
+    const split = InteractiveSurfaceController.splitNativeStyles(style);
+    return {
+      frameStyle: split.frameStyle,
+      outerStyle: InteractiveSurfaceController.resolveNativeOuterStyle(split, block),
+    };
+  }, [style, block]);
 
   const rippleProps = useMemo<Partial<PressableProps>>(() => {
     const extra: Partial<PressableProps> = {};
@@ -108,7 +114,12 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     [isCheckable, isDisabled, props.selected, props.loading],
   );
 
-  const resolvedPressableStyle: ViewStyle | undefined = pressableStyle;
+  const surfaceVariables = useSurfaceVariables();
+  const flow = useContext(NativeFlowContext);
+  const resolvedPressableStyle = useMemo<ViewStyle>(
+    () => NativeSurfaceStyleNormalizer.normalize(outerStyle, surfaceVariables, flow),
+    [outerStyle, surfaceVariables, flow],
+  );
 
   return (
     <Pressable
@@ -129,24 +140,26 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       style={resolvedPressableStyle}
       testID={props.testID}
     >
-      <SurfaceFrame
-        distinct={props.distinct}
-        emphasis={props.emphasis}
-        focused={surfaceState.focusVisible}
-        invalid={props.invalid}
-        padding={props.padding}
-        pointerAngle={props.pointerAngle}
-        radius={props.radius}
-        selected={props.selected}
-        sheen={props.sheen}
-        state={derivedState}
-        style={frameStyle}
-        tier={props.tier}
-        tilt={props.tilt}
-        tone={props.tone}
-      >
-        {props.children}
-      </SurfaceFrame>
+      <NativeFlowContext value={NativeFlowResolver.resolve(outerStyle, flow)}>
+        <SurfaceFrame
+          distinct={props.distinct}
+          emphasis={props.emphasis}
+          focused={surfaceState.focusVisible}
+          invalid={props.invalid}
+          padding={props.padding}
+          pointerAngle={props.pointerAngle}
+          radius={props.radius}
+          selected={props.selected}
+          sheen={props.sheen}
+          state={derivedState}
+          style={frameStyle}
+          tier={props.tier}
+          tilt={props.tilt}
+          tone={props.tone}
+        >
+          {props.children}
+        </SurfaceFrame>
+      </NativeFlowContext>
     </Pressable>
   );
 }

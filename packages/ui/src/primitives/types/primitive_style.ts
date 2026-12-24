@@ -109,6 +109,7 @@ export interface PrimitiveStyle {
   // Color & Background
   readonly backgroundColor?: string | undefined;
   readonly backgroundImage?: string | undefined;
+  readonly backgroundOrigin?: "border-box" | "padding-box" | "content-box" | undefined;
   readonly backgroundPosition?: string | undefined;
   readonly backgroundRepeat?:
     | "repeat"
@@ -155,6 +156,7 @@ export interface PrimitiveStyle {
   readonly textTransform?: "none" | "uppercase" | "lowercase" | "capitalize" | undefined;
   readonly textWrap?: "wrap" | "nowrap" | "balance" | "pretty" | undefined;
   readonly whiteSpace?: "normal" | "nowrap" | "pre" | "pre-wrap" | "pre-line" | undefined;
+  readonly overflowWrap?: "normal" | "break-word" | "anywhere" | undefined;
   readonly wordBreak?: "normal" | "break-all" | "keep-all" | "break-word" | undefined;
 
   // Border

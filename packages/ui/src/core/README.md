@@ -1,6 +1,6 @@
 # `@voloux/ui` Core Subsystem
 
-Hosts twenty-three headless state machines, `MVC` base classes, desktop Electron bridges, formatting helpers, and geometry solvers shared across every platform. Entrypoint: `@voloux/ui/core`.
+Hosts twenty-four headless state machines, `MVC` base classes, desktop Electron bridges, formatting helpers, and geometry solvers shared across every platform. Entrypoint: `@voloux/ui/core`.
 
 ## Usage
 

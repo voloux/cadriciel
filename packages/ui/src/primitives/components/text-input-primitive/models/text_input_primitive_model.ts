@@ -5,6 +5,8 @@ import type { TextInputPrimitiveState } from "../types/text_input_primitive_stat
 
 export class TextInputPrimitiveModel extends BaseModel<TextInputPrimitiveState> {
   static readonly IME_PROCESS_KEY_CODE = 229;
+  static readonly #DEFAULT_FONT_SIZE = 16;
+  static readonly #DEFAULT_LINE_HEIGHT = 1.2;
 
   constructor(initialValue = "") {
     super({ latestValue: initialValue });
@@ -46,6 +48,27 @@ export class TextInputPrimitiveModel extends BaseModel<TextInputPrimitiveState> 
       return "url";
     }
     return "default";
+  }
+
+  static resolveNativeRowsHeight(rows: number, style: Readonly<Record<string, unknown>>): number {
+    const read = (...keys: readonly string[]): number | undefined =>
+      keys.map((key) => style[key]).find((value) => typeof value === "number");
+    const { paddingTop, paddingBottom, borderTopWidth, borderBottomWidth } = {
+      paddingTop: read("paddingTop", "paddingVertical", "padding"),
+      paddingBottom: read("paddingBottom", "paddingVertical", "padding"),
+      borderTopWidth: read("borderTopWidth", "borderWidth"),
+      borderBottomWidth: read("borderBottomWidth", "borderWidth"),
+    };
+    const fontSize = read("fontSize") ?? TextInputPrimitiveModel.#DEFAULT_FONT_SIZE;
+    const lineHeight =
+      read("lineHeight") ?? Math.ceil(fontSize * TextInputPrimitiveModel.#DEFAULT_LINE_HEIGHT);
+    return (
+      rows * lineHeight +
+      (paddingTop ?? 0) +
+      (paddingBottom ?? 0) +
+      (borderTopWidth ?? 0) +
+      (borderBottomWidth ?? 0)
+    );
   }
 
   static resolveNativeReturnKeyType(
