@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -29,6 +30,7 @@ import type { PaginationState } from "../types/pagination_state.js";
 
 export function Pagination(props: PaginationProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const { direction } = useVolouxContext();
@@ -131,7 +133,7 @@ export function Pagination(props: PaginationProps): ReactElement {
         }}
       >
         <PressablePrimitive
-          ariaLabel="Previous page"
+          ariaLabel={messages.previousPage}
           disabled={!canGoPrev}
           onHoverIn={() => {
             if (canGoPrev) {
@@ -348,7 +350,7 @@ export function Pagination(props: PaginationProps): ReactElement {
         )}
 
         <PressablePrimitive
-          ariaLabel="Next page"
+          ariaLabel={messages.nextPage}
           disabled={!canGoNext}
           onHoverIn={() => {
             if (canGoNext) {
@@ -459,7 +461,7 @@ export function Pagination(props: PaginationProps): ReactElement {
             tone="neutral"
           >
             <TextInputPrimitive
-              ariaLabel="Jump to page"
+              ariaLabel={messages.jumpToPage}
               disabled={isDisabled}
               inputMode="numeric"
               onBlur={() => {
@@ -499,7 +501,7 @@ export function Pagination(props: PaginationProps): ReactElement {
 
       {pageSizeOptions.length > 0 ? (
         <Box
-          ariaLabel="Items per page"
+          ariaLabel={messages.itemsPerPage}
           role="group"
           style={{
             display: "flex",

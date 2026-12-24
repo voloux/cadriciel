@@ -197,7 +197,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
             style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1.5"] ?? 6 }}
           >
             <PressablePrimitive
-              ariaControls={detailsId}
+              ariaControls={detailsCollapsible.isMounted ? detailsId : undefined}
               ariaExpanded={isExpanded}
               onPress={() => {
                 onToggle(item.id);

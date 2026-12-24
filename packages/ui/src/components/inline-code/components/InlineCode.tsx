@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -17,6 +18,7 @@ import type { InlineCodeStyles } from "../types/inline_code_styles.js";
 export function InlineCode(props: InlineCodeProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
   const { copied, copy } = useClipboard();
@@ -32,7 +34,7 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
         copyable: props.copyable,
         copyValue: props.copyValue,
         childrenText,
-        copiedLabel: props.copiedLabel,
+        copiedLabel: props.copiedLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
       }),
@@ -43,7 +45,7 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
         copyable: props.copyable,
         copyValue: props.copyValue,
         childrenText,
-        copiedLabel: props.copiedLabel,
+        copiedLabel: props.copiedLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
       });

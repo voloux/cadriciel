@@ -1,3 +1,4 @@
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import {
   Box,
   Icon,
@@ -24,6 +25,7 @@ import type { FileUploadRowProps } from "../types/file_upload_row_props.js";
 
 export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
@@ -253,7 +255,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
 
               {onRemoveFile !== undefined ? (
                 <PressablePrimitive
-                  ariaLabel={`Remove ${item.name}`}
+                  ariaLabel={formatMessage(messages.removeItem, { label: item.name })}
                   disabled={isDisabled}
                   onPress={() => {
                     onRemoveFile(item.id);

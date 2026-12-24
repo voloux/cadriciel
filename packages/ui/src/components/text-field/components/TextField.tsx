@@ -1,6 +1,7 @@
 import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 
 import { UnicodeTextHelper, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -38,6 +39,7 @@ import type { TextFieldProps } from "../types/text_field_props.js";
 
 export function TextField(props: TextFieldProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const formField = useContext(FormFieldContext);
@@ -317,7 +319,7 @@ export function TextField(props: TextFieldProps): ReactElement {
 
         {showClearButton ? (
           <PressablePrimitive
-            ariaLabel={props.clearLabel ?? "Clear input"}
+            ariaLabel={props.clearLabel ?? messages.clearInput}
             onBlur={() => {
               setClearFocused(false);
             }}

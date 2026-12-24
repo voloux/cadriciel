@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -26,6 +27,7 @@ import type { CodeBlockStyles } from "../types/code_block_styles.js";
 export function CodeBlock(props: CodeBlockProps): ReactElement {
   const tokens = useVolouxTokens();
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
   const { copied, copy } = useClipboard();
@@ -44,8 +46,8 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
         showWrapToggle: props.showWrapToggle,
         defaultExpanded: props.defaultExpanded,
         copyable: props.copyable,
-        copyLabel: props.copyLabel,
-        copiedLabel: props.copiedLabel,
+        copyLabel: props.copyLabel ?? messages.copy,
+        copiedLabel: props.copiedLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
         durationScale: config.motion.durationScale,
@@ -61,8 +63,8 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
         showWrapToggle: props.showWrapToggle,
         defaultExpanded: props.defaultExpanded,
         copyable: props.copyable,
-        copyLabel: props.copyLabel,
-        copiedLabel: props.copiedLabel,
+        copyLabel: props.copyLabel ?? messages.copy,
+        copiedLabel: props.copiedLabel ?? messages.copied,
         systemReducedMotion,
         configReducedMotion: config.motion.reducedMotion,
         durationScale: config.motion.durationScale,

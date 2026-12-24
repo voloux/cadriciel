@@ -676,7 +676,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
           }}
         >
           <DateRangeActionButton
-            ariaLabel="Jump to today"
+            ariaLabel={messages.jumpToToday}
             disabled={isDisabled}
             label={messages.today}
             onBlur={() => {
@@ -725,7 +725,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
           />
 
           <DateRangeActionButton
-            ariaLabel="Clear date range"
+            ariaLabel={messages.clearDateRange}
             disabled={isDisabled}
             label={messages.clear}
             onBlur={() => {

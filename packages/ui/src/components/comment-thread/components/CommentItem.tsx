@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -19,6 +20,7 @@ import type { CommentItemState } from "../types/comment_item_state.js";
 export function CommentItem(props: CommentItemProps): ReactElement {
   const { comment, depth, index = 0, collapsedIds, onReply, onToggleCollapse, testId } = props;
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
@@ -158,7 +160,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               type="button"
             >
               <TextPrimitive as="span" style={styles.replyToggleTextStyle}>
-                {state.replyOpen ? "Cancel" : "Reply"}
+                {state.replyOpen ? messages.cancel : "Reply"}
               </TextPrimitive>
             </PressablePrimitive>
           ) : null}

@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import {
   useAnimationPaused,
   useCollapsible,
@@ -22,6 +23,7 @@ import type { StreamingMessageState } from "../types/streaming_message_state.js"
 
 export function StreamingMessage(props: StreamingMessageProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
@@ -264,7 +266,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
           >
             <Icon color={styles.mutedColor} name={copied ? "check-lg" : "copy"} size={12} />
             <TextPrimitive as="span" style={styles.actionTextStyle}>
-              {copied ? "Copied" : "Copy"}
+              {copied ? messages.copied : messages.copy}
             </TextPrimitive>
           </PressablePrimitive>
 

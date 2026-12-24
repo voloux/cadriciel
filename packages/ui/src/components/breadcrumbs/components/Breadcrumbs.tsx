@@ -319,7 +319,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
               <PressablePrimitive
                 ariaExpanded={state.menuOpen}
                 ariaHasPopup="menu"
-                ariaLabel={props.collapseLabel ?? messages.moreActions}
+                ariaLabel={props.collapseLabel ?? messages.breadcrumbsOverflow}
                 expandHitTarget
                 onHoverIn={() => {
                   controller.setEllipsisHovered(true);
@@ -381,7 +381,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                 visible={state.menuOpen}
               >
                 <Box
-                  ariaLabel={props.collapseLabel ?? "Hidden breadcrumbs"}
+                  ariaLabel={props.collapseLabel ?? messages.breadcrumbsOverflow}
                   onKeyDown={(event) => {
                     controller.handleMenuKeyDown(event, {
                       ellipsisButtonNode: ellipsisButtonRef.current,

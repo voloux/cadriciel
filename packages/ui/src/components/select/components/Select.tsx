@@ -417,7 +417,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       <Box onPointerDown={handleTriggerPointerDown} style={{ display: "flex", width: "100%" }}>
         <PressablePrimitive
           ariaActiveDescendant={activeOptionId}
-          ariaControls={listboxId}
+          ariaControls={presence.isMounted ? listboxId : undefined}
           ariaDescribedBy={formField?.describedBy}
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
           ariaExpanded={state.open}
@@ -598,7 +598,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                     searchComposingRef.current = true;
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder={props.searchPlaceholder ?? "Search..."}
+                  placeholder={props.searchPlaceholder ?? messages.searchPlaceholder}
                   style={{
                     flex: 1,
                     borderWidth: 0,

@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { composeRefs, useMvcController } from "@voloux/ui/core";
-import { useVolouxMessages } from "@voloux/ui/i18n";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -253,7 +253,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
       return props.emptyMessage;
     }
     if (state.query.trim().length > 0) {
-      return `No commands match '${state.query.trim()}'`;
+      return formatMessage(messages.noCommandsMatch, { query: state.query.trim() });
     }
     return "No matching commands";
   })();
@@ -397,7 +397,9 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
 
                 {state.activeParent !== undefined ? (
                   <PressablePrimitive
-                    ariaLabel={`Back from ${state.activeParent.label}`}
+                    ariaLabel={formatMessage(messages.backFrom, {
+                      label: state.activeParent.label,
+                    })}
                     onPress={() => {
                       controller.popPage({
                         inputNode: inputRef.current,
@@ -506,7 +508,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
               </Box>
 
               <Box
-                ariaLabel="Command results"
+                ariaLabel={messages.commandResults}
                 id={listboxId}
                 key={state.activeParent?.id ?? "root"}
                 role="listbox"
@@ -630,7 +632,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               fontWeight: weights.medium,
                             }}
                           >
-                            Clear search
+                            {messages.clearSearch}
                           </TextPrimitive>
                         </SurfaceFrame>
                       </PressablePrimitive>
@@ -865,7 +867,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                     color: schemeTokens.foregroundMuted,
                                   }}
                                 >
-                                  Recent
+                                  {messages.recent}
                                 </TextPrimitive>
                               ) : null}
                               {shortcutKeys.length > 0 ? (
@@ -927,7 +929,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       color: schemeTokens.foregroundMuted,
                     }}
                   >
-                    Navigate
+                    {messages.navigate}
                   </TextPrimitive>
                 </Box>
                 <Box
@@ -947,7 +949,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       color: schemeTokens.foregroundMuted,
                     }}
                   >
-                    Select
+                    {messages.select}
                   </TextPrimitive>
                 </Box>
                 <Box
@@ -967,7 +969,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       color: schemeTokens.foregroundMuted,
                     }}
                   >
-                    Close
+                    {messages.close}
                   </TextPrimitive>
                 </Box>
               </Box>

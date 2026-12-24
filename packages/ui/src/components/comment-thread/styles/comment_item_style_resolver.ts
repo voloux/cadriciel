@@ -61,6 +61,10 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
           : undefined,
     });
 
+    // A resolved comment steps back through its text color. Fading the whole card would also fade
+    // the button that reopens it, and leave small text unreadable.
+    const contentColor = resolved ? schemeTokens.foregroundMuted : schemeTokens.foreground;
+
     return {
       itemStyle: {
         display: "flex",
@@ -77,7 +81,6 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         flexDirection: "column",
         gap: space2,
         padding: depth > 0 ? space2 : space3,
-        opacity: resolved ? 0.72 : 1,
       },
       headerRowStyle: {
         display: "flex",
@@ -96,7 +99,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,
         fontWeight: semibold,
-        color: schemeTokens.foreground,
+        color: contentColor,
       },
       timestampTextStyle: {
         fontFamily: sansFont,
@@ -134,7 +137,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,
         lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-        color: schemeTokens.foreground,
+        color: contentColor,
         whiteSpace: "pre-wrap",
       },
       actionsRowStyle: {

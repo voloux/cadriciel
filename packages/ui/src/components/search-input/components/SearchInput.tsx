@@ -247,7 +247,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           ariaErrorMessage={isInvalid ? formField?.errorId : undefined}
           ariaExpanded={showSuggestions}
           ariaInvalid={isInvalid ? true : undefined}
-          ariaLabel={props.ariaLabel ?? "Search"}
+          ariaLabel={props.ariaLabel ?? messages.search}
           disabled={isDisabled}
           id={inputId}
           inputMode="search"
@@ -263,7 +263,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
           }}
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
-          placeholder={props.placeholder ?? "Search..."}
+          placeholder={props.placeholder ?? messages.searchPlaceholder}
           ref={assignInputRef}
           role="combobox"
           style={{
@@ -309,7 +309,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
 
         {showClear ? (
           <PressablePrimitive
-            ariaLabel={messages.clearInput}
+            ariaLabel={messages.clearSearch}
             onPress={handleClear}
             style={{
               display: "inline-flex",

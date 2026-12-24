@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { SurfaceFrame, useVolouxConfig, useVolouxContext } from "@voloux/ui/surface";
@@ -19,6 +20,7 @@ import type { CopyButtonProps } from "../types/copy_button_props.js";
 
 export function CopyButton(props: CopyButtonProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const { tokens, activeTokens } = useVolouxContext();
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
@@ -127,7 +129,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
   const displayLabel = controller.resolveDisplayLabel(
     props.label,
     copied,
-    props.copiedLabel,
+    props.copiedLabel ?? messages.copied,
     props.errorLabel,
   );
   // Icon-only buttons need a name; a visible label must stay the accessible name

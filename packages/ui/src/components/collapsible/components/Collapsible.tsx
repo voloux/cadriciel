@@ -107,6 +107,8 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
     durationMs: animateLayout ? undefined : 0,
   });
 
+  // The content only exists while it is open or closing.
+  const controlledId = collapsible.isMounted ? contentId : undefined;
   const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
   const triggerIsInteractive =
     isValidElement(trigger) &&
@@ -114,7 +116,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
   const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
   const triggerSlotProps = triggerIsDomElement
     ? {
-        "aria-controls": contentId,
+        "aria-controls": controlledId,
         "aria-expanded": resolvedAriaExpanded,
         "aria-label": ariaLabel,
         "data-testid": triggerTestId,
@@ -123,12 +125,12 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
         onClick: handleToggle,
       }
     : {
-        ariaControls: contentId,
+        ariaControls: controlledId,
         ariaExpanded: resolvedAriaExpanded,
         ariaLabel,
         testId: triggerTestId,
         onPress: handleToggle,
-        "aria-controls": contentId,
+        "aria-controls": controlledId,
         "aria-expanded": resolvedAriaExpanded,
         "aria-label": ariaLabel,
         "data-testid": triggerTestId,
@@ -143,7 +145,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
         <SlotPrimitive slotProps={triggerSlotProps}>{trigger}</SlotPrimitive>
       ) : (
         <PressablePrimitive
-          ariaControls={contentId}
+          ariaControls={controlledId}
           ariaExpanded={resolvedAriaExpanded}
           ariaLabel={ariaLabel}
           disabled={disabled}

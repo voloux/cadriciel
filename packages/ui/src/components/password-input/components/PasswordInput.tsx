@@ -1,6 +1,7 @@
 import { useCallback, useContext, useId, useMemo, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -38,6 +39,7 @@ import type { PasswordInputState } from "../types/password_input_state.js";
 
 export function PasswordInput(props: PasswordInputProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const formField = useContext(FormFieldContext);
@@ -280,7 +282,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
         ) : null}
 
         <PressablePrimitive
-          ariaLabel="Show password"
+          ariaLabel={messages.showPassword}
           ariaPressed={revealed}
           disabled={isDisabled}
           onBlur={() => {

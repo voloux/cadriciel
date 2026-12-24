@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
@@ -31,6 +32,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
     testId,
   } = props;
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const schemeTokens = tokens[useColorScheme()];
   const hrefInput = useRef<unknown>(null);
@@ -110,7 +112,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
             testId={testIdFor("remove")}
             type="button"
           >
-            <TextPrimitive as="span">Remove</TextPrimitive>
+            <TextPrimitive as="span">{messages.remove}</TextPrimitive>
           </PressablePrimitive>
         ) : null}
       </Box>
@@ -172,7 +174,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
           testId={testIdFor("remove")}
           type="button"
         >
-          <TextPrimitive as="span">Remove</TextPrimitive>
+          <TextPrimitive as="span">{messages.remove}</TextPrimitive>
         </PressablePrimitive>
       ) : null}
       <PressablePrimitive

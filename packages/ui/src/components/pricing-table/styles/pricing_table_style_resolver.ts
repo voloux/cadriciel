@@ -35,6 +35,11 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       config.geometry.concentricRadius,
     );
 
+    const inactiveCycleColor = SegmentedStyleResolver.resolveInactiveColor(
+      config.color.contrast,
+      schemeTokens,
+    );
+
     const resolveCycleButtonStyle = (
       selected: boolean,
       indicatorReady: boolean,
@@ -59,7 +64,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       fontFamily: sansFont,
       fontSize: tokens.typography.xs.fontSize,
       fontWeight: semibold,
-      color: selected ? schemeTokens.ramps.brand.onSolid : schemeTokens.foregroundMuted,
+      color: selected ? schemeTokens.ramps.brand.onSolid : inactiveCycleColor,
     });
 
     const resolveSavingsTextStyle = (selected: boolean): PrimitiveStyle => ({

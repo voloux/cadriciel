@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
-import { useVolouxMessages } from "@voloux/ui/i18n";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -385,7 +385,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                       color: schemeTokens.foregroundMuted,
                     }}
                   >
-                    {props.confirmInputLabel ?? `Type "${confirmPhrase}" to confirm`}
+                    {props.confirmInputLabel ??
+                      formatMessage(messages.typeToConfirm, { phrase: confirmPhrase })}
                   </TextPrimitive>
                   <TextField
                     id={confirmInputId}

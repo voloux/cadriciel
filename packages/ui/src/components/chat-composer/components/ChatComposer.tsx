@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef } from "react";
 
 import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -34,6 +35,7 @@ import type { ChatComposerState } from "../types/chat_composer_state.js";
 
 export function ChatComposer(props: ChatComposerProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
@@ -283,7 +285,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   </TextPrimitive>
                   {props.onRemoveAttachment !== undefined ? (
                     <PressablePrimitive
-                      ariaLabel={`Remove ${attachment.name}`}
+                      ariaLabel={formatMessage(messages.removeItem, { label: attachment.name })}
                       onPress={() => {
                         props.onRemoveAttachment?.(attachment.id);
                       }}

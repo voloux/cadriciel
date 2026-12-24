@@ -753,7 +753,7 @@ export function Calendar(props: CalendarProps): ReactElement {
           }}
         >
           <PressablePrimitive
-            ariaLabel="Jump to today"
+            ariaLabel={messages.jumpToToday}
             onBlur={() => {
               controller.clearNavFocused("today");
             }}

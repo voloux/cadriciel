@@ -249,6 +249,8 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
     isRtl,
   ]);
 
+  // The panel only exists while it is open or closing.
+  const controlledId = presence.isMounted ? menuId : undefined;
   const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
   const triggerIsInteractive =
     isValidElement(trigger) &&
@@ -256,19 +258,19 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
   const triggerSlotProps = triggerIsDomElement
     ? {
-        "aria-controls": menuId,
+        "aria-controls": controlledId,
         "aria-expanded": isOpen,
         "aria-haspopup": "menu",
         "data-testid": triggerTestId,
         onClick: handleToggle,
       }
     : {
-        ariaControls: menuId,
+        ariaControls: controlledId,
         ariaExpanded: isOpen,
         ariaHasPopup: "menu",
         testId: triggerTestId,
         onPress: handleToggle,
-        "aria-controls": menuId,
+        "aria-controls": controlledId,
         "aria-expanded": isOpen,
         "aria-haspopup": "menu",
         "data-testid": triggerTestId,
@@ -291,7 +293,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
           </Box>
         ) : (
           <PressablePrimitive
-            ariaControls={menuId}
+            ariaControls={controlledId}
             ariaExpanded={isOpen}
             ariaHasPopup="menu"
             ariaLabel={ariaLabel}

@@ -316,7 +316,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
       >
         <TextInputPrimitive
           ariaActiveDescendant={activeOptionId}
-          ariaControls={listboxId}
+          ariaControls={presence.isMounted ? listboxId : undefined}
           ariaDescribedBy={formField?.describedBy}
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
           ariaExpanded={state.open}

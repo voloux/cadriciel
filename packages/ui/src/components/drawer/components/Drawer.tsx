@@ -474,7 +474,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
           >
             {resizable ? (
               <Box
-                ariaLabel="Resize drawer"
+                ariaLabel={messages.resizeDrawer}
                 ariaOrientation={isHorizontalDrawer ? "vertical" : "horizontal"}
                 ariaValueMax={maxSize}
                 ariaValueMin={minSize}

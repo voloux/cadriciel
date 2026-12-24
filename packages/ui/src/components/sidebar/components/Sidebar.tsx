@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
@@ -27,6 +28,7 @@ import type { SidebarState } from "../types/sidebar_state.js";
 
 export function Sidebar(props: SidebarProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const { direction } = useVolouxContext();
@@ -603,7 +605,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
       </SurfaceFrame>
       {resizable && !isCollapsed ? (
         <Box
-          ariaLabel="Resize sidebar"
+          ariaLabel={messages.resizeSidebar}
           ariaOrientation="vertical"
           ariaValueMax={maxWidth}
           ariaValueMin={minWidth}

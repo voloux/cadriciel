@@ -1837,7 +1837,9 @@ export const CommerceAndBillingPortal: Story = {
     const annualRadio = within(cadenceGroup).getByRole("radio", { name: "Annual" });
     await userEvent.click(annualRadio);
     await expect(annualRadio).toHaveAttribute("aria-checked", "true");
-    await expect(canvas.getByText("Annual (20% off)")).toBeVisible();
+    await waitFor(async () => {
+      await expect(canvas.getByText("Annual (20% off)")).toBeVisible();
+    });
 
     const billingDetailsTab = canvas.getByRole("tab", { name: /Billing Details/i });
     await userEvent.click(billingDetailsTab);

@@ -6,7 +6,7 @@ import {
   useMvcController,
   ViewportWindowController,
 } from "@voloux/ui/core";
-import { useVolouxMessages } from "@voloux/ui/i18n";
+import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -658,7 +658,7 @@ export function DataTable<
             >
               <PressablePrimitive
                 ariaChecked={isSelected}
-                ariaLabel={`Select row ${rowId}`}
+                ariaLabel={formatMessage(messages.selectRow, { id: rowId })}
                 onBlur={() => {
                   controller.clearFocusedControlKey(`select-${rowId}`);
                 }}
@@ -721,7 +721,7 @@ export function DataTable<
             >
               <PressablePrimitive
                 ariaExpanded={isExpanded}
-                ariaLabel={`Expand row ${rowId}`}
+                ariaLabel={formatMessage(messages.expandRow, { id: rowId })}
                 onBlur={() => {
                   controller.clearFocusedControlKey(`expand-${rowId}`);
                 }}
@@ -1197,7 +1197,9 @@ export function DataTable<
                 color: schemeTokens.foregroundMuted,
               }}
             >
-              {state.activeFilterText.trim().length > 0 ? "No matching rows" : "No rows available"}
+              {state.activeFilterText.trim().length > 0
+                ? messages.noMatchingRows
+                : messages.noRowsAvailable}
             </TextPrimitive>
           </Box>
         </Box>
@@ -1295,14 +1297,14 @@ export function DataTable<
               }}
             >
               <TextField
-                ariaLabel="Filter rows"
+                ariaLabel={messages.filterRows}
                 clearable
-                clearLabel="Clear filter"
+                clearLabel={messages.clearFilter}
                 inputType="search"
                 onChange={(nextValue) => {
                   controller.handleFilterChange(nextValue, onFilterChange);
                 }}
-                placeholder={props.filterPlaceholder ?? "Filter rows…"}
+                placeholder={props.filterPlaceholder ?? `${messages.filterRows}…`}
                 prefix={<Icon name="search" size={14} />}
                 size="sm"
                 style={{ flex: 1, maxWidth: 280 }}
@@ -1331,7 +1333,10 @@ export function DataTable<
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {`${String(state.visibleRows.length)} of ${String(props.rows.length)} rows`}
+                  {formatMessage(messages.rowCount, {
+                    visible: state.visibleRows.length,
+                    total: props.rows.length,
+                  })}
                 </TextPrimitive>
               </Box>
             </Box>
@@ -1341,7 +1346,7 @@ export function DataTable<
 
           {onExportCsv !== undefined ? (
             <PressablePrimitive
-              ariaLabel="Export CSV"
+              ariaLabel={messages.exportCsv}
               onBlur={() => {
                 controller.clearFocusedControlKey("export-csv");
               }}
@@ -1392,7 +1397,7 @@ export function DataTable<
                   color: schemeTokens.foreground,
                 }}
               >
-                Export CSV
+                {messages.exportCsv}
               </TextPrimitive>
             </PressablePrimitive>
           ) : null}
@@ -1491,7 +1496,7 @@ export function DataTable<
                 >
                   <PressablePrimitive
                     ariaChecked={state.selectAllChecked}
-                    ariaLabel="Select all rows"
+                    ariaLabel={messages.selectAllRows}
                     onPress={() => {
                       controller.handleToggleSelectAll({
                         onSelectionChange,
@@ -1690,7 +1695,7 @@ export function DataTable<
                   >
                     {isSortable ? (
                       <PressablePrimitive
-                        ariaLabel={`Sort by ${col.header}`}
+                        ariaLabel={formatMessage(messages.sortBy, { column: col.header })}
                         onBlur={() => {
                           controller.clearFocusedControlKey(`sort-${col.id}`);
                         }}
@@ -1972,9 +1977,11 @@ export function DataTable<
             }}
             testId={props.testId !== undefined ? `${props.testId}-range-summary` : undefined}
           >
-            {state.visibleRows.length === 0
-              ? "Showing 0 of 0"
-              : `Showing ${String(state.pageStartIndex + 1)}–${String(Math.min(state.pageStartIndex + state.pageSize, state.visibleRows.length))} of ${String(state.visibleRows.length)}`}
+            {formatMessage(messages.showingRange, {
+              start: state.visibleRows.length === 0 ? 0 : state.pageStartIndex + 1,
+              end: Math.min(state.pageStartIndex + state.pageSize, state.visibleRows.length),
+              total: state.visibleRows.length,
+            })}
           </TextPrimitive>
           <Pagination
             compact

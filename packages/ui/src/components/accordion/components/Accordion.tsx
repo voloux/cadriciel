@@ -113,7 +113,7 @@ export function Accordion(props: AccordionProps): ReactElement {
               testId={props.testId !== undefined ? `${props.testId}-item-${item.id}` : undefined}
             >
               <PressablePrimitive
-                ariaControls={panelId}
+                ariaControls={isOpen ? panelId : undefined}
                 ariaExpanded={isOpen}
                 disabled={isDisabled}
                 id={headerId}

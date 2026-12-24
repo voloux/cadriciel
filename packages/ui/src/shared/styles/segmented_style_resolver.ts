@@ -1,10 +1,15 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  ContrastGuardModel,
+  TokenCompilerController,
+} from "@voloux/ui/tokens";
 
 import { ButtonRadiusResolver } from "./button_radius_resolver.js";
 import { FontWeightStyleResolver } from "./font_weight_style_resolver.js";
 import { UiLabelStyleResolver } from "./ui_label_style_resolver.js";
 
+import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { SchemeTokenSet } from "@voloux/ui/tokens";
 
@@ -30,6 +35,22 @@ export class SegmentedStyleResolver extends BaseStyleResolver<
     );
   }
 
+  /** Muted text color for unselected segments, which has to be readable on the track itself. */
+  static resolveInactiveColor(
+    contrast: ResolvedVolouxConfig["color"]["contrast"],
+    schemeTokens: Pick<SchemeTokenSet, "canvas" | "foreground" | "foregroundMuted">,
+  ): string {
+    return new ContrastGuardModel(contrast).resolveNearestReadable(
+      ColorSpaceController.parseToOklch(schemeTokens.foregroundMuted),
+      [
+        ColorSpaceController.compositeOver(
+          SegmentedStyleResolver.resolveTrackColor(schemeTokens),
+          schemeTokens.canvas,
+        ),
+      ],
+    );
+  }
+
   static resolve(input: SegmentedStyleInput): SegmentedStyleSet {
     const { tokens, schemeTokens, reducedMotion } = input;
     const { config } = tokens;
@@ -45,6 +66,10 @@ export class SegmentedStyleResolver extends BaseStyleResolver<
     const indicatorColor = isDark
       ? ColorSpaceController.formatWithAlpha(ink, 0.18)
       : schemeTokens.surface;
+    const inactiveColor = SegmentedStyleResolver.resolveInactiveColor(
+      config.color.contrast,
+      schemeTokens,
+    );
     const indicatorShadow = `0 0 0 1px ${schemeTokens.borderSubtle}, 0 1px 2px rgba(0, 0, 0, ${isDark ? "0.32" : "0.08"})`;
 
     return {
@@ -105,7 +130,7 @@ export class SegmentedStyleResolver extends BaseStyleResolver<
         fontWeight: FontWeightStyleResolver.resolve(
           selected ? config.typography.weights.semibold : config.typography.weights.medium,
         ),
-        color: selected ? schemeTokens.foreground : schemeTokens.foregroundMuted,
+        color: selected ? schemeTokens.foreground : inactiveColor,
         whiteSpace: "nowrap",
         ...UiLabelStyleResolver.resolve(config),
       }),

@@ -523,7 +523,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
 
         <PressablePrimitive
           ariaActiveDescendant={activeOptionId}
-          ariaControls={listboxId}
+          ariaControls={presence.isMounted ? listboxId : undefined}
           ariaDescribedBy={formField?.describedBy}
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
           ariaExpanded={state.open}
@@ -639,7 +639,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       handleKeyDown(event);
                     }
                   }}
-                  placeholder={props.searchPlaceholder ?? "Search..."}
+                  placeholder={props.searchPlaceholder ?? messages.searchPlaceholder}
                   style={{
                     flex: 1,
                     borderWidth: 0,
@@ -686,7 +686,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-select-all` : undefined}
                 type="button"
               >
-                <TextPrimitive as="span">{props.selectAllLabel ?? "Select all"}</TextPrimitive>
+                <TextPrimitive as="span">
+                  {props.selectAllLabel ?? messages.selectAll}
+                </TextPrimitive>
               </PressablePrimitive>
               <PressablePrimitive
                 disabled={isDisabled}

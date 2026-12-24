@@ -543,7 +543,10 @@ export function TimePicker(props: TimePickerProps): ReactElement {
           disabled={isDisabled}
           fontSize={tokens.typography.sm.fontSize}
           isPm={state.isPm}
-          mutedColor={schemeTokens.foregroundMuted}
+          mutedColor={SegmentedStyleResolver.resolveInactiveColor(
+            config.color.contrast,
+            schemeTokens,
+          )}
           onSelectPeriod={(period) => {
             controller.setPeriod(period, actionContextRef.current);
           }}

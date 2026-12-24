@@ -169,7 +169,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
 
     const buttonEl = (
       <PressablePrimitive
-        ariaControls={item.content !== undefined ? panelId : undefined}
+        ariaControls={isSelected && item.content !== undefined ? panelId : undefined}
         ariaSelected={isSelected}
         disabled={isDisabled}
         focusRing="inside"

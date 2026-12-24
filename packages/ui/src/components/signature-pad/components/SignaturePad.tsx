@@ -1,6 +1,7 @@
 import { useCallback, useContext, useMemo, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
 import {
@@ -31,6 +32,7 @@ import type { SignaturePadState } from "../types/signature_pad_state.js";
 
 export function SignaturePad(props: SignaturePadProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
@@ -354,7 +356,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 color: schemeTokens.ramps.neutral.step12,
               }}
             >
-              Undo
+              {messages.undo}
             </TextPrimitive>
           </PressablePrimitive>
 
@@ -466,7 +468,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 color: schemeTokens.ramps.neutral.step12,
               }}
             >
-              Clear
+              {messages.clear}
             </TextPrimitive>
           </PressablePrimitive>
         </Box>

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -20,6 +21,7 @@ import type { NotificationFilter } from "../types/notification_filter.js";
 
 export function NotificationCenter(props: NotificationCenterProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const systemReducedMotion = useReducedMotion();
@@ -103,7 +105,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
         <Box style={styles.headerRowStyle}>
           <Box style={styles.titleGroupStyle}>
             <TextPrimitive as="span" style={styles.titleTextStyle}>
-              {props.title ?? "Notifications"}
+              {props.title ?? messages.notificationsRegion}
             </TextPrimitive>
             <Box
               style={styles.unreadBadgeStyle}

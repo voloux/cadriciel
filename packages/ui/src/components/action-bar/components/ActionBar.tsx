@@ -10,7 +10,12 @@ import {
   SafeAreaPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
@@ -31,9 +36,10 @@ import type { ActionBarState } from "../types/action_bar_state.js";
 export function ActionBar(props: ActionBarProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
+  const emphasis = props.emphasis ?? "glass";
+  const tone = props.tone ?? "neutral";
+  const { activeTokens: schemeTokens } = useSurfaceContent({ tier: "floating", emphasis, tone });
   const { messages } = useVolouxMessages();
-  const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -114,8 +120,6 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
     return null;
   }
 
-  const emphasis = props.emphasis ?? "glass";
-  const tone = props.tone ?? "neutral";
   const countText = ActionBarController.formatCountText(props.selectedCount, props.selectionLabel);
 
   const safeAreaEdges: ReadonlyArray<"bottom"> =
@@ -266,7 +270,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
             </Box>
 
             <PressablePrimitive
-              ariaLabel={props.clearLabel ?? messages.clear}
+              ariaLabel={props.clearLabel ?? messages.clearSelection}
               expandHitTarget
               onBlur={() => {
                 controller.handleClearBlur();

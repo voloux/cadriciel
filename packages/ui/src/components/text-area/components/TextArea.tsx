@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { isComposingKeyEvent, UnicodeTextHelper, useMvcController } from "@voloux/ui/core";
+import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
@@ -28,6 +29,7 @@ import type { TextAreaProps } from "../types/text_area_props.js";
 
 export function TextArea(props: TextAreaProps): ReactElement {
   const config = useVolouxConfig();
+  const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const formField = useContext(FormFieldContext);
@@ -389,7 +391,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
         {canResize ? (
           <Box
-            ariaLabel="Resize text area"
+            ariaLabel={messages.resizeTextArea}
             ariaOrientation={resizable === "both" ? "vertical" : "horizontal"}
             onClick={(event) => {
               resizeDoubleTap.handleTap({

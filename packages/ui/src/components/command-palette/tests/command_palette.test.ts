@@ -220,7 +220,7 @@ await describe("CommandPalette", async () => {
       triggerInputChange("zzzz-no-match");
 
       const emptyBox = view.getByTestId("cmd-rich-empty");
-      assert.ok(emptyBox.textContent.includes("No commands match 'zzzz-no-match'"));
+      assert.ok(emptyBox.textContent.includes('No commands match "zzzz-no-match"'));
 
       const clearBtn = view.getByTestId("cmd-rich-clear-search");
       act(() => {

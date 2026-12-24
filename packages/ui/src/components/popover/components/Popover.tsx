@@ -186,6 +186,8 @@ export function Popover(props: PopoverProps): ReactElement {
       : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
   }
 
+  // The panel only exists while it is open or closing.
+  const controlledId = presence.isMounted ? panelId : undefined;
   const triggerIsDomElement =
     isValidElement(props.trigger) && typeof props.trigger.type === "string";
   const triggerIsInteractive =
@@ -194,19 +196,19 @@ export function Popover(props: PopoverProps): ReactElement {
   const triggerTestId = props.testId !== undefined ? `${props.testId}-trigger` : undefined;
   const slotProps = triggerIsDomElement
     ? {
-        "aria-controls": panelId,
+        "aria-controls": controlledId,
         "aria-expanded": isOpen,
         "aria-haspopup": "dialog",
         "data-testid": triggerTestId,
         onClick: handleToggle,
       }
     : {
-        ariaControls: panelId,
+        ariaControls: controlledId,
         ariaExpanded: isOpen,
         ariaHasPopup: "dialog",
         testId: triggerTestId,
         onPress: handleToggle,
-        "aria-controls": panelId,
+        "aria-controls": controlledId,
         "aria-expanded": isOpen,
         "aria-haspopup": "dialog",
         "data-testid": triggerTestId,
@@ -226,7 +228,7 @@ export function Popover(props: PopoverProps): ReactElement {
           <SlotPrimitive slotProps={slotProps}>{props.trigger}</SlotPrimitive>
         ) : (
           <PressablePrimitive
-            ariaControls={panelId}
+            ariaControls={controlledId}
             ariaExpanded={isOpen}
             ariaHasPopup="dialog"
             onPress={handleToggle}

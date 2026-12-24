@@ -198,7 +198,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           />
         ) : (
           <TextInputPrimitive
-            ariaControls={popoverId}
+            ariaControls={popoverPresence.isMounted ? popoverId : undefined}
             ariaDescribedBy={formField?.describedBy}
             ariaErrorMessage={isInvalid ? formField.errorId : undefined}
             ariaExpanded={state.open}
@@ -248,7 +248,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
         )}
 
         <PressablePrimitive
-          ariaControls={popoverId}
+          ariaControls={popoverPresence.isMounted ? popoverId : undefined}
           ariaExpanded={state.open}
           ariaHasPopup="dialog"
           ariaLabel="Toggle calendar"
