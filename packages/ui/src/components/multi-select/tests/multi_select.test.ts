@@ -126,6 +126,9 @@ await describe("MultiSelect", async () => {
       assert.deepEqual(snapshots.at(-1), ["ts"]);
 
       const search = tree.getByTestId("locked-multi-search");
+      const firstOption = tree.getByTestId("locked-multi-option-react");
+      assert.equal(search.getAttribute("aria-activedescendant"), firstOption.id);
+      assert.equal(firstOption.getAttribute("tabindex"), "-1");
       const before = snapshots.length;
       DomTestController.dispatchKey(search, "Enter");
       assert.equal(snapshots.length, before + 1);

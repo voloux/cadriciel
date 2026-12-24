@@ -36,6 +36,7 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       position: "relative",
       display: "inline-flex",
       alignItems: "baseline",
+      width: "fit-content",
       paddingInline: padX + 2,
       paddingBlock: padY,
       borderRadius: tokens.radii.xs,
@@ -84,6 +85,7 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
     const buttonStyle: PrimitiveStyle = {
       display: "inline-flex",
       alignItems: "baseline",
+      width: "fit-content",
       padding: 0,
       borderWidth: 0,
       backgroundColor: "transparent",

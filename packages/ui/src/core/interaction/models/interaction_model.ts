@@ -170,10 +170,9 @@ export class InteractionModel extends BaseModel<InteractionState> {
           holdMilestone: state.holdConfirmed ? 100 : 0,
         });
       }
+      // A disabled control only reports focus when it was asked to stay focusable, so that people
+      // can still find it; it then needs a focus indicator like any other.
       case "FOCUS": {
-        if (state.disabled) {
-          return state;
-        }
         return this.#emit({ ...state, focused: true, focusVisible: event.visible });
       }
       case "BLUR": {

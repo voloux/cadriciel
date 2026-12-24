@@ -127,6 +127,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
     >
       <Box
         ariaLabel={props.ariaLabel ?? "Diff viewer"}
+        focusRing="inside"
         onKeyDown={(event) => {
           controller.handleViewerKeyDown(event, hunkKeys, tactile.trigger);
         }}
@@ -230,6 +231,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
               ariaValueMax={75}
               ariaValueMin={25}
               ariaValueNow={state.splitPercent}
+              focusRing="inside"
               onDoubleClick={splitResize.handlers.onDoubleClick}
               onKeyDown={splitResize.handlers.onKeyDown}
               onLostPointerCapture={splitResize.handlers.onLostPointerCapture}

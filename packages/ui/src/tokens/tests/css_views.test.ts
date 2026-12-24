@@ -101,4 +101,15 @@ await describe("WebCssView and RuntimeCssView", async () => {
     const glow = renderCss({ interaction: { focusRing: { style: "glow", width: 2, offset: 1 } } });
     assert.ok(glow.includes("--vx-focus-ring-glow: 0 0 8px 3px"));
   });
+
+  await it("shows the default focus ring after a click only when visibility is always", () => {
+    const keyboardOnly = renderCss({ interaction: { focusRing: { visibility: "keyboard-only" } } });
+    assert.ok(!keyboardOnly.includes("--vx-focus-ring-pointer-line:"));
+    const always = renderCss({ interaction: { focusRing: { visibility: "always" } } });
+    assert.ok(always.includes("--vx-focus-ring-pointer-line: solid;"));
+    const alwaysGlow = renderCss({
+      interaction: { focusRing: { visibility: "always", style: "glow" } },
+    });
+    assert.ok(alwaysGlow.includes("--vx-focus-ring-pointer-glow: 0 0"));
+  });
 });

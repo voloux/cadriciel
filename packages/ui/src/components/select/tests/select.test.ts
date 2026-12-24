@@ -114,6 +114,33 @@ await describe("Select", async () => {
     }
   });
 
+  await it("announces the highlighted option and closes when focus moves on with Tab", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Select, { options: GROUPED_OPTIONS, testId: "aria-select" }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("aria-select-trigger");
+      assert.equal(trigger.getAttribute("aria-activedescendant"), null);
+
+      DomTestController.dispatchKey(trigger, "ArrowDown");
+      DomTestController.dispatchKey(trigger, "ArrowDown");
+      const activeId = trigger.getAttribute("aria-activedescendant");
+      const options = tree.queryAll('[role="option"]');
+      assert.equal(options[1]?.id, activeId);
+      assert.ok(options.every((option) => option.getAttribute("tabindex") === "-1"));
+
+      DomTestController.dispatchKey(trigger, "Tab");
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders selected label in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

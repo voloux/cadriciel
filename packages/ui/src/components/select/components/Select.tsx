@@ -416,6 +416,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       ) : null}
       <Box onPointerDown={handleTriggerPointerDown} style={{ display: "flex", width: "100%" }}>
         <PressablePrimitive
+          ariaActiveDescendant={activeOptionId}
           ariaControls={listboxId}
           ariaDescribedBy={formField?.describedBy}
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
@@ -587,6 +588,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               >
                 <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
                 <TextInputPrimitive
+                  ariaActiveDescendant={activeOptionId}
                   ariaLabel={props.searchPlaceholder ?? "Search options"}
                   onChangeText={handleSearchChange}
                   onCompositionEnd={() => {
@@ -702,6 +704,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                             ? undefined
                             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                         }}
+                        tabIndex={-1}
                         testId={
                           props.testId !== undefined
                             ? `${props.testId}-option-${item.option.value}`

@@ -23,6 +23,7 @@ export class DurationPickerStyleResolver {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "column",
+      width: "fit-content",
       gap: options.tokens.spacing["2.5"] ?? 10,
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),

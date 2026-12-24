@@ -138,6 +138,14 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     }
     this.#scrollActiveIntoView = true;
 
+    if (event.key === "Tab") {
+      // Focus moves on to the next field, unless the open list offers its search field first.
+      if (!state.searchable) {
+        this.closeDropdown();
+      }
+      return;
+    }
+
     if (event.key === "Escape" && state.open) {
       event.preventDefault();
       this.closeDropdown();
@@ -257,6 +265,10 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
   ): void {
     const state = this.model.getState();
     this.#scrollActiveIntoView = true;
+    if (event.key === "Tab") {
+      this.closeDropdown();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       this.closeDropdown();

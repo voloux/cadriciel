@@ -15,7 +15,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
 import { ButtonFillResolver } from "../../../shared/index.js";
-import { ButtonGroupContext } from "../../button-group/index.js";
+import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonController } from "../controllers/button_controller.js";
 import { ButtonMetricsStyleResolver } from "../styles/button_metrics_style_resolver.js";
 import { ButtonTextStyleResolver } from "../styles/button_text_style_resolver.js";
@@ -52,7 +52,6 @@ export function Button(props: ButtonProps): ReactElement {
   const isFocusableWhenDisabled =
     props.accessibleDisabled === true || props.focusableWhenDisabled === true;
   const isEffectivelyDisabled = isDisabled || isLoading;
-  const isAttached = group?.attached === true;
 
   const prevLoadingRef = useRef(isLoading);
   useEffect(() => {
@@ -87,13 +86,54 @@ export function Button(props: ButtonProps): ReactElement {
   );
   const isUppercase = textStyle.textTransform === "uppercase";
 
+  const surfaceState = controller.resolveSurfaceState();
+  const configuredFill = useMemo(
+    () =>
+      ButtonFillResolver.resolve({
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone: resolvedTone,
+        hasExplicitTone,
+        state: surfaceState,
+      }),
+    [tokens, activeTokens, emphasis, resolvedTone, hasExplicitTone, surfaceState],
+  );
+  const joint = useMemo(
+    () =>
+      ButtonGroupItemStyleResolver.resolve({
+        group,
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone: resolvedTone,
+        radius: metrics.radius,
+        fill: configuredFill,
+        isActive: hovered || focused || pressed,
+      }),
+    [
+      group,
+      tokens,
+      activeTokens,
+      emphasis,
+      resolvedTone,
+      metrics.radius,
+      configuredFill,
+      hovered,
+      focused,
+      pressed,
+    ],
+  );
+  const { isJoined } = joint;
+
+  // A joined button that scaled, lifted, or followed the pointer would tear the bar apart.
   const pressMotion = usePressMotion({
     pressed,
     hovered,
     disabled: isEffectivelyDisabled,
-    pressScale: config.interaction.press.scale,
+    pressScale: isJoined ? 1 : config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
-    hoverLift: config.interaction.hover.lift,
+    hoverLift: isJoined ? 0 : config.interaction.hover.lift,
     reducedMotion,
   });
 
@@ -103,11 +143,9 @@ export function Button(props: ButtonProps): ReactElement {
   );
   const magnetic = useMagneticHover(
     config.interaction.hover.magnetism,
-    isEffectivelyDisabled,
+    isEffectivelyDisabled || isJoined,
     reducedMotion,
   );
-
-  const surfaceState = controller.resolveSurfaceState();
 
   const { onPress } = props;
 
@@ -146,30 +184,20 @@ export function Button(props: ButtonProps): ReactElement {
     controller.handleBlur();
   }, [controller]);
 
-  const outerWrapperStyle: PrimitiveStyle = useMemo(() => {
-    const base: PrimitiveStyle = {
+  const fillsWidth = props.fullWidth === true || isJoined;
+  const outerWrapperStyle: PrimitiveStyle = useMemo(
+    () => ({
       display: props.fullWidth === true ? "flex" : "inline-flex",
       width: props.fullWidth === true ? "100%" : undefined,
-    };
-
-    if (group?.attached === true) {
-      const attachedElevation: PrimitiveStyle = {
-        position: "relative",
-        zIndex: hovered || focused || pressed ? 1 : 0,
-      };
-      if (group.orientation === "vertical") {
-        return { ...base, ...attachedElevation, width: "100%", marginTop: -1 };
-      }
-      return { ...base, ...attachedElevation, marginInlineStart: -1 };
-    }
-
-    return base;
-  }, [props.fullWidth, group, hovered, focused, pressed]);
+      ...joint.containerStyle,
+    }),
+    [props.fullWidth, joint.containerStyle],
+  );
 
   const buttonWrapperStyle: PrimitiveStyle = useMemo(
     () => ({
-      display: props.fullWidth === true || isAttached ? "flex" : "inline-flex",
-      width: props.fullWidth === true || isAttached ? "100%" : undefined,
+      display: fillsWidth ? "flex" : "inline-flex",
+      width: fillsWidth ? "100%" : undefined,
       padding: 0,
       margin: 0,
       borderWidth: 0,
@@ -177,7 +205,7 @@ export function Button(props: ButtonProps): ReactElement {
       textDecoration: "none",
       boxSizing: "border-box",
     }),
-    [props.fullWidth, isAttached],
+    [fillsWidth],
   );
 
   const hasLabel = props.children !== undefined;
@@ -202,7 +230,7 @@ export function Button(props: ButtonProps): ReactElement {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      width: props.fullWidth === true || isAttached ? "100%" : undefined,
+      width: fillsWidth ? "100%" : undefined,
       minHeight: metrics.height,
       paddingInlineStart,
       paddingInlineEnd,
@@ -215,14 +243,8 @@ export function Button(props: ButtonProps): ReactElement {
       fontWeight: textStyle.fontWeight,
       textTransform: textStyle.textTransform,
       whiteSpace: "nowrap",
-      ...ButtonFillResolver.resolve({
-        tokens,
-        schemeTokens: activeTokens,
-        emphasis,
-        tone: resolvedTone,
-        hasExplicitTone,
-        state: surfaceState,
-      }),
+      ...joint.cornerStyle,
+      ...configuredFill,
     };
 
     if (props.style !== undefined) {
@@ -230,18 +252,13 @@ export function Button(props: ButtonProps): ReactElement {
     }
     return base;
   }, [
-    tokens,
-    activeTokens,
-    resolvedTone,
-    hasExplicitTone,
-    surfaceState,
     config.geometry.opticalIconPadding,
-    emphasis,
+    configuredFill,
+    joint.cornerStyle,
     hasLabel,
     hasLeadingChrome,
     hasTrailingChrome,
-    props.fullWidth,
-    isAttached,
+    fillsWidth,
     metrics,
     textStyle,
     config.typography.fontFamily,
@@ -298,7 +315,6 @@ export function Button(props: ButtonProps): ReactElement {
   // to <body> when a focused button enters its pending state.
   const nativeDisabled = isDisabled && !isFocusableWhenDisabled;
   const ariaDisabled = isEffectivelyDisabled && !nativeDisabled;
-  const resolvedRadius = isAttached ? 0 : metrics.radius;
 
   return (
     <Box
@@ -312,8 +328,8 @@ export function Button(props: ButtonProps): ReactElement {
         opacity={pressMotion.opacity}
         scale={pressMotion.scale}
         style={{
-          display: props.fullWidth === true || isAttached ? "flex" : "inline-flex",
-          width: props.fullWidth === true || isAttached ? "100%" : undefined,
+          display: fillsWidth ? "flex" : "inline-flex",
+          width: fillsWidth ? "100%" : undefined,
         }}
         tier="micro"
         translateX={magnetic.offsetX}
@@ -343,8 +359,10 @@ export function Button(props: ButtonProps): ReactElement {
         >
           <SurfaceFrame
             as="span"
+            elevated={!isJoined}
+            focused={focused}
             emphasis={emphasis}
-            radius={resolvedRadius}
+            radius={joint.radius}
             sheen={props.sheen === true && !isEffectivelyDisabled}
             state={surfaceState}
             style={surfaceStyle}
@@ -352,6 +370,9 @@ export function Button(props: ButtonProps): ReactElement {
             tier="raised"
             tone={resolvedTone}
           >
+            {joint.separatorStyle !== undefined ? (
+              <Box ariaHidden as="span" style={joint.separatorStyle} />
+            ) : null}
             {ripple.ripples.map((wave) => (
               <TextPrimitive
                 as="span"

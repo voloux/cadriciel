@@ -21,6 +21,22 @@ export class AccordionStyleResolver extends BaseStyleResolver<
     return base;
   }
 
+  /** Rounds the outer headers with the card, so their hover fill and focus ring are not cut off. */
+  static resolveTriggerCorners(options: {
+    readonly radius: number;
+    readonly isFirst: boolean;
+    readonly isLast: boolean;
+  }): PrimitiveStyle {
+    const top = options.isFirst ? options.radius : 0;
+    const bottom = options.isLast ? options.radius : 0;
+    return {
+      borderTopLeftRadius: top,
+      borderTopRightRadius: top,
+      borderBottomLeftRadius: bottom,
+      borderBottomRightRadius: bottom,
+    };
+  }
+
   static resolveTriggerBackground(
     isPressed: boolean,
     isHovered: boolean,

@@ -12,6 +12,8 @@ export interface SurfaceCoordinates {
   readonly focused?: boolean | undefined;
   readonly invalid?: boolean | undefined;
   readonly selected?: boolean | undefined;
+  /** `false` for one part of a larger surface that casts the shadow for all of its parts. */
+  readonly elevated?: boolean | undefined;
   readonly scheme: "light" | "dark";
   readonly reducedTransparency?: boolean | undefined;
   readonly pointerAngle?: number | undefined;

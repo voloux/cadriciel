@@ -161,7 +161,10 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       { width: 3, offset: 2, style: "solid", visibility: "keyboard-only" },
       light,
     );
-    assert.equal(insetRing, `inset 0 0 0 3px ${light.focusRing}`);
+    assert.equal(
+      insetRing,
+      `inset 0 0 0 3px ${light.focusRing}, inset 0 0 0 5px var(--vx-backdrop, ${light.canvas})`,
+    );
   });
 
   await it("quantizes numeric font weights in FontWeightStyleResolver and tokenizes code lines", () => {

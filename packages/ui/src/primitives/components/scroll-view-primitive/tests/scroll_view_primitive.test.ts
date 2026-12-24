@@ -55,6 +55,7 @@ await describe("ScrollViewPrimitive", async () => {
       const scroller = tree.getByTestId("ctx-scroll");
       assert.equal(scroller.getAttribute("data-vx-scrollbar"), "overlay-thin");
       assert.equal(scroller.getAttribute("tabindex"), "0");
+      assert.equal(scroller.getAttribute("data-vx-focus-ring"), "inside");
     } finally {
       tree.unmount();
     }

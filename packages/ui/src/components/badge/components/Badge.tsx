@@ -108,6 +108,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
+          width: "fit-content",
           minWidth: 20,
           height: 20,
           paddingInline: 6,
@@ -207,7 +208,12 @@ export function Badge(props: BadgeProps): ReactElement | null {
       <Box
         ariaLabel={props.ariaLabel}
         id={props.id}
-        style={{ position: "relative", display: "inline-flex", alignItems: "center" }}
+        style={{
+          position: "relative",
+          display: "inline-flex",
+          alignItems: "center",
+          width: "fit-content",
+        }}
         testId={props.testId}
       >
         {props.children}

@@ -14,6 +14,8 @@ export interface SurfaceFrameProps {
   readonly focused?: boolean | undefined;
   readonly invalid?: boolean | undefined;
   readonly selected?: boolean | undefined;
+  /** Pass `false` for one part of a larger surface that casts the shadow for all of its parts. */
+  readonly elevated?: boolean | undefined;
   readonly radius?: number | undefined;
   readonly padding?: number | undefined;
   readonly pointerAngle?: number | undefined;

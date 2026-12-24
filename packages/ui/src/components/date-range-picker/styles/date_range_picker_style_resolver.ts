@@ -17,6 +17,8 @@ export class DateRangePickerStyleResolver {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: options.isCompact ? "column" : "row",
+      width: "fit-content",
+      maxWidth: "100%",
       gap: options.tokens.spacing["3"] ?? 12,
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),

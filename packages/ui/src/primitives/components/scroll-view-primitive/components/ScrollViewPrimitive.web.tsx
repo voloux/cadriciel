@@ -82,6 +82,7 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
     <div
       aria-label={ariaLabel}
       data-testid={testId}
+      data-vx-focus-ring={resolvedTabIndex !== undefined ? "inside" : undefined}
       data-vx-scrollbar={resolvedScrollbar}
       id={id}
       onScroll={onScroll !== undefined ? handleScroll : undefined}

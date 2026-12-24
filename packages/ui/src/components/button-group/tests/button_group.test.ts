@@ -1,17 +1,73 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   ButtonGroup,
   ButtonGroupController,
+  ButtonGroupItemStyleResolver,
   ButtonGroupModel,
 } from "../../../../dist/components/button-group/index.js";
 import { Button } from "../../../../dist/components/button/index.js";
+
+import type { VolouxConfig } from "@voloux/ui/config";
+
+import type { ButtonGroupContextValue } from "../../../../dist/components/button-group/index.js";
+
+const TEST_CONFIG: VolouxConfig = {
+  version: "1.0",
+  preset: "elevated",
+  palette: { brand: "#2563EB", neutral: "#64748B" },
+  typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
+  geometry: { spacingUnit: 4, radiusBase: 10 },
+};
+
+function renderButtonStyles(
+  orientation: "horizontal" | "vertical",
+): readonly CSSStyleDeclaration[] {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: TEST_CONFIG },
+      createElement(
+        ButtonGroup,
+        { emphasis: "outline", orientation, testId: "group" },
+        createElement(Button, { key: "a", testId: "a" }, "A"),
+        null,
+        createElement(
+          Fragment,
+          { key: "rest" },
+          createElement(Button, { key: "b", testId: "b" }, "B"),
+          createElement(Button, { key: "c", testId: "c" }, "C"),
+        ),
+      ),
+    ),
+  );
+  try {
+    assert.notEqual(tree.getByTestId("group").style.overflow, "hidden");
+    return ["a", "b", "c"].map((id) => {
+      const surface = tree.getByTestId(id).querySelector<HTMLElement>("[data-vx-surface]");
+      assert.ok(surface !== null);
+      return surface.style;
+    });
+  } finally {
+    tree.unmount();
+  }
+}
+
+/** Corner radii in pixels: start-start, start-end, end-end, end-start. */
+function readCorners(style: CSSStyleDeclaration | undefined): readonly number[] {
+  return ["start-start", "start-end", "end-end", "end-start"].map((corner) => {
+    const radius = Number.parseFloat(style?.getPropertyValue(`border-${corner}-radius`) ?? "");
+    return Number.isNaN(radius) ? 0 : radius;
+  });
+}
 
 await describe("ButtonGroup", async () => {
   await it("propagates shared emphasis, tone, and attached radius via context", () => {
@@ -44,6 +100,52 @@ await describe("ButtonGroup", async () => {
       assert.ok(leftBtn.innerHTML.includes('data-vx-radius="0"'));
     } finally {
       tree.unmount();
+    }
+  });
+
+  await it("rounds only the outer corners, overlaps borders, and clips nothing", () => {
+    const [start, middle, end] = renderButtonStyles("horizontal");
+    assert.deepEqual(readCorners(start), [10, 0, 0, 10]);
+    assert.deepEqual(readCorners(middle), [0, 0, 0, 0]);
+    assert.deepEqual(readCorners(end), [0, 10, 10, 0]);
+
+    const [top, , bottom] = renderButtonStyles("vertical");
+    assert.deepEqual(readCorners(top), [10, 10, 0, 0]);
+    assert.deepEqual(readCorners(bottom), [0, 0, 10, 10]);
+  });
+
+  await it("separates fills without a visible border and leaves spaced buttons alone", () => {
+    const tokens = TokenCompilerController.compile(ConfigController.resolve(TEST_CONFIG));
+    const resolve = (
+      emphasis: "solid" | "outline" | "ghost",
+      group: ButtonGroupContextValue | null,
+    ): ReturnType<typeof ButtonGroupItemStyleResolver.resolve> =>
+      ButtonGroupItemStyleResolver.resolve({
+        group,
+        tokens,
+        schemeTokens: tokens.light,
+        emphasis,
+        tone: "brand",
+        radius: 10,
+        isActive: false,
+      });
+    const last: ButtonGroupContextValue = {
+      attached: true,
+      orientation: "horizontal",
+      position: "last",
+    };
+
+    assert.ok(resolve("solid", last).separatorStyle !== undefined);
+    assert.equal(resolve("solid", { ...last, position: "first" }).separatorStyle, undefined);
+    assert.equal(resolve("outline", last).separatorStyle, undefined);
+    assert.equal(resolve("outline", last).containerStyle.marginInlineStart, -1);
+    assert.equal(resolve("ghost", last).separatorStyle, undefined);
+
+    for (const group of [null, { ...last, attached: false }]) {
+      const spaced = resolve("solid", group);
+      assert.equal(spaced.isJoined, false);
+      assert.equal(spaced.radius, 10);
+      assert.deepEqual(spaced.containerStyle, {});
     }
   });
 

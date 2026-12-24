@@ -1,4 +1,4 @@
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
@@ -14,6 +14,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useNarrowContainer } from "../../../hooks/use-narrow-container/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { ButtonRadiusResolver } from "../../../shared/index.js";
@@ -73,7 +74,9 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
 
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const breakpoint = useBreakpoint();
-  const isCompact = breakpoint.width > 0 && breakpoint.isBelow("md");
+  const rootRef = useRef<unknown>(null);
+  const isNarrowContainer = useNarrowContainer(rootRef);
+  const isCompact = isNarrowContainer || (breakpoint.width > 0 && breakpoint.isBelow("md"));
 
   const presets = useMemo(
     () => props.presets ?? buildDefaultRangePresets(props.referenceDate),
@@ -145,6 +148,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
       id={props.id ?? formField?.fieldId}
       padding={tokens.spacing["3"] ?? 12}
       radius={tokens.radii.lg}
+      ref={rootRef}
       role="group"
       style={rootStyle}
       testID={props.testId}

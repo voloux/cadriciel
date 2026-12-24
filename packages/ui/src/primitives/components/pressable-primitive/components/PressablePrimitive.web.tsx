@@ -38,6 +38,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     ariaChecked,
     ariaHasPopup,
     ariaControls,
+    ariaActiveDescendant,
     ariaDescribedBy,
     ariaErrorMessage,
     ariaInvalid,
@@ -51,6 +52,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     render,
     testId,
     suppressDefaultFocusRing,
+    focusRing = "outside",
     style,
     onPress,
     onPressIn,
@@ -324,7 +326,10 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   );
 
   const safeHref = PressablePrimitiveController.sanitizeHref(href);
-  const showDefaultFocusRing = suppressDefaultFocusRing !== true && style?.outline === undefined;
+  const showDefaultFocusRing =
+    suppressDefaultFocusRing !== true &&
+    style?.outline === undefined &&
+    style?.outlineStyle === undefined;
   const isLink = href !== undefined;
   const shouldExpandHitTarget = expandHitTarget === true || hitSlop !== undefined;
 
@@ -345,6 +350,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     ...dataAttributes,
     "data-disabled": isEffectivelyDisabled ? "true" : undefined,
     "data-testid": testId,
+    "data-vx-focus-ring": showDefaultFocusRing ? focusRing : undefined,
     "data-vx-hit-expand": shouldExpandHitTarget ? "true" : undefined,
     "data-vx-pressable": showDefaultFocusRing ? "true" : undefined,
   };
@@ -352,6 +358,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   if (render !== undefined) {
     const slotProps: Record<string, unknown> = {
       ...commonDataProps,
+      "aria-activedescendant": ariaActiveDescendant,
       "aria-busy": ariaBusy === true ? true : undefined,
       "aria-checked": ariaChecked,
       "aria-controls": ariaControls,
@@ -437,6 +444,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const sharedButtonProps = {
     ...commonDataProps,
+    "aria-activedescendant": ariaActiveDescendant,
     "aria-busy": ariaBusy === true ? true : undefined,
     "aria-checked": ariaChecked,
     "aria-controls": ariaControls,

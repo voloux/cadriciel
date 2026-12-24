@@ -27,7 +27,7 @@ export function Accordion(props: AccordionProps): ReactElement {
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
-  const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+  const focusRingShadow = SurfaceEffectsResolver.resolveInsetFocusRingShadow(
     config.interaction.focusRing,
     schemeTokens,
   );
@@ -159,6 +159,11 @@ export function Accordion(props: AccordionProps): ReactElement {
                   paddingBlock: tokens.spacing["3"] ?? 12,
                   borderWidth: 0,
                   outlineStyle: "none",
+                  ...AccordionStyleResolver.resolveTriggerCorners({
+                    radius: Math.max(0, tokens.radii.lg - config.surface.border.width),
+                    isFirst: idx === 0,
+                    isLast: idx === items.length - 1 && !isOpen,
+                  }),
                   backgroundColor: triggerBg,
                   boxShadow: state.focusedId === item.id ? focusRingShadow : undefined,
                   textAlign: "start",

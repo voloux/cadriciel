@@ -293,6 +293,10 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
       : schemeTokens.ramps[tone].onSolid;
   const dividerColor = emphasis === "solid" ? solidInk : schemeTokens.borderSubtle;
 
+  // Each half rounds its own outer corners instead of being clipped by the frame, which would cut
+  // off the focus ring as well.
+  const innerRadius = Math.max(0, metrics.radius - config.surface.border.width);
+
   const hoverOverlay =
     emphasis === "solid"
       ? ColorSpaceController.formatWithAlpha(ColorSpaceController.parseToOklch(solidInk), 0.1)
@@ -327,6 +331,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   return (
     <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
       <SurfaceFrame
+        emitContentVars={false}
         emphasis={emphasis}
         radius={metrics.radius}
         state={surfaceState}
@@ -336,7 +341,6 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           alignItems: "stretch",
           height: metrics.height,
           boxSizing: "border-box",
-          overflow: "hidden",
           ...configuredFill,
         }}
         suppressTransform
@@ -373,10 +377,15 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             alignItems: "center",
             justifyContent: "center",
             gap: metrics.gap,
+            position: "relative",
+            zIndex: primaryFocused ? 1 : 0,
             minHeight: "100%",
             paddingInline: metrics.paddingInline,
             borderWidth: 0,
+            borderStartStartRadius: innerRadius,
+            borderEndStartRadius: innerRadius,
             backgroundColor: primaryBackground,
+            boxShadow: primaryFocused ? focusRingShadow : undefined,
             color: "inherit",
             outline: "none",
             fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
@@ -487,10 +496,15 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
+            position: "relative",
+            zIndex: triggerFocused ? 1 : 0,
             minHeight: "100%",
             paddingInline: Math.max(8, Math.round(metrics.paddingInline * 0.65)),
             borderWidth: 0,
+            borderStartEndRadius: innerRadius,
+            borderEndEndRadius: innerRadius,
             backgroundColor: triggerBackground,
+            boxShadow: triggerFocused ? focusRingShadow : undefined,
             color: "inherit",
             outline: "none",
             transition: reducedMotion

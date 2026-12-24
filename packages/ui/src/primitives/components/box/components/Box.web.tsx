@@ -47,6 +47,10 @@ export function Box(props: BoxProps): ReactElement {
   }, [hasWheelHandler, Tag]);
 
   const style: CSSProperties | undefined = BoxController.resolveWebStyle(props.style);
+  const drawsFocusRing =
+    props.tabIndex !== undefined &&
+    props.style?.outline === undefined &&
+    props.style?.outlineStyle === undefined;
   const sharedProps: Record<string, unknown> = {
     ...props.dataAttributes,
     "aria-busy": props.ariaBusy,
@@ -76,6 +80,7 @@ export function Box(props: BoxProps): ReactElement {
     "aria-valuetext": props.ariaValueText,
     className: props.className,
     "data-testid": props.testId,
+    "data-vx-focus-ring": drawsFocusRing ? (props.focusRing ?? "outside") : undefined,
     dir: props.dir,
     id: props.id,
     inert: props.inert === true ? true : undefined,

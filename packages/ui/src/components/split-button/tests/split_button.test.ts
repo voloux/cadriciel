@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { InputModalityController } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -131,6 +132,36 @@ await describe("SplitButton", async () => {
       assert.equal(primaryCount, 0);
     } finally {
       tree.unmount();
+    }
+  });
+
+  await it("draws the focus ring on the focused half only, without clipping it", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(SplitButton, {
+          label: "Publish",
+          testId: "ring",
+          menuItems: [{ id: "draft", label: "Save as draft" }],
+        }),
+      ),
+    );
+    try {
+      const primary = tree.getByTestId("ring-primary");
+      const trigger = tree.getByTestId("ring-trigger");
+      act(() => {
+        InputModalityController.setModality("keyboard");
+        trigger.focus();
+      });
+      assert.notEqual(trigger.style.boxShadow, "");
+      assert.equal(primary.style.boxShadow, "");
+      const frame = trigger.closest<HTMLElement>("[data-vx-surface]");
+      assert.notEqual(frame?.style.overflow, "hidden");
+      assert.equal(frame?.dataset.vxState, "rest");
+    } finally {
+      tree.unmount();
+      InputModalityController.resetForTests();
     }
   });
 

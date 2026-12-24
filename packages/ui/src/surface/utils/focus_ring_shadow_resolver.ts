@@ -52,12 +52,18 @@ export class FocusRingShadowResolver {
 
   /**
    * Ring drawn entirely inside the element, for items that touch the edge of a clipped or scrolling
-   * container (menu rows, tabs, table cells), where an outer ring would be cut off.
+   * container (menu rows, tabs, table cells), where an outer ring would be cut off. A line in the
+   * page color follows it, so the ring still shows on an item filled with the brand color.
    */
   static resolveInset(
     focusRing: ResolvedVolouxConfig["interaction"]["focusRing"],
     schemeTokens: SchemeTokenSet,
   ): string {
-    return `inset 0 0 0 ${String(focusRing.width)}px ${schemeTokens.focusRing}`;
+    const { width, offset } = focusRing;
+    const gapEnd = width + Math.min(width, Math.max(1, offset));
+    return [
+      `inset 0 0 0 ${String(width)}px ${schemeTokens.focusRing}`,
+      `inset 0 0 0 ${String(gapEnd)}px ${BackdropColorResolver.resolve(schemeTokens)}`,
+    ].join(", ");
   }
 }

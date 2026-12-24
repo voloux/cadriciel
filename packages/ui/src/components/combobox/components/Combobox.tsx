@@ -419,6 +419,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                 : undefined
             }
             style={{ maxHeight: 232, width: "100%" }}
+            tabIndex={-1}
           >
             <Box
               ariaLabel={props.ariaLabel ?? "Options"}
@@ -550,6 +551,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                             ? undefined
                             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                         }}
+                        tabIndex={-1}
                         testId={
                           props.testId !== undefined
                             ? `${props.testId}-option-${option.value}`
@@ -619,6 +621,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                     controller.triggerCreate(triggerSelectionFeedback);
                   }}
                   role="option"
+                  tabIndex={-1}
                   style={{
                     display: "flex",
                     flexDirection: "row",

@@ -52,6 +52,28 @@ await describe("Box", async () => {
     }
   });
 
+  await it("gives focusable boxes the brand's focus ring unless they set an outline", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        { testId: "static" },
+        createElement(Box, { tabIndex: 0, testId: "default" }),
+        createElement(Box, { focusRing: "inside", tabIndex: 0, testId: "inside" }),
+        createElement(Box, { style: { outline: "none" }, tabIndex: 0, testId: "own-ring" }),
+      ),
+    );
+    try {
+      const ringOf = (id: string): string | null =>
+        tree.getByTestId(id).getAttribute("data-vx-focus-ring");
+      assert.equal(ringOf("static"), null);
+      assert.equal(ringOf("default"), "outside");
+      assert.equal(ringOf("inside"), "inside");
+      assert.equal(ringOf("own-ring"), null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("forwards extended ARIA hierarchy, set, sort, and orientation attributes", () => {
     const tree = DomTestController.renderWeb(
       createElement(

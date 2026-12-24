@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
+import type { FocusRingPlacement } from "../../../types/focus_ring_placement.js";
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { SlotRenderProp } from "../../slot-primitive/types/slot_render_prop.js";
 import type { HitSlopInsets } from "./hit_slop_insets.js";
@@ -26,6 +27,7 @@ export interface PressablePrimitiveProps {
   readonly ariaChecked?: boolean | "mixed" | undefined;
   readonly ariaHasPopup?: boolean | "menu" | "listbox" | "tree" | "grid" | "dialog" | undefined;
   readonly ariaControls?: string | undefined;
+  readonly ariaActiveDescendant?: string | undefined;
   readonly ariaDescribedBy?: string | undefined;
   readonly ariaErrorMessage?: string | undefined;
   readonly ariaInvalid?: boolean | undefined;
@@ -39,6 +41,8 @@ export interface PressablePrimitiveProps {
   readonly render?: SlotRenderProp | undefined;
   readonly testId?: string | undefined;
   readonly suppressDefaultFocusRing?: boolean | undefined;
+  /** Placement of the default focus ring. Default: `"outside"`. */
+  readonly focusRing?: FocusRingPlacement | undefined;
   readonly style?: PrimitiveStyle | undefined;
   readonly onPress?: (() => void) | undefined;
   readonly onPressIn?: (() => void) | undefined;

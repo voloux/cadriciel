@@ -338,7 +338,7 @@ await describe("@voloux/ui brand configuration", async () => {
       ["SearchInput", createElement(SearchInput, field)],
       ["Select", createElement(Select, { ...field, options })],
       ["SignaturePad", createElement(SignaturePad, { testId: "subject" })],
-      ["TagInput", createElement(TagInput, { ...field, defaultValue: ["one", "two"] })],
+      ["TagInput", createElement(TagInput, { ...field, defaultTags: ["one", "two"] })],
       ["TextArea", createElement(TextArea, field)],
       ["TextField", createElement(TextField, { ...field, prefix: "https://", suffix: ".com" })],
     ];

@@ -1,6 +1,6 @@
 import { ColorSpaceController, TokenCompilerController } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -32,15 +32,26 @@ export class TabsStyleResolver {
   static resolveSegmentedGeometry(options: {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;
-  }): { readonly padding: number; readonly radius: number; readonly tabMinHeight: number } {
+  }): {
+    readonly padding: number;
+    readonly trackRadius: number;
+    readonly radius: number;
+    readonly tabMinHeight: number;
+  } {
     const padding = options.tokens.spacing["1"] ?? 4;
+    const trackRadius = ButtonRadiusResolver.resolve(options.tokens, "lg");
     const radius = TokenCompilerController.computeConcentricRadius(
-      options.tokens.radii.lg,
+      trackRadius,
       padding,
       options.config.geometry.concentricRadius,
     );
     const tabMinHeight = Math.max(28, options.tokens.controlHeights.md - padding * 2);
-    return { padding, radius, tabMinHeight };
+    return { padding, trackRadius, radius, tabMinHeight };
+  }
+
+  /** The track hugs its tabs, and scrolls them once they are wider than the container. */
+  static resolveTrackStyle(fullWidth: boolean): PrimitiveStyle {
+    return { width: fullWidth ? "100%" : "fit-content", maxWidth: "100%", boxSizing: "border-box" };
   }
 
   static resolveTabVisuals(options: {

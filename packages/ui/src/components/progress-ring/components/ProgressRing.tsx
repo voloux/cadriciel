@@ -63,7 +63,7 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
       cy: center,
       radius,
       startAngleDeg: 0,
-      endAngleDeg: 359.99,
+      endAngleDeg: 360,
     });
 
     if (indeterminate) {

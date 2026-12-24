@@ -24,6 +24,7 @@ export class TimePickerStyleResolver {
       display: "inline-flex",
       flexDirection: "row",
       alignItems: "center",
+      width: "fit-content",
       gap: options.tokens.spacing["2"] ?? 8,
       fontFamily: options.config.typography.fontFamily.mono.join(", "),
       fontVariantNumeric: "tabular-nums",

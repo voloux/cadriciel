@@ -19,7 +19,7 @@ import {
   ComponentTokenOverrideResolver,
   IconSlot,
 } from "../../../shared/index.js";
-import { ButtonGroupContext } from "../../button-group/index.js";
+import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { IconButtonController } from "../controllers/icon_button_controller.js";
 import { IconButtonRadiusStyleResolver } from "../styles/icon_button_radius_style_resolver.js";
 
@@ -50,7 +50,6 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const isDisabled = props.disabled === true || group?.disabled === true;
   const isLoading = props.loading === true;
   const isEffectivelyDisabled = isDisabled || isLoading;
-  const isAttached = group?.attached === true;
   const isFocusableWhenDisabled =
     props.accessibleDisabled === true || props.focusableWhenDisabled === true;
 
@@ -70,7 +69,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
     },
   );
 
-  const { hovered, pressed, focused } = interactionState;
+  const { hovered, pressed, focused, focusVisible } = interactionState;
 
   const dimension = tokens.controlHeights[size];
   // Without an explicit `shape` prop the brand-wide button shape applies, so pill and
@@ -82,12 +81,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
     shape,
     borderRadiusCap: config.geometry.borderRadiusCap,
   });
-  if (isAttached || (props.shape === undefined && configShape === "sharp")) {
+  if (props.shape === undefined && configShape === "sharp") {
     radius = 0;
   } else if (props.shape === undefined && configShape === "pill") {
     radius = tokens.radii.full;
   }
-  if (!isAttached && props.shape === undefined) {
+  if (props.shape === undefined) {
     radius = ComponentTokenOverrideResolver.parseRadiusToken(
       config.defaults.tokens.buttonRadius,
       radius,
@@ -96,13 +95,44 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const minTouchTarget = config.geometry.touchTargetMin;
   const hitSlop = Math.max(0, Math.ceil((minTouchTarget - dimension) / 2));
 
+  const surfaceState = controller.resolveSurfaceState();
+  const configuredFill = useMemo(
+    () =>
+      ButtonFillResolver.resolve({
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone,
+        hasExplicitTone,
+        state: surfaceState,
+      }),
+    [tokens, activeTokens, emphasis, tone, hasExplicitTone, surfaceState],
+  );
+  const isRaised = isActive || hovered || focused || pressed;
+  const joint = useMemo(
+    () =>
+      ButtonGroupItemStyleResolver.resolve({
+        group,
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone,
+        radius,
+        fill: configuredFill,
+        isActive: isRaised,
+      }),
+    [group, tokens, activeTokens, emphasis, tone, radius, configuredFill, isRaised],
+  );
+  const { isJoined } = joint;
+
+  // A joined button that scaled, lifted, or followed the pointer would tear the bar apart.
   const pressMotion = usePressMotion({
     pressed,
     hovered,
     disabled: isEffectivelyDisabled,
-    pressScale: config.interaction.press.scale,
+    pressScale: isJoined ? 1 : config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
-    hoverLift: config.interaction.hover.lift,
+    hoverLift: isJoined ? 0 : config.interaction.hover.lift,
     reducedMotion,
   });
 
@@ -112,11 +142,9 @@ export function IconButton(props: IconButtonProps): ReactElement {
   );
   const magnetic = useMagneticHover(
     config.interaction.hover.magnetism,
-    isEffectivelyDisabled,
+    isEffectivelyDisabled || isJoined,
     reducedMotion,
   );
-
-  const surfaceState = controller.resolveSurfaceState();
 
   const { onPress } = props;
 
@@ -165,21 +193,15 @@ export function IconButton(props: IconButtonProps): ReactElement {
       width: dimension,
       height: dimension,
       boxSizing: "border-box",
-      ...ButtonFillResolver.resolve({
-        tokens,
-        schemeTokens: activeTokens,
-        emphasis,
-        tone,
-        hasExplicitTone,
-        state: surfaceState,
-      }),
+      ...joint.cornerStyle,
+      ...configuredFill,
     };
 
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
-  }, [tokens, activeTokens, tone, hasExplicitTone, surfaceState, dimension, emphasis, props.style]);
+  }, [dimension, joint.cornerStyle, configuredFill, props.style]);
 
   const showTooltip =
     props.tooltip !== undefined && props.tooltip.length > 0 && (hovered || focused);
@@ -206,7 +228,14 @@ export function IconButton(props: IconButtonProps): ReactElement {
   const ariaDisabled = isEffectivelyDisabled && !nativeDisabled;
 
   return (
-    <Box style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+    <Box
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        alignItems: "center",
+        ...joint.containerStyle,
+      }}
+    >
       <Box
         onPointerDown={ripple.triggerRipple}
         onPointerEnter={handleHoverIn}
@@ -253,14 +282,19 @@ export function IconButton(props: IconButtonProps): ReactElement {
           >
             <SurfaceFrame
               as="span"
+              elevated={!isJoined}
+              focused={focusVisible}
               emphasis={emphasis}
-              radius={radius}
+              radius={joint.radius}
               state={surfaceState}
               style={surfaceStyle}
               suppressTransform
               tier="raised"
               tone={tone}
             >
+              {joint.separatorStyle !== undefined ? (
+                <Box ariaHidden as="span" style={joint.separatorStyle} />
+              ) : null}
               {ripple.ripples.map((wave) => (
                 <TextPrimitive
                   as="span"

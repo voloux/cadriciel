@@ -181,13 +181,14 @@ export class SplitButtonController extends BaseController<SplitButtonState, Spli
     }
   }
 
+  /** State of the shared frame. Focus is left out: each half draws a ring of its own. */
   resolveSurfaceState(): SurfaceInteractionState {
     const state = this.getState();
     return InteractionController.deriveSurfaceState(
       state.disabled,
       state.loading,
       state.primaryPressed || state.triggerPressed,
-      state.primaryFocused || state.triggerFocused,
+      false,
       state.primaryHovered || state.triggerHovered,
     );
   }

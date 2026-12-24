@@ -150,6 +150,7 @@ export function Rating(props: RatingProps): ReactElement {
         display: "inline-flex",
         flexDirection: "row",
         alignItems: "center",
+        width: "fit-content",
         gap: 4,
         padding: 2,
         borderRadius: tokens.radii.sm,

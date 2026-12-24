@@ -138,6 +138,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
   );
 
   const segmentedGeometry = TabsStyleResolver.resolveSegmentedGeometry({ config, tokens });
+  const trackStyle = TabsStyleResolver.resolveTrackStyle(fullWidth);
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const tabButtons = items.map((item, idx) => {
@@ -171,6 +172,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
         ariaControls={item.content !== undefined ? panelId : undefined}
         ariaSelected={isSelected}
         disabled={isDisabled}
+        focusRing="inside"
         id={tabId}
         key={canReorder ? undefined : item.value}
         onHoverIn={() => {
@@ -432,8 +434,9 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     tabListElement = (
       <SurfaceFrame
         emphasis="soft"
-        padding={tokens.spacing["1"] ?? 4}
-        radius={tokens.radii.lg}
+        padding={segmentedGeometry.padding}
+        radius={segmentedGeometry.trackRadius}
+        style={trackStyle}
         tier="recessed"
         tone="neutral"
       >
@@ -444,8 +447,9 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     tabListElement = (
       <SurfaceFrame
         emphasis="glass"
-        padding={tokens.spacing["1"] ?? 4}
+        padding={segmentedGeometry.padding}
         radius={tokens.radii.full}
+        style={trackStyle}
         tier="floating"
         tone="neutral"
       >

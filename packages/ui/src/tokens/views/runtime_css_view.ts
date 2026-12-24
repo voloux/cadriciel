@@ -189,15 +189,28 @@ export class RuntimeCssView extends BaseView<void, string> {
     '[data-vx-scrollbar="hidden"]::-webkit-scrollbar {',
     "  display: none;",
     "}",
-    // Pressables that do not draw their own ring fall back to this outline, sized by
+    // Focusable elements that do not draw their own ring fall back to this outline, sized by
     // `interaction.focusRing.width` / `offset` through the provider's custom properties.
     // The `double` and `glow` styles refine it through the optional line and glow properties.
-    '[data-vx-pressable="true"]:focus-visible {',
+    // The pointer properties are only set when `interaction.focusRing.visibility` is `"always"`.
+    '[data-vx-pressable="true"]:focus, [data-vx-focus-ring]:focus {',
     "  outline: var(--vx-focus-ring-width, 2px) solid var(--vx-focus-ring);",
-    "  outline-style: var(--vx-focus-ring-line, solid);",
+    "  outline-style: var(--vx-focus-ring-pointer-line, none);",
     "  outline-width: var(--vx-focus-ring-line-width, var(--vx-focus-ring-width, 2px));",
     "  outline-offset: var(--vx-focus-ring-offset, 2px);",
+    "  box-shadow: var(--vx-focus-ring-pointer-glow, none);",
+    "}",
+    '[data-vx-pressable="true"]:focus-visible, [data-vx-focus-ring]:focus-visible {',
+    "  outline-style: var(--vx-focus-ring-line, solid);",
     "  box-shadow: var(--vx-focus-ring-glow, none);",
+    "}",
+    // A line in the page color inside the ring keeps it visible on a brand-colored fill.
+    '[data-vx-focus-ring="inside"]:focus {',
+    "  outline-offset: calc(-1 * var(--vx-focus-ring-line-width, var(--vx-focus-ring-width, 2px)));",
+    "  box-shadow: none;",
+    "}",
+    '[data-vx-focus-ring="inside"]:focus-visible {',
+    "  box-shadow: inset 0 0 0 calc(var(--vx-focus-ring-line-width, var(--vx-focus-ring-width, 2px)) + clamp(1px, var(--vx-focus-ring-offset, 2px), var(--vx-focus-ring-width, 2px))) var(--vx-canvas);",
     "}",
     // Focus indicators drawn with box-shadow disappear in forced-colors (Windows High Contrast)
     // mode, so restore a system-colored outline on whatever element holds keyboard focus and

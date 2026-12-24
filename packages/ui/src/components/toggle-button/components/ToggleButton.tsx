@@ -9,7 +9,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
 import { ButtonFillResolver } from "../../../shared/index.js";
-import { ButtonGroupContext } from "../../button-group/index.js";
+import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { ToggleButtonController } from "../controllers/toggle_button_controller.js";
 
@@ -33,7 +33,6 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
   const isControlled = props.pressed !== undefined;
   const isDisabled = props.disabled === true || group?.disabled === true;
   const isAccessibleDisabled = props.accessibleDisabled === true;
-  const isAttached = group?.attached === true;
 
   const [interactionState, controller] = useMvcController<InteractionState, ToggleButtonController>(
     () =>
@@ -47,7 +46,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
   );
 
   const isPressed = props.pressed ?? interactionState.selected;
-  const { hovered, pressed: activePress } = interactionState;
+  const { hovered, pressed: activePress, focusVisible } = interactionState;
 
   const { ref: forwardedRef } = props;
   const assignButtonRef = useCallback(
@@ -92,13 +91,46 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
     () => ButtonTextStyleResolver.resolve({ config, baseLetterSpacingEm: metrics.letterSpacing }),
     [config, metrics.letterSpacing],
   );
+  const surfaceState = controller.resolveSurfaceState();
+  const configuredFill = useMemo(
+    () =>
+      emphasis === "solid"
+        ? ButtonFillResolver.resolve({
+            tokens,
+            schemeTokens: activeTokens,
+            emphasis,
+            tone,
+            hasExplicitTone: true,
+            state: surfaceState,
+          })
+        : {},
+    [tokens, activeTokens, emphasis, tone, surfaceState],
+  );
+  const isActive = isPressed || hovered || activePress || focusVisible;
+  const joint = useMemo(
+    () =>
+      ButtonGroupItemStyleResolver.resolve({
+        group,
+        tokens,
+        schemeTokens: activeTokens,
+        emphasis,
+        tone,
+        radius: metrics.radius,
+        fill: configuredFill,
+        isActive,
+      }),
+    [group, tokens, activeTokens, emphasis, tone, metrics.radius, configuredFill, isActive],
+  );
+  const { isJoined } = joint;
+
+  // A joined button that scaled, lifted, or followed the pointer would tear the bar apart.
   const pressMotion = usePressMotion({
     pressed: activePress,
     hovered,
     disabled: isDisabled,
-    pressScale: config.interaction.press.scale,
+    pressScale: isJoined ? 1 : config.interaction.press.scale,
     pressOpacity: config.interaction.press.opacity,
-    hoverLift: config.interaction.hover.lift,
+    hoverLift: isJoined ? 0 : config.interaction.hover.lift,
     reducedMotion,
   });
 
@@ -106,9 +138,11 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
     config.interaction.press.effect === "ripple" && !isDisabled,
     reducedMotion,
   );
-  const magnetic = useMagneticHover(config.interaction.hover.magnetism, isDisabled, reducedMotion);
-
-  const surfaceState = controller.resolveSurfaceState();
+  const magnetic = useMagneticHover(
+    config.interaction.hover.magnetism,
+    isDisabled || isJoined,
+    reducedMotion,
+  );
 
   const { onPressedChange } = props;
 
@@ -170,6 +204,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
+      width: isJoined ? "100%" : undefined,
       minHeight: metrics.height,
       paddingInlineStart,
       paddingInlineEnd,
@@ -180,16 +215,8 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
       lineHeight: `${String(metrics.lineHeight)}px`,
       fontWeight: textStyle.fontWeight,
       whiteSpace: "nowrap",
-      ...(emphasis === "solid"
-        ? ButtonFillResolver.resolve({
-            tokens,
-            schemeTokens: activeTokens,
-            emphasis,
-            tone,
-            hasExplicitTone: true,
-            state: surfaceState,
-          })
-        : {}),
+      ...joint.cornerStyle,
+      ...configuredFill,
     };
 
     if (props.style !== undefined) {
@@ -197,12 +224,10 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
     }
     return base;
   }, [
-    tokens,
-    activeTokens,
-    tone,
-    surfaceState,
     config.geometry.opticalIconPadding,
-    emphasis,
+    configuredFill,
+    isJoined,
+    joint.cornerStyle,
     hasLabel,
     hasLeadingIcon,
     hasTrailingIcon,
@@ -213,7 +238,10 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
     props.style,
   ]);
 
-  const resolvedRadius = isAttached ? 0 : metrics.radius;
+  const wrapperLayout: PrimitiveStyle = {
+    display: isJoined ? "flex" : "inline-flex",
+    width: isJoined ? "100%" : undefined,
+  };
 
   return (
     <Box
@@ -225,12 +253,13 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
         position: group !== null ? "relative" : undefined,
         zIndex: group !== null ? 1 : undefined,
         display: "inline-flex",
+        ...joint.containerStyle,
       }}
     >
       <MotionView
         opacity={pressMotion.opacity}
         scale={pressMotion.scale}
-        style={{ display: "inline-flex" }}
+        style={wrapperLayout}
         tier="micro"
         translateX={magnetic.offsetX}
         translateY={pressMotion.translateY + magnetic.offsetY}
@@ -248,7 +277,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
           onPressOut={handlePressOut}
           ref={assignButtonRef}
           style={{
-            display: "inline-flex",
+            ...wrapperLayout,
             padding: 0,
             margin: 0,
             borderWidth: 0,
@@ -260,14 +289,19 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
         >
           <SurfaceFrame
             as="span"
+            elevated={!isJoined}
+            focused={focusVisible}
             emphasis={emphasis}
-            radius={resolvedRadius}
+            radius={joint.radius}
             state={surfaceState}
             style={surfaceStyle}
             suppressTransform
             tier="raised"
             tone={tone}
           >
+            {joint.separatorStyle !== undefined ? (
+              <Box ariaHidden as="span" style={joint.separatorStyle} />
+            ) : null}
             {ripple.ripples.map((wave) => (
               <TextPrimitive
                 as="span"

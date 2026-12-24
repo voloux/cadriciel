@@ -13,7 +13,7 @@ export class SplitPaneStyleResolver extends BaseStyleResolver<
 > {
   static resolve(input: SplitPaneStyleInput): SplitPaneStyles {
     const { state, tokens, config, schemeTokens, dragging, hitWidthPx, style } = input;
-    const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
+    const focusRingShadow = SurfaceEffectsResolver.resolveInsetFocusRingShadow(
       config.interaction.focusRing,
       schemeTokens,
     );

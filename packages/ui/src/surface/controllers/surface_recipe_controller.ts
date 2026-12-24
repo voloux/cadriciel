@@ -273,28 +273,31 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return { bg: neutral.step3, fg: schemeTokens.foreground };
     }
     if (tier === "raised" || tier === "floating" || tier === "overlay") {
-      if (material === "paper" && tier === "raised") {
-        return {
-          bg: ColorSpaceController.formatWithAlpha({ l: 0.985, c: 0.005, h: 78, alpha: 1 }, 1),
-          fg: schemeTokens.foreground,
-        };
-      }
       return { bg: "#ffffff", fg: schemeTokens.foreground };
     }
     return { bg: neutral.step1, fg: schemeTokens.foreground };
   }
 
-  static #applyPaperTone(bg: string, isDark: boolean): string {
-    if (isDark || bg === "transparent") {
+  /**
+   * Paper is never pure white. It takes its tint from the page, so panels stay warm on a cream page
+   * and cool on a slate one.
+   */
+  static #applyPaperTone(bg: string, schemeTokens: SchemeTokenSet): string {
+    if (schemeTokens.scheme === "dark" || bg === "transparent") {
       return bg;
     }
     const oklch = ColorSpaceController.parseToOklch(bg);
     if (oklch.l < 0.7) {
       return bg;
     }
-    const clampedL = Math.min(oklch.l, 0.985);
+    const canvas = ColorSpaceController.parseToOklch(schemeTokens.canvas);
     return ColorSpaceController.formatWithAlpha(
-      { l: clampedL, c: Math.max(oklch.c, 0.006), h: 78, alpha: oklch.alpha },
+      {
+        l: Math.min(oklch.l, 0.985),
+        c: Math.max(oklch.c, Math.min(canvas.c, 0.02)),
+        h: canvas.c > 0.002 ? canvas.h : oklch.h,
+        alpha: oklch.alpha,
+      },
       oklch.alpha,
     );
   }
@@ -475,19 +478,21 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       if (isEffectivePress) {
         const pressBg =
           coords.tone === "neutral" && material === "paper"
-            ? SurfaceRecipeController.#applyPaperTone(neutral.step4, isDark)
+            ? SurfaceRecipeController.#applyPaperTone(neutral.step4, schemeTokens)
             : ramp.step4;
         return { backgroundColor: pressBg, foregroundColor: ramp.step11, isGlassActive: false };
       }
       if (isHoverOrSelected) {
         const hoverBg =
           coords.tone === "neutral" && material === "paper"
-            ? SurfaceRecipeController.#applyPaperTone(neutral.step3, isDark)
+            ? SurfaceRecipeController.#applyPaperTone(neutral.step3, schemeTokens)
             : ramp.step3;
         return { backgroundColor: hoverBg, foregroundColor: ramp.step11, isGlassActive: false };
       }
       const bg =
-        material === "paper" ? SurfaceRecipeController.#applyPaperTone(base.bg, isDark) : base.bg;
+        material === "paper"
+          ? SurfaceRecipeController.#applyPaperTone(base.bg, schemeTokens)
+          : base.bg;
       return {
         backgroundColor: bg,
         foregroundColor: coords.tone === "neutral" ? base.fg : ramp.step11,
@@ -644,26 +649,30 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
           lightBg = neutral.step4;
         }
         const bg =
-          material === "paper" ? SurfaceRecipeController.#applyPaperTone(lightBg, false) : lightBg;
+          material === "paper"
+            ? SurfaceRecipeController.#applyPaperTone(lightBg, schemeTokens)
+            : lightBg;
         return { backgroundColor: bg, foregroundColor: base.fg, isGlassActive: false };
       }
 
       if (isEffectivePress) {
         const bg =
           material === "paper"
-            ? SurfaceRecipeController.#applyPaperTone(neutral.step5, isDark)
+            ? SurfaceRecipeController.#applyPaperTone(neutral.step5, schemeTokens)
             : neutral.step5;
         return { backgroundColor: bg, foregroundColor: base.fg, isGlassActive: false };
       }
       if (isHoverOrSelected) {
         const bg =
           material === "paper"
-            ? SurfaceRecipeController.#applyPaperTone(neutral.step4, isDark)
+            ? SurfaceRecipeController.#applyPaperTone(neutral.step4, schemeTokens)
             : neutral.step4;
         return { backgroundColor: bg, foregroundColor: base.fg, isGlassActive: false };
       }
       const bg =
-        material === "paper" ? SurfaceRecipeController.#applyPaperTone(base.bg, isDark) : base.bg;
+        material === "paper"
+          ? SurfaceRecipeController.#applyPaperTone(base.bg, schemeTokens)
+          : base.bg;
       return { backgroundColor: bg, foregroundColor: base.fg, isGlassActive: false };
     }
 
@@ -994,6 +1003,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
 
     if (
       coords.tier === "recessed" &&
+      coords.elevated !== false &&
       model !== "none" &&
       intensity > 0 &&
       coords.emphasis !== "ghost" &&
@@ -1004,6 +1014,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
 
     if (
       model === "none" ||
+      coords.elevated === false ||
       intensity <= 0 ||
       tierMult === 0 ||
       coords.emphasis === "ghost" ||

@@ -2,6 +2,8 @@
 
 `ButtonGroup` groups related buttons horizontally or vertically with shared size, emphasis, tone, and optional consistently joined borders. Exported from `@voloux/ui` and `@voloux/ui/actions`.
 
+In an attached group every `Button`, `IconButton`, and `ToggleButton` keeps the configured button radius on the outer corners of the bar only, and nothing is clipped, so focus rings stay whole. Fragments and conditional children are fine.
+
 ## Usage
 
 ```tsx
@@ -22,7 +24,7 @@ export function Example() {
 | Name          | Type                         | Default        | Description                                                              |
 | ------------- | ---------------------------- | -------------- | ------------------------------------------------------------------------ |
 | `orientation` | `"horizontal" \| "vertical"` | `"horizontal"` | Layout axis (`horizontal` or `vertical`)                                 |
-| `attached`    | `boolean`                    | `true`         | Configures attached behavior                                             |
+| `attached`    | `boolean`                    | `true`         | Joins the buttons into one bar with shared borders and a single shadow   |
 | `size`        | `ButtonSize`                 | `undefined`    | Control sizing step scaled by active geometry density                    |
 | `emphasis`    | `SurfaceEmphasis`            | `undefined`    | Surface emphasis tier controlling fill, border, and elevation weight     |
 | `tone`        | `SemanticTone`               | `undefined`    | Semantic color ramp applied to background, border, and foreground tokens |

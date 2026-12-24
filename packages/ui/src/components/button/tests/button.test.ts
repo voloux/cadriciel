@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { InputModalityController } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -72,8 +73,17 @@ await describe("Button", async () => {
       assert.equal(btn.hasAttribute("disabled"), false);
       btn.click();
       assert.equal(pressed, 0);
+
+      const surface = btn.querySelector<HTMLElement>("[data-vx-surface]");
+      const restingShadow = surface?.style.boxShadow;
+      act(() => {
+        InputModalityController.setModality("keyboard");
+        btn.focus();
+      });
+      assert.notEqual(surface?.style.boxShadow, restingShadow, "shows where the focus is");
     } finally {
       tree.unmount();
+      InputModalityController.resetForTests();
     }
   });
 

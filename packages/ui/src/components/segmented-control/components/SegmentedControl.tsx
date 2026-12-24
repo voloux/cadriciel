@@ -14,7 +14,7 @@ import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { SegmentedControlController } from "../controllers/segmented_control_controller.js";
 import { SegmentButton } from "./SegmentButton.js";
 
@@ -116,7 +116,7 @@ export function SegmentedControl<TValue extends string = string>(
   );
 
   const trackPadding = tokens.spacing["1"] ?? 4;
-  const outerRadius = tokens.radii.lg;
+  const outerRadius = ButtonRadiusResolver.resolve(tokens, "lg");
   const innerRadius = TokenCompilerController.computeConcentricRadius(
     outerRadius,
     trackPadding,

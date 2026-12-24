@@ -111,6 +111,7 @@ await describe("PressablePrimitive", async () => {
           { testId: "p-custom-outline", style: { outline: "2px solid red" } },
           "Custom",
         ),
+        createElement(PressablePrimitive, { focusRing: "inside", testId: "p-inside" }, "Inside"),
       ),
     );
 
@@ -141,6 +142,10 @@ await describe("PressablePrimitive", async () => {
 
       const pCustom = tree.getByTestId("p-custom-outline");
       assert.equal(pCustom.getAttribute("data-vx-pressable"), null);
+
+      assert.equal(btn.getAttribute("data-vx-focus-ring"), "outside");
+      assert.equal(pSuppressed.getAttribute("data-vx-focus-ring"), null);
+      assert.equal(tree.getByTestId("p-inside").getAttribute("data-vx-focus-ring"), "inside");
     } finally {
       tree.unmount();
     }

@@ -96,7 +96,7 @@ export class ChartPathBuilder {
           outerRadius,
           innerRadius,
           mid,
-          startAngle + Math.PI * 1.998,
+          startAngle + Math.PI * 2,
         ),
       ].join(" ");
     }

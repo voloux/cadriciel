@@ -230,6 +230,7 @@ export type {
 export type { VisuallyHiddenProps } from "./components/visually-hidden/index.electron.js";
 export type { ClipboardAdapter } from "./types/clipboard_adapter.js";
 export type { ClipboardState } from "./types/clipboard_state.js";
+export type { FocusRingPlacement } from "./types/focus_ring_placement.js";
 export type { KeyboardHeightState } from "./types/keyboard_height_state.js";
 export type { NormalizedNativeViewStyle } from "./types/normalized_native_view_style.js";
 export type { OutsidePressState } from "./types/outside_press_state.js";

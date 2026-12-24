@@ -10,6 +10,7 @@ import { useFocusVisibleModality } from "../../../dist/hooks/use-focus-visible-m
 import { useKeyboardShortcut } from "../../../dist/hooks/use-keyboard-shortcut/index.js";
 import { useLongPress } from "../../../dist/hooks/use-long-press/index.js";
 import { useMagneticHover } from "../../../dist/hooks/use-magnetic-hover/index.js";
+import { useNarrowContainer } from "../../../dist/hooks/use-narrow-container/index.js";
 import { useOverflowMeasure } from "../../../dist/hooks/use-overflow-measure/index.js";
 import { usePinchPanZoom } from "../../../dist/hooks/use-pinch-pan-zoom/index.js";
 import { usePressRipple } from "../../../dist/hooks/use-press-ripple/index.js";
@@ -50,6 +51,7 @@ await describe("root hooks exports", async () => {
       ["useFloatingPosition", useFloatingPosition],
       ["useFocusVisibleModality", useFocusVisibleModality],
       ["useMagneticHover", useMagneticHover],
+      ["useNarrowContainer", useNarrowContainer],
       ["useOverflowMeasure", useOverflowMeasure],
       ["usePressRipple", usePressRipple],
       ["useShakeOnInvalid", useShakeOnInvalid],

@@ -321,6 +321,10 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
+  const activeOption = state.open ? state.filteredOptions[state.activeIndex] : undefined;
+  const activeOptionId =
+    activeOption !== undefined ? `${listboxId}-option-${activeOption.value}` : undefined;
+
   return (
     <Box
       id={props.id}
@@ -516,6 +520,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         </Box>
 
         <PressablePrimitive
+          ariaActiveDescendant={activeOptionId}
           ariaControls={listboxId}
           ariaDescribedBy={formField?.describedBy}
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
@@ -611,6 +616,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
               >
                 <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
                 <TextInputPrimitive
+                  ariaActiveDescendant={activeOptionId}
                   ariaLabel={props.searchPlaceholder ?? "Filter options"}
                   onChangeText={(nextText) => {
                     setHighlightedChipValue(null);
@@ -710,6 +716,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   : undefined
               }
               style={{ maxHeight: 220, width: "100%" }}
+              tabIndex={-1}
             >
               <Box
                 ariaLabel={props.ariaLabel ?? "Options"}
@@ -822,6 +829,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                         <PressablePrimitive
                           ariaSelected={isSelected}
                           disabled={isItemDisabled}
+                          id={`${listboxId}-option-${option.value}`}
                           key={option.value}
                           onHoverIn={() => {
                             controller.setActiveIndex(idx, isItemDisabled);
@@ -852,6 +860,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                               ? undefined
                               : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
                           }}
+                          tabIndex={-1}
                           testId={
                             props.testId !== undefined
                               ? `${props.testId}-option-${option.value}`

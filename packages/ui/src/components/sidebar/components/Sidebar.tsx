@@ -162,6 +162,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
               ariaExpanded={hasChildren ? isGroupOpen : undefined}
               ariaLabel={isCollapsed ? item.label : undefined}
               disabled={isDisabled}
+              focusRing="inside"
               href={!hasChildren ? item.href : undefined}
               onPress={() => {
                 if (hasChildren) {
@@ -478,6 +479,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                   sectionHeader = (
                     <PressablePrimitive
                       ariaExpanded={isSectionOpen}
+                      focusRing="inside"
                       onPress={() => {
                         controller.toggleGroup(sectionKey, tactile.trigger);
                       }}
@@ -488,6 +490,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                         justifyContent: "space-between",
                         paddingInline: tokens.spacing["2.5"] ?? 10,
                         paddingBlock: tokens.spacing["1"] ?? 4,
+                        borderRadius: tokens.radii.sm,
                         borderWidth: 0,
                         backgroundColor: "transparent",
                         color: schemeTokens.foregroundMuted,
@@ -656,6 +659,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
               currentTarget: event.currentTarget,
             });
           }}
+          focusRing="inside"
           role="separator"
           style={{
             position: "absolute",
@@ -669,7 +673,6 @@ export function Sidebar(props: SidebarProps): ReactElement {
             justifyContent: "center",
             cursor: "col-resize",
             touchAction: "none",
-            outline: "none",
           }}
           tabIndex={0}
           testId={props.testId !== undefined ? `${props.testId}-resize-handle` : undefined}

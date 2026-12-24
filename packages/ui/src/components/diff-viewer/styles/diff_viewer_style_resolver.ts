@@ -163,7 +163,12 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         overflow: "hidden",
         ...style,
       },
-      regionStyle: { display: "flex", flexDirection: "column", width: "100%" },
+      regionStyle: {
+        display: "flex",
+        flexDirection: "column",
+        width: "100%",
+        borderRadius: "inherit",
+      },
       headerRowStyle: {
         display: "flex",
         flexDirection: "row",

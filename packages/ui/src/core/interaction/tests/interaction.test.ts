@@ -44,6 +44,12 @@ await describe("@voloux/ui/core/interaction", async () => {
 
     machine.send({ type: "SET_DISABLED", value: true });
     assert.equal(machine.getState().visualState, "disabled");
+
+    // Controls that stay focusable while disabled still have to show where the focus is.
+    machine.send({ type: "BLUR" });
+    machine.send({ type: "FOCUS", visible: true });
+    assert.equal(machine.getState().focusVisible, true);
+    assert.equal(machine.getState().visualState, "disabled");
   });
 
   await it("tracks shared input modality, focus-visible policy, and synthetic touch-mouse suppression", () => {

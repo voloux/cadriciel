@@ -452,6 +452,25 @@ await describe("SurfaceRecipeController", async () => {
     assert.notEqual(lightNeutralRest.backgroundColor, "#ffffff");
   });
 
+  await it("tints paper surfaces like the page instead of with a fixed beige", () => {
+    for (const preset of ["elevated", "soft", "editorial"] as const) {
+      const tokens = buildTokensForPreset(preset);
+      const page = ColorSpaceController.parseToOklch(tokens.light.canvas);
+      const panel = ColorSpaceController.parseToOklch(
+        SurfaceRecipeController.resolve(tokens, {
+          tier: "floating",
+          emphasis: "soft",
+          tone: "neutral",
+          state: "rest",
+          scheme: "light",
+        }).backgroundColor,
+      );
+      const turn = Math.abs(panel.h - page.h);
+      assert.ok(Math.min(turn, 360 - turn) < 12, `${preset}: ${panel.h} next to ${page.h}`);
+      assert.ok(panel.l > page.l && panel.l < 1, preset);
+    }
+  });
+
   await it("enforces concentric innerRadius floor on rounded presets while keeping brutalist at 0", () => {
     const elevatedTokens = buildTokensForPreset("elevated");
     const rounded = SurfaceRecipeController.resolve(elevatedTokens, {

@@ -27,7 +27,12 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ButtonRadiusResolver, DomInteractionController, TextSlot } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  DomInteractionController,
+  SurfaceEffectsResolver,
+  TextSlot,
+} from "../../../shared/index.js";
 import { Pagination } from "../../pagination/index.js";
 import { TextField } from "../../text-field/index.js";
 import { EXPAND_COLUMN_WIDTH } from "../constants/expand_column_width.js";
@@ -69,6 +74,10 @@ export function DataTable<
 
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const focusRingShadow = DataTableStyleResolver.resolveFocusRingShadow(config, schemeTokens);
+  const insetFocusRingShadow = SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+    config.interaction.focusRing,
+    schemeTokens,
+  );
   const weights = DataTableStyleResolver.resolveFontWeights(config);
   const tabularNums = config.typography.tabularNumerals ? "tabular-nums" : undefined;
   const doubleClickResetMs = config.interaction.gestures.doubleTapWindowMs;
@@ -1010,7 +1019,7 @@ export function DataTable<
                   textAlign,
                   fontVariantNumeric: tabularNums,
                   backgroundColor: cellBgColor,
-                  boxShadow: isActiveGridCell ? focusRingShadow : undefined,
+                  boxShadow: isActiveGridCell ? insetFocusRingShadow : undefined,
                   outline: "none",
                   ...pinnedStyle,
                 }}
@@ -1821,6 +1830,7 @@ export function DataTable<
                             onTactile: tactile.trigger,
                           });
                         }}
+                        focusRing="inside"
                         role="separator"
                         tabIndex={0}
                         onLostPointerCapture={() => {

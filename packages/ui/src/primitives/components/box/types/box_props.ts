@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
+import type { FocusRingPlacement } from "../../../types/focus_ring_placement.js";
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { SlotRenderProp } from "../../slot-primitive/types/slot_render_prop.js";
 import type { BoxPointerEvent } from "./box_pointer_event.js";
@@ -59,6 +60,11 @@ export interface BoxProps {
   readonly ariaSort?: "none" | "ascending" | "descending" | "other" | undefined;
   readonly ariaOrientation?: "horizontal" | "vertical" | undefined;
   readonly tabIndex?: number | undefined;
+  /**
+   * Placement of the brand's focus ring, drawn on boxes with a `tabIndex` that do not set
+   * `style.outline` themselves. Default: `"outside"`.
+   */
+  readonly focusRing?: FocusRingPlacement | undefined;
   readonly id?: string | undefined;
   readonly className?: string | undefined;
   readonly dataAttributes?: Readonly<Record<string, string | undefined>> | undefined;

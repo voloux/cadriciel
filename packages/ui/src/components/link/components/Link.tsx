@@ -76,6 +76,8 @@ export function Link(props: LinkProps): ReactElement {
     const base: PrimitiveStyle = {
       position: "relative",
       display: "inline",
+      // Has no effect on inline text, but keeps the link its own size as a flex or grid item.
+      width: "fit-content",
       color: linkColor,
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
