@@ -7,6 +7,16 @@ import {
   ViewportWindowController,
 } from "../../../../dist/core/geometry/index.js";
 
+/** Where a list of 200px with rows of 40px scrolls to for the row at `index`. */
+function reveal(index: number, scrollTop: number): number {
+  return ViewportWindowController.resolveRevealOffset({
+    index,
+    itemHeight: 40,
+    viewportHeight: 200,
+    scrollTop,
+  });
+}
+
 await describe("@voloux/ui/core/geometry", async () => {
   await it("computes floating position with flip, shift, arrow offset, and space-preserving guards", () => {
     const pos = FloatingPositionController.computeFloatingPosition({
@@ -241,5 +251,20 @@ await describe("@voloux/ui/core/geometry", async () => {
     assert.ok(pages.includes("ellipsis"));
     assert.equal(pages[0], 1);
     assert.equal(pages.at(-1), 20);
+  });
+
+  await it("scrolls as little as needed to show a whole row", () => {
+    assert.equal(reveal(3, 0), 0, "in view already");
+    assert.equal(reveal(5, 0), 40, "one row below the last visible one");
+    assert.equal(reveal(10, 1000), 400, "above the visible rows");
+    assert.equal(reveal(0, 25), 0, "cut off by the upper edge");
+
+    const taller = ViewportWindowController.resolveRevealOffset({
+      index: 4,
+      itemHeight: 300,
+      viewportHeight: 200,
+      scrollTop: 0,
+    });
+    assert.equal(taller, 1200, "a row taller than the list shows its start");
   });
 });

@@ -44,14 +44,16 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     [onKeyDown],
   );
 
-  const { autoGrow, multiline, rows, style } = props;
+  const { autoGrow, dir, multiline, rows, style } = props;
   const nativeStyle: TextStyle | undefined = useMemo(() => {
-    const textStyle = NativeStyleNormalizerController.normalizeTextStyle(
+    const ownStyle = NativeStyleNormalizerController.normalizeTextStyle(
       style,
       NativeStyleNormalizerController.inheritedToRecord(inheritedTextStyle),
       surfaceVariables,
       flow,
     );
+    const textStyle: TextStyle =
+      dir === undefined ? ownStyle : { ...ownStyle, writingDirection: dir };
     if (multiline !== true) {
       return textStyle;
     }
@@ -65,7 +67,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     const rowsHeight = TextInputPrimitiveController.resolveNativeRowsHeight(rows, textStyle);
     const fills = textStyle.flex !== undefined || textStyle.flexGrow !== undefined;
     return fills ? { minHeight: rowsHeight, ...textStyle } : { ...textStyle, height: rowsHeight };
-  }, [autoGrow, multiline, rows, style, inheritedTextStyle, surfaceVariables, flow]);
+  }, [autoGrow, dir, multiline, rows, style, inheritedTextStyle, surfaceVariables, flow]);
 
   const editable = props.disabled !== true && props.readOnly !== true;
   const keyboardType = TextInputPrimitiveController.resolveNativeKeyboardType(

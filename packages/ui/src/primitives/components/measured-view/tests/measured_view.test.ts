@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
@@ -21,6 +21,14 @@ function createMockDomRect(x: number, y: number, width: number, height: number):
     bottom: y + height,
     toJSON: (): Record<string, number> => ({ x, y, width, height }),
   };
+}
+
+async function waitForFrame(): Promise<void> {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 40);
+    });
+  });
 }
 
 await describe("MeasuredView", async () => {
@@ -86,6 +94,41 @@ await describe("MeasuredView", async () => {
       );
       assert.equal(rects.length, 3);
       assert.deepEqual(rects.at(-1), { x: 40, y: 80, width: 240, height: 96 });
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("measures again after scrolling and at the end of an animation around it", async () => {
+    const rects: BoundingRect[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        "section",
+        { "data-testid": "dialog" },
+        createElement(MeasuredView, {
+          testId: "moving",
+          onMeasure: (rect) => {
+            rects.push(rect);
+          },
+        }),
+        createElement("p", { "data-testid": "sibling" }),
+      ),
+    );
+    try {
+      const moving = tree.getByTestId("moving");
+      moving.getBoundingClientRect = (): DOMRect => createMockDomRect(0, 200, 180, 64);
+      tree.getByTestId("sibling").dispatchEvent(new Event("animationend", { bubbles: true }));
+      await waitForFrame();
+      assert.equal(rects.length, 1, "an animation beside it does not move it");
+
+      tree.getByTestId("dialog").dispatchEvent(new Event("animationend", { bubbles: true }));
+      await waitForFrame();
+      assert.deepEqual(rects.at(-1), { x: 0, y: 200, width: 180, height: 64 });
+
+      moving.getBoundingClientRect = (): DOMRect => createMockDomRect(0, 120, 180, 64);
+      tree.getByTestId("dialog").dispatchEvent(new Event("scroll"));
+      await waitForFrame();
+      assert.deepEqual(rects.at(-1), { x: 0, y: 120, width: 180, height: 64 });
     } finally {
       tree.unmount();
     }

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
+import { NativeScrollStyleResolver } from "@voloux/ui/core";
+
 import { SlotPrimitive } from "../../slot-primitive/components/SlotPrimitive.web.js";
 import { BoxController } from "../controllers/box_controller.js";
 
@@ -47,10 +49,13 @@ export function Box(props: BoxProps): ReactElement {
   }, [hasWheelHandler, Tag]);
 
   const style: CSSProperties | undefined = BoxController.resolveWebStyle(props.style);
+  // Browsers add an area that scrolls to the tab order when nothing in it is.
+  const isScroller = NativeScrollStyleResolver.resolveAxis(props.style ?? {}) !== undefined;
   const drawsFocusRing =
-    props.tabIndex !== undefined &&
+    (props.tabIndex !== undefined || isScroller) &&
     props.style?.outline === undefined &&
     props.style?.outlineStyle === undefined;
+  const defaultFocusRing = props.tabIndex === undefined ? "inside" : "outside";
   const sharedProps: Record<string, unknown> = {
     ...props.dataAttributes,
     "aria-busy": props.ariaBusy,
@@ -80,7 +85,7 @@ export function Box(props: BoxProps): ReactElement {
     "aria-valuetext": props.ariaValueText,
     className: props.className,
     "data-testid": props.testId,
-    "data-vx-focus-ring": drawsFocusRing ? (props.focusRing ?? "outside") : undefined,
+    "data-vx-focus-ring": drawsFocusRing ? (props.focusRing ?? defaultFocusRing) : undefined,
     dir: props.dir,
     id: props.id,
     inert: props.inert === true ? true : undefined,

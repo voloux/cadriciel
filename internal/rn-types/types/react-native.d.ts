@@ -103,6 +103,8 @@ declare module "react-native" {
     readonly lineHeight?: number | undefined;
     readonly letterSpacing?: number | undefined;
     readonly textAlign?: "auto" | "left" | "right" | "center" | "justify" | undefined;
+    /** IOS only. Android follows the first letter of the text and starts left without one. */
+    readonly writingDirection?: "auto" | "ltr" | "rtl" | undefined;
   };
 
   export type ImageStyle = ViewStyle & {

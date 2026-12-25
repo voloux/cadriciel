@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { DomTestController } from "@voloux/test-utils";
+
 import {
   InputModalityController,
   InteractionController,
@@ -73,5 +75,28 @@ await describe("@voloux/ui/core/interaction", async () => {
 
     unsubscribe();
     InputModalityController.resetForTests("keyboard");
+  });
+
+  await it("tells a mouse that moves from content that scrolls under it while the keyboard is used", () => {
+    const env = DomTestController.createDomEnv();
+    const detach = InputModalityController.attach();
+    try {
+      InputModalityController.resetForTests("pointer");
+      assert.equal(InputModalityController.trackPointer({ clientX: 40, clientY: 60 }), true);
+      assert.equal(InputModalityController.isKeyboardActive(), false);
+
+      DomTestController.dispatchKey(env.document.body, "ArrowDown");
+      assert.equal(InputModalityController.isKeyboardActive(), true);
+      // The row under the resting mouse changes, and the browser reports that it was entered.
+      assert.equal(InputModalityController.trackPointer({ clientX: 40, clientY: 60 }), false);
+      assert.equal(InputModalityController.isKeyboardActive(), true);
+
+      assert.equal(InputModalityController.trackPointer({ clientX: 41, clientY: 60 }), true);
+      assert.equal(InputModalityController.isKeyboardActive(), false);
+    } finally {
+      detach();
+      InputModalityController.resetForTests("keyboard");
+      env.dispose();
+    }
   });
 });

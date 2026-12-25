@@ -1,7 +1,7 @@
 import { useCallback, useContext, useMemo } from "react";
 import { View } from "react-native";
 
-import { NativeFlowContext } from "@voloux/ui/core";
+import { NativeFlowContext, NativeFlowResolver } from "@voloux/ui/core";
 import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
@@ -48,11 +48,15 @@ export function Box(props: BoxProps): ReactElement {
   );
 
   const surfaceVariables = useSurfaceVariables();
-  const flow = useContext(NativeFlowContext);
-  const nativeStyle = useMemo<ViewStyle | undefined>(
-    () => NativeStyleNormalizerController.normalizeFrameStyle(props.style, surfaceVariables, flow),
-    [props.style, surfaceVariables, flow],
-  );
+  const flow = NativeFlowResolver.redirect(useContext(NativeFlowContext), props.dir);
+  const nativeStyle = useMemo<ViewStyle | undefined>(() => {
+    const style = NativeStyleNormalizerController.normalizeFrameStyle(
+      props.style,
+      surfaceVariables,
+      flow,
+    );
+    return props.dir === "ltr" || props.dir === "rtl" ? { ...style, direction: props.dir } : style;
+  }, [props.dir, props.style, surfaceVariables, flow]);
 
   const hasPointerHandlers =
     onPointerDown !== undefined ||
@@ -128,7 +132,9 @@ export function Box(props: BoxProps): ReactElement {
       style={nativeStyle}
       testID={props.testId}
     >
-      <ContentLayout style={props.style}>{props.children}</ContentLayout>
+      <ContentLayout dir={props.dir} style={props.style}>
+        {props.children}
+      </ContentLayout>
     </View>
   );
 }

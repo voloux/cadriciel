@@ -58,6 +58,11 @@ export interface SurfaceFrameProps {
   readonly ariaDescribedBy?: string | undefined;
   readonly ariaErrorMessage?: string | undefined;
   readonly ariaInvalid?: boolean | undefined;
+  /**
+   * Browsers add an area that scrolls to the tab order when nothing in it is. Pass `-1` for a list
+   * whose keys are handled elsewhere, such as the options of a combobox.
+   */
+  readonly tabIndex?: number | undefined;
   readonly id?: string | undefined;
   readonly testID?: string | undefined;
   readonly ref?: Ref<unknown> | undefined;

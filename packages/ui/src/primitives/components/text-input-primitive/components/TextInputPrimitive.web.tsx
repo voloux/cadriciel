@@ -18,6 +18,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     ref,
     value,
     defaultValue,
+    dir,
     placeholder,
     disabled,
     readOnly,
@@ -204,6 +205,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         className={className}
         data-testid={testId}
         defaultValue={defaultValue}
+        dir={dir}
         disabled={disabled}
         id={id}
         inputMode={inputMode}
@@ -248,6 +250,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       className={className}
       data-testid={testId}
       defaultValue={defaultValue}
+      dir={dir}
       disabled={disabled}
       id={id}
       inputMode={inputMode}

@@ -285,19 +285,32 @@ export class NativeTextStyleResolver {
       : lineHeight;
   }
 
+  /** React Native swaps left and right in a layout from right to left, so `left` is the start. */
   static #resolveAlignment(
     value: string | undefined,
     direction: "ltr" | "rtl",
   ): string | undefined {
-    if (value === "start") {
-      return direction === "rtl" ? "right" : "left";
+    switch (value) {
+      case "start": {
+        return "left";
+      }
+      case "end": {
+        return "right";
+      }
+      case "left": {
+        return direction === "rtl" ? "right" : "left";
+      }
+      case "right": {
+        return direction === "rtl" ? "left" : "right";
+      }
+      case "center":
+      case "justify": {
+        return value;
+      }
+      default: {
+        return undefined;
+      }
     }
-    if (value === "end") {
-      return direction === "rtl" ? "left" : "right";
-    }
-    return value === "left" || value === "right" || value === "center" || value === "justify"
-      ? value
-      : undefined;
   }
 
   static #resolveDecoration(value: string): string | undefined {

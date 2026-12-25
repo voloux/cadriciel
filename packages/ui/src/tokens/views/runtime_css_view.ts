@@ -214,6 +214,15 @@ export class RuntimeCssView extends BaseView<void, string> {
     '[data-vx-focus-ring="inside"]:focus-visible {',
     "  box-shadow: inset 0 0 0 calc(var(--vx-focus-ring-line-width, var(--vx-focus-ring-width, 2px)) + clamp(1px, var(--vx-focus-ring-offset, 2px), var(--vx-focus-ring-width, 2px))) var(--vx-canvas);",
     "}",
+    // Browsers also show the ring when a script moves the focus while the mouse is in use, for
+    // example to the first entry of a menu that opens as soon as the button is pressed.
+    '[data-vx-modality="pointer"] [data-vx-pressable="true"]:focus-visible, [data-vx-modality="pointer"] [data-vx-focus-ring]:focus-visible {',
+    "  outline-style: var(--vx-focus-ring-pointer-line, none);",
+    "  box-shadow: var(--vx-focus-ring-pointer-glow, none);",
+    "}",
+    '[data-vx-modality="pointer"] [data-vx-focus-ring="inside"]:focus-visible {',
+    "  box-shadow: none;",
+    "}",
     // Focus indicators drawn with box-shadow disappear in forced-colors (Windows High Contrast)
     // mode, so restore a system-colored outline on whatever element holds keyboard focus and
     // preserve transparent 1px borders so elevated surfaces keep crisp outlines.
@@ -276,7 +285,8 @@ export class RuntimeCssView extends BaseView<void, string> {
     "  transition-duration: 0ms !important;",
     "  transition-delay: 0ms !important;",
     "}",
-    '[data-vx-portal="true"]:popover-open {',
+    '[data-vx-portal="true"][popover] {',
+    "  display: block;",
     "  margin: 0;",
     "  padding: 0;",
     "  border: 0;",

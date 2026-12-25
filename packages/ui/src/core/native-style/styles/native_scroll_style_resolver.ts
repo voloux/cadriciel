@@ -66,6 +66,21 @@ export class NativeScrollStyleResolver extends BaseStyleResolver<
     };
   }
 
+  /**
+   * The growth of a `ScrollView`. It fills its container by default, but where the size of the
+   * container comes from the content, React Native would then give the container all the room there
+   * is. `hugsContent` tells whether that is the case in the direction in which the container places
+   * its items.
+   */
+  static resolveGrowth(
+    hugsContent: boolean,
+    viewStyle: Readonly<Record<string, unknown>> = {},
+  ): Readonly<Record<string, unknown>> {
+    return hugsContent && viewStyle.flex === undefined && viewStyle.flexGrow === undefined
+      ? { flexGrow: 0 }
+      : {};
+  }
+
   static showsIndicator(style: { readonly scrollbarWidth?: unknown }): boolean {
     return style.scrollbarWidth !== "none";
   }

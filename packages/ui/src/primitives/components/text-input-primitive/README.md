@@ -28,6 +28,7 @@ export function Example() {
 | `secureTextEntry`      | `boolean`                                                                          | `undefined` | Configures secure text entry behavior                                          |
 | `inputType`            | `\| "text" \| "email" \| "password" \| "search" \| "tel" \| "url" \| "number"`     | `undefined` | Configures input type behavior                                                 |
 | `inputMode`            | `\| "none" \| "text" \| "tel" \| "url" \| "email" \| "numeric" \| "decimal" \|...` | `undefined` | Configures input mode behavior                                                 |
+| `dir`                  | `"ltr" \| "rtl" \| "auto"`                                                         | `undefined` | Reading direction of the value, for example `"ltr"` for a phone number         |
 | `autoComplete`         | `string`                                                                           | `undefined` | Configures auto complete behavior                                              |
 | `maxLength`            | `number`                                                                           | `undefined` | Configures max length behavior                                                 |
 | `minLength`            | `number`                                                                           | `undefined` | Configures min length behavior                                                 |

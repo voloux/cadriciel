@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Image, View } from "react-native";
 
+import { NativeFlowContext } from "@voloux/ui/core";
 import { useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
@@ -17,6 +18,7 @@ export function MediaPrimitive(props: MediaPrimitiveProps): ReactElement {
   const { src, alt, width, height, objectFit, decorative, testId, style, onLoad, onError } = props;
 
   const surfaceVariables = useSurfaceVariables();
+  const { direction } = useContext(NativeFlowContext);
   const [naturalSize, setNaturalSize] = useState<NativeViewport | null>(null);
   const hasSource = MediaPrimitiveController.hasSource(src);
 
@@ -31,13 +33,13 @@ export function MediaPrimitive(props: MediaPrimitiveProps): ReactElement {
     if (style !== undefined) {
       const { viewStyle } = NativeStyleNormalizerController.normalizeViewStyle(
         style,
-        "ltr",
+        direction,
         surfaceVariables,
       );
       return { ...base, ...viewStyle };
     }
     return base;
-  }, [width, height, style, surfaceVariables]);
+  }, [direction, width, height, style, surfaceVariables]);
 
   const needsNaturalSize = hasSource && MediaPrimitiveController.needsNaturalSize(givenStyle);
 

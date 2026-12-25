@@ -160,6 +160,7 @@ export type {
   PaginationWindowOptions,
   PinchScaleOptions,
   PinchScaleResult,
+  RevealOffsetOptions,
   SnapToGridOptions,
   SnapToGridResult,
   SwipeCommitResult,

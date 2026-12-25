@@ -3,6 +3,10 @@ import { describe, it } from "node:test";
 
 import { NativeTextStyleResolver } from "../../../../dist/core/native-style/index.js";
 
+function alignmentOf(textAlign: string, direction: "ltr" | "rtl"): unknown {
+  return NativeTextStyleResolver.extract({ textAlign }, direction).textAlign;
+}
+
 await describe("NativeTextStyleResolver", async () => {
   await it("reads the text part of a web style", () => {
     assert.deepEqual(
@@ -42,15 +46,24 @@ await describe("NativeTextStyleResolver", async () => {
     );
   });
 
-  await it("reads the variables of the surface and the direction of the text", () => {
+  await it("reads the variables of the surface", () => {
     assert.deepEqual(
-      NativeTextStyleResolver.extract(
-        { color: "var(--vx-foreground, #000000)", textAlign: "end" },
-        "rtl",
-        { "--vx-foreground": "#f8fafc" },
-      ),
-      { color: "#f8fafc", textAlign: "left" },
+      NativeTextStyleResolver.extract({ color: "var(--vx-foreground, #000000)" }, "ltr", {
+        "--vx-foreground": "#f8fafc",
+      }),
+      { color: "#f8fafc" },
     );
+  });
+
+  await it("aligns text by the direction of the layout, in which React Native flips left and right", () => {
+    assert.equal(alignmentOf("start", "ltr"), "left");
+    assert.equal(alignmentOf("end", "ltr"), "right");
+    // "left" is the start of the line on React Native, whichever side that is.
+    assert.equal(alignmentOf("start", "rtl"), "left");
+    assert.equal(alignmentOf("end", "rtl"), "right");
+    assert.equal(alignmentOf("left", "rtl"), "right");
+    assert.equal(alignmentOf("right", "rtl"), "left");
+    assert.equal(alignmentOf("center", "rtl"), "center");
   });
 
   await it("drops the line for an underline that is still transparent", () => {

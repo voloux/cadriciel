@@ -20,6 +20,12 @@ export class IconController extends BaseController<IconState, IconModel> {
     return IconModel.isDirectionalIcon(name);
   }
 
+  static resolveStroke(
+    params: Parameters<typeof IconModel.resolveStroke>[0],
+  ): ReturnType<typeof IconModel.resolveStroke> {
+    return IconModel.resolveStroke(params);
+  }
+
   static resolveSize(size: IconSize | undefined, fallbackSize: number): number {
     return IconModel.resolveSize(size, fallbackSize);
   }

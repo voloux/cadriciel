@@ -26,5 +26,6 @@ _Source: `packages/ui/src/core/interaction/index.ts`._
 
 ## Responsibilities
 
+- **Keyboard next to a resting mouse:** `InputModalityController.isKeyboardActive` and `trackPointer` tell a mouse that moves from content that scrolls under a mouse at rest.
 - **Architecture and state:** Separates state in `InputModalityModel`, `InteractionModel` and behavior in `InputModalityController`, `InteractionController` under unidirectional `MVC` layer rules.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

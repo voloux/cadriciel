@@ -44,7 +44,12 @@ export function RichTextBlockView(props: RichTextBlockViewProps): ReactElement {
     const href = RichTextLinkSanitizer.sanitize(span.link);
     const isCode = block.type !== "code" && span.marks.includes("code");
     const leaf = isCode ? (
-      <code data-vx-leaf="" key={href === undefined ? spanIndex : undefined} style={style}>
+      <code
+        data-vx-leaf=""
+        dir="ltr"
+        key={href === undefined ? spanIndex : undefined}
+        style={style}
+      >
         {span.text}
       </code>
     ) : (
@@ -115,6 +120,7 @@ export function RichTextBlockView(props: RichTextBlockViewProps): ReactElement {
         <pre
           data-vx-code-language={block.language}
           data-vx-content=""
+          dir="ltr"
           spellCheck={false}
           style={contentStyle}
         >

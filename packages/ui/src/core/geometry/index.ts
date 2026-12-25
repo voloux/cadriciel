@@ -10,6 +10,7 @@ export type { FloatingPositionResult } from "./types/floating_position_result.js
 export type { PaginationWindowOptions } from "./types/pagination_window_options.js";
 export type { PinchScaleOptions } from "./types/pinch_scale_options.js";
 export type { PinchScaleResult } from "./types/pinch_scale_result.js";
+export type { RevealOffsetOptions } from "./types/reveal_offset_options.js";
 export type { SnapToGridOptions } from "./types/snap_to_grid_options.js";
 export type { SnapToGridResult } from "./types/snap_to_grid_result.js";
 export type { SwipeCommitResult } from "./types/swipe_commit_result.js";

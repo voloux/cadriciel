@@ -29,8 +29,21 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
       hugsHeight: NativeFlowResolver.#hugsHeight(style, parent),
       // The items of a grid are in cells, which share the height.
       ownsHeight: !isGrid && NativeFlowResolver.#ownsHeight(style, parent),
+      ...(parent.direction === undefined ? {} : { direction: parent.direction }),
     };
     return NativeFlowResolver.#share(flow);
+  }
+
+  /** The same flow in the given writing direction, for a container with a `dir` of its own. */
+  static redirect(flow: NativeFlow, direction: "ltr" | "rtl" | "auto" | undefined): NativeFlow {
+    if (direction === undefined || direction === "auto") {
+      return flow;
+    }
+    if (direction === "rtl") {
+      return NativeFlowResolver.#share({ ...flow, direction });
+    }
+    const { direction: _previous, ...rest } = flow;
+    return NativeFlowResolver.#share(rest);
   }
 
   /** The flow in one cell of a grid that has the flow `grid`. */

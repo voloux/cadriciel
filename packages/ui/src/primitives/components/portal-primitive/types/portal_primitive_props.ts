@@ -21,6 +21,10 @@ export interface PortalPrimitiveProps {
    * target. Defaults to true for backwards compatibility.
    */
   readonly ssrInline?: boolean | undefined;
+  /**
+   * Called on React Native, where the portal covers the screen, when the user presses beside its
+   * content or uses the back button.
+   */
   readonly onRequestClose?: (() => void) | undefined;
   readonly children?: ReactNode | undefined;
 }

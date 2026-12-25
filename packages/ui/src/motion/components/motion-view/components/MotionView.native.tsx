@@ -206,8 +206,11 @@ export function MotionView(props: MotionViewProps): ReactElement {
     () =>
       style === undefined
         ? parentTextStyle
-        : NativeTextStyleResolver.inherit(parentTextStyle, NativeTextStyleResolver.extract(style)),
-    [parentTextStyle, style],
+        : NativeTextStyleResolver.inherit(
+            parentTextStyle,
+            NativeTextStyleResolver.extract(style, flow.direction),
+          ),
+    [flow.direction, parentTextStyle, style],
   );
 
   return (

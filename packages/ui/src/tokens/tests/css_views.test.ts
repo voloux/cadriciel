@@ -120,6 +120,17 @@ await describe("WebCssView and RuntimeCssView", async () => {
     assert.ok(alwaysGlow.includes("--vx-focus-ring-pointer-glow: 0 0"));
   });
 
+  await it("hides the default focus ring when a script moves the focus while the mouse is used", () => {
+    const css = renderCss({});
+    const guarded = ruleBody(
+      css,
+      '[data-vx-modality="pointer"] [data-vx-pressable="true"]:focus-visible, [data-vx-modality="pointer"] [data-vx-focus-ring]:focus-visible',
+    );
+    // The variables have a value with `focusRing.visibility: "always"` only.
+    assert.match(guarded, /outline-style: var\(--vx-focus-ring-pointer-line, none\)/u);
+    assert.match(guarded, /box-shadow: var\(--vx-focus-ring-pointer-glow, none\)/u);
+  });
+
   await it("extends small press targets to 24px, and to the configured size for touch", () => {
     const css = RuntimeCssView.render();
     const area = '[data-vx-hit-expand="true"]::after';

@@ -25,11 +25,12 @@ export function Example() {
 
 ## Props
 
-| Name           | Type        | Default     | Description                                                                                    |
-| -------------- | ----------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| `children`     | `ReactNode` | `undefined` | Nested content rendered inside the component                                                   |
-| `style`        | `object`    | `undefined` | The web style of the container around the content, as given to `Box` or `SurfaceFrame`         |
-| `isScrollView` | `boolean`   | `undefined` | Tells that the container scrolls by itself, so that its content is not put into a `ScrollView` |
+| Name           | Type                       | Default     | Description                                                                                    |
+| -------------- | -------------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| `children`     | `ReactNode`                | `undefined` | Nested content rendered inside the component                                                   |
+| `style`        | `object`                   | `undefined` | The web style of the container around the content, as given to `Box` or `SurfaceFrame`         |
+| `isScrollView` | `boolean`                  | `undefined` | Tells that the container scrolls by itself, so that its content is not put into a `ScrollView` |
+| `dir`          | `"ltr" \| "rtl" \| "auto"` | `undefined` | The writing direction of the container, if it has one of its own                               |
 
 _Source: `packages/ui/src/surface/components/content-layout/types/content_layout_props.ts`._
 

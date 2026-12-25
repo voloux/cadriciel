@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
 import { useMvcController, WebStyleNormalizer } from "@voloux/ui/core";
 
@@ -15,7 +15,7 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
   const hasOnMeasure = onMeasure !== undefined;
   const [, controller] = useMvcController(() => new MeasuredViewController());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onMeasureRef.current = onMeasure;
   }, [onMeasure]);
 
@@ -31,73 +31,22 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
     [ref],
   );
 
-  useEffect(() => {
+  // Before the browser paints, so that a popup never shows in one place first and then jumps.
+  useLayoutEffect(() => {
     const node = nodeRef.current;
     if (node === null || !hasOnMeasure) {
       return undefined;
     }
-
-    const report = (): void => {
-      const rect = node.getBoundingClientRect();
-      controller.recordMeasurement(
-        { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        onMeasureRef.current,
-      );
-    };
-
-    report();
-
-    let rafId: number | null = null;
-    const scheduleMeasure = (): void => {
-      if (rafId !== null) {
-        return;
-      }
-      if (typeof requestAnimationFrame === "undefined") {
-        report();
-        return;
-      }
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        report();
-      });
-    };
-
-    const observer =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => {
-            scheduleMeasure();
-          })
-        : null;
-    observer?.observe(node);
-
-    const hasWindow = typeof window !== "undefined";
-    if (hasWindow) {
-      window.addEventListener("scroll", scheduleMeasure, true);
-      window.addEventListener("resize", scheduleMeasure);
-    }
-
-    return (): void => {
-      if (rafId !== null && typeof cancelAnimationFrame !== "undefined") {
-        cancelAnimationFrame(rafId);
-      }
-      observer?.disconnect();
-      if (hasWindow) {
-        window.removeEventListener("scroll", scheduleMeasure, true);
-        window.removeEventListener("resize", scheduleMeasure);
-      }
-    };
+    return MeasuredViewController.watch(node, (rect) => {
+      controller.recordMeasurement(rect, onMeasureRef.current);
+    });
   }, [controller, hasOnMeasure]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = nodeRef.current;
-    if (node === null || !hasOnMeasure || measureKey === undefined) {
-      return;
+    if (node !== null && hasOnMeasure && measureKey !== undefined) {
+      controller.recordMeasurement(MeasuredViewController.readRect(node), onMeasureRef.current);
     }
-    const rect = node.getBoundingClientRect();
-    controller.recordMeasurement(
-      { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-      onMeasureRef.current,
-    );
   }, [controller, hasOnMeasure, measureKey]);
 
   const cssStyle = useMemo<CSSProperties | undefined>(

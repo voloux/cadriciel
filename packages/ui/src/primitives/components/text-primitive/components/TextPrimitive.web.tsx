@@ -38,6 +38,7 @@ export function TextPrimitive(props: TextPrimitiveProps): ReactElement {
         aria-label={props.ariaLabel}
         className={props.className}
         data-testid={props.testId}
+        dir={props.dir}
         htmlFor={props.htmlFor}
         id={props.id}
         ref={assignRef}
@@ -58,6 +59,7 @@ export function TextPrimitive(props: TextPrimitiveProps): ReactElement {
       aria-label={props.ariaLabel}
       className={props.className}
       data-testid={props.testId}
+      dir={props.dir}
       id={props.id}
       ref={assignRef}
       role={props.role}

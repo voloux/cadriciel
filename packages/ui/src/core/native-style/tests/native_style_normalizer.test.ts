@@ -37,6 +37,22 @@ await describe("NativeStyleNormalizer", async () => {
     assert.deepEqual(viewStyleOf({ inset: 0, top: 12 }), { right: 0, bottom: 0, left: 0, top: 12 });
   });
 
+  await it("keeps left and right where they are when the layout is mirrored", () => {
+    const style = { left: 0, marginRight: 8, borderTopLeftRadius: 6, paddingInlineStart: 4 };
+    assert.deepEqual(viewStyleOf(style), {
+      left: 0,
+      marginRight: 8,
+      borderTopLeftRadius: 6,
+      paddingStart: 4,
+    });
+    const mirrored = NativeStyleNormalizer.normalize(style, "rtl").viewStyle;
+    assert.deepEqual(mirrored, { end: 0, marginStart: 8, borderTopEndRadius: 6, paddingStart: 4 });
+
+    // The direction of the container counts, not the one of the page.
+    const flow = NativeFlowResolver.redirect(BLOCK, "rtl");
+    assert.deepEqual(viewStyleOf(style, flow), mirrored);
+  });
+
   await it("starts from the defaults of CSS", () => {
     assert.deepEqual(viewStyleOf({ display: "inline-flex" }), {
       display: "flex",

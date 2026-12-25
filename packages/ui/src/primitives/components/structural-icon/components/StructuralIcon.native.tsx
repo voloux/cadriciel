@@ -15,12 +15,12 @@ import { VectorRendererAdapterContext } from "../../vector-canvas/context/vector
 import { structuralIconPaths } from "../constants/structural_icon_paths.js";
 import { StructuralIconController } from "../controllers/structural_icon_controller.js";
 
-import type { ReactElement } from "react";
+import type { ReactNode } from "react";
 import type { ViewStyle } from "react-native";
 
 import type { StructuralIconProps } from "../types/structural_icon_props.js";
 
-export function StructuralIcon(props: StructuralIconProps): ReactElement {
+export function StructuralIcon(props: StructuralIconProps): ReactNode {
   const adapter = useContext(IconAdapterContext);
   const explicitDefaults = useContext(IconDefaultsContext);
   const volouxCtx = useContext(VolouxContext);
@@ -65,19 +65,16 @@ export function StructuralIcon(props: StructuralIconProps): ReactElement {
   }, [size, props.style]);
 
   if (adapter !== null) {
-    return (
-      <Fragment>
-        {adapter.renderIcon({
-          name: props.name,
-          size,
-          color,
-          strokeWidth,
-          lineCap: strokeLinecap,
-          ariaLabel: props.ariaLabel,
-          testId: props.testId,
-        })}
-      </Fragment>
-    );
+    const adaptedIcon = adapter.renderIcon({
+      name: props.name,
+      size,
+      color,
+      strokeWidth,
+      lineCap: strokeLinecap,
+      ariaLabel: props.ariaLabel,
+      testId: props.testId,
+    });
+    return props.style === undefined ? adaptedIcon : <View style={nativeStyle}>{adaptedIcon}</View>;
   }
 
   const isDecorative = props.ariaLabel === undefined;

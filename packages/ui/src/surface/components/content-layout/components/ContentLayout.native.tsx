@@ -30,21 +30,23 @@ export function ContentLayout(props: ContentLayoutProps): ReactElement {
   const parentTextStyle = useContext(InheritedTextStyleContext);
   const context = useContext(VolouxContext);
   const surfaceVariables = useSurfaceVariables();
+  const parentFlow = NativeFlowResolver.redirect(useContext(NativeFlowContext), props.dir);
+  const flow = NativeFlowResolver.resolve(style, parentFlow);
+  const direction = flow.direction ?? "ltr";
 
   const textStyle = useMemo(() => {
     if (style === undefined) {
       return parentTextStyle;
     }
-    const own = NativeTextStyleResolver.extract(style, "ltr", surfaceVariables);
+    const own = NativeTextStyleResolver.extract(style, direction, surfaceVariables);
     if ("whiteSpace" in style) {
       own.whiteSpace = style.whiteSpace;
     }
     return Object.keys(own).length > 0
       ? NativeTextStyleResolver.inherit(parentTextStyle, own)
       : parentTextStyle;
-  }, [parentTextStyle, style, surfaceVariables]);
+  }, [direction, parentTextStyle, style, surfaceVariables]);
 
-  const flow = NativeFlowResolver.resolve(style, useContext(NativeFlowContext));
   const scrollAxis =
     props.isScrollView === true ? undefined : NativeScrollStyleResolver.resolveAxis(style ?? {});
   const scrollContentStyle = useMemo(
@@ -52,11 +54,11 @@ export function ContentLayout(props: ContentLayoutProps): ReactElement {
       style === undefined || scrollAxis === undefined
         ? undefined
         : NativeScrollStyleResolver.resolveContent(
-            NativeStyleNormalizer.normalize(style, "ltr", surfaceVariables).viewStyle,
+            NativeStyleNormalizer.normalize(style, direction, surfaceVariables).viewStyle,
             scrollAxis,
             flow,
           ),
-    [style, scrollAxis, surfaceVariables, flow],
+    [style, scrollAxis, surfaceVariables, flow, direction],
   );
   const plan = NativeGridController.plan(style, surfaceVariables);
   const content = NativeTextWrapper.wrap(props.children, (text, key) => (
@@ -98,6 +100,7 @@ export function ContentLayout(props: ContentLayoutProps): ReactElement {
             nestedScrollEnabled
             showsHorizontalScrollIndicator={showsIndicator}
             showsVerticalScrollIndicator={showsIndicator}
+            style={NativeScrollStyleResolver.resolveGrowth(flow.hugsHeight)}
           >
             {layout}
           </ScrollView>

@@ -5,6 +5,10 @@ export {
 } from "@voloux/ui/core";
 
 export {
+  AnchorLayerPrimitive,
+  AnchorLayerPrimitiveController,
+} from "./components/anchor-layer-primitive/index.native.js";
+export {
   AudioPrimitive,
   AudioPrimitiveController,
   AudioPrimitiveModel,
@@ -126,6 +130,7 @@ export type {
   RuntimePlatformState,
 } from "@voloux/ui/core";
 
+export type { AnchorLayerPrimitiveProps } from "./components/anchor-layer-primitive/index.native.js";
 export type {
   AudioPrimitiveProps,
   AudioPrimitiveState,

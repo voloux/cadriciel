@@ -1,4 +1,4 @@
-import { Fragment, useContext, useMemo } from "react";
+import { useContext, useMemo } from "react";
 
 import { useReducedMotion } from "@voloux/ui/motion";
 import { VolouxContext } from "@voloux/ui/surface";
@@ -8,11 +8,11 @@ import { IconAdapterContext } from "../context/icon_adapter_context.js";
 import { IconDefaultsContext } from "../context/icon_defaults_context.js";
 import { IconController } from "../controllers/icon_controller.js";
 
-import type { CSSProperties, ReactElement } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import type { IconProps } from "../types/icon_props.js";
 
-export function Icon(props: IconProps): ReactElement {
+export function Icon(props: IconProps): ReactNode {
   const adapter = useContext(IconAdapterContext);
   const explicitDefaults = useContext(IconDefaultsContext);
   const volouxCtx = useContext(VolouxContext);
@@ -62,18 +62,23 @@ export function Icon(props: IconProps): ReactElement {
   );
 
   if (adapter !== null) {
-    return (
-      <Fragment>
-        {adapter.renderIcon({
-          name: props.name,
-          size,
-          color,
-          strokeWidth: 0,
-          lineCap: "round",
-          ariaLabel: props.ariaLabel,
-          testId: props.testId,
-        })}
-      </Fragment>
+    const adaptedIcon = adapter.renderIcon({
+      name: props.name,
+      size,
+      color,
+      ...IconController.resolveStroke({
+        defaults: explicitDefaults,
+        icons: volouxCtx?.config.icons,
+        size,
+        anchorSize: fallbackSize,
+      }),
+      ariaLabel: props.ariaLabel,
+      testId: props.testId,
+    });
+    return mergedStyle === undefined ? (
+      adaptedIcon
+    ) : (
+      <span style={{ display: "inline-flex", flexShrink: 0, ...mergedStyle }}>{adaptedIcon}</span>
     );
   }
 

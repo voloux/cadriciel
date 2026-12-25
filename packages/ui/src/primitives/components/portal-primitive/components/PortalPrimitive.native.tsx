@@ -1,7 +1,12 @@
 import { useContext, useMemo } from "react";
-import { Modal } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 
-import { InheritedTextStyleContext, NativeFlowContext, SCREEN_FLOW } from "@voloux/ui/core";
+import {
+  InheritedTextStyleContext,
+  NativeFlowContext,
+  NativeFlowResolver,
+  SCREEN_FLOW,
+} from "@voloux/ui/core";
 import {
   ConcentricRadiusContext,
   SurfaceBackdropContext,
@@ -16,6 +21,12 @@ import type { PortalPrimitiveProps } from "../types/portal_primitive_props.js";
 export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
   // A portal leaves the surface it is declared in, so it goes back to the page theme.
   const pageContext = SurfaceContentController.resolvePageContext(useContext(VolouxContext));
+
+  // The window starts from the language of the device again, not from the configured direction.
+  const windowStyle = useMemo(
+    () => ({ flex: 1, direction: pageContext?.direction }),
+    [pageContext?.direction],
+  );
 
   const textStyle = useMemo(
     () =>
@@ -43,7 +54,22 @@ export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
         <ConcentricRadiusContext value={null}>
           <SurfaceBackdropContext value={null}>
             <InheritedTextStyleContext value={textStyle}>
-              <NativeFlowContext value={SCREEN_FLOW}>{props.children}</NativeFlowContext>
+              <NativeFlowContext
+                value={NativeFlowResolver.redirect(SCREEN_FLOW, pageContext?.direction)}
+              >
+                <View style={windowStyle}>
+                  {props.onRequestClose !== undefined ? (
+                    // The window covers the screen, so nothing else notices a press beside a menu.
+                    // Dialogs bring a scrim of their own, which lies above this one.
+                    <Pressable
+                      accessible={false}
+                      onPress={props.onRequestClose}
+                      style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+                    />
+                  ) : null}
+                  {props.children}
+                </View>
+              </NativeFlowContext>
             </InheritedTextStyleContext>
           </SurfaceBackdropContext>
         </ConcentricRadiusContext>

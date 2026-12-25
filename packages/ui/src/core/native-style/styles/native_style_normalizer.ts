@@ -132,9 +132,28 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     /^(?:calc|min|max|clamp|env|var|anchor|anchor-size|oklch|oklab|lch|lab|color|color-mix|light-dark)\(/i;
   static readonly #CSS_KEYWORD = /^(?:inherit|initial|unset|currentcolor)$/i;
 
+  /** Physical sides, and the logical ones that lie there when a layout reads from right to left. */
+  static readonly #MIRRORED_KEYS: Readonly<Record<string, string>> = {
+    left: "end",
+    right: "start",
+    marginLeft: "marginEnd",
+    marginRight: "marginStart",
+    paddingLeft: "paddingEnd",
+    paddingRight: "paddingStart",
+    borderLeftWidth: "borderEndWidth",
+    borderRightWidth: "borderStartWidth",
+    borderLeftColor: "borderEndColor",
+    borderRightColor: "borderStartColor",
+    borderTopLeftRadius: "borderTopEndRadius",
+    borderTopRightRadius: "borderTopStartRadius",
+    borderBottomLeftRadius: "borderBottomEndRadius",
+    borderBottomRightRadius: "borderBottomStartRadius",
+  };
+
   /**
    * `variables` holds the custom properties of the nearest surface (`useSurfaceVariables`), and
-   * `flow` tells how the container around the element places it (`NativeFlowContext`).
+   * `flow` tells how the container around the element places it (`NativeFlowContext`). The
+   * direction of the flow replaces `direction`.
    */
   static normalize(
     style: object,
@@ -172,14 +191,33 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
         ownStyle.experimental_backgroundImage = gradient;
       }
     }
+    const viewStyle = NativeStyleNormalizer.#addLayoutDefaults(ownStyle, source, flow);
+    const layoutDirection = flow?.direction ?? direction;
     return {
-      viewStyle: NativeStyleNormalizer.#addLayoutDefaults(ownStyle, source, flow),
+      viewStyle:
+        layoutDirection === "rtl" ? NativeStyleNormalizer.#keepSides(viewStyle) : viewStyle,
       extractedTextStyle: NativeTextStyleResolver.extract(
         NativeStyleNormalizer.#readTextStyle(style),
-        direction,
+        layoutDirection,
         variables,
       ),
     };
+  }
+
+  /**
+   * React Native swaps left and right on devices that read from right to left. In CSS, and wherever
+   * a position was measured, left stays left.
+   */
+  static #keepSides(style: Readonly<Record<string, unknown>>): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(style).flatMap(([key, value]) => {
+        const logicalKey = NativeStyleNormalizer.#MIRRORED_KEYS[key];
+        if (logicalKey === undefined) {
+          return [[key, value]];
+        }
+        return style[logicalKey] === undefined ? [[logicalKey, value]] : [];
+      }),
+    );
   }
 
   /** The `justifyItems` or `alignItems` of a grid as a flex alignment. */

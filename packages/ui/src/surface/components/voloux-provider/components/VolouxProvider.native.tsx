@@ -4,6 +4,8 @@ import { View, useWindowDimensions } from "react-native";
 import {
   InheritedTextStyleContext,
   LiveAnnouncerController,
+  NativeFlowContext,
+  NativeFlowResolver,
   NativeViewportContext,
   useMvcController,
 } from "@voloux/ui/core";
@@ -105,12 +107,17 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
   const { width, height } = useWindowDimensions();
   const viewport = useMemo(() => ({ width, height }), [width, height]);
 
-  const rootViewStyle = useMemo(() => (parentCtx === null ? { flex: 1 } : undefined), [parentCtx]);
+  // Views follow the language of the device unless they are told otherwise.
+  const rootViewStyle = useMemo(
+    () => (parentCtx === null ? { flex: 1, direction } : { direction }),
+    [direction, parentCtx],
+  );
 
+  const flow = NativeFlowResolver.redirect(useContext(NativeFlowContext), direction);
   const innerContent = (
     <View style={rootViewStyle} testID={props.testID}>
       {parentCtx === null ? <LiveAnnouncerRegion controller={announcerController} /> : null}
-      {props.children}
+      <NativeFlowContext value={flow}>{props.children}</NativeFlowContext>
     </View>
   );
 

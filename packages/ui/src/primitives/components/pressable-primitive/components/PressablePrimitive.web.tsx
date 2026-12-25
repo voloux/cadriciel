@@ -87,6 +87,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     readonly pointerType: string;
   } | null>(null);
   const cancelledByDragRef = useRef(false);
+  const isUnderRestingPointerRef = useRef(false);
   const dragCancelResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -181,6 +182,10 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const handlePointerMove = useCallback(
     (event: PointerEvent<HTMLElement>): void => {
+      if (isUnderRestingPointerRef.current) {
+        isUnderRestingPointerRef.current = false;
+        onHoverIn?.();
+      }
       const origin = pressOriginRef.current;
       if (origin === null || dragSlopPx <= 0) {
         return;
@@ -196,7 +201,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         controller.endPress(isEffectivelyDisabled, onPressOut);
       }
     },
-    [controller, dragSlopPx, isEffectivelyDisabled, onPressOut],
+    [controller, dragSlopPx, isEffectivelyDisabled, onHoverIn, onPressOut],
   );
 
   const handlePointerUp = useCallback(
@@ -244,7 +249,11 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       if (event.pointerType === "touch") {
         return;
       }
-      onHoverIn?.();
+      // A row that the keyboard scrolls under a resting mouse is hovered once the mouse moves.
+      isUnderRestingPointerRef.current = !InputModalityController.trackPointer(event);
+      if (!isUnderRestingPointerRef.current) {
+        onHoverIn?.();
+      }
     },
     [onHoverIn],
   );
@@ -258,7 +267,9 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       if (nodeRef.current !== null) {
         delete nodeRef.current.dataset.pressed;
       }
-      controller.leavePress(isEffectivelyDisabled, onPressOut, onHoverOut);
+      const wasHovered = !isUnderRestingPointerRef.current;
+      isUnderRestingPointerRef.current = false;
+      controller.leavePress(isEffectivelyDisabled, onPressOut, wasHovered ? onHoverOut : undefined);
     },
     [controller, isEffectivelyDisabled, onHoverOut, onPressOut],
   );

@@ -18,4 +18,6 @@ export interface NativeFlow {
   readonly hugsHeight: boolean;
   /** Whether the container has a height of its own, of which its items can take a percentage. */
   readonly ownsHeight: boolean;
+  /** Set where the container reads from right to left. */
+  readonly direction?: "rtl" | undefined;
 }

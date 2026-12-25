@@ -88,12 +88,17 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
   );
   const nativeStyle = useMemo<ViewStyle>(() => {
     const frame: Record<string, unknown> = {
+      ...NativeScrollStyleResolver.resolveGrowth(
+        // A row of items that scrolls sideways is only as tall as they are, as on the web.
+        NativeFlowResolver.hugsContent(flow) || (horizontal === true && flow.axis === "column"),
+        ownStyle,
+      ),
       ...NativeScrollStyleResolver.resolveFrame({ overflow: "auto" }, ownStyle),
     };
     // A `ScrollView` only scrolls as long as it keeps its own `overflow`.
     delete frame.overflow;
     return frame;
-  }, [ownStyle]);
+  }, [flow, horizontal, ownStyle]);
   const nativeContentStyle = useMemo<ViewStyle>(
     () => ({
       ...NativeScrollStyleResolver.resolveContent(
@@ -101,8 +106,11 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
         horizontal === true ? "horizontal" : "vertical",
         NativeFlowResolver.resolve(style, flow),
       ),
-      ...NativeStyleNormalizerController.normalizeViewStyle(contentStyle, "ltr", surfaceVariables)
-        .viewStyle,
+      ...NativeStyleNormalizerController.normalizeViewStyle(
+        contentStyle,
+        flow.direction,
+        surfaceVariables,
+      ).viewStyle,
     }),
     [ownStyle, style, flow, horizontal, contentStyle, surfaceVariables],
   );

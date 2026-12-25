@@ -14,15 +14,15 @@ export function Example() {
 
 ## Props
 
-| Name         | Type                             | Default     | Description                                                              |
-| ------------ | -------------------------------- | ----------- | ------------------------------------------------------------------------ |
-| `ref`        | `Ref<unknown>`                   | `undefined` | Forwarded reference to the underlying host element                       |
-| `style`      | `PrimitiveStyle`                 | `undefined` | Inline style overrides merged onto the root element                      |
-| `id`         | `string`                         | `undefined` | Explicit element identifier used for label association and DOM targeting |
-| `testId`     | `string`                         | `undefined` | Stable `data-testid` selector for automated tests                        |
-| `measureKey` | `string \| number \| boolean`    | `undefined` | Reactive key forcing an immediate bounding-rect measurement on change    |
-| `onMeasure`  | `((rect: BoundingRect) => void)` | `undefined` | Callback invoked on measure                                              |
-| `children`   | `ReactNode`                      | `undefined` | Nested content rendered inside the component                             |
+| Name         | Type                             | Default     | Description                                                                                                                                            |
+| ------------ | -------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ref`        | `Ref<unknown>`                   | `undefined` | Forwarded reference to the underlying host element                                                                                                     |
+| `style`      | `PrimitiveStyle`                 | `undefined` | Inline style overrides merged onto the root element                                                                                                    |
+| `id`         | `string`                         | `undefined` | Explicit element identifier used for label association and DOM targeting                                                                               |
+| `testId`     | `string`                         | `undefined` | Stable `data-testid` selector for automated tests                                                                                                      |
+| `measureKey` | `string \| number \| boolean`    | `undefined` | Reactive key forcing an immediate bounding-rect measurement on change                                                                                  |
+| `onMeasure`  | `((rect: BoundingRect) => void)` | `undefined` | Called with the place and size in the window before the first paint, and on the web again after scrolling, resizing, and animations around the element |
+| `children`   | `ReactNode`                      | `undefined` | Nested content rendered inside the component                                                                                                           |
 
 _Source: `packages/ui/src/primitives/components/measured-view/types/measured_view_props.ts`._
 

@@ -1,6 +1,6 @@
 import { useCallback, useContext, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NativeScrollStyleResolver, useMvcController } from "@voloux/ui/core";
 
 import { ConcentricRadiusContext } from "../../../context/concentric_radius_context.js";
 import { SurfaceBackdropContext } from "../../../context/surface_backdrop_context.js";
@@ -241,6 +241,9 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   );
 
   const Tag = props.as ?? "div";
+  const isFocusable =
+    props.tabIndex !== undefined ||
+    NativeScrollStyleResolver.resolveAxis(props.style ?? {}) !== undefined;
   const hasOverlays = noiseStyle !== null || spotlightStyle !== null || sheenStyle !== null;
 
   return (
@@ -254,6 +257,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       className={props.className}
       data-testid={props.testID}
       data-vx-emphasis={emphasis}
+      data-vx-focus-ring={isFocusable ? "outside" : undefined}
       data-vx-inner-radius={String(recipe.innerRadius)}
       data-vx-radius={String(recipe.borderRadius)}
       data-vx-state={state}
@@ -264,6 +268,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       onPointerMove={trackPointer ? handlePointerMove : undefined}
       role={props.role}
       style={computedStyle}
+      tabIndex={props.tabIndex}
     >
       {hasOverlays ? (
         <span

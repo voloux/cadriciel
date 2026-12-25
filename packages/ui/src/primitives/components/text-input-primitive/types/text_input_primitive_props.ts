@@ -8,6 +8,8 @@ export interface TextInputPrimitiveProps {
   readonly value?: string | undefined;
   readonly defaultValue?: string | undefined;
   readonly placeholder?: string | undefined;
+  /** Writing direction of the text, such as `"ltr"` for a phone number on a right-to-left page. */
+  readonly dir?: "ltr" | "rtl" | "auto" | undefined;
   readonly disabled?: boolean | undefined;
   readonly readOnly?: boolean | undefined;
   readonly multiline?: boolean | undefined;

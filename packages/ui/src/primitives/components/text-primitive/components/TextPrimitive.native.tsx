@@ -31,8 +31,12 @@ export function TextPrimitive(props: TextPrimitiveProps): ReactElement {
       surfaceVariables,
       flow,
     );
-    return flow.axis === "row" && style.flex === undefined ? { flexShrink: 1, ...style } : style;
-  }, [props.style, inheritedTextStyle, surfaceVariables, flow]);
+    const direction = props.dir === undefined ? undefined : { writingDirection: props.dir };
+    const shrink = flow.axis === "row" && style.flex === undefined ? { flexShrink: 1 } : undefined;
+    return direction === undefined && shrink === undefined
+      ? style
+      : { ...shrink, ...style, ...direction };
+  }, [props.dir, props.style, inheritedTextStyle, surfaceVariables, flow]);
 
   // Text inside this text starts from the style of this text, not from that of the container.
   const hasPlainContent = typeof props.children === "string" || typeof props.children === "number";
@@ -47,6 +51,7 @@ export function TextPrimitive(props: TextPrimitiveProps): ReactElement {
     return (
       <Box
         ariaLabel={props.ariaLabel}
+        dir={props.dir}
         id={props.id}
         ref={props.ref}
         role={TextPrimitiveController.resolveContainerRole(props.as, props.role)}

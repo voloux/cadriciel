@@ -46,6 +46,13 @@ await describe("NativeScrollStyleResolver", async () => {
     );
   });
 
+  await it("keeps a scroll area from filling the screen where the content gives the size", () => {
+    assert.deepEqual(NativeScrollStyleResolver.resolveGrowth(true), { flexGrow: 0 });
+    assert.deepEqual(NativeScrollStyleResolver.resolveGrowth(false), {});
+    assert.deepEqual(NativeScrollStyleResolver.resolveGrowth(true, { flexGrow: 1 }), {});
+    assert.deepEqual(NativeScrollStyleResolver.resolveGrowth(true, { flex: 1 }), {});
+  });
+
   await it("does not touch boxes that do not scroll", () => {
     const viewStyle = { padding: 8, overflow: "hidden" };
     assert.equal(NativeScrollStyleResolver.resolveFrame(viewStyle, viewStyle), viewStyle);

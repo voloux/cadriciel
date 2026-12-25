@@ -1,11 +1,11 @@
-import { useContext, useEffect, useMemo, useRef } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
 import { isComposingKeyEvent, OverlayStackController, WebStyleNormalizer } from "@voloux/ui/core";
 
 import { FocusScopeDepthContext } from "../context/focus_scope_depth_context.js";
 import { FocusScopePrimitiveController } from "../controllers/focus_scope_primitive_controller.js";
 
-import type { CSSProperties, ReactElement } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactElement } from "react";
 
 import type { FocusScopePrimitiveProps } from "../types/focus_scope_primitive_props.js";
 
@@ -144,6 +144,26 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
     };
   }, [autoFocus, finalFocusRef, initialFocusRef, restoreFocus]);
 
+  // An event whose default is prevented has already closed or cancelled something else.
+  const closeOnEscape = useCallback(
+    (event: KeyboardEvent): boolean => {
+      if (
+        onEscapeKeyDown === undefined ||
+        event.defaultPrevented ||
+        isComposingKeyEvent(event) ||
+        !FocusScopePrimitiveController.isTopEscape(escapeIdRef.current) ||
+        !FocusScopePrimitiveController.markEscapeHandled(event)
+      ) {
+        return false;
+      }
+      OverlayStackController.markEscapeHandled(event);
+      event.preventDefault();
+      onEscapeKeyDown();
+      return true;
+    },
+    [onEscapeKeyDown],
+  );
+
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) {
@@ -152,22 +172,6 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
 
     const handleKeyDown = (event: Event): void => {
       if (!(event instanceof KeyboardEvent)) {
-        return;
-      }
-
-      if (event.key === "Escape") {
-        if (isComposingKeyEvent(event)) {
-          return;
-        }
-        if (
-          onEscapeKeyDown !== undefined &&
-          FocusScopePrimitiveController.isTopEscape(escapeIdRef.current) &&
-          FocusScopePrimitiveController.markEscapeHandled(event)
-        ) {
-          OverlayStackController.markEscapeHandled(event);
-          event.stopPropagation();
-          onEscapeKeyDown();
-        }
         return;
       }
 
@@ -231,7 +235,7 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
     return (): void => {
       container.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isTrapped, onEscapeKeyDown]);
+  }, [isTrapped]);
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -251,21 +255,11 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
       const container = containerRef.current;
 
       if (event.key === "Escape" && shouldListenEscape) {
-        if (isComposingKeyEvent(event)) {
-          return;
-        }
         if (
-          container !== null &&
-          FocusScopePrimitiveController.isEventInsideContainer(event, container)
+          container === null ||
+          !FocusScopePrimitiveController.isEventInsideContainer(event, container)
         ) {
-          return;
-        }
-        if (
-          FocusScopePrimitiveController.isTopEscape(escapeIdRef.current) &&
-          FocusScopePrimitiveController.markEscapeHandled(event)
-        ) {
-          OverlayStackController.markEscapeHandled(event);
-          onEscapeKeyDown();
+          closeOnEscape(event);
         }
         return;
       }
@@ -295,7 +289,15 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
     return (): void => {
       document.removeEventListener("keydown", handleDocumentKeyDown);
     };
-  }, [trapped, isTrapped, onEscapeKeyDown]);
+  }, [closeOnEscape, trapped, isTrapped, onEscapeKeyDown]);
+
+  // Handled where React bubbles the event, and not in a listener on the container, which would run
+  // before the handlers of what is open or being edited inside of the scope.
+  const handleKeyDownInside = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === "Escape" && closeOnEscape(event.nativeEvent)) {
+      event.stopPropagation();
+    }
+  };
 
   const cssStyle = useMemo<CSSProperties | undefined>(
     () => (style === undefined ? undefined : WebStyleNormalizer.normalize(style)),
@@ -304,9 +306,11 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
 
   return (
     <FocusScopeDepthContext value={depth + 1}>
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only reacts to Escape from the controls inside, the element is no control of its own */}
       <div
         data-testid={testId}
         data-vx-focus-scope={isTrapped ? "trapped" : "free"}
+        onKeyDown={handleKeyDownInside}
         ref={containerRef}
         style={cssStyle}
         tabIndex={-1}

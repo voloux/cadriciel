@@ -44,6 +44,18 @@ await describe("NativeFlowResolver", async () => {
     assert.notEqual(ROW, COLUMN);
   });
 
+  await it("hands the writing direction down until a container has one of its own", () => {
+    const mirrored = NativeFlowResolver.redirect(SCREEN_FLOW, "rtl");
+    assert.equal(mirrored.direction, "rtl");
+    const inside = NativeFlowResolver.resolve({ display: "flex" }, mirrored);
+    assert.equal(inside.direction, "rtl");
+    assert.equal(NativeFlowResolver.redirect(inside, undefined), inside);
+    assert.equal(NativeFlowResolver.redirect(inside, "auto"), inside);
+    // Code in a page that is read from right to left.
+    assert.equal(NativeFlowResolver.redirect(inside, "ltr").direction, undefined);
+    assert.equal(ROW.direction, undefined);
+  });
+
   await it("tells whether items fill the container across the axis", () => {
     assert.equal(ROW.stretches, true);
     assert.equal(
