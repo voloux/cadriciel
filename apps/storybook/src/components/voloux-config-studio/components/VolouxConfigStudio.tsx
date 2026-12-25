@@ -816,6 +816,7 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
             {renderRange("Heading Letter Spacing", "headingLetterSpacing", -0.1, 0.2, 0.005)}
             {renderSelect("Heading Transform", "headingTransform", ["none", "uppercase"])}
             {renderSelect("UI Transform", "uiTransform", ["none", "uppercase"])}
+            {renderSelect("Overline Transform", "overlineTransform", ["none", "uppercase"])}
             {renderBool("Tabular Numerals", "tabularNumerals")}
             {renderBool("Optical Sizing", "opticalSizing")}
             {renderRange("Max Font Scale", "maxFontScale", 1, 3, 0.1)}

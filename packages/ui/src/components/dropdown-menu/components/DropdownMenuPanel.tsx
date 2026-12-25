@@ -18,6 +18,7 @@ import {
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   IconSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { DropdownMenuPanelController } from "../controllers/dropdown_menu_panel_controller.js";
 import { useSubmenuPosition } from "../hooks/use_submenu_position.js";
@@ -199,8 +200,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                   fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                   color: schemeTokens.foregroundMuted,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.06em",
+                  ...UiLabelStyleResolver.resolveOverline(config),
                 }}
               >
                 {item.label ?? ""}

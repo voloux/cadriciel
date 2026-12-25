@@ -79,7 +79,6 @@ export function Link(props: LinkProps): ReactElement {
       // Has no effect on inline text, but keeps the link its own size as a flex or grid item.
       width: "fit-content",
       color: linkColor,
-      fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
       textDecoration: underline === "none" ? "none" : "underline",
       textDecorationColor: showUnderline ? linkColor : "transparent",
@@ -106,8 +105,6 @@ export function Link(props: LinkProps): ReactElement {
   }, [
     tokens.radii.xs,
     linkColor,
-    config.typography.fontFamily,
-    config.typography.roles.ui,
     config.typography.weights.medium,
     config.interaction.disabledOpacity,
     focusRingShadow,

@@ -28,6 +28,7 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   IconSlot,
+  TextSlot,
 } from "../../../shared/index.js";
 import { BreadcrumbsController } from "../controllers/breadcrumbs_controller.js";
 import { BreadcrumbsStyleResolver } from "../styles/breadcrumbs_style_resolver.js";
@@ -137,14 +138,19 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         flexShrink: 0,
       }}
     >
-      {props.separator ?? (
-        <Icon
-          color={schemeTokens.foregroundMuted}
-          mirrorInRtl={false}
-          name={chevronName}
-          size={BreadcrumbsStyleResolver.SEPARATOR_SIZE}
-        />
-      )}
+      <TextSlot
+        content={
+          props.separator ?? (
+            <Icon
+              color={schemeTokens.foregroundMuted}
+              mirrorInRtl={false}
+              name={chevronName}
+              size={BreadcrumbsStyleResolver.SEPARATOR_SIZE}
+            />
+          )
+        }
+        style={{ fontFamily: uiFontFamily, fontSize: tokens.typography.sm.fontSize }}
+      />
     </Box>
   );
 

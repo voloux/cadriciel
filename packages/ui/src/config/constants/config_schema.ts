@@ -241,6 +241,7 @@ export const configSchema: ConfigSchemaNode = ((): ConfigSchemaNode => {
           headingLetterSpacing: { kind: "number", min: -0.1, max: 0.2 },
           headingTransform: textTransform,
           uiTransform: textTransform,
+          overlineTransform: { ...textTransform, default: "uppercase" },
           tabularNumerals: { kind: "boolean", default: true },
           opticalSizing: { kind: "boolean", default: true },
           maxFontScale: { kind: "number", min: 1, max: 5, default: 2 },

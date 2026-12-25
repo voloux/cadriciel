@@ -2,11 +2,11 @@ import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useAnimatedNumber, useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
-import { Box, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { Box, VectorCanvas } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, TextSlot } from "../../../shared/index.js";
 import { ProgressRingController } from "../controllers/progress_ring_controller.js";
 import { buildRingArcPath } from "../utils/build_ring_arc_path.js";
 
@@ -128,39 +128,9 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
     return base;
   }, [size, props.style]);
 
-  const centerSlot = useMemo((): ReactNode => {
-    if (props.label !== undefined) {
-      return props.label;
-    }
-    if (props.showLabel === true && !indeterminate) {
-      return (
-        <TextPrimitive
-          as="span"
-          style={{
-            fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-            fontSize: Math.max(10, Math.round(size * 0.22)),
-            lineHeight: 1,
-            fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-            fontVariantNumeric: "tabular-nums",
-            color: schemeTokens.foreground,
-          }}
-        >
-          {`${String(Math.round(animatedValue))}%`}
-        </TextPrimitive>
-      );
-    }
-    return null;
-  }, [
-    props.label,
-    props.showLabel,
-    indeterminate,
-    config.typography.fontFamily,
-    config.typography.roles.ui,
-    config.typography.weights.semibold,
-    size,
-    schemeTokens.foreground,
-    animatedValue,
-  ]);
+  const percentage =
+    props.showLabel === true && !indeterminate ? `${String(Math.round(animatedValue))}%` : null;
+  const centerContent: ReactNode = props.label ?? percentage;
 
   return (
     <Box
@@ -200,7 +170,7 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
           width={size}
         />
       </Box>
-      {centerSlot !== null ? (
+      {centerContent !== null ? (
         <Box
           style={{
             position: "absolute",
@@ -211,7 +181,17 @@ export function ProgressRing(props: ProgressRingProps): ReactElement {
           }}
           testId={props.testId !== undefined ? `${props.testId}-label` : undefined}
         >
-          {centerSlot}
+          <TextSlot
+            content={centerContent}
+            style={{
+              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+              fontSize: Math.max(10, Math.round(size * 0.22)),
+              lineHeight: 1,
+              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+              fontVariantNumeric: "tabular-nums",
+              color: schemeTokens.foreground,
+            }}
+          />
         </Box>
       ) : null}
     </Box>

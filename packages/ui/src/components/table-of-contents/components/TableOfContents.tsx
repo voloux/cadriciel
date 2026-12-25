@@ -11,6 +11,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { UiLabelStyleResolver } from "../../../shared/index.js";
 import { TableOfContentsController } from "../controllers/table_of_contents_controller.js";
 import { TableOfContentsStyleResolver } from "../styles/table_of_contents_style_resolver.js";
 
@@ -164,8 +165,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
             lineHeight: `${tokens.typography.xs.lineHeight}px`,
             fontWeight: weights.semibold,
             color: schemeTokens.foregroundMuted,
-            letterSpacing: "0.04em",
-            textTransform: "uppercase",
+            ...UiLabelStyleResolver.resolveOverline(config),
           }}
         >
           {titleText}

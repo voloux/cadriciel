@@ -445,6 +445,12 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     options: ["none", "uppercase"],
     table: { category: "4. Typography Scale" },
   },
+  overlineTransform: {
+    description: "Text transform applied to the small titles above groups of entries.",
+    control: { type: "inline-radio" },
+    options: ["none", "uppercase"],
+    table: { category: "4. Typography Scale" },
+  },
   tabularNumerals: {
     description: "Enable tabular-nums alignment for numeric displays.",
     control: { type: "boolean" },

@@ -40,5 +40,6 @@ _Source: `packages/ui/src/components/link/types/link_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `LinkModel` and behavior in `LinkController` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.interaction.focusRing`, `config.layout.direction`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Inherits its text style:** A link takes the font and size of the text around it, so it can stand in the middle of a sentence.
+- **Configuration integration:** Reads `config.interaction.focusRing`, `config.layout.direction`, `config.typography.weights` from the active `VolouxProvider` context.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

@@ -711,6 +711,16 @@ export const configControlCatalog: readonly ConfigControlDefinition[] = [
     optional: true,
   },
   {
+    path: "typographyScale.overlineTransform",
+    resolvedPath: "typography.overlineTransform",
+    label: "Overline Text Transform",
+    group: "Type Scale & Metrics",
+    tab: "type-geo",
+    kind: "select",
+    options: ["none", "uppercase"],
+    optional: true,
+  },
+  {
     path: "typographyScale.tabularNumerals",
     resolvedPath: "typography.tabularNumerals",
     label: "Tabular Numerals",

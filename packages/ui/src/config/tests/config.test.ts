@@ -317,6 +317,7 @@ await describe("@voloux/ui/config", async () => {
     assert.equal(baseResolved.typography.headingLetterSpacing, undefined);
     assert.equal(baseResolved.typography.headingTransform, "none");
     assert.equal(baseResolved.typography.uiTransform, "none");
+    assert.equal(baseResolved.typography.overlineTransform, "uppercase");
     assert.deepEqual(baseResolved.defaults.button, {
       emphasis: "solid",
       shape: "rounded",
@@ -378,6 +379,7 @@ await describe("@voloux/ui/config", async () => {
           headingLetterSpacing: -0.04,
           headingTransform: "uppercase",
           uiTransform: "uppercase",
+          overlineTransform: "none",
         },
         defaults: {
           button: { shape: "pill", fontWeight: "bold", textTransform: "uppercase" },
@@ -409,6 +411,7 @@ await describe("@voloux/ui/config", async () => {
     assert.equal(brandResolved.typography.headingLetterSpacing, -0.04);
     assert.equal(brandResolved.typography.headingTransform, "uppercase");
     assert.equal(brandResolved.typography.uiTransform, "uppercase");
+    assert.equal(brandResolved.typography.overlineTransform, "none");
     assert.equal(brandResolved.defaults.button.shape, "pill");
     assert.equal(brandResolved.defaults.button.fontWeight, "medium");
     assert.equal(brandResolved.defaults.button.textTransform, "uppercase");

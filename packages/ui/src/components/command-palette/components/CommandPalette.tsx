@@ -664,8 +664,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 fontSize: tokens.typography.xs.fontSize,
                                 fontWeight: weights.semibold,
                                 color: schemeTokens.foregroundMuted,
-                                textTransform: "uppercase",
-                                letterSpacing: "0.04em",
+                                ...UiLabelStyleResolver.resolveOverline(config),
                               }}
                             >
                               {item.group}

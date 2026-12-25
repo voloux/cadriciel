@@ -12,6 +12,7 @@ import {
   Banner,
   BottomSheet,
   BottomTabBar,
+  Breadcrumbs,
   Button,
   Calendar,
   Card,
@@ -50,6 +51,7 @@ import {
   PinPad,
   Popover,
   PricingTable,
+  ProgressRing,
   RadioGroup,
   RangeSlider,
   ReactionPicker,
@@ -64,12 +66,14 @@ import {
   StatCard,
   StreamingMessage,
   Switch,
+  TableOfContents,
   Tabs,
   TagInput,
   Text,
   TextArea,
   TextField,
   TimePicker,
+  Timeline,
   Toast,
   TopAppBar,
   VolouxProvider,
@@ -563,6 +567,82 @@ await describe("@voloux/ui brand configuration", async () => {
         assert.equal(inheritedStyle(findByText(page, label), "text-transform"), "", label);
       });
     }
+  });
+
+  await it("cases the titles above groups of entries by their own setting", () => {
+    const section = [
+      { id: "edit", label: "Edit", type: "header" } as const,
+      { id: "copy", label: "Copy" },
+    ];
+    const titles: ReadonlyArray<readonly [string, ReactElement]> = [
+      ["Edit", createElement(DropdownMenu, { items: section, trigger: "Menu", defaultOpen: true })],
+      [
+        "Europe",
+        createElement(List, {
+          sections: [{ id: "eu", title: "Europe", items: ["Oslo"] }],
+          renderItem: String,
+        }),
+      ],
+      [
+        "Pages",
+        createElement(CommandPalette, {
+          items: [{ id: "home", label: "Home", group: "Pages" }],
+          defaultOpen: true,
+        }),
+      ],
+      ["Contents", createElement(TableOfContents, { items: [], title: "Contents" })],
+      ["Section", createElement(Text, { variant: "overline" }, "Section")],
+    ];
+    for (const [title, element] of titles) {
+      withBrand({}, element, (page) => {
+        const { style } = findByText(page, title);
+        assert.equal(style.textTransform, "uppercase", title);
+      });
+      withBrand({ typographyScale: { overlineTransform: "none" } }, element, (page) => {
+        assert.equal(inheritedStyle(findByText(page, title), "text-transform"), "", title);
+      });
+    }
+  });
+
+  await it("draws text that is passed into a component in the component's own style", () => {
+    const fonts = { typographyScale: { roles: { body: "serif", ui: "mono" } } } as const;
+    const crumbs = [
+      { label: "Home", href: "/" },
+      { label: "Docs", href: "/docs" },
+    ];
+    const step = { id: "1", title: "Deployed", description: "All green", details: "Took 4 min" };
+    withBrand(fonts, createElement(Breadcrumbs, { items: crumbs, separator: "/" }), (page) => {
+      const label = inheritedStyle(findByText(page, "Home"), "font-family");
+      assert.equal(inheritedStyle(findByText(page, "/"), "font-family"), label);
+    });
+    withBrand(fonts, createElement(ProgressRing, { value: 40, label: "4 of 10" }), (page) => {
+      const { style } = findByText(page, "4 of 10");
+      assert.match(style.fontFamily, /monospace/u);
+      assert.ok(Number.parseFloat(style.fontSize) < 16);
+    });
+    withBrand(fonts, createElement(Timeline, { items: [step] }), (page) => {
+      act(() => {
+        page.querySelector<HTMLElement>("button")?.click();
+      });
+      const description = findByText(page, "All green").style;
+      const details = findByText(page, "Took 4 min").style;
+      assert.equal(details.fontFamily, description.fontFamily);
+      assert.equal(details.fontSize, description.fontSize);
+    });
+  });
+
+  await it("keeps links in the font of the sentence around them", () => {
+    const fonts = { typographyScale: { roles: { body: "serif", ui: "mono" } } } as const;
+    const links = [
+      createElement(Link, { href: "/terms", key: "a" }, "Terms"),
+      createElement(Link, { onPress: noop, key: "b" }, "Privacy"),
+    ];
+    withBrand(fonts, createElement(Text, null, "Read the ", links), (page) => {
+      for (const text of ["Terms", "Privacy"]) {
+        const family = inheritedStyle(findByText(page, text), "font-family");
+        assert.match(family, /(?<!sans-)serif/u, text);
+      }
+    });
   });
 
   await it("cases the small buttons inside other components like every button", () => {

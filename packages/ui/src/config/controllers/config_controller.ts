@@ -224,6 +224,7 @@ export class ConfigController extends BaseController<ResolvedVolouxConfig, Confi
         headingLetterSpacing: typographyScale.headingLetterSpacing,
         headingTransform: typographyScale.headingTransform ?? "none",
         uiTransform: typographyScale.uiTransform ?? "none",
+        overlineTransform: typographyScale.overlineTransform ?? "uppercase",
         tabularNumerals: typographyScale.tabularNumerals ?? true,
         opticalSizing: typographyScale.opticalSizing ?? true,
         maxFontScale: typographyScale.maxFontScale ?? 2,

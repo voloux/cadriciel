@@ -38,5 +38,5 @@ _Source: `packages/ui/src/components/table-of-contents/types/table_of_contents_p
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `TableOfContentsModel`, behavior in `TableOfContentsController`, and style resolution in `TableOfContentsStyleResolver` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.interaction.haptics`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Configuration integration:** Reads `config.interaction.haptics`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.overlineTransform`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

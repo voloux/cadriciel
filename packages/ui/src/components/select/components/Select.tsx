@@ -34,6 +34,7 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { SelectController } from "../controllers/select_controller.js";
@@ -617,9 +618,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                             fontWeight: FontWeightStyleResolver.resolve(
                               config.typography.weights.semibold,
                             ),
-                            letterSpacing: "0.06em",
                             color: schemeTokens.foregroundMuted,
-                            textTransform: "uppercase",
+                            ...UiLabelStyleResolver.resolveOverline(config),
                           }}
                         >
                           {item.groupLabel}

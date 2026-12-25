@@ -109,6 +109,7 @@ export interface FlatConfigControls {
   readonly headingLetterSpacing: number | undefined;
   readonly headingTransform: "none" | "uppercase";
   readonly uiTransform: "none" | "uppercase";
+  readonly overlineTransform: "none" | "uppercase";
   readonly tabularNumerals: boolean;
   readonly opticalSizing: boolean;
   readonly maxFontScale: number;

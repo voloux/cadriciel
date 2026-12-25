@@ -71,6 +71,7 @@ export class ConfigModel extends BaseModel<ResolvedVolouxConfig> {
         headingLetterSpacing: resolved.typography.headingLetterSpacing,
         headingTransform: resolved.typography.headingTransform,
         uiTransform: resolved.typography.uiTransform,
+        overlineTransform: resolved.typography.overlineTransform,
         tabularNumerals: resolved.typography.tabularNumerals,
         opticalSizing: resolved.typography.opticalSizing,
         maxFontScale: resolved.typography.maxFontScale,

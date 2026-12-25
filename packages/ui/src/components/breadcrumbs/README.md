@@ -25,7 +25,7 @@ export function Example() {
 | `maxItems`            | `number`                    | Derived                | Configures max items behavior                                            |
 | `itemsBeforeCollapse` | `number`                    | `undefined`            | Configures items before collapse behavior                                |
 | `itemsAfterCollapse`  | `number`                    | `undefined`            | Configures items after collapse behavior                                 |
-| `separator`           | `ReactNode`                 | `(`                    | Configures separator behavior                                            |
+| `separator`           | `ReactNode`                 | `undefined`            | Text or element between the items; an arrow by default                   |
 | `dir`                 | `"ltr" \| "rtl"`            | `direction`            | Explicit text direction override (`ltr` or `rtl`)                        |
 | `ariaLabel`           | `string`                    | `"Breadcrumb"`         | Accessible label exposed to assistive technologies                       |
 | `collapseLabel`       | `string`                    | `messages.moreActions` | Configures collapse label behavior                                       |

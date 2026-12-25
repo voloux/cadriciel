@@ -23,6 +23,15 @@ export class UiLabelStyleResolver {
       : UiLabelStyleResolver.resolve(config);
   }
 
+  /** The small titles above groups of entries, such as the sections of a menu or a list. */
+  static resolveOverline(
+    config: ResolvedVolouxConfig,
+  ): Pick<PrimitiveStyle, "textTransform" | "letterSpacing"> {
+    return config.typography.overlineTransform === "uppercase"
+      ? { textTransform: "uppercase", letterSpacing: "0.06em" }
+      : {};
+  }
+
   /** The badges inside other components, cased like `Badge`. */
   static resolveBadge(
     config: ResolvedVolouxConfig,

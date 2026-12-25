@@ -50,6 +50,6 @@ _Source: `packages/ui/src/components/list/types/list_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `ListModel`, behavior in `ListController`, and style resolution in `ListStyleResolver` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Row heights follow the text size, spacing, and density of the theme. Reads `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Configuration integration:** Row heights follow the text size, spacing, and density of the theme. Reads `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.overlineTransform`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** A list with a `selectionMode` is a `listbox` with one tab stop: its selected row, or the row it was left from. The arrow keys, `Home`, and `End` move through all rows, also those that are not rendered yet, and `Shift` extends the selection. Controls inside of a row keep their own keys and presses.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

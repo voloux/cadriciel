@@ -27,6 +27,7 @@ export interface TypographyScaleConfig {
   readonly headingLetterSpacing?: number | undefined;
   readonly headingTransform?: "none" | "uppercase" | undefined;
   readonly uiTransform?: "none" | "uppercase" | undefined;
+  readonly overlineTransform?: "none" | "uppercase" | undefined;
   readonly tabularNumerals?: boolean | undefined;
   readonly opticalSizing?: boolean | undefined;
   readonly maxFontScale?: number | undefined;

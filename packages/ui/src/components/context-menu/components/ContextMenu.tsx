@@ -36,6 +36,7 @@ import {
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   IconSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { defaultContextMenuFloatingRect } from "../constants/default_context_menu_floating_rect.js";
 import { ContextMenuController } from "../controllers/context_menu_controller.js";
@@ -349,8 +350,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                                 config.typography.weights.semibold,
                               ),
                               color: schemeTokens.foregroundMuted,
-                              textTransform: "uppercase",
-                              letterSpacing: "0.06em",
+                              ...UiLabelStyleResolver.resolveOverline(config),
                             }}
                           >
                             {item.label ?? ""}

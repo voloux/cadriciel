@@ -47,5 +47,5 @@ _Source: `packages/ui/src/components/text/types/text_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `TextModel`, behavior in `TextController`, and style resolution in `TextStyleResolver` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.motion.durationScale`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.tabularNumerals`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Configuration integration:** Reads `config.motion.durationScale`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.overlineTransform`, `config.typography.roles`, `config.typography.tabularNumerals`, `config.typography.weights` from the active `VolouxProvider` context.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

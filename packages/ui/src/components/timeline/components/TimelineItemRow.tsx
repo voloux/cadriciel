@@ -3,7 +3,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, TextSlot, UiLabelStyleResolver } from "../../../shared/index.js";
 import { TIMELINE_NODE_SIZE } from "../constants/timeline_node_size.js";
 import { TimelineStyleResolver } from "../styles/timeline_style_resolver.js";
 import { resolveTimelineNodeStatusLabel } from "../utils/resolve_timeline_node_status_label.js";
@@ -22,6 +22,11 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const bodyTextStyle = {
+    fontFamily,
+    fontSize: tokens.typography.sm.fontSize,
+    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+  };
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
   const detailsCollapsible = useCollapsible({
     open: isExpanded,
@@ -183,13 +188,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
         {item.description !== undefined ? (
           <TextPrimitive
             as="p"
-            style={{
-              margin: 0,
-              fontFamily,
-              fontSize: tokens.typography.sm.fontSize,
-              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-              color: schemeTokens.foregroundMuted,
-            }}
+            style={{ ...bodyTextStyle, margin: 0, color: schemeTokens.foregroundMuted }}
           >
             {item.description}
           </TextPrimitive>
@@ -265,7 +264,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                     tier="recessed"
                     tone="neutral"
                   >
-                    {item.details}
+                    <TextSlot content={item.details} style={bodyTextStyle} />
                   </SurfaceFrame>
                 </Box>
               </Box>

@@ -456,8 +456,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                   fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                   color: schemeTokens.foregroundMuted,
-                  textTransform: "uppercase",
-                  letterSpacing: 0.5,
+                  ...UiLabelStyleResolver.resolveOverline(config),
                 }}
               >
                 {section.title}

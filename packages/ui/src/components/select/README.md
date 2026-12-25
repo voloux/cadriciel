@@ -46,6 +46,6 @@ _Source: `packages/ui/src/components/select/types/select_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `SelectModel` and behavior in `SelectController` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.defaults.input`, `config.defaults.tokens`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.menuOpenOnPointerDown`, `config.layout.zIndex` from the active `VolouxProvider` context.
+- **Configuration integration:** Reads `config.defaults.input`, `config.defaults.tokens`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.menuOpenOnPointerDown`, `config.layout.zIndex`, `config.typography.overlineTransform` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="combobox"`, `role="listbox"`, `role="option"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

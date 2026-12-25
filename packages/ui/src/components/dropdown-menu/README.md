@@ -42,6 +42,6 @@ _Source: `packages/ui/src/components/dropdown-menu/types/dropdown_menu_props.ts`
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `DropdownMenuModel`, `DropdownMenuPanelModel`, behavior in `DropdownMenuController`, `DropdownMenuPanelController`, and style resolution in `DropdownMenuOriginStyleResolver` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.defaults.tokens`, `config.geometry.concentricRadius`, `config.interaction.haptics`, `config.interaction.menuOpenOnPointerDown`, `config.layout.zIndex`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
+- **Configuration integration:** Reads `config.defaults.tokens`, `config.geometry.concentricRadius`, `config.interaction.haptics`, `config.interaction.menuOpenOnPointerDown`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.overlineTransform` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="menu"`, `role="separator"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

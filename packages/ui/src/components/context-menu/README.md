@@ -42,6 +42,6 @@ _Source: `packages/ui/src/components/context-menu/types/context_menu_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `ContextMenuModel`, behavior in `ContextMenuController`, and style resolution in `ContextMenuOriginStyleResolver` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.defaults.tokens`, `config.geometry.concentricRadius`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles` from the active `VolouxProvider` context.
+- **Configuration integration:** Reads `config.defaults.tokens`, `config.geometry.concentricRadius`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.overlineTransform`, `config.typography.roles` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="menu"`, `role="menuitem"`, `role="separator"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.
