@@ -9,6 +9,7 @@ import {
   SurfaceFrame,
   useColorScheme,
   useVolouxConfig,
+  useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
@@ -26,6 +27,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
   const { locale } = useVolouxMessages();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const systemReducedMotion = useReducedMotion();
@@ -119,7 +121,8 @@ export function Badge(props: BadgeProps): ReactElement | null {
           justifyContent: "center",
           width: "fit-content",
           minWidth: 20,
-          maxWidth: "100%",
+          // The element it is attached to may be narrower than the badge.
+          maxWidth: isAnchored ? undefined : "100%",
           flexShrink: 0,
           height: 20,
           paddingInline: 6,
@@ -142,7 +145,11 @@ export function Badge(props: BadgeProps): ReactElement | null {
     // of the element it is attached to.
     const corner: PrimitiveStyle = isDot
       ? { top: -2, insetInlineEnd: -2 }
-      : { top: -8, insetInlineStart: "100%", marginInlineStart: -12 };
+      : {
+          top: -8,
+          insetInlineEnd: 12,
+          transform: `translateX(${direction === "rtl" ? "-100%" : "100%"})`,
+        };
     const anchored: PrimitiveStyle = isAnchored
       ? { ...base, ...corner, position: "absolute", boxShadow: `0 0 0 2px ${ringColor}` }
       : base;
@@ -156,6 +163,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
     isAnchored,
     isBumping,
     isUppercase,
+    direction,
     config.typography.fontFamily,
     config.typography.roles.ui,
     config.typography.weights.semibold,

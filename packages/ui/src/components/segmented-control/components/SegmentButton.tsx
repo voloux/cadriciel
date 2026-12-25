@@ -57,6 +57,17 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
     reducedMotion,
   });
 
+  // Most of the room beside the label gives way before the label itself has to.
+  const edgePadding = Math.min(paddingInline, tokens.spacing["1"] ?? 4);
+  const spacer =
+    paddingInline > edgePadding ? (
+      <Box
+        ariaHidden
+        as="span"
+        style={{ width: paddingInline - edgePadding, minWidth: 0, flexShrink: 1_000_000 }}
+      />
+    ) : null;
+
   return (
     <PressablePrimitive
       ariaChecked={isSelected}
@@ -80,7 +91,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
         justifyContent: "center",
         minWidth: 0,
         minHeight: itemHeight,
-        paddingInline,
+        paddingInline: edgePadding,
         paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderWidth: 0,
         borderRadius: innerRadius,
@@ -100,6 +111,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
       type="button"
     >
       {pill}
+      {spacer}
       <MotionView
         opacity={pressMotion.opacity}
         scale={pressMotion.scale}
@@ -160,6 +172,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
           </TextPrimitive>
         )}
       </MotionView>
+      {spacer}
     </PressablePrimitive>
   );
 }

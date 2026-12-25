@@ -1,6 +1,6 @@
-import { Fragment, useContext, useMemo } from "react";
-import { View } from "react-native";
+import { useContext, useMemo } from "react";
 
+import { useReducedMotion } from "@voloux/ui/motion";
 import {
   CssVariableResolver,
   InheritedTextStyleContext,
@@ -8,17 +8,15 @@ import {
   useSurfaceVariables,
 } from "@voloux/ui/surface";
 
-import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
-import { VectorRendererAdapterContext } from "../../vector-canvas/context/vector_renderer_adapter_context.js";
+import { Box } from "../../box/components/Box.native.js";
+import { VectorCanvas } from "../../vector-canvas/components/VectorCanvas.native.js";
 import { bootstrapIconPaths } from "../constants/bootstrap_icon_paths.js";
 import { IconAdapterContext } from "../context/icon_adapter_context.js";
 import { IconDefaultsContext } from "../context/icon_defaults_context.js";
 import { IconController } from "../controllers/icon_controller.js";
 
 import type { ReactNode } from "react";
-import type { ViewStyle } from "react-native";
 
-import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { IconProps } from "../types/icon_props.js";
 
 export function Icon(props: IconProps): ReactNode {
@@ -26,7 +24,6 @@ export function Icon(props: IconProps): ReactNode {
   const explicitDefaults = useContext(IconDefaultsContext);
   const volouxCtx = useContext(VolouxContext);
   const inheritedTextStyle = useContext(InheritedTextStyleContext);
-  const vectorAdapter = useContext(VectorRendererAdapterContext);
 
   const fallbackSize =
     explicitDefaults?.defaultSize ??
@@ -60,30 +57,21 @@ export function Icon(props: IconProps): ReactNode {
       ? IconController.isDirectionalIcon(props.name)
       : false);
 
-  const mergedPrimitiveStyle = useMemo<PrimitiveStyle | undefined>(() => {
-    const transform = IconController.buildTransformString(
-      props.rotate,
-      props.flip,
-      shouldMirrorInRtl,
-      isRtl,
-      props.style?.transform,
-    );
-    if (props.style === undefined && transform === undefined) {
-      return undefined;
-    }
-    return { ...props.style, transform };
-  }, [props.style, props.rotate, props.flip, shouldMirrorInRtl, isRtl]);
-
-  const nativeStyle: ViewStyle = useMemo(() => {
-    const base: Record<string, unknown> = { width: size, height: size };
-    if (mergedPrimitiveStyle !== undefined) {
-      return {
-        ...base,
-        ...NativeStyleNormalizerController.normalizeViewStyle(mergedPrimitiveStyle).viewStyle,
-      };
-    }
-    return base;
-  }, [size, mergedPrimitiveStyle]);
+  const systemReducedMotion = useReducedMotion();
+  const isMotionReduced = volouxCtx?.config.motion.profile === "instant" || systemReducedMotion;
+  const mergedStyle = useMemo(
+    () =>
+      IconController.resolveWebStyle({
+        style: props.style,
+        rotate: props.rotate,
+        flip: props.flip,
+        mirrorInRtl: shouldMirrorInRtl,
+        isRtl,
+        spin: props.spin,
+        isMotionReduced,
+      }),
+    [props.style, props.rotate, props.flip, shouldMirrorInRtl, isRtl, props.spin, isMotionReduced],
+  );
 
   const vectorPaths = useMemo(
     () => IconController.toVectorPaths(bootstrapIconPaths[props.name], color),
@@ -104,40 +92,23 @@ export function Icon(props: IconProps): ReactNode {
       ariaLabel: props.ariaLabel,
       testId: props.testId,
     });
-    return mergedPrimitiveStyle === undefined ? (
+    return mergedStyle === undefined ? (
       adaptedIcon
     ) : (
-      <View style={nativeStyle}>{adaptedIcon}</View>
-    );
-  }
-
-  const isDecorative = props.ariaLabel === undefined;
-
-  if (vectorAdapter !== null) {
-    return (
-      <Fragment>
-        {vectorAdapter.renderVector({
-          width: size,
-          height: size,
-          viewBox: "0 0 16 16",
-          paths: vectorPaths,
-          ariaLabel: props.ariaLabel,
-          ariaHidden: isDecorative,
-          testId: props.testId,
-          style: mergedPrimitiveStyle,
-        })}
-      </Fragment>
+      <Box style={{ width: size, height: size, ...mergedStyle }}>{adaptedIcon}</Box>
     );
   }
 
   return (
-    <View
-      accessibilityElementsHidden={isDecorative}
-      accessibilityLabel={props.ariaLabel}
-      accessibilityRole={isDecorative ? undefined : "image"}
-      importantForAccessibility={isDecorative ? "no-hide-descendants" : "yes"}
-      style={nativeStyle}
-      testID={props.testId}
+    <VectorCanvas
+      ariaHidden={props.ariaLabel === undefined}
+      ariaLabel={props.ariaLabel}
+      height={size}
+      paths={vectorPaths}
+      style={mergedStyle}
+      testId={props.testId}
+      viewBox="0 0 16 16"
+      width={size}
     />
   );
 }

@@ -19,6 +19,8 @@ export interface ActionBarButtonProps {
   /** Whether the label may end in an ellipsis, because this is the only action left in the bar. */
   readonly canShrink?: boolean | undefined;
   readonly testId: string | undefined;
+  /** Names what the button shows. A new value asks for a new report through `onMeasure`. */
+  readonly measureKey?: string | undefined;
   readonly onMeasure?: ((rect: BoundingRect) => void) | undefined;
   readonly onSelect: (action: ActionBarItem) => void;
 }

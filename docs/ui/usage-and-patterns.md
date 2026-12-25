@@ -68,7 +68,7 @@ export function StatusGlyph({ rawName }: { readonly rawName: string }) {
 | `rotate`      | `0 \| 90 \| 180 \| 270 \| number`                | Applies a clockwise rotation transform in degrees                                                                                   |
 | `flip`        | `"horizontal" \| "vertical" \| "both"`           | Mirrors the glyph along the horizontal, vertical, or both axes                                                                      |
 | `mirrorInRtl` | `boolean`                                        | Flips the glyph horizontally when `config.layout.direction` is `"rtl"`                                                              |
-| `spin`        | `boolean`                                        | Enables continuous rotation for loading indicators on web                                                                           |
+| `spin`        | `boolean`                                        | Enables continuous rotation for loading indicators                                                                                  |
 | `ariaLabel`   | `string`                                         | Marks the icon as semantic (`role="img"`); omit for decorative icons (`aria-hidden`)                                                |
 
 _Source: `packages/ui/src/primitives/components/icon/types/icon_props.ts` and `packages/ui/src/primitives/components/icon/types/icon_size.ts`._
@@ -143,7 +143,7 @@ _Source: `packages/ui/src/config/types/interaction_axis_config.ts`._
 
 ### Exported Interaction Hooks
 
-Import all eight interaction hooks directly from `@voloux/ui`. Each hook honors its corresponding `interaction.*` configuration flags and automatically triggers `useTactileFeedback` on threshold crossings, snaps, and boundaries.
+Import these hooks directly from `@voloux/ui`. Each one honors its corresponding `interaction.*` configuration flags and automatically triggers `useTactileFeedback` on threshold crossings, snaps, and boundaries.
 
 | Hook                 | Purpose                                                                                                           | Primary Return Values                                                              |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -151,12 +151,12 @@ Import all eight interaction hooks directly from `@voloux/ui`. Each hook honors 
 | `useResizeHandle`    | Drives pointer and keyboard resizing with grid snapping, double-click reset, and dimension HUD labels             | `isResizing`, `showHud`, `hudLabel`, `hitWidthPx`, `handlers`                      |
 | `useScrubDrag`       | Supports drag-to-scrub numeric adjustments with `Shift` coarse and `Alt` fine multipliers plus hold-repeat timers | `isScrubbing`, `handlers`, `startHoldRepeat`, `stopHoldRepeat`                     |
 | `usePinchPanZoom`    | Handles two-finger pinch scaling, wheel zoom, inertial panning, and double-tap zoom gestures                      | Zoom and pan state plus pointer and wheel `handlers`                               |
-| `usePullToRefresh`   | Manages top-of-scroll pull gestures with rubber-band resistance and refresh commit thresholds                     | `pullDistance`, `progress`, `isPulling`, `isReady`, `handlers`                     |
+| `usePullToRefresh`   | Manages top-of-scroll pull gestures with rubber-band resistance and refresh commit thresholds                     | `pullDistance`, `progress`, `isPulling`, `isReady`, `handlers`, `swipeDirections`  |
 | `useLongPress`       | Fires timed press callbacks with movement cancellation and optional touch-only filtering                          | `isPressing`, `handlers`                                                           |
 | `useDoubleTap`       | Detects single-tap versus double-tap gestures and resolves `"left"`, `"center"`, or `"right"` tap zones           | `handleTap`                                                                        |
 | `useTactileFeedback` | Coordinates configured `interaction.haptics` and `interaction.audio` feedback for semantic events                 | `trigger`, `cancel`                                                                |
 
-Lists that let people remove items need one more hook. `useFocusRecovery(containerRef)` moves keyboard focus to the next control when the focused one disappears, such as the remove button of a `Chip`. Components with removable items, such as `TagInput`, `FileUpload`, and `NotificationCenter`, already use it.
+Two more hooks are about the keyboard. `useKeyboardShortcut({ combo: "Mod+K", onTrigger })` listens for a shortcut. In lists that let people remove items, `useFocusRecovery(containerRef)` moves keyboard focus to the next control when the focused one disappears, such as the remove button of a `Chip`. Components with removable items, such as `TagInput`, `FileUpload`, and `NotificationCenter`, already use it.
 
 _Source: `packages/ui/src/index.ts` and `packages/ui/src/hooks/*.ts`._
 
@@ -283,7 +283,19 @@ const vectorAdapter: VectorRendererAdapter = {
   renderVector: ({ width, height, viewBox, paths }) => (
     <Svg width={width} height={height} viewBox={viewBox}>
       {paths.map((cmd, index) => (
-        <Path key={index} d={cmd.d} fill={cmd.fill} fillRule={cmd.fillRule} opacity={cmd.opacity} />
+        <Path
+          key={index}
+          d={cmd.d}
+          fill={cmd.fill ?? "none"}
+          fillRule={cmd.fillRule}
+          opacity={cmd.opacity}
+          stroke={cmd.stroke}
+          strokeDasharray={cmd.strokeDasharray}
+          strokeDashoffset={cmd.strokeDashoffset}
+          strokeLinecap={cmd.strokeLinecap}
+          strokeLinejoin={cmd.strokeLinejoin}
+          strokeWidth={cmd.strokeWidth}
+        />
       ))}
     </Svg>
   ),
@@ -297,6 +309,8 @@ export function AppRoot({ children }: { readonly children: React.ReactNode }) {
   );
 }
 ```
+
+The adapter only draws. Charts, sparklines, and progress rings are made of lines, so pass on the stroke as well. The package applies the style, the accessible name, and animations around the drawing.
 
 3. **Provide a clipboard adapter:** React Native has no built-in clipboard module, so components that copy (`CopyButton`, `CodeBlock`, `InlineCode`, `KeyValueList`, `ColorPicker`, and `StreamingMessage`) report a failed copy until the app supplies one through `ClipboardAdapterContext`. On web, components use the browser clipboard automatically; a provided adapter takes precedence.
 
@@ -317,6 +331,7 @@ export function ClipboardRoot({ children }: { readonly children: React.ReactNode
 Boxes get the same pointer events as on the web: they bubble, know where the box is, and can be captured. A finger scrolls while something under it can still scroll that way, unless a control handles the drag itself.
 
 - **Scroll areas:** React Native lets a `ScrollView` move along while a control inside is dragged. `ScrollArea`, `ScrollViewPrimitive`, and boxes with `overflow: "auto"` stop doing so by themselves. Put `useNativeScrollArea` from `@voloux/ui/core` on a `ScrollView` or `FlatList` of your own that contains a `Slider`, a `SignaturePad`, or anything else that is dragged.
+- **Tooltips and hover cards** open while a finger rests on their trigger, as in a browser on a phone.
 - **Reordering:** Lists and boards do not scroll by themselves on React Native when an item is dragged to their edge.
 
 ## Electron Desktop Integration

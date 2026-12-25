@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo, useRef } from "react";
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
 
 import { NativeFlowContext, useMvcController } from "@voloux/ui/core";
@@ -10,11 +10,15 @@ import { MeasuredViewController } from "../controllers/measured_view_controller.
 import type { ReactElement } from "react";
 import type { LayoutChangeEvent, ViewStyle } from "react-native";
 
+import type { BoundingRect } from "@voloux/ui/core";
+
 import type { MeasuredViewProps } from "../types/measured_view_props.js";
 
 export function MeasuredView(props: MeasuredViewProps): ReactElement {
-  const { ref, style, id, testId, onMeasure, children } = props;
+  const { ref, style, id, testId, measureKey, onMeasure, children } = props;
   const nodeRef = useRef<unknown>(null);
+  const layoutRef = useRef<BoundingRect | null>(null);
+  const measuredKeyRef = useRef(measureKey);
   const flow = useContext(NativeFlowContext);
   const [, controller] = useMvcController(() => new MeasuredViewController());
 
@@ -30,18 +34,15 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
     [ref],
   );
 
-  const handleLayout = useCallback(
-    (event: LayoutChangeEvent): void => {
-      if (onMeasure === undefined) {
+  const measure = useCallback(
+    (isRequested: boolean): void => {
+      const layout = layoutRef.current;
+      if (layout === null || onMeasure === undefined) {
         return;
       }
-      const { layout } = event.nativeEvent;
       const node = nodeRef.current;
       if (!MeasuredViewController.isWindowMeasurable(node)) {
-        controller.recordMeasurement(
-          { x: layout.x, y: layout.y, width: layout.width, height: layout.height },
-          onMeasure,
-        );
+        controller.recordMeasurement(layout, onMeasure, isRequested);
         return;
       }
       // onLayout reports a position relative to the parent view, while the web implementation
@@ -55,11 +56,28 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
           width,
           height,
         );
-        controller.recordMeasurement(resolved, onMeasure);
+        controller.recordMeasurement(resolved, onMeasure, isRequested);
       });
     },
     [controller, onMeasure],
   );
+
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent): void => {
+      const { x, y, width, height } = event.nativeEvent.layout;
+      layoutRef.current = { x, y, width, height };
+      measure(false);
+    },
+    [measure],
+  );
+
+  // React Native does not tell when scrolling moves a view, so a popup asks for its anchor's place.
+  useLayoutEffect(() => {
+    if (measuredKeyRef.current !== measureKey) {
+      measuredKeyRef.current = measureKey;
+      measure(true);
+    }
+  }, [measure, measureKey]);
 
   const surfaceVariables = useSurfaceVariables();
   const nativeStyle: ViewStyle | undefined = useMemo(

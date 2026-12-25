@@ -171,6 +171,25 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     );
   }
 
+  /**
+   * The custom properties that the style of a frame reads on React Native. Like on the web, the
+   * frame's own ones win over those of the surface around it.
+   */
+  static resolveNativeVariables(
+    surfaceVariables: Readonly<Record<string, string>>,
+    input: Omit<SurfaceContentVarsInput, "contentTokens">,
+  ): Readonly<Record<string, string>> {
+    const { fill, backdrop, activeTokens, contrast } = input;
+    if (fill === undefined || fill === "transparent") {
+      return surfaceVariables;
+    }
+    return {
+      ...surfaceVariables,
+      ...TonalFillResolver.buildCssVars(activeTokens, backdrop, contrast),
+      [BackdropColorResolver.CSS_VAR]: backdrop,
+    };
+  }
+
   static buildNoiseStyle(recipe: SurfaceRecipe): CSSProperties | null {
     if (recipe.noiseOpacity <= 0) {
       return null;
@@ -342,6 +361,7 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     hairlineWidth: number,
     surfaceVariables?: Readonly<Record<string, string>>,
     flow?: NativeFlow,
+    canDrawBoxShadow = false,
   ): Record<string, unknown> {
     const style: Record<string, unknown> = {
       position: "relative",
@@ -366,12 +386,12 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       style.borderColor = recipe.borderColor;
     }
 
-    if (focused === true || state === "focus") {
+    if (!canDrawBoxShadow && (focused === true || state === "focus")) {
       style.borderColor = activeTokens.focusRing;
       style.borderWidth = Math.max(2, config.interaction.focusRing.width);
     }
 
-    if (recipe.elevationShadowOpacity > 0) {
+    if (!canDrawBoxShadow && recipe.elevationShadowOpacity > 0) {
       style.shadowColor = SurfaceFrameController.resolveNativeShadowColor(
         config,
         activeTokens,
@@ -407,15 +427,20 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       style.opacity = recipe.opacity;
     }
 
-    if (extraStyle !== undefined) {
-      const normalizedExtra = NativeSurfaceStyleNormalizer.normalize(
-        extraStyle,
-        surfaceVariables,
-        flow,
-      );
-      return { ...style, ...normalizedExtra };
-    }
-    return style;
+    const boxShadow = canDrawBoxShadow
+      ? SurfaceFrameController.#combineShadows(
+          recipe.boxShadow,
+          recipe.fresnelRimGradient,
+          recipe.focusRingShadow,
+        )
+      : undefined;
+    const webStyle =
+      boxShadow === undefined
+        ? extraStyle
+        : { ...extraStyle, boxShadow: extraStyle?.boxShadow ?? boxShadow };
+    return webStyle === undefined
+      ? style
+      : { ...style, ...NativeSurfaceStyleNormalizer.normalize(webStyle, surfaceVariables, flow) };
   }
 
   static #combineShadows(

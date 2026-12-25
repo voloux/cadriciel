@@ -181,9 +181,9 @@ await describe("Badge", async () => {
     );
     try {
       const { style } = view.getByTestId("wide-indicator");
-      assert.equal(style.insetInlineStart, "100%");
-      assert.equal(style.marginInlineStart, "-12px");
-      assert.equal(style.insetInlineEnd, "");
+      assert.equal(style.insetInlineEnd, "12px");
+      assert.equal(style.transform, "translateX(100%)");
+      assert.equal(style.maxWidth, "", "it may be wider than the element it is attached to");
     } finally {
       view.unmount();
     }

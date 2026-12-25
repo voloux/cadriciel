@@ -36,6 +36,7 @@ export { SurfaceEffectsResolver } from "./styles/surface_effects_resolver.js";
 export { UiLabelStyleResolver } from "./styles/ui_label_style_resolver.js";
 export { CodeTokenizer } from "./utils/code_tokenizer.js";
 export { countFittingItems } from "./utils/count_fitting_items.js";
+export { findClosestNodeIndex } from "./utils/find_closest_node_index.js";
 
 export type { AnchoredPanelProps } from "./components/anchored-panel/index.js";
 export type { IconSlotProps, IconSlotState } from "./components/icon-slot/index.js";

@@ -103,7 +103,9 @@ export class NativePointerController implements NativeTouchNode {
     for (const [pointerId, own] of this.#touches) {
       if (own === touch) {
         this.#touches.delete(pointerId);
-        this.#options.onPointerCancel?.(this.#createEvent(own, 0));
+        const pointerEvent = this.#createEvent(own, 0);
+        this.#options.onPointerCancel?.(pointerEvent);
+        this.#options.onPointerLeave?.(pointerEvent);
       }
     }
   }
@@ -125,8 +127,11 @@ export class NativePointerController implements NativeTouchNode {
       const touch = NativeTouchController.open(event.nativeEvent, point);
       touch.enter(this);
       this.#touches.set(touch.pointerId, touch);
+      const pointerEvent = this.#createEvent(touch, 1, event.nativeEvent);
+      // A finger enters a box by touching it, and leaves it by letting go.
+      this.#options.onPointerEnter?.(pointerEvent);
       if (!NativeTouchController.isStopped(event.nativeEvent)) {
-        this.#options.onPointerDown?.(this.#createEvent(touch, 1, event.nativeEvent));
+        this.#options.onPointerDown?.(pointerEvent);
       }
     }
   }
@@ -153,6 +158,7 @@ export class NativePointerController implements NativeTouchNode {
       if (touch.reaches(this) && !NativeTouchController.isStopped(event.nativeEvent)) {
         this.#options.onPointerUp?.(pointerEvent);
       }
+      this.#options.onPointerLeave?.(pointerEvent);
       if (isClick && !touch.isDrag && this.#contains(point)) {
         this.#options.onClick?.(pointerEvent);
       }

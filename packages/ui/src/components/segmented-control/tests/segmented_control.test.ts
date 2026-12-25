@@ -59,7 +59,8 @@ async function measurePill(direction: "ltr" | "rtl"): Promise<object> {
   }
 }
 
-function segmentPadding(fullWidth: boolean): string {
+/** The padding of a segment, and the room beside its label that gives way before the label does. */
+function roomBesideLabel(fullWidth: boolean): readonly [string, string | undefined] {
   const view = DomTestController.renderWeb(
     createElement(
       VolouxProvider,
@@ -78,15 +79,17 @@ function segmentPadding(fullWidth: boolean): string {
   );
   try {
     const segment = view.getByTestId("precision-option-coarse");
-    const label = [...segment.querySelectorAll("span")].find(
+    const parts = [...segment.querySelectorAll("span")].filter(
       (node) => node.childElementCount === 0 && node.style.visibility !== "hidden",
     );
+    const label = parts.find((node) => node.textContent !== "");
+    const spacer = parts.find((node) => node.textContent === "");
     assert.ok(label !== undefined);
     assert.equal(label.style.overflow, "hidden");
     assert.equal(label.style.textOverflow, "ellipsis");
     assert.equal(label.style.maxWidth, "100%");
     assert.notEqual(segment.style.whiteSpace, "nowrap");
-    return segment.style.paddingInline;
+    return [segment.style.paddingInline, spacer?.style.width];
   } finally {
     view.unmount();
   }
@@ -94,8 +97,8 @@ function segmentPadding(fullWidth: boolean): string {
 
 await describe("SegmentedControl", async () => {
   await it("keeps long labels inside their segments", () => {
-    assert.equal(segmentPadding(false), "12px");
-    assert.equal(segmentPadding(true), "4px");
+    assert.deepEqual(roomBesideLabel(false), ["4px", "8px"]);
+    assert.deepEqual(roomBesideLabel(true), ["4px", undefined]);
   });
 
   await it("switches selection on click and horizontal arrow keys", () => {
@@ -225,6 +228,42 @@ await describe("SegmentedControl", async () => {
       });
       assert.equal(month.getAttribute("aria-checked"), "true");
       assert.deepEqual(observed, ["month", "week", "month"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("selects the segment under the pointer, also when segments differ in width", () => {
+    const observed: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(SegmentedControl, {
+          options: VIEW_OPTIONS,
+          defaultValue: "day",
+          testId: "uneven",
+          onChange: (next: string) => {
+            observed.push(next);
+          },
+        }),
+      ),
+    );
+    try {
+      const [day, week, month] = VIEW_OPTIONS.map(({ value }) =>
+        tree.getByTestId(`uneven-option-${value}`),
+      );
+      assert.ok(day !== undefined && week !== undefined && month !== undefined);
+      day.getBoundingClientRect = (): DOMRect => rectOf(0, 0, 60, 32);
+      week.getBoundingClientRect = (): DOMRect => rectOf(60, 0, 30, 32);
+      month.getBoundingClientRect = (): DOMRect => rectOf(90, 0, 110, 32);
+      firePointer(day, "pointerdown", 10);
+      firePointer(day, "pointermove", 95);
+      firePointer(day, "pointermove", 400);
+      assert.deepEqual(observed, ["month"], "beside the control the last one stays selected");
+      firePointer(day, "pointermove", 70);
+      firePointer(day, "pointerup", 70);
+      assert.deepEqual(observed, ["month", "week"]);
     } finally {
       tree.unmount();
     }

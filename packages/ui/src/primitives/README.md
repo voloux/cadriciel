@@ -1,6 +1,6 @@
 # `@voloux/ui` Primitives Subsystem
 
-Implements twenty-two cross-platform low-level primitives, four platform hooks, two,078 embedded Bootstrap Icons, and adapter contexts for Web, React Native, and Electron. Entrypoint: `@voloux/ui/primitives`.
+Implements twenty-three cross-platform low-level primitives, four platform hooks, 2,078 embedded Bootstrap Icons, and adapter contexts for Web, React Native, and Electron. Entrypoint: `@voloux/ui/primitives`.
 
 ## Usage
 
@@ -40,7 +40,7 @@ import {
 | `FocusScopePrimitiveModel`       | Model                                         |
 | `Icon`                           | Component or class                            |
 | `IconAdapterContext`             | React context                                 |
-| Additional exports               | 67 additional symbols in the subsystem barrel |
+| Additional exports               | 68 additional symbols in the subsystem barrel |
 
 _Source: `packages/ui/src/primitives/index.web.ts`._
 

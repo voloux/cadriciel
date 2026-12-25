@@ -99,13 +99,12 @@ export function SegmentedControl<TValue extends string = string>(
     (event: SegmentPointerEvent): void => {
       controller.handleTrackPointerMove(event, {
         scrubEnabled,
-        isRtl,
         itemNodes: itemRefs.current,
         onActiveSegmentNode: setActiveSegmentEl,
         onTactile: triggerSelection,
       });
     },
-    [controller, scrubEnabled, isRtl, triggerSelection],
+    [controller, scrubEnabled, triggerSelection],
   );
 
   const handleTrackPointerEnd = useCallback(

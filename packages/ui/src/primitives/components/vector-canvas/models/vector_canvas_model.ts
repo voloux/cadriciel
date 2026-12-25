@@ -46,7 +46,7 @@ export class VectorCanvasModel extends BaseModel<VectorCanvasState> {
     };
     return paths.map((path) => ({
       ...path,
-      fill: resolvePaint(path.fill),
+      fill: resolvePaint(path.fill) ?? "none",
       stroke: resolvePaint(path.stroke),
     }));
   }

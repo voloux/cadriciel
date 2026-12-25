@@ -32,6 +32,7 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
 
   return (
     <MeasuredView
+      measureKey={props.measureKey}
       onMeasure={onMeasure}
       style={{
         display: "inline-flex",

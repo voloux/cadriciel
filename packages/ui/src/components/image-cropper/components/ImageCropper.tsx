@@ -8,6 +8,7 @@ import {
   MeasuredView,
   MediaPrimitive,
   PressablePrimitive,
+  ScrimCutout,
   TextPrimitive,
   VectorCanvas,
 } from "@voloux/ui/primitives";
@@ -218,7 +219,8 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
               />
             </Box>
 
-            <Box
+            <ScrimCutout
+              color={styles.scrimColor}
               style={styles.maskStyle}
               testId={testId !== undefined ? `${testId}-mask` : undefined}
             >
@@ -312,7 +314,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
                       </Box>
                     );
                   })}
-            </Box>
+            </ScrimCutout>
 
             {(state.isResizingFrame || frameResizeHandle.showHud) && showDimensionHud ? (
               <Box

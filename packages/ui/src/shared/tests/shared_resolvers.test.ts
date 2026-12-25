@@ -15,6 +15,7 @@ import {
   countFittingItems,
   DomInteractionController,
   FillHeightStyleResolver,
+  findClosestNodeIndex,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   LineNumberStyleResolver,
@@ -23,6 +24,12 @@ import {
   SpacingValueResolver,
   SurfaceEffectsResolver,
 } from "../../../dist/shared/index.js";
+
+/** An element of a row, `width` pixels wide. */
+function placeAt(left: number, width: number): { readonly getBoundingClientRect: () => object } {
+  const rect = { left, right: left + width, width, top: 0, bottom: 40, height: 40 };
+  return { getBoundingClientRect: () => rect };
+}
 
 function countInRoom(itemWidths: readonly number[], room: number): number {
   return countFittingItems({ itemWidths, room, gap: 10, overflowButtonWidth: 40 });
@@ -326,6 +333,15 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     assert.equal(countInRoom([100, 100, 100], 20), 1);
     // Widths are rounded, and may come out slightly wider than their container.
     assert.equal(countInRoom([100.2, 100.1], 210), 2);
+  });
+
+  await it("finds the element of a row under a pointer, or else the closest one", () => {
+    const row = [placeAt(0, 30), null, placeAt(40, 100), placeAt(140, 0)];
+    assert.deepEqual(
+      [10, 60, 34, 36, 300, -50].map((clientX) => findClosestNodeIndex(row, clientX)),
+      [0, 2, 0, 2, 2, 0],
+    );
+    assert.equal(findClosestNodeIndex([], 10), -1);
   });
 
   await it("keeps plain labels on one line, unless the control lets them wrap", () => {

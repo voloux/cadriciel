@@ -58,7 +58,7 @@ Running the bundled `voloux-ui` CLI requires Node.js `>=22.0.0`.
 
 | Subpath                 | Contents                                                                                                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@voloux/ui`            | Root barrel with all 126 components, nine interaction hooks, `VolouxProvider`, `ElectronAdapterContext`, token controllers, and config controllers                           |
+| `@voloux/ui`            | Root barrel with all 126 components, ten interaction hooks, `VolouxProvider`, `ElectronAdapterContext`, token controllers, and config controllers                            |
 | `@voloux/ui/config`     | `ConfigController`, `ConfigModel`, `ConfigSchemaModel`, `configSchema`, `presetDefinitions`, and `validPresets`                                                              |
 | `@voloux/ui/tokens`     | `TokenCompilerController`, `ContrastAuditController`, `ColorSpaceController`, `ContrastGuardModel`, `WebCssView`, `TailwindThemeCssView`, and `NativeTokenModuleView`        |
 | `@voloux/ui/core`       | Shared MVC base classes (`BaseModel`, `BaseController`, `BaseView`, `BaseStyleResolver`, `useMvcController`), `ElectronBridgeController`, and state machine modules          |

@@ -68,6 +68,37 @@ await describe("WebStyleNormalizer", async () => {
     assert.equal(result.paddingLeft, 8);
   });
 
+  await it("gives each side its own value of a shorthand with several values", () => {
+    const result = WebStyleNormalizer.normalize({
+      padding: "8px 14px",
+      paddingLeft: 4,
+      margin: "1px 2px 3px 4px",
+      marginTop: 0,
+      borderRadius: "8px 6px",
+      borderBottomLeftRadius: 0,
+      gap: "4px 12px",
+      rowGap: 6,
+    });
+    assert.deepEqual(
+      [result.paddingTop, result.paddingRight, result.paddingBottom, result.paddingLeft],
+      ["8px", "14px", "8px", 4],
+    );
+    assert.deepEqual(
+      [result.marginTop, result.marginRight, result.marginBottom, result.marginLeft],
+      [0, "2px", "3px", "4px"],
+    );
+    assert.deepEqual(
+      [
+        result.borderTopLeftRadius,
+        result.borderTopRightRadius,
+        result.borderBottomRightRadius,
+        result.borderBottomLeftRadius,
+      ],
+      ["8px", "6px", "8px", 0],
+    );
+    assert.deepEqual([result.rowGap, result.columnGap], [6, "12px"]);
+  });
+
   await it("writes userSelect for Safari too, unless it is set apart", () => {
     assert.deepEqual(WebStyleNormalizer.normalize({ userSelect: "none" }), {
       userSelect: "none",

@@ -83,8 +83,13 @@ export class MeasuredViewController extends BaseController<MeasuredViewState, Me
     return MeasuredViewModel.resolveNativeRect(layout, windowX, windowY, width, height);
   }
 
-  recordMeasurement(rect: BoundingRect, onMeasure?: (rect: BoundingRect) => void): void {
-    if (this.model.setRect(rect)) {
+  /** Reports a new place, or any place when the app has asked for it with a new `measureKey`. */
+  recordMeasurement(
+    rect: BoundingRect,
+    onMeasure?: (rect: BoundingRect) => void,
+    isRequested = false,
+  ): void {
+    if (this.model.setRect(rect) || isRequested) {
       onMeasure?.(rect);
     }
   }

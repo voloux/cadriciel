@@ -7,6 +7,9 @@ import type { StepperStatus } from "../types/stepper_status.js";
 
 export class StepperStyleResolver {
   static readonly stepBadgeSize = 28;
+  /** Connectors are never shorter than this, or than the second one next to hidden labels. */
+  static readonly CONNECTOR_WIDTH = 12;
+  static readonly COMPACT_CONNECTOR_WIDTH = 4;
 
   static resolveBadgeTone(status: StepperStatus): "brand" | "danger" | "neutral" {
     if (status === "error") {
@@ -45,12 +48,15 @@ export class StepperStyleResolver {
 
   static resolveListStyle(options: {
     readonly isVertical: boolean;
+    readonly isCompact: boolean;
     readonly fontFamily: string;
     readonly style?: PrimitiveStyle | undefined;
   }): PrimitiveStyle {
     const base: PrimitiveStyle = {
+      position: "relative",
       display: "flex",
       flexDirection: options.isVertical ? "column" : "row",
+      flexWrap: options.isCompact ? "wrap" : undefined,
       alignItems: options.isVertical ? "stretch" : "center",
       gap: 0,
       margin: 0,

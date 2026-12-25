@@ -17,8 +17,25 @@ await describe("CssVariableResolver", async () => {
     assert.equal(CssVariableResolver.resolve("var(--other)", variables), undefined);
   });
 
+  await it("fills in variables inside of longer values and of each other's fallbacks", () => {
+    const variables = { "--ring": "#dfeaff", "--gap": "4px" };
+    const cases = [
+      ["0 0 0 3px var(--ring, #ffffff)", "0 0 0 3px #dfeaff"],
+      ["calc(1px + var(--gap))", "calc(1px + 4px)"],
+      ["var(--gap) var(--other, 8px)", "4px 8px"],
+      ["var(--a, var(--b, color-mix(in srgb, rgba(0, 0, 0, 0.1), hsl(0, 0%, 0%))))", undefined],
+    ] as const;
+    for (const [value, expected] of cases) {
+      assert.equal(
+        CssVariableResolver.resolve(value, variables),
+        expected ?? "color-mix(in srgb, rgba(0, 0, 0, 0.1), hsl(0, 0%, 0%))",
+      );
+    }
+    assert.equal(CssVariableResolver.resolve("0 0 0 3px var(--other)", variables), undefined);
+  });
+
   await it("passes every other value through", () => {
-    for (const value of ["#ffffff", "calc(1px + var(--gap))", 12, undefined, null]) {
+    for (const value of ["#ffffff", " my-var(--gap) ", 12, undefined, null]) {
       assert.equal(CssVariableResolver.resolve(value, { "--gap": "4px" }), value);
     }
   });

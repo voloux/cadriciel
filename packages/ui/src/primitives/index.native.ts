@@ -69,6 +69,7 @@ export {
   SafeAreaPrimitiveController,
   SafeAreaPrimitiveModel,
 } from "./components/safe-area-primitive/index.native.js";
+export { ScrimCutout } from "./components/scrim-cutout/index.native.js";
 export {
   ScrollViewPrimitive,
   ScrollViewPrimitiveController,
@@ -199,6 +200,7 @@ export type {
   SafeAreaPrimitiveProps,
   SafeAreaPrimitiveState,
 } from "./components/safe-area-primitive/index.native.js";
+export type { ScrimCutoutProps } from "./components/scrim-cutout/index.native.js";
 export type {
   ScrollMetrics,
   ScrollViewPrimitiveProps,

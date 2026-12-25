@@ -1,9 +1,17 @@
+import { CssValueReader } from "../utils/css_value_reader.js";
 import { BaseStyleResolver } from "./base_style_resolver.js";
 
 import type { CSSProperties } from "react";
 
 export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProperties> {
-  static readonly #SHORTHAND_GROUPS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  /** Where the logical sides, and corners, are in the order of a shorthand from left to right. */
+  static readonly #LOGICAL_SIDES = [0, 2, 3, 1] as const;
+  static readonly #LOGICAL_CORNERS = [0, 1, 3, 2] as const;
+
+  /** Each shorthand with its longhands, and which of its values they get when not in this order. */
+  static readonly #SHORTHAND_GROUPS: ReadonlyArray<
+    readonly [string, readonly string[], (readonly number[])?]
+  > = [
     ["borderWidth", ["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"]],
     [
       "borderWidth",
@@ -13,6 +21,7 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
         "borderInlineStartWidth",
         "borderInlineEndWidth",
       ],
+      WebStyleNormalizer.#LOGICAL_SIDES,
     ],
     ["borderStyle", ["borderTopStyle", "borderRightStyle", "borderBottomStyle", "borderLeftStyle"]],
     [
@@ -23,6 +32,7 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
         "borderInlineStartStyle",
         "borderInlineEndStyle",
       ],
+      WebStyleNormalizer.#LOGICAL_SIDES,
     ],
     ["borderColor", ["borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor"]],
     [
@@ -33,6 +43,7 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
         "borderInlineStartColor",
         "borderInlineEndColor",
       ],
+      WebStyleNormalizer.#LOGICAL_SIDES,
     ],
     [
       "borderRadius",
@@ -51,11 +62,16 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
         "borderEndStartRadius",
         "borderEndEndRadius",
       ],
+      WebStyleNormalizer.#LOGICAL_CORNERS,
     ],
     ["gap", ["rowGap", "columnGap"]],
     ["overflow", ["overflowX", "overflowY"]],
     ["inset", ["top", "right", "bottom", "left"]],
-    ["inset", ["insetBlockStart", "insetBlockEnd", "insetInlineStart", "insetInlineEnd"]],
+    [
+      "inset",
+      ["insetBlockStart", "insetBlockEnd", "insetInlineStart", "insetInlineEnd"],
+      WebStyleNormalizer.#LOGICAL_SIDES,
+    ],
     ["insetInline", ["insetInlineStart", "insetInlineEnd"]],
     ["insetBlock", ["insetBlockStart", "insetBlockEnd"]],
   ];
@@ -98,8 +114,8 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
       Reflect.set(out, "WebkitUserSelect", out.userSelect);
     }
 
-    for (const [shorthand, longhands] of WebStyleNormalizer.#SHORTHAND_GROUPS) {
-      WebStyleNormalizer.#expandGroup(out, shorthand, longhands);
+    for (const [shorthand, longhands, order] of WebStyleNormalizer.#SHORTHAND_GROUPS) {
+      WebStyleNormalizer.#expandGroup(out, shorthand, longhands, order);
     }
 
     WebStyleNormalizer.#expandBoxSpacing(out, "padding");
@@ -113,6 +129,7 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
     target: CSSProperties,
     shorthand: string,
     longhands: readonly string[],
+    order: readonly number[] = [0, 1, 2, 3],
   ): void {
     const shorthandValue: unknown = Reflect.get(target, shorthand);
     if (shorthandValue === undefined) {
@@ -132,10 +149,15 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
     }
 
     Reflect.deleteProperty(target, shorthand);
-    for (const longhand of longhands) {
-      if (Reflect.get(target, longhand) === undefined) {
-        Reflect.set(target, longhand, shorthandValue);
-      }
+    const values = CssValueReader.readSides(shorthandValue);
+    for (const [index, longhand] of longhands.entries()) {
+      WebStyleNormalizer.#setUnlessGiven(target, longhand, values[order[index] ?? 0]);
+    }
+  }
+
+  static #setUnlessGiven(target: CSSProperties, key: string, value: unknown): void {
+    if (Reflect.get(target, key) === undefined) {
+      Reflect.set(target, key, value);
     }
   }
 
@@ -167,55 +189,41 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
       Reflect.get(target, blockStartKey) !== undefined ||
       Reflect.get(target, blockEndKey) !== undefined;
 
+    const [top, right, bottom, left] = CssValueReader.readSides(allVal);
     if (allVal !== undefined && hasPhysical) {
       Reflect.deleteProperty(target, prefix);
       if (blockVal !== undefined) {
+        const [blockStart, blockEnd] = CssValueReader.readSides(blockVal);
         Reflect.deleteProperty(target, blockKey);
-        if (Reflect.get(target, topKey) === undefined) {
-          Reflect.set(target, topKey, blockVal);
-        }
-        if (Reflect.get(target, bottomKey) === undefined) {
-          Reflect.set(target, bottomKey, blockVal);
-        }
+        WebStyleNormalizer.#setUnlessGiven(target, topKey, blockStart);
+        WebStyleNormalizer.#setUnlessGiven(target, bottomKey, blockEnd);
       }
       if (inlineVal !== undefined) {
+        const [inlineStart, inlineEnd] = CssValueReader.readSides(inlineVal);
         Reflect.deleteProperty(target, inlineKey);
-        if (Reflect.get(target, leftKey) === undefined) {
-          Reflect.set(target, leftKey, inlineVal);
-        }
-        if (Reflect.get(target, rightKey) === undefined) {
-          Reflect.set(target, rightKey, inlineVal);
-        }
+        WebStyleNormalizer.#setUnlessGiven(target, leftKey, inlineStart);
+        WebStyleNormalizer.#setUnlessGiven(target, rightKey, inlineEnd);
       }
-      for (const side of [topKey, rightKey, bottomKey, leftKey]) {
-        if (Reflect.get(target, side) === undefined) {
-          Reflect.set(target, side, allVal);
-        }
-      }
+      WebStyleNormalizer.#setUnlessGiven(target, topKey, top);
+      WebStyleNormalizer.#setUnlessGiven(target, rightKey, right);
+      WebStyleNormalizer.#setUnlessGiven(target, bottomKey, bottom);
+      WebStyleNormalizer.#setUnlessGiven(target, leftKey, left);
       return;
     }
 
     if (allVal !== undefined && (hasLogical || hasLogicalEdges)) {
       Reflect.deleteProperty(target, prefix);
-      if (inlineVal === undefined && !hasLogicalEdges) {
-        Reflect.set(target, inlineKey, allVal);
+      if (inlineVal === undefined && !hasLogicalEdges && left === right) {
+        Reflect.set(target, inlineKey, left);
       } else if (inlineVal === undefined) {
-        if (Reflect.get(target, inlineStartKey) === undefined) {
-          Reflect.set(target, inlineStartKey, allVal);
-        }
-        if (Reflect.get(target, inlineEndKey) === undefined) {
-          Reflect.set(target, inlineEndKey, allVal);
-        }
+        WebStyleNormalizer.#setUnlessGiven(target, inlineStartKey, left);
+        WebStyleNormalizer.#setUnlessGiven(target, inlineEndKey, right);
       }
-      if (blockVal === undefined && !hasLogicalEdges) {
-        Reflect.set(target, blockKey, allVal);
+      if (blockVal === undefined && !hasLogicalEdges && top === bottom) {
+        Reflect.set(target, blockKey, top);
       } else if (blockVal === undefined) {
-        if (Reflect.get(target, blockStartKey) === undefined) {
-          Reflect.set(target, blockStartKey, allVal);
-        }
-        if (Reflect.get(target, blockEndKey) === undefined) {
-          Reflect.set(target, blockEndKey, allVal);
-        }
+        WebStyleNormalizer.#setUnlessGiven(target, blockStartKey, top);
+        WebStyleNormalizer.#setUnlessGiven(target, blockEndKey, bottom);
       }
     }
 

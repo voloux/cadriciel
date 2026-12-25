@@ -258,6 +258,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
                 index={index}
                 key={action.id}
                 lineHeight={tokens.typography.sm.lineHeight}
+                measureKey={actionKeys[index]}
                 minHeight={iconButtonSize}
                 onMeasure={(rect) => {
                   overflow.measureItem(actionKeys[index] ?? action.id, rect);

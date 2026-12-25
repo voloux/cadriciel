@@ -208,7 +208,7 @@ await describe("primitives controllers and SSR safety", async () => {
     assert.equal(viewStyle.opacity, 0);
     assert.equal(viewStyle.visibility, undefined);
     assert.equal(viewStyle.cursor, undefined);
-    assert.equal(viewStyle.boxShadow, undefined);
+    assert.equal(viewStyle.boxShadow, "0 2px 4px rgba(0,0,0,0.1)");
     assert.equal(viewStyle.backdropFilter, undefined);
     assert.equal(viewStyle.gridTemplateRows, undefined);
     assert.deepEqual(viewStyle.transform, [
@@ -254,7 +254,6 @@ await describe("primitives controllers and SSR safety", async () => {
   await it("strips web-only animation, perspective, clip-path, viewport, calc, mask, and layout keys", () => {
     const first = NativeStyleNormalizerController.normalizeViewStyle({
       width: 120,
-      transformOrigin: "center top",
       perspective: "800px",
       willChange: "transform, opacity",
       backgroundPosition: "center center",
@@ -270,7 +269,6 @@ await describe("primitives controllers and SSR safety", async () => {
     });
 
     assert.equal(first.viewStyle.width, 120);
-    assert.equal(first.viewStyle.transformOrigin, undefined);
     assert.equal(first.viewStyle.perspective, undefined);
     assert.equal(first.viewStyle.willChange, undefined);
     assert.equal(first.viewStyle.backgroundPosition, undefined);

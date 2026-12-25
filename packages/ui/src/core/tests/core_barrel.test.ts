@@ -69,6 +69,7 @@ const EXPECTED_CORE_EXPORTS = [
   "NativeGridController",
   "NativeGridTemplateParser",
   "NativeLengthResolver",
+  "NativeLoopReader",
   "NativeScrollStyleResolver",
   "NativeStyleNormalizer",
   "NativeTextStyleResolver",

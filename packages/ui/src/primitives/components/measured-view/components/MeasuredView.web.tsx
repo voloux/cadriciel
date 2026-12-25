@@ -12,6 +12,7 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
   const { ref, style, id, testId, measureKey, onMeasure, children } = props;
   const nodeRef = useRef<HTMLDivElement | null>(null);
   const onMeasureRef = useRef(onMeasure);
+  const measuredKeyRef = useRef(measureKey);
   const hasOnMeasure = onMeasure !== undefined;
   const [, controller] = useMvcController(() => new MeasuredViewController());
 
@@ -44,10 +45,15 @@ export function MeasuredView(props: MeasuredViewProps): ReactElement {
 
   useLayoutEffect(() => {
     const node = nodeRef.current;
-    if (node !== null && hasOnMeasure && measureKey !== undefined) {
-      controller.recordMeasurement(MeasuredViewController.readRect(node), onMeasureRef.current);
+    if (node !== null && measuredKeyRef.current !== measureKey) {
+      measuredKeyRef.current = measureKey;
+      controller.recordMeasurement(
+        MeasuredViewController.readRect(node),
+        onMeasureRef.current,
+        true,
+      );
     }
-  }, [controller, hasOnMeasure, measureKey]);
+  }, [controller, measureKey]);
 
   const cssStyle = useMemo<CSSProperties | undefined>(
     () => (style === undefined ? undefined : WebStyleNormalizer.normalize(style)),

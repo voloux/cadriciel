@@ -288,7 +288,7 @@ export function HoverCard(props: HoverCardProps): ReactElement {
 
   return (
     <Box id={id} onKeyDown={handleKeyDown} ref={ref} style={containerStyle} testId={testId}>
-      <MeasuredView measureKey={open} onMeasure={handleAnchorMeasure}>
+      <MeasuredView measureKey={disclosure.isOpen} onMeasure={handleAnchorMeasure}>
         {triggerIsInteractive ? (
           <Box
             as="span"

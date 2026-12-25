@@ -9,6 +9,7 @@ import {
   MeasuredView,
   PortalPrimitive,
   PressablePrimitive,
+  ScrimCutout,
   TextPrimitive,
 } from "@voloux/ui/primitives";
 import {
@@ -665,9 +666,9 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
         }}
         testId={props.testId !== undefined ? `${props.testId}-spotlight` : undefined}
       >
-        <Box
+        <ScrimCutout
+          color={schemeTokens.scrim}
           style={{
-            position: "fixed",
             left: spotLeft,
             top: spotTop,
             width: spotWidth,
@@ -676,7 +677,6 @@ export function Coachmark(props: CoachmarkProps): ReactElement | null {
             borderStyle: "solid",
             borderColor: toneRamp.step9,
             borderRadius: tokens.radii.md,
-            boxShadow: `0 0 0 9999px ${schemeTokens.scrim}`,
             boxSizing: "border-box",
             pointerEvents: "none",
             zIndex: backdropZ + 1,

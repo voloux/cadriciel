@@ -1,6 +1,6 @@
 import { BaseController, RovingFocusController } from "@voloux/ui/core";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, findClosestNodeIndex } from "../../../shared/index.js";
 import { SegmentedControlModel } from "../models/segmented_control_model.js";
 import { isSegmentRovingKey } from "../utils/is_segment_roving_key.js";
 
@@ -77,7 +77,6 @@ export class SegmentedControlController extends BaseController<
     event: SegmentPointerEvent,
     context: {
       readonly scrubEnabled: boolean;
-      readonly isRtl: boolean;
       readonly itemNodes: readonly unknown[];
       readonly onActiveSegmentNode?: ((node: unknown) => void) | undefined;
       readonly onTactile?: (() => void) | undefined;
@@ -100,21 +99,11 @@ export class SegmentedControlController extends BaseController<
       session.activated = true;
       DomInteractionController.safeSetPointerCapture(event.currentTarget, session.pointerId);
     }
-    const options = this.model.getOptions();
-    const rect = event.currentTarget?.getBoundingClientRect?.();
-    if (rect === undefined || rect.width <= 0 || options.length === 0) {
-      return;
-    }
-    const rawRatio = Math.max(0, Math.min(0.9999, (event.clientX - rect.left) / rect.width));
-    const ratio = context.isRtl ? 1 - rawRatio : rawRatio;
-    const targetIndex = Math.min(
-      options.length - 1,
-      Math.max(0, Math.floor(ratio * options.length)),
-    );
+    const targetIndex = findClosestNodeIndex(context.itemNodes, event.clientX);
     if (targetIndex === session.lastIndex) {
       return;
     }
-    const targetOption = options[targetIndex];
+    const targetOption = this.model.getOptions()[targetIndex];
     if (targetOption === undefined || targetOption.disabled === true) {
       return;
     }

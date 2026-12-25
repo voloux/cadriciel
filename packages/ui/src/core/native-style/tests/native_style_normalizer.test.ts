@@ -58,7 +58,9 @@ await describe("NativeStyleNormalizer", async () => {
       display: "flex",
       flexDirection: "row",
     });
-    assert.deepEqual(viewStyleOf({ position: "sticky", top: 0 }), { position: "relative", top: 0 });
+    assert.deepEqual(viewStyleOf({ position: "sticky", top: 0, insetInlineStart: 48 }), {
+      position: "relative",
+    });
     assert.deepEqual(viewStyleOf({ visibility: "hidden" }), { opacity: 0, pointerEvents: "none" });
     assert.deepEqual(viewStyleOf({ justifyContent: "safe center" }), { justifyContent: "center" });
     assert.deepEqual(viewStyleOf({ minWidth: 0 }), { minWidth: 0, flexShrink: 1 });
@@ -75,6 +77,55 @@ await describe("NativeStyleNormalizer", async () => {
     });
   });
 
+  await it("gives each side its own value of a shorthand with several values", () => {
+    assert.deepEqual(viewStyleOf({ padding: "8px 14px", paddingLeft: 4 }), {
+      paddingTop: 8,
+      paddingRight: 14,
+      paddingBottom: 8,
+      paddingLeft: 4,
+    });
+    assert.deepEqual(viewStyleOf({ marginInline: "2px auto" }), {
+      marginStart: 2,
+      marginEnd: "auto",
+    });
+    assert.deepEqual(viewStyleOf({ borderRadius: "8px 8px 0 0" }), {
+      borderTopLeftRadius: 8,
+      borderTopRightRadius: 8,
+      borderBottomRightRadius: 0,
+      borderBottomLeftRadius: 0,
+    });
+    assert.deepEqual(viewStyleOf({ inset: "0 4px" }), { top: 0, right: 4, bottom: 0, left: 4 });
+  });
+
+  await it("passes shadows and transform origins on", () => {
+    assert.deepEqual(viewStyleOf({ boxShadow: "0 0 0 3px #dfeaff", transformOrigin: "left" }), {
+      boxShadow: "0 0 0 3px #dfeaff",
+      transformOrigin: [0, "50%", 0],
+    });
+    assert.deepEqual(viewStyleOf({ boxShadow: "none" }), {});
+    const variables = { "--ring": "#c9dbfd" };
+    const ring = { boxShadow: "0 0 0 3px var(--ring, #ffffff)" };
+    assert.deepEqual(NativeStyleNormalizer.normalize(ring, "ltr", variables).viewStyle, {
+      boxShadow: "0 0 0 3px #c9dbfd",
+    });
+  });
+
+  await it("keeps boxes that hug their content from being stretched by a column", () => {
+    const column = NativeFlowResolver.resolve({ display: "flex", flexDirection: "column" });
+    for (const width of ["fit-content", "max-content"]) {
+      assert.deepEqual(viewStyleOf({ width }, column), { width, alignSelf: "flex-start" });
+    }
+    assert.deepEqual(viewStyleOf({ width: "fit-content", alignSelf: "center" }, column), {
+      width: "fit-content",
+      alignSelf: "center",
+    });
+    assert.equal(viewStyleOf({ width: "fit-content" }, ROW).alignSelf, undefined);
+    assert.equal(
+      viewStyleOf({ width: "fit-content", position: "absolute" }, column).alignSelf,
+      undefined,
+    );
+  });
+
   await it("leaves out what React Native does not know", () => {
     assert.deepEqual(
       viewStyleOf({
@@ -85,6 +136,7 @@ await describe("NativeStyleNormalizer", async () => {
         height: "min-content",
         maxWidth: "calc(100% - 8px)",
         overflowWrap: "anywhere",
+        paddingInline: "inherit",
         transition: "opacity 1s",
         whiteSpace: "nowrap",
       }),

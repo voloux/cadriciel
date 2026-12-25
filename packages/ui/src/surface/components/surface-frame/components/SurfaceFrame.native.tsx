@@ -1,5 +1,5 @@
 import { useContext, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
 import {
   InheritedTextStyleContext,
@@ -14,6 +14,7 @@ import { SurfaceContentController } from "../../../controllers/surface_content_c
 import { useSurfaceVariables } from "../../../hooks/use-surface-variables/index.js";
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
+import { canDrawBoxShadow } from "../../../utils/can_draw_box_shadow.js";
 import { ContentLayout } from "../../content-layout/components/ContentLayout.native.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
 
@@ -91,6 +92,27 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     fill !== undefined && contentContext !== context
       ? contentContext.activeTokens.foreground
       : undefined;
+  const frameStyle = useMemo(
+    () => SurfaceFrameController.withFill(props.style, fill, undefined),
+    [props.style, fill],
+  );
+  const styleFill = frameStyle?.backgroundColor;
+  const frameFill =
+    typeof styleFill === "string"
+      ? styleFill
+      : SurfaceFrameController.applyNativeGlassFloor(recipe.backgroundColor, recipe.backdropBlur);
+  const frameTokens = contentContext.activeTokens;
+  const { contrast } = config.color;
+  const frameVariables = useMemo(
+    () =>
+      SurfaceFrameController.resolveNativeVariables(surfaceVariables, {
+        fill: frameFill,
+        backdrop: BackdropColorResolver.flatten(frameFill, behind),
+        activeTokens: frameTokens,
+        contrast,
+      }),
+    [surfaceVariables, frameFill, behind, frameTokens, contrast],
+  );
   const nativeStyle = useMemo<ViewStyle>(
     () =>
       NativeScrollStyleResolver.resolveFrame(
@@ -106,10 +128,11 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
           props.focused,
           props.padding,
           suppressTransform,
-          SurfaceFrameController.withFill(props.style, fill, undefined),
+          frameStyle,
           StyleSheet.hairlineWidth,
-          surfaceVariables,
+          frameVariables,
           flow,
+          canDrawBoxShadow(Platform),
         ),
       ),
     [
@@ -124,8 +147,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       props.padding,
       suppressTransform,
       props.style,
-      fill,
-      surfaceVariables,
+      frameStyle,
+      frameVariables,
       flow,
     ],
   );

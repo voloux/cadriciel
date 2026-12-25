@@ -1,9 +1,12 @@
 import { BaseStyleResolver } from "../../mvc/styles/base_style_resolver.js";
+import { CssValueReader } from "../../mvc/utils/css_value_reader.js";
 import { CssVariableResolver } from "../utils/css_variable_resolver.js";
 import { NativeGradientReader } from "../utils/native_gradient_reader.js";
+import { NativeShadowReader } from "../utils/native_shadow_reader.js";
 import { NativeFlowResolver } from "./native_flow_resolver.js";
 import { NativeLengthResolver } from "./native_length_resolver.js";
 import { NativeTextStyleResolver } from "./native_text_style_resolver.js";
+import { NativeTransformResolver } from "./native_transform_resolver.js";
 
 import type { CssTextStyle } from "../types/css_text_style.js";
 import type { NativeFlow } from "../types/native_flow.js";
@@ -19,7 +22,6 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
   static readonly #WEB_ONLY_KEYS: ReadonlySet<string> = new Set([
     "anchorName",
     "boxDecorationBreak",
-    "boxShadow",
     "boxSizing",
     "clipPath",
     "colorScheme",
@@ -55,7 +57,6 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     "textUnderlineOffset",
     "textWrap",
     "touchAction",
-    "transformOrigin",
     "userSelect",
     "verticalAlign",
     "whiteSpace",
@@ -96,10 +97,14 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     paddingInlineEnd: "paddingEnd",
     paddingInlineStart: "paddingStart",
   };
-  /** Each `inset` shorthand with the sides it sets, unless the style sets that side itself. */
-  static readonly #INSETS: ReadonlyArray<
-    readonly [string, ReadonlyArray<readonly [string, readonly string[]]>]
-  > = [
+  /**
+   * Each shorthand with the sides it sets, unless the style has one of the other keys. React Native
+   * does not know `inset`, and reads the other shorthands only when they have a single value.
+   */
+  static readonly #SHORTHANDS: ReadonlyMap<
+    string,
+    ReadonlyArray<readonly [string, readonly string[]]>
+  > = new Map([
     [
       "inset",
       [
@@ -123,11 +128,82 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
         ["bottom", ["insetBlockEnd", "bottom"]],
       ],
     ],
-  ];
+    [
+      "padding",
+      [
+        ["paddingTop", ["paddingBlock"]],
+        ["paddingRight", ["paddingInline"]],
+        ["paddingBottom", ["paddingBlock"]],
+        ["paddingLeft", ["paddingInline"]],
+      ],
+    ],
+    [
+      "paddingBlock",
+      [
+        ["paddingTop", []],
+        ["paddingBottom", []],
+      ],
+    ],
+    [
+      "paddingInline",
+      [
+        ["paddingStart", []],
+        ["paddingEnd", []],
+      ],
+    ],
+    [
+      "margin",
+      [
+        ["marginTop", ["marginBlock"]],
+        ["marginRight", ["marginInline"]],
+        ["marginBottom", ["marginBlock"]],
+        ["marginLeft", ["marginInline"]],
+      ],
+    ],
+    [
+      "marginBlock",
+      [
+        ["marginTop", []],
+        ["marginBottom", []],
+      ],
+    ],
+    [
+      "marginInline",
+      [
+        ["marginStart", []],
+        ["marginEnd", []],
+      ],
+    ],
+    [
+      "borderColor",
+      [
+        ["borderTopColor", []],
+        ["borderRightColor", []],
+        ["borderBottomColor", []],
+        ["borderLeftColor", []],
+      ],
+    ],
+    [
+      "borderRadius",
+      [
+        ["borderTopLeftRadius", []],
+        ["borderTopRightRadius", []],
+        ["borderBottomRightRadius", []],
+        ["borderBottomLeftRadius", []],
+      ],
+    ],
+    [
+      "gap",
+      [
+        ["rowGap", []],
+        ["columnGap", []],
+      ],
+    ],
+  ]);
+  static readonly #OFFSET = /^(?:top|right|bottom|left|inset.*)$/u;
 
   static readonly #NUMBER = /^-?\d+(?:\.\d+)?$/;
   static readonly #PERCENT = /^-?\d+(?:\.\d+)?%$/;
-  static readonly #TRANSFORM_FUNCTION = /([a-zA-Z0-9]+)\(([^)]+)\)/g;
   /** Lengths relative to the viewport, the font, or the smallest content. */
   static readonly #UNKNOWN_LENGTH =
     /^(?:min-content|-?\d+(?:\.\d+)?(?:[dsl]?v[hwib]|vmin|vmax|cq[whib]|ch|em|ex|cap|ic|lh))$/i;
@@ -164,19 +240,8 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     variables?: Readonly<Record<string, string>>,
     flow?: NativeFlow,
   ): NormalizedNativeStyle {
-    const source: Readonly<Record<string, unknown>> = Object.fromEntries(Object.entries(style));
-    const ownStyle: Record<string, unknown> = {};
-
-    for (const [shorthand, sides] of NativeStyleNormalizer.#INSETS) {
-      const value = NativeStyleNormalizer.#readLength(
-        NativeStyleNormalizer.#readValue(source[shorthand], variables),
-      );
-      for (const [side, ownKeys] of sides) {
-        if (value !== undefined && ownKeys.every((key) => source[key] === undefined)) {
-          ownStyle[side] = value;
-        }
-      }
-    }
+    const source = NativeStyleNormalizer.#readSource(style);
+    const ownStyle = NativeStyleNormalizer.#expandShorthands(source, variables);
 
     for (const [key, raw] of Object.entries(source)) {
       const value = NativeStyleNormalizer.#readValue(raw, variables);
@@ -205,6 +270,50 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
         variables,
       ),
     };
+  }
+
+  /** The style without what would move a sticky box, which scrolls along on React Native. */
+  static #readSource(style: object): Readonly<Record<string, unknown>> {
+    const entries = Object.entries(style);
+    const isSticky = entries.some(([key, value]) => key === "position" && value === "sticky");
+    return Object.fromEntries(
+      isSticky ? entries.filter(([key]) => !NativeStyleNormalizer.#OFFSET.test(key)) : entries,
+    );
+  }
+
+  static #expandShorthands(
+    source: Readonly<Record<string, unknown>>,
+    variables: Readonly<Record<string, string>> | undefined,
+  ): Record<string, unknown> {
+    const ownStyle: Record<string, unknown> = {};
+    for (const [shorthand, sides] of NativeStyleNormalizer.#SHORTHANDS) {
+      const value = CssVariableResolver.resolve(source[shorthand], variables);
+      if (!NativeStyleNormalizer.#isExpanded(shorthand, value)) {
+        continue;
+      }
+      const values = CssValueReader.readSides(value);
+      for (const [index, [side, otherKeys]] of sides.entries()) {
+        const length = NativeStyleNormalizer.#readLength(
+          NativeStyleNormalizer.#readValue(values[index], variables),
+        );
+        if (
+          length !== undefined &&
+          !CssValueReader.hasSeveralValues(length) &&
+          otherKeys.every((key) => source[key] === undefined)
+        ) {
+          ownStyle[side] = length;
+        }
+      }
+    }
+    return ownStyle;
+  }
+
+  /** Whether the sides of a shorthand are written one by one. */
+  static #isExpanded(key: string, value: unknown): boolean {
+    return (
+      NativeStyleNormalizer.#SHORTHANDS.has(key) &&
+      (key.startsWith("inset") || CssValueReader.hasSeveralValues(value))
+    );
   }
 
   /**
@@ -236,10 +345,8 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
   }
 
   static #isLeftOut(key: string, value: unknown): boolean {
-    if (key.startsWith("inset")) {
-      return NativeStyleNormalizer.#LOGICAL_KEYS[key] === undefined;
-    }
     return (
+      NativeStyleNormalizer.#isExpanded(key, value) ||
       NativeTextStyleResolver.TEXT_KEYS.has(key) ||
       NativeStyleNormalizer.#WEB_ONLY_KEYS.has(key) ||
       NativeStyleNormalizer.#WEB_ONLY_PREFIX.test(key) ||
@@ -280,9 +387,16 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
         return { justifyContent: value === "safe center" ? "center" : value };
       }
       case "transform": {
-        const transform =
-          typeof value === "string" ? NativeStyleNormalizer.#readTransform(value) : value;
+        const transform = typeof value === "string" ? NativeTransformResolver.read(value) : value;
         return transform === undefined ? {} : { transform };
+      }
+      case "transformOrigin": {
+        const transformOrigin = NativeTransformResolver.readOrigin(value);
+        return transformOrigin === undefined ? {} : { transformOrigin };
+      }
+      case "boxShadow": {
+        const boxShadow = NativeShadowReader.read(value);
+        return boxShadow === undefined ? {} : { boxShadow };
       }
       default: {
         const length = NativeStyleNormalizer.#readLength(value);
@@ -327,7 +441,10 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
         viewStyle.alignItems = "flex-end";
       }
     }
-    if (flow !== undefined && NativeFlowResolver.isInline(source, flow)) {
+    if (
+      flow !== undefined &&
+      (NativeFlowResolver.isInline(source, flow) || NativeFlowResolver.hugsColumn(source, flow))
+    ) {
       viewStyle.alignSelf ??= "flex-start";
     }
     const fitted =
@@ -492,61 +609,6 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
       result.flexBasis = basis;
     }
     return result;
-  }
-
-  static #readTransform(value: string): ReadonlyArray<Record<string, unknown>> | undefined {
-    const transforms: Array<Record<string, unknown>> = [];
-    for (const match of value.matchAll(NativeStyleNormalizer.#TRANSFORM_FUNCTION)) {
-      const [first = "", second] = (match[2] ?? "").split(",").map((part) => part.trim());
-      transforms.push(...NativeStyleNormalizer.#readTransformStep(match[1] ?? "", first, second));
-    }
-    return transforms.length > 0 ? transforms : undefined;
-  }
-
-  static #readTransformStep(
-    name: string,
-    first: string,
-    second: string | undefined,
-  ): ReadonlyArray<Record<string, unknown>> {
-    switch (name) {
-      case "translate":
-      case "translate3d": {
-        return [
-          ...NativeStyleNormalizer.#readTransformStep("translateX", first, undefined),
-          ...NativeStyleNormalizer.#readTransformStep("translateY", second ?? "", undefined),
-        ];
-      }
-      case "translateX":
-      case "translateY": {
-        const offset = NativeStyleNormalizer.#PERCENT.test(first)
-          ? first
-          : NativeTextStyleResolver.parsePixels(first);
-        return offset === undefined ? [] : [{ [name]: offset }];
-      }
-      case "scale": {
-        return second === undefined
-          ? NativeStyleNormalizer.#readScale("scale", first)
-          : [
-              ...NativeStyleNormalizer.#readScale("scaleX", first),
-              ...NativeStyleNormalizer.#readScale("scaleY", second),
-            ];
-      }
-      case "scaleX":
-      case "scaleY": {
-        return NativeStyleNormalizer.#readScale(name, first);
-      }
-      case "rotate": {
-        return first.length > 0 ? [{ rotate: first }] : [];
-      }
-      default: {
-        return [];
-      }
-    }
-  }
-
-  static #readScale(name: string, value: string): ReadonlyArray<Record<string, unknown>> {
-    const factor = Number(value);
-    return value.length > 0 && Number.isFinite(factor) ? [{ [name]: factor }] : [];
   }
 
   resolve(style: object): NormalizedNativeStyle {

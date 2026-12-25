@@ -15,6 +15,7 @@ import {
   FocusRingShadowResolver,
   NativeSurfaceStyleNormalizer,
   ScopedCssVarsView,
+  SurfaceFrameController,
   SurfaceRecipeController,
   ThemeController,
   ThemeInitScriptView,
@@ -52,6 +53,13 @@ function buildTokensForPreset(
     }),
   );
 }
+
+const LIGHT_FRAME = {
+  fill: "#2563eb",
+  backdrop: "#2563eb",
+  activeTokens: buildTokensForPreset("elevated").light,
+  contrast: "standard",
+} as const;
 
 function extractFirstColorLuminance(boxShadow: string): number {
   const match = /rgba?\([^)]+\)|oklch\([^)]+\)|#[0-9a-fA-F]{3,8}/.exec(boxShadow);
@@ -1339,7 +1347,7 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
       display: "inline-block",
       position: "sticky",
       cursor: "pointer",
-      boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+      boxShadow: "0 2px 8px var(--shadow)",
       backdropFilter: "blur(12px)",
       animationDuration: "200ms",
       gridTemplateColumns: "1fr 1fr",
@@ -1354,6 +1362,7 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
       paddingInline: 12,
       marginBlockStart: 8,
       insetInlineStart: 4,
+      top: 0,
       borderStartStartRadius: 6,
       opacity: 0.9,
       undefinedKey: undefined,
@@ -1363,7 +1372,6 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
     assert.equal(normalized.borderStyle, "solid");
     assert.equal(normalized.paddingHorizontal, 12);
     assert.equal(normalized.marginTop, 8);
-    assert.equal(normalized.start, 4);
     assert.equal(normalized.borderTopStartRadius, 6);
     assert.equal(normalized.opacity, 0.9);
     assert.equal(normalized.position, "relative", "a sticky surface scrolls with its content");
@@ -1371,6 +1379,8 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
 
     for (const stripped of [
       "display",
+      "start",
+      "top",
       "cursor",
       "boxShadow",
       "backdropFilter",
@@ -1389,6 +1399,18 @@ await describe("NativeSurfaceStyleNormalizer", async () => {
         false,
         `expected ${stripped} to be stripped`,
       );
+    }
+  });
+
+  await it("lets the style of a native frame read the fills that the frame publishes itself", () => {
+    const around = { "--vx-fill-subtle": "#111111", "--app-line": "1px" };
+    const own = SurfaceFrameController.resolveNativeVariables(around, LIGHT_FRAME);
+    assert.equal(own["--app-line"], "1px");
+    assert.equal(own[BackdropColorResolver.CSS_VAR], "#2563eb");
+    assert.notEqual(own["--vx-fill-subtle"], "#111111");
+    for (const fill of [undefined, "transparent"]) {
+      const unfilled = { ...LIGHT_FRAME, fill };
+      assert.equal(SurfaceFrameController.resolveNativeVariables(around, unfilled), around);
     }
   });
 

@@ -280,6 +280,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
   const renderItem = (item: BreadcrumbItem, index: number, isTerminal: boolean): ReactElement => (
     <Box as="li" key={getBreadcrumbItemKey(item)} style={{ display: "inline-flex", flexShrink: 1 }}>
       <MeasuredView
+        measureKey={measureKeys[index]}
         onMeasure={(rect) => {
           overflow.measureItem(measureKeys[index] ?? "", rect);
         }}

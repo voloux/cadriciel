@@ -176,8 +176,8 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
             : undefined,
       },
       imageStyle: { width: "100%", height: "100%", display: "block", pointerEvents: "none" },
+      scrimColor: schemeTokens.scrim,
       maskStyle: {
-        position: "absolute",
         top: state.cropInsets.top,
         right: state.cropInsets.right,
         bottom: state.cropInsets.bottom,
@@ -187,7 +187,6 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         borderWidth: 1,
         borderStyle: "solid",
         borderColor: schemeTokens.borderStrong,
-        boxShadow: `0 0 0 9999px ${schemeTokens.scrim}`,
         boxSizing: "border-box",
       },
       dimensionHudStyle: {

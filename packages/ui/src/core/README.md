@@ -32,7 +32,7 @@ import { AccessibilityMapper, BaseController, BaseModel, BaseStyleResolver } fro
 | `ElectronBridgeController`   | Controller                                    |
 | `FloatingPositionController` | Controller                                    |
 | `FormFieldController`        | Controller                                    |
-| Additional exports           | 94 additional symbols in the subsystem barrel |
+| Additional exports           | 95 additional symbols in the subsystem barrel |
 
 _Source: `packages/ui/src/core/index.ts`._
 

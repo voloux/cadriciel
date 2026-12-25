@@ -94,6 +94,13 @@ await describe("MeasuredView", async () => {
       );
       assert.equal(rects.length, 3);
       assert.deepEqual(rects.at(-1), { x: 40, y: 80, width: 240, height: 96 });
+
+      // A new key asks for a report, also when nothing has moved.
+      tree.rerender(
+        createElement(MeasuredView, { testId: "measured-keyed", measureKey: 4, onMeasure }, "C"),
+      );
+      assert.equal(rects.length, 4);
+      assert.deepEqual(rects.at(-1), rects.at(-2));
     } finally {
       tree.unmount();
     }

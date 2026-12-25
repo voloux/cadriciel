@@ -44,4 +44,5 @@ _Source: `packages/ui/src/components/hover-card/types/hover_card_props.ts`._
 - **Architecture and state:** Separates state in `HoverCardModel`, behavior in `HoverCardController`, and style resolution in `HoverCardOriginStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.tokens`, `config.layout.zIndex`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="region"`.
+- **Touch screens:** Opens while a finger rests on the trigger, in browsers and on React Native. Content that has to be pressed belongs in a `Popover`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

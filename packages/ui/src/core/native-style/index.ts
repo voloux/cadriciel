@@ -11,6 +11,7 @@ export { NativeTextStyleResolver } from "./styles/native_text_style_resolver.js"
 export { CssVariableResolver } from "./utils/css_variable_resolver.js";
 export { NativeGradientReader } from "./utils/native_gradient_reader.js";
 export { NativeGridTemplateParser } from "./utils/native_grid_template_parser.js";
+export { NativeLoopReader } from "./utils/native_loop_reader.js";
 export { NativeTextWrapper } from "./utils/native_text_wrapper.js";
 
 export type { CssTextStyle } from "./types/css_text_style.js";
@@ -24,6 +25,8 @@ export type { NativeGridRow } from "./types/native_grid_row.js";
 export type { NativeGridStyle } from "./types/native_grid_style.js";
 export type { NativeGridTemplate } from "./types/native_grid_template.js";
 export type { NativeGridTrack } from "./types/native_grid_track.js";
+export type { NativeLoop } from "./types/native_loop.js";
+export type { NativeLoopFrames } from "./types/native_loop_frames.js";
 export type { NativeScrollAxis } from "./types/native_scroll_axis.js";
 export type { NativeViewport } from "./types/native_viewport.js";
 export type { NormalizedNativeStyle } from "./types/normalized_native_style.js";

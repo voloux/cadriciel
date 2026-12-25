@@ -77,6 +77,36 @@ void describe("primitives NativePointerController", async () => {
     assert.deepEqual([rect?.left, rect?.top, rect?.width, rect?.height], [10, 20, 100, 50]);
   });
 
+  await it("lets a finger enter a box by touching it, and leave it by letting go", () => {
+    const { box, heard } = createBox();
+    const hears = (name: string) => (): void => {
+      heard.push(name);
+    };
+    box.syncOptions({
+      onClick: hears("click"),
+      onPointerCancel: hears("cancel"),
+      onPointerDown: hears("down"),
+      onPointerEnter: hears("enter"),
+      onPointerLeave: hears("leave"),
+      onPointerUp: hears("up"),
+    });
+    send([box], "onTouchStart", 20, 30);
+    box.handlers.onResponderRelease();
+    send([box], "onTouchEnd", 20, 30);
+    assert.deepEqual(heard.splice(0), ["enter", "down", "up", "leave", "click"]);
+    send([box], "onTouchStart", 20, 30);
+    send([box], "onTouchCancel", 20, 30);
+    assert.deepEqual(heard.splice(0), ["enter", "down", "cancel", "leave"]);
+
+    const inner = createBox({
+      onPointerDown: (event) => {
+        event.stopPropagation();
+      },
+    });
+    send([inner.box, box], "onTouchStart", 20, 30);
+    assert.deepEqual(heard, ["enter"], "a box inside cannot keep it from being entered");
+  });
+
   await it("tells the boxes around as well, unless one stops the event", () => {
     const outer = createBox();
     const inner = createBox();

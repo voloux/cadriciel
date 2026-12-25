@@ -71,6 +71,7 @@ export {
   SafeAreaPrimitiveController,
   SafeAreaPrimitiveModel,
 } from "./components/safe-area-primitive/index.electron.js";
+export { ScrimCutout } from "./components/scrim-cutout/index.electron.js";
 export {
   ScrollViewPrimitive,
   ScrollViewPrimitiveController,
@@ -201,6 +202,7 @@ export type {
   SafeAreaPrimitiveProps,
   SafeAreaPrimitiveState,
 } from "./components/safe-area-primitive/index.electron.js";
+export type { ScrimCutoutProps } from "./components/scrim-cutout/index.electron.js";
 export type {
   ScrollMetrics,
   ScrollViewPrimitiveProps,

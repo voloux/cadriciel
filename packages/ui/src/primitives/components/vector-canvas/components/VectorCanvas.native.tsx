@@ -1,19 +1,18 @@
 import { Fragment, useContext, useMemo } from "react";
-import { View } from "react-native";
 
 import { InheritedTextStyleContext, VolouxContext, useSurfaceVariables } from "@voloux/ui/surface";
 
-import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
+import { Box } from "../../box/components/Box.native.js";
 import { VectorRendererAdapterContext } from "../context/vector_renderer_adapter_context.js";
 import { VectorCanvasController } from "../controllers/vector_canvas_controller.js";
+import { FillingVector } from "./FillingVector.native.js";
 
-import type { ReactElement } from "react";
-import type { ViewStyle } from "react-native";
+import type { ReactElement, ReactNode } from "react";
 
 import type { VectorCanvasProps } from "../types/vector_canvas_props.js";
 
 export function VectorCanvas(props: VectorCanvasProps): ReactElement {
-  const { width, height, paths, ariaLabel, ariaHidden, testId, style } = props;
+  const { width, height, viewBox, paths, role, ariaLabel, ariaHidden, testId, style } = props;
   const volouxCtx = useContext(VolouxContext);
   const inheritedTextStyle = useContext(InheritedTextStyleContext);
   const vectorAdapter = useContext(VectorRendererAdapterContext);
@@ -28,27 +27,37 @@ export function VectorCanvas(props: VectorCanvasProps): ReactElement {
     () => VectorCanvasController.resolveNativePaths(paths, fallbackColor, surfaceVariables),
     [paths, fallbackColor, surfaceVariables],
   );
+  const frameStyle = useMemo(() => ({ width, height, ...style }), [width, height, style]);
 
-  const nativeStyle: ViewStyle = useMemo(() => {
-    const base: Record<string, unknown> = { width, height };
-    if (style !== undefined) {
-      return { ...base, ...NativeStyleNormalizerController.normalizeViewStyle(style).viewStyle };
-    }
-    return base;
-  }, [width, height, style]);
+  // The adapter only draws. A box around the drawing has the style and the name.
+  const isNamed = ariaLabel !== undefined && ariaHidden !== true;
+  const isPlain = vectorAdapter !== null && style === undefined && !isNamed;
+  const renderVector = (drawnWidth: number, drawnHeight: number): ReactNode =>
+    vectorAdapter?.renderVector({
+      width: drawnWidth,
+      height: drawnHeight,
+      viewBox: VectorCanvasController.resolveViewBox(width, height, viewBox),
+      paths: resolvedPaths,
+      ariaHidden,
+      testId: isPlain ? testId : undefined,
+    });
 
-  if (vectorAdapter !== null) {
-    return <Fragment>{vectorAdapter.renderVector({ ...props, paths: resolvedPaths })}</Fragment>;
+  if (isPlain) {
+    return <Fragment>{renderVector(width, height)}</Fragment>;
   }
-
   return (
-    <View
-      accessibilityElementsHidden={ariaHidden}
-      accessibilityLabel={ariaLabel}
-      accessibilityRole={ariaLabel !== undefined ? "image" : undefined}
-      importantForAccessibility={ariaHidden === true ? "no-hide-descendants" : undefined}
-      style={nativeStyle}
-      testID={testId}
-    />
+    <Box
+      ariaHidden={ariaHidden}
+      ariaLabel={ariaLabel}
+      role={isNamed ? (role ?? "img") : undefined}
+      style={frameStyle}
+      testId={testId}
+    >
+      {typeof frameStyle.width === "number" && typeof frameStyle.height === "number" ? (
+        renderVector(frameStyle.width, frameStyle.height)
+      ) : (
+        <FillingVector renderVector={renderVector} />
+      )}
+    </Box>
   );
 }

@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 
 import { VectorCanvas } from "../../../../../dist/primitives/components/vector-canvas/index.web.js";
+import { VectorCanvasModel } from "../../../../../dist/primitives/components/vector-canvas/models/vector_canvas_model.js";
 
 await describe("VectorCanvas", async () => {
   await it("renders SVG viewBox, ariaLabel, and paths", () => {
@@ -28,6 +29,20 @@ await describe("VectorCanvas", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("gives native adapters plain colors, and says which shapes have no fill", () => {
+    const [line, area] = VectorCanvasModel.resolveNativePaths(
+      [
+        { d: "M0 0L10 10", stroke: "currentColor" },
+        { d: "M0 0H10V10Z", fill: "var(--vx-fill-subtle, #eeeeee)" },
+      ],
+      "#112233",
+      { "--vx-fill-subtle": "#e5e7eb" },
+    );
+    // Drawings without a fill would be filled with black.
+    assert.deepEqual([line?.fill, line?.stroke], ["none", "#112233"]);
+    assert.deepEqual([area?.fill, area?.stroke], ["#e5e7eb", undefined]);
   });
 
   await it("forwards strokeDasharray, strokeDashoffset, transition, animation, transformOrigin, and transformBox", () => {

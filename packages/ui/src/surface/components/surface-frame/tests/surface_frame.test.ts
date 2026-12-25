@@ -16,6 +16,7 @@ import {
   SurfaceFrame,
   SurfaceFrameController,
 } from "../../../../../dist/surface/components/surface-frame/index.web.js";
+import { canDrawBoxShadow } from "../../../../../dist/surface/utils/can_draw_box_shadow.js";
 
 await describe("SurfaceFrame", async () => {
   await it("strips undefined keys from extraStyle to preserve SurfaceFrame computed borders", () => {
@@ -407,5 +408,59 @@ await describe("SurfaceFrame", async () => {
     assert.equal(nativeStyle.borderColor, tokens.dark.focusRing);
     assert.equal(nativeStyle.paddingHorizontal, 8);
     assert.equal(Object.hasOwn(nativeStyle, "cursor"), false);
+  });
+
+  await it("gives native surfaces all shadows of the web where React Native can draw them", () => {
+    const config = ConfigController.resolve({ preset: "claymorphic" });
+    const tokens = TokenCompilerController.compile(config);
+    const build = (canDraw: boolean, state: "rest" | "focus", style?: { boxShadow: string }) =>
+      SurfaceFrameController.buildNativeSurfaceStyle(
+        SurfaceFrameController.resolveRecipe(tokens, {
+          tier: "raised",
+          emphasis: "soft",
+          tone: "neutral",
+          state,
+          scheme: "light",
+        }),
+        config,
+        tokens.light,
+        "light",
+        "neutral",
+        "soft",
+        state,
+        false,
+        undefined,
+        false,
+        style,
+        0.5,
+        undefined,
+        undefined,
+        canDraw,
+      );
+    const drawn = build(true, "rest");
+    assert.match(String(drawn.boxShadow), /inset 0 2px 4px/u, "the highlight of clay");
+    assert.equal(drawn.shadowOpacity, undefined, "not a second shadow");
+    assert.equal(drawn.elevation, undefined);
+    assert.equal(build(true, "rest", { boxShadow: "none" }).boxShadow, undefined);
+
+    const focused = build(true, "focus");
+    assert.equal(focused.borderWidth, drawn.borderWidth, "the content stays where it is");
+    assert.notEqual(focused.boxShadow, drawn.boxShadow, "the focus ring is a shadow");
+
+    const plain = build(false, "rest");
+    assert.equal(plain.boxShadow, undefined);
+    assert.ok(Number(plain.shadowOpacity) > 0);
+  });
+
+  await it("knows which React Native apps can draw box shadows", () => {
+    assert.equal(canDrawBoxShadow({ OS: "ios" }), false, "the old architecture cannot");
+    Reflect.set(globalThis, "nativeFabricUIManager", {});
+    try {
+      assert.equal(canDrawBoxShadow({ OS: "ios", Version: "18.2" }), true);
+      assert.equal(canDrawBoxShadow({ OS: "android", Version: 28 }), true);
+      assert.equal(canDrawBoxShadow({ OS: "android", Version: 27 }), false);
+    } finally {
+      Reflect.deleteProperty(globalThis, "nativeFabricUIManager");
+    }
   });
 });

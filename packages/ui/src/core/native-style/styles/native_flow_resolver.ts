@@ -82,6 +82,19 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
     );
   }
 
+  /**
+   * Whether an item with a width such as `fit-content` would be stretched by its column. React
+   * Native knows these widths since version 0.80.
+   */
+  static hugsColumn(style: NativeFlowStyle, parent: NativeFlow): boolean {
+    return (
+      parent.axis === "column" &&
+      parent.stretches &&
+      NativeFlowResolver.hasContentSize(style.width) &&
+      !NativeFlowResolver.#isOutOfFlow(style)
+    );
+  }
+
   /** Whether the size in which the items follow each other comes from the items. */
   static hugsContent(flow: NativeFlow): boolean {
     return flow.axis === "row" ? flow.hugsWidth : flow.hugsHeight;

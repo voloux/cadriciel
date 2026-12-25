@@ -96,6 +96,10 @@ export function Tooltip(props: TooltipProps): ReactElement {
     controller.handleLeave("blur");
   }, [controller]);
 
+  const handleOutsidePress = useCallback((): void => {
+    controller.handleLeave("outside-press");
+  }, [controller]);
+
   const handleKeyDown = useCallback(
     (event: TooltipKeyEvent): void => {
       controller.handleKeyDown(event);
@@ -182,6 +186,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
         <PortalPrimitive
           disabled={isInline}
           layer={config.layout.zIndex.tooltip}
+          onRequestClose={handleOutsidePress}
           visible={presence.isMounted}
         >
           <Box

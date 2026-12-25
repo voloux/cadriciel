@@ -38,5 +38,6 @@ _Source: `packages/ui/src/components/stepper/types/stepper_props.ts`._
 
 - **Architecture and state:** Separates state in `StepperModel`, behavior in `StepperController`, and style resolution in `StepperStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.haptics`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="list"`.
+- **Layout:** Labels of a horizontal stepper wrap where the room gets tight. When they do not fit even so, as on a phone, only the current step keeps its label and description.
+- **Accessibility and keyboard support:** Automatically exposes `role="list"`. Labels that are not shown are still announced.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

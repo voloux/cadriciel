@@ -342,6 +342,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
             {visibleActionItems.map((item, index) => (
               <MeasuredView
                 key={item.id}
+                measureKey={actionKeys[index]}
                 onMeasure={(rect) => {
                   overflow.measureItem(actionKeys[index] ?? item.id, rect);
                 }}

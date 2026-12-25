@@ -20,7 +20,7 @@ export function Example() {
 | `style`      | `PrimitiveStyle`                 | `undefined` | Inline style overrides merged onto the root element                                                                                                    |
 | `id`         | `string`                         | `undefined` | Explicit element identifier used for label association and DOM targeting                                                                               |
 | `testId`     | `string`                         | `undefined` | Stable `data-testid` selector for automated tests                                                                                                      |
-| `measureKey` | `string \| number \| boolean`    | `undefined` | Reactive key forcing an immediate bounding-rect measurement on change                                                                                  |
+| `measureKey` | `string \| number \| boolean`    | `undefined` | A new value asks for a report, also when the element has not moved. On React Native, where scrolling is not reported, popups use it when they open     |
 | `onMeasure`  | `((rect: BoundingRect) => void)` | `undefined` | Called with the place and size in the window before the first paint, and on the web again after scrolling, resizing, and animations around the element |
 | `children`   | `ReactNode`                      | `undefined` | Nested content rendered inside the component                                                                                                           |
 

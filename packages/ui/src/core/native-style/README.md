@@ -1,6 +1,6 @@
 # Core Module: `Native Style`
 
-Turns the web styles that components are written in into styles React Native lays out the same way: logical properties, CSS lengths and transforms, grids, gradients, scrolling boxes, and text styles that cascade. Exported from `@voloux/ui/core`.
+Turns the web styles that components are written in into styles React Native lays out the same way: logical properties, CSS lengths and transforms, grids, gradients, shadows, endless animations, scrolling boxes, and text styles that cascade. Exported from `@voloux/ui/core`.
 
 ## Usage
 
@@ -27,6 +27,7 @@ const item = NativeStyleNormalizer.normalize({ flex: 1 }, "ltr", undefined, flow
 | `NativeGridController`      | Controller     | Lays out CSS grids with flex boxes                                                            |
 | `NativeGridTemplateParser`  | Helper         | Reads `grid-template-columns` and `grid-column`                                               |
 | `NativeGradientReader`      | Helper         | Picks the layers of a `background-image` that React Native can draw                           |
+| `NativeLoopReader`          | Helper         | Reads the endless animations of the package, such as the turning of a `Spinner`               |
 | `NativeTextWrapper`         | Helper         | Puts loose text into a `Text`, without which React Native crashes                             |
 | `CssVariableResolver`       | Helper         | Replaces `var(--name, fallback)` with a known value                                           |
 | `InheritedTextStyleContext` | Context        | The text style of the containers around an element                                            |
@@ -45,6 +46,10 @@ _Source: `packages/ui/src/core/native-style/index.ts`._
 - **Left and right** are swapped by React Native on devices with a language that is read from right to left. The normalizer names the sides by the direction of the layout, so `left` stays left, and `NativeFlowResolver.redirect` starts a part of the page with a direction of its own.
 - **A `ScrollView`** grows to the end of the screen. Where its container is only as tall as its content, `NativeScrollStyleResolver.resolveGrowth` stops that.
 - **Grids** become rows of cells. An item fills its cell, so cards next to each other are equally tall, unless it has a height or an `alignSelf` of its own.
+
+- **Shadows** given as `boxShadow` are drawn by the new architecture, on Android from version 9 on (inner shadows from version 10 on). Elsewhere, a `SurfaceFrame` has one plain drop shadow instead. Shadows larger than 200px are left out, because React Native draws a picture of the whole shadow. To dim everything around an opening, use `ScrimCutout`.
+- **`animation`** does nothing. `NativeLoopReader` reads the endless ones, such as spinners and pulses, and `Box` runs them. Entrances and exits happen at once.
+- **`position: sticky`** does not exist. Such a box stays where it is in the content, without the offsets.
 
 ## Responsibilities
 
