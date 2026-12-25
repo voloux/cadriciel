@@ -3,6 +3,50 @@ import { describe, it } from "node:test";
 
 import { WebStyleNormalizer } from "../../../../dist/core/mvc/index.js";
 
+/** Every way to give the sides of a box, from the least to the most specific, with its values. */
+const PADDINGS: ReadonlyArray<readonly [string, string]> = [
+  ["padding", "1px 2px 3px 4px"],
+  ["paddingBlock", "5px 6px"],
+  ["paddingInline", "7px 8px"],
+  ["paddingTop", "9px"],
+  ["paddingRight", "10px"],
+  ["paddingBottom", "11px"],
+  ["paddingLeft", "12px"],
+  ["paddingBlockStart", "13px"],
+  ["paddingBlockEnd", "14px"],
+  ["paddingInlineStart", "15px"],
+  ["paddingInlineEnd", "16px"],
+];
+
+/** The four sides a browser paints, `[top, right, bottom, left]`, when later entries win. */
+function paintSides(
+  entries: ReadonlyArray<readonly [string, unknown]>,
+  isRtl: boolean,
+): readonly string[] {
+  const sides = ["0", "0", "0", "0"];
+  const [start, end] = isRtl ? [1, 3] : [3, 1];
+  const positions: Readonly<Record<string, readonly number[]>> = {
+    padding: [0, 1, 2, 3],
+    paddingBlock: [0, 2],
+    paddingInline: [start, end],
+    paddingTop: [0],
+    paddingRight: [1],
+    paddingBottom: [2],
+    paddingLeft: [3],
+    paddingBlockStart: [0],
+    paddingBlockEnd: [2],
+    paddingInlineStart: [start],
+    paddingInlineEnd: [end],
+  };
+  for (const [name, value] of entries) {
+    const values = String(value).split(" ");
+    for (const [index, position] of (positions[name] ?? []).entries()) {
+      sides[position] = values[index] ?? values[0] ?? "";
+    }
+  }
+  return sides;
+}
+
 await describe("WebStyleNormalizer", async () => {
   await it("strips undefined entries without expanding non-conflicting shorthands", () => {
     const result = WebStyleNormalizer.normalize({
@@ -97,6 +141,98 @@ await describe("WebStyleNormalizer", async () => {
       ["8px", "6px", "8px", 0],
     );
     assert.deepEqual([result.rowGap, result.columnGap], [6, "12px"]);
+  });
+
+  await it("keeps physical and logical sides that stand next to a shorthand", () => {
+    // `borderLeftWidth: 0` would be the same side again, and take the line away.
+    assert.deepEqual(
+      WebStyleNormalizer.normalize({
+        borderWidth: 0,
+        borderInlineStartWidth: 1,
+        borderTopWidth: 1,
+        boxSizing: "border-box",
+      }),
+      {
+        borderInlineStartWidth: 1,
+        borderTopWidth: 1,
+        boxSizing: "border-box",
+        borderBottomWidth: 0,
+        borderInlineEndWidth: 0,
+      },
+    );
+
+    assert.deepEqual(
+      WebStyleNormalizer.normalize({ margin: 16, marginTop: 0, marginInlineEnd: 24 }),
+      { marginTop: 0, marginInlineEnd: 24, marginBottom: 16, marginInlineStart: 16 },
+    );
+    assert.deepEqual(
+      WebStyleNormalizer.normalize({ margin: 8, marginInline: "4px 12px", marginTop: 2 }),
+      { marginInline: "4px 12px", marginTop: 2, marginBottom: 8 },
+    );
+    // From right to left, the start is on the right, so the left side keeps what it was given.
+    assert.deepEqual(
+      Object.entries(
+        WebStyleNormalizer.normalize({ margin: 16, marginInlineStart: 24, marginLeft: 0 }),
+      ),
+      [
+        ["marginTop", 16],
+        ["marginBottom", 16],
+        ["marginRight", 16],
+        ["marginInlineStart", 24],
+        ["marginLeft", 0],
+      ],
+    );
+    assert.deepEqual(
+      WebStyleNormalizer.normalize({
+        borderRadius: 8,
+        borderTopRightRadius: 0,
+        borderEndStartRadius: 0,
+      }),
+      {
+        borderTopRightRadius: 0,
+        borderEndStartRadius: 0,
+        borderTopLeftRadius: 8,
+        borderEndEndRadius: 8,
+      },
+    );
+    assert.deepEqual(
+      WebStyleNormalizer.normalize({
+        border: "none",
+        borderInlineEndWidth: 2,
+        borderInlineEndStyle: "solid",
+        boxSizing: "border-box",
+      }),
+      {
+        borderInlineEndWidth: 2,
+        borderInlineEndStyle: "solid",
+        boxSizing: "border-box",
+        borderTopWidth: 0,
+        borderBottomWidth: 0,
+        borderInlineStartWidth: 0,
+        borderTopStyle: "none",
+        borderBottomStyle: "none",
+        borderInlineStartStyle: "none",
+      },
+    );
+  });
+
+  await it("lets the more specific side win, however and in whatever order sides are given", () => {
+    for (let choice = 1; choice < 2 ** PADDINGS.length; choice += 1) {
+      const given = PADDINGS.filter((_padding, index) => Math.floor(choice / 2 ** index) % 2 === 1);
+      if (given.length <= 4) {
+        // Sides with a value of their own keep their order, which decides between left and start.
+        const shorthands = given.filter(([, value]) => value.includes(" "));
+        const sides = given.filter(([, value]) => !value.includes(" "));
+        const style = WebStyleNormalizer.normalize(Object.fromEntries([...sides, ...shorthands]));
+        for (const isRtl of [false, true]) {
+          assert.deepEqual(
+            paintSides(Object.entries(style), isRtl),
+            paintSides([...shorthands, ...sides], isRtl),
+            JSON.stringify(Object.fromEntries(given)),
+          );
+        }
+      }
+    }
   });
 
   await it("leaves out what only React Native needs", () => {
