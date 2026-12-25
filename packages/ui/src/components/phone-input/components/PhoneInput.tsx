@@ -18,7 +18,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
@@ -326,7 +326,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                 : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
             }}
           >
-            <Icon name="chevron-down" size={14} />
+            <Icon name="chevron-down" size="sm" />
           </TextPrimitive>
         </PressablePrimitive>
 
@@ -334,7 +334,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
           ariaHidden
           style={{
             width: BorderStyleResolver.resolveWidth(tokens),
-            height: 20,
+            height: TextScaleResolver.resolveRoom(tokens, 20),
             flexShrink: 0,
             backgroundColor: fieldTokens.borderSubtle,
           }}
@@ -422,7 +422,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
                   flexShrink: 0,
                 }}
               >
-                <Icon name="search" size={14} />
+                <Icon name="search" size="sm" />
               </Box>
               <TextInputPrimitive
                 ariaActiveDescendant={activeOptionId}

@@ -390,7 +390,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
             testId={testId !== undefined ? `${testId}-zoom-out` : undefined}
             type="button"
           >
-            <Icon color={styles.foregroundColor} name="dash-lg" size={14} />
+            <Icon color={styles.foregroundColor} name="dash-lg" size="sm" />
           </PressablePrimitive>
 
           <TextPrimitive
@@ -432,7 +432,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
             testId={testId !== undefined ? `${testId}-zoom-in` : undefined}
             type="button"
           >
-            <Icon color={styles.foregroundColor} name="plus-lg" size={14} />
+            <Icon color={styles.foregroundColor} name="plus-lg" size="sm" />
           </PressablePrimitive>
         </Box>
 
@@ -466,7 +466,7 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
             testId={testId !== undefined ? `${testId}-rotate` : undefined}
             type="button"
           >
-            <Icon color={styles.foregroundColor} name="arrow-clockwise" size={14} />
+            <Icon color={styles.foregroundColor} name="arrow-clockwise" size="sm" />
           </PressablePrimitive>
 
           <PressablePrimitive

@@ -10,7 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -350,7 +350,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     paddingInline: 8,
-                    height: 20,
+                    height: TextScaleResolver.resolveRoom(tokens, 20),
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
@@ -375,7 +375,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                     alignItems: "center",
                     gap: 4,
                     paddingInline: 8,
-                    height: 20,
+                    height: TextScaleResolver.resolveRoom(tokens, 20),
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
@@ -384,7 +384,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   tier="base"
                   tone="warning"
                 >
-                  <Icon name="exclamation-triangle" size={12} />
+                  <Icon name="exclamation-triangle" size="xs" />
                   <TextPrimitive as="span" style={UiLabelStyleResolver.resolveBadge(config)}>
                     WIP limit
                   </TextPrimitive>
@@ -645,8 +645,8 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               display: "inline-flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              width: 24,
-                              height: 24,
+                              width: TextScaleResolver.resolveRoom(tokens, 24),
+                              height: TextScaleResolver.resolveRoom(tokens, 24),
                               padding: 0,
                               margin: 0,
                               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -668,7 +668,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             }
                             type="button"
                           >
-                            <Icon mirrorInRtl name="chevron-left" size={14} />
+                            <Icon mirrorInRtl name="chevron-left" size="sm" />
                           </PressablePrimitive>
 
                           <PressablePrimitive
@@ -711,8 +711,8 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                               display: "inline-flex",
                               alignItems: "center",
                               justifyContent: "center",
-                              width: 24,
-                              height: 24,
+                              width: TextScaleResolver.resolveRoom(tokens, 24),
+                              height: TextScaleResolver.resolveRoom(tokens, 24),
                               padding: 0,
                               margin: 0,
                               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -734,7 +734,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             }
                             type="button"
                           >
-                            <Icon mirrorInRtl name="chevron-right" size={14} />
+                            <Icon mirrorInRtl name="chevron-right" size="sm" />
                           </PressablePrimitive>
                         </Box>
                       </Box>
@@ -764,7 +764,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             alignItems: "center",
                             alignSelf: "flex-start",
                             paddingInline: 8,
-                            height: 20,
+                            height: TextScaleResolver.resolveRoom(tokens, 20),
                             fontFamily,
                             fontSize: tokens.typography.xs.fontSize,
                           }}

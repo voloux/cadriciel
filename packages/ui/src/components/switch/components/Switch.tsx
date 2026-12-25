@@ -14,7 +14,11 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { BorderStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FirstLineStyleResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 import {
   FormFieldContext,
   mergeDescribedBy,
@@ -198,6 +202,8 @@ export function Switch(props: SwitchProps): ReactElement {
   }
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const firstLineHeight =
+    props.label === undefined ? tokens.typography.sm.lineHeight : metrics.lineHeight;
 
   return (
     <PressablePrimitive
@@ -253,7 +259,9 @@ export function Switch(props: SwitchProps): ReactElement {
             height: metrics.trackHeight,
             boxSizing: "border-box",
             flexShrink: 0,
-            marginTop: props.description !== undefined ? 2 : 0,
+            ...(props.label !== undefined || props.description !== undefined
+              ? FirstLineStyleResolver.resolveShape(firstLineHeight, metrics.trackHeight)
+              : undefined),
             borderWidth: metrics.trackBorderWidth,
             borderStyle: "solid",
             borderColor: visualChecked

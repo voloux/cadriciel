@@ -442,7 +442,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                                     flexShrink: 0,
                                   }}
                                 >
-                                  <IconSlot icon={item.icon} size={16} />
+                                  <IconSlot icon={item.icon} size="md" />
                                 </TextPrimitive>
                               ) : null}
                               <TextPrimitive

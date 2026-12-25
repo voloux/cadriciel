@@ -224,7 +224,7 @@ export function Accordion(props: AccordionProps): ReactElement {
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
                 >
-                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={16} />
+                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size="md" />
                 </Box>
               </PressablePrimitive>
 

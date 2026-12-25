@@ -214,7 +214,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
                   : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
               }}
             >
-              <Icon name="chevron-down" size={16} />
+              <Icon name="chevron-down" size="md" />
             </Box>
           </SurfaceFrame>
         </PressablePrimitive>

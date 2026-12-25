@@ -1,3 +1,5 @@
+import { TextScaleResolver } from "@voloux/ui/tokens";
+
 import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
@@ -38,6 +40,7 @@ export class PaginationStyleResolver {
   }
 
   static resolveJumpFrameStyle(options: {
+    readonly tokens: CompiledTokenSet;
     readonly config: ResolvedVolouxConfig;
     readonly schemeTokens: SchemeTokenSet;
     readonly buttonSize: number;
@@ -46,7 +49,7 @@ export class PaginationStyleResolver {
     return {
       display: "inline-flex",
       alignItems: "center",
-      width: 56,
+      width: TextScaleResolver.resolveRoom(options.tokens, 56),
       height: options.buttonSize,
       paddingInline: 8,
       boxSizing: "border-box",

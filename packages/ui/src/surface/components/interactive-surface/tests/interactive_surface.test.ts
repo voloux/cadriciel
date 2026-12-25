@@ -334,6 +334,12 @@ await describe("InteractiveSurface", async () => {
       flexGrow: 1,
       height: "100%",
     });
+
+    // A control that may get narrower than its label takes its frame along.
+    const limited = InteractiveSurfaceController.splitWebStyles({ maxWidth: "100%" });
+    assert.deepEqual(InteractiveSurfaceController.buildFrameStyle(limited, "tint"), {
+      minWidth: 0,
+    });
   });
 
   await it("ignores secondary buttons and does not carry a cancelled drag into the next activation", () => {

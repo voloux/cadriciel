@@ -250,7 +250,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             flexShrink: 0,
           }}
         >
-          <Icon name="search" size={16} />
+          <Icon name="search" size="md" />
         </Box>
 
         <TextInputPrimitive
@@ -341,7 +341,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={14} />
+            <Icon name="x-lg" size="sm" />
           </PressablePrimitive>
         ) : null}
       </SurfaceFrame>

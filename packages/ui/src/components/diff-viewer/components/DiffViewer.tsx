@@ -4,7 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, MeasuredView, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { CornerRadiusResolver } from "@voloux/ui/tokens";
+import { CornerRadiusResolver, TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
@@ -363,7 +363,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                           }
                           type="button"
                         >
-                          <Icon color={styles.commentIconColor} name="plus-lg" size={10} />
+                          <Icon
+                            color={styles.commentIconColor}
+                            name="plus-lg"
+                            size={TextScaleResolver.resolve(tokens, 10)}
+                          />
                         </PressablePrimitive>
                       ) : (
                         commentSpacer
@@ -416,7 +420,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                           }
                           type="button"
                         >
-                          <Icon color={styles.commentIconColor} name="plus-lg" size={10} />
+                          <Icon
+                            color={styles.commentIconColor}
+                            name="plus-lg"
+                            size={TextScaleResolver.resolve(tokens, 10)}
+                          />
                         </PressablePrimitive>
                       ) : (
                         commentSpacer
@@ -536,7 +544,11 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         }
                         type="button"
                       >
-                        <Icon color={styles.commentIconColor} name="plus-lg" size={10} />
+                        <Icon
+                          color={styles.commentIconColor}
+                          name="plus-lg"
+                          size={TextScaleResolver.resolve(tokens, 10)}
+                        />
                       </PressablePrimitive>
                     ) : null}
 

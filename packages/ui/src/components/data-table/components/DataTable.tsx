@@ -360,7 +360,7 @@ export function DataTable<
                     controller.handleFilterChange(nextValue, onFilterChange);
                   }}
                   placeholder={props.filterPlaceholder ?? `${messages.filterRows}…`}
-                  prefix={<Icon name="search" size={14} />}
+                  prefix={<Icon name="search" size="sm" />}
                   size="sm"
                   style={{ flex: 1, maxWidth: 280 }}
                   testId={testId !== undefined ? `${testId}-filter` : undefined}

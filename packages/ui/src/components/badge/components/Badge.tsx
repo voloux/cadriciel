@@ -12,6 +12,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import {
   FontWeightStyleResolver,
@@ -96,6 +97,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
   const ringColor = BackdropColorResolver.resolve(schemeTokens);
 
   const badgeStyle: PrimitiveStyle = useMemo(() => {
+    const height = TextScaleResolver.resolveRoom(tokens, 20);
     const base: PrimitiveStyle = isDot
       ? {
           position: "relative",
@@ -113,16 +115,16 @@ export function Badge(props: BadgeProps): ReactElement | null {
           alignItems: "center",
           justifyContent: "center",
           width: "fit-content",
-          minWidth: 20,
+          minWidth: height,
           // The element it is attached to may be narrower than the badge.
           maxWidth: isAnchored ? undefined : "100%",
           flexShrink: 0,
-          height: 20,
-          paddingInline: 6,
+          height,
+          paddingInline: TextScaleResolver.resolve(tokens, 6),
           boxSizing: "border-box",
           fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
           fontSize: tokens.typography.xs.fontSize,
-          lineHeight: "16px",
+          lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
           fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
           fontVariantNumeric: "tabular-nums",
           ...casing,
@@ -138,8 +140,8 @@ export function Badge(props: BadgeProps): ReactElement | null {
     const corner: PrimitiveStyle = isDot
       ? { top: -2, insetInlineEnd: -2 }
       : {
-          top: -8,
-          insetInlineEnd: 12,
+          top: -Math.round(height * 0.4),
+          insetInlineEnd: TextScaleResolver.resolve(tokens, 12),
           transform: `translateX(${direction === "rtl" ? "-100%" : "100%"})`,
         };
     const anchored: PrimitiveStyle = isAnchored
@@ -159,7 +161,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
     config.typography.fontFamily,
     config.typography.roles.ui,
     config.typography.weights.semibold,
-    tokens.typography.xs.fontSize,
+    tokens,
     ringColor,
     isMotionReduced,
     props.style,

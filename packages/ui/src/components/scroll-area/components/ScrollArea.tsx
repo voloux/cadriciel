@@ -166,7 +166,7 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
                   : schemeTokens.foregroundMuted
               }
               name={refreshing === true ? "arrow-clockwise" : "chevron-down"}
-              size={16}
+              size="md"
             />
           </Box>
         </Box>

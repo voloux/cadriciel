@@ -250,7 +250,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                   color={schemeTokens.foreground}
                   mirrorInRtl={false}
                   name={backChevron}
-                  size={20}
+                  size="lg"
                 />
               </TextPrimitive>
             </PressablePrimitive>
@@ -373,7 +373,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                   }
                   type="button"
                 >
-                  <IconSlot icon={item.icon} size={16} />
+                  <IconSlot icon={item.icon} size="md" />
                   {item.label !== undefined ? (
                     <TextPrimitive
                       as="span"
@@ -410,7 +410,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                     }}
                     type="button"
                   >
-                    <Icon color={schemeTokens.foreground} name="three-dots" size={16} />
+                    <Icon color={schemeTokens.foreground} name="three-dots" size="md" />
                   </PressablePrimitive>
                 }
               />

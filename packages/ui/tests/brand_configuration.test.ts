@@ -7,6 +7,7 @@ import { DomTestController } from "@voloux/test-utils";
 
 import {
   ActionBar,
+  Alert,
   AlertDialog,
   AudioPlayer,
   Banner,
@@ -108,6 +109,11 @@ function findByText(page: HTMLElement, text: string): HTMLElement {
   assert.ok(match !== undefined, `"${text}" is rendered`);
   return match;
 }
+
+const pixels = (element: Element | null, property: string): number => {
+  assert.ok(element instanceof globalThis.HTMLElement);
+  return Number.parseFloat(element.style.getPropertyValue(property));
+};
 
 /** Corner radius of the first row in a dropdown whose panel has the given radius. */
 function rowRadius(radius: string, selector: string, element: ReactElement): string {
@@ -884,6 +890,46 @@ await describe("@voloux/ui brand configuration", async () => {
         assert.ok(Number.parseFloat(amount.style.flexBasis) > 100);
       },
     );
+  });
+
+  await it("sizes small controls with the brand's text and puts them on its first line", () => {
+    for (const [baseSize, box, track, icon] of [
+      [16, 20, 24, 18],
+      [22, 28, 34, 24],
+      [12, 16, 18, 14],
+    ] as const) {
+      withBrand(
+        { typography: { baseSize } },
+        createElement(
+          Fragment,
+          null,
+          createElement(Checkbox, { label: "Box", description: "More" }),
+          createElement(Switch, { label: "Track", description: "More" }),
+          createElement(Alert, { title: "Note" }),
+        ),
+        (page) => {
+          const line = (text: string): number => {
+            const label = findByText(page, text);
+            const offset = pixels(label.parentElement, "margin-top");
+            return (Number.isNaN(offset) ? 0 : offset) + pixels(label, "line-height") / 2;
+          };
+          const checkbox = page.querySelector("[role=checkbox] span");
+          const boxMiddle = pixels(checkbox?.parentElement ?? null, "margin-block") + box / 2;
+          assert.equal(pixels(checkbox, "height"), box);
+          assert.ok(Math.abs(boxMiddle - line("Box")) <= 0.5, `check box at ${baseSize}px`);
+
+          const switchTrack = page.querySelector("[role=switch] > span > span");
+          const trackMiddle = pixels(switchTrack, "margin-block") + track / 2;
+          assert.equal(pixels(switchTrack, "height"), track);
+          assert.ok(Math.abs(trackMiddle - line("Track")) <= 0.5, `switch at ${baseSize}px`);
+
+          const alertIcon = page.querySelector("[data-vx-icon=info-circle]");
+          const iconMiddle = pixels(alertIcon?.parentElement ?? null, "margin-block") + icon / 2;
+          assert.equal(alertIcon?.getAttribute("width"), String(icon));
+          assert.ok(Math.abs(iconMiddle - line("Note")) <= 0.5, `alert at ${baseSize}px`);
+        },
+      );
+    }
   });
 
   await it("draws every line of a component in the brand's border width", () => {

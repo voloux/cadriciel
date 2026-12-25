@@ -140,7 +140,7 @@ export function Heading(props: HeadingProps): ReactElement {
         testId={props.testId !== undefined ? `${props.testId}-anchor` : undefined}
         type="button"
       >
-        <Icon color={styles.anchorColor} name={copied ? "check-lg" : "link-45deg"} size={14} />
+        <Icon color={styles.anchorColor} name={copied ? "check-lg" : "link-45deg"} size="sm" />
         {copied ? (
           <TextPrimitive as="span" style={styles.copiedTextStyle}>
             {state.copiedLabel}

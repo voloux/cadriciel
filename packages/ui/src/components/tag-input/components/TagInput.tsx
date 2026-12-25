@@ -19,7 +19,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
@@ -551,8 +551,8 @@ export function TagInput(props: TagInputProps): ReactElement {
                     alignItems: "center",
                     justifyContent: "center",
                     // A comfortable press area that takes no room in the chip.
-                    width: 24,
-                    height: 24,
+                    width: TextScaleResolver.resolveRoom(tokens, 24),
+                    height: TextScaleResolver.resolveRoom(tokens, 24),
                     marginBlock: -6,
                     marginInline: -6,
                     padding: 0,
@@ -564,7 +564,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                   testId={props.testId !== undefined ? `${props.testId}-remove-${tag}` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={12} />
+                  <Icon name="x-lg" size="xs" />
                 </PressablePrimitive>
               </SurfaceFrame>
             </Box>

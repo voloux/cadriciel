@@ -3,13 +3,14 @@ import { useState } from "react";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
+  FirstLineStyleResolver,
   FontWeightStyleResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -78,6 +79,10 @@ export function ToastCard(props: ToastCardProps): ReactElement {
       onDismiss(item.id);
     },
   });
+
+  const titleLineHeight = tokens.typography.sm.lineHeight;
+  const iconSize = TextScaleResolver.resolve(tokens, item.tone === "loading" ? 16 : 18);
+  const buttonSize = TextScaleResolver.resolveRoom(tokens, 28);
 
   const isSwiping = horizontalSwipe.isSwiping || verticalSwipe.isSwiping;
   const offsetX = horizontalSwipe.offsetPx;
@@ -212,7 +217,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           ariaHidden
           style={{
             display: "inline-flex",
-            marginTop: 2,
+            ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, iconSize),
             color: ramp.step11,
             animation:
               !reducedMotion && item.tone === "success"
@@ -221,9 +226,9 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           }}
         >
           {item.tone === "loading" ? (
-            <Spinner size={16} tone={surfaceTone} />
+            <Spinner size={iconSize} tone={surfaceTone} />
           ) : (
-            <Icon name={ToastController.resolveToastIcon(item.tone)} size={18} />
+            <Icon name={ToastController.resolveToastIcon(item.tone)} size={iconSize} />
           )}
         </Box>
         <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
@@ -275,7 +280,8 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              height: 28,
+              height: buttonSize,
+              ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize),
               paddingInline: 8,
               paddingBlock: 4,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -331,7 +337,8 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              height: 28,
+              height: buttonSize,
+              ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize),
               paddingInline: 8,
               paddingBlock: 4,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -388,9 +395,9 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 28,
-              height: 28,
-              marginTop: -2,
+              width: buttonSize,
+              height: buttonSize,
+              ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize),
               padding: 0,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
@@ -408,7 +415,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
             testId={testId !== undefined ? `${testId}-dismiss-${item.id}` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={14} />
+            <Icon name="x-lg" size="sm" />
           </PressablePrimitive>
         ) : null}
         {hasFiniteDuration ? (

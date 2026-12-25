@@ -19,7 +19,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
@@ -506,7 +506,10 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                               as="span"
                               style={{ display: "inline-flex", alignItems: "center" }}
                             >
-                              <IconSlot icon={action.icon} size={18} />
+                              <IconSlot
+                                icon={action.icon}
+                                size={TextScaleResolver.resolve(tokens, 18)}
+                              />
                             </TextPrimitive>
                           ) : null}
                           <TextPrimitive
@@ -636,7 +639,10 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                               as="span"
                               style={{ display: "inline-flex", alignItems: "center" }}
                             >
-                              <IconSlot icon={action.icon} size={18} />
+                              <IconSlot
+                                icon={action.icon}
+                                size={TextScaleResolver.resolve(tokens, 18)}
+                              />
                             </TextPrimitive>
                           ) : null}
                           <TextPrimitive

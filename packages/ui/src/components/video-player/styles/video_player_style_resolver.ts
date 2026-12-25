@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TextScaleResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
@@ -67,8 +67,8 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      minWidth: 32,
-      height: 32,
+      minWidth: TextScaleResolver.resolveRoom(tokens, 32),
+      height: TextScaleResolver.resolveRoom(tokens, 32),
       paddingInline: 6,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,

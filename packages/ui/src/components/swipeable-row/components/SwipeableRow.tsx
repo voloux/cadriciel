@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
@@ -139,7 +140,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
                   : undefined,
             }}
           >
-            <IconSlot icon={action.icon} size={18} />
+            <IconSlot icon={action.icon} size={TextScaleResolver.resolve(tokens, 18)} />
           </Box>
         ) : null}
         <TextPrimitive

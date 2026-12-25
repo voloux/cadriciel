@@ -277,7 +277,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                 tier="recessed"
                 tone={dropzoneTone}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="cloud-arrow-up" size={20} />
+                <Icon color={schemeTokens.foregroundMuted} name="cloud-arrow-up" size="lg" />
                 <TextPrimitive
                   as="span"
                   style={{
@@ -321,7 +321,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
           }}
           testId={props.testId !== undefined ? `${props.testId}-error` : undefined}
         >
-          <Icon color={schemeTokens.ramps.danger.step11} name="exclamation-circle" size={14} />
+          <Icon color={schemeTokens.ramps.danger.step11} name="exclamation-circle" size="sm" />
           <TextPrimitive
             as="span"
             style={{

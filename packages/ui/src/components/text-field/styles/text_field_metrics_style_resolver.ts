@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import {
   ComponentTokenOverrideResolver,
@@ -55,7 +56,10 @@ export class TextFieldMetricsStyleResolver extends BaseStyleResolver<
       lineHeight,
       radius,
       gap: tokens.spacing["2"] ?? 8,
-      iconSize: TextFieldMetricsStyleResolver.#ICON_SIZE_BY_SIZE[size],
+      iconSize: TextScaleResolver.resolve(
+        tokens,
+        TextFieldMetricsStyleResolver.#ICON_SIZE_BY_SIZE[size],
+      ),
     };
   }
 

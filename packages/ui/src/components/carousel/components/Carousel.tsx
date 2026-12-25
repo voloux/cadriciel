@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -222,8 +223,8 @@ export function Carousel(props: CarouselProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 36,
-                height: 36,
+                width: TextScaleResolver.resolveRoom(tokens, 36),
+                height: TextScaleResolver.resolveRoom(tokens, 36),
                 borderRadius: ButtonRadiusResolver.resolveRound(tokens),
                 ...BorderStyleResolver.resolve(
                   tokens,
@@ -244,7 +245,7 @@ export function Carousel(props: CarouselProps): ReactElement {
               testId={testId !== undefined ? `${testId}-prev` : undefined}
               type="button"
             >
-              <Icon mirrorInRtl name="chevron-left" size={18} />
+              <Icon mirrorInRtl name="chevron-left" size={TextScaleResolver.resolve(tokens, 18)} />
             </PressablePrimitive>
           </MotionView>
         ) : null}
@@ -416,8 +417,8 @@ export function Carousel(props: CarouselProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 36,
-                height: 36,
+                width: TextScaleResolver.resolveRoom(tokens, 36),
+                height: TextScaleResolver.resolveRoom(tokens, 36),
                 borderRadius: ButtonRadiusResolver.resolveRound(tokens),
                 ...BorderStyleResolver.resolve(
                   tokens,
@@ -438,7 +439,7 @@ export function Carousel(props: CarouselProps): ReactElement {
               testId={testId !== undefined ? `${testId}-next` : undefined}
               type="button"
             >
-              <Icon mirrorInRtl name="chevron-right" size={18} />
+              <Icon mirrorInRtl name="chevron-right" size={TextScaleResolver.resolve(tokens, 18)} />
             </PressablePrimitive>
           </MotionView>
         ) : null}

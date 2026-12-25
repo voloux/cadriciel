@@ -13,7 +13,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
@@ -175,8 +175,8 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 40,
-                    height: 40,
+                    width: TextScaleResolver.resolveRoom(tokens, 40),
+                    height: TextScaleResolver.resolveRoom(tokens, 40),
                     borderRadius: tokens.radii.sm,
                     backgroundColor: TonalFillResolver.resolve(schemeTokens),
                     flexShrink: 0,
@@ -186,7 +186,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                   <Icon
                     color={schemeTokens.foregroundMuted}
                     name={isImage ? "image" : "file-earmark"}
-                    size={18}
+                    size={TextScaleResolver.resolve(tokens, 18)}
                   />
                 </Box>
               )}
@@ -244,8 +244,8 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 26,
-                    height: 26,
+                    width: TextScaleResolver.resolveRoom(tokens, 26),
+                    height: TextScaleResolver.resolveRoom(tokens, 26),
                     padding: 0,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
@@ -257,7 +257,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-retry-${item.id}` : undefined}
                   type="button"
                 >
-                  <Icon name="arrow-clockwise" size={14} />
+                  <Icon name="arrow-clockwise" size="sm" />
                 </PressablePrimitive>
               ) : null}
 
@@ -272,8 +272,8 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 26,
-                    height: 26,
+                    width: TextScaleResolver.resolveRoom(tokens, 26),
+                    height: TextScaleResolver.resolveRoom(tokens, 26),
                     padding: 0,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
@@ -285,7 +285,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-remove-${item.id}` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={14} />
+                  <Icon name="x-lg" size="sm" />
                 </PressablePrimitive>
               ) : null}
             </Box>

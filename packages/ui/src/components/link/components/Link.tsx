@@ -164,7 +164,7 @@ export function Link(props: LinkProps): ReactElement {
               : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
           }}
         >
-          <Icon color={linkColor} mirrorInRtl name="box-arrow-up-right" size={14} />
+          <Icon color={linkColor} mirrorInRtl name="box-arrow-up-right" size="sm" />
         </TextPrimitive>
       ) : null}
     </PressablePrimitive>

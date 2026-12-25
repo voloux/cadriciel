@@ -17,7 +17,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
@@ -289,8 +289,8 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 28,
-                    height: 28,
+                    width: TextScaleResolver.resolveRoom(tokens, 28),
+                    height: TextScaleResolver.resolveRoom(tokens, 28),
                     padding: 0,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
@@ -313,7 +313,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   }
                   type="button"
                 >
-                  <Icon name={shortcut.icon} size={15} />
+                  <Icon name={shortcut.icon} size={TextScaleResolver.resolve(tokens, 15)} />
                 </PressablePrimitive>
               );
             })}

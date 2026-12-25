@@ -1,6 +1,6 @@
 import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
@@ -62,6 +62,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
     },
   });
 
+  const replyHintSize = TextScaleResolver.resolve(tokens, 22);
   const showReplyReveal = swipeEnabled && Math.abs(swipe.offsetPx) > 10;
 
   return (
@@ -79,13 +80,13 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
           ariaHidden
           style={{
             position: "absolute",
-            insetInlineStart: swipe.direction > 0 ? -26 : undefined,
-            insetInlineEnd: swipe.direction < 0 ? -26 : undefined,
+            insetInlineStart: swipe.direction > 0 ? -(replyHintSize + 4) : undefined,
+            insetInlineEnd: swipe.direction < 0 ? -(replyHintSize + 4) : undefined,
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            width: 22,
-            height: 22,
+            width: replyHintSize,
+            height: replyHintSize,
             borderRadius: tokens.radii.full,
             backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
             pointerEvents: "none",
@@ -95,7 +96,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
             color={schemeTokens.ramps.brand.step11}
             mirrorInRtl={false}
             name={swipe.offsetPx > 0 ? "chevron-right" : "chevron-left"}
-            size={12}
+            size="xs"
           />
         </Box>
       ) : null}

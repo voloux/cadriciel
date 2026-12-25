@@ -534,7 +534,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-decrement` : undefined}
             type="button"
           >
-            <Icon name="dash-lg" size={14} />
+            <Icon name="dash-lg" size="sm" />
           </PressablePrimitive>
         </MotionView>
 
@@ -575,7 +575,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
                 scrub.isScrubbing ? fieldTokens.ramps.brand.step11 : fieldTokens.foregroundMuted
               }
               name="arrows"
-              size={14}
+              size="sm"
             />
           </Box>
         ) : null}
@@ -704,7 +704,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-increment` : undefined}
             type="button"
           >
-            <Icon name="plus-lg" size={14} />
+            <Icon name="plus-lg" size="sm" />
           </PressablePrimitive>
         </MotionView>
       </SurfaceFrame>

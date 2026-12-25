@@ -85,18 +85,20 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
-      gap: tokens.spacing["3"] ?? 12,
       borderWidth: 0,
       padding: 0,
       margin: 0,
       minWidth: 0,
     };
     if (props.style !== undefined) {
-      return { ...base, ...props.style };
+      return { ...base, ...props.style, gap: 0 };
     }
     return base;
-  }, [tokens.spacing, props.style]);
+  }, [props.style]);
 
+  // A `gap` does not reach a `legend`, so its margin sets the distance and the rest has a column.
+  const labelGap =
+    props.description === undefined ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["1"] ?? 4);
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   return (
@@ -112,7 +114,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
       testId={props.testId}
     >
       {props.label !== undefined ? (
-        <Box as="legend" style={{ padding: 0, marginBottom: tokens.spacing["1"] ?? 4 }}>
+        <Box as="legend" style={{ padding: 0, marginBottom: labelGap }}>
           <TextPrimitive
             as="span"
             style={{
@@ -129,103 +131,112 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
         </Box>
       ) : null}
 
-      {props.description !== undefined ? (
-        <TextPrimitive
-          as="p"
-          style={{
-            margin: 0,
-            fontFamily,
-            fontSize: tokens.typography.sm.fontSize,
-            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-            color: schemeTokens.foregroundMuted,
-          }}
-        >
-          {props.description}
-        </TextPrimitive>
-      ) : null}
-
-      {/* The group is the control of the field, not its single boxes. */}
-      <FormFieldContext value={undefined}>
-        {props.selectAllLabel !== undefined ? (
-          <Box
+      <Box
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: props.style?.gap ?? tokens.spacing["3"] ?? 12,
+        }}
+      >
+        {props.description !== undefined ? (
+          <TextPrimitive
+            as="p"
             style={{
-              paddingBottom: tokens.spacing["2"] ?? 8,
-              borderWidth: 0,
-              borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
-              borderStyle: "solid",
-              borderBottomColor: schemeTokens.borderSubtle,
+              margin: 0,
+              fontFamily,
+              fontSize: tokens.typography.sm.fontSize,
+              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+              color: schemeTokens.foregroundMuted,
             }}
           >
-            <Checkbox
-              checked={selectAllState === "checked"}
-              disabled={isGroupDisabled}
-              indeterminate={selectAllState === "indeterminate"}
-              label={props.selectAllLabel}
-              onCheckedChange={handleToggleSelectAll}
-              testId={props.testId !== undefined ? `${props.testId}-select-all` : undefined}
-              tone={tone}
-            />
-          </Box>
+            {props.description}
+          </TextPrimitive>
         ) : null}
 
-        <Box
-          style={{
-            display: "flex",
-            flexDirection: orientation === "horizontal" ? "row" : "column",
-            flexWrap: orientation === "horizontal" ? "wrap" : "nowrap",
-            gap: variant === "card" ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["2"] ?? 8),
-            // Side by side, options must sit further apart than a box and its own label.
-            columnGap:
-              variant === "card" ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["5"] ?? 20),
-          }}
-        >
-          {props.options.map((option) => {
-            const isChecked = currentValues.includes(option.value);
-            const isItemDisabled = isGroupDisabled || option.disabled === true;
-            const itemTestId =
-              props.testId !== undefined ? `${props.testId}-option-${option.value}` : undefined;
-
-            if (variant === "card") {
-              return (
-                <CheckboxCardItem
-                  isChecked={isChecked}
-                  isItemDisabled={isItemDisabled}
-                  itemTestId={itemTestId}
-                  key={option.value}
-                  onToggle={handleToggleOption}
-                  option={option}
-                  padding={tokens.spacing["3"] ?? 12}
-                  pressOpacity={config.interaction.press.opacity}
-                  pressScale={config.interaction.press.scale}
-                  radius={ComponentTokenOverrideResolver.resolvePartRadius(
-                    tokens,
-                    "cardRadius",
-                    "md",
-                  )}
-                  reducedMotion={reducedMotion}
-                  tone={tone}
-                  unselectedEmphasis={config.defaults.input.emphasis}
-                />
-              );
-            }
-
-            return (
+        {/* The group is the control of the field, not its single boxes. */}
+        <FormFieldContext value={undefined}>
+          {props.selectAllLabel !== undefined ? (
+            <Box
+              style={{
+                paddingBottom: tokens.spacing["2"] ?? 8,
+                borderWidth: 0,
+                borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
+                borderStyle: "solid",
+                borderBottomColor: schemeTokens.borderSubtle,
+              }}
+            >
               <Checkbox
-                checked={isChecked}
-                description={option.description}
-                disabled={isItemDisabled}
-                key={option.value}
-                label={option.label}
-                onCheckedChange={() => {
-                  handleToggleOption(option.value);
-                }}
-                testId={itemTestId}
+                checked={selectAllState === "checked"}
+                disabled={isGroupDisabled}
+                indeterminate={selectAllState === "indeterminate"}
+                label={props.selectAllLabel}
+                onCheckedChange={handleToggleSelectAll}
+                testId={props.testId !== undefined ? `${props.testId}-select-all` : undefined}
                 tone={tone}
               />
-            );
-          })}
-        </Box>
-      </FormFieldContext>
+            </Box>
+          ) : null}
+
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: orientation === "horizontal" ? "row" : "column",
+              flexWrap: orientation === "horizontal" ? "wrap" : "nowrap",
+              gap: variant === "card" ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["2"] ?? 8),
+              // Side by side, options must sit further apart than a box and its own label.
+              columnGap:
+                variant === "card" ? (tokens.spacing["2.5"] ?? 10) : (tokens.spacing["5"] ?? 20),
+            }}
+          >
+            {props.options.map((option) => {
+              const isChecked = currentValues.includes(option.value);
+              const isItemDisabled = isGroupDisabled || option.disabled === true;
+              const itemTestId =
+                props.testId !== undefined ? `${props.testId}-option-${option.value}` : undefined;
+
+              if (variant === "card") {
+                return (
+                  <CheckboxCardItem
+                    isChecked={isChecked}
+                    isItemDisabled={isItemDisabled}
+                    itemTestId={itemTestId}
+                    key={option.value}
+                    onToggle={handleToggleOption}
+                    option={option}
+                    padding={tokens.spacing["3"] ?? 12}
+                    pressOpacity={config.interaction.press.opacity}
+                    pressScale={config.interaction.press.scale}
+                    radius={ComponentTokenOverrideResolver.resolvePartRadius(
+                      tokens,
+                      "cardRadius",
+                      "md",
+                    )}
+                    reducedMotion={reducedMotion}
+                    tone={tone}
+                    unselectedEmphasis={config.defaults.input.emphasis}
+                  />
+                );
+              }
+
+              return (
+                <Checkbox
+                  checked={isChecked}
+                  description={option.description}
+                  disabled={isItemDisabled}
+                  key={option.value}
+                  label={option.label}
+                  onCheckedChange={() => {
+                    handleToggleOption(option.value);
+                  }}
+                  style={{ alignItems: "flex-start" }}
+                  testId={itemTestId}
+                  tone={tone}
+                />
+              );
+            })}
+          </Box>
+        </FormFieldContext>
+      </Box>
     </Box>
   );
 }

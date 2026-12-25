@@ -4,7 +4,7 @@ import { composeRefs, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -138,9 +138,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 inputType="search"
                 onChange={onSearchChange}
                 placeholder={props.searchPlaceholder ?? "Search…"}
-                prefix={<Icon name="search" size={14} />}
+                prefix={<Icon name="search" size="sm" />}
                 size="sm"
-                style={{ width: 200 }}
+                style={{ width: TextScaleResolver.resolveRoom(tokens, 200) }}
                 testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
                 value={props.searchQuery ?? ""}
               />
@@ -431,7 +431,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 options={activeFacetOptions.map((option) => ({ label: option, value: option }))}
                 placeholder="Select value…"
                 size="sm"
-                style={{ minWidth: 140 }}
+                style={{ minWidth: TextScaleResolver.resolveRoom(tokens, 140) }}
                 testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
                 value={state.draftValue}
               />
@@ -444,7 +444,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 onSubmit={handleAddFilter}
                 placeholder={state.selectedOperator === "between" ? "From…" : "Value…"}
                 size="sm"
-                style={{ width: 120 }}
+                style={{ width: TextScaleResolver.resolveRoom(tokens, 120) }}
                 testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
                 value={state.draftValue}
               />
@@ -459,7 +459,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 onSubmit={handleAddFilter}
                 placeholder="To…"
                 size="sm"
-                style={{ width: 120 }}
+                style={{ width: TextScaleResolver.resolveRoom(tokens, 120) }}
                 testId={props.testId !== undefined ? `${props.testId}-value-to` : undefined}
                 value={state.draftValueTo}
               />
@@ -503,7 +503,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               testId={props.testId !== undefined ? `${props.testId}-add` : undefined}
               type="button"
             >
-              <Icon color={schemeTokens.ramps.brand.onSolid} name="plus-lg" size={12} />
+              <Icon color={schemeTokens.ramps.brand.onSolid} name="plus-lg" size="xs" />
               <TextPrimitive
                 as="span"
                 style={{
@@ -595,8 +595,8 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: 18,
-                      height: 18,
+                      width: TextScaleResolver.resolveRoom(tokens, 18),
+                      height: TextScaleResolver.resolveRoom(tokens, 18),
                       borderRadius: chipRadius === 0 ? 0 : tokens.radii.full,
                       borderWidth: 0,
                       outlineStyle: "none",
@@ -613,7 +613,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     }
                     type="button"
                   >
-                    <Icon color={schemeTokens.ramps.brand.step11} name="x-lg" size={12} />
+                    <Icon color={schemeTokens.ramps.brand.step11} name="x-lg" size="xs" />
                   </PressablePrimitive>
                 </SurfaceFrame>
               );

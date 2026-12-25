@@ -1,7 +1,7 @@
 import { useMvcController } from "@voloux/ui/core";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { CornerRadiusResolver, TonalFillResolver } from "@voloux/ui/tokens";
+import { CornerRadiusResolver, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -106,7 +106,10 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
   }
 
   const topPx = ((clampedStart - startMinutes) / totalMinutesSpan) * gridHeight;
-  const heightPx = Math.max(20, ((clampedEnd - clampedStart) / totalMinutesSpan) * gridHeight);
+  const heightPx = Math.max(
+    TextScaleResolver.resolveRoom(tokens, 20),
+    ((clampedEnd - clampedStart) / totalMinutesSpan) * gridHeight,
+  );
   const showHud = blockState.isMoving || resizeHandle.showHud;
   const padding = tokens.spacing["1.5"] ?? 6;
 

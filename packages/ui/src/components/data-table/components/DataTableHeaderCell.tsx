@@ -213,7 +213,7 @@ export function DataTableHeaderCell<T extends Readonly<Record<string, unknown>>>
                 sort === undefined ? schemeTokens.foregroundMuted : schemeTokens.ramps.brand.step9
               }
               name={sort === undefined ? "chevron-expand" : "chevron-up"}
-              size={12}
+              size="xs"
             />
           </Box>
         </PressablePrimitive>

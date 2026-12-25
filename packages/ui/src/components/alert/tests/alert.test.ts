@@ -91,4 +91,27 @@ await describe("Alert", async () => {
     controller.dismiss();
     assert.equal(controller.getState().dismissed, true);
   });
+
+  await it("puts its action on the line of the title without getting higher", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", typography: { baseSize: 16 } } },
+        createElement(Alert, {
+          title: "Saved",
+          action: createElement("button", { "data-testid": "undo" }, "Undo"),
+        }),
+      ),
+    );
+    try {
+      const slot = view.getByTestId("undo").parentElement;
+      assert.ok(slot !== null);
+      // The slot is as high as a small button (34px), the title's line 20px: both share a middle.
+      assert.equal(slot.style.minHeight, "34px");
+      assert.equal(slot.style.marginBlock, "-7px");
+      assert.equal(slot.style.alignItems, "center");
+    } finally {
+      view.unmount();
+    }
+  });
 });

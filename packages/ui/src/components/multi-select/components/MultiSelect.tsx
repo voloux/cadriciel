@@ -527,7 +527,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                               : fieldTokens.ramps[tone].step11
                           }
                           name="x-lg"
-                          size={12}
+                          size="xs"
                         />
                       </PressablePrimitive>
                     </Box>
@@ -617,7 +617,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             style={{ display: "inline-flex", alignItems: "center" }}
             tier="micro"
           >
-            <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size={16} />
+            <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size="md" />
           </MotionView>
         </PressablePrimitive>
       </SurfaceFrame>
@@ -658,7 +658,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size="sm" />
                 <TextInputPrimitive
                   ariaActiveDescendant={activeOptionId}
                   ariaLabel={props.searchPlaceholder ?? "Filter options"}
@@ -954,7 +954,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                             <Icon
                               color={schemeTokens.ramps[tone].step11}
                               name="check-lg"
-                              size={14}
+                              size="sm"
                             />
                           ) : null}
                         </PressablePrimitive>
@@ -993,7 +993,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     testId={props.testId !== undefined ? `${props.testId}-create` : undefined}
                     type="button"
                   >
-                    <Icon name="plus-lg" size={14} />
+                    <Icon name="plus-lg" size="sm" />
                     <TextPrimitive
                       as="span"
                       style={{

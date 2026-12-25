@@ -10,7 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -363,7 +363,7 @@ export function SortableList(props: SortableListProps): ReactElement {
                   }}
                   testId={testId !== undefined ? `${testId}-grip-${item.id}` : undefined}
                 >
-                  <Icon name="grip-vertical" size={16} />
+                  <Icon name="grip-vertical" size="md" />
                 </Box>
 
                 <Box style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
@@ -446,8 +446,8 @@ export function SortableList(props: SortableListProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 28,
-                    height: 28,
+                    width: TextScaleResolver.resolveRoom(tokens, 28),
+                    height: TextScaleResolver.resolveRoom(tokens, 28),
                     padding: 0,
                     margin: 0,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -465,7 +465,7 @@ export function SortableList(props: SortableListProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-move-up-${item.id}` : undefined}
                   type="button"
                 >
-                  <Icon mirrorInRtl name={isHorizontal ? "chevron-left" : "chevron-up"} size={14} />
+                  <Icon mirrorInRtl name={isHorizontal ? "chevron-left" : "chevron-up"} size="sm" />
                 </PressablePrimitive>
 
                 <PressablePrimitive
@@ -505,8 +505,8 @@ export function SortableList(props: SortableListProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 28,
-                    height: 28,
+                    width: TextScaleResolver.resolveRoom(tokens, 28),
+                    height: TextScaleResolver.resolveRoom(tokens, 28),
                     padding: 0,
                     margin: 0,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -527,7 +527,7 @@ export function SortableList(props: SortableListProps): ReactElement {
                   <Icon
                     mirrorInRtl
                     name={isHorizontal ? "chevron-right" : "chevron-down"}
-                    size={14}
+                    size="sm"
                   />
                 </PressablePrimitive>
               </Box>

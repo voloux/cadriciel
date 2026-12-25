@@ -103,7 +103,7 @@ export function DurationStepButton(props: DurationStepButtonProps): ReactElement
         testId={testId}
         type="button"
       >
-        <Icon name={iconName} size={14} />
+        <Icon name={iconName} size="sm" />
       </PressablePrimitive>
     </MotionView>
   );

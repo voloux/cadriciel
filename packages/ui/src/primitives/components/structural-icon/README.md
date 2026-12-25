@@ -14,16 +14,16 @@ export function Example() {
 
 ## Props
 
-| Name          | Type                  | Default                                  | Description                                           |
-| ------------- | --------------------- | ---------------------------------------- | ----------------------------------------------------- |
-| `name`        | `StructuralIconName`  | Required                                 | Form field or icon identifier name                    |
-| `size`        | `number`              | `resolvedDefaultSize`                    | Control sizing step scaled by active geometry density |
-| `color`       | `string`              | `StructuralIconController.DEFAULT_COLOR` | Configures color behavior                             |
-| `strokeWidth` | `number`              | `undefined`                              | Configures stroke width behavior                      |
-| `lineCap`     | `"round" \| "square"` | Derived                                  | Configures line cap behavior                          |
-| `ariaLabel`   | `string`              | `undefined`                              | Accessible label exposed to assistive technologies    |
-| `testId`      | `string`              | `undefined`                              | Stable `data-testid` selector for automated tests     |
-| `style`       | `PrimitiveStyle`      | `undefined`                              | Inline style overrides merged onto the root element   |
+| Name          | Type                  | Default                                  | Description                                         |
+| ------------- | --------------------- | ---------------------------------------- | --------------------------------------------------- |
+| `name`        | `StructuralIconName`  | Required                                 | Form field or icon identifier name                  |
+| `size`        | `number`              | `resolvedDefaultSize`                    | Width and height in pixels                          |
+| `color`       | `string`              | `StructuralIconController.DEFAULT_COLOR` | Configures color behavior                           |
+| `strokeWidth` | `number`              | `undefined`                              | Configures stroke width behavior                    |
+| `lineCap`     | `"round" \| "square"` | Derived                                  | Configures line cap behavior                        |
+| `ariaLabel`   | `string`              | `undefined`                              | Accessible label exposed to assistive technologies  |
+| `testId`      | `string`              | `undefined`                              | Stable `data-testid` selector for automated tests   |
+| `style`       | `PrimitiveStyle`      | `undefined`                              | Inline style overrides merged onto the root element |
 
 _Source: `packages/ui/src/primitives/components/structural-icon/types/structural_icon_props.ts`._
 

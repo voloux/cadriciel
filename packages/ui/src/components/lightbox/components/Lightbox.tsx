@@ -21,7 +21,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { ColorSpaceController } from "@voloux/ui/tokens";
+import { ColorSpaceController, TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
@@ -490,8 +490,8 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: 36,
-                      height: 36,
+                      width: TextScaleResolver.resolveRoom(tokens, 36),
+                      height: TextScaleResolver.resolveRoom(tokens, 36),
                       padding: 0,
                     }}
                     testID={testId !== undefined ? `${testId}-zoom-out` : undefined}
@@ -502,7 +502,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      <Icon name="dash-lg" size={16} />
+                      <Icon name="dash-lg" size="md" />
                     </TextPrimitive>
                   </InteractiveSurface>
 
@@ -513,7 +513,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       fontSize: tokens.typography.xs.fontSize,
                       fontVariantNumeric: "tabular-nums",
                       color: overlayFg,
-                      minWidth: 44,
+                      minWidth: TextScaleResolver.resolveRoom(tokens, 44),
                       textAlign: "center",
                     }}
                     testId={testId !== undefined ? `${testId}-zoom-level` : undefined}
@@ -532,8 +532,8 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: 36,
-                      height: 36,
+                      width: TextScaleResolver.resolveRoom(tokens, 36),
+                      height: TextScaleResolver.resolveRoom(tokens, 36),
                       padding: 0,
                     }}
                     testID={testId !== undefined ? `${testId}-zoom-in` : undefined}
@@ -544,7 +544,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      <Icon name="plus-lg" size={16} />
+                      <Icon name="plus-lg" size="md" />
                     </TextPrimitive>
                   </InteractiveSurface>
 
@@ -559,8 +559,8 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      width: 36,
-                      height: 36,
+                      width: TextScaleResolver.resolveRoom(tokens, 36),
+                      height: TextScaleResolver.resolveRoom(tokens, 36),
                       padding: 0,
                     }}
                     testID={testId !== undefined ? `${testId}-close` : undefined}
@@ -571,7 +571,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      <Icon name="x-lg" size={16} />
+                      <Icon name="x-lg" size="md" />
                     </TextPrimitive>
                   </InteractiveSurface>
                 </Box>
@@ -610,8 +610,8 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 40,
-                        height: 40,
+                        width: TextScaleResolver.resolveRoom(tokens, 40),
+                        height: TextScaleResolver.resolveRoom(tokens, 40),
                         padding: 0,
                       }}
                       testID={testId !== undefined ? `${testId}-prev` : undefined}
@@ -622,7 +622,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         as="span"
                         style={{ display: "inline-flex", alignItems: "center" }}
                       >
-                        <Icon mirrorInRtl name="chevron-left" size={20} />
+                        <Icon mirrorInRtl name="chevron-left" size="lg" />
                       </TextPrimitive>
                     </InteractiveSurface>
                   </Box>
@@ -712,8 +712,8 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 40,
-                        height: 40,
+                        width: TextScaleResolver.resolveRoom(tokens, 40),
+                        height: TextScaleResolver.resolveRoom(tokens, 40),
                         padding: 0,
                       }}
                       testID={testId !== undefined ? `${testId}-next` : undefined}
@@ -724,7 +724,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         as="span"
                         style={{ display: "inline-flex", alignItems: "center" }}
                       >
-                        <Icon mirrorInRtl name="chevron-right" size={20} />
+                        <Icon mirrorInRtl name="chevron-right" size="lg" />
                       </TextPrimitive>
                     </InteractiveSurface>
                   </Box>
@@ -794,8 +794,8 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                           style={{
                             padding: 0,
                             margin: 0,
-                            width: 48,
-                            height: 48,
+                            width: TextScaleResolver.resolveRoom(tokens, 48),
+                            height: TextScaleResolver.resolveRoom(tokens, 48),
                             boxSizing: "border-box",
                             borderRadius: tokens.radii.sm,
                             overflow: "hidden",

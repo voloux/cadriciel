@@ -233,7 +233,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     flexShrink: 0,
                   }}
                 >
-                  <IconSlot icon={item.icon} size={16} />
+                  <IconSlot icon={item.icon} size="md" />
                 </TextPrimitive>
               ) : null}
 
@@ -295,7 +295,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     color={schemeTokens.foregroundMuted}
                     mirrorInRtl
                     name="chevron-right"
-                    size={14}
+                    size="sm"
                   />
                 </TextPrimitive>
               ) : null}
@@ -411,7 +411,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                   }
                   type="button"
                 >
-                  <Icon color={schemeTokens.foregroundMuted} name={collapseIconName} size={16} />
+                  <Icon color={schemeTokens.foregroundMuted} name={collapseIconName} size="md" />
                 </PressablePrimitive>
               ) : null}
             </Box>
@@ -519,7 +519,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                           color={schemeTokens.foregroundMuted}
                           mirrorInRtl
                           name="chevron-right"
-                          size={12}
+                          size="xs"
                         />
                       </TextPrimitive>
                     </PressablePrimitive>

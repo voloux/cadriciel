@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { BorderStyleResolver } from "../../../shared/index.js";
 
@@ -28,7 +29,13 @@ export class SwitchMetricsStyleResolver extends BaseStyleResolver<
 
   static resolve(input: SwitchMetricsInput): SwitchMetrics {
     const { tokens, size } = input;
-    const dims = SwitchMetricsStyleResolver.#DIMENSIONS_BY_SIZE[size];
+    const reference = SwitchMetricsStyleResolver.#DIMENSIONS_BY_SIZE[size];
+    const dims = {
+      trackWidth: TextScaleResolver.resolve(tokens, reference.trackWidth),
+      trackHeight: TextScaleResolver.resolve(tokens, reference.trackHeight),
+      trackPadding: reference.trackPadding,
+      iconSize: TextScaleResolver.resolve(tokens, reference.iconSize),
+    };
     const inset = Math.max(
       0,
       input.borderInset ?? BorderStyleResolver.resolveControlWidth(tokens, dims.trackHeight),

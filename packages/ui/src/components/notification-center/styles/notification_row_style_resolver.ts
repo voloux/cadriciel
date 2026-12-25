@@ -1,10 +1,11 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { BackdropColorResolver } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
   ButtonRadiusResolver,
+  FirstLineStyleResolver,
   FontWeightStyleResolver,
 } from "../../../shared/index.js";
 
@@ -46,6 +47,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
     const space4 = tokens.spacing["4"] ?? 16;
 
     const indicatorColor = schemeTokens.ramps[tone].step9;
+    const dotSize = TextScaleResolver.resolve(tokens, 8);
 
     let rowTransform = "translate3d(0, 0, 0)";
     if (archiving && !reducedMotion) {
@@ -117,9 +119,9 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
       },
       unreadDotStyle: {
         position: "relative",
-        width: 7,
-        height: 7,
-        marginTop: 6,
+        width: dotSize,
+        height: dotSize,
+        ...FirstLineStyleResolver.resolveShape(tokens.typography.sm.lineHeight, dotSize),
         borderRadius: tokens.radii.full,
         backgroundColor: read ? "transparent" : indicatorColor,
         flexShrink: 0,
@@ -128,6 +130,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
       titleTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,
+        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
         fontWeight: read ? medium : semibold,
         color: schemeTokens.foreground,
       },
@@ -157,8 +160,8 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 26,
-        height: 26,
+        width: TextScaleResolver.resolveRoom(tokens, 26),
+        height: TextScaleResolver.resolveRoom(tokens, 26),
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor:
@@ -169,8 +172,8 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 26,
-        height: 26,
+        width: TextScaleResolver.resolveRoom(tokens, 26),
+        height: TextScaleResolver.resolveRoom(tokens, 26),
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor:

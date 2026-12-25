@@ -1,8 +1,12 @@
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, HeadingTextStyleResolver } from "../../../shared/index.js";
+import {
+  FirstLineStyleResolver,
+  FontWeightStyleResolver,
+  HeadingTextStyleResolver,
+} from "../../../shared/index.js";
 import { parseMarkdownBlocks } from "../utils/parse_markdown_blocks.js";
 import { parseMarkdownInline } from "../utils/parse_markdown_inline.js";
 
@@ -15,6 +19,8 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const schemeTokens = tokens[scheme];
+
+  const bulletSize = TextScaleResolver.resolve(tokens, 6);
 
   const blocks = parseMarkdownBlocks(props.source);
 
@@ -185,15 +191,24 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
               <Box
                 ariaHidden
                 style={{
-                  width: 5,
-                  height: 5,
+                  width: bulletSize,
+                  height: bulletSize,
                   borderRadius: tokens.radii.full,
                   backgroundColor: schemeTokens.ramps.neutral.step10,
                   flexShrink: 0,
-                  marginTop: 8,
+                  ...FirstLineStyleResolver.resolveShape(
+                    tokens.typography.md.lineHeight,
+                    bulletSize,
+                  ),
                 }}
               />
-              <TextPrimitive as="span" style={{ fontSize: tokens.typography.md.fontSize }}>
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.md.fontSize,
+                  lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                }}
+              >
                 {inlineChildren}
               </TextPrimitive>
             </Box>

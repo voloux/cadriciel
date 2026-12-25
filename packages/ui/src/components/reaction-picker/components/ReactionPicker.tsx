@@ -18,7 +18,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
@@ -359,8 +359,8 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 28,
-                height: 28,
+                width: TextScaleResolver.resolveRoom(tokens, 28),
+                height: TextScaleResolver.resolveRoom(tokens, 28),
               }}
               tier="raised"
               tone="neutral"
@@ -370,7 +370,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                 style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                 tier="micro"
               >
-                <Icon name="plus-lg" size={14} />
+                <Icon name="plus-lg" size="sm" />
               </MotionView>
             </SurfaceFrame>
           </PressablePrimitive>
@@ -429,7 +429,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                 tier="recessed"
                 tone="neutral"
               >
-                <Icon color={fieldTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={fieldTokens.foregroundMuted} name="search" size="sm" />
                 <TextInputPrimitive
                   ariaActiveDescendant={activeTileId}
                   ariaControls={gridId}
@@ -537,7 +537,10 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                         }
                         type="button"
                       >
-                        <TextPrimitive as="span" style={{ fontSize: 18 }}>
+                        <TextPrimitive
+                          as="span"
+                          style={{ fontSize: TextScaleResolver.resolve(tokens, 18) }}
+                        >
                           {item.emoji}
                         </TextPrimitive>
                         <TextPrimitive

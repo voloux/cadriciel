@@ -211,7 +211,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                   : undefined,
               }}
             >
-              <Icon mirrorInRtl name="chevron-left" size={14} />
+              <Icon mirrorInRtl name="chevron-left" size="sm" />
             </TextPrimitive>
           </SurfaceFrame>
         </PressablePrimitive>
@@ -249,7 +249,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-${entry.key}` : undefined}
                 >
-                  <Icon name="three-dots" size={14} />
+                  <Icon name="three-dots" size="sm" />
                 </Box>
               );
             }
@@ -426,7 +426,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                   : undefined,
               }}
             >
-              <Icon mirrorInRtl name="chevron-right" size={14} />
+              <Icon mirrorInRtl name="chevron-right" size="sm" />
             </TextPrimitive>
           </SurfaceFrame>
         </PressablePrimitive>
@@ -458,6 +458,7 @@ export function Pagination(props: PaginationProps): ReactElement {
             radius={InputSurfaceStyleResolver.resolvePartRadius(tokens, "sm")}
             state={jumpState}
             style={PaginationStyleResolver.resolveJumpFrameStyle({
+              tokens,
               config,
               schemeTokens,
               buttonSize,

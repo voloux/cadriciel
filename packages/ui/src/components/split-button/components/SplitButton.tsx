@@ -658,7 +658,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      <IconSlot icon={item.icon} size={16} />
+                      <IconSlot icon={item.icon} size="md" />
                     </TextPrimitive>
                   ) : null}
                   <TextPrimitive

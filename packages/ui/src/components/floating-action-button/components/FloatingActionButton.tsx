@@ -344,7 +344,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                           : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                       }}
                     >
-                      <IconSlot icon={props.icon} size={20} />
+                      <IconSlot icon={props.icon} size="lg" />
                     </TextPrimitive>
                     {showLabel ? (
                       <TextPrimitive
@@ -387,7 +387,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                           animation: reducedMotion ? undefined : "vx-spin 0.9s linear infinite",
                         }}
                       >
-                        <Icon name="arrow-clockwise" size={20} />
+                        <Icon name="arrow-clockwise" size="lg" />
                       </TextPrimitive>
                     </TextPrimitive>
                   ) : null}

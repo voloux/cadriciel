@@ -107,7 +107,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
               testId={testId !== undefined ? `${testId}-resolve-${comment.id}` : undefined}
               type="button"
             >
-              <Icon color={styles.resolveIconColor} name="check-lg" size={12} />
+              <Icon color={styles.resolveIconColor} name="check-lg" size="xs" />
               <TextPrimitive as="span" style={styles.resolveButtonTextStyle}>
                 {resolved ? "Resolved" : "Resolve"}
               </TextPrimitive>

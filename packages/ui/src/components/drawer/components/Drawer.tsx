@@ -19,6 +19,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
@@ -603,8 +604,8 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        width: 32,
-                        height: 32,
+                        width: TextScaleResolver.resolveRoom(tokens, 32),
+                        height: TextScaleResolver.resolveRoom(tokens, 32),
                         padding: 0,
                         flexShrink: 0,
                       }}
@@ -616,7 +617,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                         as="span"
                         style={{ display: "inline-flex", alignItems: "center" }}
                       >
-                        <Icon color={schemeTokens.foregroundMuted} name="x-lg" size={16} />
+                        <Icon color={schemeTokens.foregroundMuted} name="x-lg" size="md" />
                       </TextPrimitive>
                     </InteractiveSurface>
                   ) : null}

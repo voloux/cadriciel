@@ -5,7 +5,7 @@ import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
@@ -165,14 +165,14 @@ export function Chip(props: ChipProps): ReactElement {
           }}
           testId={props.testId !== undefined ? `${props.testId}-check` : undefined}
         >
-          <Icon name="check-lg" size={14} />
+          <Icon name="check-lg" size="sm" />
         </Box>
       );
     }
     if (props.leadingIcon !== undefined) {
       return (
         <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
-          <IconSlot icon={props.leadingIcon} size={14} />
+          <IconSlot icon={props.leadingIcon} size="sm" />
         </Box>
       );
     }
@@ -196,7 +196,7 @@ export function Chip(props: ChipProps): ReactElement {
       >
         {props.leadingIcon !== undefined ? (
           <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
-            <IconSlot icon={props.leadingIcon} size={14} />
+            <IconSlot icon={props.leadingIcon} size="sm" />
           </Box>
         ) : null}
         <TextPrimitive as="span" numberOfLines={1} style={UiLabelStyleResolver.resolve(config)}>
@@ -303,8 +303,8 @@ export function Chip(props: ChipProps): ReactElement {
               justifyContent: "center",
               alignSelf: "center",
               flexShrink: 0,
-              width: 20,
-              height: 20,
+              width: TextScaleResolver.resolveRoom(tokens, 20),
+              height: TextScaleResolver.resolveRoom(tokens, 20),
               marginInlineEnd: 5,
               padding: 0,
               borderRadius: radius === 0 ? 0 : tokens.radii.full,
@@ -324,7 +324,7 @@ export function Chip(props: ChipProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-remove` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={10} />
+            <Icon name="x-lg" size={TextScaleResolver.resolve(tokens, 10)} />
           </PressablePrimitive>
         ) : null}
       </SurfaceFrame>

@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
+import { ColorSpaceController, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
@@ -35,8 +35,8 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      minWidth: 32,
-      height: 32,
+      minWidth: TextScaleResolver.resolveRoom(tokens, 32),
+      height: TextScaleResolver.resolveRoom(tokens, 32),
       paddingInline: tokens.spacing["2"] ?? 8,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       ...BorderStyleResolver.resolve(
@@ -250,7 +250,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foreground,
-        minWidth: 40,
+        minWidth: TextScaleResolver.resolveRoom(tokens, 40),
         textAlign: "center",
       },
       monoBtnTextStyle: {

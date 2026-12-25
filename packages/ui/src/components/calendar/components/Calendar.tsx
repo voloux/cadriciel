@@ -11,7 +11,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -195,8 +195,8 @@ export function Calendar(props: CalendarProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 32,
-              height: 32,
+              width: TextScaleResolver.resolveRoom(tokens, 32),
+              height: TextScaleResolver.resolveRoom(tokens, 32),
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
@@ -210,7 +210,7 @@ export function Calendar(props: CalendarProps): ReactElement {
             }}
             testId={prefix !== undefined ? `${prefix}prev` : undefined}
           >
-            <Icon mirrorInRtl name="chevron-left" size={16} />
+            <Icon mirrorInRtl name="chevron-left" size="md" />
           </CalendarHeaderButton>
 
           <CalendarHeaderButton
@@ -272,7 +272,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
               }}
             >
-              <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={14} />
+              <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size="sm" />
             </Box>
           </CalendarHeaderButton>
 
@@ -303,8 +303,8 @@ export function Calendar(props: CalendarProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 32,
-              height: 32,
+              width: TextScaleResolver.resolveRoom(tokens, 32),
+              height: TextScaleResolver.resolveRoom(tokens, 32),
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               backgroundColor:
@@ -318,7 +318,7 @@ export function Calendar(props: CalendarProps): ReactElement {
             }}
             testId={prefix !== undefined ? `${prefix}next` : undefined}
           >
-            <Icon mirrorInRtl name="chevron-right" size={16} />
+            <Icon mirrorInRtl name="chevron-right" size="md" />
           </CalendarHeaderButton>
         </Box>
       )}
@@ -342,7 +342,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: 24,
+                  height: TextScaleResolver.resolveRoom(tokens, 24),
                 }}
               >
                 <TextPrimitive
@@ -509,7 +509,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                         flexDirection: "column",
                         alignItems: "center",
                         justifyContent: "center",
-                        height: 34,
+                        height: TextScaleResolver.resolveRoom(tokens, 34),
                         ...cellVisuals.cellRadiusStyle,
                         borderWidth: cellVisuals.showTodayRing ? 1 : 0,
                         borderStyle: cellVisuals.showTodayRing ? "solid" : undefined,
@@ -666,7 +666,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: 40,
+                  height: TextScaleResolver.resolveRoom(tokens, 40),
                   borderRadius: tokens.radii.sm,
                   borderWidth: 0,
                   backgroundColor: monthBg,
@@ -735,7 +735,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: 40,
+                  height: TextScaleResolver.resolveRoom(tokens, 40),
                   borderRadius: tokens.radii.sm,
                   borderWidth: 0,
                   backgroundColor: yearBg,

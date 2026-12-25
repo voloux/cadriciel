@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { BackdropColorResolver } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
@@ -80,8 +80,8 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
       },
       motionWrapStyle: { display: "inline-flex", flexShrink: 0 },
       playButtonStyle: {
-        width: 36,
-        height: 36,
+        width: TextScaleResolver.resolveRoom(tokens, 36),
+        height: TextScaleResolver.resolveRoom(tokens, 36),
         borderRadius: ButtonRadiusResolver.resolveRound(tokens),
         ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         backgroundColor: schemeTokens.ramps.brand.step9,
@@ -120,8 +120,8 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         marginInlineStart: "auto",
       },
       muteButtonStyle: {
-        width: 28,
-        height: 28,
+        width: TextScaleResolver.resolveRoom(tokens, 28),
+        height: TextScaleResolver.resolveRoom(tokens, 28),
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: state.muteHovered
@@ -178,7 +178,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
       },
       rateButtonStyle: {
         paddingInline: tokens.spacing["2"] ?? 8,
-        height: 28,
+        height: TextScaleResolver.resolveRoom(tokens, 28),
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: state.rateHovered

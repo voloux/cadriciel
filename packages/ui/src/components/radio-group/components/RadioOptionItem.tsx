@@ -1,10 +1,12 @@
 import { MotionView, usePressMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
+  FirstLineStyleResolver,
   FontWeightStyleResolver,
 } from "../../../shared/index.js";
 
@@ -64,6 +66,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
     itemSurfaceState = "hover";
   }
 
+  const radioSize = TextScaleResolver.resolve(tokens, 20);
   const cardPadding = tokens.spacing["3"] ?? 12;
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
@@ -74,7 +77,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
       style={{
         display: "inline-flex",
         flexShrink: 0,
-        marginTop: option.description !== undefined ? 2 : 0,
+        ...FirstLineStyleResolver.resolveShape(tokens.typography.md.lineHeight, radioSize),
       }}
       tier="micro"
     >
@@ -88,10 +91,10 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          width: 20,
-          height: 20,
+          width: radioSize,
+          height: radioSize,
           boxSizing: "border-box",
-          borderWidth: BorderStyleResolver.capFrameWidth(tokens, 20),
+          borderWidth: BorderStyleResolver.capFrameWidth(tokens, radioSize),
           borderColor: isSelected
             ? undefined
             : BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step7"),
@@ -109,8 +112,8 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           opacity={isSelected ? 1 : 0}
           scale={isSelected ? 1 : 0}
           style={{
-            width: 8,
-            height: 8,
+            width: TextScaleResolver.resolve(tokens, 8),
+            height: TextScaleResolver.resolve(tokens, 8),
             borderRadius: tokens.radii.full,
             backgroundColor: schemeTokens.ramps[tone].onSolid,
           }}
@@ -128,6 +131,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
         flexDirection: "column",
         flexShrink: 1,
         gap: tokens.spacing["0.5"] ?? 2,
+        ...FirstLineStyleResolver.resolveText(tokens.typography.md.lineHeight, radioSize),
       }}
     >
       <TextPrimitive
@@ -175,7 +179,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
       style={{
         display: "inline-flex",
         flexDirection: "row",
-        alignItems: option.description !== undefined ? "flex-start" : "center",
+        alignItems: "flex-start",
         gap: tokens.spacing["2.5"] ?? 10,
         padding: variant === "card" ? cardPadding : 0,
         margin: 0,

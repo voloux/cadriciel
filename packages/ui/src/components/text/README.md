@@ -22,7 +22,7 @@ export function Example() {
 | Name              | Type                                                             | Default     | Description                                                              |
 | ----------------- | ---------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
 | `variant`         | `"body" \| "label" \| "caption" \| "overline"`                   | `undefined` | Visual layout variant for the component                                  |
-| `size`            | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`                           | `undefined` | Control sizing step scaled by active geometry density                    |
+| `size`            | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`                           | `undefined` | Step of the type scale                                                   |
 | `weight`          | `"regular" \| "medium" \| "semibold" \| "bold"`                  | `undefined` | Configures weight behavior                                               |
 | `tone`            | `SemanticTone`                                                   | `undefined` | Semantic color ramp applied to background, border, and foreground tokens |
 | `muted`           | `boolean`                                                        | `undefined` | Configures muted behavior                                                |

@@ -510,7 +510,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               tier="micro"
             >
               <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-                <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size={16} />
+                <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size="md" />
               </Box>
             </MotionView>
           </SurfaceFrame>
@@ -555,7 +555,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="search" size={14} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size="sm" />
                 <TextInputPrimitive
                   ariaActiveDescendant={activeOptionId}
                   ariaLabel={props.searchPlaceholder ?? "Search options"}
@@ -717,7 +717,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                           ) : null}
                         </Box>
                         {isSelected ? (
-                          <Icon color={schemeTokens.ramps[tone].step11} name="check-lg" size={14} />
+                          <Icon color={schemeTokens.ramps[tone].step11} name="check-lg" size="sm" />
                         ) : null}
                       </PressablePrimitive>
                     </Box>

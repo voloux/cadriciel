@@ -22,7 +22,7 @@ export function Example() {
 | Name            | Type             | Default      | Description                                                              |
 | --------------- | ---------------- | ------------ | ------------------------------------------------------------------------ |
 | `value`         | `number`         | `undefined`  | Controlled value of the component                                        |
-| `size`          | `number`         | `undefined`  | Control sizing step scaled by active geometry density                    |
+| `size`          | `number`         | `undefined`  | Width and height in pixels                                               |
 | `strokeWidth`   | `number`         | `undefined`  | Configures stroke width behavior                                         |
 | `indeterminate` | `boolean`        | `undefined`  | Configures indeterminate behavior                                        |
 | `tone`          | `SemanticTone`   | `"brand"`    | Semantic color ramp applied to background, border, and foreground tokens |

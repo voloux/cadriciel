@@ -73,7 +73,7 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
       >
         {action.icon !== undefined ? (
           <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
-            <IconSlot icon={action.icon} size={14} />
+            <IconSlot icon={action.icon} size="sm" />
           </Box>
         ) : null}
         <TextPrimitive

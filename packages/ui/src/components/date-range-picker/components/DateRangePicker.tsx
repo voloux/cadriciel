@@ -12,7 +12,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useNarrowContainer } from "../../../hooks/use-narrow-container/index.js";
@@ -111,7 +111,9 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
   );
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
-  const navHitSlop = Math.max(0, Math.ceil((config.geometry.touchTargetMin - 28) / 2));
+  const navSize = TextScaleResolver.resolveRoom(tokens, 28);
+  const navHitSlop = Math.max(0, Math.ceil((config.geometry.touchTargetMin - navSize) / 2));
+  const monthHeaderStyle = DateRangePickerStyleResolver.resolveMonthHeaderStyle(tokens);
   const weights = DateRangePickerStyleResolver.resolveFontWeights(config);
   const focusRingShadow = DateRangePickerStyleResolver.resolveFocusRingShadow(config, schemeTokens);
   const navAnimation = DateRangePickerStyleResolver.resolveNavAnimation(
@@ -251,7 +253,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
 
       <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["2"] ?? 8 }}>
         <Box style={{ display: "flex", flexDirection: "row", gap: tokens.spacing["3"] ?? 12 }}>
-          <Box style={DateRangePickerStyleResolver.MONTH_HEADER}>
+          <Box style={monthHeaderStyle}>
             <DateRangeHeaderButton
               ariaLabel={messages.previousMonth}
               disabled={isDisabled}
@@ -280,8 +282,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 28,
-                height: 28,
+                width: navSize,
+                height: navSize,
                 borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                 borderWidth: 0,
                 backgroundColor:
@@ -295,7 +297,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               }}
               testId={prefix !== undefined ? `${prefix}prev` : undefined}
             >
-              <Icon mirrorInRtl name="chevron-left" size={16} />
+              <Icon mirrorInRtl name="chevron-left" size="md" />
             </DateRangeHeaderButton>
 
             <DateRangeHeaderButton
@@ -357,7 +359,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                     : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                 }}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={14} />
+                <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size="sm" />
               </Box>
             </DateRangeHeaderButton>
 
@@ -390,8 +392,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: 28,
-                  height: 28,
+                  width: navSize,
+                  height: navSize,
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
@@ -405,16 +407,16 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 }}
                 testId={prefix !== undefined ? `${prefix}next` : undefined}
               >
-                <Icon mirrorInRtl name="chevron-right" size={16} />
+                <Icon mirrorInRtl name="chevron-right" size="md" />
               </DateRangeHeaderButton>
             ) : (
-              <Box ariaHidden style={{ width: 28, height: 28 }} />
+              <Box ariaHidden style={{ width: navSize, height: navSize }} />
             )}
           </Box>
 
           {isCompact ? null : (
-            <Box style={DateRangePickerStyleResolver.MONTH_HEADER}>
-              <Box ariaHidden style={{ width: 28, height: 28 }} />
+            <Box style={monthHeaderStyle}>
+              <Box ariaHidden style={{ width: navSize, height: navSize }} />
 
               <DateRangeHeaderButton
                 ariaLabel={`Switch right calendar view from ${state.rightView}`}
@@ -475,7 +477,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
                 >
-                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size={14} />
+                  <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size="sm" />
                 </Box>
               </DateRangeHeaderButton>
 
@@ -507,8 +509,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: 28,
-                  height: 28,
+                  width: navSize,
+                  height: navSize,
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
@@ -522,7 +524,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 }}
                 testId={prefix !== undefined ? `${prefix}next` : undefined}
               >
-                <Icon mirrorInRtl name="chevron-right" size={16} />
+                <Icon mirrorInRtl name="chevron-right" size="md" />
               </DateRangeHeaderButton>
             </Box>
           )}

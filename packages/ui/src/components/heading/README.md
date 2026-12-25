@@ -22,7 +22,7 @@ export function Example() {
 | Name                | Type                                                                               | Default     | Description                                                              |
 | ------------------- | ---------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
 | `level`             | `1 \| 2 \| 3 \| 4 \| 5 \| 6`                                                       | `undefined` | Configures level behavior                                                |
-| `size`              | `\| "xs" \| "sm" \| "md" \| "lg" \| "xl" \| "displaySm" \| "displayMd" \| "dis...` | `undefined` | Control sizing step scaled by active geometry density                    |
+| `size`              | `\| "xs" \| "sm" \| "md" \| "lg" \| "xl" \| "displaySm" \| "displayMd" \| "dis...` | `undefined` | Step of the type scale                                                   |
 | `tone`              | `SemanticTone`                                                                     | `undefined` | Semantic color ramp applied to background, border, and foreground tokens |
 | `align`             | `"left" \| "center" \| "right" \| "justify" \| "start" \| "end"`                   | `undefined` | Cross-axis alignment of child items                                      |
 | `numberOfLines`     | `number`                                                                           | `undefined` | Configures number of lines behavior                                      |

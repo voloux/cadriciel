@@ -267,7 +267,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                     width={12}
                   />
                 ) : (
-                  <Icon color={styles.copyTextColor} name="copy" size={12} />
+                  <Icon color={styles.copyTextColor} name="copy" size="xs" />
                 )}
                 <TextPrimitive as="span" style={styles.copyTextStyle}>
                   {activeCopyLabel}
@@ -449,7 +449,7 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
               {state.expanded ? "Collapse" : `Show all ${String(lines.length)} lines`}
             </TextPrimitive>
             <Box ariaHidden as="span" style={styles.expandChevronStyle}>
-              <Icon color={schemeTokens.ramps.brand.step11} name="chevron-down" size={12} />
+              <Icon color={schemeTokens.ramps.brand.step11} name="chevron-down" size="xs" />
             </Box>
           </PressablePrimitive>
         </Box>

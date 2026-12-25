@@ -97,7 +97,8 @@ export function PricingTierCard(props: PricingTierCardProps): ReactElement {
                 <Icon
                   color={styles.resolveFeatureIconColor(included)}
                   name={included ? "check-lg" : "dash-lg"}
-                  size={14}
+                  size={styles.featureIconSize}
+                  style={styles.featureIconStyle}
                 />
                 {included ? null : (
                   <Box style={styles.srOnlyStyle}>

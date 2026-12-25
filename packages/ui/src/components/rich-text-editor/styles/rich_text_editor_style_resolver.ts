@@ -1,4 +1,4 @@
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
@@ -108,7 +108,7 @@ export class RichTextEditorStyleResolver {
   ): PrimitiveStyle {
     return {
       width: BorderStyleResolver.resolveWidth(tokens),
-      height: 18,
+      height: TextScaleResolver.resolveRoom(tokens, 18),
       marginInline: tokens.spacing["1"] ?? 4,
       backgroundColor: schemeTokens.borderSubtle,
     };
@@ -140,8 +140,8 @@ export class RichTextEditorStyleResolver {
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      width: 28,
-      height: 28,
+      width: TextScaleResolver.resolveRoom(tokens, 28),
+      height: TextScaleResolver.resolveRoom(tokens, 28),
       padding: 0,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
@@ -190,7 +190,7 @@ export class RichTextEditorStyleResolver {
       display: "inline-flex",
       alignItems: "center",
       gap: tokens.spacing["1"] ?? 4,
-      height: 28,
+      height: TextScaleResolver.resolveRoom(tokens, 28),
       paddingInline: tokens.spacing["2.5"] ?? 10,
       ...(primary
         ? BorderStyleResolver.resolveSolid(tokens, schemeTokens)
@@ -301,8 +301,8 @@ export class RichTextEditorStyleResolver {
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      width: 28,
-      height: 28,
+      width: TextScaleResolver.resolveRoom(tokens, 28),
+      height: TextScaleResolver.resolveRoom(tokens, 28),
       flexShrink: 0,
       borderRadius: tokens.radii.sm,
       ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),

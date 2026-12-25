@@ -4,7 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -342,8 +342,8 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        minWidth: isExpanded ? 24 : 48,
-                        height: 32,
+                        minWidth: TextScaleResolver.resolveRoom(tokens, isExpanded ? 24 : 48),
+                        height: TextScaleResolver.resolveRoom(tokens, 32),
                         borderRadius: pillRadius,
                         backgroundColor:
                           !isExpanded && isActive && !indicator.ready
@@ -359,7 +359,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                           : undefined
                       }
                     >
-                      <IconSlot color={foreground} icon={iconNode} size={20} />
+                      <IconSlot color={foreground} icon={iconNode} size="lg" />
                       {isExpanded ? null : badge}
                     </TextPrimitive>
 

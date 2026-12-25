@@ -59,7 +59,7 @@ export function SearchSuggestionRow(props: SearchSuggestionRowProps): ReactEleme
         testId={props.testId}
         type="button"
       >
-        <Icon name="clock" size={14} />
+        <Icon name="clock" size="sm" />
         <TextPrimitive as="span">{props.query}</TextPrimitive>
       </PressablePrimitive>
     </Box>

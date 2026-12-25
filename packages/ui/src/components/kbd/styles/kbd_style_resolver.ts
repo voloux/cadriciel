@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 
@@ -13,7 +14,7 @@ export class KbdStyleResolver extends BaseStyleResolver<KbdStyleInput, KbdStyles
     const { tokens, config, scheme, size, pressed, style } = input;
     const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
     const scale = tokens.typography[size];
-    const { padX, padY, minWidth } = KbdStyleResolver.#resolveSizeMetrics(size);
+    const { padX, padY, minWidth } = KbdStyleResolver.#resolveSizeMetrics(tokens, size);
     const baseBorderWidth = Math.max(1, config.surface.border.width);
     const hasElevation =
       config.surface.elevation.model !== "none" && config.surface.elevation.model !== "hover-lift";
@@ -64,18 +65,17 @@ export class KbdStyleResolver extends BaseStyleResolver<KbdStyleInput, KbdStyles
     return { containerStyle, separatorStyle, keycapStyle, textStyle };
   }
 
-  static #resolveSizeMetrics(size: NonNullable<KbdProps["size"]>): {
-    readonly padX: number;
-    readonly padY: number;
-    readonly minWidth: number;
-  } {
+  static #resolveSizeMetrics(
+    tokens: KbdStyleInput["tokens"],
+    size: NonNullable<KbdProps["size"]>,
+  ): { readonly padX: number; readonly padY: number; readonly minWidth: number } {
     if (size === "xs") {
-      return { padX: 4, padY: 1, minWidth: 18 };
+      return { padX: 4, padY: 1, minWidth: TextScaleResolver.resolve(tokens, 18) };
     }
     if (size === "md") {
-      return { padX: 8, padY: 3, minWidth: 26 };
+      return { padX: 8, padY: 3, minWidth: TextScaleResolver.resolve(tokens, 26) };
     }
-    return { padX: 6, padY: 2, minWidth: 22 };
+    return { padX: 6, padY: 2, minWidth: TextScaleResolver.resolve(tokens, 22) };
   }
 
   resolve(input: KbdStyleInput): KbdStyles {

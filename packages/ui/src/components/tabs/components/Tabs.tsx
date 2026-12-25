@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -245,7 +246,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
       >
         {item.icon !== undefined ? (
           <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-            <IconSlot color={visuals.textColor} icon={item.icon} size={14} />
+            <IconSlot color={visuals.textColor} icon={item.icon} size="sm" />
           </TextPrimitive>
         ) : null}
 
@@ -284,8 +285,8 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              minWidth: 18,
-              height: 18,
+              minWidth: TextScaleResolver.resolveRoom(tokens, 18),
+              height: TextScaleResolver.resolveRoom(tokens, 18),
               paddingInline: 5,
               borderRadius: PillRadiusResolver.resolveBadge(tokens),
               backgroundColor: visuals.badgeBg,

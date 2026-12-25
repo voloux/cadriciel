@@ -402,7 +402,7 @@ export function PinPad(props: PinPadProps): ReactElement {
                 }}
                 tier="base"
               >
-                <Icon color={schemeTokens.ramps.brand.step11} name="fingerprint" size={20} />
+                <Icon color={schemeTokens.ramps.brand.step11} name="fingerprint" size="lg" />
               </SurfaceFrame>
             </PressablePrimitive>
           </MotionView>
@@ -511,7 +511,7 @@ export function PinPad(props: PinPadProps): ReactElement {
               }}
               tier="base"
             >
-              <Icon mirrorInRtl={false} name="backspace" size={20} />
+              <Icon mirrorInRtl={false} name="backspace" size="lg" />
             </SurfaceFrame>
           </PressablePrimitive>
         </MotionView>

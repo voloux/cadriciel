@@ -1,7 +1,9 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
+  FirstLineStyleResolver,
   FontWeightStyleResolver,
   MicroTextStyleResolver,
   SurfaceEffectsResolver,
@@ -51,8 +53,8 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
     const shapeStyle: PrimitiveStyle = isCluster
       ? {
           transform: `translate(-50%, -50%) scale(${isRaised ? "1.06" : "1"})`,
-          minWidth: 30,
-          height: 30,
+          minWidth: TextScaleResolver.resolveRoom(tokens, 30),
+          height: TextScaleResolver.resolveRoom(tokens, 30),
           paddingInline: 8,
           borderRadius: tokens.radii.full,
           boxShadow: "0 3px 8px rgba(0, 0, 0, 0.28)",
@@ -61,8 +63,8 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
           transform: isRaised
             ? "translate(-50%, -50%) translateY(-20px) rotate(-45deg) scale(1.06)"
             : "translate(-50%, -50%) translateY(-17px) rotate(-45deg)",
-          width: 26,
-          height: 26,
+          width: TextScaleResolver.resolveRoom(tokens, 26),
+          height: TextScaleResolver.resolveRoom(tokens, 26),
           paddingInline: 0,
           borderRadius: "50% 50% 50% 4px",
           boxShadow: "-2px 2px 8px rgba(0, 0, 0, 0.28)",
@@ -211,9 +213,10 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
       zIndex: 0,
     };
 
+    const detailCloseSize = TextScaleResolver.resolveRoom(tokens, 24);
     const baseControlBtnStyle: PrimitiveStyle = {
-      width: 28,
-      height: 28,
+      width: TextScaleResolver.resolveRoom(tokens, 28),
+      height: TextScaleResolver.resolveRoom(tokens, 28),
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: "transparent",
@@ -303,6 +306,7 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
       detailTitleStyle: {
         fontFamily: uiFontFamily,
         fontSize: tokens.typography.sm.fontSize,
+        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
         color: schemeTokens.foreground,
       },
@@ -318,8 +322,10 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         color: schemeTokens.foregroundMuted,
       },
       detailCloseStyle: {
-        width: 24,
-        height: 24,
+        width: detailCloseSize,
+        height: detailCloseSize,
+        flexShrink: 0,
+        ...FirstLineStyleResolver.resolveInFrame(tokens.typography.sm.lineHeight, detailCloseSize),
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: "transparent",

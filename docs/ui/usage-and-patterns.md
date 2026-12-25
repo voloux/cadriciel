@@ -62,7 +62,7 @@ export function StatusGlyph({ rawName }: { readonly rawName: string }) {
 | Prop          | Type                                             | Behavior                                                                                                                            |
 | ------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `name`        | `BootstrapIconName`                              | Required icon identifier from the 2,078 embedded Bootstrap Icons                                                                    |
-| `size`        | `"xs" \| "sm" \| "md" \| "lg" \| "xl" \| number` | Maps named presets to `12`, `14`, `16`, `20`, or `24` pixels, or accepts a numeric pixel size                                       |
+| `size`        | `"xs" \| "sm" \| "md" \| "lg" \| "xl" \| number` | Named sizes are `12`, `14`, `16`, `20`, and `24` pixels beside body text of 16px and follow its size; numbers are exact pixels      |
 | `tone`        | `SemanticTone`                                   | Resolves color from the active theme token ramp (`neutral`, `brand`, `secondary`, `accent`, `success`, `warning`, `danger`, `info`) |
 | `color`       | `string`                                         | Explicit color override; takes precedence over `tone` and inherited text color                                                      |
 | `rotate`      | `0 \| 90 \| 180 \| 270 \| number`                | Applies a clockwise rotation transform in degrees                                                                                   |
@@ -157,6 +157,8 @@ Import these hooks directly from `@voloux/ui`. Each one honors its corresponding
 | `useTactileFeedback` | Coordinates configured `interaction.haptics` and `interaction.audio` feedback for semantic events                 | `trigger`, `cancel`                                                                |
 
 Two more hooks are about the keyboard. `useKeyboardShortcut({ combo: "Mod+K", onTrigger })` listens for a shortcut. In lists that let people remove items, `useFocusRecovery(containerRef)` moves keyboard focus to the next control when the focused one disappears, such as the remove button of a `Chip`. Components with removable items, such as `TagInput`, `FileUpload`, and `NotificationCenter`, already use it.
+
+Two hooks from `@voloux/ui/forms` connect your own controls to a surrounding `FormField`: `useFormFieldValue(value)` tells the field which value the control shows, and `useFormFieldChange(onChange)` has the field check it after a change. The `README.md` of `FormField` contains a complete example.
 
 _Source: `packages/ui/src/index.ts` and `packages/ui/src/hooks/*.ts`._
 

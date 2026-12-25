@@ -1,6 +1,7 @@
 import { useMvcController } from "@voloux/ui/core";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -75,7 +76,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
           <Icon
             color={styles.swipeIconColor}
             name={isRevealingRead ? "check-lg" : "trash3"}
-            size={15}
+            size={TextScaleResolver.resolve(tokens, 15)}
           />
         </Box>
       ) : null}
@@ -146,7 +147,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
               testId={testId !== undefined ? `${testId}-mark-read-${item.id}` : undefined}
               type="button"
             >
-              <Icon color={styles.actionIconColor} name="check-lg" size={12} />
+              <Icon color={styles.actionIconColor} name="check-lg" size="xs" />
             </PressablePrimitive>
           ) : null}
 
@@ -172,7 +173,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
               testId={testId !== undefined ? `${testId}-archive-${item.id}` : undefined}
               type="button"
             >
-              <Icon color={styles.actionIconColor} name="trash3" size={12} />
+              <Icon color={styles.actionIconColor} name="trash3" size="xs" />
             </PressablePrimitive>
           ) : null}
         </Box>

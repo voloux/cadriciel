@@ -58,6 +58,7 @@ export function Stepper(props: StepperProps): ReactElement {
 
   const { onStepClick } = props;
 
+  const badgeSize = StepperStyleResolver.resolveBadgeSize(tokens);
   const connectorMargin = tokens.spacing["1"] ?? 4;
   const itemKeys = props.steps.map((step) =>
     [step.id, step.label, step.description, tokens.typography.sm.fontSize].join(":"),
@@ -153,8 +154,8 @@ export function Stepper(props: StepperProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: StepperStyleResolver.stepBadgeSize,
-                height: StepperStyleResolver.stepBadgeSize,
+                width: badgeSize,
+                height: badgeSize,
                 flexShrink: 0,
               }}
             >
@@ -168,8 +169,8 @@ export function Stepper(props: StepperProps): ReactElement {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: StepperStyleResolver.stepBadgeSize,
-                  height: StepperStyleResolver.stepBadgeSize,
+                  width: badgeSize,
+                  height: badgeSize,
                   flexShrink: 0,
                   boxSizing: "border-box",
                   boxShadow:
@@ -307,7 +308,7 @@ export function Stepper(props: StepperProps): ReactElement {
                         position: "relative",
                         width: 2,
                         height: 24,
-                        marginInlineStart: StepperStyleResolver.stepBadgeSize / 2 + 3,
+                        marginInlineStart: badgeSize / 2 + 3,
                         backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium"),
                         borderRadius: tokens.radii.full,
                         overflow: "hidden",

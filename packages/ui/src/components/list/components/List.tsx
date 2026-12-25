@@ -376,7 +376,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                   : undefined,
             }}
           >
-            <Icon color={schemeTokens.foregroundMuted} name="arrow-clockwise" size={14} />
+            <Icon color={schemeTokens.foregroundMuted} name="arrow-clockwise" size="sm" />
           </Box>
           <TextPrimitive
             as="span"
@@ -551,7 +551,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
               pullToRefresh.isReady ? schemeTokens.ramps.brand.step9 : schemeTokens.foregroundMuted
             }
             name={pullToRefresh.isReady ? "arrow-clockwise" : "chevron-down"}
-            size={14}
+            size="sm"
           />
         </Box>
         <TextPrimitive

@@ -298,7 +298,8 @@ const meta = {
     size: {
       control: "select",
       options: iconSizes,
-      description: "Tokenized size preset (xs 12px, sm 14px, md 16px, lg 20px, xl 24px) or pixels.",
+      description:
+        "Named size that follows the text size of the theme (at 16px text: xs 12px, sm 14px, md 16px, lg 20px, xl 24px), or exact pixels.",
       table: { category: "Appearance" },
     },
     tone: {

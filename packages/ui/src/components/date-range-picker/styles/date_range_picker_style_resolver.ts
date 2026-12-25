@@ -7,14 +7,16 @@ import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class DateRangePickerStyleResolver {
   /** The title and the arrows over a month, as wide as the calendar below. */
-  static readonly MONTH_HEADER: PrimitiveStyle = {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: CalendarStyleResolver.MONTH_WIDTH,
-    minWidth: 0,
-  };
+  static resolveMonthHeaderStyle(tokens: CompiledTokenSet): PrimitiveStyle {
+    return {
+      display: "flex",
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      width: CalendarStyleResolver.resolveMonthWidth(tokens),
+      minWidth: 0,
+    };
+  }
 
   static resolveRootStyle(options: {
     readonly config: ResolvedVolouxConfig;

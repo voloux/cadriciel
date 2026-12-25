@@ -1,6 +1,9 @@
 import { BaseModel } from "@voloux/ui/core";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { StructuralIconModel } from "../../structural-icon/models/structural_icon_model.js";
+
+import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { VectorPathCommand } from "../../vector-canvas/types/vector_path_command.js";
@@ -19,6 +22,7 @@ export class IconModel extends BaseModel<IconState> {
   /** Media controls follow the direction of the tape, and clocks turn the same way everywhere. */
   static readonly #NON_DIRECTIONAL_EXCLUSION_REGEX =
     /(?:^|-)(?:play|pause|skip|fast|clock|watch|stopwatch|check)(?:$|-)/;
+  /** Named sizes in pixels, next to body text of 16px. */
   static readonly ICON_SIZE_SCALE: Readonly<Record<"xs" | "sm" | "md" | "lg" | "xl", number>> = {
     xs: 12,
     sm: 14,
@@ -64,14 +68,20 @@ export class IconModel extends BaseModel<IconState> {
     };
   }
 
-  static resolveSize(size: IconSize | undefined, fallbackSize: number): number {
+  /** Named sizes follow the size of the text in the theme, numbers are exact pixels. */
+  static resolveSize(
+    size: IconSize | undefined,
+    fallbackSize: number,
+    tokens?: Pick<CompiledTokenSet, "typography">,
+  ): number {
     if (size === undefined) {
       return fallbackSize;
     }
     if (typeof size === "number") {
       return size;
     }
-    return IconModel.ICON_SIZE_SCALE[size];
+    const referenceSize = IconModel.ICON_SIZE_SCALE[size];
+    return tokens === undefined ? referenceSize : TextScaleResolver.resolve(tokens, referenceSize);
   }
 
   static resolveWebColor(

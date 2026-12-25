@@ -16,6 +16,7 @@ import {
   DomInteractionController,
   FillHeightStyleResolver,
   findClosestNodeIndex,
+  FirstLineStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   LineNumberStyleResolver,
@@ -373,5 +374,17 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     assert.equal(OptionTypeaheadController.isCharacter({ key: "é" }), true);
     assert.equal(OptionTypeaheadController.isCharacter({ key: "Enter" }), false);
     assert.equal(OptionTypeaheadController.isCharacter({ key: "c", metaKey: true }), false);
+  });
+
+  await it("puts small shapes on the middle of the first line of text", () => {
+    // A shape lower than the line moves down, one that is higher moves the text down instead.
+    assert.deepEqual(FirstLineStyleResolver.resolveShape(24, 20), { marginBlock: 2 });
+    assert.deepEqual(FirstLineStyleResolver.resolveText(24, 20), { marginTop: 0 });
+    assert.deepEqual(FirstLineStyleResolver.resolveShape(20, 24), { marginBlock: 0 });
+    assert.deepEqual(FirstLineStyleResolver.resolveText(20, 24), { marginTop: 2 });
+
+    // In a frame with padding a higher button reaches evenly into the padding.
+    assert.deepEqual(FirstLineStyleResolver.resolveInFrame(20, 28), { marginBlock: -4 });
+    assert.deepEqual(FirstLineStyleResolver.resolveInFrame(20, 18), { marginBlock: 1 });
   });
 });

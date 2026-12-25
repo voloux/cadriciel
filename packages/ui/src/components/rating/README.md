@@ -30,7 +30,7 @@ export function Example() {
 | `onChange`     | `((value: number) => void)`                                   | `undefined` | Callback invoked whenever the active value changes                       |
 | `renderIcon`   | `((state: RatingFillState, starNumber: number) => ReactNode)` | `undefined` | Configures render icon behavior                                          |
 | `tone`         | `SemanticTone`                                                | `"warning"` | Semantic color ramp applied to background, border, and foreground tokens |
-| `size`         | `number`                                                      | `20`        | Control sizing step scaled by active geometry density                    |
+| `size`         | `number`                                                      | `20`        | Width and height of one symbol in pixels                                 |
 | `ariaLabel`    | `string`                                                      | `"Rating"`  | Accessible label exposed to assistive technologies                       |
 | `id`           | `string`                                                      | Derived     | Explicit element identifier used for label association and DOM targeting |
 | `testId`       | `string`                                                      | `undefined` | Stable `data-testid` selector for automated tests                        |

@@ -264,7 +264,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                   <Icon
                     color={styles.playIconColor}
                     name={state.playing ? "pause-fill" : "play-fill"}
-                    size={14}
+                    size="sm"
                   />
                 </Box>
               </PressablePrimitive>
@@ -329,7 +329,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                   color={styles.muteIconColor}
                   mirrorInRtl
                   name={state.isMuted ? "volume-mute" : "volume-up"}
-                  size={14}
+                  size="sm"
                 />
               </PressablePrimitive>
             </MotionView>

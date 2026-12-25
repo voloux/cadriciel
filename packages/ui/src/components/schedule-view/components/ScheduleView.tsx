@@ -11,7 +11,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -45,7 +45,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
 
   const tabRefs = useRef<unknown[]>([]);
 
-  const slotHeight = Math.max(24, props.slotHeight ?? 48);
+  const slotHeight = Math.max(24, props.slotHeight ?? TextScaleResolver.resolveRoom(tokens, 48));
   const tone = props.tone ?? "brand";
   const firstDayOfWeek = config.defaults.date.firstDayOfWeek;
 
@@ -337,7 +337,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
             style={{
               display: "flex",
               flexDirection: "column",
-              width: 56,
+              width: TextScaleResolver.resolveRoom(tokens, 56),
               paddingTop: state.activeView === "week" ? 28 : 0,
               flexShrink: 0,
             }}
@@ -385,7 +385,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                   {state.activeView === "week" ? (
                     <Box
                       style={{
-                        height: 28,
+                        height: TextScaleResolver.resolveRoom(tokens, 28),
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",

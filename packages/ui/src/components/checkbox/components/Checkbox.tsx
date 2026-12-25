@@ -6,7 +6,11 @@ import { Box, Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@vol
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { BorderStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FirstLineStyleResolver,
+  FontWeightStyleResolver,
+} from "../../../shared/index.js";
 import {
   FormFieldContext,
   mergeDescribedBy,
@@ -60,8 +64,10 @@ export function Checkbox(props: CheckboxProps): ReactElement {
   const isChecked = state.checked;
   useFormFieldValue(isChecked);
   const isFilled = controller.isFilled();
-  const { indicatorSize, iconSize } = CheckboxStyleResolver.resolveMetrics(size);
+  const { indicatorSize, iconSize } = CheckboxStyleResolver.resolveMetrics(tokens, size);
   const typo = tokens.typography[size];
+  const firstLineHeight =
+    props.label === undefined ? tokens.typography.sm.lineHeight : typo.lineHeight;
 
   const pressMotion = usePressMotion({
     pressed: state.pressed,
@@ -172,7 +178,9 @@ export function Checkbox(props: CheckboxProps): ReactElement {
         style={{
           display: "inline-flex",
           flexShrink: 0,
-          marginTop: props.description !== undefined ? 2 : 0,
+          ...(props.label !== undefined || props.description !== undefined
+            ? FirstLineStyleResolver.resolveShape(firstLineHeight, indicatorSize)
+            : undefined),
         }}
         tier="micro"
       >
@@ -244,6 +252,9 @@ export function Checkbox(props: CheckboxProps): ReactElement {
             flexDirection: "column",
             flexShrink: 1,
             gap: tokens.spacing["0.5"] ?? 2,
+            ...(props.description !== undefined
+              ? FirstLineStyleResolver.resolveText(firstLineHeight, indicatorSize)
+              : undefined),
           }}
         >
           {props.label !== undefined ? (

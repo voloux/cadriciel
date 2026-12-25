@@ -107,7 +107,7 @@ export function Image(props: ImageProps): ReactElement {
           style={styles.fallbackInnerStyle}
           testId={testId !== undefined ? `${testId}-fallback-default` : undefined}
         >
-          <Icon color={styles.fallbackIconColor} name="image-alt" size={20} />
+          <Icon color={styles.fallbackIconColor} name="image-alt" size="lg" />
           <TextPrimitive as="span" style={styles.fallbackTextStyle}>
             {alt.length > 0 ? alt : "Image unavailable"}
           </TextPrimitive>

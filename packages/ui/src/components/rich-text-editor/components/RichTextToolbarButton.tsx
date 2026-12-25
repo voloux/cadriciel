@@ -1,5 +1,6 @@
 import { Icon, PressablePrimitive } from "@voloux/ui/primitives";
 import { useVolouxTokens, useColorScheme } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
 import { RichTextEditorStyleResolver } from "../styles/rich_text_editor_style_resolver.js";
@@ -57,7 +58,7 @@ export function RichTextToolbarButton(props: RichTextToolbarButtonProps): ReactE
       testId={props.testId}
       type="button"
     >
-      <Icon name={action.icon} size={15} />
+      <Icon name={action.icon} size={TextScaleResolver.resolve(tokens, 15)} />
     </PressablePrimitive>
   );
 }

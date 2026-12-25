@@ -10,7 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -232,7 +232,10 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                 flex: isFloating ? undefined : 1,
                 minWidth: isFloating ? 64 : 0,
                 minHeight: tokens.controlHeights.lg,
-                paddingInline: tokens.spacing["3"] ?? 12,
+                // Docked tabs share the whole width, so their labels can use all of it.
+                paddingInline: isFloating
+                  ? (tokens.spacing["3"] ?? 12)
+                  : (tokens.spacing["1"] ?? 4),
                 paddingBlock: tokens.spacing["1"] ?? 4,
                 borderRadius: isFloating ? tokens.radii.full : tokens.radii.md,
                 borderWidth: 0,
@@ -263,15 +266,15 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                       : undefined,
                 }}
               >
-                <IconSlot color={itemColor} icon={iconNode} size={20} />
+                <IconSlot color={itemColor} icon={iconNode} size="lg" />
                 {badgeText !== null ? (
                   <TextPrimitive
                     as="span"
                     style={{
                       position: "absolute",
-                      top: -6,
+                      top: -TextScaleResolver.resolve(tokens, 6),
                       // Anchored by its start edge, so a longer count grows away from the icon.
-                      insetInlineStart: 12,
+                      insetInlineStart: TextScaleResolver.resolve(tokens, 12),
                       minWidth: badgeHeight,
                       height: badgeHeight,
                       paddingInline: 4,

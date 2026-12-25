@@ -11,7 +11,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
@@ -291,8 +291,8 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                   <TextPrimitive
                     as="span"
                     style={{
-                      width: 16,
-                      height: 16,
+                      width: TextScaleResolver.resolve(tokens, 16),
+                      height: TextScaleResolver.resolve(tokens, 16),
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -300,7 +300,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                     }}
                   >
                     {itemType === "checkbox" && item.checked === true ? (
-                      <Icon color={itemColor} name="check-lg" size={14} />
+                      <Icon color={itemColor} name="check-lg" size="sm" />
                     ) : null}
                     {itemType === "radio" && item.checked === true ? (
                       <Box
@@ -320,7 +320,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                     as="span"
                     style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}
                   >
-                    <IconSlot icon={item.icon} size={16} />
+                    <IconSlot icon={item.icon} size="md" />
                   </TextPrimitive>
                 ) : null}
                 <TextPrimitive
@@ -371,7 +371,7 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
                       color={schemeTokens.foregroundMuted}
                       mirrorInRtl
                       name="chevron-right"
-                      size={14}
+                      size="sm"
                     />
                   </TextPrimitive>
                 ) : null}

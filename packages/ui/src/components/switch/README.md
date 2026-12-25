@@ -28,7 +28,7 @@ export function Example() {
 | `description`     | `ReactNode`                      | `undefined`                     | Secondary explanatory text paired with the primary label or title           |
 | `loading`         | `boolean`                        | `undefined`                     | Displays loading feedback and suppresses duplicate activation while pending |
 | `disabled`        | `boolean`                        | `undefined`                     | Disables interaction and applies muted visual styling when `true`           |
-| `size`            | `SwitchSize`                     | `"md"`                          | Control sizing step scaled by active geometry density                       |
+| `size`            | `SwitchSize`                     | `"md"`                          | Size of the switch, which follows the text size                             |
 | `shape`           | `"pill" \| "rounded" \| "sharp"` | `config.defaults.switch.shape`  | Corner geometry override (`rounded`, `pill`, or `sharp`)                    |
 | `tone`            | `SemanticTone`                   | `"brand"`                       | Semantic color ramp applied to background, border, and foreground tokens    |
 | `ariaLabel`       | `string`                         | `undefined`                     | Accessible label exposed to assistive technologies                          |
@@ -44,5 +44,6 @@ _Source: `packages/ui/src/components/switch/types/switch_props.ts`._
 
 - **Architecture and state:** Separates state in `SwitchModel`, behavior in `SwitchController`, and style resolution in `SwitchMetricsStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.switch`, `config.interaction.focusRing`, `config.interaction.gestures`, `config.interaction.press`, `config.surface.elevation`, `config.typography.fontFamily` from the active `VolouxProvider` context.
+- **Size and alignment:** Follows `config.typography.baseSize`. Beside a label with a description, the switch stands on the first line. A label alone is centered; for a long one that wraps, `style={{ alignItems: "flex-start" }}` puts the switch on its first line.
 - **Accessibility and keyboard support:** Automatically exposes `role="switch"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

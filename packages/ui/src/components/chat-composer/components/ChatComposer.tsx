@@ -18,6 +18,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
@@ -345,7 +346,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                       }
                       type="button"
                     >
-                      <Icon color={styles.mutedColor} name="x-lg" size={12} />
+                      <Icon color={styles.mutedColor} name="x-lg" size="xs" />
                     </PressablePrimitive>
                   ) : null}
                 </Box>
@@ -436,7 +437,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   testId={props.testId !== undefined ? `${props.testId}-voice` : undefined}
                   type="button"
                 >
-                  <Icon color={styles.voiceIconColor} name="mic" size={16} />
+                  <Icon color={styles.voiceIconColor} name="mic" size="md" />
                 </PressablePrimitive>
               </Box>
             </Box>
@@ -456,7 +457,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
               <Icon
                 color={styles.submitIconColor}
                 name={state.streaming ? "stop-fill" : "send"}
-                size={15}
+                size={TextScaleResolver.resolve(tokens, 15)}
               />
             </Box>
           </PressablePrimitive>

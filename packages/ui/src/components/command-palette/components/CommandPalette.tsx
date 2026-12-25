@@ -29,7 +29,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
@@ -367,7 +367,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   borderBottomColor: schemeTokens.borderSubtle,
                 }}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="search" size={16} />
+                <Icon color={schemeTokens.foregroundMuted} name="search" size="md" />
 
                 {state.activeParent !== undefined ? (
                   <PressablePrimitive
@@ -395,7 +395,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     testId={props.testId !== undefined ? `${props.testId}-back` : undefined}
                     type="button"
                   >
-                    <Icon mirrorInRtl name="chevron-left" size={12} />
+                    <Icon mirrorInRtl name="chevron-left" size="xs" />
                     <TextPrimitive
                       as="span"
                       style={{
@@ -458,8 +458,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 32,
-                    height: 32,
+                    width: TextScaleResolver.resolveRoom(tokens, 32),
+                    height: TextScaleResolver.resolveRoom(tokens, 32),
                     flexShrink: 0,
                     padding: 0,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -477,7 +477,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   testId={props.testId !== undefined ? `${props.testId}-close` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={14} />
+                  <Icon name="x-lg" size="sm" />
                 </PressablePrimitive>
               </Box>
 
@@ -559,7 +559,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
                   >
-                    <Icon color={schemeTokens.foregroundMuted} name="search" size={20} />
+                    <Icon color={schemeTokens.foregroundMuted} name="search" size="lg" />
                     <TextPrimitive
                       as="span"
                       style={{
@@ -749,7 +749,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                     flexShrink: 0,
                                   }}
                                 >
-                                  <IconSlot icon={item.icon} size={16} />
+                                  <IconSlot icon={item.icon} size="md" />
                                 </TextPrimitive>
                               ) : null}
                               <TextPrimitive
@@ -865,7 +865,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                   color={schemeTokens.foregroundMuted}
                                   mirrorInRtl
                                   name="chevron-right"
-                                  size={14}
+                                  size="sm"
                                 />
                               ) : null}
                             </TextPrimitive>

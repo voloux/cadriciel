@@ -4,6 +4,7 @@ import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import { useVolouxContext } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { SurfaceEffectsResolver, TextSlot } from "../../../shared/index.js";
 import { TREE_TOGGLE_SIZE } from "../constants/tree_toggle_size.js";
@@ -64,6 +65,7 @@ export function DataTableCell<T extends Readonly<Record<string, unknown>>>(
   ].filter((shadow) => shadow !== undefined);
   const paddingInline = tokens.spacing["3"] ?? 12;
   const treeIndent = isTreeColumn ? (entry.level - 1) * (tokens.spacing["4"] ?? 16) : 0;
+  const treeToggleSize = TextScaleResolver.resolveRoom(tokens, TREE_TOGGLE_SIZE);
   const textStyle = DataTableStyleResolver.resolveCellTextStyle(config, tokens, schemeTokens);
 
   const gridHandlers = isGridNav
@@ -192,7 +194,7 @@ export function DataTableCell<T extends Readonly<Record<string, unknown>>>(
                   controller.focusRow(rowId);
                 }
               }}
-              size={TREE_TOGGLE_SIZE}
+              size={treeToggleSize}
               tabIndex={-1}
               testId={
                 table.testId !== undefined ? `${table.testId}-tree-toggle-${rowId}` : undefined
@@ -202,7 +204,7 @@ export function DataTableCell<T extends Readonly<Record<string, unknown>>>(
           {isTreeColumn && !entry.hasSubRows ? (
             <Box
               ariaHidden
-              style={DataTableStyleResolver.resolveSpaceStyle({ width: TREE_TOGGLE_SIZE })}
+              style={DataTableStyleResolver.resolveSpaceStyle({ width: treeToggleSize })}
             />
           ) : null}
           <TextSlot

@@ -1,4 +1,4 @@
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   ButtonRadiusResolver,
@@ -75,8 +75,8 @@ export class DurationPickerStyleResolver {
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      width: 32,
-      height: 24,
+      width: TextScaleResolver.resolveRoom(tokens, 32),
+      height: TextScaleResolver.resolveRoom(tokens, 24),
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
       backgroundColor: "transparent",
@@ -99,8 +99,8 @@ export class DurationPickerStyleResolver {
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      minWidth: 44,
-      height: 36,
+      minWidth: TextScaleResolver.resolveRoom(options.tokens, 44),
+      height: TextScaleResolver.resolveRoom(options.tokens, 36),
       borderRadius: InputSurfaceStyleResolver.resolvePartRadius(options.tokens, "sm"),
       backgroundColor: options.isFocused
         ? TonalFillResolver.resolve(options.schemeTokens, "subtle", options.tone)

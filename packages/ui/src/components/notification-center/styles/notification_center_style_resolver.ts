@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
@@ -77,7 +77,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        minWidth: 20,
+        minWidth: TextScaleResolver.resolveRoom(tokens, 20),
         paddingInline: 6,
         paddingBlock: 2,
         borderRadius: PillRadiusResolver.resolveBadge(tokens),

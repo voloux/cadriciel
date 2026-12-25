@@ -10,6 +10,7 @@ import {
   useVolouxConfig,
   useVolouxContext,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -219,7 +220,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
     zIndex: config.layout.zIndex.tooltip,
   });
 
-  const iconSize = IconButtonController.resolveIconSize(size);
+  const iconSize = TextScaleResolver.resolve(tokens, IconButtonController.resolveIconSize(size));
   const rawIcon = isActive && props.activeIcon !== undefined ? props.activeIcon : props.icon;
   const renderedIcon = isLoading ? (
     <TextPrimitive

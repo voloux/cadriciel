@@ -240,7 +240,7 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
                             message.status === "read" ? styles.brandAccentColor : styles.mutedColor
                           }
                           name="check-lg"
-                          size={12}
+                          size="xs"
                         />
                       ) : null}
                       <TextPrimitive
@@ -297,7 +297,7 @@ export function ChatThread(props: ChatThreadProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-jump-latest` : undefined}
             type="button"
           >
-            <Icon color={styles.brandAccentColor} name="chevron-down" size={14} />
+            <Icon color={styles.brandAccentColor} name="chevron-down" size="sm" />
             <TextPrimitive as="span" style={styles.jumpTextStyle}>
               {`Jump to latest (${String(state.unreadCount > 0 ? state.unreadCount : state.lastUnreadCount)})`}
             </TextPrimitive>

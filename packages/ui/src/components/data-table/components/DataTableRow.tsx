@@ -4,7 +4,7 @@ import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon } from "@voloux/ui/primitives";
 import { useVolouxContext } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { BorderStyleResolver, TextSlot } from "../../../shared/index.js";
 import { Checkbox } from "../../checkbox/index.js";
@@ -235,7 +235,7 @@ export function DataTableRow<T extends Readonly<Record<string, unknown>>>(
             tabIndex={0}
             testId={testId !== undefined ? `${testId}-row-grip-${rowId}` : undefined}
           >
-            <Icon name="grip-vertical" size={14} />
+            <Icon name="grip-vertical" size="sm" />
           </Box>
         ) : null}
 
@@ -273,7 +273,7 @@ export function DataTableRow<T extends Readonly<Record<string, unknown>>>(
               onPress={() => {
                 controller.handleToggleExpand(rowId, onTactile);
               }}
-              size={24}
+              size={Math.min(EXPAND_COLUMN_WIDTH, TextScaleResolver.resolveRoom(tokens, 24))}
               testId={testId !== undefined ? `${testId}-expand-${rowId}` : undefined}
             />
           </Box>

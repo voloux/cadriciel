@@ -4,12 +4,13 @@ import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
+import { ColorSpaceController, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
   ButtonRadiusResolver,
+  FirstLineStyleResolver,
   FontWeightStyleResolver,
   IconSlot,
   SurfaceEffectsResolver,
@@ -84,6 +85,10 @@ export function Alert(props: AlertProps): ReactElement | null {
     return null;
   }
 
+  const titleLineHeight = tokens.typography.sm.lineHeight;
+  const iconSize = TextScaleResolver.resolve(tokens, 18);
+  const dismissSize = TextScaleResolver.resolveRoom(tokens, 28);
+
   let dismissBg = "transparent";
   if (dismissHovered || dismissFocused) {
     dismissBg =
@@ -137,14 +142,14 @@ export function Alert(props: AlertProps): ReactElement | null {
                 ariaHidden
                 style={{
                   display: "inline-flex",
-                  marginTop: 2,
+                  ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, iconSize),
                   color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                 }}
               >
                 {props.icon !== undefined ? (
-                  <IconSlot icon={props.icon} size={18} />
+                  <IconSlot icon={props.icon} size={iconSize} />
                 ) : (
-                  <Icon name={AlertController.resolveAlertIcon(tone)} size={18} />
+                  <Icon name={AlertController.resolveAlertIcon(tone)} size={iconSize} />
                 )}
               </Box>
               <Box style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
@@ -177,7 +182,20 @@ export function Alert(props: AlertProps): ReactElement | null {
                 ) : null}
               </Box>
               {props.action !== undefined ? (
-                <Box style={{ display: "inline-flex", alignItems: "center" }}>{props.action}</Box>
+                <Box
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    // Puts an action of any height up to a small button on the title's line.
+                    minHeight: tokens.controlHeights.sm,
+                    ...FirstLineStyleResolver.resolveInFrame(
+                      titleLineHeight,
+                      tokens.controlHeights.sm,
+                    ),
+                  }}
+                >
+                  {props.action}
+                </Box>
               ) : null}
               {props.dismissible === true ? (
                 <PressablePrimitive
@@ -199,9 +217,9 @@ export function Alert(props: AlertProps): ReactElement | null {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 28,
-                    height: 28,
-                    marginTop: -2,
+                    width: dismissSize,
+                    height: dismissSize,
+                    ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, dismissSize),
                     padding: 0,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
@@ -216,13 +234,19 @@ export function Alert(props: AlertProps): ReactElement | null {
                   testId={props.testId !== undefined ? `${props.testId}-dismiss` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={16} />
+                  <Icon name="x-lg" size="md" />
                 </PressablePrimitive>
               ) : null}
             </Box>
 
             {props.details !== undefined ? (
-              <Box style={{ display: "flex", flexDirection: "column", paddingInlineStart: 30 }}>
+              <Box
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  paddingInlineStart: iconSize + (tokens.spacing["3"] ?? 12),
+                }}
+              >
                 <PressablePrimitive
                   ariaExpanded={detailsOpen}
                   expandHitTarget
@@ -266,7 +290,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                         : undefined,
                     }}
                   >
-                    <Icon name="chevron-down" size={14} />
+                    <Icon name="chevron-down" size="sm" />
                   </Box>
                   <TextPrimitive as="span">
                     {props.detailsLabel ?? (detailsOpen ? "Hide details" : "Show details")}

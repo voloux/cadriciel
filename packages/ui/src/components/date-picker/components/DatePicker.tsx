@@ -18,7 +18,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
@@ -136,8 +136,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const wrapperStyle = useMemo(
-    () => DatePickerStyleResolver.resolveWrapperStyle(uiFontFamily, props.style),
-    [uiFontFamily, props.style],
+    () => DatePickerStyleResolver.resolveWrapperStyle(tokens, uiFontFamily, props.style),
+    [tokens, uiFontFamily, props.style],
   );
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
@@ -296,8 +296,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            width: 28,
-            height: 28,
+            width: TextScaleResolver.resolveRoom(tokens, 28),
+            height: TextScaleResolver.resolveRoom(tokens, 28),
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             borderWidth: 0,
             backgroundColor: state.triggerHovered
@@ -314,7 +314,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           testId={prefix !== undefined ? `${prefix}trigger` : undefined}
           type="button"
         >
-          <Icon name="calendar3" size={16} />
+          <Icon name="calendar3" size="md" />
         </PressablePrimitive>
       </SurfaceFrame>
 
@@ -357,7 +357,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     flexWrap: "wrap",
                     gap: tokens.spacing["1.5"] ?? 6,
                     // The calendar sets the width of the panel, except in a sheet.
-                    maxWidth: isNativeSheet ? undefined : CalendarStyleResolver.MONTH_WIDTH,
+                    maxWidth: isNativeSheet
+                      ? undefined
+                      : CalendarStyleResolver.resolveMonthWidth(tokens),
                     paddingBottom: tokens.spacing["1.5"] ?? 6,
                     borderWidth: 0,
                     borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),

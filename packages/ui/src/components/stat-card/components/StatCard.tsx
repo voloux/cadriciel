@@ -16,6 +16,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -294,7 +295,12 @@ export function StatCard(props: StatCardProps): ReactElement {
               distinct
               emphasis="soft"
               radius={tokens.radii.sm}
-              style={{ display: "inline-flex", alignItems: "center", paddingInline: 6, height: 20 }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                paddingInline: 6,
+                height: TextScaleResolver.resolveRoom(tokens, 20),
+              }}
               tier="base"
               tone={strokeTone}
             >
@@ -346,7 +352,7 @@ export function StatCard(props: StatCardProps): ReactElement {
                 alignItems: "center",
                 gap: 4,
                 paddingInline: 8,
-                height: 22,
+                height: TextScaleResolver.resolveRoom(tokens, 22),
               }}
               tier="base"
               tone={deltaTone}
@@ -355,7 +361,7 @@ export function StatCard(props: StatCardProps): ReactElement {
                 <Icon
                   color={schemeTokens.ramps[deltaTone].step11}
                   name={deltaTrendIcon}
-                  size={12}
+                  size="xs"
                 />
               ) : null}
               <Text

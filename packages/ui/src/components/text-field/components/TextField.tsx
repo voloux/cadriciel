@@ -17,7 +17,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -356,8 +356,8 @@ export function TextField(props: TextFieldProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 22,
-              height: 22,
+              width: TextScaleResolver.resolveRoom(tokens, 22),
+              height: TextScaleResolver.resolveRoom(tokens, 22),
               flexShrink: 0,
               borderWidth: 0,
               borderRadius: tokens.radii.full,
@@ -386,7 +386,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
             type="button"
           >
-            <Icon name="x-lg" size={12} />
+            <Icon name="x-lg" size="xs" />
           </PressablePrimitive>
         ) : null}
 

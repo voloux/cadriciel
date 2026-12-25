@@ -288,7 +288,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               testId={testId !== undefined ? `${testId}-zoom-in` : undefined}
               type="button"
             >
-              <Icon color={styles.foregroundColor} name="plus-lg" size={14} />
+              <Icon color={styles.foregroundColor} name="plus-lg" size="sm" />
             </PressablePrimitive>
 
             <TextPrimitive
@@ -311,7 +311,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               testId={testId !== undefined ? `${testId}-zoom-out` : undefined}
               type="button"
             >
-              <Icon color={styles.foregroundColor} name="dash-lg" size={14} />
+              <Icon color={styles.foregroundColor} name="dash-lg" size="sm" />
             </PressablePrimitive>
 
             <PressablePrimitive
@@ -329,7 +329,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
               testId={testId !== undefined ? `${testId}-recenter` : undefined}
               type="button"
             >
-              <Icon color={styles.foregroundColor} name="arrow-clockwise" size={14} />
+              <Icon color={styles.foregroundColor} name="arrow-clockwise" size="sm" />
             </PressablePrimitive>
           </SurfaceFrame>
 
@@ -373,7 +373,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
                 testId={testId !== undefined ? `${testId}-detail-close` : undefined}
                 type="button"
               >
-                <Icon color={styles.mutedColor} name="x-lg" size={14} />
+                <Icon color={styles.mutedColor} name="x-lg" size="sm" />
               </PressablePrimitive>
             </SurfaceFrame>
           ) : null}

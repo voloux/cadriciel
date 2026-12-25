@@ -16,6 +16,8 @@ export interface PricingTierCardStyles {
   readonly dividerStyle: PrimitiveStyle;
   readonly featuresListStyle: PrimitiveStyle;
   readonly featureRowStyle: PrimitiveStyle;
+  readonly featureIconSize: number;
+  readonly featureIconStyle: PrimitiveStyle;
   readonly resolveFeatureIconColor: (included: boolean) => string;
   readonly resolveFeatureTextStyle: (included: boolean) => PrimitiveStyle;
 }

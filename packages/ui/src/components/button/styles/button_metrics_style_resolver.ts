@@ -1,4 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { ButtonRadiusResolver } from "../../../shared/index.js";
 
@@ -78,7 +79,10 @@ export class ButtonMetricsStyleResolver extends BaseStyleResolver<
       gap:
         tokens.spacing[ButtonMetricsStyleResolver.#GAP_KEY[size]] ??
         ButtonMetricsStyleResolver.#GAP_FALLBACK[size],
-      iconSize: ButtonMetricsStyleResolver.#ICON_SIZE_BY_SIZE[size],
+      iconSize: TextScaleResolver.resolve(
+        tokens,
+        ButtonMetricsStyleResolver.#ICON_SIZE_BY_SIZE[size],
+      ),
       radius: ButtonRadiusResolver.resolveForSize(tokens, size, input.shape),
     };
   }

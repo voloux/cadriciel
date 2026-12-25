@@ -1,8 +1,9 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
+  FirstLineStyleResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
   PillRadiusResolver,
@@ -39,9 +40,10 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
     const featureRowStyle: PrimitiveStyle = {
       display: "flex",
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       gap: space2,
     };
+    const featureIconSize = TextScaleResolver.resolve(tokens, 14);
 
     const resolveFeatureIconColor = (included: boolean): string =>
       included ? includedCheckColor : schemeTokens.foregroundMuted;
@@ -49,6 +51,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
     const resolveFeatureTextStyle = (included: boolean): PrimitiveStyle => ({
       fontFamily: sansFont,
       fontSize: tokens.typography.sm.fontSize,
+      lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
       color: included ? schemeTokens.foreground : schemeTokens.foregroundMuted,
     });
 
@@ -69,6 +72,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        flexWrap: "wrap",
         gap: space2,
       },
       tierNameTextStyle: {
@@ -90,6 +94,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: semibold,
         color: schemeTokens.ramps.brand.step11,
+        whiteSpace: "nowrap",
         ...UiLabelStyleResolver.resolveBadge(config),
       },
       descriptionTextStyle: {
@@ -142,6 +147,11 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         gap: space2,
       },
       featureRowStyle,
+      featureIconSize,
+      featureIconStyle: {
+        flexShrink: 0,
+        ...FirstLineStyleResolver.resolveShape(tokens.typography.sm.lineHeight, featureIconSize),
+      },
       resolveFeatureIconColor,
       resolveFeatureTextStyle,
     };

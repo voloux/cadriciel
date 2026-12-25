@@ -10,6 +10,7 @@ import {
   VectorCanvas,
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { ButtonRadiusResolver } from "../../../shared/index.js";
 import { BackToTopController } from "../controllers/back_to_top_controller.js";
@@ -178,7 +179,7 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
                   : undefined,
               }}
             >
-              <Icon name="arrow-up" size={18} />
+              <Icon name="arrow-up" size={TextScaleResolver.resolve(tokens, 18)} />
             </TextPrimitive>
           </SurfaceFrame>
         </MotionView>

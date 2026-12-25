@@ -61,7 +61,7 @@ export function DataTableExpandButton(props: DataTableExpandButtonProps): ReactE
             : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
         }}
       >
-        <Icon color={schemeTokens.foregroundMuted} mirrorInRtl name="chevron-right" size={14} />
+        <Icon color={schemeTokens.foregroundMuted} mirrorInRtl name="chevron-right" size="sm" />
       </Box>
     </PressablePrimitive>
   );

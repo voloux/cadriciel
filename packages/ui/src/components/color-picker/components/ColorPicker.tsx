@@ -17,6 +17,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -342,8 +343,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 28,
-                height: 28,
+                width: TextScaleResolver.resolveRoom(tokens, 28),
+                height: TextScaleResolver.resolveRoom(tokens, 28),
                 padding: 0,
                 borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                 ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
@@ -370,7 +371,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                       : undefined,
                 }}
               >
-                <Icon name={copied ? "check-lg" : "copy"} size={14} />
+                <Icon name={copied ? "check-lg" : "copy"} size="sm" />
               </Box>
             </PressablePrimitive>
             {supportsEyeDropper ? (
@@ -388,8 +389,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: 28,
-                  height: 28,
+                  width: TextScaleResolver.resolveRoom(tokens, 28),
+                  height: TextScaleResolver.resolveRoom(tokens, 28),
                   padding: 0,
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
@@ -402,7 +403,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-eyedropper` : undefined}
                 type="button"
               >
-                <Icon name="eyedropper" size={14} />
+                <Icon name="eyedropper" size="sm" />
               </PressablePrimitive>
             ) : null}
           </Box>

@@ -1,3 +1,5 @@
+import { TextScaleResolver } from "@voloux/ui/tokens";
+
 import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
@@ -10,12 +12,16 @@ import type { SurfaceInteractionState } from "@voloux/ui/surface";
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class DatePickerStyleResolver {
-  static resolveWrapperStyle(uiFontFamily: string, style?: PrimitiveStyle): PrimitiveStyle {
+  static resolveWrapperStyle(
+    tokens: CompiledTokenSet,
+    uiFontFamily: string,
+    style?: PrimitiveStyle,
+  ): PrimitiveStyle {
     const base: PrimitiveStyle = {
       position: "relative",
       display: "inline-flex",
       flexDirection: "column",
-      width: 240,
+      width: TextScaleResolver.resolveRoom(tokens, 240),
       fontFamily: uiFontFamily,
     };
     if (style !== undefined) {

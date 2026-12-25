@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
@@ -299,7 +299,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
 
     const diffMarkerBaseStyle: PrimitiveStyle = {
       display: "inline-block",
-      width: 14,
+      width: TextScaleResolver.resolve(tokens, 14),
       flexShrink: 0,
     };
 

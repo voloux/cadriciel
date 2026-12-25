@@ -32,9 +32,9 @@ export function Spinner(props: SpinnerProps): ReactElement {
   const trackColor = TonalFillResolver.resolve(schemeTokens, "medium", tone);
 
   const [state] = useMvcController<SpinnerState, SpinnerController>(
-    () => new SpinnerController({ variant, size }),
+    () => new SpinnerController({ variant, size, tokens }),
     (instance) => {
-      instance.syncOptions({ variant, size });
+      instance.syncOptions({ variant, size, tokens });
     },
   );
 

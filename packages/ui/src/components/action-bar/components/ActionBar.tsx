@@ -18,7 +18,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
@@ -238,7 +238,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
             style={{
               flexShrink: 0,
               width: dividerWidth,
-              height: 18,
+              height: TextScaleResolver.resolveRoom(tokens, 18),
               backgroundColor: schemeTokens.borderSubtle,
             }}
           />
@@ -311,7 +311,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
                     }}
                     type="button"
                   >
-                    <Icon color={schemeTokens.foreground} name="three-dots" size={16} />
+                    <Icon color={schemeTokens.foreground} name="three-dots" size="md" />
                   </PressablePrimitive>
                 }
               />
@@ -357,7 +357,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
             <Icon
               color={state.clearHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted}
               name="x-lg"
-              size={16}
+              size="md"
             />
           </PressablePrimitive>
         </SurfaceFrame>

@@ -5,6 +5,7 @@ import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, ScrollViewPrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
@@ -201,7 +202,9 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
             style={styles.pullRefreshStyle}
             testId={props.testId !== undefined ? `${props.testId}-pull-refresh` : undefined}
           >
-            {refreshing ? <Spinner size={14} tone="brand" /> : null}
+            {refreshing ? (
+              <Spinner size={TextScaleResolver.resolve(tokens, 14)} tone="brand" />
+            ) : null}
             <TextPrimitive as="span" style={styles.pullRefreshTextStyle}>
               {pullLabel}
             </TextPrimitive>

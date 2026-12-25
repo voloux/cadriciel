@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
@@ -132,7 +132,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         color = schemeTokens.ramps.danger.step11;
       }
       return {
-        width: 12,
+        width: TextScaleResolver.resolve(tokens, 12),
         color,
         fontFamily: monoFont,
         fontVariantNumeric: "tabular-nums",

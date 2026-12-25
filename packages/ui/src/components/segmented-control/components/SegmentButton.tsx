@@ -133,7 +133,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
             as="span"
             style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}
           >
-            <IconSlot icon={option.icon} size={14} />
+            <IconSlot icon={option.icon} size="sm" />
           </Box>
         ) : null}
         {config.typography.preventWeightShift ? (

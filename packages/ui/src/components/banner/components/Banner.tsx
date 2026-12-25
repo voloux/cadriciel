@@ -4,7 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
+import { ColorSpaceController, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -198,9 +198,12 @@ export function Banner(props: BannerProps): ReactElement | null {
                 }}
               >
                 {props.icon !== undefined ? (
-                  <IconSlot icon={props.icon} size={18} />
+                  <IconSlot icon={props.icon} size={TextScaleResolver.resolve(tokens, 18)} />
                 ) : (
-                  <Icon name={BannerController.resolveBannerIcon(tone)} size={18} />
+                  <Icon
+                    name={BannerController.resolveBannerIcon(tone)}
+                    size={TextScaleResolver.resolve(tokens, 18)}
+                  />
                 )}
               </Box>
               <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
@@ -265,7 +268,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    height: 30,
+                    height: TextScaleResolver.resolveRoom(tokens, 30),
                     paddingInline: 10,
                     paddingBlock: 4,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -329,8 +332,8 @@ export function Banner(props: BannerProps): ReactElement | null {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 28,
-                    height: 28,
+                    width: TextScaleResolver.resolveRoom(tokens, 28),
+                    height: TextScaleResolver.resolveRoom(tokens, 28),
                     padding: 0,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
@@ -347,7 +350,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                   testId={props.testId !== undefined ? `${props.testId}-dismiss` : undefined}
                   type="button"
                 >
-                  <Icon name="x-lg" size={16} />
+                  <Icon name="x-lg" size="md" />
                 </PressablePrimitive>
               ) : null}
             </Box>

@@ -262,8 +262,9 @@ export class InteractiveSurfaceController extends BaseController<
     pressEffect: string,
   ): CSSProperties | Record<string, unknown> | undefined {
     const needsOverflow = pressEffect === "ripple" && !layout.hasOverflow;
-    const { hasWidth, hasHeight, isStretchable } = layout;
-    if (!needsOverflow && !hasWidth && !hasHeight && !isStretchable) {
+    const { buttonLayout, hasWidth, hasHeight, isStretchable } = layout;
+    const isLimited = "minWidth" in buttonLayout || "maxWidth" in buttonLayout;
+    if (!needsOverflow && !hasWidth && !hasHeight && !isStretchable && !isLimited) {
       return layout.strippedFrameStyle;
     }
     const base: Record<string, unknown> =
@@ -273,6 +274,9 @@ export class InteractiveSurfaceController extends BaseController<
       base.width = "100%";
     } else if (isStretchable) {
       base.flexGrow = 1;
+    }
+    if (isLimited) {
+      base.minWidth = 0;
     }
     if (hasHeight) {
       base.height = "100%";

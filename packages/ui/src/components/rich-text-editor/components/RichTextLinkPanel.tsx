@@ -78,7 +78,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
         style={RichTextEditorStyleResolver.panelStyle(tokens, schemeTokens)}
         testId={testIdFor("preview")}
       >
-        <Icon name="link-45deg" size={14} />
+        <Icon name="link-45deg" size="sm" />
         <TextPrimitive
           as="span"
           style={RichTextEditorStyleResolver.linkHrefStyle(tokens, schemeTokens)}
@@ -93,7 +93,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
           target="_blank"
           testId={testIdFor("open")}
         >
-          <Icon name="box-arrow-up-right" size={12} />
+          <Icon name="box-arrow-up-right" size="xs" />
           <TextPrimitive as="span">Open</TextPrimitive>
         </PressablePrimitive>
         {editable ? (

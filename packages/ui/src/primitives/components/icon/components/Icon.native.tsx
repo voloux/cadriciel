@@ -29,7 +29,7 @@ export function Icon(props: IconProps): ReactNode {
     explicitDefaults?.defaultSize ??
     volouxCtx?.config.icons.defaultSize ??
     IconController.DEFAULT_SIZE;
-  const size = IconController.resolveSize(props.size, fallbackSize);
+  const size = IconController.resolveSize(props.size, fallbackSize, volouxCtx?.tokens);
 
   let toneColor: string | undefined;
   if (props.tone !== undefined && volouxCtx !== null) {

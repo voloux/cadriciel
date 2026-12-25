@@ -1,4 +1,4 @@
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 
@@ -10,8 +10,12 @@ import type { CompiledTokenSet, SchemeTokenSet, SemanticTone } from "@voloux/ui/
 import type { CalendarNavDirection } from "../types/calendar_nav_direction.js";
 
 export class CalendarStyleResolver {
-  /** The width of one month. */
-  static readonly MONTH_WIDTH = 280;
+  static readonly #MONTH_WIDTH = 280;
+
+  /** The width of one month: seven days, or the title between its arrows. */
+  static resolveMonthWidth(tokens: CompiledTokenSet): number {
+    return TextScaleResolver.resolveRoom(tokens, CalendarStyleResolver.#MONTH_WIDTH);
+  }
 
   static resolveRootStyle(options: {
     readonly config: ResolvedVolouxConfig;
@@ -23,7 +27,8 @@ export class CalendarStyleResolver {
       display: "flex",
       flexDirection: "column",
       gap: options.tokens.spacing["2"] ?? 8,
-      width: CalendarStyleResolver.MONTH_WIDTH,
+      width: CalendarStyleResolver.resolveMonthWidth(options.tokens),
+      maxWidth: "100%",
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),
       color: options.schemeTokens.foreground,

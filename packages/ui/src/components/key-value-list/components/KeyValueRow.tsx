@@ -4,7 +4,7 @@ import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -117,7 +117,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               paddingInline: 8,
-              height: 20,
+              height: TextScaleResolver.resolveRoom(tokens, 20),
               fontFamily,
               fontSize: tokens.typography.xs.fontSize,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
@@ -151,8 +151,8 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 24,
-              height: 24,
+              width: TextScaleResolver.resolveRoom(tokens, 24),
+              height: TextScaleResolver.resolveRoom(tokens, 24),
               padding: 0,
               margin: 0,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -188,7 +188,10 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
                     : undefined,
               }}
             >
-              <Icon name={copied ? "check-lg" : "copy"} size={13} />
+              <Icon
+                name={copied ? "check-lg" : "copy"}
+                size={TextScaleResolver.resolve(tokens, 13)}
+              />
             </Box>
           </PressablePrimitive>
         ) : null}

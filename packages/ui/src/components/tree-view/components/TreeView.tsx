@@ -10,6 +10,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -395,8 +396,8 @@ export function TreeView(props: TreeViewProps): ReactElement {
                   }
                 }}
                 style={{
-                  width: 20,
-                  height: 20,
+                  width: TextScaleResolver.resolveRoom(tokens, 20),
+                  height: TextScaleResolver.resolveRoom(tokens, 20),
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -407,7 +408,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                 }
               >
                 {isNodeLoading ? (
-                  <Spinner size={12} />
+                  <Spinner size={TextScaleResolver.resolve(tokens, 12)} />
                 ) : (
                   <Box
                     ariaHidden
@@ -426,7 +427,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                       color={schemeTokens.foregroundMuted}
                       mirrorInRtl
                       name="chevron-right"
-                      size={14}
+                      size="sm"
                     />
                   </Box>
                 )}
@@ -437,7 +438,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
 
             {node.icon !== undefined ? (
               <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-                <IconSlot icon={node.icon} size={16} />
+                <IconSlot icon={node.icon} size="md" />
               </Box>
             ) : null}
 

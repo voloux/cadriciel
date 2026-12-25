@@ -22,7 +22,7 @@ export function Example() {
 | Name        | Type                             | Default     | Description                                                              |
 | ----------- | -------------------------------- | ----------- | ------------------------------------------------------------------------ |
 | `variant`   | `SpinnerVariant`                 | `"ring"`    | Visual layout variant for the component                                  |
-| `size`      | `"sm" \| "md" \| "lg" \| number` | `"md"`      | Control sizing step scaled by active geometry density                    |
+| `size`      | `"sm" \| "md" \| "lg" \| number` | `"md"`      | Named sizes follow the text, numbers are pixels                          |
 | `tone`      | `SemanticTone`                   | `"brand"`   | Semantic color ramp applied to background, border, and foreground tokens |
 | `ariaLabel` | `string`                         | `"Loading"` | Accessible label exposed to assistive technologies                       |
 | `id`        | `string`                         | `undefined` | Explicit element identifier used for label association and DOM targeting |

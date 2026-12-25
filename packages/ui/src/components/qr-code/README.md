@@ -22,7 +22,7 @@ export function Example() {
 | Name              | Type                | Default     | Description                                                              |
 | ----------------- | ------------------- | ----------- | ------------------------------------------------------------------------ |
 | `value`           | `string`            | Required    | Controlled value of the component                                        |
-| `size`            | `number`            | `undefined` | Control sizing step scaled by active geometry density                    |
+| `size`            | `number`            | `undefined` | Width and height in pixels                                               |
 | `errorCorrection` | `QrErrorCorrection` | `undefined` | Configures error correction behavior                                     |
 | `rounded`         | `boolean`           | `undefined` | Configures rounded behavior                                              |
 | `logo`            | `ReactNode`         | `undefined` | Configures logo behavior                                                 |

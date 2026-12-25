@@ -116,7 +116,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
               {state.streaming ? "Reasoning..." : "Reasoning"}
             </TextPrimitive>
             <Box ariaHidden as="span" style={styles.reasoningChevronStyle}>
-              <Icon color={styles.mutedColor} name="chevron-down" size={14} />
+              <Icon color={styles.mutedColor} name="chevron-down" size="sm" />
             </Box>
           </PressablePrimitive>
           {reasoningCollapsible.isMounted ? (
@@ -162,7 +162,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-tool-${tool.id}` : undefined}
               >
                 <Box ariaHidden key={`${tool.id}-${tool.status}`} style={toolStyles.iconWrapStyle}>
-                  <Icon color={toolStyles.statusColor} name={toolIconName} size={12} />
+                  <Icon color={toolStyles.statusColor} name={toolIconName} size="xs" />
                 </Box>
                 <TextPrimitive as="span" style={toolStyles.nameStyle}>
                   {tool.name}
@@ -266,7 +266,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-copy` : undefined}
             type="button"
           >
-            <Icon color={styles.mutedColor} name={copied ? "check-lg" : "copy"} size={12} />
+            <Icon color={styles.mutedColor} name={copied ? "check-lg" : "copy"} size="xs" />
             <TextPrimitive as="span" style={styles.actionTextStyle}>
               {copied ? messages.copied : messages.copy}
             </TextPrimitive>
@@ -294,7 +294,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
               testId={props.testId !== undefined ? `${props.testId}-regenerate` : undefined}
               type="button"
             >
-              <Icon color={styles.mutedColor} name="arrow-clockwise" size={12} />
+              <Icon color={styles.mutedColor} name="arrow-clockwise" size="xs" />
               <TextPrimitive as="span" style={styles.actionTextStyle}>
                 Regenerate
               </TextPrimitive>
@@ -329,7 +329,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                 }
                 type="button"
               >
-                <Icon color={styles.positiveIconColor} name="hand-thumbs-up" size={12} />
+                <Icon color={styles.positiveIconColor} name="hand-thumbs-up" size="xs" />
                 <TextPrimitive as="span" style={styles.positiveTextStyle}>
                   Helpful
                 </TextPrimitive>
@@ -360,7 +360,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
                 }
                 type="button"
               >
-                <Icon color={styles.negativeIconColor} name="hand-thumbs-down" size={12} />
+                <Icon color={styles.negativeIconColor} name="hand-thumbs-down" size="xs" />
                 <TextPrimitive as="span" style={styles.negativeTextStyle}>
                   Needs work
                 </TextPrimitive>

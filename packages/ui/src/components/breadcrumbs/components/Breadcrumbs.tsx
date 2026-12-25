@@ -18,7 +18,7 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
@@ -72,7 +72,9 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     ],
     gap: itemGap,
     overflowButtonWidth:
-      BreadcrumbsStyleResolver.ELLIPSIS_WIDTH + itemGap + BreadcrumbsStyleResolver.SEPARATOR_SIZE,
+      BreadcrumbsStyleResolver.resolveEllipsisWidth(tokens) +
+      itemGap +
+      BreadcrumbsStyleResolver.resolveSeparatorSize(tokens),
   });
   const fittingCount = Math.max(2, overflow.visibleCount);
   const isTooWide = props.maxItems === undefined && fittingCount < props.items.length;
@@ -145,7 +147,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
               color={schemeTokens.foregroundMuted}
               mirrorInRtl={false}
               name={chevronName}
-              size={BreadcrumbsStyleResolver.SEPARATOR_SIZE}
+              size={BreadcrumbsStyleResolver.resolveSeparatorSize(tokens)}
             />
           )
         }
@@ -173,7 +175,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         >
           {item.icon !== undefined ? (
             <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-              <IconSlot icon={item.icon} size={14} />
+              <IconSlot icon={item.icon} size="sm" />
             </TextPrimitive>
           ) : null}
           <TextPrimitive
@@ -229,7 +231,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         >
           {item.icon !== undefined ? (
             <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-              <IconSlot icon={item.icon} size={14} />
+              <IconSlot icon={item.icon} size="sm" />
             </TextPrimitive>
           ) : null}
           <TextPrimitive
@@ -264,7 +266,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
       >
         {item.icon !== undefined ? (
           <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-            <IconSlot icon={item.icon} size={14} />
+            <IconSlot icon={item.icon} size="sm" />
           </Box>
         ) : null}
         <TextPrimitive
@@ -368,8 +370,8 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    minWidth: BreadcrumbsStyleResolver.ELLIPSIS_WIDTH,
-                    height: 24,
+                    minWidth: BreadcrumbsStyleResolver.resolveEllipsisWidth(tokens),
+                    height: TextScaleResolver.resolveRoom(tokens, 24),
                     paddingInline: tokens.spacing["1"] ?? 4,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     borderWidth: 0,
@@ -395,7 +397,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                         : schemeTokens.foregroundMuted
                     }
                     name="three-dots"
-                    size={16}
+                    size="md"
                   />
                 </PressablePrimitive>
 

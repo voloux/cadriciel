@@ -385,7 +385,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                     <Icon
                       color={styles.onMediaText}
                       name={state.playing ? "pause-fill" : "play-fill"}
-                      size={14}
+                      size="sm"
                     />
                   </Box>
                 </PressablePrimitive>
@@ -399,7 +399,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-skip-back` : undefined}
                   type="button"
                 >
-                  <Icon color={styles.onMediaText} mirrorInRtl name="skip-backward" size={14} />
+                  <Icon color={styles.onMediaText} mirrorInRtl name="skip-backward" size="sm" />
                 </PressablePrimitive>
 
                 <PressablePrimitive
@@ -411,7 +411,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-skip-forward` : undefined}
                   type="button"
                 >
-                  <Icon color={styles.onMediaText} mirrorInRtl name="skip-forward" size={14} />
+                  <Icon color={styles.onMediaText} mirrorInRtl name="skip-forward" size="sm" />
                 </PressablePrimitive>
 
                 <Box
@@ -456,7 +456,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                     color={styles.onMediaText}
                     mirrorInRtl
                     name={state.isMuted ? "volume-mute" : "volume-up"}
-                    size={14}
+                    size="sm"
                   />
                 </PressablePrimitive>
 
@@ -542,7 +542,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   <Icon
                     color={styles.onMediaText}
                     name={state.isFullscreen ? "fullscreen-exit" : "arrows-fullscreen"}
-                    size={14}
+                    size="sm"
                   />
                 </PressablePrimitive>
               </Box>

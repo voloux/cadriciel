@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from "react";
 
 import { useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { useVolouxConfig } from "@voloux/ui/surface";
+import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
@@ -27,6 +28,7 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
     onSelectPeriod,
   } = props;
 
+  const tokens = useVolouxTokens();
   const semiboldWeight = FontWeightStyleResolver.resolve(
     useVolouxConfig().typography.weights.semibold,
   );
@@ -73,7 +75,7 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
         padding: 2,
         borderRadius,
         backgroundColor: trackBackgroundColor,
-        height: 36,
+        height: TextScaleResolver.resolveRoom(tokens, 36),
         boxSizing: "border-box",
         touchAction: periodSwipe.touchAction,
       }}
@@ -123,8 +125,8 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              minWidth: 32,
-              height: 32,
+              minWidth: TextScaleResolver.resolveRoom(tokens, 32),
+              height: TextScaleResolver.resolveRoom(tokens, 32),
               paddingInline,
               borderRadius: Math.max(0, borderRadius - 2),
               borderWidth: 0,

@@ -1,6 +1,7 @@
 import { MotionView } from "@voloux/ui/motion";
 import { TextPrimitive } from "@voloux/ui/primitives";
-import { InteractiveSurface, useVolouxConfig } from "@voloux/ui/surface";
+import { InteractiveSurface, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
 import { IconSlot, UiLabelStyleResolver } from "../../../shared/index.js";
@@ -30,6 +31,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
   } = props;
 
   const config = useVolouxConfig();
+  const tokens = useVolouxTokens();
   const staggerIndex = exiting ? Math.max(0, totalCount - 1 - index) : index;
   const staggerDelay = useStaggerDelay(staggerIndex, {
     stepMs: exiting ? 30 : 45,
@@ -76,7 +78,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
         tone={action.tone ?? "neutral"}
       >
         <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-          <IconSlot icon={action.icon} size={18} />
+          <IconSlot icon={action.icon} size={TextScaleResolver.resolve(tokens, 18)} />
         </TextPrimitive>
         <TextPrimitive
           as="span"

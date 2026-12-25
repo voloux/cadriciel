@@ -17,7 +17,7 @@ export function Example() {
 | Name          | Type                                     | Default     | Description                                                              |
 | ------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------ |
 | `name`        | `BootstrapIconName`                      | Required    | Form field or icon identifier name                                       |
-| `size`        | `IconSize`                               | `undefined` | Control sizing step scaled by active geometry density                    |
+| `size`        | `IconSize`                               | `undefined` | Named sizes follow the text, numbers are pixels                          |
 | `color`       | `string`                                 | `undefined` | Configures color behavior                                                |
 | `tone`        | `SemanticTone`                           | `undefined` | Semantic color ramp applied to background, border, and foreground tokens |
 | `rotate`      | `0 \| 90 \| 180 \| 270 \| (number & {})` | `undefined` | Configures rotate behavior                                               |

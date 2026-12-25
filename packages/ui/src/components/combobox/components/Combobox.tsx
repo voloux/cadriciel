@@ -19,7 +19,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useOptionWindow } from "../../../hooks/use-option-window/index.js";
@@ -383,8 +383,8 @@ export function Combobox(props: ComboboxProps): ReactElement {
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
-            width: 24,
-            height: 24,
+            width: TextScaleResolver.resolveRoom(tokens, 24),
+            height: TextScaleResolver.resolveRoom(tokens, 24),
             padding: 0,
             borderWidth: 0,
             backgroundColor: "transparent",
@@ -399,7 +399,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
             style={{ display: "inline-flex", alignItems: "center" }}
             tier="micro"
           >
-            <Icon name="chevron-down" size={14} />
+            <Icon name="chevron-down" size="sm" />
           </MotionView>
         </PressablePrimitive>
       </SurfaceFrame>
@@ -584,7 +584,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                             <Icon
                               color={schemeTokens.ramps.brand.step11}
                               name="check-lg"
-                              size={14}
+                              size="sm"
                             />
                           ) : null}
                         </PressablePrimitive>
@@ -621,7 +621,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
                     testId={props.testId !== undefined ? `${props.testId}-create` : undefined}
                     type="button"
                   >
-                    <Icon name="plus-lg" size={14} />
+                    <Icon name="plus-lg" size="sm" />
                     <TextPrimitive
                       as="span"
                       style={{

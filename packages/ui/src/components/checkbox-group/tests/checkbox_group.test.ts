@@ -12,11 +12,37 @@ import {
   CheckboxGroupModel,
 } from "../../../../dist/components/checkbox-group/index.js";
 
+import type { CheckboxGroupProps } from "../../../../dist/components/checkbox-group/index.js";
+
 const SAMPLE_OPTIONS = [
   { value: "email", label: "Email" },
   { value: "sms", label: "SMS" },
   { value: "push", label: "Push" },
 ];
+
+/** Space below the label and between the parts under it. */
+const readGroup = (props: Partial<CheckboxGroupProps>): readonly string[] => {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(CheckboxGroup, {
+        label: "News",
+        options: [{ value: "a", label: "Weekly" }],
+        testId: "news",
+        ...props,
+      }),
+    ),
+  );
+  try {
+    const legend = tree.container.querySelector("legend");
+    const content = legend?.nextElementSibling;
+    assert.ok(legend !== null && content instanceof globalThis.HTMLElement);
+    return [legend.style.marginBottom, content.style.gap];
+  } finally {
+    tree.unmount();
+  }
+};
 
 await describe("CheckboxGroup", async () => {
   await it("orchestrates multi-select and select-all tri-state", () => {
@@ -186,5 +212,12 @@ await describe("CheckboxGroup", async () => {
     controller.toggleOption("b");
     assert.deepEqual(controller.getState().values, ["c", "a"]);
     assert.equal(snapshots.length, 2);
+  });
+
+  await it("keeps the same distance to its label as a radio group", () => {
+    assert.deepEqual(readGroup({}), ["10px", "12px"]);
+    assert.deepEqual(readGroup({ description: "Pick any." }), ["4px", "12px"]);
+    // The gap of the consumer applies below the label, where it did before.
+    assert.deepEqual(readGroup({ style: { gap: 20 } }), ["10px", "20px"]);
   });
 });

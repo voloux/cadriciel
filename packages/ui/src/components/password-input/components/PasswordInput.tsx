@@ -350,7 +350,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
           testId={props.testId !== undefined ? `${props.testId}-toggle` : undefined}
           type="button"
         >
-          <Icon name={revealed ? "eye-slash" : "eye"} size={16} />
+          <Icon name={revealed ? "eye-slash" : "eye"} size="md" />
         </PressablePrimitive>
       </SurfaceFrame>
 

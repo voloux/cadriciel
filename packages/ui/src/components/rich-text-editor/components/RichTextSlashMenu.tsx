@@ -2,6 +2,7 @@ import { useRef } from "react";
 
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useVolouxContext } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
@@ -77,7 +78,7 @@ export function RichTextSlashMenu(props: RichTextSlashMenuProps): ReactElement {
                   ariaHidden
                   style={RichTextEditorStyleResolver.slashIconStyle(tokens, schemeTokens)}
                 >
-                  <Icon name={item.icon} size={15} />
+                  <Icon name={item.icon} size={TextScaleResolver.resolve(tokens, 15)} />
                 </Box>
                 <Box style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                   <TextPrimitive

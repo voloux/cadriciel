@@ -152,7 +152,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
                   : undefined,
               }}
             >
-              <Icon name="chevron-down" size={14} />
+              <Icon name="chevron-down" size="sm" />
             </TextPrimitive>
           </SurfaceFrame>
         </PressablePrimitive>

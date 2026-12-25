@@ -1,9 +1,14 @@
 import { useCollapsible } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, TextSlot, UiLabelStyleResolver } from "../../../shared/index.js";
+import {
+  FirstLineStyleResolver,
+  FontWeightStyleResolver,
+  TextSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { TIMELINE_NODE_SIZE } from "../constants/timeline_node_size.js";
 import { TimelineStyleResolver } from "../styles/timeline_style_resolver.js";
 import { resolveTimelineNodeStatusLabel } from "../utils/resolve_timeline_node_status_label.js";
@@ -40,18 +45,21 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
   const connectorColor =
     status === "completed" ? schemeTokens.ramps[tone].step9 : schemeTokens.borderSubtle;
 
+  const nodeSize = TextScaleResolver.resolve(tokens, TIMELINE_NODE_SIZE);
+  const dotSize = TextScaleResolver.resolve(tokens, 8);
+
   let nodeIcon: ReactElement | null = null;
   if (status === "completed") {
-    nodeIcon = <Icon name="check-lg" size={12} />;
+    nodeIcon = <Icon name="check-lg" size="xs" />;
   } else if (status === "error") {
-    nodeIcon = <Icon name="exclamation-circle" size={12} />;
+    nodeIcon = <Icon name="exclamation-circle" size="xs" />;
   } else if (status === "active") {
     nodeIcon = (
       <Box
         as="span"
         style={{
-          width: 8,
-          height: 8,
+          width: dotSize,
+          height: dotSize,
           borderRadius: tokens.radii.full,
           backgroundColor: schemeTokens.ramps[tone].step9,
         }}
@@ -80,7 +88,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
           flexDirection: isHorizontal ? "row" : "column",
           alignItems: "center",
           alignSelf: isHorizontal ? undefined : "stretch",
-          width: isHorizontal ? "100%" : TIMELINE_NODE_SIZE,
+          width: isHorizontal ? "100%" : nodeSize,
           flexShrink: 0,
         }}
       >
@@ -96,8 +104,8 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              width: TIMELINE_NODE_SIZE,
-              height: TIMELINE_NODE_SIZE,
+              width: nodeSize,
+              height: nodeSize,
               flexShrink: 0,
               boxSizing: "border-box",
               boxShadow:
@@ -139,6 +147,9 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
           flex: 1,
           minWidth: 0,
           paddingBottom: !isHorizontal && !isLast ? (tokens.spacing["4"] ?? 16) : 0,
+          ...(isHorizontal
+            ? undefined
+            : FirstLineStyleResolver.resolveText(tokens.typography.sm.lineHeight, nodeSize)),
         }}
       >
         <Box
@@ -238,7 +249,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                     : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                 }}
               >
-                <Icon name="chevron-down" size={12} />
+                <Icon name="chevron-down" size="xs" />
               </Box>
             </PressablePrimitive>
 

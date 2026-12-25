@@ -12,6 +12,7 @@ import {
   useClipboard,
 } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { InlineCodeController } from "../controllers/inline_code_controller.js";
 import { InlineCodeStyleResolver } from "../styles/inline_code_style_resolver.js";
@@ -100,7 +101,11 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
             style={styles.copiedBadgeStyle}
             testId={props.testId !== undefined ? `${props.testId}-copied` : undefined}
           >
-            <Icon color={schemeTokens.ramps.success.step11} name="check-lg" size={10} />
+            <Icon
+              color={schemeTokens.ramps.success.step11}
+              name="check-lg"
+              size={TextScaleResolver.resolve(tokens, 10)}
+            />
             <TextPrimitive as="span" style={styles.copiedTextStyle}>
               {state.copiedLabel}
             </TextPrimitive>
