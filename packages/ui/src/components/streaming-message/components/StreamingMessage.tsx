@@ -12,6 +12,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@vol
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { FoldStyleResolver } from "../../../shared/index.js";
 import { StreamingMessageController } from "../controllers/streaming_message_controller.js";
 import { StreamingMessageStyleResolver } from "../styles/streaming_message_style_resolver.js";
 import { resolveToolStatusLabel } from "../utils/resolve_tool_status_label.js";
@@ -121,7 +122,7 @@ export function StreamingMessage(props: StreamingMessageProps): ReactElement {
           </PressablePrimitive>
           {reasoningCollapsible.isMounted ? (
             <Box style={styles.reasoningGridStyle}>
-              <Box style={styles.reasoningInnerStyle}>
+              <Box style={FoldStyleResolver.resolveInner(reasoningCollapsible.isSettled)}>
                 <TextPrimitive
                   as="p"
                   style={styles.reasoningBodyStyle}

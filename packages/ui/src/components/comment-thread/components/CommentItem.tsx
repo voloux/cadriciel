@@ -7,6 +7,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
+import { FoldStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { TextField } from "../../text-field/index.js";
 import { CommentItemController } from "../controllers/comment_item_controller.js";
@@ -253,7 +254,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
                   transition: repliesCollapsible.containerStyle.transition,
                 }}
               >
-                <Box style={styles.repliesInnerStyle}>
+                <Box style={FoldStyleResolver.resolveInner(repliesCollapsible.isSettled)}>
                   <Box as="ul" style={styles.repliesListStyle}>
                     {replies.map((reply, replyIdx) => (
                       <CommentItem

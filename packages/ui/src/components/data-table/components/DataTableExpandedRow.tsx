@@ -2,7 +2,7 @@ import { useCollapsible } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import { useVolouxTokens } from "@voloux/ui/surface";
 
-import { BorderStyleResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, FoldStyleResolver } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -30,7 +30,7 @@ export function DataTableExpandedRow(props: DataTableExpandedRowProps): ReactEle
           : "none",
       }}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
+      <Box style={FoldStyleResolver.resolveInner(collapsible.isSettled)}>
         <Box
           style={{
             padding,

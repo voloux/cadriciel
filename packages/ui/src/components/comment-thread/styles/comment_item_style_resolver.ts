@@ -260,7 +260,6 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         color: schemeTokens.ramps.brand.step11,
         ...UiLabelStyleResolver.resolveButton(config),
       },
-      repliesInnerStyle: { overflow: "hidden", minHeight: 0 },
       repliesListStyle: {
         listStyle: "none",
         margin: 0,

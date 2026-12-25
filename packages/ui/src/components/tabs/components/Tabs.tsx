@@ -12,6 +12,7 @@ import {
 } from "@voloux/ui/surface";
 import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { useContentFit } from "../../../hooks/use-content-fit/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
@@ -119,6 +120,9 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     orientation,
     reducedMotion: isMotionReduced,
   });
+
+  // Tabs that do not fit scroll, which would cut off the shadow of the selected one.
+  const isFitting = useContentFit(tabListRef);
 
   const canSwipePanels = props.swipeable === true && !isVertical && items.length > 1;
   const panelSwipe = useSwipeGesture({
@@ -385,6 +389,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
       indicatorElement = (
         <SurfaceFrame
           distinct
+          elevated={isVertical || isFitting}
           emphasis={indicatorEmphasis}
           radius={indicatorRadius}
           style={{
@@ -430,7 +435,8 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
           variant === "underline" && isVertical ? BorderStyleResolver.resolveWidth(tokens) : 0,
         borderInlineEndColor:
           variant === "underline" && isVertical ? schemeTokens.borderSubtle : undefined,
-        overflowX: isVertical ? undefined : "auto",
+        overflowX: isVertical || isFitting ? undefined : "auto",
+        minWidth: 0,
         width: fullWidth && !isVertical ? "100%" : undefined,
       }}
       testId={props.testId !== undefined ? `${props.testId}-tablist` : undefined}

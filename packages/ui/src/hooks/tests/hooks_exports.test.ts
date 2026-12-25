@@ -5,6 +5,7 @@ import { useActiveOptionScroll } from "../../../dist/hooks/use-active-option-scr
 import { useAdaptivePresentation } from "../../../dist/hooks/use-adaptive-presentation/index.js";
 import { useAnchoredPanel } from "../../../dist/hooks/use-anchored-panel/index.js";
 import { useBodyScrollLock } from "../../../dist/hooks/use-body-scroll-lock/index.js";
+import { useContentFit } from "../../../dist/hooks/use-content-fit/index.js";
 import { useControlledOpen } from "../../../dist/hooks/use-controlled-open/index.js";
 import { useDoubleTap } from "../../../dist/hooks/use-double-tap/index.js";
 import { useFloatingPosition } from "../../../dist/hooks/use-floating-position/index.js";
@@ -55,6 +56,7 @@ await describe("root hooks exports", async () => {
       ["useAdaptivePresentation", useAdaptivePresentation],
       ["useAnchoredPanel", useAnchoredPanel],
       ["useBodyScrollLock", useBodyScrollLock],
+      ["useContentFit", useContentFit],
       ["useControlledOpen", useControlledOpen],
       ["useFloatingPosition", useFloatingPosition],
       ["useFocusVisibleModality", useFocusVisibleModality],

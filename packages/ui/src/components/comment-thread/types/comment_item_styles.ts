@@ -25,7 +25,6 @@ export interface CommentItemStyles {
   readonly repliesColumnStyle: PrimitiveStyle;
   readonly hiddenRepliesButtonStyle: PrimitiveStyle;
   readonly hiddenRepliesTextStyle: PrimitiveStyle;
-  readonly repliesInnerStyle: PrimitiveStyle;
   readonly repliesListStyle: PrimitiveStyle;
   readonly resolveReactionButtonStyle: (reacted: boolean) => PrimitiveStyle;
   readonly resolveReactionBumpStyle: (reacted: boolean) => PrimitiveStyle;

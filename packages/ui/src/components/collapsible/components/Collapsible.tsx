@@ -8,6 +8,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  FoldStyleResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
   TextSlot,
@@ -239,7 +240,7 @@ export function Collapsible(props: CollapsibleProps): ReactElement {
           }}
           testId={testId !== undefined ? `${testId}-content` : undefined}
         >
-          <Box style={{ overflow: "hidden", minHeight: 0 }}>
+          <Box style={FoldStyleResolver.resolveInner(collapsible.isSettled)}>
             <MotionView
               opacity={collapsible.isExpanded ? 1 : 0}
               style={{

@@ -11,7 +11,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { UiLabelStyleResolver } from "../../../shared/index.js";
+import { FoldStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 import { TableOfContentsController } from "../controllers/table_of_contents_controller.js";
 import { TableOfContentsStyleResolver } from "../styles/table_of_contents_style_resolver.js";
 
@@ -189,7 +189,7 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
             : undefined
         }
       >
-        <Box style={isCompact ? { overflow: "hidden", minHeight: 0 } : undefined}>
+        <Box style={isCompact ? FoldStyleResolver.resolveInner(collapsible.isSettled) : undefined}>
           {!isCompact || collapsible.isMounted ? (
             <Box
               ref={listContainerRef}

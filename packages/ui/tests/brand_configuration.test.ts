@@ -7,6 +7,7 @@ import { DomTestController } from "@voloux/test-utils";
 
 import { ConfigController, validPresets } from "../dist/config/index.js";
 import {
+  Accordion,
   ActionBar,
   Alert,
   AlertDialog,
@@ -26,6 +27,7 @@ import {
   Chip,
   Coachmark,
   CodeBlock,
+  Collapsible,
   ColorPicker,
   Combobox,
   CommandPalette,
@@ -38,6 +40,7 @@ import {
   DurationPicker,
   EmptyState,
   FilterBar,
+  FormField,
   Heading,
   KeyValueList,
   Link,
@@ -77,10 +80,11 @@ import {
   Text,
   TextArea,
   TextField,
-  TimePicker,
   Timeline,
+  TimePicker,
   Toast,
   TopAppBar,
+  TreeView,
   VolouxProvider,
 } from "../dist/index.js";
 import {
@@ -1033,6 +1037,67 @@ await describe("@voloux/ui brand configuration", async () => {
         }
       },
     );
+  });
+
+  await it("lets shadows and focus rings reach past parts that have unfolded", () => {
+    const button = createElement("button", { type: "button" }, "Inside");
+    const branch = { id: "a", label: "A", children: [{ id: "b", label: "Inside" }] };
+    const parts: ReadonlyArray<readonly [string, ReactElement]> = [
+      ["Alert", createElement(Alert, { title: "Inside" })],
+      ["Banner", createElement(Banner, { title: "Inside" })],
+      ["Collapsible", createElement(Collapsible, { defaultOpen: true, trigger: "More" }, button)],
+      [
+        "Accordion",
+        createElement(Accordion, {
+          defaultOpenIds: ["a"],
+          items: [{ id: "a", title: "A", content: button }],
+        }),
+      ],
+      ["FormField hint", createElement(FormField, { label: "Name", hint: "Inside" })],
+      ["FormField error", createElement(FormField, { label: "Name", error: "Inside" })],
+      ["TreeView", createElement(TreeView, { nodes: [branch], defaultExpandedIds: ["a"] })],
+      [
+        "StreamingMessage",
+        createElement(StreamingMessage, {
+          content: "Done",
+          defaultReasoningExpanded: true,
+          reasoning: "Inside",
+        }),
+      ],
+      [
+        "TableOfContents",
+        createElement(TableOfContents, {
+          compact: true,
+          defaultExpanded: true,
+          items: [{ id: "a", label: "Inside", depth: 1 }],
+        }),
+      ],
+      [
+        "Sidebar",
+        createElement(Sidebar, {
+          sections: [
+            { id: "s", title: "S", collapsible: true, items: [{ id: "a", label: "Inside" }] },
+          ],
+        }),
+      ],
+    ];
+    for (const [name, part] of parts) {
+      withBrand({}, part, (page) => {
+        const folds: string[] = [];
+        let box = findByText(page, "Inside").parentElement;
+        while (box !== null) {
+          if (box.parentElement?.style.gridTemplateRows === "1fr") {
+            folds.push(box.style.overflow);
+          }
+          box = box.parentElement;
+        }
+        assert.ok(folds.length > 0, `${name} can fold`);
+        assert.ok(
+          folds.every((overflow) => overflow === "visible"),
+          `${name}: ${folds.join(", ")}`,
+        );
+      });
+    }
   });
 
   await it("gives controls a width of their own where nothing else does", () => {

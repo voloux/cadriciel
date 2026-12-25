@@ -1,6 +1,8 @@
 import { useCollapsible } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 
+import { FoldStyleResolver } from "../../../shared/index.js";
+
 import type { ReactElement } from "react";
 
 import type { SidebarCollapsibleProps } from "../types/sidebar_collapsible_props.js";
@@ -19,7 +21,7 @@ export function SidebarCollapsible(props: SidebarCollapsibleProps): ReactElement
         transition: collapsible.containerStyle.transition,
       }}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>{props.children}</Box>
+      <Box style={FoldStyleResolver.resolveInner(collapsible.isSettled)}>{props.children}</Box>
     </Box>
   );
 }

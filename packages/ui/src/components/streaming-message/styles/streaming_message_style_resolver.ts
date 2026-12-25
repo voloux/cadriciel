@@ -202,7 +202,6 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         opacity: reasoningExpanded ? 1 : 0,
         transition: reasoningTransition,
       },
-      reasoningInnerStyle: { overflow: "hidden", minHeight: 0 },
       reasoningBodyStyle: {
         margin: 0,
         fontFamily: sansFont,

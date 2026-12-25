@@ -13,6 +13,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   BorderStyleResolver,
   ButtonRadiusResolver,
+  FoldStyleResolver,
   FontWeightStyleResolver,
   IconSlot,
   SurfaceEffectsResolver,
@@ -144,7 +145,7 @@ export function Banner(props: BannerProps): ReactElement | null {
         width: "100%",
       }}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
+      <Box style={FoldStyleResolver.resolveInner(dismissCollapsible.isSettled)}>
         <Box
           ariaLabel={props.ariaLabel}
           ariaLive="polite"

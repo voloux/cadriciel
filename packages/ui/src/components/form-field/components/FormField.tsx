@@ -8,6 +8,7 @@ import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/sur
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
   DomInteractionController,
+  FoldStyleResolver,
   FontWeightStyleResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -309,7 +310,7 @@ export function FormField(props: FormFieldProps): ReactElement {
                       : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
                   }}
                 >
-                  <Box style={{ overflow: "hidden", minHeight: 0 }}>
+                  <Box style={FoldStyleResolver.resolveInner(errorCollapsible.isSettled)}>
                     <TextPrimitive
                       as="p"
                       id={state.errorId}
@@ -344,7 +345,7 @@ export function FormField(props: FormFieldProps): ReactElement {
                       : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
                   }}
                 >
-                  <Box style={{ overflow: "hidden", minHeight: 0 }}>
+                  <Box style={FoldStyleResolver.resolveInner(hintCollapsible.isSettled)}>
                     <TextPrimitive
                       as="p"
                       id={state.hintId}

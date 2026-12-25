@@ -29,6 +29,7 @@ export { FillHeightStyleResolver } from "./styles/fill_height_style_resolver.js"
 export { ControlLabelStyleResolver } from "./styles/control_label_style_resolver.js";
 export { FirstLineStyleResolver } from "./styles/first_line_style_resolver.js";
 export { FittedWidthStyleResolver } from "./styles/fitted_width_style_resolver.js";
+export { FoldStyleResolver } from "./styles/fold_style_resolver.js";
 export { FontWeightStyleResolver } from "./styles/font_weight_style_resolver.js";
 export { HeadingTextStyleResolver } from "./styles/heading_text_style_resolver.js";
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";

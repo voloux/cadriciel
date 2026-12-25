@@ -11,6 +11,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import {
   ButtonRadiusResolver,
   FirstLineStyleResolver,
+  FoldStyleResolver,
   FontWeightStyleResolver,
   IconSlot,
   SurfaceEffectsResolver,
@@ -114,7 +115,7 @@ export function Alert(props: AlertProps): ReactElement | null {
         transition: dismissCollapsible.containerStyle.transition,
       }}
     >
-      <Box style={{ overflow: "hidden", minHeight: 0 }}>
+      <Box style={FoldStyleResolver.resolveInner(dismissCollapsible.isSettled)}>
         <Box
           ariaLabel={props.ariaLabel}
           id={props.id}
@@ -337,7 +338,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                     transition: detailsCollapsible.containerStyle.transition,
                   }}
                 >
-                  <Box style={{ overflow: "hidden", minHeight: 0 }}>
+                  <Box style={FoldStyleResolver.resolveInner(detailsCollapsible.isSettled)}>
                     {detailsCollapsible.isMounted ? (
                       <Box
                         style={{

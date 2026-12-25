@@ -4,11 +4,12 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  estimateWordWidth,
   FirstLineStyleResolver,
+  FoldStyleResolver,
   FontWeightStyleResolver,
   TextSlot,
   UiLabelStyleResolver,
-  estimateWordWidth,
 } from "../../../shared/index.js";
 import { TIMELINE_NODE_SIZE } from "../constants/timeline_node_size.js";
 import { TimelineStyleResolver } from "../styles/timeline_style_resolver.js";
@@ -280,7 +281,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                     : "grid-template-rows var(--vx-motion-duration-base) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
                 }}
               >
-                <Box style={{ overflow: "hidden", minHeight: 0 }}>
+                <Box style={FoldStyleResolver.resolveInner(detailsCollapsible.isSettled)}>
                   <SurfaceFrame
                     emphasis="soft"
                     id={detailsId}

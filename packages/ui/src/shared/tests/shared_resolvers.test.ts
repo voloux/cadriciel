@@ -19,6 +19,7 @@ import {
   findClosestNodeIndex,
   FirstLineStyleResolver,
   FittedWidthStyleResolver,
+  FoldStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   LineNumberStyleResolver,
@@ -363,6 +364,12 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       width: "min(240px, 100%)",
       maxWidth: "100%",
     });
+  });
+
+  await it("cuts off what a folding row holds only while the row moves", () => {
+    const base = { flexShrink: 0, minWidth: 0, minHeight: 0 };
+    assert.deepEqual(FoldStyleResolver.resolveInner(false), { ...base, overflow: "hidden" });
+    assert.deepEqual(FoldStyleResolver.resolveInner(true), { ...base, overflow: "visible" });
   });
 
   await it("estimates how wide the longest word of a text is", () => {
