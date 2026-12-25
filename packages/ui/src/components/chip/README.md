@@ -27,7 +27,7 @@ export function Example() {
 | `tone`               | `SemanticTone`   | Derived                             | Semantic color ramp applied to background, border, and foreground tokens |
 | `disabled`           | `boolean`        | `undefined`                         | Disables interaction and applies muted visual styling when `true`        |
 | `accessibleDisabled` | `boolean`        | `undefined`                         | Keeps the disabled control focusable via `aria-disabled`                 |
-| `leadingIcon`        | `ReactNode`      | `undefined`                         | Icon node rendered before the primary label                              |
+| `leadingIcon`        | `ReactNode`      | `undefined`                         | Icon name or node rendered before the primary label                      |
 | `onPress`            | `(() => void)`   | `undefined`                         | Callback invoked on primary pointer click or keyboard activation         |
 | `onRemove`           | `(() => void)`   | `undefined`                         | Callback invoked on remove                                               |
 | `removeAriaLabel`    | `string`         | `formatMessage(messages.removeItem` | Configures remove aria label behavior                                    |

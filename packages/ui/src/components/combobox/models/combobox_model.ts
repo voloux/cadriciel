@@ -1,14 +1,11 @@
 import { BaseModel, FuzzyMatcher } from "@voloux/ui/core";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { ComboboxOption } from "../types/combobox_option.js";
 import type { ComboboxState } from "../types/combobox_state.js";
 
 export class ComboboxModel extends BaseModel<ComboboxState> {
-  static readonly DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 240, height: 40 };
-
   #options: readonly ComboboxOption[];
   #controlled: boolean;
   #trackedValue: string | undefined;
@@ -37,7 +34,6 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
       value: options.initialValue,
       ...derived,
       open: false,
-      anchorRect: ComboboxModel.DEFAULT_ANCHOR_RECT,
       focused: false,
       disabled: options.disabled === true,
       invalid: options.invalid === true,
@@ -244,7 +240,7 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     return created;
   }
 
-  setQueryAndOpen(nextText: string, anchorRect: BoundingRect): void {
+  setQueryAndOpen(nextText: string): void {
     this.updateState((prev) => {
       if (prev.disabled) {
         return prev;
@@ -257,11 +253,11 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
         loading: prev.loading,
         creatable: prev.creatable,
       });
-      return { ...prev, ...derived, open: true, anchorRect };
+      return { ...prev, ...derived, open: true };
     });
   }
 
-  openDropdown(anchorRect?: BoundingRect, activeIndex?: number): void {
+  openDropdown(activeIndex?: number): void {
     this.updateState((prev) => {
       const nextActiveIndex = activeIndex ?? prev.activeIndex;
       const derived = ComboboxModel.#deriveQueryState({
@@ -272,7 +268,7 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
         loading: prev.loading,
         creatable: prev.creatable,
       });
-      return { ...prev, ...derived, open: true, anchorRect: anchorRect ?? prev.anchorRect };
+      return { ...prev, ...derived, open: true };
     });
   }
 
@@ -294,10 +290,10 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     });
   }
 
-  setFocused(focused: boolean, anchorRect?: BoundingRect): void {
+  setFocused(focused: boolean): void {
     this.updateState((prev) => {
       if (focused && !prev.disabled) {
-        return { ...prev, focused: true, open: true, anchorRect: anchorRect ?? prev.anchorRect };
+        return { ...prev, focused: true, open: true };
       }
       return !prev.focused ? prev : { ...prev, focused: false };
     });

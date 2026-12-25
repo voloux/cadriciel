@@ -2,10 +2,8 @@ import { TemporalController } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { formatIsoDate, parseIsoDate } from "../../calendar/index.js";
-import { defaultAnchorRect } from "../constants/default_anchor_rect.js";
 import { DatePickerModel } from "../models/date_picker_model.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 
 import type { DatePickerKeyEvent } from "../types/date_picker_key_event.js";
@@ -18,32 +16,6 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
       modelOrOptions instanceof DatePickerModel
         ? modelOrOptions
         : new DatePickerModel(modelOrOptions),
-    );
-  }
-
-  static readAnchorRect(node: unknown): BoundingRect {
-    if (DatePickerController.#hasBoundingRect(node)) {
-      const rect = node.getBoundingClientRect();
-      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-    }
-    return defaultAnchorRect;
-  }
-
-  static #hasBoundingRect(
-    node: unknown,
-  ): node is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
     );
   }
 
@@ -139,8 +111,8 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     DomInteractionController.focusDomElement(context.triggerNode);
   }
 
-  openOverlay(containerNode: unknown): void {
-    this.model.openWithAnchor(DatePickerController.readAnchorRect(containerNode));
+  openOverlay(): void {
+    this.model.openAtSelection();
   }
 
   closeOverlay(): void {
@@ -150,7 +122,6 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
   handleToggle(context: {
     readonly disabled: boolean;
     readonly readOnly: boolean;
-    readonly containerNode: unknown;
     readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
   }): void {
     if (context.disabled || context.readOnly) {
@@ -160,17 +131,13 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     if (this.model.getState().open) {
       this.closeOverlay();
     } else {
-      this.openOverlay(context.containerNode);
+      this.openOverlay();
     }
   }
 
   handleKeyDown(
     event: DatePickerKeyEvent,
-    context: {
-      readonly disabled: boolean;
-      readonly readOnly: boolean;
-      readonly containerNode: unknown;
-    },
+    context: { readonly disabled: boolean; readonly readOnly: boolean },
   ): void {
     if (context.disabled || context.readOnly) {
       return;
@@ -183,17 +150,13 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     }
     if ((event.key === "ArrowDown" || event.key === "Enter") && !open) {
       event.preventDefault();
-      this.openOverlay(context.containerNode);
+      this.openOverlay();
     }
   }
 
   handleTriggerKeyDown(
     event: DatePickerKeyEvent,
-    context: {
-      readonly disabled: boolean;
-      readonly readOnly: boolean;
-      readonly containerNode: unknown;
-    },
+    context: { readonly disabled: boolean; readonly readOnly: boolean },
   ): void {
     if (event.key !== "Enter") {
       this.handleKeyDown(event, context);

@@ -78,8 +78,8 @@ _Source: `packages/ui/src/primitives/components/icon/types/icon_props.ts` and `p
 Override icon rendering or defaults for an entire subtree using `IconAdapterContext` and `IconDefaultsContext` from `@voloux/ui` or `@voloux/ui/primitives`:
 
 - **`IconDefaultsContext`:** Supply default `defaultSize`, `color`, `strokeWidth`, `lineCap`, or `opticalWeightMatch` values without wrapping every `Icon` instance.
-- **`IconAdapterContext`:** Provide a `{ renderIcon }` adapter to delegate icon rendering to a custom SVG set, native symbol library, or `react-native-svg` renderer.
-- **String icon slots via `IconSlot`:** Component props that accept an icon slot (such as `Button`, `Alert`, or `Banner`) render through the shared `IconSlot` component. Passing a `BootstrapIconName` string (such as `"check-circle"`), a structural icon alias, or a custom React node renders consistently without boilerplate JSX.
+- **`IconAdapterContext`:** Provide a `{ renderIcon }` adapter to delegate icon rendering to a custom SVG set, native symbol library, or `react-native-svg` renderer. The adapter receives `name`, `size`, `color`, `ariaLabel`, `testId`, and the `strokeWidth` and `lineCap` of the brand, so an outline set can follow the `icons` axis. `Icon` applies `rotate`, `flip`, `spin`, `mirrorInRtl`, and `style` around the result, so an adapter only draws the icon.
+- **String icon slots via `IconSlot`:** Every component prop that accepts an icon (such as `leadingIcon` of `Button`, `icon` of `Alert`, or the items of menus and navigation) renders through the shared `IconSlot` component. Passing a `BootstrapIconName` string (such as `"check-circle"`), a structural icon alias, or a custom React node renders consistently without boilerplate JSX.
 
 ## Global Control Shapes and Component Defaults
 
@@ -336,7 +336,11 @@ export function LocalizedApp({ children }: { readonly children: React.ReactNode 
 }
 ```
 
-Setting `layout.direction` to `"rtl"` (or `"auto"` with `dir="rtl"`) flips horizontal keyboard navigation across tabs, menus, sliders, trees, and calendars, mirrors directional icons when `icons.autoMirrorDirectionalIcons` is `true`, and relies on CSS logical properties throughout.
+Setting `layout.direction` to `"rtl"` (or `"auto"` with `dir="rtl"`) flips horizontal keyboard navigation across tabs, menus, sliders, trees, and calendars, mirrors directional icons when `icons.autoMirrorDirectionalIcons` is `true`, and relies on CSS logical properties throughout. On React Native the setting mirrors the layout as well, whatever the language of the device.
+
+- **Kept from left to right:** Code and diffs with their line numbers, clock times in `TimePicker`, the keys of `PinPad`, one-time codes, phone numbers and dial codes, keyboard shortcuts, hex colors, coordinates, and counters such as `+3`.
+- **Mirrored icons:** Arrows, chevrons, and icons that show a direction of reading, such as `send`, `list-ul`, and `text-indent-left`. Checks, clocks, and media controls keep their shape. Set `mirrorInRtl` on an `Icon` to decide yourself.
+- **Mixed languages:** Pass `dir="auto"` to `TextPrimitive` for a name or message that may be in another language, and `dir="ltr"` for a code or a signed number of your own.
 
 ## Semantic Testing Harnesses
 

@@ -12,7 +12,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ButtonRadiusResolver, FontWeightStyleResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, FontWeightStyleResolver, IconSlot } from "../../../shared/index.js";
 import { EMPTY_SWIPE_ACTIONS } from "../constants/empty_swipe_actions.js";
 import { SWIPE_REBOUND_TRANSITION } from "../constants/swipe_rebound_transition.js";
 import { SwipeableRowController } from "../controllers/swipeable_row_controller.js";
@@ -117,7 +117,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
                   : undefined,
             }}
           >
-            {action.icon}
+            <IconSlot icon={action.icon} size={18} />
           </Box>
         ) : null}
         <TextPrimitive

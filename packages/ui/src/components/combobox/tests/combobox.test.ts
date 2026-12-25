@@ -191,7 +191,7 @@ await describe("Combobox", async () => {
       },
     });
 
-    controller.handleChangeText("Solid", null);
+    controller.handleChangeText("Solid");
     assert.equal(controller.getState().showCreateRow, true);
     controller.triggerCreate();
     assert.deepEqual(created, ["Solid"]);

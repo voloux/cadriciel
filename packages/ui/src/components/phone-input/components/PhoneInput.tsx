@@ -14,13 +14,17 @@ import {
   SurfaceFrame,
   useColorScheme,
   useSurfaceContent,
+  useVolouxContext,
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  AnchoredPanel,
   BorderStyleResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
@@ -45,6 +49,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const { direction } = useVolouxContext();
   const schemeTokens = tokens[scheme];
   const formField = useContext(FormFieldContext);
   const generatedId = useId();
@@ -137,9 +142,11 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
     }
   }, [pickerOpen]);
 
+  const selectedIndex = filteredCountries.indexOf(selectedCountry);
+
   const handleTogglePicker = useCallback((): void => {
-    controller.handleTogglePicker();
-  }, [controller]);
+    controller.handleTogglePicker(selectedIndex);
+  }, [controller, selectedIndex]);
 
   const handleSelectCountry = useCallback(
     (country: PhoneCountry): void => {
@@ -157,9 +164,9 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
   const handleTriggerKeyDown = useCallback(
     (event: { readonly key: string; readonly preventDefault: () => void }): void => {
-      controller.handleTriggerKeyDown(event, searchRef.current);
+      controller.handleTriggerKeyDown(event, searchRef.current, selectedIndex);
     },
-    [controller],
+    [controller, selectedIndex],
   );
 
   const { ref: forwardedRef } = props;
@@ -205,7 +212,17 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   }, [fontFamily, props.style]);
 
   const controlHeight = tokens.controlHeights.md;
-  const activeCountry = filteredCountries[activeOptionIndex];
+  const activeCountry = pickerOpen ? filteredCountries[activeOptionIndex] : undefined;
+  const activeOptionId =
+    activeCountry !== undefined ? `${listboxId}-${activeCountry.code}` : undefined;
+  useActiveOptionScroll({ containerRef, activeOptionId });
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: pickerOpen,
+    offset: tokens.spacing["1"] ?? 4,
+    zIndex: config.layout.zIndex.dropdown,
+  });
+  const panelPadding = tokens.spacing["2"] ?? 8;
   const fontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
   const lineHeight = `${String(Math.round(fontSize * 1.4))}px`;
 
@@ -251,9 +268,9 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
             display: "inline-flex",
             flexDirection: "row",
             alignItems: "center",
-            gap: 4,
-            paddingBlock: 4,
-            paddingInline: 6,
+            gap: tokens.spacing["1"] ?? 4,
+            paddingBlock: tokens.spacing["1"] ?? 4,
+            paddingInline: tokens.spacing["1.5"] ?? 6,
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             borderWidth: 0,
             backgroundColor: "transparent",
@@ -283,6 +300,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
           </TextPrimitive>
           <TextPrimitive
             as="span"
+            dir="ltr"
             style={{
               fontFamily,
               fontSize,
@@ -325,6 +343,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
           ariaLabel={props.ariaLabel ?? "Phone number"}
           ariaRequired={formField?.required === true ? true : undefined}
           autoComplete="tel-national"
+          dir="ltr"
           disabled={isDisabled}
           id={inputId}
           inputMode="tel"
@@ -344,6 +363,8 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
             fontSize,
             lineHeight,
             fontVariantNumeric: "tabular-nums",
+            // The number reads from left to right everywhere, but stays next to its country code.
+            textAlign: direction === "rtl" ? "right" : "left",
             color: fieldTokens.foreground,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
@@ -352,202 +373,214 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       </SurfaceFrame>
 
       {pickerOpen ? (
-        <SurfaceFrame
-          emphasis="soft"
-          radius={ComponentTokenOverrideResolver.resolveRadius(
-            tokens,
-            "popoverRadius",
-            tokens.radii.md,
-          )}
-          style={{
-            position: "absolute",
-            top: "100%",
-            insetInline: 0,
-            marginTop: 4,
-            zIndex: config.layout.zIndex.dropdown,
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-            padding: 8,
-            transformOrigin: "top center",
-            animation: reducedMotion
-              ? undefined
-              : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-          }}
-          testID={props.testId !== undefined ? `${props.testId}-country-list` : undefined}
-          tier="floating"
-        >
-          <Box
-            style={{
-              display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingBlock: 6,
-              paddingInline: 6,
-              borderWidth: 0,
-              borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
-              borderStyle: "solid",
-              borderColor: schemeTokens.borderSubtle,
-            }}
-          >
-            <Box
-              ariaHidden
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                color: schemeTokens.foregroundMuted,
-                flexShrink: 0,
-              }}
-            >
-              <Icon name="search" size={14} />
-            </Box>
-            <TextInputPrimitive
-              ariaActiveDescendant={
-                activeCountry !== undefined ? `${listboxId}-${activeCountry.code}` : undefined
-              }
-              ariaControls={listboxId}
-              ariaExpanded
-              ariaLabel="Search country"
-              inputType="search"
-              onChangeText={(nextQuery) => {
-                controller.setSearchQuery(nextQuery);
-              }}
-              onKeyDown={handlePickerKeyDown}
-              placeholder={props.searchPlaceholder ?? "Search country or dial code..."}
-              ref={searchRef}
-              role="combobox"
-              style={{
-                flex: 1,
-                width: "100%",
-                minWidth: 0,
-                boxSizing: "border-box",
-                padding: 0,
-                borderWidth: 0,
-                outline: "none",
-                fontFamily,
-                fontSize: tokens.typography.sm.fontSize,
-                backgroundColor: "transparent",
-                color: schemeTokens.foreground,
-              }}
-              testId={props.testId !== undefined ? `${props.testId}-country-search` : undefined}
-              value={searchQuery}
-            />
-          </Box>
-
-          <Box
-            ariaLabel="Countries"
-            id={listboxId}
-            role="listbox"
+        <AnchoredPanel keepsFocus onRequestClose={closePicker} position={panelPosition}>
+          <SurfaceFrame
+            emphasis="soft"
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
             style={{
               display: "flex",
               flexDirection: "column",
-              gap: 2,
-              maxHeight: 200,
-              overflowY: "auto",
+              gap: tokens.spacing["1.5"] ?? 6,
+              maxHeight: panelPosition.maxHeight,
+              boxSizing: "border-box",
+              padding: panelPadding,
+              transformOrigin: panelPosition.transformOrigin,
+              animation: reducedMotion
+                ? undefined
+                : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
             }}
+            testID={props.testId !== undefined ? `${props.testId}-country-list` : undefined}
+            tier="floating"
           >
-            {filteredCountries.map((country, index) => {
-              const isSelected = country.code === selectedCountry.code;
-              const isHighlighted = index === activeOptionIndex;
-              return (
-                <PressablePrimitive
-                  ariaSelected={isSelected}
-                  id={`${listboxId}-${country.code}`}
-                  key={country.code}
-                  onHoverIn={() => {
-                    controller.setActiveOptionIndex(index);
-                  }}
-                  onPress={() => {
-                    handleSelectCountry(country);
-                  }}
-                  role="option"
-                  // Options are reached through the search field (aria-activedescendant),
-                  // not by tabbing through every country.
-                  tabIndex={-1}
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    paddingBlock: 6,
-                    paddingInline: 8,
-                    borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
-                      tokens,
-                      "popoverRadius",
-                      tokens.radii.md,
-                      8,
-                    ),
-                    borderWidth: 0,
-                    backgroundColor:
-                      isSelected || isHighlighted
-                        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
-                        : "transparent",
-                    cursor: "pointer",
-                  }}
-                  testId={
-                    props.testId !== undefined
-                      ? `${props.testId}-country-${country.code}`
-                      : undefined
-                  }
-                  type="button"
-                >
-                  <Box
+            <Box
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: tokens.spacing["1.5"] ?? 6,
+                paddingBlock: tokens.spacing["1.5"] ?? 6,
+                paddingInline: tokens.spacing["1.5"] ?? 6,
+                borderWidth: 0,
+                borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
+                borderStyle: "solid",
+                borderColor: schemeTokens.borderSubtle,
+              }}
+            >
+              <Box
+                ariaHidden
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  color: schemeTokens.foregroundMuted,
+                  flexShrink: 0,
+                }}
+              >
+                <Icon name="search" size={14} />
+              </Box>
+              <TextInputPrimitive
+                ariaActiveDescendant={activeOptionId}
+                ariaControls={listboxId}
+                ariaExpanded
+                ariaLabel="Search country"
+                inputType="search"
+                onChangeText={(nextQuery) => {
+                  controller.setSearchQuery(nextQuery);
+                }}
+                onKeyDown={handlePickerKeyDown}
+                placeholder={props.searchPlaceholder ?? "Search country or dial code..."}
+                ref={searchRef}
+                role="combobox"
+                style={{
+                  flex: 1,
+                  width: "100%",
+                  minWidth: 0,
+                  boxSizing: "border-box",
+                  padding: 0,
+                  borderWidth: 0,
+                  outline: "none",
+                  fontFamily,
+                  fontSize: tokens.typography.sm.fontSize,
+                  backgroundColor: "transparent",
+                  color: schemeTokens.foreground,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-country-search` : undefined}
+                value={searchQuery}
+              />
+            </Box>
+
+            <Box
+              ariaLabel="Countries"
+              id={listboxId}
+              role="listbox"
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: tokens.spacing["0.5"] ?? 2,
+                minHeight: 0,
+                maxHeight: 200,
+                overflowY: "auto",
+              }}
+              tabIndex={-1}
+            >
+              {filteredCountries.map((country, index) => {
+                const isSelected = country.code === selectedCountry.code;
+                let backgroundColor = "transparent";
+                if (index === activeOptionIndex) {
+                  backgroundColor = TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
+                } else if (isSelected) {
+                  backgroundColor = TonalFillResolver.resolve(schemeTokens);
+                }
+                return (
+                  <PressablePrimitive
+                    ariaSelected={isSelected}
+                    id={`${listboxId}-${country.code}`}
+                    key={country.code}
+                    onHoverIn={() => {
+                      controller.setActiveOptionIndex(index);
+                    }}
+                    onPress={() => {
+                      handleSelectCountry(country);
+                    }}
+                    role="option"
+                    // Options are reached through the search field (aria-activedescendant),
+                    // not by tabbing through every country.
+                    tabIndex={-1}
                     style={{
-                      display: "inline-flex",
+                      display: "flex",
                       flexDirection: "row",
                       alignItems: "center",
-                      gap: 8,
+                      justifyContent: "space-between",
+                      gap: tokens.spacing["2"] ?? 8,
+                      flexShrink: 0,
+                      paddingBlock: tokens.spacing["1.5"] ?? 6,
+                      paddingInline: tokens.spacing["2"] ?? 8,
+                      borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+                        tokens,
+                        "popoverRadius",
+                        tokens.radii.md,
+                        panelPadding,
+                      ),
+                      borderWidth: 0,
+                      backgroundColor,
+                      cursor: "pointer",
                     }}
+                    testId={
+                      props.testId !== undefined
+                        ? `${props.testId}-country-${country.code}`
+                        : undefined
+                    }
+                    type="button"
                   >
-                    <TextPrimitive
-                      as="span"
+                    <Box
                       style={{
                         display: "inline-flex",
+                        flexDirection: "row",
                         alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: TonalFillResolver.resolve(schemeTokens),
-                        color: schemeTokens.foregroundMuted,
-                        fontFamily: monoFontFamily,
-                        ...MicroTextStyleResolver.resolve(tokens),
-                        fontWeight: FontWeightStyleResolver.resolve(
-                          config.typography.weights.semibold,
-                        ),
-                        letterSpacing: "0.04em",
-                        paddingBlock: 2,
-                        paddingInline: 5,
-                        borderRadius: tokens.radii.xs,
+                        gap: tokens.spacing["2"] ?? 8,
+                        minWidth: 0,
                       }}
                     >
-                      {country.flag ?? country.code}
-                    </TextPrimitive>
+                      <TextPrimitive
+                        as="span"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor: TonalFillResolver.resolve(schemeTokens),
+                          color: schemeTokens.foregroundMuted,
+                          fontFamily: monoFontFamily,
+                          ...MicroTextStyleResolver.resolve(tokens),
+                          fontWeight: FontWeightStyleResolver.resolve(
+                            config.typography.weights.semibold,
+                          ),
+                          letterSpacing: "0.04em",
+                          paddingBlock: 2,
+                          paddingInline: 5,
+                          borderRadius: tokens.radii.xs,
+                        }}
+                      >
+                        {country.flag ?? country.code}
+                      </TextPrimitive>
+                      <TextPrimitive
+                        as="span"
+                        style={{
+                          fontFamily,
+                          fontSize: tokens.typography.sm.fontSize,
+                          lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                          fontWeight: FontWeightStyleResolver.resolve(
+                            isSelected
+                              ? config.typography.weights.semibold
+                              : config.typography.weights.regular,
+                          ),
+                          color: schemeTokens.foreground,
+                        }}
+                      >
+                        {country.name}
+                      </TextPrimitive>
+                    </Box>
                     <TextPrimitive
                       as="span"
+                      dir="ltr"
                       style={{
                         fontFamily,
                         fontSize: tokens.typography.sm.fontSize,
-                        color: schemeTokens.foreground,
+                        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                        fontVariantNumeric: "tabular-nums",
+                        color: schemeTokens.foregroundMuted,
                       }}
                     >
-                      {country.name}
+                      {country.dialCode}
                     </TextPrimitive>
-                  </Box>
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontFamily,
-                      fontSize: tokens.typography.sm.fontSize,
-                      fontVariantNumeric: "tabular-nums",
-                      color: schemeTokens.foregroundMuted,
-                    }}
-                  >
-                    {country.dialCode}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              );
-            })}
-          </Box>
-        </SurfaceFrame>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+          </SurfaceFrame>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

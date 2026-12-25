@@ -363,7 +363,9 @@ export function StatCard(props: StatCardProps): ReactElement {
                 tone={deltaTone}
                 weight="semibold"
               >
-                {delta}
+                <TextPrimitive as="span" dir="auto">
+                  {delta}
+                </TextPrimitive>
               </Text>
             </SurfaceFrame>
           ) : null}

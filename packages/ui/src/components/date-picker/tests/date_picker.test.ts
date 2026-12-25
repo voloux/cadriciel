@@ -148,6 +148,37 @@ await describe("DatePicker", async () => {
     }
   });
 
+  await it("shows the calendar in a sheet at the bottom edge on phones, as wide as the sheet", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", layout: { adaptivePresentation: "native-style" } } },
+        createElement(DatePicker, { defaultValue: "2026-03-10", testId: "sheet" }),
+      ),
+    );
+    try {
+      act(() => {
+        tree.getByTestId("sheet-trigger").click();
+      });
+      const grid = tree.query('[role="grid"]');
+      assert.ok(grid !== null);
+      const placed = tree
+        .queryAll("div")
+        .find((node) => node.style.position === "fixed" && node.contains(grid));
+      assert.ok(placed !== undefined);
+      assert.equal(placed.style.bottom, "0px");
+      const widths: string[] = [];
+      for (let node = grid.parentElement; node !== null && node !== placed;) {
+        widths.push(node.style.width);
+        node = node.parentElement;
+      }
+      assert.ok(widths.includes("100%"), widths.join(" "));
+      assert.ok(!widths.some((width) => /^\d+px$/u.test(width)), widths.join(" "));
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders cleanly during SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(
@@ -208,7 +239,7 @@ await describe("DatePicker", async () => {
     assert.equal(controller.commitDate("2026-03-18"), true);
     assert.equal(controller.getState().selectedIso, "2026-03-18");
 
-    controller.openOverlay(null);
+    controller.openOverlay();
     assert.equal(controller.getState().open, true);
     controller.closeOverlay();
     assert.equal(controller.getState().open, false);

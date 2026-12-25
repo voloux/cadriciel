@@ -353,7 +353,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
                     {selectedMarker.description}
                   </TextPrimitive>
                 ) : null}
-                <TextPrimitive as="span" style={styles.detailCoordsStyle}>
+                <TextPrimitive as="span" dir="ltr" style={styles.detailCoordsStyle}>
                   {`${selectedMarker.lat.toFixed(4)}, ${selectedMarker.lng.toFixed(4)}`}
                 </TextPrimitive>
               </Box>

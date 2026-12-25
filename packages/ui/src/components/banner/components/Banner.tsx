@@ -14,6 +14,7 @@ import {
   BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  IconSlot,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { BannerController } from "../controllers/banner_controller.js";
@@ -195,7 +196,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                 }}
               >
                 {props.icon !== undefined ? (
-                  props.icon
+                  <IconSlot icon={props.icon} size={18} />
                 ) : (
                   <Icon name={BannerController.resolveBannerIcon(tone)} size={18} />
                 )}

@@ -1,10 +1,5 @@
 import { BaseModel } from "@voloux/ui/core";
 
-import { defaultEllipsisRect } from "../constants/default_ellipsis_rect.js";
-import { defaultMenuRect } from "../constants/default_menu_rect.js";
-
-import type { BoundingRect } from "@voloux/ui/core";
-
 import type { BreadcrumbItem } from "../types/breadcrumb_item.js";
 import type { BreadcrumbsModelOptions } from "../types/breadcrumbs_model_options.js";
 import type { BreadcrumbsState } from "../types/breadcrumbs_state.js";
@@ -24,8 +19,6 @@ export class BreadcrumbsModel extends BaseModel<BreadcrumbsState> {
       ellipsisHovered: false,
       hoveredHiddenKey: null,
       focusedHiddenIndex: 0,
-      anchorRect: defaultEllipsisRect,
-      floatingRect: defaultMenuRect,
       leadingItems: partitioned.leadingItems,
       hiddenItems: partitioned.hiddenItems,
       trailingItems: partitioned.trailingItems,
@@ -136,28 +129,6 @@ export class BreadcrumbsModel extends BaseModel<BreadcrumbsState> {
   setFocusedHiddenIndex(focusedHiddenIndex: number): void {
     this.updateState((prev) =>
       prev.focusedHiddenIndex === focusedHiddenIndex ? prev : { ...prev, focusedHiddenIndex },
-    );
-  }
-
-  setAnchorRect(anchorRect: BoundingRect): void {
-    this.updateState((prev) =>
-      prev.anchorRect.x === anchorRect.x &&
-      prev.anchorRect.y === anchorRect.y &&
-      prev.anchorRect.width === anchorRect.width &&
-      prev.anchorRect.height === anchorRect.height
-        ? prev
-        : { ...prev, anchorRect },
-    );
-  }
-
-  setFloatingRect(floatingRect: BoundingRect): void {
-    this.updateState((prev) =>
-      prev.floatingRect.x === floatingRect.x &&
-      prev.floatingRect.y === floatingRect.y &&
-      prev.floatingRect.width === floatingRect.width &&
-      prev.floatingRect.height === floatingRect.height
-        ? prev
-        : { ...prev, floatingRect },
     );
   }
 }

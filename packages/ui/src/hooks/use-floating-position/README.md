@@ -20,10 +20,14 @@ export function Example() {
 
 ## Parameters and Return Value
 
-| Parameter    | Type                          | Default  | Description                               |
-| ------------ | ----------------------------- | -------- | ----------------------------------------- |
-| `options`    | `FloatingPositionHookOptions` | Required | Configuration options object for the hook |
-| Return value | `FloatingPositionHookResult`  | None     | Value returned by `useFloatingPosition`   |
+| Parameter              | Type                          | Default  | Description                                                                        |
+| ---------------------- | ----------------------------- | -------- | ---------------------------------------------------------------------------------- |
+| `options`              | `FloatingPositionHookOptions` | Required | Configuration options object for the hook                                          |
+| `options.anchorRect`   | `BoundingRect \| null`        | Required | Place of the anchor in the window, or `null` as long as it is not measured         |
+| `options.coversAnchor` | `boolean`                     | `false`  | Lets the popup cover its anchor, so that it can use the whole height of the window |
+| Return value           | `FloatingPositionHookResult`  | None     | Position, side, transform origin, and `CSS` variables of the popup                 |
+| `result.maxHeight`     | `number`                      | None     | Tallest that the popup may get to stay in the window                               |
+| `result.needsScroll`   | `boolean`                     | None     | `true` when the popup is that tall, so that its content has to scroll              |
 
 _Source: `packages/ui/src/hooks/use-floating-position/use_floating_position.ts`._
 

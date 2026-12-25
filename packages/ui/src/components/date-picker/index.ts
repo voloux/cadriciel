@@ -1,6 +1,5 @@
 export { DatePicker } from "./components/DatePicker.js";
 export { DatePickerActionButton } from "./components/DatePickerActionButton.js";
-export { defaultAnchorRect } from "./constants/default_anchor_rect.js";
 export { DatePickerController } from "./controllers/date_picker_controller.js";
 export { DatePickerModel } from "./models/date_picker_model.js";
 export { DatePickerStyleResolver } from "./styles/date_picker_style_resolver.js";

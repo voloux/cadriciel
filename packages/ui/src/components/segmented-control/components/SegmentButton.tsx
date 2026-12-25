@@ -4,6 +4,7 @@ import { useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import {
   FontWeightStyleResolver,
+  IconSlot,
   NoJitterLabel,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -120,7 +121,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
             as="span"
             style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}
           >
-            {option.icon}
+            <IconSlot icon={option.icon} size={14} />
           </Box>
         ) : null}
         {config.typography.preventWeightShift ? (

@@ -117,10 +117,12 @@ export function PinPad(props: PinPadProps): ReactElement {
     }
   }, [controller, tactile]);
 
-  const handleClearAll = useCallback((): void => {
-    if (controller.handleClearAll()) {
+  const handleClearAll = useCallback((): boolean => {
+    const cleared = controller.handleClearAll();
+    if (cleared) {
       tactile.trigger("impactLight");
     }
+    return cleared;
   }, [controller, tactile]);
 
   const handleBiometricPress = useCallback((): void => {
@@ -164,9 +166,8 @@ export function PinPad(props: PinPadProps): ReactElement {
         handleBackspace();
         return;
       }
-      if (event.key === "Escape" || event.key === "Delete") {
+      if ((event.key === "Escape" || event.key === "Delete") && handleClearAll()) {
         event.preventDefault();
-        handleClearAll();
       }
     },
     [isDisabled, handleDigitPress, handleBackspace, handleClearAll],
@@ -204,6 +205,8 @@ export function PinPad(props: PinPadProps): ReactElement {
       ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={props.ariaLabel ?? "PIN keypad"}
       ariaLabelledBy={formField?.labelId}
+      // Keypads look the same everywhere, and codes read from left to right.
+      dir="ltr"
       id={props.id ?? formField?.fieldId}
       onKeyDown={handleRootKeyDown}
       ref={rootNodeRef}
@@ -500,7 +503,7 @@ export function PinPad(props: PinPadProps): ReactElement {
               }}
               tier="base"
             >
-              <Icon mirrorInRtl name="backspace" size={20} />
+              <Icon mirrorInRtl={false} name="backspace" size={20} />
             </SurfaceFrame>
           </PressablePrimitive>
         </MotionView>

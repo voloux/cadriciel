@@ -136,6 +136,64 @@ await describe("ReactionPicker", async () => {
     }
   });
 
+  await it("moves through the grid of reactions by tile and by row, as they are on screen", () => {
+    assert.equal(ReactionPickerController.countColumns(240, 64, 6), 3);
+    assert.equal(ReactionPickerController.countColumns(0, 64, 6), 1);
+
+    const reactions = Array.from({ length: 8 }, (_unused, index) => ({
+      id: String(index),
+      emoji: "🙂",
+      label: `Reaction ${String(index)}`,
+      count: 0,
+    }));
+    const walk = (isRtl: boolean, keys: readonly string[]): readonly number[] => {
+      const controller = new ReactionPickerController(new ReactionPickerModel({ reactions }));
+      controller.syncOptions({ reactions, controlled: false });
+      controller.handleToggleExpand();
+      return keys.map((key) => {
+        controller.handlePopoverKeyDown(
+          { key, preventDefault: () => undefined },
+          { columns: 3, isRtl },
+        );
+        return controller.getState().activeGridIndex;
+      });
+    };
+    // 0 1 2 / 3 4 5 / 6 7
+    assert.deepEqual(
+      walk(false, ["ArrowDown", "ArrowRight", "ArrowDown", "ArrowDown"]),
+      [3, 4, 7, 1],
+    );
+    assert.deepEqual(walk(false, ["ArrowRight", "ArrowRight", "ArrowUp"]), [1, 2, 7]);
+    assert.deepEqual(walk(true, ["ArrowLeft", "ArrowLeft", "ArrowRight"]), [1, 2, 1]);
+  });
+
+  await it("names its panel and the field in it", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(ReactionPicker, {
+          reactions: SAMPLE_REACTIONS,
+          expandable: true,
+          testId: "named",
+        }),
+      ),
+    );
+    try {
+      act(() => {
+        view.getByTestId("named-expand").click();
+      });
+      const panel = document.body.querySelector('[role="dialog"]');
+      assert.ok(panel !== null);
+      assert.notEqual(panel.getAttribute("aria-label") ?? "", "");
+      const search = document.body.querySelector('[data-testid="named-search"]');
+      const active = search?.getAttribute("aria-activedescendant") ?? "";
+      assert.ok(panel.querySelector(`[id="${active}"]`) !== null, "the marked tile exists");
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("manages reaction toggling and fuzzy search via ReactionPickerModel and ReactionPickerController", () => {
     const toggled: Array<readonly [string, boolean]> = [];
     const model = new ReactionPickerModel({

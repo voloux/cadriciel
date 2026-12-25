@@ -304,6 +304,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             >
               <TextInputPrimitive
                 ariaLabel="Hex color value"
+                dir="ltr"
                 disabled={isDisabled}
                 maxLength={showAlpha ? 9 : 7}
                 onBlur={handleHexBlur}

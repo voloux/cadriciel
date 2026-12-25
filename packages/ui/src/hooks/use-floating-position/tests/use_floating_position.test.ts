@@ -45,6 +45,56 @@ function useFloatingProbe(props: {
   return null;
 }
 
+function readHeightLimit(options: {
+  readonly anchorY: number;
+  readonly height: number;
+  readonly coversAnchor?: boolean;
+}): FloatingPositionSnapshot {
+  const captured: FloatingPositionSnapshot[] = [];
+  const tree = DomTestController.renderWeb(
+    createElement(useHeightLimitProbe, {
+      ...options,
+      onCapture: (result: FloatingPositionSnapshot) => {
+        captured.push(result);
+      },
+    }),
+  );
+  tree.unmount();
+  const latest = captured.at(-1);
+  assert.ok(latest !== undefined);
+  return latest;
+}
+
+function useHeightLimitProbe(props: {
+  readonly anchorY: number;
+  readonly height: number;
+  readonly coversAnchor?: boolean;
+  readonly onCapture: (result: FloatingPositionSnapshot) => void;
+}): null {
+  const result = useFloatingPosition({
+    open: true,
+    anchorRect: { x: 100, y: props.anchorY, width: 80, height: 32 },
+    floatingRect: { x: 0, y: 0, width: 160, height: props.height },
+    placement: "bottom-start",
+    coversAnchor: props.coversAnchor,
+  });
+  props.onCapture(result);
+  return null;
+}
+
+function useUnmeasuredProbe(props: {
+  readonly onCapture: (result: FloatingPositionSnapshot) => void;
+}): null {
+  const result = useFloatingPosition({
+    open: true,
+    anchorRect: null,
+    floatingRect: { x: 0, y: 0, width: 160, height: 40 },
+    placement: "bottom-start",
+  });
+  props.onCapture(result);
+  return null;
+}
+
 await describe("useFloatingPosition", async () => {
   await it("computes coordinates when open and returns neutral coordinates when initially closed", () => {
     const captured: FloatingPositionSnapshot[] = [];
@@ -74,6 +124,41 @@ await describe("useFloatingPosition", async () => {
       assert.equal(openResult.align, "start");
     } finally {
       view.unmount();
+    }
+  });
+
+  await it("limits a popup to the room in the window and tells when it has to scroll", () => {
+    // The window of the test DOM is 768px high.
+    const short = readHeightLimit({ anchorY: 100, height: 200 });
+    assert.equal(short.needsScroll, false);
+    assert.equal(short.maxHeight, 768 - 132 - 16);
+
+    const long = readHeightLimit({ anchorY: 100, height: 2000 });
+    assert.equal(long.needsScroll, true);
+    assert.equal(long.maxHeight, 768 - 132 - 16);
+
+    // A context menu may cover the place that was pressed, and use the whole window.
+    const menu = readHeightLimit({ anchorY: 400, height: 2000, coversAnchor: true });
+    assert.equal(menu.maxHeight, 768 - 16);
+    assert.equal(menu.needsScroll, true);
+  });
+
+  await it("waits for the anchor to be measured", () => {
+    let latest: FloatingPositionSnapshot | undefined;
+    const tree = DomTestController.renderWeb(
+      createElement(useUnmeasuredProbe, {
+        onCapture: (result) => {
+          latest = result;
+        },
+      }),
+    );
+    try {
+      assert.ok(latest !== undefined);
+      assert.equal(latest.x, 0);
+      assert.equal(latest.side, "bottom");
+      assert.equal(latest.needsScroll, false);
+    } finally {
+      tree.unmount();
     }
   });
 

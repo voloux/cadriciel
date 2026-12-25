@@ -16,6 +16,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   DomInteractionController,
   FontWeightStyleResolver,
+  IconSlot,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { Spinner } from "../../spinner/index.js";
@@ -419,7 +420,8 @@ export function TreeView(props: TreeViewProps): ReactElement {
                   >
                     <Icon
                       color={schemeTokens.foregroundMuted}
-                      name={isRtl ? "chevron-left" : "chevron-right"}
+                      mirrorInRtl
+                      name="chevron-right"
                       size={14}
                     />
                   </Box>
@@ -431,7 +433,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
 
             {node.icon !== undefined ? (
               <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-                {node.icon}
+                <IconSlot icon={node.icon} size={16} />
               </Box>
             ) : null}
 

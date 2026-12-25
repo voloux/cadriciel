@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { isComposingKeyEvent, useMvcController, ViewportWindowController } from "@voloux/ui/core";
+import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
 import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -21,14 +21,17 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useOptionWindow } from "../../../hooks/use-option-window/index.js";
 import {
+  AnchoredPanel,
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  RowHeightStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { MultiSelectController } from "../controllers/multi_select_controller.js";
@@ -64,7 +67,6 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const [asyncError, setAsyncError] = useState<unknown>(null);
   const [retryCounter, setRetryCounter] = useState(0);
   const [highlightedChipValue, setHighlightedChipValue] = useState<string | null>(null);
-  const [scrollTop, setScrollTop] = useState(0);
 
   const effectiveOptions = asyncOptions ?? props.options;
   const isControlled = props.value !== undefined;
@@ -170,7 +172,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   }, [state.open]);
 
   const handleToggleOpen = useCallback((): void => {
-    controller.handleToggleOpen(containerRef.current, triggerSelectionFeedback);
+    controller.handleToggleOpen(triggerSelectionFeedback);
   }, [controller, triggerSelectionFeedback]);
 
   const trimmedQuery = state.searchQuery.trim();
@@ -225,7 +227,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         handleCreateToken();
         return;
       }
-      controller.handleKeyDown(event, containerRef.current, triggerSelectionFeedback);
+      controller.handleKeyDown(event, triggerSelectionFeedback);
     },
     [
       controller,
@@ -239,30 +241,37 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     ],
   );
 
-  const shouldVirtualize = state.filteredOptions.length > 50;
-  const virtualRowHeight = 36;
-  const virtualWindow = useMemo(() => {
-    if (!shouldVirtualize) {
-      return null;
-    }
-    return ViewportWindowController.createVirtualWindow({
-      totalCount: state.filteredOptions.length,
-      itemHeight: virtualRowHeight,
-      viewportHeight: 220,
-      scrollTop,
-      overscan: 4,
-    });
-  }, [scrollTop, shouldVirtualize, state.filteredOptions.length]);
-
-  const visibleOptions = useMemo(() => {
-    if (virtualWindow !== null) {
-      return virtualWindow.items.map((item) => ({
-        option: state.filteredOptions[item.index],
-        idx: item.index,
-      }));
-    }
-    return state.filteredOptions.map((option, idx) => ({ option, idx }));
-  }, [state.filteredOptions, virtualWindow]);
+  const activeOption = state.open ? state.filteredOptions[state.activeIndex] : undefined;
+  const activeOptionId =
+    activeOption !== undefined ? `${listboxId}-option-${activeOption.value}` : undefined;
+  const hasDescriptions = useMemo(
+    () => state.filteredOptions.some((option) => option.description !== undefined),
+    [state.filteredOptions],
+  );
+  const rowHeight = RowHeightStyleResolver.resolve(
+    tokens,
+    hasDescriptions ? ["sm", "xs"] : ["sm"],
+    "1.5",
+  );
+  const rowGap = tokens.spacing["0.5"] ?? 2;
+  const listHeight = 220;
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: state.open,
+    inert: isExiting,
+    offset: tokens.spacing["1.5"] ?? 6,
+    maxHeight: 300,
+    zIndex: config.layout.zIndex.dropdown,
+  });
+  const rows = useOptionWindow({
+    containerRef,
+    count: state.filteredOptions.length,
+    activeIndex: state.activeIndex,
+    activeOptionId,
+    rowHeight,
+    gap: rowGap,
+    viewportHeight: listHeight,
+  });
 
   const triggerSurfaceState = controller.deriveTriggerSurfaceState();
 
@@ -289,20 +298,6 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     fill: fieldFill,
   });
 
-  const floatingPosition = useFloatingPosition({
-    open: state.open,
-    anchorRect: state.anchorRect,
-    floatingRect: {
-      x: 0,
-      y: 0,
-      width: state.anchorRect.width > 0 ? state.anchorRect.width : 240,
-      height: 300,
-    },
-    placement: "bottom-start",
-    offset: tokens.spacing["1.5"] ?? 6,
-  });
-  const openUpward = floatingPosition.placement.startsWith("top");
-
   let popoverAnimation: string | undefined;
   if (!reducedMotion) {
     popoverAnimation = isExiting
@@ -324,10 +319,6 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   }, [props.style]);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
-
-  const activeOption = state.open ? state.filteredOptions[state.activeIndex] : undefined;
-  const activeOptionId =
-    activeOption !== undefined ? `${listboxId}-option-${activeOption.value}` : undefined;
 
   return (
     <Box
@@ -511,6 +502,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             >
               <TextPrimitive
                 as="span"
+                dir="ltr"
                 style={{
                   fontFamily,
                   fontSize: tokens.typography.xs.fontSize,
@@ -574,18 +566,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       </SurfaceFrame>
 
       {presence.isMounted ? (
-        <MotionView
-          style={{
-            position: "absolute",
-            ...(openUpward
-              ? { bottom: "100%", marginBottom: tokens.spacing["1.5"] ?? 6 }
-              : { top: "100%", marginTop: tokens.spacing["1.5"] ?? 6 }),
-            left: 0,
-            right: 0,
-            zIndex: config.layout.zIndex.dropdown,
-          }}
-          tier="micro"
-        >
+        <AnchoredPanel keepsFocus onRequestClose={closeDropdown} position={panelPosition}>
           <SurfaceFrame
             emphasis="soft"
             padding={tokens.spacing["1.5"] ?? 6}
@@ -598,9 +579,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
               display: "flex",
               flexDirection: "column",
               gap: tokens.spacing["1"] ?? 4,
-              maxHeight: 300,
-              overflowY: "auto",
-              transformOrigin: openUpward ? "bottom center" : "top center",
+              maxHeight: panelPosition.maxHeight,
+              transformOrigin: panelPosition.transformOrigin,
               animation: popoverAnimation,
             }}
             tier="floating"
@@ -717,14 +697,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             </Box>
 
             <ScrollViewPrimitive
-              onScroll={
-                shouldVirtualize
-                  ? (metrics) => {
-                      setScrollTop(metrics.offsetY);
-                    }
-                  : undefined
-              }
-              style={{ maxHeight: 220, width: "100%" }}
+              onScroll={rows.onScroll}
+              ref={rows.scrollRef}
+              style={{ flexShrink: 1, minHeight: 0, maxHeight: listHeight, width: "100%" }}
               tabIndex={-1}
             >
               <Box
@@ -732,11 +707,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 id={listboxId}
                 ref={listboxRef}
                 role="listbox"
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: tokens.spacing["0.5"] ?? 2,
-                }}
+                style={{ display: "flex", flexDirection: "column", gap: rowGap }}
                 testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
               >
                 {isLoading ? (
@@ -812,15 +783,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   </Box>
                 ) : null}
 
-                {!isLoading &&
-                asyncError === null &&
-                virtualWindow !== null &&
-                virtualWindow.offsetTop > 0 ? (
-                  <Box ariaHidden style={{ height: virtualWindow.offsetTop, flexShrink: 0 }} />
+                {!isLoading && asyncError === null && rows.spaceBefore > 0 ? (
+                  <Box ariaHidden style={{ height: rows.spaceBefore, flexShrink: 0 }} />
                 ) : null}
 
                 {!isLoading && asyncError === null
-                  ? visibleOptions.map(({ option, idx }) => {
+                  ? rows.indices.map((idx) => {
+                      const option = state.filteredOptions[idx];
                       if (option === undefined) {
                         return null;
                       }
@@ -866,6 +835,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                               tokens.spacing["1.5"] ?? 6,
                             ),
                             borderWidth: 0,
+                            boxSizing: "border-box",
+                            height: rows.isWindowed ? rowHeight : undefined,
+                            flexShrink: 0,
                             backgroundColor: optionBg,
                             opacity: isItemDisabled ? config.interaction.disabledOpacity : 1,
                             textAlign: "start",
@@ -882,9 +854,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                           }
                           type="button"
                         >
-                          <Box as="span" style={{ display: "flex", flexDirection: "column" }}>
+                          <Box
+                            as="span"
+                            style={{ display: "flex", flexDirection: "column", minWidth: 0 }}
+                          >
                             <TextPrimitive
                               as="span"
+                              numberOfLines={rows.isWindowed ? 1 : undefined}
                               style={{
                                 fontFamily,
                                 fontSize: tokens.typography.sm.fontSize,
@@ -902,6 +878,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                             {option.description !== undefined ? (
                               <TextPrimitive
                                 as="span"
+                                numberOfLines={rows.isWindowed ? 1 : undefined}
                                 style={{
                                   fontFamily,
                                   fontSize: tokens.typography.xs.fontSize,
@@ -925,20 +902,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     })
                   : null}
 
-                {!isLoading &&
-                asyncError === null &&
-                virtualWindow !== null &&
-                virtualWindow.endIndex < state.filteredOptions.length - 1 ? (
-                  <Box
-                    ariaHidden
-                    style={{
-                      height: Math.max(
-                        0,
-                        virtualWindow.totalHeight - (virtualWindow.endIndex + 1) * virtualRowHeight,
-                      ),
-                      flexShrink: 0,
-                    }}
-                  />
+                {!isLoading && asyncError === null && rows.spaceAfter > 0 ? (
+                  <Box ariaHidden style={{ height: rows.spaceAfter, flexShrink: 0 }} />
                 ) : null}
 
                 {showCreateRow ? (
@@ -984,7 +949,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
               </Box>
             </ScrollViewPrimitive>
           </SurfaceFrame>
-        </MotionView>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

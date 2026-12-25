@@ -242,6 +242,13 @@ export class ChatComposerModel extends BaseModel<ChatComposerState> {
     this.#recomputeAndCommit();
   }
 
+  setHighlight(index: number): void {
+    if (this.#highlightedIndex !== index) {
+      this.#highlightedIndex = index;
+      this.#recomputeAndCommit();
+    }
+  }
+
   dismissSuggestions(): void {
     this.#dismissedText = this.getState().currentValue;
     this.#recomputeAndCommit();

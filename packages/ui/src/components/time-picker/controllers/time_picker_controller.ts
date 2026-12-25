@@ -148,7 +148,6 @@ export class TimePickerController extends TemporalController<TimePickerModel> {
     event: TimeKeyEvent,
     context: {
       readonly disabled: boolean;
-      readonly isRtl: boolean;
       readonly orderedSegments: readonly TimeSegment[];
       readonly segmentNodes: Readonly<Partial<Record<TimeSegment, unknown>>>;
       readonly onChange?: ((value: TimeValue) => void) | undefined;
@@ -165,8 +164,7 @@ export class TimePickerController extends TemporalController<TimePickerModel> {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       const currentIdx = context.orderedSegments.indexOf(segment);
       if (currentIdx !== -1) {
-        const rightDelta = context.isRtl ? -1 : 1;
-        const delta = event.key === "ArrowRight" ? rightDelta : -rightDelta;
+        const delta = event.key === "ArrowRight" ? 1 : -1;
         const nextIdx =
           (currentIdx + delta + context.orderedSegments.length) % context.orderedSegments.length;
         const nextSegment = context.orderedSegments[nextIdx];

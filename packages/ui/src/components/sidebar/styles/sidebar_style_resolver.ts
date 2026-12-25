@@ -34,14 +34,9 @@ export class SidebarStyleResolver {
     return base;
   }
 
-  static resolveCollapseIconName(
-    isCollapsed: boolean,
-    isRtl: boolean,
-  ): "chevron-left" | "chevron-right" {
-    if (isCollapsed) {
-      return isRtl ? "chevron-left" : "chevron-right";
-    }
-    return isRtl ? "chevron-right" : "chevron-left";
+  /** The name for a page that reads from left to right; `Icon` mirrors it with `mirrorInRtl`. */
+  static resolveCollapseIconName(isCollapsed: boolean): "chevron-left" | "chevron-right" {
+    return isCollapsed ? "chevron-right" : "chevron-left";
   }
 
   static resolveFontWeights(config: ResolvedVolouxConfig): {

@@ -16,12 +16,6 @@ export function SearchSuggestionRow(props: SearchSuggestionRowProps): ReactEleme
 
   return (
     <Box
-      onPointerDown={(event) => {
-        event.preventDefault();
-      }}
-      onPointerEnter={() => {
-        props.onActivate(props.index);
-      }}
       style={{
         display: "flex",
         width: "100%",
@@ -34,6 +28,9 @@ export function SearchSuggestionRow(props: SearchSuggestionRowProps): ReactEleme
       <PressablePrimitive
         ariaSelected={props.isActive}
         id={props.optionId}
+        onHoverIn={() => {
+          props.onActivate(props.index);
+        }}
         onPress={() => {
           props.onSelect(props.query);
         }}
@@ -58,6 +55,7 @@ export function SearchSuggestionRow(props: SearchSuggestionRowProps): ReactEleme
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
         }}
+        tabIndex={-1}
         testId={props.testId}
         type="button"
       >

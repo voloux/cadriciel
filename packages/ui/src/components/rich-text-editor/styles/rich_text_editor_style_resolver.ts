@@ -11,6 +11,8 @@ import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle, RichTextInputTheme } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
+import type { AnchoredPanelPosition } from "../../../shared/index.js";
+
 /** Resolves every visual token the rich text editor chrome and its text surface use. */
 export class RichTextEditorStyleResolver {
   static readonly #TRANSITION =
@@ -241,27 +243,22 @@ export class RichTextEditorStyleResolver {
     };
   }
 
-  static slashMenuContainerStyle(config: ResolvedVolouxConfig): PrimitiveStyle {
-    return {
-      position: "absolute",
-      top: "100%",
-      insetInlineStart: 0,
-      width: "100%",
-      maxWidth: 300,
-      marginTop: 6,
-      zIndex: config.layout.zIndex.dropdown,
-    };
-  }
-
-  static slashMenuFrameStyle(direction: "ltr" | "rtl", reducedMotion: boolean): PrimitiveStyle {
+  static slashMenuFrameStyle(
+    tokens: CompiledTokenSet,
+    position: Pick<AnchoredPanelPosition, "maxHeight" | "transformOrigin">,
+    reducedMotion: boolean,
+  ): PrimitiveStyle {
     return {
       display: "flex",
       flexDirection: "column",
-      gap: 2,
-      padding: 6,
-      maxHeight: 320,
+      gap: tokens.spacing["0.5"] ?? 2,
+      width: 300,
+      maxWidth: "100%",
+      maxHeight: position.maxHeight,
+      boxSizing: "border-box",
+      padding: tokens.spacing["1.5"] ?? 6,
       overflowY: "auto",
-      transformOrigin: direction === "rtl" ? "top right" : "top left",
+      transformOrigin: position.transformOrigin,
       animation: reducedMotion
         ? undefined
         : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -277,14 +274,15 @@ export class RichTextEditorStyleResolver {
       display: "flex",
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
-      paddingBlock: 6,
-      paddingInline: 8,
+      gap: tokens.spacing["2.5"] ?? 10,
+      flexShrink: 0,
+      paddingBlock: tokens.spacing["1.5"] ?? 6,
+      paddingInline: tokens.spacing["2"] ?? 8,
       borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
         tokens,
         "popoverRadius",
         tokens.radii.md,
-        6,
+        tokens.spacing["1.5"] ?? 6,
       ),
       borderWidth: 0,
       backgroundColor: highlighted
@@ -317,6 +315,7 @@ export class RichTextEditorStyleResolver {
   ): PrimitiveStyle {
     return {
       fontSize: tokens.typography.sm.fontSize,
+      lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
       color: schemeTokens.foreground,
     };
@@ -326,7 +325,11 @@ export class RichTextEditorStyleResolver {
     tokens: CompiledTokenSet,
     schemeTokens: SchemeTokenSet,
   ): PrimitiveStyle {
-    return { fontSize: tokens.typography.xs.fontSize, color: schemeTokens.foregroundMuted };
+    return {
+      fontSize: tokens.typography.xs.fontSize,
+      lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+      color: schemeTokens.foregroundMuted,
+    };
   }
 
   static surfaceHeights(

@@ -263,7 +263,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
               style={styles.seekBadgeStyle}
               testId={testId !== undefined ? `${testId}-seek-badge` : undefined}
             >
-              <TextPrimitive as="span" style={styles.seekBadgeTextStyle}>
+              <TextPrimitive as="span" dir="ltr" style={styles.seekBadgeTextStyle}>
                 {state.seekFlash === "back"
                   ? `-${String(videoPlayerDefaults.skipSeconds)}s`
                   : `+${String(videoPlayerDefaults.skipSeconds)}s`}
@@ -399,7 +399,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-skip-back` : undefined}
                   type="button"
                 >
-                  <Icon color={styles.onMediaText} name="skip-backward" size={14} />
+                  <Icon color={styles.onMediaText} mirrorInRtl name="skip-backward" size={14} />
                 </PressablePrimitive>
 
                 <PressablePrimitive
@@ -411,7 +411,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   testId={testId !== undefined ? `${testId}-skip-forward` : undefined}
                   type="button"
                 >
-                  <Icon color={styles.onMediaText} name="skip-forward" size={14} />
+                  <Icon color={styles.onMediaText} mirrorInRtl name="skip-forward" size={14} />
                 </PressablePrimitive>
 
                 <Box
@@ -454,6 +454,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                 >
                   <Icon
                     color={styles.onMediaText}
+                    mirrorInRtl
                     name={state.isMuted ? "volume-mute" : "volume-up"}
                     size={14}
                   />

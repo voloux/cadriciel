@@ -60,6 +60,7 @@ function useResizeProbe(props: {
   readonly maxSize: number;
   readonly step?: number | undefined;
   readonly snapPoints?: readonly number[] | undefined;
+  readonly direction?: "ltr" | "rtl" | undefined;
   readonly formatHud?: ((size: number) => string) | undefined;
   readonly onSizeChange: (nextSize: number) => void;
   readonly onResizeEnd?: ((finalSize: number) => void) | undefined;
@@ -73,6 +74,7 @@ function useResizeProbe(props: {
     maxSize: props.maxSize,
     step: props.step,
     snapPoints: props.snapPoints,
+    direction: props.direction,
     formatHud: props.formatHud,
     onSizeChange: props.onSizeChange,
     onResizeEnd: props.onResizeEnd,
@@ -81,7 +83,51 @@ function useResizeProbe(props: {
   return null;
 }
 
+/** The size of a panel of 200px after its handle is dragged 40px to the right. */
+function sizeAfterDrag(direction: "ltr" | "rtl" | undefined): number | undefined {
+  let snapshot: ResizeSnapshot | undefined;
+  const sizes: number[] = [];
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: createTestConfig({ layout: { direction: "rtl" } }) },
+      createElement(useResizeProbe, {
+        orientation: "horizontal",
+        size: 200,
+        defaultSize: 200,
+        minSize: 100,
+        maxSize: 400,
+        direction,
+        onSizeChange: (next) => {
+          sizes.push(next);
+        },
+        onCapture: (value) => {
+          snapshot = value;
+        },
+      }),
+    ),
+  );
+  try {
+    act(() => {
+      snapshot?.handlers.onPointerDown({ pointerId: 1, clientX: 300, clientY: 10 });
+    });
+    act(() => {
+      snapshot?.handlers.onPointerMove({ pointerId: 1, clientX: 340, clientY: 10 });
+    });
+    return sizes.at(-1);
+  } finally {
+    view.unmount();
+  }
+}
+
 await describe("useResizeHandle", async () => {
+  await it("follows the direction of the page, or the one of a layout that keeps its own", () => {
+    assert.equal(sizeAfterDrag(undefined), 160);
+    assert.equal(sizeAfterDrag("rtl"), 160);
+    // Code reads from left to right on every page.
+    assert.equal(sizeAfterDrag("ltr"), 240);
+  });
+
   await it("supports pointer drag, snapping, keyboard modifiers, double-click reset, and global disable", () => {
     let snapshot: ResizeSnapshot | undefined;
     const sizes: number[] = [];

@@ -20,6 +20,34 @@ const AFTER_TEXT = ["line 1", "line 2", "line 3", "line 4", "line 5", "line 6", 
   "\n",
 );
 
+const noop = (): void => {};
+
+/** Empty places of the size of a comment button. */
+function countSpacers(onAddComment?: () => void): number {
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      null,
+      createElement(DiffViewer, {
+        before: BEFORE_TEXT,
+        after: AFTER_TEXT,
+        contextLines: 10,
+        mode: "split",
+        onAddComment,
+        testId: "diff",
+      }),
+    ),
+  );
+  try {
+    return view.queryAll('[aria-hidden="true"]').filter((node) => {
+      const hasNoContent = node.childElementCount === 0 && node.textContent === "";
+      return hasNoContent && node.style.width !== "" && node.style.flexShrink === "0";
+    }).length;
+  } finally {
+    view.unmount();
+  }
+}
+
 await describe("DiffViewer", async () => {
   await it("folds unchanged lines, expands them on click, toggles unified/split mode, and triggers inline comments", () => {
     const comments: Array<{ readonly side: string; readonly lineNumber: number }> = [];
@@ -166,6 +194,16 @@ await describe("DiffViewer", async () => {
     controller.selectMode("split", {});
     assert.equal(controller.getActiveMode(), "split");
     assert.equal(controller.formatSplitHud(240), "40% / 60%");
+
+    // The handle moves as far as the mouse, however wide the viewer is.
+    controller.setSplitSpan(1000);
+    controller.setSplitSpan(0);
+    assert.equal(controller.formatSplitHud(300), "30% / 70%");
+    assert.equal(controller.formatSplitHud(990), "75% / 25%");
+  });
+
+  await it("keeps the line numbers of both kinds of lines in one column next to comment buttons", () => {
+    assert.ok(countSpacers(noop) >= countSpacers() + 6, "one for each unchanged line");
   });
 
   await it("supports SSR rendering", () => {

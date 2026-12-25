@@ -2,7 +2,6 @@ import { BaseController, DisclosureController, SelectionController } from "@volo
 
 import { MultiSelectModel } from "../models/multi_select_model.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { MultiSelectKeyEvent } from "../types/multi_select_key_event.js";
@@ -38,24 +37,6 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     );
   }
 
-  static #hasBoundingRect(
-    node: unknown,
-  ): node is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
   static #isAttributeTarget(
     value: unknown,
   ): value is { readonly setAttribute: (name: string, value: string) => void } {
@@ -65,14 +46,6 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
       "setAttribute" in value &&
       typeof value.setAttribute === "function"
     );
-  }
-
-  static readAnchorRect(node: unknown): BoundingRect {
-    if (MultiSelectController.#hasBoundingRect(node)) {
-      const rect = node.getBoundingClientRect();
-      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-    }
-    return MultiSelectModel.DEFAULT_ANCHOR_RECT;
   }
 
   static syncListboxMultiselectable(node: unknown, open: boolean): void {
@@ -143,7 +116,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     return nextValues;
   }
 
-  handleToggleOpen(containerNode: unknown, onSelectionFeedback?: () => void): void {
+  handleToggleOpen(onSelectionFeedback?: () => void): void {
     const state = this.model.getState();
     if (state.disabled) {
       return;
@@ -154,14 +127,10 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
       return;
     }
     this.#disclosure.open(MultiSelectController.#POPOVER_ID);
-    this.model.openDropdown(MultiSelectController.readAnchorRect(containerNode));
+    this.model.openDropdown();
   }
 
-  handleKeyDown(
-    event: MultiSelectKeyEvent,
-    containerNode: unknown,
-    onSelectionFeedback?: () => void,
-  ): void {
+  handleKeyDown(event: MultiSelectKeyEvent, onSelectionFeedback?: () => void): void {
     const state = this.model.getState();
     if (state.disabled) {
       return;
@@ -176,10 +145,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
       if (!state.open) {
         const firstIdx = MultiSelectModel.findBoundaryIndex(state.filteredOptions, false);
         this.#disclosure.open(MultiSelectController.#POPOVER_ID);
-        this.model.openDropdown(
-          MultiSelectController.readAnchorRect(containerNode),
-          firstIdx >= 0 ? firstIdx : state.activeIndex,
-        );
+        this.model.openDropdown(firstIdx >= 0 ? firstIdx : state.activeIndex);
         return;
       }
       const nextIdx = MultiSelectModel.findNextEnabledIndex(
@@ -197,10 +163,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
       if (!state.open) {
         const lastIdx = MultiSelectModel.findBoundaryIndex(state.filteredOptions, true);
         this.#disclosure.open(MultiSelectController.#POPOVER_ID);
-        this.model.openDropdown(
-          MultiSelectController.readAnchorRect(containerNode),
-          lastIdx >= 0 ? lastIdx : state.activeIndex,
-        );
+        this.model.openDropdown(lastIdx >= 0 ? lastIdx : state.activeIndex);
         return;
       }
       const prevIdx = MultiSelectModel.findNextEnabledIndex(

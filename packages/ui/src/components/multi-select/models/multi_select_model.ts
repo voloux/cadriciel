@@ -1,14 +1,11 @@
 import { BaseModel, SelectionModel } from "@voloux/ui/core";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { MultiSelectOption } from "../types/multi_select_option.js";
 import type { MultiSelectState } from "../types/multi_select_state.js";
 
 export class MultiSelectModel extends BaseModel<MultiSelectState> {
-  static readonly DEFAULT_ANCHOR_RECT: BoundingRect = { x: 0, y: 0, width: 240, height: 40 };
-
   #options: readonly MultiSelectOption[];
   #controlled: boolean;
   #maxVisibleChips: number;
@@ -41,7 +38,6 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
       values: initialValues,
       ...derived,
       open: false,
-      anchorRect: MultiSelectModel.DEFAULT_ANCHOR_RECT,
       searchQuery: "",
       activeIndex: 0,
       triggerFocused: false,
@@ -231,11 +227,10 @@ export class MultiSelectModel extends BaseModel<MultiSelectState> {
     });
   }
 
-  openDropdown(anchorRect: BoundingRect, activeIndex?: number): void {
+  openDropdown(activeIndex?: number): void {
     this.updateState((prev) => ({
       ...prev,
       open: true,
-      anchorRect,
       activeIndex: activeIndex ?? prev.activeIndex,
     }));
   }

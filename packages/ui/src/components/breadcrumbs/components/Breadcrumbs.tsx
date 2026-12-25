@@ -7,7 +7,6 @@ import {
   Box,
   Icon,
   MeasuredView,
-  PortalPrimitive,
   PressablePrimitive,
   TextPrimitive,
   useOutsidePress,
@@ -21,10 +20,15 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ButtonRadiusResolver, ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import {
+  AnchoredPanel,
+  ButtonRadiusResolver,
+  ComponentTokenOverrideResolver,
+  IconSlot,
+} from "../../../shared/index.js";
 import { BreadcrumbsController } from "../controllers/breadcrumbs_controller.js";
 import { BreadcrumbsStyleResolver } from "../styles/breadcrumbs_style_resolver.js";
 import { getBreadcrumbItemKey } from "../utils/get_breadcrumb_item_key.js";
@@ -47,6 +51,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
   const ellipsisRef = useRef<unknown>(null);
+  const ellipsisAnchorRef = useRef<unknown>(null);
   const ellipsisButtonRef = useRef<unknown>(null);
   const menuRef = useRef<unknown>(null);
   const hiddenItemRefs = useRef<unknown[]>([]);
@@ -105,13 +110,13 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     }
   }, [controller, state.menuOpen]);
 
-  const floatingPosition = useFloatingPosition({
+  const menuPosition = useAnchoredPanel({
+    anchorRef: ellipsisAnchorRef,
     open: state.menuOpen,
-    anchorRect: state.anchorRect,
-    floatingRect: state.floatingRect,
-    placement: writingDirection === "rtl" ? "bottom-end" : "bottom-start",
+    align: "start",
+    direction: writingDirection,
     offset: tokens.spacing["1"] ?? 4,
-    padding: 8,
+    zIndex: config.layout.zIndex.popover,
   });
 
   const navStyle = useMemo(
@@ -135,6 +140,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
       {props.separator ?? (
         <Icon
           color={schemeTokens.foregroundMuted}
+          mirrorInRtl={false}
           name={chevronName}
           size={BreadcrumbsStyleResolver.SEPARATOR_SIZE}
         />
@@ -161,7 +167,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         >
           {item.icon !== undefined ? (
             <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-              {item.icon}
+              <IconSlot icon={item.icon} size={14} />
             </TextPrimitive>
           ) : null}
           <TextPrimitive
@@ -217,7 +223,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         >
           {item.icon !== undefined ? (
             <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-              {item.icon}
+              <IconSlot icon={item.icon} size={14} />
             </TextPrimitive>
           ) : null}
           <TextPrimitive
@@ -252,7 +258,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
       >
         {item.icon !== undefined ? (
           <Box ariaHidden style={{ display: "inline-flex", alignItems: "center" }}>
-            {item.icon}
+            <IconSlot icon={item.icon} size={14} />
           </Box>
         ) : null}
         <TextPrimitive
@@ -328,12 +334,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                 gap: itemGap,
               }}
             >
-              <MeasuredView
-                onMeasure={(rect) => {
-                  controller.setAnchorRect(rect);
-                }}
-                style={{ display: "inline-flex" }}
-              >
+              <Box ref={ellipsisAnchorRef} style={{ position: "relative", display: "inline-flex" }}>
                 <PressablePrimitive
                   ariaExpanded={state.menuOpen}
                   ariaHasPopup="menu"
@@ -390,54 +391,47 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                     size={16}
                   />
                 </PressablePrimitive>
-              </MeasuredView>
 
-              {state.menuOpen ? (
-                <PortalPrimitive
-                  layer={config.layout.zIndex.popover}
-                  onRequestClose={handleCloseMenu}
-                  visible={state.menuOpen}
-                >
-                  <Box
-                    ariaLabel={props.collapseLabel ?? messages.breadcrumbsOverflow}
-                    onKeyDown={(event) => {
-                      controller.handleMenuKeyDown(event, {
-                        ellipsisButtonNode: ellipsisButtonRef.current,
-                        hiddenItemNodes: hiddenItemRefs.current,
-                        onHaptic: tactile.trigger,
-                      });
-                    }}
-                    ref={menuRef}
-                    role="menu"
-                    style={{
-                      position: "fixed",
-                      top: floatingPosition.y,
-                      left: floatingPosition.x,
-                      zIndex: config.layout.zIndex.popover,
-                      minWidth: 160,
-                      transformOrigin: writingDirection === "rtl" ? "top right" : "top left",
-                      animation: !isMotionReduced
-                        ? "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                        : undefined,
-                    }}
-                    testId={
-                      props.testId !== undefined ? `${props.testId}-ellipsis-menu` : undefined
-                    }
-                  >
-                    <MeasuredView
-                      onMeasure={(rect) => {
-                        controller.setFloatingRect(rect);
+                {state.menuOpen ? (
+                  <AnchoredPanel onRequestClose={handleCloseMenu} position={menuPosition}>
+                    <Box
+                      ariaLabel={props.collapseLabel ?? messages.breadcrumbsOverflow}
+                      onKeyDown={(event) => {
+                        controller.handleMenuKeyDown(event, {
+                          ellipsisButtonNode: ellipsisButtonRef.current,
+                          hiddenItemNodes: hiddenItemRefs.current,
+                          onHaptic: tactile.trigger,
+                        });
                       }}
+                      ref={menuRef}
+                      role="menu"
+                      style={{
+                        minWidth: 160,
+                        transformOrigin: menuPosition.transformOrigin,
+                        animation: !isMotionReduced
+                          ? "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                          : undefined,
+                      }}
+                      testId={
+                        props.testId !== undefined ? `${props.testId}-ellipsis-menu` : undefined
+                      }
                     >
                       <SurfaceFrame
-                        emphasis="glass"
+                        emphasis="soft"
                         padding={tokens.spacing["1"] ?? 4}
                         radius={ComponentTokenOverrideResolver.resolveRadius(
                           tokens,
                           "popoverRadius",
                           tokens.radii.lg,
                         )}
-                        style={{ display: "flex", flexDirection: "column", gap: 0 }}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 0,
+                          maxHeight: menuPosition.maxHeight,
+                          overflowY: "auto",
+                          boxSizing: "border-box",
+                        }}
                         tier="floating"
                         tone="neutral"
                       >
@@ -510,6 +504,8 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                                   lineHeight: `${tokens.typography.sm.lineHeight}px`,
                                   fontWeight: weights.medium,
                                   color: schemeTokens.foreground,
+                                  minWidth: 0,
+                                  overflowWrap: "anywhere",
                                 }}
                               >
                                 {hiddenItem.label}
@@ -518,10 +514,10 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                           );
                         })}
                       </SurfaceFrame>
-                    </MeasuredView>
-                  </Box>
-                </PortalPrimitive>
-              ) : null}
+                    </Box>
+                  </AnchoredPanel>
+                ) : null}
+              </Box>
 
               {state.trailingItems.length > 0 ? renderSeparator() : null}
             </Box>

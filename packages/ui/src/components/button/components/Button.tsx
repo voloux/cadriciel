@@ -14,7 +14,7 @@ import {
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ButtonFillResolver, ControlLabelStyleResolver } from "../../../shared/index.js";
+import { ButtonFillResolver, ControlLabelStyleResolver, IconSlot } from "../../../shared/index.js";
 import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonController } from "../controllers/button_controller.js";
 import { ButtonMetricsStyleResolver } from "../styles/button_metrics_style_resolver.js";
@@ -308,7 +308,7 @@ export function Button(props: ButtonProps): ReactElement {
     if (props.leadingIcon !== undefined) {
       return (
         <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
-          {props.leadingIcon}
+          <IconSlot icon={props.leadingIcon} size={metrics.iconSize} />
         </TextPrimitive>
       );
     }
@@ -432,7 +432,7 @@ export function Button(props: ButtonProps): ReactElement {
               ) : null}
               {props.trailingIcon !== undefined ? (
                 <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
-                  {props.trailingIcon}
+                  <IconSlot icon={props.trailingIcon} size={metrics.iconSize} />
                 </TextPrimitive>
               ) : null}
             </TextPrimitive>

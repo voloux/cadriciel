@@ -35,6 +35,7 @@ import {
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
+  IconSlot,
 } from "../../../shared/index.js";
 import { defaultContextMenuFloatingRect } from "../constants/default_context_menu_floating_rect.js";
 import { ContextMenuController } from "../controllers/context_menu_controller.js";
@@ -140,7 +141,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     placement: "bottom-start",
     direction,
     offset: 0,
-    padding: 8,
+    coversAnchor: true,
   });
 
   // Runs before the first item takes focus, however the menu was opened.
@@ -251,6 +252,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
         <PortalPrimitive
           disabled={portalDisabled ?? false}
           layer={config.layout.zIndex.dropdown}
+          onRequestClose={closeMenu}
           visible={presence.isMounted}
         >
           <Box
@@ -264,6 +266,8 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
               position: "fixed",
               top: floatingPosition.y,
               left: floatingPosition.x,
+              width: "max-content",
+              maxWidth: floatingPosition.availableWidth,
               zIndex: config.layout.zIndex.dropdown,
               pointerEvents: presence.exitingProps.style?.pointerEvents,
             }}
@@ -294,6 +298,8 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                     flexDirection: "column",
                     gap: 0,
                     minWidth: 192,
+                    maxHeight: floatingPosition.maxHeight,
+                    overflowY: floatingPosition.needsScroll ? "auto" : undefined,
                     boxSizing: "border-box",
                   }}
                   tier="floating"
@@ -423,15 +429,20 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                                 display: "flex",
                                 flexDirection: "row",
                                 alignItems: "center",
+                                minWidth: 0,
                                 gap: tokens.spacing["2"] ?? 8,
                               }}
                             >
                               {item.icon !== undefined ? (
                                 <TextPrimitive
                                   as="span"
-                                  style={{ display: "inline-flex", alignItems: "center" }}
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    flexShrink: 0,
+                                  }}
                                 >
-                                  {item.icon}
+                                  <IconSlot icon={item.icon} size={16} />
                                 </TextPrimitive>
                               ) : null}
                               <TextPrimitive
@@ -447,7 +458,9 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                                     config.typography.weights.regular,
                                   ),
                                   color: itemColor,
-                                  whiteSpace: "nowrap",
+                                  // Only a label that is wider than the window has to wrap.
+                                  minWidth: 0,
+                                  overflowWrap: "anywhere",
                                 }}
                               >
                                 {item.label ?? item.id}
@@ -456,11 +469,13 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                             {item.shortcut !== undefined ? (
                               <TextPrimitive
                                 as="span"
+                                dir="ltr"
                                 style={{
                                   fontFamily: config.typography.fontFamily.mono.join(", "),
                                   fontSize: tokens.typography.xs.fontSize,
                                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                                   color: schemeTokens.foregroundMuted,
+                                  flexShrink: 0,
                                 }}
                                 translate="no"
                               >

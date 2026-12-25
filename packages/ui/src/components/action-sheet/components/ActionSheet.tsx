@@ -29,6 +29,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
+  IconSlot,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { ActionSheetController } from "../controllers/action_sheet_controller.js";
@@ -545,7 +546,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                               as="span"
                               style={{ display: "inline-flex", alignItems: "center" }}
                             >
-                              {action.icon}
+                              <IconSlot icon={action.icon} size={18} />
                             </TextPrimitive>
                           ) : null}
                           <TextPrimitive
@@ -675,7 +676,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                               as="span"
                               style={{ display: "inline-flex", alignItems: "center" }}
                             >
-                              {action.icon}
+                              <IconSlot icon={action.icon} size={18} />
                             </TextPrimitive>
                           ) : null}
                           <TextPrimitive

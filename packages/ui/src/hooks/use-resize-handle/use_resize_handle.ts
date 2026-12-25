@@ -22,7 +22,8 @@ export function useResizeHandle(options: ResizeHandleOptions): ResizeHandleResul
   const showDimensionHud = resizingConfig.showDimensionHud;
   const baseStep = Math.max(1, options.step ?? ResizeHandleController.DEFAULT_KEYBOARD_STEP);
 
-  const { direction } = useVolouxContext();
+  const context = useVolouxContext();
+  const direction = options.direction ?? context.direction;
   const isRtl = options.orientation === "horizontal" && direction === "rtl";
   const invertSign = options.invertDelta === true ? -1 : 1;
   const rtlSign = isRtl ? -1 : 1;

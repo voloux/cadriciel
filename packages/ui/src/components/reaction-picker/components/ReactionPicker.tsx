@@ -1,11 +1,10 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useId, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
-  PortalPrimitive,
   PressablePrimitive,
   TextInputPrimitive,
   TextPrimitive,
@@ -16,17 +15,21 @@ import {
   useColorScheme,
   useSurfaceContent,
   useVolouxConfig,
+  useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  AnchoredPanel,
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
@@ -41,6 +44,7 @@ import type { ReactionPickerState } from "../types/reaction_picker_state.js";
 export function ReactionPicker(props: ReactionPickerProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
+  const { direction } = useVolouxContext();
   const scheme = useColorScheme();
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const fieldFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
@@ -59,8 +63,11 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
   const maxQuickCount =
     props.maxQuickCount !== undefined && props.maxQuickCount > 0 ? props.maxQuickCount : 6;
 
+  const panelId = useId();
+  const gridId = `${panelId}-grid`;
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
+  const gridRef = useRef<unknown>(null);
   const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
 
   const [state, controller] = useMvcController<ReactionPickerState, ReactionPickerController>(
@@ -126,14 +133,31 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
   );
 
   const handleToggleExpand = useCallback((): void => {
-    controller.handleToggleExpand(containerRef.current, triggerSelection);
+    controller.handleToggleExpand(triggerSelection);
   }, [controller, triggerSelection]);
+
+  // The tiles and their panel grow with the text.
+  const textScale = Math.max(1, tokens.typography.xs.fontSize / 12);
+  const tileWidth = Math.round(64 * textScale);
+  const panelWidth = Math.round(260 * textScale);
+  const gridGap = tokens.spacing["1.5"] ?? 6;
 
   const handlePopoverKeyDown = useCallback(
     (event: ReactionPickerKeyEvent): void => {
-      controller.handlePopoverKeyDown(event, triggerSelection);
+      let gridWidth = 0;
+      DomInteractionController.measureElement(gridRef.current, (rect) => {
+        gridWidth = rect.width;
+      });
+      controller.handlePopoverKeyDown(
+        event,
+        {
+          columns: ReactionPickerController.countColumns(gridWidth, tileWidth, gridGap),
+          isRtl: direction === "rtl",
+        },
+        triggerSelection,
+      );
     },
-    [controller, triggerSelection],
+    [controller, direction, gridGap, tileWidth, triggerSelection],
   );
 
   const handleSearchKeyDown = useCallback(
@@ -143,13 +167,22 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
     [controller, triggerSelection],
   );
 
-  const floatingPosition = useFloatingPosition({
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
     open: props.expandable === true && state.expanded,
-    anchorRect: state.anchorRect,
-    floatingRect: { x: 0, y: 0, width: 260, height: 220 },
-    placement: "bottom-start",
-    offset: 6,
+    inert: isExiting,
+    align: "start",
+    offset: tokens.spacing["1.5"] ?? 6,
+    maxHeight: 320,
+    zIndex: config.layout.zIndex.dropdown,
   });
+  const panelPadding = tokens.spacing["2.5"] ?? 10;
+  const activeReaction = state.filteredGridReactions[state.activeGridIndex];
+  const activeTileId =
+    presence.isMounted && activeReaction !== undefined
+      ? `${panelId}-${activeReaction.id}`
+      : undefined;
+  useActiveOptionScroll({ containerRef: gridRef, activeOptionId: activeTileId });
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
@@ -291,7 +324,9 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
 
         {props.expandable === true ? (
           <PressablePrimitive
+            ariaControls={presence.isMounted ? panelId : undefined}
             ariaExpanded={state.expanded}
+            ariaHasPopup="dialog"
             ariaLabel={state.expanded ? "Hide all reactions" : "Show all reactions"}
             disabled={isDisabled}
             onBlur={() => {
@@ -342,16 +377,13 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
       </Box>
 
       {presence.isMounted ? (
-        <PortalPrimitive layer={config.layout.zIndex.dropdown} visible={presence.isMounted}>
+        <AnchoredPanel onRequestClose={closePopover} position={panelPosition}>
           <Box
+            ariaLabel={props.ariaLabel ?? "Reactions"}
+            id={panelId}
             ref={panelRef}
-            style={{
-              position: "fixed",
-              left: floatingPosition.x,
-              top: floatingPosition.y,
-              zIndex: config.layout.zIndex.dropdown,
-              fontFamily,
-            }}
+            role="dialog"
+            style={{ fontFamily }}
           >
             <SurfaceFrame
               emphasis="soft"
@@ -361,14 +393,15 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                 tokens.radii.lg,
               )}
               style={{
-                minWidth: 260,
+                width: panelWidth,
+                maxWidth: "100%",
+                maxHeight: panelPosition.maxHeight,
+                boxSizing: "border-box",
                 display: "flex",
                 flexDirection: "column",
-                gap: 8,
-                padding: 10,
-                transformOrigin: floatingPosition.placement.startsWith("top")
-                  ? "bottom left"
-                  : "top left",
+                gap: tokens.spacing["2"] ?? 8,
+                padding: panelPadding,
+                transformOrigin: panelPosition.transformOrigin,
                 animation: popoverAnimation,
               }}
               tier="floating"
@@ -382,8 +415,9 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 6,
-                  paddingInline: 8,
+                  flexShrink: 0,
+                  gap: tokens.spacing["1.5"] ?? 6,
+                  paddingInline: tokens.spacing["2"] ?? 8,
                   ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
                     emphasis: config.defaults.input.emphasis,
                     state: isDisabled ? "disabled" : "rest",
@@ -396,6 +430,8 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               >
                 <Icon color={fieldTokens.foregroundMuted} name="search" size={14} />
                 <TextInputPrimitive
+                  ariaActiveDescendant={activeTileId}
+                  ariaControls={gridId}
                   ariaLabel="Search reactions"
                   disabled={isDisabled}
                   onChangeText={(nextText) => {
@@ -419,10 +455,14 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               </SurfaceFrame>
 
               <Box
+                id={gridId}
+                ref={gridRef}
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))",
-                  gap: 6,
+                  gridTemplateColumns: `repeat(auto-fill, minmax(${String(tileWidth)}px, 1fr))`,
+                  gap: gridGap,
+                  minHeight: 0,
+                  overflowY: "auto",
                 }}
                 testId={props.testId !== undefined ? `${props.testId}-grid` : undefined}
               >
@@ -447,12 +487,14 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                       onPointerLeave={reactionLongPress.handlers.onPointerLeave}
                       onPointerMove={reactionLongPress.handlers.onPointerMove}
                       onPointerUp={reactionLongPress.handlers.onPointerUp}
-                      style={{ display: "flex", width: "100%" }}
+                      style={{ display: "flex", width: "100%", minWidth: 0 }}
                     >
                       <PressablePrimitive
                         ariaLabel={item.label}
                         ariaPressed={isSelected}
                         disabled={isDisabled}
+                        focusRing="inside"
+                        id={`${panelId}-${item.id}`}
                         onHoverIn={() => {
                           controller.setActiveGridIndex(idx);
                         }}
@@ -472,7 +514,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                             tokens,
                             "popoverRadius",
                             tokens.radii.lg,
-                            10,
+                            panelPadding,
                           ),
                           ...BorderStyleResolver.resolve(
                             tokens,
@@ -500,8 +542,11 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                         <TextPrimitive
                           as="span"
                           style={{
+                            maxWidth: "100%",
                             fontSize: tokens.typography.xs.fontSize,
                             color: schemeTokens.foregroundMuted,
+                            textAlign: "center",
+                            overflowWrap: "anywhere",
                           }}
                         >
                           {item.label}
@@ -513,7 +558,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               </Box>
             </SurfaceFrame>
           </Box>
-        </PortalPrimitive>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

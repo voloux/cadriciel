@@ -101,6 +101,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   );
   const engineState = useSyncExternalStore(subscribeEngine, getEngineState, getEngineState);
 
+  const rootRef = useRef<unknown>(null);
   const handleRef = useRef<RichTextInputHandle | null>(null);
   const focusSurface = useCallback((): void => {
     handleRef.current?.focus();
@@ -205,7 +206,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const activeHref = ui.focused ? engineState.formatting.link : undefined;
 
   return (
-    <Box style={rootStyle} testId={props.testId}>
+    <Box ref={rootRef} style={rootStyle} testId={props.testId}>
       <SurfaceFrame
         emphasis={emphasis}
         fill={fieldFill}
@@ -290,6 +291,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       </SurfaceFrame>
       {menu.open ? (
         <RichTextSlashMenu
+          anchorRef={rootRef}
           menu={menu}
           menuId={slashMenuId}
           onHighlight={handleSlashHighlight}

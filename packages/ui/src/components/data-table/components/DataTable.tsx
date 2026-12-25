@@ -71,6 +71,7 @@ export function DataTable<
   const animateLayout = config.motion.layoutTransitions && !reducedMotion;
   const isRtl = direction === "rtl";
   const dirSign: -1 | 1 = isRtl ? -1 : 1;
+  const expandedTransform = isRtl ? "rotate(-90deg)" : "rotate(90deg)";
   const resizingConfig = config.interaction.resizing;
   const dndConfig = config.interaction.dragAndDrop;
   const canReorderColumns = props.reorderableColumns === true && dndConfig.enabled;
@@ -118,6 +119,17 @@ export function DataTable<
     readonly colIdx: number;
     readonly draft: string;
   } | null>(null);
+  const cellEditorRef = useRef<unknown>(null);
+  const cellEditSettledRef = useRef(false);
+  const editingCellKey =
+    editingCell === null ? null : `${editingCell.rowId}:${editingCell.columnId}`;
+  useEffect(() => {
+    if (editingCellKey !== null) {
+      cellEditSettledRef.current = false;
+      DomInteractionController.focusDomElement(cellEditorRef.current);
+      DomInteractionController.selectText(cellEditorRef.current);
+    }
+  }, [editingCellKey]);
   const [treeExpandedIds, setTreeExpandedIds] = useState<readonly string[]>([]);
 
   // Columns without a width of their own hold about the same number of letters at any text size.
@@ -362,18 +374,21 @@ export function DataTable<
     [flattenedRows, orderedColumns],
   );
 
-  const commitCellEdit = useCallback(
-    (advanceDelta?: -1 | 1): void => {
-      if (editingCell === null) {
+  // Enter, Tab, and Escape move the focus back to a cell, which blurs the text field; settle once
+  // so that blur neither commits twice nor commits a cancelled edit.
+  const settleCellEdit = useCallback(
+    (outcome: "commit" | "cancel", nextColumnOffset?: number): void => {
+      if (editingCell === null || cellEditSettledRef.current) {
         return;
       }
+      cellEditSettledRef.current = true;
       const { rowId, columnId, rowIdx, colIdx, draft } = editingCell;
       setEditingCell(null);
-      props.onCellCommit?.(rowId, columnId, draft);
-      if (advanceDelta !== undefined) {
-        focusGridCell(rowIdx, colIdx + advanceDelta, false);
-      } else {
-        DomInteractionController.focusDomElement(cellRefs.current.get(`${rowId}:${columnId}`));
+      if (outcome === "commit") {
+        props.onCellCommit?.(rowId, columnId, draft);
+      }
+      if (nextColumnOffset !== undefined) {
+        focusGridCell(rowIdx, colIdx + nextColumnOffset, false);
       }
     },
     [editingCell, focusGridCell, props],
@@ -745,7 +760,7 @@ export function DataTable<
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)",
+                    transform: isExpanded ? expandedTransform : "rotate(0deg)",
                     transition: reducedMotion
                       ? undefined
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -831,7 +846,7 @@ export function DataTable<
                 }}
                 key={col.id}
                 onClick={
-                  isGridNav
+                  isGridNav && !isEditingThisCell
                     ? (event) => {
                         focusGridCell(
                           rowIdx,
@@ -842,7 +857,7 @@ export function DataTable<
                     : undefined
                 }
                 onDoubleClick={
-                  isGridNav && isEditableCol && col.editable !== false
+                  isGridNav && !isEditingThisCell && isEditableCol && col.editable !== false
                     ? () => {
                         setEditingCell({
                           rowId,
@@ -1013,7 +1028,7 @@ export function DataTable<
                   <TextInputPrimitive
                     ariaLabel={`Edit ${col.header}`}
                     onBlur={() => {
-                      commitCellEdit();
+                      settleCellEdit("commit");
                     }}
                     onChangeText={(nextDraft) => {
                       setEditingCell((prev) =>
@@ -1026,18 +1041,16 @@ export function DataTable<
                       }
                       if (event.key === "Enter") {
                         event.preventDefault();
-                        commitCellEdit();
+                        settleCellEdit("commit", 0);
                       } else if (event.key === "Escape") {
                         event.preventDefault();
-                        setEditingCell(null);
-                        DomInteractionController.focusDomElement(
-                          cellRefs.current.get(`${rowId}:${col.id}`),
-                        );
+                        settleCellEdit("cancel", 0);
                       } else if (event.key === "Tab") {
                         event.preventDefault();
-                        commitCellEdit(event.shiftKey ? -1 : 1);
+                        settleCellEdit("commit", event.shiftKey ? -1 : 1);
                       }
                     }}
+                    ref={cellEditorRef}
                     style={{
                       width: "100%",
                       borderWidth: 0,
@@ -1092,7 +1105,7 @@ export function DataTable<
                           as="span"
                           style={{
                             display: "inline-flex",
-                            transform: isTreeExpanded ? "rotate(90deg)" : "rotate(0deg)",
+                            transform: isTreeExpanded ? expandedTransform : "rotate(0deg)",
                           }}
                         >
                           <Icon mirrorInRtl name="chevron-right" size={12} />

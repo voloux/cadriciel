@@ -2,13 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
-import {
-  MotionView,
-  useHaptics,
-  usePresence,
-  usePressMotion,
-  useReducedMotion,
-} from "@voloux/ui/motion";
+import { useHaptics, usePresence, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
@@ -21,17 +15,20 @@ import {
   useColorScheme,
   useLiveAnnouncer,
   useVolouxConfig,
-  useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
 import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
 import {
+  AnchoredPanel,
   ButtonFillResolver,
   ComponentTokenOverrideResolver,
   ControlLabelStyleResolver,
   DomInteractionController,
+  IconSlot,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { ButtonGroupItemStyleResolver } from "../../button-group/index.js";
@@ -51,7 +48,6 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { direction } = useVolouxContext();
   const { messages } = useVolouxMessages();
   const { announce } = useLiveAnnouncer();
   const schemeTokens = tokens[scheme];
@@ -69,7 +65,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   const itemNodesRef = useRef<Map<string, unknown>>(new Map());
   const pendingItemFocusRef = useRef<"first" | "last" | null>(null);
   const keyboardToggleRef = useRef(false);
-  const openedByPointerDownRef = useRef(false);
+  const openingPress = useOpeningPress();
 
   const tone = props.tone ?? "brand";
   const emphasis = props.emphasis ?? config.defaults.button.emphasis;
@@ -145,6 +141,15 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
   useOutsidePress(containerRef, closeMenu, menuOpen);
 
+  const menuPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: menuOpen,
+    inert: menuPresence.phase === "exiting",
+    align: "end",
+    offset: tokens.spacing["1.5"] ?? 6,
+    zIndex: config.layout.zIndex.dropdown,
+  });
+
   const { onPress, onSelectMenuItem, menuItems } = props;
 
   const handlePrimaryPress = useCallback((): void => {
@@ -158,11 +163,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
   }, [controller, haptics, onPress]);
 
   const handleToggleMenu = useCallback((): void => {
-    if (openedByPointerDownRef.current) {
-      openedByPointerDownRef.current = false;
-      return;
-    }
-    if (controller.isBlocked()) {
+    if (openingPress.consumeClick() || controller.isBlocked()) {
       return;
     }
     haptics.trigger("selection");
@@ -172,7 +173,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     }
     keyboardToggleRef.current = false;
     controller.toggleMenu();
-  }, [controller, haptics, menuOpen]);
+  }, [controller, haptics, menuOpen, openingPress]);
 
   const handleSelectItem = useCallback(
     (itemId: string, itemDisabled: boolean | undefined): void => {
@@ -493,7 +494,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
             keyboardToggleRef.current = false;
             controller.handleTriggerPressIn();
             if (config.interaction.menuOpenOnPointerDown && !controller.isBlocked() && !menuOpen) {
-              openedByPointerDownRef.current = true;
+              openingPress.begin({ pointer: {}, triggerNode: triggerRef.current });
               haptics.trigger("selection");
               controller.openMenu();
             }
@@ -545,20 +546,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
       </SurfaceFrame>
 
       {menuPresence.isMounted ? (
-        <MotionView
-          style={{
-            position: "absolute",
-            top: "100%",
-            insetInlineEnd: 0,
-            marginTop: tokens.spacing["1.5"] ?? 6,
-            zIndex: config.layout.zIndex.dropdown,
-            minWidth: 180,
-            transformOrigin: direction === "rtl" ? "top left" : "top right",
-            pointerEvents: menuPresence.phase === "exiting" ? "none" : undefined,
-            animation: menuAnimation,
-          }}
-          tier="micro"
-        >
+        <AnchoredPanel onRequestClose={closeMenu} position={menuPosition}>
           <SurfaceFrame
             emphasis="soft"
             id={menuId}
@@ -569,7 +557,16 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
               tokens.radii.md,
             )}
             role="menu"
-            style={{ display: "flex", flexDirection: "column", gap: 0 }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 180,
+              maxHeight: menuPosition.maxHeight,
+              overflowY: "auto",
+              transformOrigin: menuPosition.transformOrigin,
+              animation: menuAnimation,
+            }}
+            tabIndex={-1}
             testID={props.testId !== undefined ? `${props.testId}-menu` : undefined}
             tier="floating"
             tone="neutral"
@@ -661,7 +658,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
                       as="span"
                       style={{ display: "inline-flex", alignItems: "center" }}
                     >
-                      {item.icon}
+                      <IconSlot icon={item.icon} size={16} />
                     </TextPrimitive>
                   ) : null}
                   <TextPrimitive
@@ -677,7 +674,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
               );
             })}
           </SurfaceFrame>
-        </MotionView>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

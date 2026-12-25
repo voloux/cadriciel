@@ -99,16 +99,13 @@ export class AvatarGroupStyleResolver extends BaseStyleResolver<
         lineHeight: 1,
       },
       popoverStyle: {
-        position: "absolute",
-        top: metrics.dimension + (tokens.spacing["2"] ?? 8),
-        insetInlineStart: 0,
         minWidth: 220,
-        zIndex: config.layout.zIndex.popover,
+        boxSizing: "border-box",
         padding: tokens.spacing["3"] ?? 12,
         display: "flex",
         flexDirection: "column",
         gap: tokens.spacing["2"] ?? 8,
-        transformOrigin: state.inlineSign < 0 ? "top right" : "top left",
+        overflowY: "auto",
         animation: state.reducedMotion
           ? undefined
           : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",

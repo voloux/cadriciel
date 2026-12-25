@@ -89,7 +89,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
     controller.handleHoverIn();
   }, [controller]);
 
-  const { startHold, cancelHold } = holdState;
+  const { holding, startHold, cancelHold } = holdState;
   // Auto-repeat keeps firing keydown while the key stays down; without this guard a
   // key held past the duration would restart the hold and confirm again and again.
   const keyHeldRef = useRef(false);
@@ -155,12 +155,12 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
         startHold();
         return;
       }
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && holding) {
         event.preventDefault();
         cancelHold();
       }
     },
-    [isDisabled, startHold, cancelHold],
+    [isDisabled, holding, startHold, cancelHold],
   );
 
   const surfaceState = controller.resolveSurfaceState(holdState.holding);

@@ -641,7 +641,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         as="span"
                         style={{ display: "inline-flex", alignItems: "center" }}
                       >
-                        <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={20} />
+                        <Icon mirrorInRtl name="chevron-left" size={20} />
                       </TextPrimitive>
                     </InteractiveSurface>
                   </Box>
@@ -743,7 +743,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                         as="span"
                         style={{ display: "inline-flex", alignItems: "center" }}
                       >
-                        <Icon name={isRtl ? "chevron-left" : "chevron-right"} size={20} />
+                        <Icon mirrorInRtl name="chevron-right" size={20} />
                       </TextPrimitive>
                     </InteractiveSurface>
                   </Box>

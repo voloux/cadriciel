@@ -19,6 +19,7 @@ import {
   InputSurfaceStyleResolver,
   LineNumberStyleResolver,
   MicroTextStyleResolver,
+  RowHeightStyleResolver,
   SpacingValueResolver,
   SurfaceEffectsResolver,
 } from "../../../dist/shared/index.js";
@@ -253,6 +254,13 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     } finally {
       env.dispose();
     }
+  });
+
+  await it("reads the height of a row from its lines of text and its padding", () => {
+    const tokens = compileTestTokens();
+    assert.equal(RowHeightStyleResolver.resolve(tokens, ["md"], "3"), 24 + 2 * 12);
+    assert.equal(RowHeightStyleResolver.resolve(tokens, ["sm", "xs"], "2"), 20 + 16 + 2 * 8);
+    assert.equal(RowHeightStyleResolver.resolve(tokens, ["sm"], "unknown"), 20);
   });
 
   await it("fills a container without switching off its stretching, unless given a height", () => {

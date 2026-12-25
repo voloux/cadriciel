@@ -8,7 +8,7 @@ import { SurfaceFrame, useVolouxConfig, useVolouxContext } from "@voloux/ui/surf
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ButtonFillResolver, ControlLabelStyleResolver } from "../../../shared/index.js";
+import { ButtonFillResolver, ControlLabelStyleResolver, IconSlot } from "../../../shared/index.js";
 import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { ToggleButtonController } from "../controllers/toggle_button_controller.js";
@@ -353,7 +353,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
             >
               {props.leadingIcon !== undefined ? (
                 <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
-                  {props.leadingIcon}
+                  <IconSlot icon={props.leadingIcon} size={metrics.iconSize} />
                 </TextPrimitive>
               ) : null}
               {props.children !== undefined ? (
@@ -376,7 +376,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
               ) : null}
               {props.trailingIcon !== undefined ? (
                 <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
-                  {props.trailingIcon}
+                  <IconSlot icon={props.trailingIcon} size={metrics.iconSize} />
                 </TextPrimitive>
               ) : null}
             </TextPrimitive>

@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { isComposingKeyEvent, useMvcController, ViewportWindowController } from "@voloux/ui/core";
+import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -21,16 +21,21 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
+import { useOptionWindow } from "../../../hooks/use-option-window/index.js";
 import {
+  AnchoredPanel,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  RowHeightStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { ComboboxController } from "../controllers/combobox_controller.js";
 
 import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ComboboxKeyEvent } from "../types/combobox_key_event.js";
 import type { ComboboxOption } from "../types/combobox_option.js";
@@ -56,7 +61,6 @@ export function Combobox(props: ComboboxProps): ReactElement {
   const [asyncLoading, setAsyncLoading] = useState(false);
   const [asyncError, setAsyncError] = useState<unknown>(null);
   const [retryCounter, setRetryCounter] = useState(0);
-  const [scrollTop, setScrollTop] = useState(0);
   const fieldInputId = formField?.fieldId;
   const rootId =
     props.id ??
@@ -200,13 +204,13 @@ export function Combobox(props: ComboboxProps): ReactElement {
 
   const handleChangeText = useCallback(
     (nextText: string): void => {
-      controller.handleChangeText(nextText, containerRef.current);
+      controller.handleChangeText(nextText);
     },
     [controller],
   );
 
   const handleFocus = useCallback((): void => {
-    controller.handleFocus(containerRef.current);
+    controller.handleFocus();
   }, [controller]);
 
   const handleBlur = useCallback((): void => {
@@ -215,7 +219,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
   }, [controller, formField]);
 
   const handleToggleOpen = useCallback((): void => {
-    controller.handleToggleOpen(containerRef.current, inputRef.current);
+    controller.handleToggleOpen(inputRef.current);
   }, [controller]);
 
   const handleKeyDown = useCallback(
@@ -228,45 +232,67 @@ export function Combobox(props: ComboboxProps): ReactElement {
     [controller, triggerSelectionFeedback],
   );
 
-  const shouldVirtualize = state.filteredOptions.length > 50;
-  const virtualRowHeight = 36;
-  const virtualWindow = useMemo(() => {
-    if (!shouldVirtualize) {
-      return null;
-    }
-    return ViewportWindowController.createVirtualWindow({
-      totalCount: state.filteredOptions.length,
-      itemHeight: virtualRowHeight,
-      viewportHeight: 232,
-      scrollTop,
-      overscan: 4,
-    });
-  }, [scrollTop, shouldVirtualize, state.filteredOptions.length]);
-
-  const visibleOptions = useMemo(() => {
-    if (virtualWindow !== null) {
-      return virtualWindow.items.map((item) => ({
-        option: state.filteredOptions[item.index],
-        optionIdx: item.index,
-      }));
-    }
-    return state.filteredOptions.map((option, optionIdx) => ({ option, optionIdx }));
-  }, [state.filteredOptions, virtualWindow]);
-
-  const floatingPosition = useFloatingPosition({
+  const hasDescriptions = useMemo(
+    () => state.filteredOptions.some((option) => option.description !== undefined),
+    [state.filteredOptions],
+  );
+  const rowHeight = RowHeightStyleResolver.resolve(
+    tokens,
+    hasDescriptions ? ["sm", "xs"] : ["sm"],
+    "1.5",
+  );
+  const rowGap = tokens.spacing["0.5"] ?? 2;
+  const panelPadding = tokens.spacing["1"] ?? 4;
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
     open: state.open,
-    anchorRect: state.anchorRect,
-    floatingRect: {
-      x: 0,
-      y: 0,
-      width: state.anchorRect.width > 0 ? state.anchorRect.width : 240,
-      height: 240,
-    },
-    placement: "bottom-start",
-    offset: 6,
+    inert: isExiting,
+    offset: tokens.spacing["1.5"] ?? 6,
+    maxHeight: 240,
+    zIndex: config.layout.zIndex.dropdown,
   });
-  const openUpward = floatingPosition.placement.startsWith("top");
+  const listHeight = panelPosition.maxHeight - panelPadding * 2;
+  const rows = useOptionWindow({
+    containerRef,
+    count: state.filteredOptions.length,
+    activeIndex: state.clampedActiveIndex,
+    activeOptionId: presence.isMounted ? activeOptionId : undefined,
+    rowHeight,
+    gap: rowGap,
+    viewportHeight: listHeight,
+  });
+
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const optionRowStyle: PrimitiveStyle = {
+    display: "flex",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: tokens.spacing["2"] ?? 8,
+    paddingBlock: tokens.spacing["1.5"] ?? 6,
+    paddingInline: tokens.spacing["2.5"] ?? 10,
+    boxSizing: "border-box",
+    borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
+      tokens,
+      "popoverRadius",
+      tokens.radii.md,
+      panelPadding,
+    ),
+    borderWidth: 0,
+    width: "100%",
+    transition: reducedMotion
+      ? undefined
+      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+  };
+  const noteStyle: PrimitiveStyle = {
+    paddingBlock: tokens.spacing["2"] ?? 8,
+    paddingInline: tokens.spacing["2.5"] ?? 10,
+  };
+  const labelStyle: PrimitiveStyle = {
+    fontFamily,
+    fontSize: tokens.typography.sm.fontSize,
+    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+  };
+
   const inputSurfaceState = controller.deriveInputSurfaceState();
 
   let popoverAnimation: string | undefined;
@@ -301,8 +327,8 @@ export function Combobox(props: ComboboxProps): ReactElement {
           flexDirection: "row",
           alignItems: "center",
           minHeight: tokens.controlHeights.md,
-          paddingInline: 10,
-          gap: 8,
+          paddingInline: tokens.spacing["2.5"] ?? 10,
+          gap: tokens.spacing["2"] ?? 8,
           boxSizing: "border-box",
           borderWidth: isBorderless ? 0 : undefined,
           ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
@@ -385,293 +411,241 @@ export function Combobox(props: ComboboxProps): ReactElement {
       </SurfaceFrame>
 
       {presence.isMounted ? (
-        <SurfaceFrame
-          emphasis="soft"
-          radius={ComponentTokenOverrideResolver.resolveRadius(
-            tokens,
-            "popoverRadius",
-            tokens.radii.md,
-          )}
-          style={{
-            position: "absolute",
-            ...(openUpward ? { bottom: "100%", marginBottom: 6 } : { top: "100%", marginTop: 6 }),
-            left: 0,
-            right: 0,
-            zIndex: config.layout.zIndex.dropdown,
-            padding: 4,
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-            maxHeight: 240,
-            overflowY: "auto",
-            boxSizing: "border-box",
-            transformOrigin: openUpward ? "bottom center" : "top center",
-            animation: popoverAnimation,
-          }}
-          tier="floating"
-          tone="neutral"
-        >
-          <ScrollViewPrimitive
-            onScroll={
-              shouldVirtualize
-                ? (metrics) => {
-                    setScrollTop(metrics.offsetY);
-                  }
-                : undefined
-            }
-            style={{ maxHeight: 232, width: "100%" }}
-            tabIndex={-1}
+        <AnchoredPanel passive position={panelPosition}>
+          <SurfaceFrame
+            emphasis="soft"
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
+            style={{
+              padding: panelPadding,
+              display: "flex",
+              flexDirection: "column",
+              boxSizing: "border-box",
+              transformOrigin: panelPosition.transformOrigin,
+              animation: popoverAnimation,
+            }}
+            tier="floating"
+            tone="neutral"
           >
-            <Box
-              ariaLabel={props.ariaLabel ?? "Options"}
-              id={listboxId}
-              role="listbox"
-              style={{ display: "flex", flexDirection: "column", gap: 2 }}
-              testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
+            <ScrollViewPrimitive
+              onScroll={rows.onScroll}
+              ref={rows.scrollRef}
+              style={{ maxHeight: listHeight, width: "100%" }}
+              tabIndex={-1}
             >
-              {isLoading ? (
-                <Box
-                  style={{
-                    paddingBlock: 8,
-                    paddingInline: 10,
-                    color: schemeTokens.foregroundMuted,
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-loading` : undefined}
-                >
-                  {props.loadingSlot ?? (
-                    <TextPrimitive
-                      as="span"
-                      style={{
-                        fontSize: tokens.typography.sm.fontSize,
-                        color: schemeTokens.foregroundMuted,
-                      }}
-                    >
-                      {messages.loading}
-                    </TextPrimitive>
-                  )}
-                </Box>
-              ) : null}
-
-              {!isLoading && asyncError !== null ? (
-                <Box
-                  role="alert"
-                  style={{ paddingBlock: 8, paddingInline: 10 }}
-                  testId={props.testId !== undefined ? `${props.testId}-error` : undefined}
-                >
-                  {props.errorSlot !== undefined ? (
-                    props.errorSlot(asyncError, handleRetryAsync)
-                  ) : (
-                    <TextPrimitive
-                      as="span"
-                      style={{
-                        fontSize: tokens.typography.sm.fontSize,
-                        color: schemeTokens.ramps.danger.step11,
-                      }}
-                    >
-                      {asyncError instanceof Error ? asyncError.message : "Failed to load options"}
-                    </TextPrimitive>
-                  )}
-                </Box>
-              ) : null}
-
-              {!isLoading &&
-              asyncError === null &&
-              state.filteredOptions.length === 0 &&
-              !state.showCreateRow ? (
-                <Box
-                  style={{ paddingBlock: 8, paddingInline: 10 }}
-                  testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
-                >
-                  {props.emptySlot ?? (
-                    <TextPrimitive
-                      as="span"
-                      style={{
-                        fontSize: tokens.typography.sm.fontSize,
-                        color: schemeTokens.foregroundMuted,
-                      }}
-                    >
-                      {props.emptyMessage ?? messages.noResults}
-                    </TextPrimitive>
-                  )}
-                </Box>
-              ) : null}
-
-              {!isLoading &&
-              asyncError === null &&
-              virtualWindow !== null &&
-              virtualWindow.offsetTop > 0 ? (
-                <Box ariaHidden style={{ height: virtualWindow.offsetTop, flexShrink: 0 }} />
-              ) : null}
-
-              {!isLoading && asyncError === null
-                ? visibleOptions.map(({ option, optionIdx }) => {
-                    if (option === undefined) {
-                      return null;
-                    }
-                    const isSelected = state.value === option.value;
-                    const isActive = optionIdx === state.clampedActiveIndex;
-                    const optionId = `${rootId}-option-${option.value}`;
-                    const backgroundColor = ComboboxController.resolveOptionBackground(
-                      isActive,
-                      isSelected,
-                      TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
-                      TonalFillResolver.resolve(schemeTokens),
-                    );
-
-                    return (
-                      <PressablePrimitive
-                        ariaSelected={isSelected}
-                        disabled={option.disabled === true}
-                        id={optionId}
-                        key={option.value}
-                        onHoverIn={() => {
-                          controller.setActiveIndex(optionIdx);
-                        }}
-                        onPress={() => {
-                          controller.selectOption(option, triggerSelectionFeedback);
-                        }}
-                        role="option"
-                        style={{
-                          display: "flex",
-                          flexDirection: "row",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 8,
-                          paddingBlock: 7,
-                          paddingInline: 10,
-                          borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
-                            tokens,
-                            "popoverRadius",
-                            tokens.radii.md,
-                            4,
-                          ),
-                          borderWidth: 0,
-                          backgroundColor,
-                          color: schemeTokens.foreground,
-                          opacity:
-                            option.disabled === true ? config.interaction.disabledOpacity : 1,
-                          cursor: option.disabled === true ? "not-allowed" : "pointer",
-                          textAlign: "start",
-                          width: "100%",
-                          transition: reducedMotion
-                            ? undefined
-                            : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                        }}
-                        tabIndex={-1}
-                        testId={
-                          props.testId !== undefined
-                            ? `${props.testId}-option-${option.value}`
-                            : undefined
-                        }
-                        type="button"
+              <Box
+                ariaLabel={props.ariaLabel ?? "Options"}
+                id={listboxId}
+                role="listbox"
+                style={{ display: "flex", flexDirection: "column", gap: rowGap }}
+                testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
+              >
+                {isLoading ? (
+                  <Box
+                    style={{ ...noteStyle, color: schemeTokens.foregroundMuted }}
+                    testId={props.testId !== undefined ? `${props.testId}-loading` : undefined}
+                  >
+                    {props.loadingSlot ?? (
+                      <TextPrimitive
+                        as="span"
+                        style={{ ...labelStyle, color: schemeTokens.foregroundMuted }}
                       >
-                        <Box as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                          <TextPrimitive
+                        {messages.loading}
+                      </TextPrimitive>
+                    )}
+                  </Box>
+                ) : null}
+
+                {!isLoading && asyncError !== null ? (
+                  <Box
+                    role="alert"
+                    style={noteStyle}
+                    testId={props.testId !== undefined ? `${props.testId}-error` : undefined}
+                  >
+                    {props.errorSlot !== undefined ? (
+                      props.errorSlot(asyncError, handleRetryAsync)
+                    ) : (
+                      <TextPrimitive
+                        as="span"
+                        style={{ ...labelStyle, color: schemeTokens.ramps.danger.step11 }}
+                      >
+                        {asyncError instanceof Error
+                          ? asyncError.message
+                          : "Failed to load options"}
+                      </TextPrimitive>
+                    )}
+                  </Box>
+                ) : null}
+
+                {!isLoading &&
+                asyncError === null &&
+                state.filteredOptions.length === 0 &&
+                !state.showCreateRow ? (
+                  <Box
+                    style={noteStyle}
+                    testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
+                  >
+                    {props.emptySlot ?? (
+                      <TextPrimitive
+                        as="span"
+                        style={{ ...labelStyle, color: schemeTokens.foregroundMuted }}
+                      >
+                        {props.emptyMessage ?? messages.noResults}
+                      </TextPrimitive>
+                    )}
+                  </Box>
+                ) : null}
+
+                {!isLoading && asyncError === null && rows.spaceBefore > 0 ? (
+                  <Box ariaHidden style={{ height: rows.spaceBefore, flexShrink: 0 }} />
+                ) : null}
+
+                {!isLoading && asyncError === null
+                  ? rows.indices.map((optionIdx) => {
+                      const option = state.filteredOptions[optionIdx];
+                      if (option === undefined) {
+                        return null;
+                      }
+                      const isSelected = state.value === option.value;
+                      const isActive = optionIdx === state.clampedActiveIndex;
+                      const optionId = `${rootId}-option-${option.value}`;
+                      const backgroundColor = ComboboxController.resolveOptionBackground(
+                        isActive,
+                        isSelected,
+                        TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
+                        TonalFillResolver.resolve(schemeTokens),
+                      );
+
+                      return (
+                        <PressablePrimitive
+                          ariaSelected={isSelected}
+                          disabled={option.disabled === true}
+                          id={optionId}
+                          key={option.value}
+                          onHoverIn={() => {
+                            controller.setActiveIndex(optionIdx);
+                          }}
+                          onPress={() => {
+                            controller.selectOption(option, triggerSelectionFeedback);
+                          }}
+                          role="option"
+                          style={{
+                            ...optionRowStyle,
+                            justifyContent: "space-between",
+                            height: rows.isWindowed ? rowHeight : undefined,
+                            flexShrink: 0,
+                            backgroundColor,
+                            color: schemeTokens.foreground,
+                            opacity:
+                              option.disabled === true ? config.interaction.disabledOpacity : 1,
+                            cursor: option.disabled === true ? "not-allowed" : "pointer",
+                            textAlign: "start",
+                          }}
+                          tabIndex={-1}
+                          testId={
+                            props.testId !== undefined
+                              ? `${props.testId}-option-${option.value}`
+                              : undefined
+                          }
+                          type="button"
+                        >
+                          <Box
                             as="span"
-                            style={{
-                              fontSize: tokens.typography.sm.fontSize,
-                              fontWeight: FontWeightStyleResolver.resolve(
-                                isSelected
-                                  ? config.typography.weights.semibold
-                                  : config.typography.weights.regular,
-                              ),
-                              color: schemeTokens.foreground,
-                            }}
+                            style={{ display: "flex", flexDirection: "column", minWidth: 0 }}
                           >
-                            {option.label}
-                          </TextPrimitive>
-                          {option.description !== undefined ? (
                             <TextPrimitive
                               as="span"
+                              numberOfLines={rows.isWindowed ? 1 : undefined}
                               style={{
-                                fontSize: tokens.typography.xs.fontSize,
-                                color: schemeTokens.foregroundMuted,
+                                ...labelStyle,
+                                fontWeight: FontWeightStyleResolver.resolve(
+                                  isSelected
+                                    ? config.typography.weights.semibold
+                                    : config.typography.weights.regular,
+                                ),
+                                color: schemeTokens.foreground,
                               }}
                             >
-                              {option.description}
+                              {option.label}
                             </TextPrimitive>
+                            {option.description !== undefined ? (
+                              <TextPrimitive
+                                as="span"
+                                numberOfLines={rows.isWindowed ? 1 : undefined}
+                                style={{
+                                  ...labelStyle,
+                                  fontSize: tokens.typography.xs.fontSize,
+                                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                                  color: schemeTokens.foregroundMuted,
+                                }}
+                              >
+                                {option.description}
+                              </TextPrimitive>
+                            ) : null}
+                          </Box>
+                          {isSelected ? (
+                            <Icon
+                              color={schemeTokens.ramps.brand.step11}
+                              name="check-lg"
+                              size={14}
+                            />
                           ) : null}
-                        </Box>
-                        {isSelected ? (
-                          <Icon color={schemeTokens.ramps.brand.step11} name="check-lg" size={14} />
-                        ) : null}
-                      </PressablePrimitive>
-                    );
-                  })
-                : null}
+                        </PressablePrimitive>
+                      );
+                    })
+                  : null}
 
-              {!isLoading &&
-              asyncError === null &&
-              virtualWindow !== null &&
-              virtualWindow.endIndex < state.filteredOptions.length - 1 ? (
-                <Box
-                  ariaHidden
-                  style={{
-                    height: Math.max(
-                      0,
-                      virtualWindow.totalHeight - (virtualWindow.endIndex + 1) * virtualRowHeight,
-                    ),
-                    flexShrink: 0,
-                  }}
-                />
-              ) : null}
+                {!isLoading && asyncError === null && rows.spaceAfter > 0 ? (
+                  <Box ariaHidden style={{ height: rows.spaceAfter, flexShrink: 0 }} />
+                ) : null}
 
-              {state.showCreateRow ? (
-                <PressablePrimitive
-                  ariaSelected={false}
-                  id={`${rootId}-create-option`}
-                  onHoverIn={() => {
-                    controller.setActiveIndex(state.filteredOptions.length);
-                  }}
-                  onPress={() => {
-                    controller.triggerCreate(triggerSelectionFeedback);
-                  }}
-                  role="option"
-                  tabIndex={-1}
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8,
-                    paddingBlock: 7,
-                    paddingInline: 10,
-                    borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
-                      tokens,
-                      "popoverRadius",
-                      tokens.radii.md,
-                      4,
-                    ),
-                    borderWidth: 0,
-                    backgroundColor:
-                      state.clampedActiveIndex === state.filteredOptions.length
-                        ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
-                        : "transparent",
-                    color: schemeTokens.ramps.brand.step11,
-                    cursor: "pointer",
-                    width: "100%",
-                    transition: reducedMotion
-                      ? undefined
-                      : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-create` : undefined}
-                  type="button"
-                >
-                  <Icon name="plus-lg" size={14} />
-                  <TextPrimitive
-                    as="span"
-                    style={{
-                      fontSize: tokens.typography.sm.fontSize,
-                      fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                      color: schemeTokens.ramps.brand.step11,
+                {state.showCreateRow ? (
+                  <PressablePrimitive
+                    ariaSelected={false}
+                    id={`${rootId}-create-option`}
+                    onHoverIn={() => {
+                      controller.setActiveIndex(state.filteredOptions.length);
                     }}
+                    onPress={() => {
+                      controller.triggerCreate(triggerSelectionFeedback);
+                    }}
+                    role="option"
+                    tabIndex={-1}
+                    style={{
+                      ...optionRowStyle,
+                      flexShrink: 0,
+                      backgroundColor:
+                        state.clampedActiveIndex === state.filteredOptions.length
+                          ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
+                          : "transparent",
+                      color: schemeTokens.ramps.brand.step11,
+                      cursor: "pointer",
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-create` : undefined}
+                    type="button"
                   >
-                    {`Create "${state.trimmedQuery}"`}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              ) : null}
-            </Box>
-          </ScrollViewPrimitive>
-        </SurfaceFrame>
+                    <Icon name="plus-lg" size={14} />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        ...labelStyle,
+                        fontWeight: FontWeightStyleResolver.resolve(
+                          config.typography.weights.medium,
+                        ),
+                        color: schemeTokens.ramps.brand.step11,
+                      }}
+                    >
+                      {`Create "${state.trimmedQuery}"`}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                ) : null}
+              </Box>
+            </ScrollViewPrimitive>
+          </SurfaceFrame>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

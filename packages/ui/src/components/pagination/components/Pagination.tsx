@@ -69,8 +69,6 @@ export function Pagination(props: PaginationProps): ReactElement {
     emphasis: config.defaults.input.emphasis,
     fill: jumpFill,
   });
-  const prevChevron = isRtl ? "chevron-right" : "chevron-left";
-  const nextChevron = isRtl ? "chevron-left" : "chevron-right";
   const buttonRadius = ButtonRadiusResolver.resolve(tokens, "sm");
   const buttonSize = tokens.controlHeights.sm;
   const jumpState = PaginationStyleResolver.resolveJumpState({
@@ -209,7 +207,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                   : undefined,
               }}
             >
-              <Icon name={prevChevron} size={14} />
+              <Icon mirrorInRtl name="chevron-left" size={14} />
             </TextPrimitive>
           </SurfaceFrame>
         </PressablePrimitive>
@@ -424,7 +422,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                   : undefined,
               }}
             >
-              <Icon name={nextChevron} size={14} />
+              <Icon mirrorInRtl name="chevron-right" size={14} />
             </TextPrimitive>
           </SurfaceFrame>
         </PressablePrimitive>

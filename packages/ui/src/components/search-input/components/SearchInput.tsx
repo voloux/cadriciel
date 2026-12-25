@@ -19,8 +19,10 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import {
+  AnchoredPanel,
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   InputSurfaceStyleResolver,
@@ -102,6 +104,14 @@ export function SearchInput(props: SearchInputProps): ReactElement {
     showSuggestions && activeIndex >= 0 && activeIndex < suggestions.length
       ? `${listboxId}-opt-${String(activeIndex)}`
       : undefined;
+
+  const rootRef = useRef<unknown>(null);
+  const panelPosition = useAnchoredPanel({
+    anchorRef: rootRef,
+    open: showSuggestions,
+    offset: tokens.spacing["1"] ?? 4,
+    zIndex: config.layout.zIndex.dropdown,
+  });
 
   const { ref: forwardedRef } = props;
   const inputNodeRef = useRef<unknown>(null);
@@ -199,6 +209,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
     <Box
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
+      ref={rootRef}
       style={rootStyle}
       testId={props.testId !== undefined ? `${props.testId}-root` : undefined}
     >
@@ -289,6 +300,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         {showShortcut ? (
           <TextPrimitive
             as="kbd"
+            dir="ltr"
             style={{
               fontFamily: monoFontFamily,
               fontSize: tokens.typography.xs.fontSize,
@@ -335,65 +347,65 @@ export function SearchInput(props: SearchInputProps): ReactElement {
       </SurfaceFrame>
 
       {showSuggestions ? (
-        <SurfaceFrame
-          ariaLabel={props.ariaLabel ?? "Search suggestions"}
-          emphasis="soft"
-          id={listboxId}
-          radius={ComponentTokenOverrideResolver.resolveRadius(
-            tokens,
-            "popoverRadius",
-            tokens.radii.md,
-          )}
-          role="listbox"
-          style={{
-            position: "absolute",
-            top: "100%",
-            insetInline: 0,
-            marginTop: tokens.spacing["1"] ?? 4,
-            padding: tokens.spacing["1"] ?? 4,
-            display: "flex",
-            flexDirection: "column",
-            gap: tokens.spacing["0.5"] ?? 2,
-            zIndex: config.layout.zIndex.dropdown,
-            boxSizing: "border-box",
-            transformOrigin: "top center",
-            animation: reducedMotion
-              ? undefined
-              : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-          }}
-          tier="floating"
-          tone="neutral"
-        >
-          {suggestions.map((query, index) => (
-            <SearchSuggestionRow
-              activeBackground={TonalFillResolver.resolve(schemeTokens, "subtle", "brand")}
-              borderRadius={ComponentTokenOverrideResolver.resolveRowRadius(
-                tokens,
-                "popoverRadius",
-                tokens.radii.md,
-                tokens.spacing["1"] ?? 4,
-              )}
-              durationScale={config.motion.durationScale}
-              fontFamily={fontFamily}
-              fontSize={tokens.typography.sm.fontSize}
-              foreground={schemeTokens.foreground}
-              gap={tokens.spacing["2"] ?? 8}
-              index={index}
-              isActive={index === activeIndex}
-              key={query}
-              onActivate={handleActivateIndex}
-              onSelect={selectQuery}
-              optionId={`${listboxId}-opt-${String(index)}`}
-              paddingBlock={tokens.spacing["1.5"] ?? 6}
-              paddingInline={tokens.spacing["2"] ?? 8}
-              query={query}
-              reducedMotion={reducedMotion}
-              testId={
-                props.testId !== undefined ? `${props.testId}-option-${String(index)}` : undefined
-              }
-            />
-          ))}
-        </SurfaceFrame>
+        <AnchoredPanel passive position={panelPosition}>
+          <SurfaceFrame
+            ariaLabel={props.ariaLabel ?? "Search suggestions"}
+            emphasis="soft"
+            id={listboxId}
+            radius={ComponentTokenOverrideResolver.resolveRadius(
+              tokens,
+              "popoverRadius",
+              tokens.radii.md,
+            )}
+            role="listbox"
+            style={{
+              padding: tokens.spacing["1"] ?? 4,
+              display: "flex",
+              flexDirection: "column",
+              gap: tokens.spacing["0.5"] ?? 2,
+              maxHeight: panelPosition.maxHeight,
+              overflowY: "auto",
+              boxSizing: "border-box",
+              transformOrigin: panelPosition.transformOrigin,
+              animation: reducedMotion
+                ? undefined
+                : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
+            tabIndex={-1}
+            tier="floating"
+            tone="neutral"
+          >
+            {suggestions.map((query, index) => (
+              <SearchSuggestionRow
+                activeBackground={TonalFillResolver.resolve(schemeTokens, "subtle", "brand")}
+                borderRadius={ComponentTokenOverrideResolver.resolveRowRadius(
+                  tokens,
+                  "popoverRadius",
+                  tokens.radii.md,
+                  tokens.spacing["1"] ?? 4,
+                )}
+                durationScale={config.motion.durationScale}
+                fontFamily={fontFamily}
+                fontSize={tokens.typography.sm.fontSize}
+                foreground={schemeTokens.foreground}
+                gap={tokens.spacing["2"] ?? 8}
+                index={index}
+                isActive={index === activeIndex}
+                key={query}
+                onActivate={handleActivateIndex}
+                onSelect={selectQuery}
+                optionId={`${listboxId}-opt-${String(index)}`}
+                paddingBlock={tokens.spacing["1.5"] ?? 6}
+                paddingInline={tokens.spacing["2"] ?? 8}
+                query={query}
+                reducedMotion={reducedMotion}
+                testId={
+                  props.testId !== undefined ? `${props.testId}-option-${String(index)}` : undefined
+                }
+              />
+            ))}
+          </SurfaceFrame>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

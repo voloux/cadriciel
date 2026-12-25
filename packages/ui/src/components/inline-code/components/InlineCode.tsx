@@ -3,7 +3,14 @@ import { useCallback, useMemo } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
+import {
+  AnchorLayerPrimitive,
+  Box,
+  Icon,
+  PressablePrimitive,
+  TextPrimitive,
+  useClipboard,
+} from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { InlineCodeController } from "../controllers/inline_code_controller.js";
@@ -83,20 +90,22 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
       style={styles.chipStyle}
       testId={state.copyable ? undefined : props.testId}
     >
-      <TextPrimitive as="code" style={styles.codeStyle} translate="no">
+      <TextPrimitive as="code" dir="ltr" style={styles.codeStyle} translate="no">
         {props.children}
       </TextPrimitive>
       {state.copyable && copied ? (
-        <Box
-          as="span"
-          style={styles.copiedBadgeStyle}
-          testId={props.testId !== undefined ? `${props.testId}-copied` : undefined}
-        >
-          <Icon color={schemeTokens.ramps.success.step11} name="check-lg" size={10} />
-          <TextPrimitive as="span" style={styles.copiedTextStyle}>
-            {state.copiedLabel}
-          </TextPrimitive>
-        </Box>
+        <AnchorLayerPrimitive passive>
+          <Box
+            as="span"
+            style={styles.copiedBadgeStyle}
+            testId={props.testId !== undefined ? `${props.testId}-copied` : undefined}
+          >
+            <Icon color={schemeTokens.ramps.success.step11} name="check-lg" size={10} />
+            <TextPrimitive as="span" style={styles.copiedTextStyle}>
+              {state.copiedLabel}
+            </TextPrimitive>
+          </Box>
+        </AnchorLayerPrimitive>
       ) : null}
     </Box>
   );

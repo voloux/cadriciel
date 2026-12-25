@@ -37,6 +37,8 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        gap: tokens.spacing["2"] ?? 8,
+        flexShrink: 0,
         paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: tokens.spacing["2"] ?? 8,
         borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
@@ -132,18 +134,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         boxSizing: "border-box",
         ...style,
       },
-      suggestionsFrameStyle: {
-        position: "absolute",
-        bottom: "100%",
-        insetInlineStart: 0,
-        insetInlineEnd: 0,
-        marginBottom: tokens.spacing["1"] ?? 4,
-        zIndex: config.layout.zIndex.dropdown,
-        display: "flex",
-        flexDirection: "column",
-        padding: tokens.spacing["1"] ?? 4,
-        gap: tokens.spacing["1"] ?? 4,
-        transformOrigin: state.isRtl ? "bottom right" : "bottom left",
+      suggestionsPanelStyle: {
         opacity: suggestionsEntered ? 1 : 0,
         transform: suggestionsEntered
           ? "translate3d(0, 0, 0) scale(1)"
@@ -151,6 +142,14 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         transition: state.reducedMotion
           ? undefined
           : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+      },
+      suggestionsFrameStyle: {
+        display: "flex",
+        flexDirection: "column",
+        padding: tokens.spacing["1"] ?? 4,
+        gap: tokens.spacing["1"] ?? 4,
+        boxSizing: "border-box",
+        overflowY: "auto",
       },
       composerFrameStyle: {
         display: "flex",

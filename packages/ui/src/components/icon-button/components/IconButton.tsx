@@ -11,10 +11,12 @@ import {
   useVolouxContext,
 } from "@voloux/ui/surface";
 
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
 import {
+  AnchoredPanel,
   ButtonFillResolver,
   ComponentTokenOverrideResolver,
   IconSlot,
@@ -206,6 +208,16 @@ export function IconButton(props: IconButtonProps): ReactElement {
 
   const showTooltip =
     props.tooltip !== undefined && props.tooltip.length > 0 && (hovered || focused);
+  const containerRef = useRef<unknown>(null);
+  const tooltipPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: showTooltip,
+    inert: true,
+    side: "top",
+    align: "center",
+    offset: tokens.spacing["1.5"] ?? 6,
+    zIndex: config.layout.zIndex.tooltip,
+  });
 
   const iconSize = IconButtonController.resolveIconSize(size);
   const rawIcon = isActive && props.activeIcon !== undefined ? props.activeIcon : props.icon;
@@ -230,6 +242,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
 
   return (
     <Box
+      ref={containerRef}
       style={{
         position: "relative",
         display: "inline-flex",
@@ -338,23 +351,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
         </MotionView>
       </Box>
       {showTooltip ? (
-        <Box
-          id={tooltipId}
-          role="tooltip"
-          style={{
-            position: "absolute",
-            bottom: "100%",
-            left: "50%",
-            transform: "translateX(-50%)",
-            marginBottom: tokens.spacing["1.5"] ?? 6,
-            zIndex: config.layout.zIndex.tooltip,
-            pointerEvents: "none",
-          }}
-        >
+        <AnchoredPanel passive position={tooltipPosition}>
           <Box
+            id={tooltipId}
+            role="tooltip"
             style={{
-              display: "inline-flex",
-              transformOrigin: "bottom center",
+              transformOrigin: tooltipPosition.transformOrigin,
               animation: reducedMotion
                 ? undefined
                 : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",
@@ -366,7 +368,6 @@ export function IconButton(props: IconButtonProps): ReactElement {
               style={{
                 paddingInline: tokens.spacing["2"] ?? 8,
                 paddingBlock: tokens.spacing["1"] ?? 4,
-                whiteSpace: "nowrap",
               }}
               tier="floating"
               tone="neutral"
@@ -382,7 +383,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
               </TextPrimitive>
             </SurfaceFrame>
           </Box>
-        </Box>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

@@ -131,6 +131,10 @@ export function Popover(props: PopoverProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: PopoverKeyEvent): void => {
+      // Something inside of the panel, such as an open select, has used the key.
+      if (event.defaultPrevented === true) {
+        return;
+      }
       if (event.key === "Escape" && closeOnEscape && isOpen) {
         if (setOpen(false, "escape-key", event)) {
           controller.handleKeyDown(event, triggerTactile);
@@ -187,6 +191,7 @@ export function Popover(props: PopoverProps): ReactElement {
     config.defaults.tokens.popoverRadius,
     tokens.radii.lg,
   );
+  const panelPadding = tokens.spacing["3"] ?? 12;
   const arrowStyle = PopoverArrowStyleResolver.resolve({
     placement: activePlacement,
     arrowX: floatingPosition.arrowX,
@@ -277,6 +282,7 @@ export function Popover(props: PopoverProps): ReactElement {
         <PortalPrimitive
           disabled={isInline}
           layer={config.layout.zIndex.popover}
+          onRequestClose={closeOnOutsidePress ? handleCloseOutside : undefined}
           visible={presence.isMounted}
         >
           <Box
@@ -292,6 +298,8 @@ export function Popover(props: PopoverProps): ReactElement {
               top: panelTop,
               zIndex: config.layout.zIndex.popover,
               minWidth: 180,
+              width: "max-content",
+              maxWidth: floatingPosition.availableWidth,
               pointerEvents: presence.exitingProps.style?.pointerEvents,
             }}
           >
@@ -316,12 +324,13 @@ export function Popover(props: PopoverProps): ReactElement {
               >
                 <SurfaceFrame
                   emphasis="soft"
-                  padding={tokens.spacing["3"] ?? 12}
+                  padding={panelPadding}
                   radius={resolvedPopoverRadius}
                   style={{
                     display: "flex",
                     flexDirection: "column",
-                    gap: tokens.spacing["2"] ?? 8,
+                    maxHeight: floatingPosition.maxHeight,
+                    boxSizing: "border-box",
                   }}
                   tier="floating"
                   tone="neutral"
@@ -348,7 +357,27 @@ export function Popover(props: PopoverProps): ReactElement {
                       testId={props.testId !== undefined ? `${props.testId}-arrow` : undefined}
                     />
                   ) : null}
-                  {props.children}
+                  {/* Scrolls instead of the frame, whose edge the arrow sticks out of. It reaches to
+                      the edges of the frame, so that it does not cut off focus rings. */}
+                  <Box
+                    style={{
+                      minHeight: 0,
+                      margin: -panelPadding,
+                      overflowY: floatingPosition.needsScroll ? "auto" : undefined,
+                      borderRadius: Math.max(0, resolvedPopoverRadius - arrowRecipe.borderWidth),
+                    }}
+                  >
+                    <Box
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: tokens.spacing["2"] ?? 8,
+                        padding: panelPadding,
+                      }}
+                    >
+                      {props.children}
+                    </Box>
+                  </Box>
                 </SurfaceFrame>
               </Box>
             </MeasuredView>

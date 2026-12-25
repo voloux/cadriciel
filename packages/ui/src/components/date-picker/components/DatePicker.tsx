@@ -2,7 +2,7 @@ import { useCallback, useContext, useId, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
-import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
+import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
   Icon,
@@ -21,15 +21,16 @@ import {
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  AnchoredPanel,
   BorderStyleResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
-import { Calendar } from "../../calendar/index.js";
+import { Calendar, CalendarStyleResolver } from "../../calendar/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { DatePickerController } from "../controllers/date_picker_controller.js";
 import { DatePickerStyleResolver } from "../styles/date_picker_style_resolver.js";
@@ -105,14 +106,15 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const { onChange, minDate, maxDate, todayDate } = props;
 
-  const floatingPosition = useFloatingPosition({
-    open: state.open && !isNativeSheet,
-    anchorRect: state.anchorRect,
-    floatingRect: { x: 0, y: 0, width: 296, height: 340 },
-    placement: "bottom-start",
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: state.open,
+    inert: popoverPresence.phase === "exiting",
+    sheet: isNativeSheet,
+    align: "start",
     offset: tokens.spacing["1.5"] ?? 6,
+    zIndex: config.layout.zIndex.popover,
   });
-  const openUpward = floatingPosition.placement.startsWith("top");
 
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
@@ -177,9 +179,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             isRtl={isRtl}
             locale={resolvedLocale}
             mutedColor={fieldTokens.foregroundMuted}
-            onCloseRequest={() => {
-              controller.closeOverlay();
-            }}
+            onCloseRequest={state.open ? closeOverlay : undefined}
             onCommitDate={(isoDate) => {
               controller.commitDate(isoDate, onChange);
               formField?.notifyChange();
@@ -191,7 +191,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               }
             }}
             onOpenRequest={() => {
-              controller.openOverlay(containerRef.current);
+              controller.openOverlay();
             }}
             readOnly={isReadOnly}
             testId={prefix !== undefined ? `${prefix}input` : undefined}
@@ -225,11 +225,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               controller.setInputFocused(true);
             }}
             onKeyDown={(event) => {
-              controller.handleKeyDown(event, {
-                disabled: isDisabled,
-                readOnly: isReadOnly,
-                containerNode: containerRef.current,
-              });
+              controller.handleKeyDown(event, { disabled: isDisabled, readOnly: isReadOnly });
             }}
             placeholder={props.placeholder ?? "YYYY-MM-DD"}
             readOnly={isReadOnly}
@@ -270,17 +266,12 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             controller.setTriggerHovered(false);
           }}
           onKeyDown={(event) => {
-            controller.handleTriggerKeyDown(event, {
-              disabled: isDisabled,
-              readOnly: isReadOnly,
-              containerNode: containerRef.current,
-            });
+            controller.handleTriggerKeyDown(event, { disabled: isDisabled, readOnly: isReadOnly });
           }}
           onPress={() => {
             controller.handleToggle({
               disabled: isDisabled,
               readOnly: isReadOnly,
-              containerNode: containerRef.current,
               onHaptic: haptics.trigger,
             });
           }}
@@ -312,31 +303,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
       </SurfaceFrame>
 
       {popoverPresence.isMounted ? (
-        <MotionView
-          style={
-            isNativeSheet
-              ? {
-                  position: "fixed",
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  zIndex: config.layout.zIndex.modal,
-                  padding: tokens.spacing["3"] ?? 12,
-                  boxSizing: "border-box",
-                  pointerEvents: popoverPresence.phase === "exiting" ? "none" : undefined,
-                }
-              : {
-                  position: "absolute",
-                  ...(openUpward
-                    ? { bottom: "100%", marginBottom: tokens.spacing["1.5"] ?? 6 }
-                    : { top: "100%", marginTop: tokens.spacing["1.5"] ?? 6 }),
-                  insetInlineStart: 0,
-                  zIndex: config.layout.zIndex.popover,
-                  pointerEvents: popoverPresence.phase === "exiting" ? "none" : undefined,
-                }
-          }
-          tier="micro"
-        >
+        <AnchoredPanel onRequestClose={closeOverlay} position={panelPosition}>
           <Box
             onKeyDown={(event) => {
               controller.handlePopoverKeyDown(event, triggerRef.current);
@@ -357,7 +324,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                 display: "flex",
                 flexDirection: "column",
                 gap: tokens.spacing["2"] ?? 8,
-                transformOrigin: `${openUpward ? "bottom" : "top"} ${isRtl ? "right" : "left"}`,
+                maxHeight: panelPosition.maxHeight,
+                overflowY: "auto",
+                transformOrigin: panelPosition.transformOrigin,
                 animation: popoverAnimation,
               }}
               testID={prefix !== undefined ? `${prefix}popover` : undefined}
@@ -371,6 +340,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     flexDirection: "row",
                     flexWrap: "wrap",
                     gap: tokens.spacing["1.5"] ?? 6,
+                    // The calendar sets the width of the panel, except in a sheet.
+                    maxWidth: isNativeSheet ? undefined : CalendarStyleResolver.MONTH_WIDTH,
                     paddingBottom: tokens.spacing["1.5"] ?? 6,
                     borderWidth: 0,
                     borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
@@ -454,6 +425,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   });
                   formField?.notifyChange();
                 }}
+                style={isNativeSheet ? { width: "100%" } : undefined}
                 testId={prefix !== undefined ? `${prefix}calendar` : undefined}
                 timeZone={resolvedTimeZone}
                 todayDate={todayDate}
@@ -533,7 +505,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               </Box>
             </SurfaceFrame>
           </Box>
-        </MotionView>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

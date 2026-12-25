@@ -1,9 +1,6 @@
 import { TemporalModel } from "@voloux/ui/core";
 
 import { parseIsoDate, resolveTodayIso } from "../../calendar/index.js";
-import { defaultAnchorRect } from "../constants/default_anchor_rect.js";
-
-import type { BoundingRect } from "@voloux/ui/core";
 
 import type { DatePickerModelOptions } from "../types/date_picker_model_options.js";
 import type { DatePickerState } from "../types/date_picker_state.js";
@@ -37,7 +34,6 @@ export class DatePickerModel extends TemporalModel {
       draftText: null,
       calendarYear: initialParsed?.year,
       calendarMonth: initialParsed?.month,
-      anchorRect: defaultAnchorRect,
       inputFocused: false,
       triggerHovered: false,
       triggerFocused: false,
@@ -152,11 +148,10 @@ export class DatePickerModel extends TemporalModel {
     this.#commitPatch({ open });
   }
 
-  openWithAnchor(anchorRect: BoundingRect): void {
+  openAtSelection(): void {
     const parsedCommitted = parseIsoDate(this.#pickerState.selectedIso);
     this.#commitPatch({
       open: true,
-      anchorRect,
       calendarYear: parsedCommitted?.year,
       calendarMonth: parsedCommitted?.month,
       viewYear: parsedCommitted?.year ?? this.#pickerState.viewYear,

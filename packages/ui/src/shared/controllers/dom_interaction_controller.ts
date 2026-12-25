@@ -1,5 +1,9 @@
-import { InputModalityController } from "@voloux/ui/core";
-import { FocusScopePrimitiveController } from "@voloux/ui/primitives";
+import { InputModalityController, InputModalityModel } from "@voloux/ui/core";
+import { FocusScopePrimitiveController, MeasuredViewController } from "@voloux/ui/primitives";
+
+import type { BoundingRect } from "@voloux/ui/core";
+
+import type { PressedPointer } from "../types/pressed_pointer.js";
 
 export class DomInteractionController {
   static getHostDocument(referenceNode?: unknown): Document | undefined {
@@ -106,6 +110,88 @@ export class DomInteractionController {
     }
   }
 
+  /**
+   * For `onMouseDown`: a press on the element leaves the focus where it is, for example in the text
+   * field that the element belongs to. Text fields inside of it can still be pressed.
+   */
+  static keepFocus(event: {
+    readonly target?: unknown;
+    readonly preventDefault: () => void;
+  }): void {
+    if (!InputModalityModel.isTextInputLike(event.target)) {
+      event.preventDefault();
+    }
+  }
+
+  /** Selects the whole text of a text field. */
+  static selectText(node: unknown): void {
+    if (DomInteractionController.isHtmlElement(node)) {
+      const select: unknown = Reflect.get(node, "select");
+      if (typeof select === "function") {
+        Reflect.apply(select, node, []);
+      }
+    }
+  }
+
+  /** Finds an element in the document or shadow root that `referenceNode` belongs to. */
+  static findElementById(id: string, referenceNode: unknown): Element | null {
+    if (!DomInteractionController.isHtmlElement(referenceNode)) {
+      return null;
+    }
+    const root = referenceNode.getRootNode();
+    const getElementById: unknown = Reflect.get(root, "getElementById");
+    const found: unknown =
+      typeof getElementById === "function" ? Reflect.apply(getElementById, root, [id]) : null;
+    return DomInteractionController.#isElementLike(found) ? found : null;
+  }
+
+  /** Scrolls as little as needed to show the whole element. Does nothing on React Native. */
+  static scrollIntoView(node: unknown): void {
+    if (typeof node === "object" && node !== null && "scrollIntoView" in node) {
+      const candidate = node.scrollIntoView;
+      if (typeof candidate === "function") {
+        candidate.call(node, { block: "nearest" });
+      }
+    }
+  }
+
+  /**
+   * Reports the place of an element in the window. Browsers report it at once, React Native a
+   * moment later. Elements without a size are not laid out yet and are left out.
+   */
+  static measureElement(node: unknown, onMeasure: (rect: BoundingRect) => void): void {
+    if (DomInteractionController.isHtmlElement(node)) {
+      DomInteractionController.#reportRect(MeasuredViewController.readRect(node), onMeasure);
+    } else if (MeasuredViewController.isWindowMeasurable(node)) {
+      node.measureInWindow((x, y, width, height) => {
+        DomInteractionController.#reportRect({ x, y, width, height }, onMeasure);
+      });
+    }
+  }
+
+  /**
+   * Reports the place of an element in the window as `measureElement` does, and in browsers again
+   * whenever it moves. Returns a function that stops the reports.
+   */
+  static watchElement(node: unknown, onMeasure: (rect: BoundingRect) => void): () => void {
+    if (!DomInteractionController.isHtmlElement(node)) {
+      DomInteractionController.measureElement(node, onMeasure);
+      return (): void => undefined;
+    }
+    let last: BoundingRect | null = null;
+    return MeasuredViewController.watch(node, (rect) => {
+      const hasMoved =
+        last?.x !== rect.x ||
+        last.y !== rect.y ||
+        last.width !== rect.width ||
+        last.height !== rect.height;
+      if (hasMoved) {
+        last = rect;
+        DomInteractionController.#reportRect(rect, onMeasure);
+      }
+    });
+  }
+
   /** `false` for React Native nodes, which look like elements but cannot be searched or observed. */
   static isHtmlElement(value: unknown): value is HTMLElement {
     const htmlElementCtor: unknown = Reflect.get(globalThis, "HTMLElement");
@@ -210,12 +296,13 @@ export class DomInteractionController {
 
   /**
    * Reports the release (`pointerup` / `pointercancel`) of a pointer that is tracked without
-   * pointer capture, wherever on the page it happens. `onRelease` runs one task later so the
-   * tracking element's own handler sees the event first when the event reaches it. Returns a
-   * disposer that stops watching; the watch also ends by itself once `onRelease` ran.
+   * pointer capture, wherever on the page it happens: the given pointer, or any when `undefined`.
+   * `onRelease` runs one task later so the tracking element's own handler sees the event first when
+   * the event reaches it. Returns a disposer that stops watching; the watch also ends by itself
+   * once `onRelease` ran.
    */
   static watchPointerRelease(
-    pointerId: number,
+    pointerId: number | undefined,
     onRelease: () => void,
     referenceNode?: unknown,
   ): () => void {
@@ -227,7 +314,7 @@ export class DomInteractionController {
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const handleRelease = (event: PointerEvent): void => {
-      if (event.pointerId !== pointerId || timer !== null) {
+      if (timer !== null || (pointerId !== undefined && event.pointerId !== pointerId)) {
         return;
       }
       timer = setTimeout(() => {
@@ -249,6 +336,43 @@ export class DomInteractionController {
         timer = null;
       }
     };
+  }
+
+  /**
+   * Calls `onDrag` once when a pressed pointer moves away from where it was pressed, wherever on
+   * the page that happens. A few pixels do not count, because a hand is never quite still. Returns
+   * a function that stops watching.
+   */
+  static watchPointerDrag(
+    pointer: PressedPointer,
+    onDrag: () => void,
+    referenceNode?: unknown,
+  ): () => void {
+    const hostDocument = DomInteractionController.getHostDocument(referenceNode);
+    const { pointerId, clientX, clientY } = pointer;
+    if (hostDocument === undefined || clientX === undefined || clientY === undefined) {
+      return (): void => undefined;
+    }
+    const tolerancePx = 4;
+    const handleMove = (event: PointerEvent): void => {
+      if (pointerId !== undefined && event.pointerId !== pointerId) {
+        return;
+      }
+      if (Math.hypot(event.clientX - clientX, event.clientY - clientY) > tolerancePx) {
+        hostDocument.removeEventListener("pointermove", handleMove, true);
+        onDrag();
+      }
+    };
+    hostDocument.addEventListener("pointermove", handleMove, { capture: true, passive: true });
+    return (): void => {
+      hostDocument.removeEventListener("pointermove", handleMove, true);
+    };
+  }
+
+  static #reportRect(rect: BoundingRect, onMeasure: (rect: BoundingRect) => void): void {
+    if (rect.width > 0 || rect.height > 0) {
+      onMeasure(rect);
+    }
   }
 
   static #isHostDocument(value: Document | null | undefined): value is Document {
@@ -317,7 +441,7 @@ export class DomInteractionController {
   }
 
   watchPointerRelease(
-    pointerId: number,
+    pointerId: number | undefined,
     onRelease: () => void,
     referenceNode?: unknown,
   ): () => void {

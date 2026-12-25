@@ -222,4 +222,38 @@ await describe("FormField", async () => {
       tree.unmount();
     }
   });
+
+  await it("ignores the result of a check that ends after the field is gone", async () => {
+    const pending: Array<(message: string) => void> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { defaults: { formField: { validationMode: "eager" } } } },
+        createElement(
+          FormField,
+          {
+            label: "User name",
+            value: "ada",
+            validate: async () =>
+              new Promise<string>((resolve) => {
+                pending.push(resolve);
+              }),
+          },
+          createElement("input", { type: "text" }),
+        ),
+      ),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    assert.ok(pending.length > 0, "the check has started");
+    tree.unmount();
+    // An update of the field, which is no longer there, would fail the test.
+    for (const finish of pending) {
+      finish("Taken");
+    }
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 5);
+    });
+  });
 });

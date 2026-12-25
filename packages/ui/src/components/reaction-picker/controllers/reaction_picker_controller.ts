@@ -2,8 +2,6 @@ import { BaseController, DisclosureController } from "@voloux/ui/core";
 
 import { ReactionPickerModel } from "../models/reaction_picker_model.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
-
 import type { ReactionItem } from "../types/reaction_item.js";
 import type { ReactionPickerKeyEvent } from "../types/reaction_picker_key_event.js";
 import type { ReactionPickerState } from "../types/reaction_picker_state.js";
@@ -37,32 +35,6 @@ export class ReactionPickerController extends BaseController<
         ? modelOrOptions
         : new ReactionPickerModel(modelOrOptions),
     );
-  }
-
-  static #hasBoundingRect(
-    node: unknown,
-  ): node is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
-  static readAnchorRect(node: unknown): BoundingRect {
-    if (ReactionPickerController.#hasBoundingRect(node)) {
-      const rect = node.getBoundingClientRect();
-      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-    }
-    return ReactionPickerModel.DEFAULT_ANCHOR_RECT;
   }
 
   syncOptions(options: ReactionPickerSyncOptions): void {
@@ -116,7 +88,7 @@ export class ReactionPickerController extends BaseController<
     this.model.setExpanded(false);
   }
 
-  handleToggleExpand(containerNode: unknown, onTactile?: () => void): void {
+  handleToggleExpand(onTactile?: () => void): void {
     const state = this.model.getState();
     if (state.disabled) {
       return;
@@ -128,10 +100,19 @@ export class ReactionPickerController extends BaseController<
       return;
     }
     this.#disclosure.open(ReactionPickerController.#POPOVER_ID);
-    this.model.setExpanded(true, ReactionPickerController.readAnchorRect(containerNode));
+    this.model.setExpanded(true);
   }
 
-  handlePopoverKeyDown(event: ReactionPickerKeyEvent, onTactile?: () => void): void {
+  /** How many tiles of at least `tileWidth` fit next to each other. */
+  static countColumns(gridWidth: number, tileWidth: number, gap: number): number {
+    return Math.max(1, Math.floor((gridWidth + gap) / (tileWidth + gap)));
+  }
+
+  handlePopoverKeyDown(
+    event: ReactionPickerKeyEvent,
+    grid: { readonly columns: number; readonly isRtl: boolean },
+    onTactile?: () => void,
+  ): void {
     const state = this.model.getState();
     if (!state.expanded) {
       return;
@@ -144,14 +125,15 @@ export class ReactionPickerController extends BaseController<
     if (state.filteredGridReactions.length === 0) {
       return;
     }
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      this.model.moveActiveGridIndex(1);
+      this.model.moveActiveGridRow(event.key === "ArrowDown" ? 1 : -1, grid.columns);
       return;
     }
-    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
-      this.model.moveActiveGridIndex(-1);
+      const movesForward = (event.key === "ArrowRight") !== grid.isRtl;
+      this.model.moveActiveGridIndex(movesForward ? 1 : -1);
     }
   }
 

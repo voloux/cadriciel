@@ -70,8 +70,10 @@ export function DatePickerSegmentedInput(props: DatePickerSegmentedInputProps): 
     }
     const { key } = event;
     if (key === "Escape") {
-      event.preventDefault();
-      props.onCloseRequest?.();
+      if (props.onCloseRequest !== undefined) {
+        event.preventDefault();
+        props.onCloseRequest();
+      }
       return;
     }
     if (key === "ArrowLeft" || key === "ArrowRight") {

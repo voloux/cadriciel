@@ -83,7 +83,6 @@ const meta = {
     backLabel: "Back",
     safeArea: false,
     sticky: false,
-    dir: "ltr",
     ariaLabel: "Primary page navigation",
   },
 } satisfies Meta<typeof TopAppBar>;

@@ -205,6 +205,9 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
       return null;
     }
     if (event.key === "Escape") {
+      if (state.hoveredIndex === null && state.brushRange === null) {
+        return null;
+      }
       event.preventDefault();
       this.#brushAnchor = null;
       this.#brushRange = null;

@@ -77,12 +77,13 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     DomInteractionController.focusDomElement(triggerNode);
   }
 
-  handleTogglePicker(): void {
+  /** The picker opens at the selected country, whose position is `selectedIndex`. */
+  handleTogglePicker(selectedIndex = 0): void {
     const state = this.getState();
     if (state.disabled || state.readOnly) {
       return;
     }
-    this.model.setPickerOpen(!state.pickerOpen, false);
+    this.model.setPickerOpen(!state.pickerOpen, false, selectedIndex);
   }
 
   handleSelectCountry(country: PhoneCountry, triggerNode: unknown): void {
@@ -138,6 +139,7 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
   handleTriggerKeyDown(
     event: { readonly key: string; readonly preventDefault: () => void },
     searchNode: unknown,
+    selectedIndex = 0,
   ): void {
     const state = this.getState();
     if (state.disabled || state.readOnly) {
@@ -151,7 +153,7 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
       if (state.pickerOpen) {
         DomInteractionController.focusDomElement(searchNode);
       } else {
-        this.model.setPickerOpen(true, false);
+        this.model.setPickerOpen(true, false, selectedIndex);
       }
     }
   }

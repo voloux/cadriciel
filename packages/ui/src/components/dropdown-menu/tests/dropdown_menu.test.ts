@@ -163,6 +163,36 @@ await describe("DropdownMenu", async () => {
     }
   });
 
+  await it("draws submenus beside the panel, which scrolls and would cut them off", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(DropdownMenu, {
+          trigger: "Menu",
+          items: SAMPLE_ITEMS,
+          defaultOpen: true,
+          testId: "deep",
+        }),
+      ),
+    );
+    try {
+      const menu = document.body.querySelector<HTMLElement>('[data-testid="deep-menu"]');
+      assert.ok(menu !== null);
+      DomTestController.dispatchKey(menu, "e");
+      DomTestController.dispatchKey(menu, "ArrowRight");
+      const submenu = document.body.querySelector<HTMLElement>(
+        '[data-testid="deep-menu-submenu-export"]',
+      );
+      assert.ok(submenu !== null);
+      assert.ok(!menu.contains(submenu));
+      // Still a part of the same popup, so that a press on it does not close the menu.
+      assert.ok(menu.closest('[data-vx-portal="true"]')?.contains(submenu) === true);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders trigger in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

@@ -3,7 +3,6 @@ import { BaseController, DisclosureController } from "@voloux/ui/core";
 import { DomInteractionController } from "../../../shared/index.js";
 import { ComboboxModel } from "../models/combobox_model.js";
 
-import type { BoundingRect } from "@voloux/ui/core";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
 import type { ComboboxKeyEvent } from "../types/combobox_key_event.js";
@@ -34,32 +33,6 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
     super(
       modelOrOptions instanceof ComboboxModel ? modelOrOptions : new ComboboxModel(modelOrOptions),
     );
-  }
-
-  static #hasBoundingRect(
-    node: unknown,
-  ): node is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
-  static readAnchorRect(node: unknown): BoundingRect {
-    if (ComboboxController.#hasBoundingRect(node)) {
-      const rect = node.getBoundingClientRect();
-      return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-    }
-    return ComboboxModel.DEFAULT_ANCHOR_RECT;
   }
 
   static resolveOptionBackground(
@@ -104,27 +77,27 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
     return created;
   }
 
-  handleChangeText(nextText: string, containerNode: unknown): void {
+  handleChangeText(nextText: string): void {
     if (this.model.getState().disabled) {
       return;
     }
     this.#disclosure.open(ComboboxController.#POPOVER_ID);
-    this.model.setQueryAndOpen(nextText, ComboboxController.readAnchorRect(containerNode));
+    this.model.setQueryAndOpen(nextText);
   }
 
-  handleFocus(containerNode: unknown): void {
+  handleFocus(): void {
     if (this.model.getState().disabled) {
       return;
     }
     this.#disclosure.open(ComboboxController.#POPOVER_ID);
-    this.model.setFocused(true, ComboboxController.readAnchorRect(containerNode));
+    this.model.setFocused(true);
   }
 
   handleBlur(): void {
     this.model.setFocused(false);
   }
 
-  handleToggleOpen(containerNode: unknown, inputNode: unknown): void {
+  handleToggleOpen(inputNode: unknown): void {
     const state = this.model.getState();
     if (state.disabled) {
       return;
@@ -135,7 +108,7 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
       return;
     }
     this.#disclosure.open(ComboboxController.#POPOVER_ID);
-    this.model.openDropdown(ComboboxController.readAnchorRect(containerNode));
+    this.model.openDropdown();
     DomInteractionController.focusDomElement(inputNode);
   }
 
@@ -148,7 +121,7 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
       event.preventDefault();
       if (!state.open) {
         this.#disclosure.open(ComboboxController.#POPOVER_ID);
-        this.model.openDropdown(undefined, 0);
+        this.model.openDropdown(0);
         return;
       }
       if (state.totalActionableCount > 0) {
@@ -160,7 +133,7 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
       event.preventDefault();
       if (!state.open) {
         this.#disclosure.open(ComboboxController.#POPOVER_ID);
-        this.model.openDropdown(undefined, Math.max(0, state.totalActionableCount - 1));
+        this.model.openDropdown(Math.max(0, state.totalActionableCount - 1));
         return;
       }
       if (state.totalActionableCount > 0) {
@@ -191,6 +164,9 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
       return;
     }
     if (event.key === "Escape") {
+      if (!state.open) {
+        return;
+      }
       event.preventDefault();
       this.#disclosure.close(ComboboxController.#POPOVER_ID);
       this.model.closeDropdown(false);

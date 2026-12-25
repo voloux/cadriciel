@@ -11,6 +11,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import {
   ControlLabelStyleResolver,
   FontWeightStyleResolver,
+  IconSlot,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -173,7 +174,7 @@ export function Chip(props: ChipProps): ReactElement {
     if (props.leadingIcon !== undefined) {
       return (
         <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
-          {props.leadingIcon}
+          <IconSlot icon={props.leadingIcon} size={14} />
         </Box>
       );
     }
@@ -197,7 +198,7 @@ export function Chip(props: ChipProps): ReactElement {
       >
         {props.leadingIcon !== undefined ? (
           <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
-            {props.leadingIcon}
+            <IconSlot icon={props.leadingIcon} size={14} />
           </Box>
         ) : null}
         <TextPrimitive as="span" numberOfLines={1} style={UiLabelStyleResolver.resolve(config)}>

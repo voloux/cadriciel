@@ -1,3 +1,4 @@
+export { AnchoredPanel } from "./components/anchored-panel/index.js";
 export { IconSlot, IconSlotController, IconSlotModel } from "./components/icon-slot/index.js";
 export { NoJitterLabel } from "./components/no-jitter-label/index.js";
 export { PressTarget } from "./components/press-target/index.js";
@@ -28,6 +29,7 @@ export { HeadingTextStyleResolver } from "./styles/heading_text_style_resolver.j
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";
 export { LineNumberStyleResolver } from "./styles/line_number_style_resolver.js";
 export { MicroTextStyleResolver } from "./styles/micro_text_style_resolver.js";
+export { RowHeightStyleResolver } from "./styles/row_height_style_resolver.js";
 export { SegmentedStyleResolver } from "./styles/segmented_style_resolver.js";
 export { SpacingValueResolver } from "./styles/spacing_value_resolver.js";
 export { SurfaceEffectsResolver } from "./styles/surface_effects_resolver.js";
@@ -35,11 +37,14 @@ export { UiLabelStyleResolver } from "./styles/ui_label_style_resolver.js";
 export { CodeTokenizer } from "./utils/code_tokenizer.js";
 export { countFittingItems } from "./utils/count_fitting_items.js";
 
+export type { AnchoredPanelProps } from "./components/anchored-panel/index.js";
 export type { IconSlotProps, IconSlotState } from "./components/icon-slot/index.js";
 export type { PressTargetProps } from "./components/press-target/index.js";
 export type { TextSlotProps, TextSlotState } from "./components/text-slot/index.js";
 export type { AdaptivePresentationInput } from "./types/adaptive_presentation_input.js";
 export type { AdaptivePresentationMode } from "./types/adaptive_presentation_mode.js";
+export type { AnchoredPanelOptions } from "./types/anchored_panel_options.js";
+export type { AnchoredPanelPosition } from "./types/anchored_panel_position.js";
 export type { ButtonFillInput } from "./types/button_fill_input.js";
 export type { CodeSyntaxToken } from "./types/code_syntax_token.js";
 export type { ComponentRadiusToken } from "./types/component_radius_token.js";

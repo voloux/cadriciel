@@ -181,6 +181,14 @@ export class ChatComposerController extends BaseController<ChatComposerState, Ch
     callbacks.onSelectSuggestion?.(suggestion);
   }
 
+  dismissSuggestions(): void {
+    this.model.dismissSuggestions();
+  }
+
+  handleSuggestionHover(index: number): void {
+    this.model.setHighlight(index);
+  }
+
   handleInputKeyDown(
     event: {
       readonly key: string;
@@ -210,7 +218,11 @@ export class ChatComposerController extends BaseController<ChatComposerState, Ch
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        this.model.dismissSuggestions();
+        this.dismissSuggestions();
+        return;
+      }
+      if (event.key === "Tab") {
+        this.dismissSuggestions();
         return;
       }
       if (event.key === "Enter" && event.shiftKey !== true) {

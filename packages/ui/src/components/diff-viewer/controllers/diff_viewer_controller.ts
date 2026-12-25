@@ -154,12 +154,18 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
     this.model.clearFocusedCommentRowKey(rowKey);
   }
 
+  setSplitSpan(span: number): void {
+    this.model.setSplitSpan(span);
+  }
+
   setSplitPercentFromPx(px: number): number {
     return this.model.setSplitPercentFromPx(px);
   }
 
   formatSplitHud(px: number): string {
-    const pct = DiffViewerModel.clampSplitPercentFromPx(px);
+    const pct = Math.round(
+      DiffViewerModel.clampSplitPercentFromPx(px, this.model.getState().splitSpan),
+    );
     return `${String(pct)}% / ${String(100 - pct)}%`;
   }
 

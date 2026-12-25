@@ -1,6 +1,4 @@
 export { Breadcrumbs } from "./components/Breadcrumbs.js";
-export { defaultEllipsisRect } from "./constants/default_ellipsis_rect.js";
-export { defaultMenuRect } from "./constants/default_menu_rect.js";
 export { BreadcrumbsController } from "./controllers/breadcrumbs_controller.js";
 export { BreadcrumbsModel } from "./models/breadcrumbs_model.js";
 export { BreadcrumbsStyleResolver } from "./styles/breadcrumbs_style_resolver.js";

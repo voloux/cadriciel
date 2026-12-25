@@ -88,15 +88,6 @@ export class CommandPaletteController extends BaseController<
     return [normalizeToken(trimmed)];
   }
 
-  static scrollNodeIntoView(node: unknown): void {
-    if (typeof node === "object" && node !== null && "scrollIntoView" in node) {
-      const candidate = node.scrollIntoView;
-      if (typeof candidate === "function") {
-        candidate.call(node, { block: "nearest" });
-      }
-    }
-  }
-
   static #collectDisabledIndices(items: readonly OrderedCommandItem[]): readonly number[] {
     const indices: number[] = [];
     for (let i = 0; i < items.length; i += 1) {

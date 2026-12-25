@@ -2,7 +2,7 @@ import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
 import { InteractiveSurface } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
-import { ControlLabelStyleResolver } from "../../../shared/index.js";
+import { ControlLabelStyleResolver, IconSlot } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -67,7 +67,7 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
       >
         {action.icon !== undefined ? (
           <Box ariaHidden as="span" style={ControlLabelStyleResolver.ICON}>
-            {action.icon}
+            <IconSlot icon={action.icon} size={14} />
           </Box>
         ) : null}
         <TextPrimitive

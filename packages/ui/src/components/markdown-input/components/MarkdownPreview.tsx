@@ -51,6 +51,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
           return (
             <Box
               as="pre"
+              dir="ltr"
               key={block.id}
               style={{
                 margin: 0,
@@ -99,6 +100,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
             return (
               <TextPrimitive
                 as="code"
+                dir="ltr"
                 key={segment.id}
                 style={{
                   fontFamily: config.typography.fontFamily.mono.join(", "),

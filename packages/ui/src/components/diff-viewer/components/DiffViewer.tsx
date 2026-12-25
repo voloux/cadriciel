@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { Box, Icon, MeasuredView, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { CornerRadiusResolver } from "@voloux/ui/tokens";
 
@@ -71,11 +71,12 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
 
   const splitResize = useResizeHandle({
     orientation: "horizontal",
-    size: state.splitPercent * 6,
-    defaultSize: 300,
-    minSize: 150,
-    maxSize: 450,
-    step: 15,
+    direction: "ltr",
+    size: (state.splitPercent / 100) * state.splitSpan,
+    defaultSize: state.splitSpan * 0.5,
+    minSize: state.splitSpan * 0.25,
+    maxSize: state.splitSpan * 0.75,
+    step: state.splitSpan * 0.025,
     enabled: activeMode === "split",
     formatHud: (px) => controller.formatSplitHud(px),
     onSizeChange: (nextPx) => {
@@ -121,6 +122,10 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
     );
   };
 
+  // Keeps the line numbers of rows without a comment button in line with the others.
+  const commentSpacer =
+    props.onAddComment === undefined ? null : <Box ariaHidden style={styles.commentSpacerStyle} />;
+
   return (
     <SurfaceFrame
       emphasis="outline"
@@ -165,10 +170,10 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
               style={styles.statsGroupStyle}
               testId={props.testId !== undefined ? `${props.testId}-stats` : undefined}
             >
-              <TextPrimitive as="span" style={styles.additionsTextStyle}>
+              <TextPrimitive as="span" dir="ltr" style={styles.additionsTextStyle}>
                 {`+${String(diffData.additions)}`}
               </TextPrimitive>
-              <TextPrimitive as="span" style={styles.deletionsTextStyle}>
+              <TextPrimitive as="span" dir="ltr" style={styles.deletionsTextStyle}>
                 {`-${String(diffData.deletions)}`}
               </TextPrimitive>
             </Box>
@@ -234,13 +239,22 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
           </Box>
         </Box>
 
-        <Box key={activeMode} style={styles.bodyStyle}>
+        {/* Code and its line numbers are always left-to-right, even inside an RTL layout. */}
+        <Box dir="ltr" key={activeMode} style={styles.bodyStyle}>
+          {activeMode === "split" ? (
+            <MeasuredView
+              onMeasure={(rect) => {
+                controller.setSplitSpan(rect.width);
+              }}
+              style={styles.splitSpanStyle}
+            />
+          ) : null}
           {activeMode === "split" ? (
             <Box
               ariaLabel="Resize split diff panes"
               ariaValueMax={75}
               ariaValueMin={25}
-              ariaValueNow={state.splitPercent}
+              ariaValueNow={Math.round(state.splitPercent)}
               focusRing="inside"
               onDoubleClick={splitResize.handlers.onDoubleClick}
               onKeyDown={splitResize.handlers.onKeyDown}
@@ -285,7 +299,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         }
                         type="button"
                       >
-                        <TextPrimitive as="span" style={styles.foldedTextStyle}>
+                        <TextPrimitive as="span" dir="auto" style={styles.foldedTextStyle}>
                           {`Expand ${String(row.hiddenCount)} ${row.hiddenCount === 1 ? "line" : "lines"}`}
                         </TextPrimitive>
                       </PressablePrimitive>
@@ -351,7 +365,9 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         >
                           <Icon color={styles.commentIconColor} name="plus-lg" size={10} />
                         </PressablePrimitive>
-                      ) : null}
+                      ) : (
+                        commentSpacer
+                      )}
                       <TextPrimitive as="span" selectable={false} style={styles.lineNumberStyle}>
                         {left !== null && left.oldLineNumber !== null
                           ? String(left.oldLineNumber)
@@ -402,7 +418,9 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         >
                           <Icon color={styles.commentIconColor} name="plus-lg" size={10} />
                         </PressablePrimitive>
-                      ) : null}
+                      ) : (
+                        commentSpacer
+                      )}
                       <TextPrimitive as="span" selectable={false} style={styles.lineNumberStyle}>
                         {right !== null && right.newLineNumber !== null
                           ? String(right.newLineNumber)
@@ -439,7 +457,7 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                         }
                         type="button"
                       >
-                        <TextPrimitive as="span" style={styles.foldedTextStyle}>
+                        <TextPrimitive as="span" dir="auto" style={styles.foldedTextStyle}>
                           {`Expand ${String(row.hiddenCount)} ${row.hiddenCount === 1 ? "line" : "lines"}`}
                         </TextPrimitive>
                       </PressablePrimitive>
@@ -535,7 +553,6 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
                     >
                       {marker}
                     </TextPrimitive>
-                    {/* Code is always left-to-right, even inside an RTL layout. */}
                     <Box dir="ltr" style={styles.codeCellStyle}>
                       <TextPrimitive as="span" style={styles.codeTextStyle} translate="no">
                         {renderLineContent(row.key, row.content)}

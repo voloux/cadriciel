@@ -327,6 +327,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               >
                 <Icon
                   color={styles.muteIconColor}
+                  mirrorInRtl
                   name={state.isMuted ? "volume-mute" : "volume-up"}
                   size={14}
                 />

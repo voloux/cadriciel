@@ -237,7 +237,7 @@ export function Carousel(props: CarouselProps): ReactElement {
               testId={testId !== undefined ? `${testId}-prev` : undefined}
               type="button"
             >
-              <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={18} />
+              <Icon mirrorInRtl name="chevron-left" size={18} />
             </PressablePrimitive>
           </MotionView>
         ) : null}
@@ -423,7 +423,7 @@ export function Carousel(props: CarouselProps): ReactElement {
               testId={testId !== undefined ? `${testId}-next` : undefined}
               type="button"
             >
-              <Icon name={isRtl ? "chevron-left" : "chevron-right"} size={18} />
+              <Icon mirrorInRtl name="chevron-right" size={18} />
             </PressablePrimitive>
           </MotionView>
         ) : null}

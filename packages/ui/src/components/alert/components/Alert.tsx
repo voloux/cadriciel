@@ -11,6 +11,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  IconSlot,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { AlertController } from "../controllers/alert_controller.js";
@@ -141,7 +142,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                 }}
               >
                 {props.icon !== undefined ? (
-                  props.icon
+                  <IconSlot icon={props.icon} size={18} />
                 ) : (
                   <Icon name={AlertController.resolveAlertIcon(tone)} size={18} />
                 )}

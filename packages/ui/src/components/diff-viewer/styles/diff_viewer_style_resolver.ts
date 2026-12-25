@@ -242,6 +242,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
           ? undefined
           : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
       },
+      splitSpanStyle: { width: "100%", height: 0 },
       splitDividerStyle: {
         position: "absolute",
         top: 0,
@@ -308,6 +309,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         fontFamily: monoFont,
       },
       codeCellStyle: { flex: 1, minWidth: 0 },
+      commentSpacerStyle: { width: DiffViewerStyleResolver.#COMMENT_BUTTON_SIZE, flexShrink: 0 },
       codeTextStyle: {
         whiteSpace: "pre-wrap",
         overflowWrap: "anywhere",

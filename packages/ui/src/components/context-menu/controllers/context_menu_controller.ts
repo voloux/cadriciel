@@ -200,11 +200,10 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     isItemDisabled: boolean,
     onTactile?: () => void,
   ): void {
-    if (focusableIdx >= 0 && !isItemDisabled) {
+    // A finger that slides over the items does not hover them. The mouse uses `handleItemHoverIn`.
+    if (this.#openedByLongPress && focusableIdx >= 0 && !isItemDisabled) {
       this.model.setActiveFocusableIndex(this.#roving.setActiveIndex(focusableIdx));
-      if (this.#openedByLongPress) {
-        onTactile?.();
-      }
+      onTactile?.();
     }
   }
 

@@ -8,6 +8,8 @@ export interface DiffViewerState {
   readonly hoveredRowKey: string | null;
   readonly focusedCommentRowKey: string | null;
   readonly splitPercent: number;
+  /** Width of both sides together, in pixels. */
+  readonly splitSpan: number;
   readonly activeHunkIndex: number | null;
   readonly commentDragRange: DiffCommentDragRange | null;
 }

@@ -3,7 +3,7 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import { isComposingKeyEvent, UnicodeTextHelper, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
-import { Box, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { Box, MeasuredView, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
@@ -45,6 +45,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const isRequired = props.required === true || formField?.required === true;
   const [customHeight, setCustomHeight] = useState<number | null>(null);
   const [customWidth, setCustomWidth] = useState<number | null>(null);
+  // Replaced as soon as the container has been measured.
+  const [availableWidth, setAvailableWidth] = useState(320);
   const composingRef = useRef(false);
   const tactile = useTactileFeedback();
 
@@ -130,12 +132,14 @@ export function TextArea(props: TextAreaProps): ReactElement {
     },
   });
 
+  // The field starts as wide as its container and cannot get wider.
+  const activeWidth = Math.min(customWidth ?? availableWidth, availableWidth);
   const horizontalResize = useResizeHandle({
     orientation: "horizontal",
-    size: customWidth ?? 320,
-    defaultSize: 320,
-    minSize: 160,
-    maxSize: 960,
+    size: activeWidth,
+    defaultSize: availableWidth,
+    minSize: Math.min(160, availableWidth),
+    maxSize: availableWidth,
     enabled: canResize && resizable === "both",
     onSizeChange: (nextSize) => {
       setCustomWidth(nextSize);
@@ -207,6 +211,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = {
+      position: "relative",
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["1.5"] ?? 6,
@@ -228,6 +233,16 @@ export function TextArea(props: TextAreaProps): ReactElement {
       style={rootStyle}
       testId={props.testId !== undefined ? `${props.testId}-root` : undefined}
     >
+      {canResize && resizable === "both" ? (
+        <MeasuredView
+          onMeasure={(rect) => {
+            if (rect.width > 0) {
+              setAvailableWidth(rect.width);
+            }
+          }}
+          style={{ position: "absolute", insetInline: 0, top: 0, height: 0 }}
+        />
+      ) : null}
       {hasLabel ? (
         <TextPrimitive
           as="label"
@@ -347,7 +362,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
               }}
             >
               {resizable === "both"
-                ? `${String(Math.round(customWidth ?? 320))} × ${String(Math.round(activeHeight))}px`
+                ? `${String(Math.round(activeWidth))} × ${String(Math.round(activeHeight))}px`
                 : verticalResize.hudLabel}
             </TextPrimitive>
           </Box>

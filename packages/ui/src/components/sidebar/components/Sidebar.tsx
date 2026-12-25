@@ -16,7 +16,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { BorderStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, IconSlot, UiLabelStyleResolver } from "../../../shared/index.js";
 import { SidebarController } from "../controllers/sidebar_controller.js";
 import { SidebarStyleResolver } from "../styles/sidebar_style_resolver.js";
 import { formatSidebarBadge } from "../utils/format_sidebar_badge.js";
@@ -72,7 +72,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
 
   const tone = props.tone ?? "brand";
   const isRtl = direction === "rtl";
-  const collapseIconName = SidebarStyleResolver.resolveCollapseIconName(isCollapsed, isRtl);
+  const collapseIconName = SidebarStyleResolver.resolveCollapseIconName(isCollapsed);
   const expandedWidth = props.width ?? SidebarStyleResolver.defaultSidebarWidth;
   const collapsedWidth = props.collapsedWidth ?? SidebarStyleResolver.defaultCollapsedWidth;
   const minWidth = props.minWidth ?? 180;
@@ -228,7 +228,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     flexShrink: 0,
                   }}
                 >
-                  {item.icon}
+                  <IconSlot icon={item.icon} size={16} />
                 </TextPrimitive>
               ) : null}
 
@@ -287,7 +287,8 @@ export function Sidebar(props: SidebarProps): ReactElement {
                 >
                   <Icon
                     color={schemeTokens.foregroundMuted}
-                    name={isRtl ? "chevron-left" : "chevron-right"}
+                    mirrorInRtl
+                    name="chevron-right"
                     size={14}
                   />
                 </TextPrimitive>
@@ -544,7 +545,8 @@ export function Sidebar(props: SidebarProps): ReactElement {
                       >
                         <Icon
                           color={schemeTokens.foregroundMuted}
-                          name={isRtl ? "chevron-left" : "chevron-right"}
+                          mirrorInRtl
+                          name="chevron-right"
                           size={12}
                         />
                       </TextPrimitive>

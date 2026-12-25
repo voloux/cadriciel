@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useId, useMemo, useRef } from "react";
 
 import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
@@ -21,12 +21,16 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
-import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
+import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
+import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
 import {
+  AnchoredPanel,
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
@@ -58,9 +62,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
   const listboxId = useId();
   const containerRef = useRef<unknown>(null);
   const triggerRef = useRef<unknown>(null);
-  const activeOptionRef = useRef<unknown>(null);
-  const openedOnPointerDownRef = useRef(false);
-  const pointerDownResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openingPress = useOpeningPress();
   const searchComposingRef = useRef(false);
 
   const isControlled = props.value !== undefined;
@@ -117,15 +119,6 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     },
   );
 
-  useEffect(
-    () => (): void => {
-      if (pointerDownResetTimerRef.current !== null) {
-        clearTimeout(pointerDownResetTimerRef.current);
-      }
-    },
-    [],
-  );
-
   const presence = usePresence(state.open, { exitDurationMs: 140 });
   const isExiting = presence.phase === "exiting";
 
@@ -152,47 +145,37 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     [forwardedRef],
   );
 
-  useEffect(() => {
-    controller.consumeScrollActiveIntoView(activeOptionRef.current);
-  }, [controller, state.open, state.activeIndex]);
-
   const handleToggleOpen = useCallback((): void => {
-    if (openedOnPointerDownRef.current) {
-      openedOnPointerDownRef.current = false;
-      return;
+    // Safari does not focus a button that is clicked, but the list is operated from it.
+    DomInteractionController.focusDomElement(triggerRef.current);
+    if (!openingPress.consumeClick()) {
+      controller.handleToggleOpen(triggerSelectionFeedback);
     }
-    controller.handleToggleOpen(containerRef.current, triggerSelectionFeedback);
-  }, [controller, triggerSelectionFeedback]);
+  }, [controller, openingPress, triggerSelectionFeedback]);
 
   const handleTriggerPointerDown = useCallback(
     (event: {
       readonly button?: number | undefined;
+      readonly pointerId?: number | undefined;
       readonly pointerType?: string | undefined;
     }): void => {
       if (
         !config.interaction.menuOpenOnPointerDown ||
         isDisabled ||
+        state.open ||
         event.pointerType === "touch" ||
         (event.button !== undefined && event.button !== 0)
       ) {
         return;
       }
-      if (!state.open) {
-        openedOnPointerDownRef.current = true;
-        if (pointerDownResetTimerRef.current !== null) {
-          clearTimeout(pointerDownResetTimerRef.current);
-        }
-        pointerDownResetTimerRef.current = setTimeout(() => {
-          openedOnPointerDownRef.current = false;
-          pointerDownResetTimerRef.current = null;
-        }, 0);
-        controller.handleToggleOpen(containerRef.current, triggerSelectionFeedback);
-      }
+      openingPress.begin({ pointer: event, triggerNode: containerRef.current });
+      controller.handleToggleOpen(triggerSelectionFeedback);
     },
     [
       config.interaction.menuOpenOnPointerDown,
       controller,
       isDisabled,
+      openingPress,
       state.open,
       triggerSelectionFeedback,
     ],
@@ -201,7 +184,6 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
   const handleKeyDown = useCallback(
     (event: SelectKeyEvent): void => {
       controller.handleKeyDown(event, {
-        containerNode: containerRef.current,
         triggerNode: triggerRef.current,
         onSelectionFeedback: triggerSelectionFeedback,
       });
@@ -226,19 +208,15 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     [controller, triggerSelectionFeedback],
   );
 
-  const floatingPosition = useFloatingPosition({
-    open: state.open && !isNativeSheet,
-    anchorRect: state.anchorRect,
-    floatingRect: {
-      x: 0,
-      y: 0,
-      width: state.anchorRect.width > 0 ? state.anchorRect.width : 200,
-      height: 280,
-    },
-    placement: "bottom-start",
+  const panelPosition = useAnchoredPanel({
+    anchorRef: containerRef,
+    open: state.open,
+    inert: isExiting,
+    sheet: isNativeSheet,
     offset: tokens.spacing["1.5"] ?? 6,
+    maxHeight: 280,
+    zIndex: config.layout.zIndex.dropdown,
   });
-  const openUpward = floatingPosition.placement.startsWith("top");
 
   const controlHeight = tokens.controlHeights[size];
   const typo = tokens.typography[size];
@@ -319,6 +297,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     const activeItem = state.visibleOptions[state.activeIndex];
     return activeItem !== undefined ? `${listboxId}-option-${activeItem.option.value}` : undefined;
   }, [listboxId, state.activeIndex, state.open, state.visibleOptions]);
+
+  useActiveOptionScroll({ containerRef, activeOptionId });
 
   const nativeOptions = useMemo(
     () =>
@@ -529,30 +509,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       </Box>
 
       {presence.isMounted ? (
-        <MotionView
-          style={
-            isNativeSheet
-              ? {
-                  position: "fixed",
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  zIndex: config.layout.zIndex.modal,
-                  padding: tokens.spacing["3"] ?? 12,
-                  boxSizing: "border-box",
-                }
-              : {
-                  position: "absolute",
-                  ...(openUpward
-                    ? { bottom: "100%", marginBottom: tokens.spacing["1.5"] ?? 6 }
-                    : { top: "100%", marginTop: tokens.spacing["1.5"] ?? 6 }),
-                  left: 0,
-                  right: 0,
-                  zIndex: config.layout.zIndex.dropdown,
-                }
-          }
-          tier="micro"
-        >
+        <AnchoredPanel keepsFocus onRequestClose={closeDropdown} position={panelPosition}>
           <SurfaceFrame
             emphasis="soft"
             padding={tokens.spacing["1.5"] ?? 6}
@@ -565,11 +522,12 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               display: "flex",
               flexDirection: "column",
               gap: tokens.spacing["1"] ?? 4,
-              maxHeight: 280,
+              maxHeight: panelPosition.maxHeight,
               overflowY: "auto",
-              transformOrigin: openUpward ? "bottom center" : "top center",
+              transformOrigin: panelPosition.transformOrigin,
               animation: dropdownAnimation,
             }}
+            tabIndex={-1}
             tier="floating"
             tone="neutral"
           >
@@ -683,7 +641,6 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                             triggerSelectionFeedback,
                           );
                         }}
-                        ref={isHighlighted ? activeOptionRef : undefined}
                         role="option"
                         style={{
                           display: "flex",
@@ -760,7 +717,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               )}
             </Box>
           </SurfaceFrame>
-        </MotionView>
+        </AnchoredPanel>
       ) : null}
     </Box>
   );

@@ -1,5 +1,3 @@
-import type { BoundingRect } from "@voloux/ui/core";
-
 import type { ComboboxOption } from "./combobox_option.js";
 
 export interface ComboboxState {
@@ -14,7 +12,6 @@ export interface ComboboxState {
   readonly activeIndex: number;
   readonly clampedActiveIndex: number;
   readonly open: boolean;
-  readonly anchorRect: BoundingRect;
   readonly focused: boolean;
   readonly disabled: boolean;
   readonly invalid: boolean;

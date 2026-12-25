@@ -93,6 +93,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
         >
           <Icon
             color={schemeTokens.ramps.brand.step11}
+            mirrorInRtl={false}
             name={swipe.offsetPx > 0 ? "chevron-right" : "chevron-left"}
             size={12}
           />

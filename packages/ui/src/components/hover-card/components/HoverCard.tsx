@@ -101,7 +101,7 @@ export function HoverCard(props: HoverCardProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: HoverCardKeyEvent): void => {
-      if (event.key === "Escape" && disclosure.isOpen) {
+      if (event.key === "Escape" && event.defaultPrevented !== true && disclosure.isOpen) {
         event.preventDefault();
         event.stopPropagation();
         disclosure.closeImmediately();
@@ -193,7 +193,9 @@ export function HoverCard(props: HoverCardProps): ReactElement {
         targetRect,
       );
       if (inCorridor && movingToward) {
+        // Starts the closing delay again, so that the card also closes under a mouse that stops.
         rawContentPointerEnter();
+        rawTriggerPointerLeave();
       } else if (!inCorridor) {
         corridorActiveRef.current = false;
         rawTriggerPointerLeave();
@@ -225,6 +227,8 @@ export function HoverCard(props: HoverCardProps): ReactElement {
       position: isInline ? "absolute" : "fixed",
       left: isInline ? floatingPosition.x - anchorRect.x : floatingPosition.x,
       top: isInline ? floatingPosition.y - anchorRect.y : floatingPosition.y,
+      width: "max-content",
+      maxWidth: floatingPosition.availableWidth,
       zIndex: config.layout.zIndex.popover,
       pointerEvents: presence.exitingProps.style?.pointerEvents,
     }),
@@ -233,6 +237,7 @@ export function HoverCard(props: HoverCardProps): ReactElement {
       isInline,
       floatingPosition.x,
       floatingPosition.y,
+      floatingPosition.availableWidth,
       anchorRect.x,
       anchorRect.y,
       config.layout.zIndex.popover,
@@ -315,6 +320,7 @@ export function HoverCard(props: HoverCardProps): ReactElement {
         <PortalPrimitive
           disabled={isInline}
           layer={config.layout.zIndex.popover}
+          onRequestClose={closeImmediately}
           visible={presence.isMounted}
         >
           <Box
@@ -343,6 +349,8 @@ export function HoverCard(props: HoverCardProps): ReactElement {
                 style={{
                   minWidth: 240,
                   maxWidth: 340,
+                  maxHeight: floatingPosition.maxHeight,
+                  overflowY: floatingPosition.needsScroll ? "auto" : undefined,
                   boxSizing: "border-box",
                   transformOrigin:
                     floatingPosition.transformOrigin.length > 0

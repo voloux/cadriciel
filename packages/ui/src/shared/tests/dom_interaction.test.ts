@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { DomTestController } from "@voloux/test-utils";
+
+import { DomInteractionController } from "../../../dist/shared/index.js";
+
+import type { BoundingRect } from "@voloux/ui/core";
+
+function placeAt(node: HTMLElement, rect: BoundingRect): void {
+  Object.defineProperty(node, "getBoundingClientRect", { configurable: true, value: () => rect });
+}
+
+/** Whether a press on the element leaves the focus where it is. */
+function keepsFocusAt(target: Element): boolean {
+  let isPrevented = false;
+  DomInteractionController.keepFocus({
+    target,
+    preventDefault: () => {
+      isPrevented = true;
+    },
+  });
+  return isPrevented;
+}
+
+async function waitForFrame(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 40);
+  });
+}
+
+await describe("DomInteractionController", async () => {
+  await it("finds elements in the same document or shadow root, and scrolls to them", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const host = env.document.createElement("div");
+      env.document.body.append(host);
+      const shadow = host.attachShadow({ mode: "open" });
+      const field = env.document.createElement("input");
+      const option = env.document.createElement("div");
+      option.id = "option-1";
+      shadow.append(field, option);
+
+      assert.ok(DomInteractionController.findElementById("option-1", field) === option);
+      assert.ok(DomInteractionController.findElementById("option-1", host) === null);
+      assert.ok(DomInteractionController.findElementById("option-1", null) === null);
+
+      const calls: unknown[] = [];
+      Object.defineProperty(option, "scrollIntoView", {
+        value: (options: unknown) => {
+          calls.push(options);
+        },
+      });
+      DomInteractionController.scrollIntoView(option);
+      DomInteractionController.scrollIntoView(null);
+      assert.deepEqual(calls, [{ block: "nearest" }]);
+    } finally {
+      env.dispose();
+    }
+  });
+
+  await it("keeps the focus where it is unless a text field is pressed, and selects its text", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const field = env.document.createElement("input");
+      field.value = "Quarterly report";
+      const option = env.document.createElement("div");
+      env.document.body.append(field, option);
+
+      assert.equal(keepsFocusAt(option), true);
+      assert.equal(keepsFocusAt(field), false);
+
+      DomInteractionController.selectText(field);
+      assert.equal(field.selectionStart, 0);
+      assert.equal(field.selectionEnd, field.value.length);
+      DomInteractionController.selectText(undefined);
+    } finally {
+      env.dispose();
+    }
+  });
+
+  await it("measures elements of the browser and of React Native, once they have a size", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const rects: BoundingRect[] = [];
+      const report = (rect: BoundingRect): void => {
+        rects.push(rect);
+      };
+      const node = env.document.createElement("div");
+      env.document.body.append(node);
+      DomInteractionController.measureElement(node, report);
+      assert.deepEqual(rects, []);
+
+      placeAt(node, { x: 8, y: 16, width: 120, height: 32 });
+      DomInteractionController.measureElement(node, report);
+
+      const nativeNode = {
+        measureInWindow: (done: (x: number, y: number, w: number, h: number) => void): void => {
+          done(4, 90, 300, 44);
+        },
+      };
+      DomInteractionController.measureElement(nativeNode, report);
+      DomInteractionController.measureElement(null, report);
+      assert.deepEqual(rects, [
+        { x: 8, y: 16, width: 120, height: 32 },
+        { x: 4, y: 90, width: 300, height: 44 },
+      ]);
+    } finally {
+      env.dispose();
+    }
+  });
+
+  await it("reports an element that moves, until it is told to stop", async () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const tops: number[] = [];
+      const node = env.document.createElement("div");
+      env.document.body.append(node);
+      placeAt(node, { x: 0, y: 200, width: 120, height: 32 });
+      const stop = DomInteractionController.watchElement(node, (rect) => {
+        tops.push(rect.y);
+      });
+      env.document.dispatchEvent(new Event("scroll"));
+      await waitForFrame();
+      assert.deepEqual(tops, [200], "it has not moved");
+
+      placeAt(node, { x: 0, y: 150, width: 120, height: 32 });
+      env.document.dispatchEvent(new Event("scroll"));
+      await waitForFrame();
+      assert.deepEqual(tops, [200, 150]);
+
+      stop();
+      placeAt(node, { x: 0, y: 90, width: 120, height: 32 });
+      env.document.dispatchEvent(new Event("scroll"));
+      await waitForFrame();
+      assert.deepEqual(tops, [200, 150]);
+    } finally {
+      env.dispose();
+    }
+  });
+});

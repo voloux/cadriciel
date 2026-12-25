@@ -25,6 +25,7 @@ import {
   ButtonRadiusResolver,
   ControlLabelStyleResolver,
   HeadingTextStyleResolver,
+  IconSlot,
   TextSlot,
 } from "../../../shared/index.js";
 import { DropdownMenu } from "../../dropdown-menu/index.js";
@@ -244,7 +245,12 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                     : undefined,
                 }}
               >
-                <Icon color={schemeTokens.foreground} name={backChevron} size={20} />
+                <Icon
+                  color={schemeTokens.foreground}
+                  mirrorInRtl={false}
+                  name={backChevron}
+                  size={20}
+                />
               </TextPrimitive>
             </PressablePrimitive>
           ) : null}
@@ -365,7 +371,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                   }
                   type="button"
                 >
-                  {item.icon}
+                  <IconSlot icon={item.icon} size={16} />
                   {item.label !== undefined ? (
                     <TextPrimitive as="span" numberOfLines={1}>
                       {item.label}

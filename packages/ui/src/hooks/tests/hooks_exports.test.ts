@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { useActiveOptionScroll } from "../../../dist/hooks/use-active-option-scroll/index.js";
 import { useAdaptivePresentation } from "../../../dist/hooks/use-adaptive-presentation/index.js";
+import { useAnchoredPanel } from "../../../dist/hooks/use-anchored-panel/index.js";
 import { useBodyScrollLock } from "../../../dist/hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../dist/hooks/use-controlled-open/index.js";
 import { useDoubleTap } from "../../../dist/hooks/use-double-tap/index.js";
@@ -12,6 +14,8 @@ import { useKeyboardShortcut } from "../../../dist/hooks/use-keyboard-shortcut/i
 import { useLongPress } from "../../../dist/hooks/use-long-press/index.js";
 import { useMagneticHover } from "../../../dist/hooks/use-magnetic-hover/index.js";
 import { useNarrowContainer } from "../../../dist/hooks/use-narrow-container/index.js";
+import { useOpeningPress } from "../../../dist/hooks/use-opening-press/index.js";
+import { useOptionWindow } from "../../../dist/hooks/use-option-window/index.js";
 import { useOverflowMeasure } from "../../../dist/hooks/use-overflow-measure/index.js";
 import { usePinchPanZoom } from "../../../dist/hooks/use-pinch-pan-zoom/index.js";
 import { usePressRipple } from "../../../dist/hooks/use-press-ripple/index.js";
@@ -47,13 +51,17 @@ await describe("root hooks exports", async () => {
 
   await it("exposes internal hooks from their own modules without leaking them onto the package root", () => {
     const internalHooks = [
+      ["useActiveOptionScroll", useActiveOptionScroll],
       ["useAdaptivePresentation", useAdaptivePresentation],
+      ["useAnchoredPanel", useAnchoredPanel],
       ["useBodyScrollLock", useBodyScrollLock],
       ["useControlledOpen", useControlledOpen],
       ["useFloatingPosition", useFloatingPosition],
       ["useFocusVisibleModality", useFocusVisibleModality],
       ["useMagneticHover", useMagneticHover],
       ["useNarrowContainer", useNarrowContainer],
+      ["useOpeningPress", useOpeningPress],
+      ["useOptionWindow", useOptionWindow],
       ["useOverflowMeasure", useOverflowMeasure],
       ["usePressRipple", usePressRipple],
       ["useShakeOnInvalid", useShakeOnInvalid],

@@ -69,6 +69,7 @@ export function Kbd(props: KbdProps): ReactElement {
   return (
     <Box
       ariaLabel={accessibleLabel}
+      dir="ltr"
       id={props.id}
       role="img"
       style={styles.containerStyle}

@@ -40,6 +40,15 @@ export class TimePickerStyleResolver {
     return base;
   }
 
+  static resolveClockStyle(tokens: CompiledTokenSet): PrimitiveStyle {
+    return {
+      display: "flex",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: tokens.spacing["2"] ?? 8,
+    };
+  }
+
   static resolveFrameState(options: {
     readonly isDisabled: boolean;
     readonly focusedSegment: TimeSegment | null;

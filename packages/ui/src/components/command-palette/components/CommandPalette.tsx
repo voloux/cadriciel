@@ -31,6 +31,7 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useBodyScrollLock } from "../../../hooks/use-body-scroll-lock/index.js";
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useKeyboardShortcut } from "../../../hooks/use-keyboard-shortcut/index.js";
@@ -40,6 +41,8 @@ import {
   BorderStyleResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
+  DomInteractionController,
+  IconSlot,
 } from "../../../shared/index.js";
 import { Highlight } from "../../highlight/index.js";
 import { Kbd } from "../../kbd/index.js";
@@ -59,7 +62,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { direction, reducedTransparency } = useVolouxContext();
+  const { reducedTransparency } = useVolouxContext();
   const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
@@ -102,7 +105,6 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   const generatedId = useId();
   const rootId = props.id ?? `voloux-command-palette-${generatedId}`;
   const listboxId = `${rootId}-listbox`;
-  const optionRefs = useRef<Map<string, unknown>>(new Map());
   const inputRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
 
@@ -183,12 +185,10 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     [state.activeItemId, rootId],
   );
 
-  useEffect(() => {
-    if (!isOpen || state.activeItemId === undefined) {
-      return;
-    }
-    CommandPaletteController.scrollNodeIntoView(optionRefs.current.get(state.activeItemId));
-  }, [isOpen, state.activeItemId]);
+  useActiveOptionScroll({
+    containerRef: inputRef,
+    activeOptionId: isOpen ? activeOptionId : undefined,
+  });
 
   const handleClose = useCallback((): void => {
     controller.close({
@@ -217,7 +217,6 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const weights = CommandPaletteStyleResolver.resolveFontWeights(config);
-  const isRtl = direction === "rtl";
 
   const backdropBlurStyle = useMemo(
     () =>
@@ -426,7 +425,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     testId={props.testId !== undefined ? `${props.testId}-back` : undefined}
                     type="button"
                   >
-                    <Icon name={isRtl ? "chevron-right" : "chevron-left"} size={12} />
+                    <Icon mirrorInRtl name="chevron-left" size={12} />
                     <TextPrimitive
                       as="span"
                       style={{
@@ -516,6 +515,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 ariaLabel={messages.commandResults}
                 id={listboxId}
                 key={state.activeParent?.id ?? "root"}
+                onMouseDown={DomInteractionController.keepFocus}
                 role="listbox"
                 style={{
                   display: "flex",
@@ -526,6 +526,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   overflowY: "auto",
                   animation: pageAnimation,
                 }}
+                tabIndex={-1}
                 testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
               >
                 {asyncLoading ? (
@@ -723,13 +724,6 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 onHaptic: tactile.trigger,
                               });
                             }}
-                            ref={(node) => {
-                              if (node !== null) {
-                                optionRefs.current.set(item.id, node);
-                              } else {
-                                optionRefs.current.delete(item.id);
-                              }
-                            }}
                             role="option"
                             style={{
                               display: "flex",
@@ -785,7 +779,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                     flexShrink: 0,
                                   }}
                                 >
-                                  {item.icon}
+                                  <IconSlot icon={item.icon} size={16} />
                                 </TextPrimitive>
                               ) : null}
                               <TextPrimitive
@@ -899,7 +893,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               {hasSubpage ? (
                                 <Icon
                                   color={schemeTokens.foregroundMuted}
-                                  name={isRtl ? "chevron-left" : "chevron-right"}
+                                  mirrorInRtl
+                                  name="chevron-right"
                                   size={14}
                                 />
                               ) : null}
