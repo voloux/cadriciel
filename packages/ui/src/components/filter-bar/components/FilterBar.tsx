@@ -218,6 +218,9 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                       style={{
                         position: "relative",
                         zIndex: 1,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
                         height: tokens.controlHeights.sm,
                         paddingInline: tokens.spacing["2.5"] ?? 10,
                         borderRadius: chipRadius,
@@ -273,6 +276,8 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 }}
                 onPress={handleReset}
                 style={{
+                  display: "inline-flex",
+                  alignItems: "center",
                   marginInlineStart: "auto",
                   height: tokens.controlHeights.sm,
                   paddingInline: tokens.spacing["2.5"] ?? 10,

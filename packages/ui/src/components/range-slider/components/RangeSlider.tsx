@@ -208,7 +208,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
 
   const tooltipRoom = Math.max(
     28,
-    tokens.typography.xs.lineHeight + 2 * (tokens.spacing["0.5"] ?? 2) + 4,
+    tokens.typography.xs.lineHeight + 2 * (tokens.spacing["1"] ?? 4) + 4,
   );
 
   return (
@@ -288,104 +288,6 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
               testId={props.testId !== undefined ? `${props.testId}-range-bar` : undefined}
             />
           </SurfaceFrame>
-
-          {showTooltips && mergedTooltips ? (
-            <Box
-              style={{
-                position: "absolute",
-                left: `${String((visualLowPercent + visualHighPercent) / 2)}%`,
-                bottom: 24,
-                transform: "translateX(-50%)",
-                paddingBlock: tokens.spacing["0.5"] ?? 2,
-                paddingInline: tokens.spacing["2"] ?? 8,
-                borderRadius: tokens.radii.sm,
-                backgroundColor: schemeTokens.foreground,
-                color: schemeTokens.canvas,
-                pointerEvents: "none",
-                transition: tooltipTransition,
-                animation: tooltipAnimation,
-              }}
-              testId={props.testId !== undefined ? `${props.testId}-merged-tooltip` : undefined}
-            >
-              <TextPrimitive
-                as="span"
-                style={{
-                  fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: tooltipWeight,
-                  fontVariantNumeric: "tabular-nums",
-                  color: schemeTokens.canvas,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {`${formattedLow} – ${formattedHigh}`}
-              </TextPrimitive>
-            </Box>
-          ) : null}
-
-          {showTooltips && !mergedTooltips ? (
-            <>
-              <Box
-                style={{
-                  position: "absolute",
-                  left: `${String(visualLowPercent)}%`,
-                  bottom: 24,
-                  transform: "translateX(-50%)",
-                  paddingBlock: tokens.spacing["0.5"] ?? 2,
-                  paddingInline: tokens.spacing["1.5"] ?? 6,
-                  borderRadius: tokens.radii.sm,
-                  backgroundColor: schemeTokens.foreground,
-                  color: schemeTokens.canvas,
-                  pointerEvents: "none",
-                  transition: tooltipTransition,
-                  animation: tooltipAnimation,
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-tooltip-start` : undefined}
-              >
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: tooltipWeight,
-                    fontVariantNumeric: "tabular-nums",
-                    color: schemeTokens.canvas,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {formattedLow}
-                </TextPrimitive>
-              </Box>
-              <Box
-                style={{
-                  position: "absolute",
-                  left: `${String(visualHighPercent)}%`,
-                  bottom: 24,
-                  transform: "translateX(-50%)",
-                  paddingBlock: tokens.spacing["0.5"] ?? 2,
-                  paddingInline: tokens.spacing["1.5"] ?? 6,
-                  borderRadius: tokens.radii.sm,
-                  backgroundColor: schemeTokens.foreground,
-                  color: schemeTokens.canvas,
-                  pointerEvents: "none",
-                  transition: tooltipTransition,
-                  animation: tooltipAnimation,
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-tooltip-end` : undefined}
-              >
-                <TextPrimitive
-                  as="span"
-                  style={{
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: tooltipWeight,
-                    fontVariantNumeric: "tabular-nums",
-                    color: schemeTokens.canvas,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {formattedHigh}
-                </TextPrimitive>
-              </Box>
-            </>
-          ) : null}
 
           <Box
             ariaDisabled={isDisabled}
@@ -528,6 +430,111 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
               tone={tone}
             />
           </Box>
+
+          {/* Drawn after the thumbs, so that no shadow of theirs falls on the values. */}
+          {showTooltips && mergedTooltips ? (
+            <Box
+              style={{
+                position: "absolute",
+                left: `${String((visualLowPercent + visualHighPercent) / 2)}%`,
+                bottom: 24,
+                transform: "translateX(-50%)",
+                display: "flex",
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                paddingInline: tokens.spacing["2"] ?? 8,
+                borderRadius: tokens.radii.sm,
+                backgroundColor: schemeTokens.foreground,
+                color: schemeTokens.canvas,
+                pointerEvents: "none",
+                transition: tooltipTransition,
+                animation: tooltipAnimation,
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-merged-tooltip` : undefined}
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                  fontWeight: tooltipWeight,
+                  fontVariantNumeric: "tabular-nums",
+                  color: schemeTokens.canvas,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {`${formattedLow} – ${formattedHigh}`}
+              </TextPrimitive>
+            </Box>
+          ) : null}
+
+          {showTooltips && !mergedTooltips ? (
+            <>
+              <Box
+                style={{
+                  position: "absolute",
+                  left: `${String(visualLowPercent)}%`,
+                  bottom: 24,
+                  transform: "translateX(-50%)",
+                  display: "flex",
+                  paddingBlock: tokens.spacing["1"] ?? 4,
+                  paddingInline: tokens.spacing["1.5"] ?? 6,
+                  borderRadius: tokens.radii.sm,
+                  backgroundColor: schemeTokens.foreground,
+                  color: schemeTokens.canvas,
+                  pointerEvents: "none",
+                  transition: tooltipTransition,
+                  animation: tooltipAnimation,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-tooltip-start` : undefined}
+              >
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontSize: tokens.typography.xs.fontSize,
+                    lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                    fontWeight: tooltipWeight,
+                    fontVariantNumeric: "tabular-nums",
+                    color: schemeTokens.canvas,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {formattedLow}
+                </TextPrimitive>
+              </Box>
+              <Box
+                style={{
+                  position: "absolute",
+                  left: `${String(visualHighPercent)}%`,
+                  bottom: 24,
+                  transform: "translateX(-50%)",
+                  display: "flex",
+                  paddingBlock: tokens.spacing["1"] ?? 4,
+                  paddingInline: tokens.spacing["1.5"] ?? 6,
+                  borderRadius: tokens.radii.sm,
+                  backgroundColor: schemeTokens.foreground,
+                  color: schemeTokens.canvas,
+                  pointerEvents: "none",
+                  transition: tooltipTransition,
+                  animation: tooltipAnimation,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-tooltip-end` : undefined}
+              >
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontSize: tokens.typography.xs.fontSize,
+                    lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                    fontWeight: tooltipWeight,
+                    fontVariantNumeric: "tabular-nums",
+                    color: schemeTokens.canvas,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {formattedHigh}
+                </TextPrimitive>
+              </Box>
+            </>
+          ) : null}
         </Box>
       </MeasuredView>
     </Box>

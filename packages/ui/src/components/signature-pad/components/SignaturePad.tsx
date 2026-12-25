@@ -346,14 +346,13 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               setPressedAction((prev) => (prev === "undo" ? null : prev));
             }}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               paddingBlock: 5,
               paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              ...BorderStyleResolver.resolve(
-                tokens,
-                schemeTokens,
-                BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step6"),
-              ),
+              ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderStrong),
               backgroundColor:
                 hoveredAction === "undo" && canUndo
                   ? TonalFillResolver.resolve(schemeTokens)
@@ -373,6 +372,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               as="span"
               style={{
                 fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.foreground,
                 ...UiLabelStyleResolver.resolveButton(config),
@@ -404,14 +404,13 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               setPressedAction((prev) => (prev === "redo" ? null : prev));
             }}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               paddingBlock: 5,
               paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              ...BorderStyleResolver.resolve(
-                tokens,
-                schemeTokens,
-                BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step6"),
-              ),
+              ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderStrong),
               backgroundColor:
                 hoveredAction === "redo" && canRedo
                   ? TonalFillResolver.resolve(schemeTokens)
@@ -431,6 +430,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               as="span"
               style={{
                 fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.foreground,
                 ...UiLabelStyleResolver.resolveButton(config),
@@ -462,14 +462,13 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               setPressedAction((prev) => (prev === "clear" ? null : prev));
             }}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               paddingBlock: 5,
               paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              ...BorderStyleResolver.resolve(
-                tokens,
-                schemeTokens,
-                BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step6"),
-              ),
+              ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderStrong),
               backgroundColor:
                 hoveredAction === "clear" && strokes.length > 0
                   ? TonalFillResolver.resolve(schemeTokens)
@@ -491,6 +490,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               as="span"
               style={{
                 fontSize: tokens.typography.xs.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.foreground,
                 ...UiLabelStyleResolver.resolveButton(config),
@@ -523,6 +523,9 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             setPressedAction((prev) => (prev === "export" ? null : prev));
           }}
           style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
             paddingBlock: 5,
             paddingInline: tokens.spacing["2.5"] ?? 10,
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
@@ -548,6 +551,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             as="span"
             style={{
               fontSize: tokens.typography.xs.fontSize,
+              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
               color: schemeTokens.ramps.brand.step11,
               ...UiLabelStyleResolver.resolveButton(config),

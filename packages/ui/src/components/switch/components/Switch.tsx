@@ -190,6 +190,12 @@ export function Switch(props: SwitchProps): ReactElement {
     ? TonalFillResolver.resolve(schemeTokens, "strong")
     : TonalFillResolver.resolve(schemeTokens, "medium");
 
+  // The thumb is light in both schemes: a dark one would look like a hole in a dark track.
+  const uncheckedThumb =
+    scheme === "dark"
+      ? { background: schemeTokens.foreground, icon: schemeTokens.ramps.neutral.step6 }
+      : { background: schemeTokens.ramps.neutral.step1, icon: schemeTokens.foregroundMuted };
+
   const switchShape = props.shape ?? config.defaults.switch.shape;
   let trackRadius = tokens.radii.full;
   let thumbRadius = tokens.radii.full;
@@ -266,7 +272,7 @@ export function Switch(props: SwitchProps): ReactElement {
             borderStyle: "solid",
             borderColor: visualChecked
               ? BorderStyleResolver.resolveColor(tokens, schemeTokens, "transparent")
-              : BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step6"),
+              : BorderStyleResolver.resolveControlColor(tokens, schemeTokens),
             backgroundColor: visualChecked ? undefined : uncheckedTrackBg,
             // The whole control is already faded when disabled.
             opacity: 1,
@@ -291,7 +297,7 @@ export function Switch(props: SwitchProps): ReactElement {
               boxSizing: "border-box",
               backgroundColor: visualChecked
                 ? schemeTokens.ramps[tone].onSolid
-                : schemeTokens.ramps.neutral.step1,
+                : uncheckedThumb.background,
               boxShadow:
                 config.surface.elevation.model === "none" ||
                 config.surface.elevation.model === "hover-lift"
@@ -317,9 +323,7 @@ export function Switch(props: SwitchProps): ReactElement {
                 }}
               >
                 <Icon
-                  color={
-                    visualChecked ? schemeTokens.ramps[tone].step9 : schemeTokens.foregroundMuted
-                  }
+                  color={visualChecked ? schemeTokens.ramps[tone].step9 : uncheckedThumb.icon}
                   name="arrow-clockwise"
                   size={metrics.iconSize}
                 />

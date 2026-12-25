@@ -30,6 +30,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       resolved,
       isCollapsed,
       canSubmitReply,
+      hasReactions,
       reducedMotion,
       staggerDelay,
     } = input;
@@ -47,7 +48,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       alignItems: "center",
       gap: space1,
       paddingInline: space2,
-      paddingBlock: tokens.spacing["0.5"] ?? 2,
+      paddingBlock: space1,
       borderRadius: PillRadiusResolver.resolveChip(tokens),
       ...BorderStyleResolver.resolve(
         tokens,
@@ -166,12 +167,15 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       reactionTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
+        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foreground,
       },
       replyToggleButtonStyle: {
         display: "inline-flex",
         alignItems: "center",
+        // Without reactions before it, the label starts below the text of the comment.
+        marginInlineStart: hasReactions ? undefined : -space2,
         paddingInline: space2,
         paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),

@@ -160,8 +160,9 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
       listScrollStyle: { flexGrow: 0, flexShrink: 1, minHeight: 0, width: "100%" },
       listColumnStyle: { display: "flex", flexDirection: "column" },
       categoryHeaderStyle: {
+        display: "flex",
         paddingInline: space4,
-        paddingBlock: space1,
+        paddingBlock: tokens.spacing["1.5"] ?? 6,
         backgroundColor: TonalFillResolver.resolve(schemeTokens),
         borderWidth: 0,
         borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
@@ -171,6 +172,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
       categoryTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
+        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
         fontWeight: semibold,
         color: schemeTokens.foregroundMuted,
       },

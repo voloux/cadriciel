@@ -9,11 +9,10 @@ import {
   useVolouxContext,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { RatingController } from "../controllers/rating_controller.js";
 
@@ -115,7 +114,7 @@ export function Rating(props: RatingProps): ReactElement {
   }, [max]);
 
   const activeColor = schemeTokens.ramps[tone].step9;
-  const emptyColor = TonalFillResolver.resolve(schemeTokens, "strong");
+  const emptyColor = BorderStyleResolver.resolveControlColor(tokens, schemeTokens);
   const displayValue = isInteractive && state.hoverValue !== null ? state.hoverValue : currentValue;
 
   return (

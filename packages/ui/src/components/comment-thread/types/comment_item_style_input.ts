@@ -10,6 +10,7 @@ export interface CommentItemStyleInput {
   readonly resolved: boolean;
   readonly isCollapsed: boolean;
   readonly canSubmitReply: boolean;
+  readonly hasReactions: boolean;
   readonly reducedMotion: boolean;
   readonly staggerDelay: string | undefined;
 }

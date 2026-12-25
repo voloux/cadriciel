@@ -5,6 +5,7 @@ import { Fragment, act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
+import { ConfigController, validPresets } from "../dist/config/index.js";
 import {
   ActionBar,
   Alert,
@@ -55,6 +56,7 @@ import {
   ProgressRing,
   RadioGroup,
   RangeSlider,
+  Rating,
   ReactionPicker,
   RichTextEditor,
   ScheduleView,
@@ -79,7 +81,11 @@ import {
   TopAppBar,
   VolouxProvider,
 } from "../dist/index.js";
-import { ColorSpaceController, ContrastGuardModel } from "../dist/tokens/index.js";
+import {
+  ColorSpaceController,
+  ContrastGuardModel,
+  TokenCompilerController,
+} from "../dist/tokens/index.js";
 
 import type { ReactElement } from "react";
 
@@ -164,6 +170,17 @@ function closestRadius(element: HTMLElement): number {
     current = current.parentElement;
   }
   return 0;
+}
+
+/**
+ * Whether a label has the line of its box to itself. In a plain box it shares the line with the
+ * larger text size of the page and ends up below the middle.
+ */
+function hasOwnLine(label: HTMLElement): boolean {
+  return (
+    ["flex", "inline-flex"].includes(label.parentElement?.style.display ?? "") &&
+    label.style.lineHeight.endsWith("px")
+  );
 }
 
 /** Corner radius of the element, or of the closest ancestor that sets one. */
@@ -509,6 +526,39 @@ await describe("@voloux/ui brand configuration", async () => {
             },
           );
         }
+      }
+    }
+  });
+
+  await it("keeps the outlines of empty controls visible in every preset", () => {
+    const guard = new ContrastGuardModel("standard");
+    const controls = createElement(
+      Fragment,
+      null,
+      createElement(Checkbox, { label: "Box" }),
+      createElement(RadioGroup, { options: [{ value: "a", label: "Choice" }] }),
+      createElement(Switch, { label: "Track" }),
+      createElement(Rating, { testId: "stars" }),
+      createElement(PinPad, { testId: "pin" }),
+    );
+    const outlines = {
+      "check box": "[role=checkbox] span",
+      radio: "[role=radio] span",
+      switch: "[role=switch] > span > span",
+      star: "[data-testid=stars] [data-vx-icon=star]",
+      "PIN dot": "[data-testid=pin-dot-0]",
+    };
+    for (const preset of validPresets) {
+      const tokens = TokenCompilerController.compile(ConfigController.resolve({ preset }));
+      for (const scheme of ["light", "dark"] as const) {
+        withBrand({ preset, color: { scheme } }, controls, (page) => {
+          for (const [name, selector] of Object.entries(outlines)) {
+            const shape = page.querySelector<HTMLElement>(selector);
+            const color = shape?.getAttribute("fill") ?? shape?.style.borderColor ?? "";
+            const ratio = guard.computeWcagRatio(color, tokens[scheme].canvas);
+            assert.ok(ratio >= 2.7, `${name} in ${preset} ${scheme}: ${ratio.toFixed(2)}`);
+          }
+        });
       }
     }
   });
@@ -930,6 +980,45 @@ await describe("@voloux/ui brand configuration", async () => {
         },
       );
     }
+  });
+
+  await it("centers small labels in the box around them", () => {
+    withBrand(
+      {},
+      createElement(
+        Fragment,
+        null,
+        createElement(Slider, { defaultValue: 41, showValueTooltip: true }),
+        createElement(RangeSlider, { defaultValue: [12, 87] }),
+        createElement(SignaturePad, {}),
+        createElement(List, {
+          sections: [{ id: "a", title: "Platform", items: ["One"] }],
+          renderItem: String,
+        }),
+        createElement(PricingTable, {
+          tiers: [
+            {
+              id: "a",
+              name: "Pro",
+              monthlyPrice: 1,
+              annualPrice: 1,
+              features: [],
+              badge: "Popular",
+            },
+          ],
+        }),
+        createElement(FilterBar, {
+          ...FILTERS,
+          savedViews: [{ id: "v", label: "Mine", filters: [] }],
+          activeViewId: "v",
+        }),
+      ),
+      (page) => {
+        for (const text of ["41", "12 – 87", "Undo", "Platform", "Popular", "Mine"]) {
+          assert.ok(hasOwnLine(findByText(page, text)), text);
+        }
+      },
+    );
   });
 
   await it("spaces the parts inside components by the brand's own spacing", () => {

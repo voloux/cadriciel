@@ -67,8 +67,8 @@ await describe("@voloux/ui/shared brand styles", async () => {
     const plain = compile();
     assert.equal(BorderStyleResolver.resolveColor(plain, plain.light, "#123456"), "#123456");
     assert.equal(
-      BorderStyleResolver.resolveControlColor(plain, plain.light, "step7"),
-      plain.light.ramps.neutral.step7,
+      BorderStyleResolver.resolveControlColor(plain, plain.light),
+      plain.light.borderStrong,
     );
 
     const inked = compile({ surface: { border: { colorMode: "foreground" } } });
@@ -80,7 +80,7 @@ await describe("@voloux/ui/shared brand styles", async () => {
 
     const colored = compile({ color: { borderStrong: { light: "#C0392B" } } });
     assert.equal(
-      BorderStyleResolver.resolveControlColor(colored, colored.light, "step7"),
+      BorderStyleResolver.resolveControlColor(colored, colored.light),
       colored.light.borderStrong,
     );
   });

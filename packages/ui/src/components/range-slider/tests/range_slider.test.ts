@@ -90,6 +90,8 @@ await describe("RangeSlider", async () => {
       const merged = view.getByTestId("close-range-merged-tooltip");
       assert.ok(merged.textContent.includes("45"));
       assert.ok(merged.textContent.includes("50"));
+      const thumb = view.getByTestId("close-range-thumb-end");
+      assert.ok(thumb.compareDocumentPosition(merged) === Node.DOCUMENT_POSITION_FOLLOWING);
     } finally {
       view.unmount();
     }

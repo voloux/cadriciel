@@ -34,21 +34,11 @@ export class BorderStyleResolver {
   }
 
   /**
-   * Color for the edge of an empty check box, radio button, or switch: the configured border color,
-   * or `step` of the neutral ramp.
+   * Color for the edge of an empty control, such as a check box, a switch, or a star. The edge is
+   * all there is to see of it, so it takes the strong border color.
    */
-  static resolveControlColor(
-    tokens: CompiledTokenSet,
-    schemeTokens: SchemeTokenSet,
-    step: "step6" | "step7",
-  ): string {
-    const { borderStrong, ramps } = schemeTokens;
-    const hasConfiguredColor = borderStrong !== ramps.neutral.step8;
-    return BorderStyleResolver.resolveColor(
-      tokens,
-      schemeTokens,
-      hasConfiguredColor ? borderStrong : ramps.neutral[step],
-    );
+  static resolveControlColor(tokens: CompiledTokenSet, schemeTokens: SchemeTokenSet): string {
+    return BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderStrong);
   }
 
   /** Border of a small control inside a component, such as the copy button of a code block. */

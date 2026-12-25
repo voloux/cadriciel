@@ -436,6 +436,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                 position: "sticky",
                 top: 0,
                 zIndex: 1,
+                display: "flex",
                 paddingInline: tokens.spacing["4"] ?? 16,
                 paddingBlock: tokens.spacing["2"] ?? 8,
                 backgroundColor: sectionHeaderBg,

@@ -4,12 +4,12 @@ import { LocaleNumberParser, useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
@@ -202,6 +202,7 @@ export function PinPad(props: PinPadProps): ReactElement {
   const dotActiveColor = isInvalid
     ? schemeTokens.ramps.danger.step9
     : schemeTokens.ramps.brand.step9;
+  const dotEmptyColor = BorderStyleResolver.resolveControlColor(tokens, schemeTokens);
   const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
     config.interaction.focusRing,
     schemeTokens,
@@ -257,7 +258,6 @@ export function PinPad(props: PinPadProps): ReactElement {
             <MotionView
               durationScale={config.motion.durationScale}
               key={slot.id}
-              opacity={filled ? 1 : 0.4}
               reducedMotion={config.motion.reducedMotion}
               scale={filled ? 1 : 0.75}
               spring={config.motion.springs.micro}
@@ -267,13 +267,15 @@ export function PinPad(props: PinPadProps): ReactElement {
                 style={{
                   width: 14,
                   height: 14,
+                  boxSizing: "border-box",
                   borderRadius: tokens.radii.full,
-                  backgroundColor: filled
-                    ? dotActiveColor
-                    : TonalFillResolver.resolve(schemeTokens, "strong"),
+                  borderWidth: 2,
+                  borderStyle: "solid",
+                  borderColor: filled ? dotActiveColor : dotEmptyColor,
+                  backgroundColor: filled ? dotActiveColor : "transparent",
                   transition: reducedMotion
                     ? undefined
-                    : "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
+                    : "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
                 }}
                 testId={
                   props.testId !== undefined

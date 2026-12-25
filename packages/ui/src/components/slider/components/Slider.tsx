@@ -164,7 +164,7 @@ export function Slider(props: SliderProps): ReactElement {
 
   const tooltipRoom = Math.max(
     28,
-    tokens.typography.xs.lineHeight + 2 * (tokens.spacing["0.5"] ?? 2) + 4,
+    tokens.typography.xs.lineHeight + 2 * (tokens.spacing["1"] ?? 4) + 4,
   );
 
   return (
@@ -231,44 +231,6 @@ export function Slider(props: SliderProps): ReactElement {
               }}
             />
           </SurfaceFrame>
-
-          {props.showValueTooltip === true ? (
-            <Box
-              style={{
-                position: "absolute",
-                left: `${String(visualPercent)}%`,
-                bottom: 24,
-                transform: "translateX(-50%)",
-                paddingBlock: tokens.spacing["0.5"] ?? 2,
-                paddingInline: tokens.spacing["1.5"] ?? 6,
-                borderRadius: tokens.radii.sm,
-                backgroundColor: schemeTokens.foreground,
-                color: schemeTokens.canvas,
-                pointerEvents: "none",
-                transition:
-                  !dragging && !reducedMotion
-                    ? "left var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                    : "none",
-                animation: reducedMotion
-                  ? undefined
-                  : "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-              }}
-              testId={props.testId !== undefined ? `${props.testId}-tooltip` : undefined}
-            >
-              <TextPrimitive
-                as="span"
-                style={{
-                  fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                  fontVariantNumeric: "tabular-nums",
-                  color: schemeTokens.canvas,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {formattedValue}
-              </TextPrimitive>
-            </Box>
-          ) : null}
 
           <Box
             ariaDescribedBy={formField?.describedBy}
@@ -338,6 +300,47 @@ export function Slider(props: SliderProps): ReactElement {
               tone={tone}
             />
           </Box>
+
+          {/* Drawn after the thumb, so that no shadow of it falls on the value. */}
+          {props.showValueTooltip === true ? (
+            <Box
+              style={{
+                position: "absolute",
+                left: `${String(visualPercent)}%`,
+                bottom: 24,
+                transform: "translateX(-50%)",
+                display: "flex",
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                paddingInline: tokens.spacing["1.5"] ?? 6,
+                borderRadius: tokens.radii.sm,
+                backgroundColor: schemeTokens.foreground,
+                color: schemeTokens.canvas,
+                pointerEvents: "none",
+                transition:
+                  !dragging && !reducedMotion
+                    ? "left var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                    : "none",
+                animation: reducedMotion
+                  ? undefined
+                  : "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-tooltip` : undefined}
+            >
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                  fontVariantNumeric: "tabular-nums",
+                  color: schemeTokens.canvas,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {formattedValue}
+              </TextPrimitive>
+            </Box>
+          ) : null}
         </Box>
 
         {ticks.length > 0 ? (

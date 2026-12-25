@@ -187,7 +187,7 @@ export function CoachmarkCard(props: CoachmarkCardProps): ReactElement {
                       width: isCurrent ? 16 : 8,
                       height: 8,
                       borderRadius: tokens.radii.full,
-                      backgroundColor: isCurrent ? toneRamp.step9 : toneRamp.step6,
+                      backgroundColor: isCurrent ? toneRamp.step9 : schemeTokens.borderStrong,
                       transition: reducedMotion
                         ? undefined
                         : "width var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",

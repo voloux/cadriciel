@@ -97,7 +97,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
           borderWidth: BorderStyleResolver.capFrameWidth(tokens, radioSize),
           borderColor: isSelected
             ? undefined
-            : BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step7"),
+            : BorderStyleResolver.resolveControlColor(tokens, schemeTokens),
           // The whole option is already faded when disabled.
           opacity: 1,
           transition: reducedMotion

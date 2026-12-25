@@ -199,6 +199,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               color: schemeTokens.foregroundMuted,
               fontWeight: weights.semibold,
               marginBottom: isCompact ? undefined : (tokens.spacing["1"] ?? 4),
+              paddingInline: isCompact ? undefined : (tokens.spacing["2"] ?? 8),
             }}
           >
             Presets

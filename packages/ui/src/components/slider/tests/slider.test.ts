@@ -64,6 +64,8 @@ await describe("Slider", async () => {
       assert.deepEqual(observed, [30, 80, 100, 0]);
       const tooltip = view.getByTestId("volume-slider-tooltip");
       assert.ok(tooltip.textContent.includes("0"));
+      // Whatever comes later is drawn on top, so no shadow of the thumb falls on the value.
+      assert.ok(thumb.compareDocumentPosition(tooltip) === Node.DOCUMENT_POSITION_FOLLOWING);
     } finally {
       view.unmount();
     }

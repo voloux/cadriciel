@@ -200,7 +200,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
             borderWidth: BorderStyleResolver.capFrameWidth(tokens, indicatorSize),
             borderColor: isFilled
               ? undefined
-              : BorderStyleResolver.resolveControlColor(tokens, schemeTokens, "step7"),
+              : BorderStyleResolver.resolveControlColor(tokens, schemeTokens),
             // The whole control is already faded when disabled.
             opacity: 1,
             transition: reducedMotion

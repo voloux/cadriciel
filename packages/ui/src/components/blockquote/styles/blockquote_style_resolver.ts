@@ -76,8 +76,10 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
     };
 
     const toggleButtonStyle: PrimitiveStyle = {
+      display: "flex",
       alignSelf: "flex-start",
-      padding: 0,
+      paddingBlock: tokens.spacing["0.5"] ?? 2,
+      paddingInline: 0,
       borderWidth: 0,
       backgroundColor: "transparent",
       color: schemeTokens.ramps[state.tone].step11,

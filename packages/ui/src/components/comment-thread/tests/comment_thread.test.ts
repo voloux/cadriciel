@@ -127,6 +127,36 @@ await describe("CommentThread", async () => {
     }
   });
 
+  await it("starts the reply button below the text when no reactions stand before it", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommentThread, {
+          comments: [
+            { id: "plain", author: "Ada", body: "Hello", timestamp: "now" },
+            {
+              id: "liked",
+              author: "Bo",
+              body: "Hi",
+              timestamp: "now",
+              reactions: [{ emoji: "👍", count: 1 }],
+            },
+          ],
+          onReply: () => {},
+          testId: "thread",
+        }),
+      ),
+    );
+    try {
+      const plain = view.getByTestId("thread-reply-toggle-plain").style;
+      assert.equal(plain.marginInlineStart, `-${plain.paddingInline}`);
+      assert.equal(view.getByTestId("thread-reply-toggle-liked").style.marginInlineStart, "");
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("manages collapse and reply draft state through CommentThreadModel and CommentItemController", () => {
     const threadModel = new CommentThreadModel({ defaultCollapsedIds: ["c1"] });
     const threadController = new CommentThreadController(threadModel);

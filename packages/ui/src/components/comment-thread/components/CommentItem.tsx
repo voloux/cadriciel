@@ -60,6 +60,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
     resolved,
     isCollapsed,
     canSubmitReply,
+    hasReactions: reactions.length > 0,
     reducedMotion,
     staggerDelay,
   });

@@ -81,8 +81,9 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         color: schemeTokens.foreground,
       },
       badgeBoxStyle: {
+        display: "flex",
         paddingInline: space2,
-        paddingBlock: tokens.spacing["0.5"] ?? 2,
+        paddingBlock: tokens.spacing["1"] ?? 4,
         borderRadius: PillRadiusResolver.resolveBadge(tokens),
         backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         animation: reducedMotion
@@ -92,6 +93,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
       badgeTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
+        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
         fontWeight: semibold,
         color: schemeTokens.ramps.brand.step11,
         whiteSpace: "nowrap",
