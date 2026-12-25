@@ -85,4 +85,5 @@ _Source: `packages/ui/src/primitives/components/box/types/box_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `BoxModel` and behavior in `BoxController` under unidirectional `MVC` layer rules.
+- **Drags:** A box with handlers for a press, its moves, and its end hears of all moves until the mouse is released, also of those outside of the box, as it does for a finger. A quick drag that starts on a small handle is not lost. A press that ends outside of the box, or that opens a menu of the browser, is cancelled.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

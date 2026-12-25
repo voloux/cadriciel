@@ -164,13 +164,6 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
             }
           : undefined
       }
-      onPointerLeave={
-        onMoveEvent !== undefined
-          ? () => {
-              blockController.handleMovePointerLeave();
-            }
-          : undefined
-      }
       onPointerMove={
         onMoveEvent !== undefined
           ? (pointerEvent) => {

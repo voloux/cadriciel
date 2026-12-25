@@ -1,3 +1,5 @@
+import { DragOwnershipController } from "@voloux/ui/primitives";
+
 import { DomInteractionController } from "./dom_interaction_controller.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
@@ -97,7 +99,7 @@ export class ScrubDragController {
       readonly onScrubbingChange: (scrubbing: boolean) => void;
     },
   ): void {
-    if (!config.enabled) {
+    if (!config.enabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
 

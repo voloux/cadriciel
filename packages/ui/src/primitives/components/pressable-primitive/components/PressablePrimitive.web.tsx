@@ -244,6 +244,14 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     controller.endPress(isEffectivelyDisabled, onPressOut);
   }, [controller, isEffectivelyDisabled, onPressOut]);
 
+  const handleContextMenu = useCallback((): void => {
+    // A click with Ctrl on a Mac is a press of the primary button, but its release goes to the
+    // menu. A finger that is held down stays on the element.
+    if (pressOriginRef.current?.pointerType === "mouse") {
+      handlePointerCancel();
+    }
+  }, [handlePointerCancel]);
+
   const handlePointerEnter = useCallback(
     (event: PointerEvent<HTMLElement>): void => {
       if (event.pointerType === "touch") {
@@ -389,6 +397,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       id,
       onBlur: handleBlur,
       onClick: handleClick,
+      onContextMenu: handleContextMenu,
       onFocus: handleFocus,
       onKeyDown: handleKeyDown,
       onPointerCancel: handlePointerCancel,
@@ -435,6 +444,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         id={id}
         onBlur={handleBlur}
         onClick={handleClick}
+        onContextMenu={handleContextMenu}
         onFocus={handleFocus}
         onKeyDown={handleKeyDown}
         onPointerCancel={handlePointerCancel}
@@ -479,6 +489,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     id,
     onBlur: handleBlur,
     onClick: handleClick,
+    onContextMenu: handleContextMenu,
     onFocus: handleFocus,
     onKeyDown: handleKeyDown,
     onPointerCancel: handlePointerCancel,

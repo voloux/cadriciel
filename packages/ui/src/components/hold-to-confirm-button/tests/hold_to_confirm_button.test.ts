@@ -63,6 +63,46 @@ await describe("HoldToConfirmButton", async () => {
     }
   });
 
+  await it("does not confirm under a menu of the browser", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+    const log: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          HoldToConfirmButton,
+          {
+            durationMs: 60,
+            testId: "hold",
+            onConfirm: () => {
+              log.push("confirmed");
+            },
+            onCancel: () => {
+              log.push("cancelled");
+            },
+          },
+          "Hold to delete",
+        ),
+      ),
+    );
+    try {
+      const button = tree.getByTestId("hold");
+      // A click with Ctrl on a Mac: the release goes to the menu.
+      act(() => {
+        const press = { bubbles: true, ctrlKey: true, pointerType: "mouse" };
+        button.dispatchEvent(new PointerEvent("pointerdown", press));
+        button.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, ctrlKey: true }));
+      });
+      act(() => {
+        context.mock.timers.tick(500);
+      });
+      assert.deepEqual(log, ["cancelled"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("builds radial arc paths and renders radial progress in SSR", () => {
     assert.equal(buildRadialArcPath(0, 8, 10), "");
     assert.ok(buildRadialArcPath(0.5, 8, 10).startsWith("M 10 2 A 8 8"));

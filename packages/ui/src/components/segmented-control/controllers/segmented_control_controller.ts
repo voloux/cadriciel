@@ -1,4 +1,5 @@
 import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController, findClosestNodeIndex } from "../../../shared/index.js";
 import { SegmentedControlModel } from "../models/segmented_control_model.js";
@@ -62,7 +63,11 @@ export class SegmentedControlController extends BaseController<
 
   handleTrackPointerDown(event: SegmentPointerEvent, scrubEnabled: boolean): void {
     this.#suppressNextPress = false;
-    if (!scrubEnabled || event.clientX === undefined) {
+    if (
+      !scrubEnabled ||
+      event.clientX === undefined ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     this.#scrubSession = {

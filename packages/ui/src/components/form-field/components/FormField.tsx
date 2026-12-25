@@ -2,7 +2,7 @@ import { useId, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
-import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { Box, DragOwnershipController, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
@@ -192,6 +192,9 @@ export function FormField(props: FormFieldProps): ReactElement {
             onPointerDown={
               canScrubLabel
                 ? (event) => {
+                    if (DragOwnershipController.isSecondaryPress(event)) {
+                      return;
+                    }
                     event.preventDefault();
                     const pointerId = event.pointerId ?? 1;
                     labelScrubRef.current = { pointerId, lastX: event.clientX };

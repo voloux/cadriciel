@@ -1,4 +1,5 @@
 import { BaseController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { isNestedInteractiveEvent } from "../../card/index.js";
@@ -72,7 +73,7 @@ export class StatCardController extends BaseController<StatCardState, StatCardMo
     scrubbingEnabled: boolean,
     onTactile?: (event: HapticEvent) => void,
   ): void {
-    if (!scrubbingEnabled || pointCount === 0) {
+    if (!scrubbingEnabled || pointCount === 0 || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     event.stopPropagation?.();

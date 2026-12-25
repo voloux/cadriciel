@@ -1,4 +1,5 @@
 import { BaseController, NodeBoundsReader, RovingFocusController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { BottomTabBarModel } from "../models/bottom_tab_bar_model.js";
@@ -78,6 +79,9 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       }) => void;
     },
   ): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
     const items = this.model.getItems();
     const hitIdx = BottomTabBarController.#findTabIndexAtClientX(context.tabNodes, event.clientX);
     const hitItem = hitIdx >= 0 ? items[hitIdx] : undefined;

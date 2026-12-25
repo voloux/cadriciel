@@ -1,4 +1,5 @@
 import { BaseController, RovingFocusController, SelectionController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { TabsModel } from "../models/tabs_model.js";
@@ -188,7 +189,7 @@ export class TabsController extends BaseController<TabsState, TabsModel> {
     event: TabsDragPointerEvent,
     options: Pick<TabsDragOptions, "canReorder" | "isVertical">,
   ): void {
-    if (!options.canReorder) {
+    if (!options.canReorder || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     const pointerId = event.pointerId ?? 0;

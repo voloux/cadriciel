@@ -5,7 +5,7 @@ import {
   InputModalityModel,
   isComposingKeyEvent,
 } from "@voloux/ui/core";
-import { FocusScopePrimitiveController } from "@voloux/ui/primitives";
+import { DragOwnershipController, FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { DataTableModel } from "../models/data_table_model.js";
@@ -1088,6 +1088,9 @@ export class DataTableController<
     event: DataTablePointerEvent,
     onTactile?: (event: HapticEvent) => void,
   ): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
     event.stopPropagation?.();
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     this.#resizeDrag = {

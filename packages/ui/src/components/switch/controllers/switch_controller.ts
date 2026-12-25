@@ -1,4 +1,5 @@
 import { BaseController, GesturePhysicsController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { SwitchModel } from "../models/switch_model.js";
@@ -85,7 +86,11 @@ export class SwitchController extends BaseController<SwitchState, SwitchModel> {
   }
 
   handleTrackPointerDown(event: SwitchPointerEvent, dragEnabled: boolean): void {
-    if (!dragEnabled || event.clientX === undefined) {
+    if (
+      !dragEnabled ||
+      event.clientX === undefined ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     const isChecked = this.model.getState().checked;

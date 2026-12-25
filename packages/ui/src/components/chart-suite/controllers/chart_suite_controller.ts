@@ -1,4 +1,5 @@
 import { BaseController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { chartSuiteDefaults } from "../constants/chart_suite_defaults.js";
@@ -141,7 +142,7 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
   ): void {
     const state = this.getState();
     this.#pressedIndex = null;
-    if (state.type === "sparkline") {
+    if (state.type === "sparkline" || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     const hit = this.#hitTestFromEvent(event);

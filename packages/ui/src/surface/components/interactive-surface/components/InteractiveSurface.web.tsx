@@ -38,7 +38,11 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   const { audio } = config.interaction;
   const { reducedMotion, durationScale } = config.motion;
   const haptics = useHaptics(config.interaction.haptics);
-  const pressOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
+  const pressOriginRef = useRef<{
+    readonly x: number;
+    readonly y: number;
+    readonly pointerType: string;
+  } | null>(null);
   const cancelledByDragRef = useRef(false);
 
   const rippleDurationMs = Math.round(450 * Math.max(0.25, durationScale));
@@ -81,7 +85,11 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
         return;
       }
       cancelledByDragRef.current = false;
-      pressOriginRef.current = { x: event.clientX, y: event.clientY };
+      pressOriginRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        pointerType: event.pointerType,
+      };
       if (pressEffect === "ripple" && reducedMotion !== "instant") {
         surfaceController.spawnRipple(
           event.clientX,
@@ -117,6 +125,15 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     },
     [surfaceController],
   );
+
+  const handleContextMenu = useCallback((): void => {
+    // A click with Ctrl on a Mac is a press of the primary button, but its release goes to the
+    // menu. A finger that is held down stays on the element.
+    if (pressOriginRef.current?.pointerType === "mouse") {
+      pressOriginRef.current = null;
+      surfaceController.handlePressUp();
+    }
+  }, [surfaceController]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>): void => {
@@ -262,6 +279,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       id={props.id}
       onBlur={handleBlur}
       onClick={handleClick}
+      onContextMenu={handleContextMenu}
       onFocus={handleFocus}
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}

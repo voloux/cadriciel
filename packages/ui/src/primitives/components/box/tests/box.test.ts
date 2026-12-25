@@ -9,7 +9,7 @@ import { Box } from "../../../../../dist/primitives/components/box/index.web.js"
 
 import type { ReactElement } from "react";
 
-import type { BoxProps, PrimitiveStyle } from "@voloux/ui/primitives";
+import type { BoxPointerEvent, BoxProps, PrimitiveStyle } from "@voloux/ui/primitives";
 
 function dispatchWheel(element: Element): boolean {
   const event = new Event("wheel", { bubbles: true, cancelable: true });
@@ -46,6 +46,56 @@ function isScrollingColumn(style: PrimitiveStyle): boolean {
   const tree = DomTestController.renderWeb(createElement(Box, { testId: "box", style }));
   try {
     return tree.getByTestId("box").hasAttribute("data-vx-scroll-column");
+  } finally {
+    tree.unmount();
+  }
+}
+
+/** Presses a box inside of a page, moves the pointer out of it, and returns what the box heard. */
+function dragOutOf(
+  handlers: readonly string[],
+  options: {
+    readonly pointerType?: string;
+    readonly button?: number;
+    /** Another element captures the pointer, such as a container that is swiped. */
+    readonly isTaken?: boolean;
+    /** How the press ends: with a release, with a menu of the browser, or without any event. */
+    readonly end?: "release" | "menu" | "unreported";
+  } = {},
+): readonly string[] {
+  const { pointerType = "mouse", button = 0, isTaken = false, end = "release" } = options;
+  const heard: string[] = [];
+  const listeners = Object.fromEntries(
+    handlers.map((name) => [
+      name,
+      ({ clientX, clientY }: BoxPointerEvent): void => {
+        heard.push(`${name.replace("onPointer", "").toLowerCase()} ${clientX},${clientY}`);
+      },
+    ]),
+  );
+  const tree = DomTestController.renderWeb(
+    createElement("main", null, createElement(Box, { testId: "box", ...listeners })),
+  );
+  try {
+    const box = tree.getByTestId("box");
+    const outside = tree.container;
+    Object.defineProperty(outside, "hasPointerCapture", { value: () => isTaken });
+    const send = (node: Element, type: string, clientX: number, buttons: number): void => {
+      const init = { bubbles: true, button, buttons, clientX, clientY: 8, pointerId: 1 };
+      act(() => {
+        node.dispatchEvent(new PointerEvent(type, { ...init, pointerType }));
+      });
+    };
+    send(box, "pointerdown", 10, 1);
+    send(box, "pointermove", 14, 1);
+    send(outside, "pointermove", 60, 1);
+    send(outside, "pointermove", 90, 1);
+    if (end !== "unreported") {
+      send(outside, end === "menu" ? "contextmenu" : "pointerup", 90, 0);
+      send(outside, "pointermove", 120, 0);
+    }
+    send(box, "pointermove", 12, 0);
+    return heard;
   } finally {
     tree.unmount();
   }
@@ -187,6 +237,40 @@ await describe("Box", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("hears where a pressed mouse goes until it is released, as it does for a finger", () => {
+    const drag = ["Down", "Move", "Up", "Cancel", "Leave"].map((name) => `onPointer${name}`);
+    const inside = ["down 10,8", "move 14,8"];
+    const outside = ["move 60,8", "move 90,8", "cancel 90,8", "leave 90,8"];
+    const hover = "move 12,8";
+    assert.deepEqual(dragOutOf(drag), [...inside, ...outside, hover]);
+    assert.deepEqual(
+      dragOutOf(drag, { end: "menu" }),
+      [...inside, ...outside, hover],
+      "a click with Ctrl on a Mac opens a menu, which gets the release",
+    );
+    assert.deepEqual(
+      dragOutOf(drag, { end: "unreported" }),
+      [...inside, "move 60,8", "move 90,8", "cancel 12,8", hover],
+      "after a release over a frame, the mouse comes back without a pressed button",
+    );
+    assert.deepEqual(
+      dragOutOf(drag, { isTaken: true }),
+      [...inside, "cancel 120,8", hover],
+      "the drag belongs to another element, but the press must not outlive it",
+    );
+    assert.deepEqual(dragOutOf(drag, { button: 2 }), [...inside, hover], "another button");
+    assert.deepEqual(
+      dragOutOf(drag, { pointerType: "touch" }),
+      [...inside, hover],
+      "browsers report a finger to the box that it touched, so nothing is missing",
+    );
+    assert.deepEqual(
+      dragOutOf(["onPointerDown", "onPointerMove", "onPointerLeave"]),
+      [...inside, hover],
+      "a box that does not ask for the end of a press only follows the pointer above it",
+    );
   });
 
   await it("keeps the browser from scrolling only while it handles the finger", () => {

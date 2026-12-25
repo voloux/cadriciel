@@ -1,4 +1,5 @@
 import { MediaPlaybackController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { videoPlaybackRates } from "../constants/video_playback_rates.js";
@@ -177,6 +178,9 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     onTimeChange?: (seconds: number) => void,
     onTactile?: () => void,
   ): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
     this.#isScrubbing = true;
     this.model.setSeeking(true);
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
@@ -257,6 +261,9 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     event: VideoScrubPointerEvent,
     onMuteChange?: (muted: boolean) => void,
   ): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
     this.#isDraggingVolume = true;
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     this.updateVolumeFromPointer(event, onMuteChange);

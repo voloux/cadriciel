@@ -548,6 +548,7 @@ export function Modal(props: ModalProps): ReactElement | null {
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     resize.handlers.onPointerDown({
+                      button: event.button,
                       pointerId: event.pointerId ?? 0,
                       clientX: event.clientX,
                       clientY: event.clientY,

@@ -5,6 +5,7 @@ import { NativeScrollStyleResolver } from "@voloux/ui/core";
 import { DragOwnershipController } from "../../../controllers/drag_ownership_controller.js";
 import { SlotPrimitive } from "../../slot-primitive/components/SlotPrimitive.web.js";
 import { BoxController } from "../controllers/box_controller.js";
+import { MousePressController } from "../controllers/mouse_press_controller.js";
 
 import type { CSSProperties, ReactElement } from "react";
 
@@ -13,6 +14,7 @@ import type { BoxProps } from "../types/box_props.js";
 
 export function Box(props: BoxProps): ReactElement {
   const { ref, holdsTouch, onLostPointerCapture, onWheel, swipeDirections } = props;
+  const { onPointerCancel, onPointerDown, onPointerLeave, onPointerMove, onPointerUp } = props;
   const nodeRef = useRef<HTMLElement | null>(null);
   const assignRef = useCallback(
     (node: HTMLElement | null): void => {
@@ -72,6 +74,22 @@ export function Box(props: BoxProps): ReactElement {
     },
     [onLostPointerCapture],
   );
+
+  // Whoever hears a press, its moves, and its end handles a drag.
+  const isDragged =
+    onPointerDown !== undefined &&
+    onPointerMove !== undefined &&
+    (onPointerUp !== undefined || onPointerCancel !== undefined);
+  const pressHandlersRef = useRef({ onPointerCancel, onPointerLeave, onPointerMove });
+  useEffect(() => {
+    pressHandlersRef.current = { onPointerCancel, onPointerLeave, onPointerMove };
+  }, [onPointerCancel, onPointerLeave, onPointerMove]);
+  const handleDragStart = (event: BoxPointerEvent): void => {
+    onPointerDown?.(event);
+    if (nodeRef.current !== null) {
+      MousePressController.follow(nodeRef.current, event, () => pressHandlersRef.current);
+    }
+  };
 
   const ownStyle: CSSProperties | undefined = BoxController.resolveWebStyle(props.style);
   // iOS would open the preview of a link or an image after a long press.
@@ -133,12 +151,12 @@ export function Box(props: BoxProps): ReactElement {
     onKeyDown: props.onKeyDown,
     onLostPointerCapture: onLostPointerCapture === undefined ? undefined : handleLostPointerCapture,
     onMouseDown: props.onMouseDown,
-    onPointerCancel: props.onPointerCancel,
-    onPointerDown: props.onPointerDown,
+    onPointerCancel,
+    onPointerDown: isDragged ? handleDragStart : onPointerDown,
     onPointerEnter: props.onPointerEnter,
-    onPointerLeave: props.onPointerLeave,
-    onPointerMove: props.onPointerMove,
-    onPointerUp: props.onPointerUp,
+    onPointerLeave,
+    onPointerMove,
+    onPointerUp,
     role: props.role,
     style,
     tabIndex: props.tabIndex,

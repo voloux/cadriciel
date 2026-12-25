@@ -1,4 +1,5 @@
 import { BaseController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { imageCropperDefaults } from "../constants/image_cropper_defaults.js";
@@ -197,7 +198,7 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     resizingEnabled: boolean,
     onHaptic?: (event: HapticEvent) => void,
   ): void {
-    if (!resizingEnabled) {
+    if (!resizingEnabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     event.stopPropagation?.();

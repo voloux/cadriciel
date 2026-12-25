@@ -459,6 +459,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                 onPointerDown={(event) => {
                   event.stopPropagation();
                   resize.handlers.onPointerDown({
+                    button: event.button,
                     pointerId: event.pointerId ?? 0,
                     clientX: event.clientX,
                     clientY: event.clientY,

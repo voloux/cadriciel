@@ -8,21 +8,35 @@ import { DomTestController } from "@voloux/test-utils";
 import {
   Button,
   Carousel,
+  ColorPicker,
   Drawer,
+  DurationPicker,
   FileUpload,
   KanbanBoard,
+  MapSurface,
   Modal,
   NotificationCenter,
+  NumberInput,
+  RangeSlider,
+  ScheduleView,
+  SegmentedControl,
+  SignaturePad,
   Slider,
   SortableList,
   SwipeableRow,
   Tabs,
+  TimePicker,
   VolouxProvider,
 } from "../dist/index.js";
 
 import type { ReactElement } from "react";
 
 const noop = (): void => {};
+
+const ACROSS: Point = { x: 60, y: 0 };
+const BACK: Point = { x: -60, y: 0 };
+const UP: Point = { x: 0, y: -60 };
+const DOWN: Point = { x: 0, y: 60 };
 
 type PointerKind = "mouse" | "touch";
 
@@ -58,15 +72,15 @@ async function wait(ms: number): Promise<void> {
 }
 
 /** Sends a pointer event as the browser does. */
-function send(target: Element, type: string, at: Point, kind: PointerKind): void {
+function send(target: Element, type: string, at: Point, kind: PointerKind, button = 0): void {
   act(() => {
     target.dispatchEvent(
       new PointerEvent(type, {
         bubbles: true,
         cancelable: true,
         composed: true,
-        button: 0,
-        buttons: type === "pointerup" ? 0 : 1,
+        button,
+        buttons: type === "pointerup" ? 0 : Math.max(1, button),
         clientX: at.x,
         clientY: at.y,
         pointerId: 1,
@@ -77,18 +91,35 @@ function send(target: Element, type: string, at: Point, kind: PointerKind): void
 }
 
 /** Presses `target`, moves in steps, and releases. The events after the press go to the captor. */
-function drag(target: HTMLElement, by: Point, kind: PointerKind = "touch"): void {
+function drag(target: HTMLElement, by: Point, kind: PointerKind = "touch", button = 0): void {
   const start = { x: 200, y: 200 };
   const { captor, restore } = trackCapture(target);
   try {
-    send(target, "pointerdown", start, kind);
+    send(target, "pointerdown", start, kind, button);
     for (const part of [0.1, 0.4, 0.7, 1]) {
-      send(captor(), "pointermove", { x: start.x + by.x * part, y: start.y + by.y * part }, kind);
+      const at = { x: start.x + by.x * part, y: start.y + by.y * part };
+      send(captor(), "pointermove", at, kind, button);
     }
-    send(captor(), "pointerup", { x: start.x + by.x, y: start.y + by.y }, kind);
+    send(captor(), "pointerup", { x: start.x + by.x, y: start.y + by.y }, kind, button);
   } finally {
     restore();
   }
+}
+
+/** Gives all elements a size, which the test page does not compute. Returns how to undo it. */
+function giveElementsSize({ width, height }: { width: number; height: number }): () => void {
+  // The class only exists while there is a page, but all pages share it.
+  const page = DomTestController.renderWeb(createElement("div"));
+  const { prototype } = HTMLElement;
+  page.unmount();
+  const rect = { x: 0, y: 0, left: 0, top: 0, right: width, bottom: height, width, height };
+  Object.defineProperty(prototype, "getBoundingClientRect", {
+    configurable: true,
+    value: () => rect,
+  });
+  return () => {
+    Reflect.deleteProperty(prototype, "getBoundingClientRect");
+  };
 }
 
 /** Follows which element has captured the pointer, as browsers send all events there. */
@@ -325,6 +356,76 @@ await describe("gestures", async () => {
       send(first, "pointerup", { x: 10, y: 80 }, "touch");
       assert.deepEqual(orders, ["bac"]);
     });
+  });
+
+  await it("drags with the main button of a mouse only", async () => {
+    const log: string[] = [];
+    const report = (value: unknown): void => {
+      log.push(JSON.stringify(value));
+    };
+    const options = ["a", "b", "c"].map((value) => ({ value, label: value }));
+    const event = { id: "e", title: "Standup", startMinutes: 540, endMinutes: 600, dayIndex: 0 };
+    const controls: ReadonlyArray<readonly [ReactElement, string, Point]> = [
+      [createElement(Slider, { testId: "s", ariaLabel: "S", onChange: report }), "s-thumb", ACROSS],
+      [
+        createElement(RangeSlider, { testId: "r", ariaLabel: "R", onChange: report }),
+        "r-thumb-start",
+        BACK,
+      ],
+      [
+        createElement(NumberInput, { testId: "n", defaultValue: 1, onChange: report }),
+        "n-scrub",
+        ACROSS,
+      ],
+      [createElement(DurationPicker, { testId: "d", onChange: report }), "d-hours", UP],
+      [createElement(TimePicker, { testId: "t", onChange: report }), "t-hours", UP],
+      [
+        createElement(SegmentedControl, {
+          testId: "g",
+          options,
+          defaultValue: "c",
+          onChange: report,
+        }),
+        "g-option-a",
+        ACROSS,
+      ],
+      [createElement(ColorPicker, { testId: "c", onChange: report }), "c-plane", ACROSS],
+      [createElement(SignaturePad, { testId: "p", onChange: report }), "p-canvas", ACROSS],
+      [
+        createElement(MapSurface, {
+          testId: "m",
+          center: { lat: 10, lng: 10 },
+          onCenterChange: report,
+        }),
+        "m-canvas",
+        ACROSS,
+      ],
+      [
+        createElement(ScheduleView, {
+          testId: "w",
+          view: "day",
+          events: [event],
+          onMoveEvent: report,
+        }),
+        "w-event-e",
+        DOWN,
+      ],
+    ];
+    const restore = giveElementsSize({ width: 200, height: 40 });
+    try {
+      for (const [element, target, by] of controls) {
+        for (const button of [2, 0]) {
+          log.length = 0;
+          // oxlint-disable-next-line no-await-in-loop -- one page after the other
+          await withPage(element, (find) => {
+            drag(find(target), by, "mouse", button);
+          });
+          assert.equal(log.length > 0, button === 0, `${target} with button ${button}`);
+        }
+      }
+    } finally {
+      restore();
+    }
   });
 
   await it("tells the browser which touches a component handles", async () => {

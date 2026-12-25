@@ -153,6 +153,7 @@ await describe("PressablePrimitive", async () => {
 
   await it("ignores non-primary buttons and held Space, and leaves submit buttons to native activation", () => {
     let pressIns = 0;
+    let pressOuts = 0;
     let presses = 0;
     let submitPresses = 0;
 
@@ -166,6 +167,9 @@ await describe("PressablePrimitive", async () => {
             testId: "press-guard",
             onPressIn: () => {
               pressIns += 1;
+            },
+            onPressOut: () => {
+              pressOuts += 1;
             },
             onPress: () => {
               presses += 1;
@@ -198,6 +202,18 @@ await describe("PressablePrimitive", async () => {
       assert.equal(pressIns, 0);
       DomTestController.dispatchPointer(guard, "pointerdown");
       assert.equal(pressIns, 1);
+      DomTestController.dispatchPointer(guard, "pointerup");
+      assert.equal(pressOuts, 1);
+
+      // A click with Ctrl on a Mac presses the primary button, but the menu gets the release.
+      for (const pointerType of ["mouse", "touch"]) {
+        act(() => {
+          guard.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType }));
+          guard.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+        });
+      }
+      assert.equal(pressIns, 3);
+      assert.equal(pressOuts, 2, "a finger that is held down goes on pressing");
       DomTestController.dispatchPointer(guard, "pointerup");
 
       DomTestController.dispatchKey(guard, " ");

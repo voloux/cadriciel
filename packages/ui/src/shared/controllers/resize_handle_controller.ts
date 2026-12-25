@@ -1,4 +1,5 @@
 import { GesturePhysicsController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "./dom_interaction_controller.js";
 
@@ -36,7 +37,7 @@ export class ResizeHandleController {
       readonly onHaptic: (event: HapticEvent) => void;
     },
   ): void {
-    if (!config.enabled) {
+    if (!config.enabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
 

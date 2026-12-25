@@ -1,5 +1,7 @@
 import { BrowserNodeGuard, InputModalityModel, TouchActionResolver } from "@voloux/ui/core";
 
+import { readEventPath } from "../utils/read_event_path.js";
+
 import type { SwipeDirection } from "@voloux/ui/core";
 
 /**
@@ -30,13 +32,12 @@ export class DragOwnershipController {
    */
   static take(event: object, axis: "horizontal" | "vertical"): boolean {
     const nativeEvent = DragOwnershipController.#readNativeEvent(event);
-    const path = DragOwnershipController.#readPath(nativeEvent);
+    const path = readEventPath(event);
     const handler: unknown = Reflect.get(event, "currentTarget");
     const handlerIndex = path.indexOf(handler);
     // React also passes on events from portals, whose content is somewhere else on the screen.
     const isFromPortal =
       path.length > 0 && handlerIndex === -1 && typeof handler === "object" && handler !== null;
-    const button: unknown = Reflect.get(event, "button");
     const owners =
       DragOwnershipController.#owners.get(nativeEvent) ??
       new Map<"horizontal" | "vertical", unknown>();
@@ -45,7 +46,7 @@ export class DragOwnershipController {
     if (
       isTaken ||
       isFromPortal ||
-      (typeof button === "number" && button > 0) ||
+      DragOwnershipController.isSecondaryPress(event) ||
       DragOwnershipController.isCapturedInside(event) ||
       path
         .slice(0, Math.max(0, handlerIndex))
@@ -88,7 +89,7 @@ export class DragOwnershipController {
     if (DragOwnershipController.#isElement(handler)) {
       return DragOwnershipController.#isElement(captor) && handler.contains(captor);
     }
-    const path = DragOwnershipController.#readPath(DragOwnershipController.#readNativeEvent(event));
+    const path = readEventPath(event);
     return path.slice(0, Math.max(0, path.indexOf(handler))).includes(captor);
   }
 
@@ -102,6 +103,12 @@ export class DragOwnershipController {
     return target === undefined || target === Reflect.get(event, "currentTarget");
   }
 
+  /** Whether another button than the main one was pressed, which opens a menu and drags nothing. */
+  static isSecondaryPress(event: object): boolean {
+    const button: unknown = Reflect.get(event, "button");
+    return typeof button === "number" && button > 0;
+  }
+
   /** Whether the mouse button was released where no event could report it, such as in a frame. */
   static isReleased(event: object): boolean {
     return Reflect.get(event, "pointerType") === "mouse" && Reflect.get(event, "buttons") === 0;
@@ -109,7 +116,7 @@ export class DragOwnershipController {
 
   /** Whether a finger that moves this way can still scroll what is under it or an area around it. */
   static canScroll(event: object, direction: SwipeDirection): boolean {
-    const path = DragOwnershipController.#readPath(DragOwnershipController.#readNativeEvent(event));
+    const path = readEventPath(event);
     return path.some((node) =>
       DragOwnershipController.#isElement(node)
         ? DragOwnershipController.#hasRoom(node, direction)
@@ -159,7 +166,7 @@ export class DragOwnershipController {
           isSwipe =
             swipeDirections.includes(direction) &&
             !DragOwnershipController.canScroll(event, direction) &&
-            !DragOwnershipController.#readPath(event).some(
+            !readEventPath(event).some(
               (element) =>
                 DragOwnershipController.#isElement(element) &&
                 element.matches(DragOwnershipController.#DRAGGED_BY_BROWSER),
@@ -232,14 +239,6 @@ export class DragOwnershipController {
   static #readNativeEvent(event: object): object {
     const nativeEvent: unknown = Reflect.get(event, "nativeEvent");
     return typeof nativeEvent === "object" && nativeEvent !== null ? nativeEvent : event;
-  }
-
-  /** The elements or native views under the pointer, from the innermost one outward. */
-  static #readPath(nativeEvent: object): readonly unknown[] {
-    const composedPath: unknown = Reflect.get(nativeEvent, "composedPath");
-    const path: unknown =
-      typeof composedPath === "function" ? Reflect.apply(composedPath, nativeEvent, []) : [];
-    return Array.isArray(path) ? path : [];
   }
 
   static #isDraggedItself(node: unknown, axis: "horizontal" | "vertical"): boolean {

@@ -1,4 +1,5 @@
 import { TemporalController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { scheduleViewModes } from "../constants/schedule_view_modes.js";
@@ -123,7 +124,11 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
     context: { readonly hasOnCreateSlot: boolean; readonly gesturesEnabled: boolean },
   ): void {
     this.#suppressSlotClick = false;
-    if (!context.hasOnCreateSlot || !context.gesturesEnabled) {
+    if (
+      !context.hasOnCreateSlot ||
+      !context.gesturesEnabled ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     const rect = event.currentTarget?.getBoundingClientRect?.();

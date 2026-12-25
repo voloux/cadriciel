@@ -1,4 +1,5 @@
 import { MediaPlaybackController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { audioPlaybackRates } from "../constants/audio_playback_rates.js";
@@ -104,6 +105,9 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
     onSeek?: (seconds: number) => void,
     onTactile?: () => void,
   ): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
     this.#isScrubbing = true;
     this.model.setSeeking(true);
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
@@ -145,6 +149,9 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
   }
 
   handleVolumePointerDown(event: AudioScrubEvent): void {
+    if (DragOwnershipController.isSecondaryPress(event)) {
+      return;
+    }
     this.#isDraggingVolume = true;
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     this.updateVolumeFromPointer(event);

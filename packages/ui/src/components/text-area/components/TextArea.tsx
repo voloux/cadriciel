@@ -427,6 +427,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             onPointerDown={(event) => {
               event.preventDefault();
               const payload = {
+                button: event.button,
                 pointerId: event.pointerId ?? 1,
                 clientX: event.clientX,
                 clientY: event.clientY,

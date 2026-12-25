@@ -1,6 +1,6 @@
 import { useCallback, useContext, useRef } from "react";
 
-import { Box, TextPrimitive } from "@voloux/ui/primitives";
+import { Box, DragOwnershipController, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import {
@@ -30,7 +30,7 @@ export function FormFieldLabel(props: FormFieldLabelProps): ReactElement {
 
   const handlePointerDown = useCallback(
     (event: BoxPointerEvent): void => {
-      if (!hasScrub) {
+      if (!hasScrub || DragOwnershipController.isSecondaryPress(event)) {
         return;
       }
       event.preventDefault();

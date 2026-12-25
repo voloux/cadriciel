@@ -1,4 +1,5 @@
 import { BaseController, RangeController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { SliderModel } from "../models/slider_model.js";
@@ -131,7 +132,7 @@ export class SliderController extends BaseController<SliderState, SliderModel> {
     isRtl: boolean,
     onTactile?: (event: HapticEvent) => void,
   ): void {
-    if (this.model.getState().disabled) {
+    if (this.model.getState().disabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);

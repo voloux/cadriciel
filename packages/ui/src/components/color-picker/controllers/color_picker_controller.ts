@@ -1,4 +1,5 @@
 import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -328,7 +329,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     event: ColorPointerEvent,
     onTactile?: () => void,
   ): void {
-    if (this.model.getState().disabled) {
+    if (this.model.getState().disabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);

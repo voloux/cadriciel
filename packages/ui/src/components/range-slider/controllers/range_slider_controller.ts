@@ -1,4 +1,5 @@
 import { BaseController, RangeController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { RangeSliderModel } from "../models/range_slider_model.js";
@@ -104,7 +105,11 @@ export class RangeSliderController extends BaseController<RangeSliderState, Rang
     onTactile?: (event: HapticEvent) => void,
   ): void {
     const state = this.model.getState();
-    if (state.disabled || event.clientX === undefined) {
+    if (
+      state.disabled ||
+      event.clientX === undefined ||
+      DragOwnershipController.isSecondaryPress(event)
+    ) {
       return;
     }
     event.stopPropagation();
@@ -241,7 +246,7 @@ export class RangeSliderController extends BaseController<RangeSliderState, Rang
     onTactile?: (event: HapticEvent) => void,
   ): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);

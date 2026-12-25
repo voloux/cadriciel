@@ -1,4 +1,5 @@
 import { BaseController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { ScheduleEventBlockModel } from "../models/schedule_event_block_model.js";
@@ -44,7 +45,11 @@ export class ScheduleEventBlockController extends BaseController<
     },
   ): void {
     this.#suppressSelect = false;
-    if (!context.hasOnMoveEvent || !context.gesturesEnabled) {
+    if (
+      !context.hasOnMoveEvent ||
+      !context.gesturesEnabled ||
+      DragOwnershipController.isSecondaryPress(pointerEvent)
+    ) {
       return;
     }
     pointerEvent.stopPropagation?.();
@@ -60,12 +65,6 @@ export class ScheduleEventBlockController extends BaseController<
       lastStartMinutes: context.event.startMinutes,
       lastDayIndex: context.event.dayIndex ?? 0,
     };
-  }
-
-  handleMovePointerLeave(): void {
-    if (this.#moveSession !== null && !this.#moveSession.moved) {
-      this.#moveSession = null;
-    }
   }
 
   handleMovePointerMove(

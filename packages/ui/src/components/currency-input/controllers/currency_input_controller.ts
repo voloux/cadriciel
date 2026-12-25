@@ -42,12 +42,14 @@ export class CurrencyInputController extends BaseController<
 
   static toScrubEvent(event: {
     readonly pointerId?: number | undefined;
+    readonly button?: number | undefined;
     readonly clientX: number;
     readonly clientY: number;
     readonly currentTarget?: unknown;
   }): ScrubPointerEvent {
     return {
       pointerId: event.pointerId ?? 1,
+      button: event.button,
       clientX: event.clientX,
       clientY: event.clientY,
       shiftKey: "shiftKey" in event && event.shiftKey === true,
