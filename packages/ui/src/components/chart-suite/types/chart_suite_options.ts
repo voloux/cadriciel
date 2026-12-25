@@ -7,6 +7,5 @@ export interface ChartSuiteOptions {
   readonly explicitWidth?: number | undefined;
   readonly height: number;
   readonly reducedMotion: boolean;
-  readonly isRtl: boolean;
   readonly scrubbingEnabled: boolean;
 }

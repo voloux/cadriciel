@@ -1,6 +1,7 @@
 import { BaseModel, ChartScaleEngine } from "@voloux/ui/core";
 
 import { chartSuiteDefaults } from "../constants/chart_suite_defaults.js";
+import { ChartGeometry } from "../utils/chart_geometry.js";
 
 import type { ChartSeries } from "../types/chart_series.js";
 import type { ChartStagePointerPos } from "../types/chart_stage_pointer_pos.js";
@@ -18,7 +19,6 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
       series: [],
       height: 200,
       reducedMotion: false,
-      isRtl: false,
       scrubbingEnabled: true,
     };
     super(
@@ -30,14 +30,14 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
         hoveredIndex: null,
         lastHoveredIndex: null,
         pointerPos: null,
-        measuredWidth: chartSuiteDefaults.stageWidth,
+        measuredWidth: 0,
+        tooltipSize: undefined,
         explicitWidth: resolved.explicitWidth,
         height: resolved.height,
         showTable: false,
         mounted: resolved.reducedMotion,
         brushRange: null,
         reducedMotion: resolved.reducedMotion,
-        isRtl: resolved.isRtl,
         scrubbingEnabled: resolved.scrubbingEnabled,
       }),
     );
@@ -48,6 +48,7 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
     type: ChartType,
     isCartesian: boolean,
     visibleSeries: readonly ChartSeries[],
+    width: number,
     height: number,
   ): readonly ChartTickEntry[] {
     if (!isCartesian || visibleSeries.length === 0) {
@@ -62,37 +63,15 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
     if (values.length === 0) {
       return [];
     }
+    const plot = ChartGeometry.resolvePlot(type, width, height);
     const scale = ChartScaleEngine.computeChartScales({
       values,
-      range: [height - 16, 16],
+      range: [plot.bottom, plot.top],
       includeZero: type === "bar" || type === "area",
     });
     return [...scale.ticks]
       .toReversed()
       .map((tick) => ({ value: tick, y: Math.round(scale.mapValue(tick)) }));
-  }
-
-  static #buildCanvasSummary(type: ChartType, inspectedSeries: readonly ChartSeries[]): string {
-    const parts: string[] = [];
-    for (const s of inspectedSeries.slice(0, chartSuiteDefaults.summarySeriesLimit)) {
-      const finite = s.data.map((pt) => pt.value).filter((value) => Number.isFinite(value));
-      const first = finite[0];
-      const last = finite.at(-1);
-      if (first === undefined || last === undefined) {
-        parts.push(`${s.label}: no data`);
-      } else {
-        parts.push(
-          `${s.label}: ${String(finite.length)} points, from ${String(first)} to ${String(last)}, lowest ${String(Math.min(...finite))}, highest ${String(Math.max(...finite))}`,
-        );
-      }
-    }
-    if (inspectedSeries.length > chartSuiteDefaults.summarySeriesLimit) {
-      parts.push(
-        `and ${String(inspectedSeries.length - chartSuiteDefaults.summarySeriesLimit)} more series`,
-      );
-    }
-    const heading = `${type} chart`;
-    return parts.length > 0 ? `${heading}. ${parts.join(". ")}` : `${heading}, no data`;
   }
 
   static #deriveState(input: {
@@ -104,18 +83,20 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
     readonly lastHoveredIndex: number | null;
     readonly pointerPos: ChartStagePointerPos | null;
     readonly measuredWidth: number;
+    readonly tooltipSize: ChartSuiteState["tooltipSize"];
     readonly explicitWidth?: number | undefined;
     readonly height: number;
     readonly showTable: boolean;
     readonly mounted: boolean;
     readonly brushRange: readonly [number, number] | null;
     readonly reducedMotion: boolean;
-    readonly isRtl: boolean;
     readonly scrubbingEnabled: boolean;
   }): ChartSuiteState {
+    // Wide axis labels and narrow containers leave less room than an app may have asked for.
     const effectiveWidth =
-      input.explicitWidth ??
-      (input.measuredWidth > 0 ? input.measuredWidth : chartSuiteDefaults.stageWidth);
+      input.measuredWidth > 0
+        ? Math.min(input.explicitWidth ?? input.measuredWidth, input.measuredWidth)
+        : (input.explicitWidth ?? chartSuiteDefaults.stageWidth);
     const visibleSeries = input.series.filter((s) => !input.hiddenIds.includes(s.id));
     const isRadial = input.type === "pie" || input.type === "donut";
     const isCartesian =
@@ -125,41 +106,39 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
       input.type === "scatter";
     const isGeometryHitTest = isRadial || input.type === "scatter";
     const inspectedSeries = isRadial ? visibleSeries.slice(0, 1) : visibleSeries;
-    const first = visibleSeries[0] ?? input.series[0];
-    const categories = first !== undefined ? first.data.map((pt) => pt.label) : [];
+    const namedSeries = visibleSeries.length > 0 ? inspectedSeries : input.series.slice(0, 1);
+    const categories = Array.from(
+      { length: ChartGeometry.countCategories(namedSeries) },
+      (_item, index) =>
+        namedSeries.find((s) => s.data[index] !== undefined)?.data[index]?.label ?? "",
+    );
+    const marks = ChartGeometry.resolveMarks({
+      type: input.type,
+      series: visibleSeries,
+      width: effectiveWidth,
+      height: input.height,
+    });
     const yTicks = ChartSuiteModel.#computeYTicks(
       input.type,
       isCartesian,
       visibleSeries,
+      effectiveWidth,
       input.height,
     );
-    const canvasSummary = ChartSuiteModel.#buildCanvasSummary(input.type, inspectedSeries);
 
-    const tooltipH = 28 + visibleSeries.length * 20;
-    let anchorX = effectiveWidth / 2;
-    if (input.pointerPos !== null) {
-      anchorX = input.pointerPos.x;
-    } else if (input.hoveredIndex !== null) {
-      anchorX =
-        24 +
-        ((input.hoveredIndex + 0.5) / Math.max(1, categories.length)) *
-          Math.max(10, effectiveWidth - 48);
-    }
-    const anchorY = input.pointerPos !== null ? input.pointerPos.y : input.height * 0.25;
+    const tooltipW = input.tooltipSize?.width ?? chartSuiteDefaults.estimatedTooltipWidth;
+    const tooltipH = input.tooltipSize?.height ?? 28 + visibleSeries.length * 20;
+    const anchor = input.pointerPos ??
+      marks[input.hoveredIndex ?? -1] ?? { x: effectiveWidth / 2, y: input.height * 0.25 };
+    const { x: anchorX, y: anchorY } = anchor;
 
     let tooltipLeft = anchorX + chartSuiteDefaults.tooltipOffset;
-    if (
-      tooltipLeft + chartSuiteDefaults.estimatedTooltipWidth >
-      effectiveWidth - chartSuiteDefaults.tooltipEdgePadding
-    ) {
-      tooltipLeft =
-        anchorX - chartSuiteDefaults.estimatedTooltipWidth - chartSuiteDefaults.tooltipOffset;
+    if (tooltipLeft + tooltipW > effectiveWidth - chartSuiteDefaults.tooltipEdgePadding) {
+      tooltipLeft = anchorX - tooltipW - chartSuiteDefaults.tooltipOffset;
     }
     const maxLeft = Math.max(
       chartSuiteDefaults.tooltipEdgePadding,
-      effectiveWidth -
-        chartSuiteDefaults.estimatedTooltipWidth -
-        chartSuiteDefaults.tooltipEdgePadding,
+      effectiveWidth - tooltipW - chartSuiteDefaults.tooltipEdgePadding,
     );
     tooltipLeft = Math.max(
       chartSuiteDefaults.tooltipEdgePadding,
@@ -185,12 +164,14 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
       visibleSeries,
       inspectedSeries,
       categories,
+      marks,
       hiddenIds: input.hiddenIds,
       hoveredSeriesId: input.hoveredSeriesId,
       hoveredIndex: input.hoveredIndex,
       lastHoveredIndex: input.lastHoveredIndex,
       pointerPos: input.pointerPos,
       measuredWidth: input.measuredWidth,
+      tooltipSize: input.tooltipSize,
       effectiveWidth,
       height: input.height,
       showTable: input.showTable,
@@ -200,11 +181,9 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
       isCartesian,
       isGeometryHitTest,
       yTicks,
-      canvasSummary,
       tooltipLeft,
       tooltipTop,
       reducedMotion: input.reducedMotion,
-      isRtl: input.isRtl,
       scrubbingEnabled: input.scrubbingEnabled,
     };
   }
@@ -220,7 +199,6 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
       prevExplicitWidth === options.explicitWidth &&
       prev.height === options.height &&
       prev.reducedMotion === options.reducedMotion &&
-      prev.isRtl === options.isRtl &&
       prev.scrubbingEnabled === options.scrubbingEnabled
     ) {
       return;
@@ -236,13 +214,13 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
         lastHoveredIndex: current.lastHoveredIndex,
         pointerPos: current.pointerPos,
         measuredWidth: current.measuredWidth,
+        tooltipSize: current.tooltipSize,
         explicitWidth: options.explicitWidth,
         height: options.height,
         showTable: current.showTable,
         mounted: current.mounted || options.reducedMotion,
         brushRange: current.brushRange,
         reducedMotion: options.reducedMotion,
-        isRtl: options.isRtl,
         scrubbingEnabled: options.scrubbingEnabled,
       }),
     );
@@ -273,6 +251,14 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
       return;
     }
     this.#commit({ measuredWidth: rounded });
+  }
+
+  setTooltipSize(width: number, height: number): void {
+    const prev = this.getState().tooltipSize;
+    const size = { width: Math.ceil(width), height: Math.ceil(height) };
+    if (size.width > 0 && (prev?.width !== size.width || prev.height !== size.height)) {
+      this.#commit({ tooltipSize: size });
+    }
   }
 
   setHoveredSeriesId(hoveredSeriesId: string | null): void {
@@ -311,13 +297,13 @@ export class ChartSuiteModel extends BaseModel<ChartSuiteState> {
           patch.lastHoveredIndex !== undefined ? patch.lastHoveredIndex : prev.lastHoveredIndex,
         pointerPos: patch.pointerPos !== undefined ? patch.pointerPos : prev.pointerPos,
         measuredWidth: patch.measuredWidth ?? prev.measuredWidth,
+        tooltipSize: patch.tooltipSize ?? prev.tooltipSize,
         explicitWidth: this.#explicitWidth,
         height: patch.height ?? prev.height,
         showTable: patch.showTable ?? prev.showTable,
         mounted: patch.mounted ?? prev.mounted,
         brushRange: patch.brushRange !== undefined ? patch.brushRange : prev.brushRange,
         reducedMotion: patch.reducedMotion ?? prev.reducedMotion,
-        isRtl: patch.isRtl ?? prev.isRtl,
         scrubbingEnabled: patch.scrubbingEnabled ?? prev.scrubbingEnabled,
       }),
     );

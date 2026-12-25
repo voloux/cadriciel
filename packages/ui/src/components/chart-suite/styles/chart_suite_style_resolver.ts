@@ -9,10 +9,13 @@ import {
   MicroTextStyleResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
+import { chartSuiteDefaults } from "../constants/chart_suite_defaults.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
 
+import type { ChartAxisLabel } from "../types/chart_axis_label.js";
+import type { ChartMark } from "../types/chart_mark.js";
 import type { ChartSuiteState } from "../types/chart_suite_state.js";
 import type { ChartSuiteStyleInput } from "../types/chart_suite_style_input.js";
 import type { ChartSuiteStyles } from "../types/chart_suite_styles.js";
@@ -28,15 +31,16 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
   static resolveRadialLegendItemStyle(
     state: Readonly<ChartSuiteState>,
     index: number,
+    tokens: Pick<CompiledTokenSet, "spacing">,
   ): PrimitiveStyle {
     return {
       display: "inline-flex",
       flexDirection: "row",
       alignItems: "center",
       flexShrink: 1,
-      gap: 6,
-      paddingInline: 8,
-      paddingBlock: 4,
+      gap: tokens.spacing["1.5"] ?? 6,
+      paddingInline: tokens.spacing["2"] ?? 8,
+      paddingBlock: tokens.spacing["1"] ?? 4,
       opacity: state.hoveredIndex !== null && state.hoveredIndex !== index ? 0.45 : 1,
       transition: state.reducedMotion
         ? undefined
@@ -57,9 +61,9 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
       flexDirection: "row",
       alignItems: "center",
       flexShrink: 1,
-      gap: 6,
-      paddingInline: 8,
-      paddingBlock: 4,
+      gap: options.tokens.spacing["1.5"] ?? 6,
+      paddingInline: options.tokens.spacing["2"] ?? 8,
+      paddingBlock: options.tokens.spacing["1"] ?? 4,
       borderRadius: options.tokens.radii.sm,
       ...BorderStyleResolver.resolve(options.tokens, schemeTokens, schemeTokens.borderSubtle),
       backgroundColor: schemeTokens.canvas,
@@ -68,6 +72,48 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         ? undefined
         : "opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
       cursor: "pointer",
+    };
+  }
+
+  /** The part of a category, which takes the focus. Round where its mark is a point or a slice. */
+  static resolveSliceButtonStyle(
+    mark: ChartMark,
+    isRound: boolean,
+    radiusFull: number,
+  ): PrimitiveStyle {
+    return {
+      position: "absolute",
+      left: mark.left,
+      top: mark.top,
+      width: mark.width,
+      height: mark.height,
+      backgroundColor: "transparent",
+      borderWidth: 0,
+      borderRadius: isRound ? radiusFull : undefined,
+      padding: 0,
+      cursor: "pointer",
+    };
+  }
+
+  /** `previousY` is the place of the tick above, if there is one. */
+  static resolveYTickStyle(
+    styles: ChartSuiteStyles,
+    labelHeight: number,
+    y: number,
+    previousY: number | undefined,
+  ): PrimitiveStyle {
+    return {
+      ...styles.yTickBaseStyle,
+      marginTop: previousY === undefined ? y - labelHeight / 2 : y - previousY - labelHeight,
+    };
+  }
+
+  static resolveXTickStyle(styles: ChartSuiteStyles, label: ChartAxisLabel): PrimitiveStyle {
+    return {
+      ...styles.xTickStyle,
+      marginLeft: label.offset,
+      width: label.width,
+      textAlign: label.align,
     };
   }
 
@@ -96,14 +142,18 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
       boxSizing: "border-box",
     };
 
+    const axisGap = tokens.spacing["1.5"] ?? 6;
+    const axisRoom = state.yTicks.length > 0 ? chartSuiteDefaults.yAxisMinWidth + axisGap : 0;
+    const brushStart = state.marks[state.brushRange?.[0] ?? -1];
+    const brushEnd = state.marks[state.brushRange?.[1] ?? -1];
     const brushStyle: PrimitiveStyle | undefined =
-      state.brushRange !== null && state.categories.length > 0
+      brushStart !== undefined && brushEnd !== undefined
         ? {
             position: "absolute",
             top: 0,
             bottom: 0,
-            left: `${String((state.brushRange[0] / state.categories.length) * 100)}%`,
-            width: `${String(((state.brushRange[1] - state.brushRange[0] + 1) / state.categories.length) * 100)}%`,
+            left: brushStart.left,
+            width: brushEnd.left + brushEnd.width - brushStart.left,
             backgroundColor: TonalFillResolver.resolve(schemeTokens, "medium", "brand"),
             opacity: 0.45,
             borderInlineStartWidth: 1,
@@ -160,25 +210,19 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         touchAction: state.type !== "sparkline" && state.scrubbingEnabled ? "pan-y" : undefined,
       },
       brushStyle,
-      sliceOverlayStyle: {
-        position: "absolute",
-        inset: 0,
-        display: "flex",
-        flexDirection: state.isRtl ? "row-reverse" : "row",
-      },
-      sliceButtonStyle: {
-        flex: 1,
-        height: "100%",
-        backgroundColor: "transparent",
-        borderWidth: 0,
-        padding: 0,
-        cursor: "pointer",
-      },
-      tooltipStyle: {
+      sliceOverlayStyle: { position: "absolute", inset: 0 },
+      tooltipPlaceStyle: {
         position: "absolute",
         left: 0,
         top: 0,
-        transform: `translate3d(${String(state.tooltipLeft)}px, ${String(state.tooltipTop)}px, 0) scale(${isTooltipVisible ? "1" : "0.96"})`,
+        transform: `translate3d(${String(state.tooltipLeft)}px, ${String(state.tooltipTop)}px, 0)`,
+        transition: state.reducedMotion
+          ? undefined
+          : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+        pointerEvents: "none",
+      },
+      tooltipStyle: {
+        transform: `scale(${isTooltipVisible ? "1" : "0.96"})`,
         opacity: isTooltipVisible ? 1 : 0,
         transition: state.reducedMotion
           ? undefined
@@ -186,8 +230,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         padding: tokens.spacing["2"] ?? 8,
         display: "flex",
         flexDirection: "column",
-        gap: 4,
-        pointerEvents: "none",
+        gap: tokens.spacing["1"] ?? 4,
       },
       tooltipTitleStyle: {
         fontFamily: uiFontFamily,
@@ -195,7 +238,12 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
         color: schemeTokens.foreground,
       },
-      tooltipRowStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: 6 },
+      tooltipRowStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: tokens.spacing["1.5"] ?? 6,
+      },
       tooltipTextStyle: {
         fontFamily: monoFontFamily,
         fontSize: tokens.typography.xs.fontSize,
@@ -244,42 +292,44 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foreground,
       },
-      chartBodyColumnStyle: { display: "flex", flexDirection: "column", gap: 4 },
-      chartBodyRowStyle: { display: "flex", flexDirection: "row", alignItems: "stretch", gap: 6 },
+      chartBodyRowStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: axisGap,
+        width: explicitWidth === undefined ? undefined : explicitWidth + axisRoom,
+        maxWidth: "100%",
+      },
+      plotColumnStyle: {
+        display: "flex",
+        flexDirection: "column",
+        flex: 1,
+        minWidth: 0,
+        gap: tokens.spacing["1"] ?? 4,
+      },
       yAxisStyle: {
-        position: "relative",
-        height: state.height,
-        minWidth: 32,
-        textAlign: "end",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-end",
+        minWidth: chartSuiteDefaults.yAxisMinWidth,
         flexShrink: 0,
       },
       yTickBaseStyle: {
-        position: "absolute",
-        insetInlineEnd: 0,
-        transform: "translateY(-50%)",
+        ...MicroTextStyleResolver.resolve(tokens),
         fontFamily: monoFontFamily,
-        fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.foregroundMuted,
-        lineHeight: 1,
+        whiteSpace: "nowrap",
       },
-      measuredStageWrapStyle: { flex: 1, minWidth: 0, width: "100%" },
-      xAxisStyle: {
-        display: "flex",
-        flexDirection: state.isRtl ? "row-reverse" : "row",
-        justifyContent: state.type === "bar" ? "space-around" : "space-between",
-        width: state.effectiveWidth,
-        marginInlineStart: state.yTicks.length > 0 ? 38 : 0,
-        paddingInline: 24,
-        boxSizing: "border-box",
-      },
+      measuredStageWrapStyle: { width: "100%", minWidth: 0 },
+      xAxisStyle: { display: "flex", flexDirection: "row", width: state.effectiveWidth },
       xTickStyle: {
-        flex: state.type === "bar" ? 1 : undefined,
+        ...MicroTextStyleResolver.resolve(tokens),
+        flexShrink: 0,
         fontFamily: uiFontFamily,
-        fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
         fontVariantNumeric: config.typography.tabularNumerals ? "tabular-nums" : undefined,
         color: schemeTokens.foregroundMuted,
-        textAlign: "center",
+        overflowWrap: "anywhere",
       },
       legendContainerStyle: {
         display: "flex",

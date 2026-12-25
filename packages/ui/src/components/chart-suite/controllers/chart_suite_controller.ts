@@ -3,7 +3,6 @@ import { BaseController } from "@voloux/ui/core";
 import { DomInteractionController } from "../../../shared/index.js";
 import { chartSuiteDefaults } from "../constants/chart_suite_defaults.js";
 import { ChartSuiteModel } from "../models/chart_suite_model.js";
-import { formatChartValue } from "../utils/format_chart_value.js";
 import { hitTestChartPoint } from "../utils/hit_test_chart_point.js";
 
 import type { BoundingRect } from "@voloux/ui/core";
@@ -19,6 +18,8 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
   #dragPointerId: number | null = null;
   #brushAnchor: number | null = null;
   #brushRange: readonly [number, number] | null = null;
+  /** The mark under a press whose click is still to come. */
+  #pressedIndex: number | null = null;
   #lastHapticIndex: number | null = null;
   #lastHapticTime = 0;
 
@@ -60,6 +61,10 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
     }
   }
 
+  handleTooltipMeasure(rect: BoundingRect): void {
+    this.model.setTooltipSize(rect.width, rect.height);
+  }
+
   toggleSeries(seriesId: string): void {
     this.model.toggleSeries(seriesId);
   }
@@ -76,28 +81,55 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
     this.model.clearHoveredSeriesIdIf(seriesId);
   }
 
-  describeCategory(idx: number): string {
+  describeCategory(idx: number, formatValue: (value: number) => string): string {
     const state = this.getState();
     const values: string[] = [];
     for (const s of state.inspectedSeries) {
       const pt = s.data[idx];
       if (pt !== undefined) {
-        values.push(`${s.label} ${formatChartValue(pt.value)}`);
+        values.push(`${s.label} ${formatValue(pt.value)}`);
       }
     }
     const label = state.categories[idx] ?? "";
     return values.length > 0 ? `${label}: ${values.join(", ")}` : label;
   }
 
+  /** Shows the values of a category beside its mark, or leaves them beside the pointer. */
   activateCategoryByIndex(idx: number): void {
     const state = this.getState();
-    const count = Math.max(1, state.categories.length);
-    const anchorX = 24 + ((idx + 0.5) / count) * Math.max(10, state.effectiveWidth - 48);
+    if (state.hoveredIndex === idx && state.pointerPos !== null) {
+      return;
+    }
+    const mark = state.marks[idx];
     this.model.setInteractionState({
       hoveredIndex: idx,
       lastHoveredIndex: idx,
-      pointerPos: { x: anchorX, y: Math.round(state.height * 0.25) },
+      pointerPos: mark === undefined ? null : { x: mark.x, y: mark.y },
     });
+  }
+
+  /**
+   * A press on the part of a category. Parts of neighbors can overlap, so what the pointer has hit
+   * counts. Keys and assistive technology press without a pointer.
+   */
+  handleCategoryPress(idx: number): void {
+    const pressed = this.#pressedIndex ?? idx;
+    this.#pressedIndex = null;
+    this.activateCategoryByIndex(pressed);
+  }
+
+  /** The mark that a press has hit, so that the focus can go there. */
+  getPressedIndex(): number | null {
+    return this.#pressedIndex;
+  }
+
+  /** A tap keeps the tooltip open after the finger is gone. */
+  handleStageClick(): void {
+    const pressed = this.#pressedIndex;
+    this.#pressedIndex = null;
+    if (pressed !== null) {
+      this.activateCategoryByIndex(pressed);
+    }
   }
 
   handleStagePointerDown(
@@ -108,11 +140,13 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
     },
   ): void {
     const state = this.getState();
-    if (state.type === "sparkline" || !state.scrubbingEnabled) {
+    this.#pressedIndex = null;
+    if (state.type === "sparkline") {
       return;
     }
     const hit = this.#hitTestFromEvent(event);
-    if (hit === null) {
+    this.#pressedIndex = hit?.hitIdx ?? null;
+    if (hit === null || !state.scrubbingEnabled) {
       return;
     }
     this.#dragPointerId = event.pointerId ?? 0;
@@ -145,6 +179,9 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
     const hit = this.#hitTestFromEvent(event);
     if (hit === null) {
       return;
+    }
+    if (hit.hitIdx !== this.#pressedIndex) {
+      this.#pressedIndex = null;
     }
     let nextBrush: readonly [number, number] | null | undefined;
     if (hit.hitIdx !== null && this.#dragPointerId !== null) {

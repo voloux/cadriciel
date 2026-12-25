@@ -1,5 +1,7 @@
 import { ChartScaleEngine } from "@voloux/ui/core";
 
+import { ChartGeometry } from "./chart_geometry.js";
+
 import type { ChartSeries } from "../types/chart_series.js";
 import type { ChartType } from "../types/chart_type.js";
 
@@ -63,13 +65,9 @@ export function hitTestChartPoint(options: {
     return firstSeries.data.length - 1;
   }
 
-  const padX = 24;
-  const padY = 16;
-  const plotLeft = padX;
-  const plotRight = Math.max(plotLeft + 10, width - padX);
-  const plotTop = padY;
-  const plotBottom = Math.max(plotTop + 10, height - padY);
-  const plotWidth = plotRight - plotLeft;
+  const plot = ChartGeometry.resolvePlot(type, width, height);
+  const plotLeft = plot.left;
+  const plotWidth = plot.right - plot.left;
 
   const allValues: number[] = [];
   let maxPointCount = 0;
@@ -98,11 +96,11 @@ export function hitTestChartPoint(options: {
     }
     const xScale = ChartScaleEngine.computeChartScales({
       values: xValues,
-      range: [plotLeft, plotRight],
+      range: [plot.left, plot.right],
     });
     const yScale = ChartScaleEngine.computeChartScales({
       values: allValues,
-      range: [plotBottom, plotTop],
+      range: [plot.bottom, plot.top],
       includeZero: false,
     });
 

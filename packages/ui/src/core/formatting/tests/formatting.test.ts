@@ -155,6 +155,8 @@ await describe("@voloux/ui/core/formatting", async () => {
     assert.equal(scale.domain[0], 0);
     assert.ok(scale.domain[1] >= 87);
     assert.equal(scale.mapValue(scale.domain[1]), 100);
+    const tiny = ChartScaleEngine.computeChartScales({ values: [0, 3e-7], range: [0, 9] });
+    assert.deepEqual(tiny.ticks, [0, 1e-7, 2e-7, 3e-7]);
 
     const path = StrokeSmoother.smoothBezierStroke([
       { x: 0, y: 0 },

@@ -40,8 +40,8 @@ export class ChartScaleEngine {
     const ticks: number[] = [];
     const totalSteps = Math.max(1, Math.round((niceMax - niceMin) / step));
     for (let i = 0; i <= totalSteps; i += 1) {
-      const tick = Math.round((niceMin + i * step) * 1_000_000) / 1_000_000;
-      ticks.push(tick);
+      // Twelve digits are more than any axis shows, and few enough to hide rounding errors.
+      ticks.push(Number((niceMin + i * step).toPrecision(12)));
     }
 
     const [rangeStart, rangeEnd] = options.range;

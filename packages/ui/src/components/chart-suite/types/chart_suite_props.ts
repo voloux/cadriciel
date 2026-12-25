@@ -11,6 +11,8 @@ export interface ChartSuiteProps {
   readonly width?: number | undefined;
   readonly height?: number | undefined;
   readonly title?: string | undefined;
+  /** Text for a value on the axis, in the tooltip, in the data table, and for screen readers. */
+  readonly formatValue?: ((value: number) => string) | undefined;
   readonly showLegend?: boolean | undefined;
   readonly showDataTableToggle?: boolean | undefined;
   readonly onBrushChange?: ((range: readonly [number, number]) => void) | undefined;

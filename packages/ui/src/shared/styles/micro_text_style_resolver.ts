@@ -12,9 +12,15 @@ export class MicroTextStyleResolver extends BaseStyleResolver<CompiledTokenSet, 
     return Math.max(9, Math.round(tokens.typography.xs.fontSize * 0.84));
   }
 
+  static resolveLineHeight(tokens: CompiledTokenSet): number {
+    return MicroTextStyleResolver.resolveFontSize(tokens) + 2;
+  }
+
   static resolve(tokens: CompiledTokenSet): PrimitiveStyle {
-    const fontSize = MicroTextStyleResolver.resolveFontSize(tokens);
-    return { fontSize, lineHeight: `${String(fontSize + 2)}px` };
+    return {
+      fontSize: MicroTextStyleResolver.resolveFontSize(tokens),
+      lineHeight: `${String(MicroTextStyleResolver.resolveLineHeight(tokens))}px`,
+    };
   }
 
   /** The height of a pill that holds one line of this text. */
