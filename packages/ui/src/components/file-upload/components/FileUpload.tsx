@@ -284,6 +284,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                     fontSize: tokens.typography.sm.fontSize,
                     fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                     color: schemeTokens.foreground,
+                    textAlign: "center",
                   }}
                 >
                   {props.dropzoneLabel ?? "Drop files here or click to browse"}
@@ -294,6 +295,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                     fontSize: tokens.typography.xs.fontSize,
                     fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foregroundMuted,
+                    textAlign: "center",
                   }}
                 >
                   {helperSummary}

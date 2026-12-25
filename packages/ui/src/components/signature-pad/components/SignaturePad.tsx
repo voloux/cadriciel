@@ -18,8 +18,10 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   BorderStyleResolver,
   ButtonRadiusResolver,
+  FittedWidthStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  MinimumWidth,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
@@ -199,8 +201,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       display: "inline-flex",
       flexDirection: "column",
       gap: tokens.spacing["2"] ?? 8,
-      width,
-      maxWidth: "100%",
+      ...FittedWidthStyleResolver.resolve(width),
       boxSizing: "border-box",
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
     };
@@ -318,12 +319,20 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         style={{
           display: "flex",
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: tokens.spacing["2"] ?? 8,
         }}
       >
-        <Box style={{ display: "flex", flexDirection: "row", gap: tokens.spacing["1.5"] ?? 6 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: tokens.spacing["1.5"] ?? 6,
+          }}
+        >
           <PressablePrimitive
             ariaLabel="Undo stroke"
             disabled={isDisabled || !canUndo}
@@ -552,6 +561,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             style={{
               fontSize: tokens.typography.xs.fontSize,
               lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+              whiteSpace: "nowrap",
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
               color: schemeTokens.ramps.brand.step11,
               ...UiLabelStyleResolver.resolveButton(config),
@@ -561,6 +571,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
           </TextPrimitive>
         </PressablePrimitive>
       </Box>
+      <MinimumWidth gap={tokens.spacing["2"] ?? 8} width={width} />
     </Box>
   );
 }

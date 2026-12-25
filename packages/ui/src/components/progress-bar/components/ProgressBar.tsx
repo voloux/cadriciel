@@ -5,7 +5,7 @@ import { useAnimationPaused, useReducedMotion } from "@voloux/ui/motion";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, MinimumWidth } from "../../../shared/index.js";
 import { ProgressBarController } from "../controllers/progress_bar_controller.js";
 
 import type { ReactElement } from "react";
@@ -263,6 +263,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
           </Box>
         </SurfaceFrame>
       )}
+      <MinimumWidth gap={tokens.spacing["1.5"] ?? 6} width={160} />
     </Box>
   );
 }

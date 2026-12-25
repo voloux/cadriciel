@@ -8,6 +8,7 @@ import {
   FontWeightStyleResolver,
   TextSlot,
   UiLabelStyleResolver,
+  estimateWordWidth,
 } from "../../../shared/index.js";
 import { TIMELINE_NODE_SIZE } from "../constants/timeline_node_size.js";
 import { TimelineStyleResolver } from "../styles/timeline_style_resolver.js";
@@ -15,6 +16,8 @@ import { resolveTimelineNodeStatusLabel } from "../utils/resolve_timeline_node_s
 import { resolveTimelineTone } from "../utils/resolve_timeline_tone.js";
 
 import type { ReactElement } from "react";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { TimelineItemRowProps } from "../types/timeline_item_row_props.js";
 import type { TimelineStatus } from "../types/timeline_status.js";
@@ -47,6 +50,19 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
 
   const nodeSize = TextScaleResolver.resolve(tokens, TIMELINE_NODE_SIZE);
   const dotSize = TextScaleResolver.resolve(tokens, 8);
+  const connectorGap = tokens.spacing["2"] ?? 8;
+  const connectorMinWidth = 20;
+  const { sm, xs } = tokens.typography;
+  const horizontalStyle: PrimitiveStyle = {
+    flex: 1,
+    minContentWidth: Math.max(
+      nodeSize + connectorGap + connectorMinWidth,
+      estimateWordWidth(item.title, sm.fontSize),
+      estimateWordWidth(item.timestamp, xs.fontSize),
+      estimateWordWidth(item.description, sm.fontSize),
+    ),
+    paddingInlineEnd: isLast ? 0 : (tokens.spacing["4"] ?? 16),
+  };
 
   let nodeIcon: ReactElement | null = null;
   if (status === "completed") {
@@ -76,9 +92,8 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
         flexDirection: isHorizontal ? "column" : "row",
         alignItems: isHorizontal ? "flex-start" : "stretch",
         gap: tokens.spacing["3"] ?? 12,
-        flex: isHorizontal ? 1 : undefined,
         position: "relative",
-        paddingInlineEnd: isHorizontal && !isLast ? (tokens.spacing["4"] ?? 16) : 0,
+        ...(isHorizontal ? horizontalStyle : { paddingInlineEnd: 0 }),
       }}
       testId={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
     >
@@ -128,8 +143,8 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
                 ? {
                     flex: 1,
                     height: 2,
-                    minWidth: 20,
-                    marginInlineStart: tokens.spacing["2"] ?? 8,
+                    minWidth: connectorMinWidth,
+                    marginInlineStart: connectorGap,
                     backgroundColor: connectorColor,
                     borderRadius: tokens.radii.full,
                   }

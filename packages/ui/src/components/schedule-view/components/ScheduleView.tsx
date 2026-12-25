@@ -141,6 +141,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
         style={{
           display: "flex",
           flexDirection: "row",
+          flexWrap: "wrap",
           alignItems: "center",
           justifyContent: "space-between",
           gap: tokens.spacing["2"] ?? 8,

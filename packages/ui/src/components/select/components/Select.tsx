@@ -19,7 +19,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useActiveOptionScroll } from "../../../hooks/use-active-option-scroll/index.js";
 import { useAdaptivePresentation } from "../../../hooks/use-adaptive-presentation/index.js";
@@ -33,6 +33,7 @@ import {
   DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  MinimumWidth,
   OptionTypeaheadController,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
@@ -258,13 +259,18 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       position: "relative",
       display: "inline-flex",
       flexDirection: "column",
-      minWidth: 200,
+      maxWidth: "100%",
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
     }
     return base;
   }, [props.style]);
+
+  const minimumWidth =
+    props.style?.minWidth === undefined ? (
+      <MinimumWidth width={TextScaleResolver.resolveRoom(tokens, 200)} />
+    ) : null;
 
   const triggerSurfaceState = controller.deriveTriggerSurfaceState();
   const isBorderless =
@@ -394,6 +400,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
             value={state.selectedValue}
           />
         </SurfaceFrame>
+        {minimumWidth}
       </Box>
     );
   }
@@ -728,6 +735,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
           </SurfaceFrame>
         </AnchoredPanel>
       ) : null}
+      {minimumWidth}
     </Box>
   );
 }

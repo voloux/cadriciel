@@ -21,6 +21,10 @@ function planOf(style: NativeGridStyle): NativeGridPlan {
   return plan;
 }
 
+function isColumn(gridTemplateColumns: string): boolean {
+  return NativeGridController.isColumn(planOf({ gridTemplateColumns }));
+}
+
 function gridItem(key: string, style?: object): ReturnType<typeof createElement> {
   return createElement("i", { key, style });
 }
@@ -98,6 +102,14 @@ await describe("NativeGridController", async () => {
     assert.equal(NativeGridController.hasSharedWidth(hugging), false);
   });
 
+  await it("tells a single column from columns that share the width", () => {
+    assert.equal(isColumn("minmax(0, 1fr)"), true);
+    assert.equal(isColumn("1fr 1fr"), false);
+    assert.equal(isColumn("minmax(0, 200px)"), false);
+    // Has more columns as soon as there is room for them.
+    assert.equal(isColumn("repeat(auto-fit, minmax(100px, 1fr))"), false);
+  });
+
   await it("gives columns of a known width a row of their own", () => {
     const plan = planOf({ gridTemplateColumns: "28px 1fr 28px", gap: 4 });
     assert.equal(NativeGridController.hasSharedWidth(plan), false);
@@ -109,6 +121,26 @@ await describe("NativeGridController", async () => {
       flexGrow: 1,
       flexShrink: 1,
       flexBasis: 0,
+    });
+  });
+
+  await it("lets fixed columns with a smaller minimum give in", () => {
+    const plan = planOf({ gridTemplateColumns: "repeat(2, minmax(8px, 48px)) 20px", gap: 4 });
+    assert.deepEqual(NativeGridController.resolveFlexWidth(plan, 0, 1), {
+      width: 48,
+      minWidth: 8,
+      maxWidth: "100%",
+      flexShrink: 1,
+    });
+    assert.deepEqual(NativeGridController.resolveFlexWidth(plan, 0, 2), {
+      width: 100,
+      minWidth: 20,
+      maxWidth: "100%",
+      flexShrink: 1,
+    });
+    assert.deepEqual(NativeGridController.resolveFlexWidth(plan, 2, 1), {
+      width: 20,
+      flexShrink: 0,
     });
   });
 

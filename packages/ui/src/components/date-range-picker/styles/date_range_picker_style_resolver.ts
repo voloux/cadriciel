@@ -22,17 +22,16 @@ export class DateRangePickerStyleResolver {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;
     readonly schemeTokens: SchemeTokenSet;
-    readonly isCompact: boolean;
     readonly isDisabled: boolean;
     readonly reducedMotion: boolean;
     readonly style?: PrimitiveStyle | undefined;
   }): PrimitiveStyle {
     const base: PrimitiveStyle = {
-      display: "inline-flex",
-      flexDirection: options.isCompact ? "column" : "row",
+      display: "inline-grid",
+      // Two months must not hold a narrow container open, or it never gets the layout for one.
+      gridTemplateColumns: "minmax(0, max-content)",
       width: "fit-content",
       maxWidth: "100%",
-      gap: options.tokens.spacing["3"] ?? 12,
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),
       fontVariantNumeric: "tabular-nums",
@@ -47,6 +46,14 @@ export class DateRangePickerStyleResolver {
       return { ...base, ...options.style };
     }
     return base;
+  }
+
+  static resolveContentStyle(tokens: CompiledTokenSet, isCompact: boolean): PrimitiveStyle {
+    return {
+      display: "flex",
+      flexDirection: isCompact ? "column" : "row",
+      gap: tokens.spacing["3"] ?? 12,
+    };
   }
 
   static resolveFontWeights(config: ResolvedVolouxConfig): {

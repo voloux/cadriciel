@@ -13,7 +13,55 @@ import {
   ActionBarModel,
 } from "../../../../dist/components/action-bar/index.js";
 
+import type { ReactElement } from "react";
+
+function onPage(content: ReactElement | null): ReactElement {
+  const config = { preset: "elevated", typography: { baseSize: 16 } } as const;
+  return createElement(VolouxProvider, { config }, content);
+}
+
+/** Which buttons a bar with these actions shows in a container of `room` pixels. */
+function readActions(labels: readonly string[], room: number): readonly string[] {
+  const view = DomTestController.renderWeb(onPage(null));
+  Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value(this: HTMLElement) {
+      const isCount = this.querySelector('[data-testid="bar-count"]') !== null;
+      const partWidth = isCount ? 80 : 120;
+      // The room for the bar is measured beside it, by an element without content.
+      const width = this.childElementCount === 0 ? room : partWidth;
+      return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: 34, width, height: 34 };
+    },
+  });
+  try {
+    view.rerender(
+      onPage(
+        createElement(ActionBar, {
+          selectedCount: 2,
+          testId: "bar",
+          actions: labels.map((label) => ({ id: label, label, onPress: () => undefined })),
+          onClear: () => undefined,
+        }),
+      ),
+    );
+    return [...view.queryAll('[data-testid^="bar-action-"], [aria-label="More actions"]')].map(
+      (button) => button.textContent.trim(),
+    );
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+    view.unmount();
+  }
+}
+
 await describe("ActionBar", async () => {
+  await it("puts actions into its menu before their labels get too short to read", () => {
+    assert.deepEqual(readActions(["Move", "Copy"], 480), ["Move", "Copy"]);
+    assert.deepEqual(readActions(["Move", "Copy"], 360), ["Move", ""]);
+    assert.deepEqual(readActions(["Move", "Copy"], 260), [""]);
+    assert.deepEqual(readActions(["Move"], 330), ["Move"]);
+    assert.deepEqual(readActions(["Move"], 230), [""]);
+  });
+
   await it("hides when selectedCount is 0, shows when > 0, invokes actions, and dismisses on Escape", () => {
     let archived = 0;
     let cleared = 0;

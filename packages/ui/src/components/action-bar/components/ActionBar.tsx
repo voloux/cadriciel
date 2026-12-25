@@ -84,6 +84,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
     fixedWidth: 2 * (barPadding + borderWidth) + 3 * barGap + dividerWidth + iconButtonSize,
     gap: actionGap,
     overflowButtonWidth: iconButtonSize,
+    minimumItemWidth: TextScaleResolver.resolveRoom(tokens, 96),
   });
   const visibleActions = props.actions.slice(0, overflow.visibleCount);
   const overflowActions = props.actions.slice(overflow.visibleCount);
@@ -255,7 +256,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
             {visibleActions.map((action, index) => (
               <ActionBarButton
                 action={action}
-                canShrink={overflow.visibleCount === 1}
+                canShrink={overflow.isTight}
                 durationScale={config.motion.durationScale}
                 fontFamily={uiFontFamily}
                 fontSize={labelSize}

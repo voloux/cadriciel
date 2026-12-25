@@ -172,6 +172,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
     const headerStyle: PrimitiveStyle = {
       display: "flex",
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
       paddingInline: tokens.spacing["3"] ?? 12,
@@ -187,10 +188,15 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       display: "flex",
       flexDirection: "row",
       alignItems: "center",
+      minWidth: 0,
       gap: tokens.spacing["2"] ?? 8,
     };
 
     const titleStyle: PrimitiveStyle = {
+      flexShrink: 1,
+      minWidth: 0,
+      // Titles are often file paths, which have no spaces to break at.
+      overflowWrap: "anywhere",
       fontFamily: bodyFont,
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,

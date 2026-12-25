@@ -32,4 +32,4 @@ _Source: `packages/ui/src/hooks/use-narrow-container/use_narrow_container.ts`._
 ## Responsibilities
 
 - **Cross-platform and `SSR` safety:** Returns `false` on the server, on React Native, and before the first measurement, so the first render is the same everywhere.
-- **Stability:** Remembers the width the wide layout asked for and only widens again once the container has that much room.
+- **Stability:** Remembers how much room was missing and only widens again once the container has grown by that much, also when the element gets just one column of it. Measures before the browser paints, so the wide layout never flashes.

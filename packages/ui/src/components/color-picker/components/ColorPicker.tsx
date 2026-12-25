@@ -267,10 +267,12 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
               flexDirection: "row",
               alignItems: "center",
               gap: tokens.spacing["2"] ?? 8,
+              minWidth: 0,
             }}
           >
             <Box
               style={{
+                flexShrink: 0,
                 width: 36,
                 height: 36,
                 borderRadius: tokens.radii.md,
@@ -299,6 +301,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 display: "inline-flex",
                 alignItems: "center",
                 width: hexFieldWidth,
+                flexShrink: 1,
+                minWidth: 0,
                 boxSizing: "border-box",
                 ...InputSurfaceStyleResolver.resolveSurfaceStyle(config, schemeTokens, {
                   emphasis: config.defaults.input.emphasis,

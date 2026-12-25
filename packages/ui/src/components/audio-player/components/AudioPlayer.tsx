@@ -23,6 +23,7 @@ import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { MinimumWidth } from "../../../shared/index.js";
 import { formatMediaClock } from "../../video-player/index.js";
 import { audioPlayerDefaults } from "../constants/audio_player_defaults.js";
 import { AudioPlayerController } from "../controllers/audio_player_controller.js";
@@ -483,6 +484,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 </Box>
               ) : null}
             </Box>
+            <MinimumWidth width={variant === "compact" ? 160 : 240} />
           </MeasuredView>
 
           <Box

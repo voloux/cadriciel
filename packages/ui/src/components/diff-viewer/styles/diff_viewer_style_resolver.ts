@@ -192,6 +192,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
       headerRowStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         paddingInline: space3,
@@ -202,8 +203,18 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         borderBottomColor: schemeTokens.borderSubtle,
         gap: space2,
       },
-      headerLeftStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: space3 },
+      headerLeftStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: space3,
+        minWidth: 0,
+      },
       titleTextStyle: {
+        flexShrink: 1,
+        minWidth: 0,
+        // Titles are often file paths, which have no spaces to break at.
+        overflowWrap: "anywhere",
         fontFamily: monoFont,
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: semibold,

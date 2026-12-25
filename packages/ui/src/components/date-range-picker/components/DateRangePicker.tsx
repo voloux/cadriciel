@@ -102,12 +102,11 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
         config,
         tokens,
         schemeTokens,
-        isCompact,
         isDisabled,
         reducedMotion,
         style: props.style,
       }),
-    [config, tokens, schemeTokens, isCompact, isDisabled, reducedMotion, props.style],
+    [config, tokens, schemeTokens, isDisabled, reducedMotion, props.style],
   );
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
@@ -160,233 +159,133 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
       tier="raised"
       tone={isInvalid ? "danger" : "neutral"}
     >
-      {presets.length > 0 ? (
-        <Box
-          style={
-            isCompact
-              ? {
-                  display: "flex",
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                  gap: tokens.spacing["1.5"] ?? 6,
-                  paddingBottom: tokens.spacing["2"] ?? 8,
-                  borderWidth: 0,
-                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
-                  borderStyle: "solid",
-                  borderBottomColor: schemeTokens.borderSubtle,
-                }
-              : {
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: tokens.spacing["1.5"] ?? 6,
-                  paddingInlineEnd: tokens.spacing["3"] ?? 12,
-                  borderWidth: 0,
-                  borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
-                  borderStyle: "solid",
-                  borderInlineEndColor: schemeTokens.borderSubtle,
-                  minWidth: 120,
-                  maxWidth: 200,
-                  flexShrink: 0,
-                }
-          }
-          testId={prefix !== undefined ? `${prefix}presets` : undefined}
-        >
-          <TextPrimitive
-            as="span"
-            style={{
-              fontSize: tokens.typography.xs.fontSize,
-              color: schemeTokens.foregroundMuted,
-              fontWeight: weights.semibold,
-              marginBottom: isCompact ? undefined : (tokens.spacing["1"] ?? 4),
-              paddingInline: isCompact ? undefined : (tokens.spacing["2"] ?? 8),
-            }}
+      <Box style={DateRangePickerStyleResolver.resolveContentStyle(tokens, isCompact)}>
+        {presets.length > 0 ? (
+          <Box
+            style={
+              isCompact
+                ? {
+                    display: "flex",
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: tokens.spacing["1.5"] ?? 6,
+                    paddingBottom: tokens.spacing["2"] ?? 8,
+                    borderWidth: 0,
+                    borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
+                    borderStyle: "solid",
+                    borderBottomColor: schemeTokens.borderSubtle,
+                  }
+                : {
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: tokens.spacing["1.5"] ?? 6,
+                    paddingInlineEnd: tokens.spacing["3"] ?? 12,
+                    borderWidth: 0,
+                    borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
+                    borderStyle: "solid",
+                    borderInlineEndColor: schemeTokens.borderSubtle,
+                    minWidth: 120,
+                    maxWidth: 200,
+                    flexShrink: 0,
+                  }
+            }
+            testId={prefix !== undefined ? `${prefix}presets` : undefined}
           >
-            Presets
-          </TextPrimitive>
-          {presets.map((preset) => {
-            const presetRange = controller.resolvePresetRange(preset);
-            const isUnavailable = presetRange === null;
-            const isSelected =
-              presetRange !== null &&
-              presetRange.start === state.range.start &&
-              presetRange.end === state.range.end;
-            return (
-              <DateRangeActionButton
-                ariaPressed={isSelected}
-                disabled={isDisabled || isUnavailable}
-                key={preset.id}
-                label={preset.label}
-                onPress={() => {
-                  controller.selectPreset(preset, {
-                    nonInteractive: isNonInteractive,
-                    onChange,
-                    onHaptic: tactile.trigger,
-                  });
-                }}
-                pressOpacity={config.interaction.press.opacity}
-                pressScale={config.interaction.press.scale}
-                reducedMotion={reducedMotion}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  paddingInline: tokens.spacing["2"] ?? 8,
-                  paddingBlock: tokens.spacing["1.5"] ?? 6,
-                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                  borderWidth: 0,
-                  backgroundColor: isSelected
-                    ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
-                    : "transparent",
-                  color: isSelected ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground,
-                  fontSize: tokens.typography.xs.fontSize,
-                  fontWeight: isSelected ? weights.semibold : weights.regular,
-                  textAlign: "start",
-                  cursor: isDisabled || isUnavailable ? "not-allowed" : "pointer",
-                  // A disabled picker is faded as a whole.
-                  opacity:
-                    isUnavailable && !isDisabled ? config.interaction.disabledOpacity : undefined,
-                  width: "100%",
-                }}
-                testId={prefix !== undefined ? `${prefix}preset-${preset.id}` : undefined}
-              />
-            );
-          })}
-        </Box>
-      ) : null}
-
-      <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["2"] ?? 8 }}>
-        <Box style={{ display: "flex", flexDirection: "row", gap: tokens.spacing["3"] ?? 12 }}>
-          <Box style={monthHeaderStyle}>
-            <DateRangeHeaderButton
-              ariaLabel={messages.previousMonth}
-              disabled={isDisabled}
-              hitSlop={navHitSlop}
-              onBlur={() => {
-                controller.clearNavFocused("prev");
-              }}
-              onFocus={() => {
-                if (shouldShowFocusRing()) {
-                  controller.setNavFocused("prev");
-                }
-              }}
-              onHoverIn={() => {
-                controller.setNavHovered("prev");
-              }}
-              onHoverOut={() => {
-                controller.clearNavHovered("prev");
-              }}
-              onPress={() => {
-                controller.shiftMonths(-1, { disabled: isDisabled, onHaptic: tactile.trigger });
-              }}
-              pressOpacity={config.interaction.press.opacity}
-              pressScale={config.interaction.press.scale}
-              reducedMotion={reducedMotion}
+            <TextPrimitive
+              as="span"
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: navSize,
-                height: navSize,
-                borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                borderWidth: 0,
-                backgroundColor:
-                  state.navHovered === "prev"
-                    ? TonalFillResolver.resolve(schemeTokens)
-                    : "transparent",
-                boxShadow: state.navFocused === "prev" ? focusRingShadow : undefined,
-                outline: "none",
-                cursor: isDisabled ? "not-allowed" : "pointer",
-                color: schemeTokens.foreground,
-              }}
-              testId={prefix !== undefined ? `${prefix}prev` : undefined}
-            >
-              <Icon mirrorInRtl name="chevron-left" size="md" />
-            </DateRangeHeaderButton>
-
-            <DateRangeHeaderButton
-              ariaLabel={`Switch left calendar view from ${state.leftView}`}
-              disabled={isDisabled}
-              onBlur={() => {
-                controller.clearNavFocused("left-title");
-              }}
-              onFocus={() => {
-                if (shouldShowFocusRing()) {
-                  controller.setNavFocused("left-title");
-                }
-              }}
-              onHoverIn={() => {
-                controller.setNavHovered("left-title");
-              }}
-              onHoverOut={() => {
-                controller.clearNavHovered("left-title");
-              }}
-              onPress={() => {
-                controller.cycleLeftView(tactile.trigger);
-              }}
-              pressOpacity={config.interaction.press.opacity}
-              pressScale={config.interaction.press.scale}
-              reducedMotion={reducedMotion}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: tokens.spacing["1"] ?? 4,
-                paddingInline: tokens.spacing["2"] ?? 8,
-                paddingBlock: tokens.spacing["1"] ?? 4,
-                borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                borderWidth: 0,
-                backgroundColor:
-                  state.navHovered === "left-title"
-                    ? TonalFillResolver.resolve(schemeTokens)
-                    : "transparent",
-                boxShadow: state.navFocused === "left-title" ? focusRingShadow : undefined,
-                outline: "none",
-                cursor: isDisabled ? "not-allowed" : "pointer",
-                color: schemeTokens.foreground,
-                fontSize: tokens.typography.sm.fontSize,
+                fontSize: tokens.typography.xs.fontSize,
+                color: schemeTokens.foregroundMuted,
                 fontWeight: weights.semibold,
+                marginBottom: isCompact ? undefined : (tokens.spacing["1"] ?? 4),
+                paddingInline: isCompact ? undefined : (tokens.spacing["2"] ?? 8),
               }}
-              testId={prefix !== undefined ? `${prefix}left-title` : undefined}
             >
-              <TextPrimitive as="span">{formattedLeftTitle}</TextPrimitive>
-              <Box
-                ariaHidden
-                as="span"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  transform: state.leftView === "decade" ? "rotate(180deg)" : "rotate(0deg)",
-                  transition: reducedMotion
-                    ? undefined
-                    : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
-                }}
-              >
-                <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size="sm" />
-              </Box>
-            </DateRangeHeaderButton>
+              Presets
+            </TextPrimitive>
+            {presets.map((preset) => {
+              const presetRange = controller.resolvePresetRange(preset);
+              const isUnavailable = presetRange === null;
+              const isSelected =
+                presetRange !== null &&
+                presetRange.start === state.range.start &&
+                presetRange.end === state.range.end;
+              return (
+                <DateRangeActionButton
+                  ariaPressed={isSelected}
+                  disabled={isDisabled || isUnavailable}
+                  key={preset.id}
+                  label={preset.label}
+                  onPress={() => {
+                    controller.selectPreset(preset, {
+                      nonInteractive: isNonInteractive,
+                      onChange,
+                      onHaptic: tactile.trigger,
+                    });
+                  }}
+                  pressOpacity={config.interaction.press.opacity}
+                  pressScale={config.interaction.press.scale}
+                  reducedMotion={reducedMotion}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    paddingBlock: tokens.spacing["1.5"] ?? 6,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    backgroundColor: isSelected
+                      ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)
+                      : "transparent",
+                    color: isSelected ? schemeTokens.ramps[tone].step11 : schemeTokens.foreground,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: isSelected ? weights.semibold : weights.regular,
+                    textAlign: "start",
+                    cursor: isDisabled || isUnavailable ? "not-allowed" : "pointer",
+                    // A disabled picker is faded as a whole.
+                    opacity:
+                      isUnavailable && !isDisabled ? config.interaction.disabledOpacity : undefined,
+                    width: "100%",
+                  }}
+                  testId={prefix !== undefined ? `${prefix}preset-${preset.id}` : undefined}
+                />
+              );
+            })}
+          </Box>
+        ) : null}
 
-            {isCompact ? (
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            // Without room for two months, the picker shows one instead of squeezing them.
+            flexShrink: isCompact ? 1 : 0,
+            minWidth: 0,
+            gap: tokens.spacing["2"] ?? 8,
+          }}
+        >
+          <Box style={{ display: "flex", flexDirection: "row", gap: tokens.spacing["3"] ?? 12 }}>
+            <Box style={monthHeaderStyle}>
               <DateRangeHeaderButton
-                ariaLabel={messages.nextMonth}
+                ariaLabel={messages.previousMonth}
                 disabled={isDisabled}
                 hitSlop={navHitSlop}
                 onBlur={() => {
-                  controller.clearNavFocused("next");
+                  controller.clearNavFocused("prev");
                 }}
                 onFocus={() => {
                   if (shouldShowFocusRing()) {
-                    controller.setNavFocused("next");
+                    controller.setNavFocused("prev");
                   }
                 }}
                 onHoverIn={() => {
-                  controller.setNavHovered("next");
+                  controller.setNavHovered("prev");
                 }}
                 onHoverOut={() => {
-                  controller.clearNavHovered("next");
+                  controller.clearNavHovered("prev");
                 }}
                 onPress={() => {
-                  controller.shiftMonths(1, { disabled: isDisabled, onHaptic: tactile.trigger });
+                  controller.shiftMonths(-1, { disabled: isDisabled, onHaptic: tactile.trigger });
                 }}
                 pressOpacity={config.interaction.press.opacity}
                 pressScale={config.interaction.press.scale}
@@ -400,46 +299,38 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
-                    state.navHovered === "next"
+                    state.navHovered === "prev"
                       ? TonalFillResolver.resolve(schemeTokens)
                       : "transparent",
-                  boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
+                  boxShadow: state.navFocused === "prev" ? focusRingShadow : undefined,
                   outline: "none",
                   cursor: isDisabled ? "not-allowed" : "pointer",
                   color: schemeTokens.foreground,
                 }}
-                testId={prefix !== undefined ? `${prefix}next` : undefined}
+                testId={prefix !== undefined ? `${prefix}prev` : undefined}
               >
-                <Icon mirrorInRtl name="chevron-right" size="md" />
+                <Icon mirrorInRtl name="chevron-left" size="md" />
               </DateRangeHeaderButton>
-            ) : (
-              <Box ariaHidden style={{ width: navSize, height: navSize }} />
-            )}
-          </Box>
-
-          {isCompact ? null : (
-            <Box style={monthHeaderStyle}>
-              <Box ariaHidden style={{ width: navSize, height: navSize }} />
 
               <DateRangeHeaderButton
-                ariaLabel={`Switch right calendar view from ${state.rightView}`}
+                ariaLabel={`Switch left calendar view from ${state.leftView}`}
                 disabled={isDisabled}
                 onBlur={() => {
-                  controller.clearNavFocused("right-title");
+                  controller.clearNavFocused("left-title");
                 }}
                 onFocus={() => {
                   if (shouldShowFocusRing()) {
-                    controller.setNavFocused("right-title");
+                    controller.setNavFocused("left-title");
                   }
                 }}
                 onHoverIn={() => {
-                  controller.setNavHovered("right-title");
+                  controller.setNavHovered("left-title");
                 }}
                 onHoverOut={() => {
-                  controller.clearNavHovered("right-title");
+                  controller.clearNavHovered("left-title");
                 }}
                 onPress={() => {
-                  controller.cycleRightView(tactile.trigger);
+                  controller.cycleLeftView(tactile.trigger);
                 }}
                 pressOpacity={config.interaction.press.opacity}
                 pressScale={config.interaction.press.scale}
@@ -454,19 +345,19 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                   borderWidth: 0,
                   backgroundColor:
-                    state.navHovered === "right-title"
+                    state.navHovered === "left-title"
                       ? TonalFillResolver.resolve(schemeTokens)
                       : "transparent",
-                  boxShadow: state.navFocused === "right-title" ? focusRingShadow : undefined,
+                  boxShadow: state.navFocused === "left-title" ? focusRingShadow : undefined,
                   outline: "none",
                   cursor: isDisabled ? "not-allowed" : "pointer",
                   color: schemeTokens.foreground,
                   fontSize: tokens.typography.sm.fontSize,
                   fontWeight: weights.semibold,
                 }}
-                testId={prefix !== undefined ? `${prefix}right-title` : undefined}
+                testId={prefix !== undefined ? `${prefix}left-title` : undefined}
               >
-                <TextPrimitive as="span">{formattedRightTitle}</TextPrimitive>
+                <TextPrimitive as="span">{formattedLeftTitle}</TextPrimitive>
                 <Box
                   ariaHidden
                   as="span"
@@ -474,7 +365,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    transform: state.rightView === "decade" ? "rotate(180deg)" : "rotate(0deg)",
+                    transform: state.leftView === "decade" ? "rotate(180deg)" : "rotate(0deg)",
                     transition: reducedMotion
                       ? undefined
                       : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
@@ -484,135 +375,199 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 </Box>
               </DateRangeHeaderButton>
 
-              <DateRangeHeaderButton
-                ariaLabel={messages.nextMonth}
-                disabled={isDisabled}
-                hitSlop={navHitSlop}
-                onBlur={() => {
-                  controller.clearNavFocused("next");
-                }}
-                onFocus={() => {
-                  if (shouldShowFocusRing()) {
-                    controller.setNavFocused("next");
-                  }
-                }}
-                onHoverIn={() => {
-                  controller.setNavHovered("next");
-                }}
-                onHoverOut={() => {
-                  controller.clearNavHovered("next");
-                }}
-                onPress={() => {
-                  controller.shiftMonths(1, { disabled: isDisabled, onHaptic: tactile.trigger });
-                }}
-                pressOpacity={config.interaction.press.opacity}
-                pressScale={config.interaction.press.scale}
-                reducedMotion={reducedMotion}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: navSize,
-                  height: navSize,
-                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                  borderWidth: 0,
-                  backgroundColor:
-                    state.navHovered === "next"
-                      ? TonalFillResolver.resolve(schemeTokens)
-                      : "transparent",
-                  boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
-                  outline: "none",
-                  cursor: isDisabled ? "not-allowed" : "pointer",
-                  color: schemeTokens.foreground,
-                }}
-                testId={prefix !== undefined ? `${prefix}next` : undefined}
-              >
-                <Icon mirrorInRtl name="chevron-right" size="md" />
-              </DateRangeHeaderButton>
+              {isCompact ? (
+                <DateRangeHeaderButton
+                  ariaLabel={messages.nextMonth}
+                  disabled={isDisabled}
+                  hitSlop={navHitSlop}
+                  onBlur={() => {
+                    controller.clearNavFocused("next");
+                  }}
+                  onFocus={() => {
+                    if (shouldShowFocusRing()) {
+                      controller.setNavFocused("next");
+                    }
+                  }}
+                  onHoverIn={() => {
+                    controller.setNavHovered("next");
+                  }}
+                  onHoverOut={() => {
+                    controller.clearNavHovered("next");
+                  }}
+                  onPress={() => {
+                    controller.shiftMonths(1, { disabled: isDisabled, onHaptic: tactile.trigger });
+                  }}
+                  pressOpacity={config.interaction.press.opacity}
+                  pressScale={config.interaction.press.scale}
+                  reducedMotion={reducedMotion}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: navSize,
+                    height: navSize,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    backgroundColor:
+                      state.navHovered === "next"
+                        ? TonalFillResolver.resolve(schemeTokens)
+                        : "transparent",
+                    boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
+                    outline: "none",
+                    cursor: isDisabled ? "not-allowed" : "pointer",
+                    color: schemeTokens.foreground,
+                  }}
+                  testId={prefix !== undefined ? `${prefix}next` : undefined}
+                >
+                  <Icon mirrorInRtl name="chevron-right" size="md" />
+                </DateRangeHeaderButton>
+              ) : (
+                <Box ariaHidden style={{ width: navSize, height: navSize }} />
+              )}
             </Box>
-          )}
-        </Box>
 
-        <Box
-          key={`nav-${String(state.navEpoch)}`}
-          onLostPointerCapture={monthSwipe.handlers.onLostPointerCapture}
-          onPointerCancel={(event) => {
-            monthSwipe.handlers.onPointerCancel(event);
-            controller.cancelDrag();
-          }}
-          onPointerDown={monthSwipe.handlers.onPointerDown}
-          onPointerMove={monthSwipe.handlers.onPointerMove}
-          onPointerUp={(event) => {
-            monthSwipe.handlers.onPointerUp(event);
-            controller.cancelDrag();
-          }}
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            gap: tokens.spacing["3"] ?? 12,
-            touchAction: monthSwipe.touchAction,
-            transform:
-              monthSwipe.offsetPx !== 0
-                ? `translate3d(${String(Math.round(monthSwipe.offsetPx * 0.35))}px, 0, 0)`
-                : undefined,
-            animation: navAnimation,
-          }}
-          swipeDirections={monthSwipe.swipeDirections}
-        >
-          <Calendar
-            calendar={resolvedCalendar}
-            disableSwipe
-            embedded
-            firstDayOfWeek={props.firstDayOfWeek}
-            hideHeader
-            hoverDate={activeHover}
-            locale={resolvedLocale}
-            maxDate={props.maxDate}
-            minDate={props.minDate}
-            month={state.leftMonth}
-            onDayPointerDown={(isoDate) => {
-              controller.handleDayPointerDown(isoDate, isNonInteractive);
-            }}
-            onDayPointerEnter={(isoDate) => {
-              controller.handleDayPointerEnter(isoDate, {
-                nonInteractive: isNonInteractive,
-                onHaptic: tactile.trigger,
-              });
-            }}
-            onDayPointerUp={(isoDate) => {
-              controller.handleDayPointerUp(isoDate, {
-                nonInteractive: isNonInteractive,
-                onChange,
-                onHaptic: tactile.trigger,
-              });
-            }}
-            onHoverDate={(isoDate) => {
-              controller.handleHoverDate(isoDate, isNonInteractive);
-            }}
-            onMonthChange={(nextYear, nextMonth) => {
-              controller.setLeftMonth(nextYear, nextMonth);
-            }}
-            onSelectDate={(isoDate) => {
-              controller.selectRangeDate(isoDate, {
-                nonInteractive: isNonInteractive,
-                onChange,
-                onHaptic: tactile.trigger,
-              });
-            }}
-            onViewChange={(view) => {
-              controller.setLeftView(view);
-            }}
-            rangeEnd={state.dragPreview !== null ? state.dragPreview.end : state.range.end}
-            rangeStart={state.dragPreview !== null ? state.dragPreview.start : state.range.start}
-            testId={prefix !== undefined ? `${prefix}left` : undefined}
-            timeZone={resolvedTimeZone}
-            todayDate={state.todayIso}
-            tone={tone}
-            view={state.leftView}
-            year={state.leftYear}
-          />
+            {isCompact ? null : (
+              <Box style={monthHeaderStyle}>
+                <Box ariaHidden style={{ width: navSize, height: navSize }} />
 
-          {isCompact ? null : (
+                <DateRangeHeaderButton
+                  ariaLabel={`Switch right calendar view from ${state.rightView}`}
+                  disabled={isDisabled}
+                  onBlur={() => {
+                    controller.clearNavFocused("right-title");
+                  }}
+                  onFocus={() => {
+                    if (shouldShowFocusRing()) {
+                      controller.setNavFocused("right-title");
+                    }
+                  }}
+                  onHoverIn={() => {
+                    controller.setNavHovered("right-title");
+                  }}
+                  onHoverOut={() => {
+                    controller.clearNavHovered("right-title");
+                  }}
+                  onPress={() => {
+                    controller.cycleRightView(tactile.trigger);
+                  }}
+                  pressOpacity={config.interaction.press.opacity}
+                  pressScale={config.interaction.press.scale}
+                  reducedMotion={reducedMotion}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: tokens.spacing["1"] ?? 4,
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    backgroundColor:
+                      state.navHovered === "right-title"
+                        ? TonalFillResolver.resolve(schemeTokens)
+                        : "transparent",
+                    boxShadow: state.navFocused === "right-title" ? focusRingShadow : undefined,
+                    outline: "none",
+                    cursor: isDisabled ? "not-allowed" : "pointer",
+                    color: schemeTokens.foreground,
+                    fontSize: tokens.typography.sm.fontSize,
+                    fontWeight: weights.semibold,
+                  }}
+                  testId={prefix !== undefined ? `${prefix}right-title` : undefined}
+                >
+                  <TextPrimitive as="span">{formattedRightTitle}</TextPrimitive>
+                  <Box
+                    ariaHidden
+                    as="span"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      transform: state.rightView === "decade" ? "rotate(180deg)" : "rotate(0deg)",
+                      transition: reducedMotion
+                        ? undefined
+                        : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                    }}
+                  >
+                    <Icon color={schemeTokens.foregroundMuted} name="chevron-down" size="sm" />
+                  </Box>
+                </DateRangeHeaderButton>
+
+                <DateRangeHeaderButton
+                  ariaLabel={messages.nextMonth}
+                  disabled={isDisabled}
+                  hitSlop={navHitSlop}
+                  onBlur={() => {
+                    controller.clearNavFocused("next");
+                  }}
+                  onFocus={() => {
+                    if (shouldShowFocusRing()) {
+                      controller.setNavFocused("next");
+                    }
+                  }}
+                  onHoverIn={() => {
+                    controller.setNavHovered("next");
+                  }}
+                  onHoverOut={() => {
+                    controller.clearNavHovered("next");
+                  }}
+                  onPress={() => {
+                    controller.shiftMonths(1, { disabled: isDisabled, onHaptic: tactile.trigger });
+                  }}
+                  pressOpacity={config.interaction.press.opacity}
+                  pressScale={config.interaction.press.scale}
+                  reducedMotion={reducedMotion}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: navSize,
+                    height: navSize,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    backgroundColor:
+                      state.navHovered === "next"
+                        ? TonalFillResolver.resolve(schemeTokens)
+                        : "transparent",
+                    boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
+                    outline: "none",
+                    cursor: isDisabled ? "not-allowed" : "pointer",
+                    color: schemeTokens.foreground,
+                  }}
+                  testId={prefix !== undefined ? `${prefix}next` : undefined}
+                >
+                  <Icon mirrorInRtl name="chevron-right" size="md" />
+                </DateRangeHeaderButton>
+              </Box>
+            )}
+          </Box>
+
+          <Box
+            key={`nav-${String(state.navEpoch)}`}
+            onLostPointerCapture={monthSwipe.handlers.onLostPointerCapture}
+            onPointerCancel={(event) => {
+              monthSwipe.handlers.onPointerCancel(event);
+              controller.cancelDrag();
+            }}
+            onPointerDown={monthSwipe.handlers.onPointerDown}
+            onPointerMove={monthSwipe.handlers.onPointerMove}
+            onPointerUp={(event) => {
+              monthSwipe.handlers.onPointerUp(event);
+              controller.cancelDrag();
+            }}
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              gap: tokens.spacing["3"] ?? 12,
+              touchAction: monthSwipe.touchAction,
+              transform:
+                monthSwipe.offsetPx !== 0
+                  ? `translate3d(${String(Math.round(monthSwipe.offsetPx * 0.35))}px, 0, 0)`
+                  : undefined,
+              animation: navAnimation,
+            }}
+            swipeDirections={monthSwipe.swipeDirections}
+          >
             <Calendar
               calendar={resolvedCalendar}
               disableSwipe
@@ -623,7 +578,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               locale={resolvedLocale}
               maxDate={props.maxDate}
               minDate={props.minDate}
-              month={state.rightMonth}
+              month={state.leftMonth}
               onDayPointerDown={(isoDate) => {
                 controller.handleDayPointerDown(isoDate, isNonInteractive);
               }}
@@ -644,7 +599,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 controller.handleHoverDate(isoDate, isNonInteractive);
               }}
               onMonthChange={(nextYear, nextMonth) => {
-                controller.setRightMonth(nextYear, nextMonth);
+                controller.setLeftMonth(nextYear, nextMonth);
               }}
               onSelectDate={(isoDate) => {
                 controller.selectRangeDate(isoDate, {
@@ -654,130 +609,187 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 });
               }}
               onViewChange={(view) => {
-                controller.setRightView(view);
+                controller.setLeftView(view);
               }}
               rangeEnd={state.dragPreview !== null ? state.dragPreview.end : state.range.end}
               rangeStart={state.dragPreview !== null ? state.dragPreview.start : state.range.start}
-              testId={prefix !== undefined ? `${prefix}right` : undefined}
+              testId={prefix !== undefined ? `${prefix}left` : undefined}
               timeZone={resolvedTimeZone}
               todayDate={state.todayIso}
               tone={tone}
-              view={state.rightView}
-              year={state.rightYear}
+              view={state.leftView}
+              year={state.leftYear}
             />
-          )}
-        </Box>
 
-        <Box
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingTop: tokens.spacing["2"] ?? 8,
-            borderWidth: 0,
-            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
-            borderStyle: "solid",
-            borderTopColor: schemeTokens.borderSubtle,
-          }}
-        >
-          <DateRangeActionButton
-            ariaLabel={messages.jumpToToday}
-            disabled={isDisabled}
-            label={messages.today}
-            onBlur={() => {
-              controller.clearNavFocused("today");
-            }}
-            onFocus={() => {
-              if (shouldShowFocusRing()) {
-                controller.setNavFocused("today");
-              }
-            }}
-            onHoverIn={() => {
-              if (!isDisabled) {
-                controller.setNavHovered("today");
-              }
-            }}
-            onHoverOut={() => {
-              controller.clearNavHovered("today");
-            }}
-            onPress={() => {
-              controller.jumpToday({
-                nonInteractive: isNonInteractive,
-                onChange,
-                onHaptic: tactile.trigger,
-              });
-            }}
-            pressOpacity={config.interaction.press.opacity}
-            pressScale={config.interaction.press.scale}
-            reducedMotion={reducedMotion}
-            style={{
-              paddingInline: tokens.spacing["2"] ?? 8,
-              paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              borderWidth: 0,
-              backgroundColor:
-                state.navHovered === "today"
-                  ? TonalFillResolver.resolve(schemeTokens, "medium", tone)
-                  : TonalFillResolver.resolve(schemeTokens, "subtle", tone),
-              color: schemeTokens.ramps[tone].step11,
-              boxShadow: state.navFocused === "today" ? focusRingShadow : undefined,
-              outline: "none",
-              cursor: isDisabled ? "not-allowed" : "pointer",
-              fontSize: tokens.typography.xs.fontSize,
-              fontWeight: weights.medium,
-            }}
-            testId={prefix !== undefined ? `${prefix}today` : undefined}
-          />
+            {isCompact ? null : (
+              <Calendar
+                calendar={resolvedCalendar}
+                disableSwipe
+                embedded
+                firstDayOfWeek={props.firstDayOfWeek}
+                hideHeader
+                hoverDate={activeHover}
+                locale={resolvedLocale}
+                maxDate={props.maxDate}
+                minDate={props.minDate}
+                month={state.rightMonth}
+                onDayPointerDown={(isoDate) => {
+                  controller.handleDayPointerDown(isoDate, isNonInteractive);
+                }}
+                onDayPointerEnter={(isoDate) => {
+                  controller.handleDayPointerEnter(isoDate, {
+                    nonInteractive: isNonInteractive,
+                    onHaptic: tactile.trigger,
+                  });
+                }}
+                onDayPointerUp={(isoDate) => {
+                  controller.handleDayPointerUp(isoDate, {
+                    nonInteractive: isNonInteractive,
+                    onChange,
+                    onHaptic: tactile.trigger,
+                  });
+                }}
+                onHoverDate={(isoDate) => {
+                  controller.handleHoverDate(isoDate, isNonInteractive);
+                }}
+                onMonthChange={(nextYear, nextMonth) => {
+                  controller.setRightMonth(nextYear, nextMonth);
+                }}
+                onSelectDate={(isoDate) => {
+                  controller.selectRangeDate(isoDate, {
+                    nonInteractive: isNonInteractive,
+                    onChange,
+                    onHaptic: tactile.trigger,
+                  });
+                }}
+                onViewChange={(view) => {
+                  controller.setRightView(view);
+                }}
+                rangeEnd={state.dragPreview !== null ? state.dragPreview.end : state.range.end}
+                rangeStart={
+                  state.dragPreview !== null ? state.dragPreview.start : state.range.start
+                }
+                testId={prefix !== undefined ? `${prefix}right` : undefined}
+                timeZone={resolvedTimeZone}
+                todayDate={state.todayIso}
+                tone={tone}
+                view={state.rightView}
+                year={state.rightYear}
+              />
+            )}
+          </Box>
 
-          <DateRangeActionButton
-            ariaLabel={messages.clearDateRange}
-            disabled={isDisabled}
-            label={messages.clear}
-            onBlur={() => {
-              controller.clearNavFocused("clear");
-            }}
-            onFocus={() => {
-              if (shouldShowFocusRing()) {
-                controller.setNavFocused("clear");
-              }
-            }}
-            onHoverIn={() => {
-              if (!isDisabled) {
-                controller.setNavHovered("clear");
-              }
-            }}
-            onHoverOut={() => {
-              controller.clearNavHovered("clear");
-            }}
-            onPress={() => {
-              controller.clearRange({
-                nonInteractive: isNonInteractive,
-                onChange,
-                onHaptic: tactile.trigger,
-              });
-            }}
-            pressOpacity={config.interaction.press.opacity}
-            pressScale={config.interaction.press.scale}
-            reducedMotion={reducedMotion}
+          <Box
             style={{
-              paddingInline: tokens.spacing["2"] ?? 8,
-              paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingTop: tokens.spacing["2"] ?? 8,
               borderWidth: 0,
-              backgroundColor:
-                state.navHovered === "clear"
-                  ? TonalFillResolver.resolve(schemeTokens)
-                  : "transparent",
-              color: schemeTokens.foregroundMuted,
-              boxShadow: state.navFocused === "clear" ? focusRingShadow : undefined,
-              outline: "none",
-              cursor: isDisabled ? "not-allowed" : "pointer",
-              fontSize: tokens.typography.xs.fontSize,
-              fontWeight: weights.medium,
+              borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
+              borderStyle: "solid",
+              borderTopColor: schemeTokens.borderSubtle,
             }}
-            testId={prefix !== undefined ? `${prefix}clear` : undefined}
-          />
+          >
+            <DateRangeActionButton
+              ariaLabel={messages.jumpToToday}
+              disabled={isDisabled}
+              label={messages.today}
+              onBlur={() => {
+                controller.clearNavFocused("today");
+              }}
+              onFocus={() => {
+                if (shouldShowFocusRing()) {
+                  controller.setNavFocused("today");
+                }
+              }}
+              onHoverIn={() => {
+                if (!isDisabled) {
+                  controller.setNavHovered("today");
+                }
+              }}
+              onHoverOut={() => {
+                controller.clearNavHovered("today");
+              }}
+              onPress={() => {
+                controller.jumpToday({
+                  nonInteractive: isNonInteractive,
+                  onChange,
+                  onHaptic: tactile.trigger,
+                });
+              }}
+              pressOpacity={config.interaction.press.opacity}
+              pressScale={config.interaction.press.scale}
+              reducedMotion={reducedMotion}
+              style={{
+                paddingInline: tokens.spacing["2"] ?? 8,
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                borderWidth: 0,
+                backgroundColor:
+                  state.navHovered === "today"
+                    ? TonalFillResolver.resolve(schemeTokens, "medium", tone)
+                    : TonalFillResolver.resolve(schemeTokens, "subtle", tone),
+                color: schemeTokens.ramps[tone].step11,
+                boxShadow: state.navFocused === "today" ? focusRingShadow : undefined,
+                outline: "none",
+                cursor: isDisabled ? "not-allowed" : "pointer",
+                fontSize: tokens.typography.xs.fontSize,
+                fontWeight: weights.medium,
+              }}
+              testId={prefix !== undefined ? `${prefix}today` : undefined}
+            />
+
+            <DateRangeActionButton
+              ariaLabel={messages.clearDateRange}
+              disabled={isDisabled}
+              label={messages.clear}
+              onBlur={() => {
+                controller.clearNavFocused("clear");
+              }}
+              onFocus={() => {
+                if (shouldShowFocusRing()) {
+                  controller.setNavFocused("clear");
+                }
+              }}
+              onHoverIn={() => {
+                if (!isDisabled) {
+                  controller.setNavHovered("clear");
+                }
+              }}
+              onHoverOut={() => {
+                controller.clearNavHovered("clear");
+              }}
+              onPress={() => {
+                controller.clearRange({
+                  nonInteractive: isNonInteractive,
+                  onChange,
+                  onHaptic: tactile.trigger,
+                });
+              }}
+              pressOpacity={config.interaction.press.opacity}
+              pressScale={config.interaction.press.scale}
+              reducedMotion={reducedMotion}
+              style={{
+                paddingInline: tokens.spacing["2"] ?? 8,
+                paddingBlock: tokens.spacing["1"] ?? 4,
+                borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                borderWidth: 0,
+                backgroundColor:
+                  state.navHovered === "clear"
+                    ? TonalFillResolver.resolve(schemeTokens)
+                    : "transparent",
+                color: schemeTokens.foregroundMuted,
+                boxShadow: state.navFocused === "clear" ? focusRingShadow : undefined,
+                outline: "none",
+                cursor: isDisabled ? "not-allowed" : "pointer",
+                fontSize: tokens.typography.xs.fontSize,
+                fontWeight: weights.medium,
+              }}
+              testId={prefix !== undefined ? `${prefix}clear` : undefined}
+            />
+          </Box>
         </Box>
       </Box>
     </SurfaceFrame>

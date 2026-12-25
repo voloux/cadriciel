@@ -50,11 +50,12 @@ export function Timeline(props: TimelineProps): ReactElement {
     () =>
       TimelineStyleResolver.resolveListStyle({
         isHorizontal,
+        rowGap: tokens.spacing["4"] ?? 16,
         fontFamily,
         foreground: schemeTokens.foreground,
         style,
       }),
-    [isHorizontal, fontFamily, schemeTokens.foreground, style],
+    [isHorizontal, tokens.spacing, fontFamily, schemeTokens.foreground, style],
   );
 
   return (

@@ -155,6 +155,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   position: "relative",
                   display: "flex",
                   flexDirection: "row",
+                  flexWrap: "wrap",
                   alignItems: "center",
                   gap: tokens.spacing["1"] ?? 4,
                 }}
@@ -222,6 +223,8 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                         alignItems: "center",
                         justifyContent: "center",
                         height: tokens.controlHeights.sm,
+                        maxWidth: "100%",
+                        boxSizing: "border-box",
                         paddingInline: tokens.spacing["2.5"] ?? 10,
                         borderRadius: chipRadius,
                         ...BorderStyleResolver.resolve(tokens, schemeTokens, viewBorderColor),
@@ -238,6 +241,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     >
                       <TextPrimitive
                         as="span"
+                        numberOfLines={1}
                         style={{
                           fontFamily,
                           fontSize: tokens.typography.xs.fontSize,
@@ -305,6 +309,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                     fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                     color: schemeTokens.ramps.danger.step11,
+                    whiteSpace: "nowrap",
                     ...UiLabelStyleResolver.resolveButton(config),
                   }}
                 >

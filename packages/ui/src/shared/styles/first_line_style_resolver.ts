@@ -20,7 +20,7 @@ export class FirstLineStyleResolver {
    * the padding, as far above as below, so that it neither moves the text nor makes the frame
    * higher.
    */
-  static resolveInFrame(lineHeight: number, sizePx: number): PrimitiveStyle {
+  static resolveInFrame(lineHeight: number, sizePx: number): { readonly marginBlock: number } {
     return { marginBlock: FirstLineStyleResolver.#resolveOffset(lineHeight, sizePx) };
   }
 

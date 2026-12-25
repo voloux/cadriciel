@@ -104,12 +104,15 @@ export function OtpInput(props: OtpInputProps): ReactElement {
   const monoFontFamily = config.typography.fontFamily.mono.join(", ");
   const cellFontSize = Math.round(18 * (config.typography.baseSize / 16) * 100) / 100;
 
+  const cellSize = tokens.controlHeights.lg;
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
-      display: "inline-flex",
-      flexDirection: "row",
+      display: "inline-grid",
+      // Long codes get narrower cells in a narrow container.
+      gridTemplateColumns: `repeat(${String(slots.length)}, minmax(0, ${String(cellSize)}px))`,
       alignItems: "center",
       gap: tokens.spacing["2"] ?? 8,
+      maxWidth: "100%",
       fontFamily: monoFontFamily,
       animation: shakeAnimation,
     };
@@ -117,9 +120,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [monoFontFamily, props.style, shakeAnimation, tokens.spacing]);
-
-  const cellSize = tokens.controlHeights.lg;
+  }, [cellSize, monoFontFamily, props.style, shakeAnimation, slots.length, tokens.spacing]);
 
   return (
     <Box
@@ -149,7 +150,6 @@ export function OtpInput(props: OtpInputProps): ReactElement {
             radius={InputSurfaceStyleResolver.resolveRadius(tokens, config.defaults.input.shape)}
             state={cellState}
             style={{
-              width: cellSize,
               height: cellSize,
               display: "flex",
               alignItems: "center",

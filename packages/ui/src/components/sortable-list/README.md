@@ -36,5 +36,6 @@ _Source: `packages/ui/src/components/sortable-list/types/sortable_list_props.ts`
 
 - **Architecture and state:** Separates state in `SortableListModel`, behavior in `SortableListController`, and style resolution in `SortableListStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.dragAndDrop`, `config.interaction.focusRing`, `config.interaction.gestures`, `config.layout.direction`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
+- **Narrow containers:** Continues a horizontal list in the next row as soon as its items have no room for their words, and drops items into any of the rows.
 - **Accessibility and keyboard support:** Automatically exposes `role="list"`, `role="status"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

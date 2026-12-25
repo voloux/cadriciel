@@ -18,6 +18,7 @@ import {
   BorderStyleResolver,
   IconSlot,
   MicroTextStyleResolver,
+  MinimumWidth,
   PillRadiusResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -93,6 +94,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
       radius={isFloating ? tokens.radii.full : tokens.radii.none}
       style={{
         width: isFloating ? "auto" : "100%",
+        minWidth: 0,
         maxWidth: isFloating ? 480 : undefined,
         ...(isFloating
           ? {}
@@ -228,9 +230,10 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: tokens.spacing["0.5"] ?? 2,
-                flex: isFloating ? undefined : 1,
-                minWidth: isFloating ? 64 : 0,
+                flexGrow: isFloating ? undefined : 1,
+                flexShrink: 1,
+                flexBasis: isFloating ? undefined : 0,
+                minWidth: 0,
                 minHeight: tokens.controlHeights.lg,
                 // Docked tabs share the whole width, so their labels can use all of it.
                 paddingInline: isFloating
@@ -317,6 +320,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                     fontFamily: uiFontFamily,
                     fontSize: tokens.typography.xs.fontSize,
                     lineHeight: `${tokens.typography.xs.lineHeight}px`,
+                    marginTop: tokens.spacing["0.5"] ?? 2,
                     fontWeight: isActive ? weights.semibold : weights.medium,
                     color: itemColor,
                     ...UiLabelStyleResolver.resolve(config),
@@ -325,6 +329,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                   {item.label}
                 </TextPrimitive>
               ) : null}
+              {isFloating ? <MinimumWidth width={64 - 2 * (tokens.spacing["3"] ?? 12)} /> : null}
             </PressablePrimitive>
           );
         })}

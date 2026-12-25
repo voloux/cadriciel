@@ -8,6 +8,7 @@ export interface NativeFlowStyle {
   readonly flex?: number | string | undefined;
   readonly flexDirection?: string | undefined;
   readonly flexGrow?: number | string | undefined;
+  readonly flexWrap?: string | undefined;
   readonly height?: number | string | undefined;
   readonly inset?: number | string | undefined;
   readonly insetBlock?: number | string | undefined;

@@ -97,6 +97,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       headerRowStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         gap: space2,
@@ -104,8 +105,10 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       authorGroupStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         flexShrink: 1,
+        minWidth: 0,
         gap: space2,
       },
       authorTextStyle: {

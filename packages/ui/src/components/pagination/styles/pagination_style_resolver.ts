@@ -1,10 +1,16 @@
 import { TextScaleResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
+
+import type { PaginationMetrics } from "../types/pagination_metrics.js";
 
 export class PaginationStyleResolver {
   static resolveRootStyle(options: {
@@ -24,6 +30,16 @@ export class PaginationStyleResolver {
       return { ...base, ...options.style };
     }
     return base;
+  }
+
+  static resolveMetrics(tokens: CompiledTokenSet): PaginationMetrics {
+    return {
+      buttonSize: tokens.controlHeights.sm,
+      gap: tokens.spacing["1"] ?? 4,
+      // As wide as the digits of wide fonts. Page buttons give in where a font has even wider ones.
+      digitWidth: 0.66 * tokens.typography.sm.fontSize,
+      inset: 2 * ((tokens.spacing["2"] ?? 8) + BorderStyleResolver.resolveWidth(tokens)),
+    };
   }
 
   static resolveJumpState(options: {

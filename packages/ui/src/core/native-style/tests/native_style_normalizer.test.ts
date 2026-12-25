@@ -23,6 +23,11 @@ const TALL_COLUMN = NativeFlowResolver.resolve({
   height: 400,
 });
 const SCROLLING_ROW = NativeFlowResolver.resolve({ display: "flex", overflowX: "auto" });
+const WRAPPING_ROW = NativeFlowResolver.resolve({ display: "flex", flexWrap: "wrap" });
+
+function linesOf(alignItems: string): NativeFlow {
+  return NativeFlowResolver.resolve({ display: "flex", flexWrap: "wrap", alignItems });
+}
 
 function viewStyleOf(style: object, flow?: NativeFlow): Record<string, unknown> {
   return NativeStyleNormalizer.normalize(style, "ltr", undefined, flow).viewStyle;
@@ -180,6 +185,57 @@ await describe("NativeStyleNormalizer", async () => {
     });
     assert.deepEqual(viewStyleOf({ flex: 1 }, ROW), { flex: 1 });
     assert.deepEqual(viewStyleOf({ flex: 1 }, HUGGING_ROW), { flexShrink: 1 });
+  });
+
+  await it("keeps the basis of the only flexible item in a row that wraps", () => {
+    const label = { flex: "1 1 160px", minWidth: 0 };
+    assert.deepEqual(viewStyleOf(label, ROW), {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 160,
+      minWidth: 0,
+    });
+    // React Native takes any factor below 0.0001 for zero when it looks for that item.
+    const wrapping = viewStyleOf(label, WRAPPING_ROW);
+    assert.equal(wrapping.flexBasis, 160);
+    assert.ok(Number(wrapping.flexShrink) > 0 && Number(wrapping.flexShrink) < 1e-4);
+    assert.ok(Number(viewStyleOf({ minWidth: 0 }, WRAPPING_ROW).flexShrink) < 1e-4);
+    assert.equal(viewStyleOf({ flexShrink: 0 }, WRAPPING_ROW).flexShrink, 0);
+    assert.equal(viewStyleOf({ width: 40 }, WRAPPING_ROW).flexShrink, undefined);
+  });
+
+  await it("keeps an item as wide as its content needs, unless it has another limit", () => {
+    const item = { flex: 1, minContentWidth: 80 };
+    assert.deepEqual(viewStyleOf(item, ROW), { flex: 1, minWidth: 80 });
+    assert.deepEqual(viewStyleOf({ ...item, minWidth: 0 }, ROW), { flex: 1, minWidth: 0 });
+  });
+
+  await it("starts items that share a wrapped line from their smallest width", () => {
+    const { flexShrink, ...card } = viewStyleOf({ flex: 2, minWidth: 200 }, WRAPPING_ROW);
+    assert.deepEqual(card, { flexGrow: 2, flexBasis: 200, minWidth: 200 });
+    assert.ok(Number(flexShrink) > 0);
+    assert.deepEqual(viewStyleOf({ flex: 1, minWidth: 0 }, WRAPPING_ROW), { flex: 1, minWidth: 0 });
+    assert.deepEqual(viewStyleOf({ flex: 1 }, WRAPPING_ROW), { flex: 1 });
+  });
+
+  await it("moves items at the start of a wrapped line by their margin", () => {
+    const button = { marginBlock: -7 };
+    const moved = { marginVertical: -7, marginTop: 0, marginBottom: -14, top: -7 };
+    assert.deepEqual(viewStyleOf(button, linesOf("flex-start")), moved);
+    assert.deepEqual(viewStyleOf({ marginTop: 4, top: 2 }, linesOf("start")), {
+      marginTop: 0,
+      marginBottom: 4,
+      top: 6,
+    });
+    assert.deepEqual(viewStyleOf(button, linesOf("center")), { marginVertical: -7 });
+    assert.deepEqual(viewStyleOf(button, WRAPPING_ROW), { marginVertical: -7 });
+    assert.deepEqual(viewStyleOf({ ...button, alignSelf: "flex-start" }, linesOf("center")), {
+      ...moved,
+      alignSelf: "flex-start",
+    });
+    assert.deepEqual(viewStyleOf({ marginInline: 4 }, linesOf("flex-start")), {
+      marginHorizontal: 4,
+    });
   });
 
   await it("keeps items from filling a container that is as wide as its content", () => {

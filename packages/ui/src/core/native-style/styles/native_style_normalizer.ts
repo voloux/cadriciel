@@ -37,6 +37,7 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     "listStyle",
     "maskComposite",
     "maskImage",
+    "minContentWidth",
     "objectFit",
     "order",
     "overflowWrap",
@@ -203,6 +204,8 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
   static readonly #OFFSET = /^(?:top|right|bottom|left|inset.*)$/u;
 
   static readonly #NUMBER = /^-?\d+(?:\.\d+)?$/;
+  /** As good as nothing for React Native, but still enough to shrink an item. */
+  static readonly #LEAST_SHRINK = 5e-5;
   static readonly #PERCENT = /^-?\d+(?:\.\d+)?%$/;
   /** Lengths relative to the viewport, the font, or the smallest content. */
   static readonly #UNKNOWN_LENGTH =
@@ -413,8 +416,11 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     source: Readonly<Record<string, unknown>>,
     flow: NativeFlow | undefined,
   ): Record<string, unknown> {
-    const { display, visibility } = source;
+    const { display, visibility, minContentWidth } = source;
     const viewStyle = { ...ownStyle };
+    if (typeof minContentWidth === "number") {
+      viewStyle.minWidth ??= minContentWidth;
+    }
     if (visibility === "hidden") {
       viewStyle.opacity = 0;
       viewStyle.pointerEvents = "none";
@@ -451,9 +457,49 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
       flow === undefined ? viewStyle : NativeStyleNormalizer.#fitIntoFlow(viewStyle, source, flow);
     // Items shrink by default on the web, and `minWidth: 0` lets them get narrower than their
     // content. Nothing shrinks by default on React Native.
-    return fitted.minWidth === 0 && fitted.flex === undefined
-      ? { flexShrink: 1, ...fitted }
-      : fitted;
+    const item =
+      fitted.minWidth === 0 && fitted.flex === undefined ? { flexShrink: 1, ...fitted } : fitted;
+    return flow?.lineAlignment === undefined
+      ? item
+      : NativeStyleNormalizer.#fitIntoLine(item, flow.lineAlignment);
+  }
+
+  /** What React Native treats differently as soon as a container wraps its items. */
+  static #fitIntoLine(
+    item: Readonly<Record<string, unknown>>,
+    lineAlignment: string,
+  ): Record<string, unknown> {
+    const viewStyle: Record<string, unknown> = { ...item };
+    // Whether there are several lines depends on what the items start from, without their limits. If
+    // these do not add up to more than a line, each line gets as tall as the whole container.
+    const { flex, minWidth } = viewStyle;
+    if (typeof flex === "number" && typeof minWidth === "number" && flex > 0 && minWidth > 0) {
+      delete viewStyle.flex;
+      Object.assign(viewStyle, { flexGrow: flex, flexShrink: 1, flexBasis: minWidth });
+    }
+    // The only item that can both grow and shrink starts from nothing, whatever its basis is, so
+    // that nothing would ever go on in the next line. A line only is too narrow for its items if
+    // there is a single one, for which any factor will do.
+    if (Number(viewStyle.flexShrink) > 0) {
+      viewStyle.flexShrink = NativeStyleNormalizer.#LEAST_SHRINK;
+    }
+    // At the start of a line, only an offset moves an item, but not its margin.
+    const alignment =
+      viewStyle.alignSelf ?? NativeStyleNormalizer.resolveAlignment(lineAlignment) ?? "stretch";
+    const { margin = 0, marginVertical = margin, top = 0 } = viewStyle;
+    const { marginTop = marginVertical, marginBottom = marginVertical } = viewStyle;
+    if (
+      alignment === "flex-start" &&
+      typeof marginTop === "number" &&
+      typeof marginBottom === "number" &&
+      typeof top === "number" &&
+      marginTop !== 0
+    ) {
+      viewStyle.top = top + marginTop;
+      viewStyle.marginTop = 0;
+      viewStyle.marginBottom = marginBottom + marginTop;
+    }
+    return viewStyle;
   }
 
   /** Sizes that React Native would take from the screen, or leave out, come from the container. */

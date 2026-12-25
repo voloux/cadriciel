@@ -13,7 +13,12 @@ import {
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { DomInteractionController, MicroTextStyleResolver } from "../../../shared/index.js";
+import {
+  DomInteractionController,
+  MicroTextStyleResolver,
+  MinimumWidth,
+} from "../../../shared/index.js";
+import { chartSuiteDefaults } from "../constants/chart_suite_defaults.js";
 import { ChartSuiteController } from "../controllers/chart_suite_controller.js";
 import { ChartSuiteStyleResolver } from "../styles/chart_suite_style_resolver.js";
 import { buildChartPaths } from "../utils/build_chart_paths.js";
@@ -474,6 +479,7 @@ export function ChartSuite(props: ChartSuiteProps): ReactElement {
             {explicitWidth === undefined || state.type !== "sparkline" ? (
               <MeasuredView onMeasure={handleStageMeasure} style={styles.measuredStageWrapStyle}>
                 {stageContent}
+                <MinimumWidth width={explicitWidth ?? chartSuiteDefaults.stageWidth} />
               </MeasuredView>
             ) : (
               stageContent

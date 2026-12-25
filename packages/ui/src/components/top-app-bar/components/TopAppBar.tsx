@@ -89,10 +89,10 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
   });
   const visibleActionItems = actionItems.slice(0, overflow.visibleCount);
   const overflowActionItems = actionItems.slice(overflow.visibleCount);
-  const actionShrinkStyle: PrimitiveStyle = {
-    ...ControlLabelStyleResolver.WRAPPER,
-    flexShrink: visibleActionItems.length === 1 ? 1 : 0,
-  };
+  // Actions show their natural width, unless the only one that is left has to shrink.
+  const actionShrinkStyle: PrimitiveStyle = overflow.isTight
+    ? ControlLabelStyleResolver.WRAPPER
+    : { flexShrink: 0 };
 
   const backChevron =
     GesturePhysicsController.resolveLogicalDirection("start", writingDirection) === "left"

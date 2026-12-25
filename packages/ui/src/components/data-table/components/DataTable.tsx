@@ -8,7 +8,7 @@ import {
 import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, ScrollViewPrimitive, TextPrimitive, useClipboard } from "@voloux/ui/primitives";
 import { SurfaceFrame, useVolouxContext } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
@@ -332,6 +332,7 @@ export function DataTable<
             style={{
               display: "flex",
               flexDirection: "row",
+              flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
               flexShrink: 0,
@@ -345,9 +346,13 @@ export function DataTable<
                 style={{
                   display: "flex",
                   flexDirection: "row",
+                  flexWrap: "wrap",
                   alignItems: "center",
                   gap: tokens.spacing["2"] ?? 8,
-                  flex: 1,
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  // The export button moves below the filter before the filter gets too short.
+                  flexBasis: TextScaleResolver.resolveRoom(tokens, 260),
                   minWidth: 0,
                 }}
               >
@@ -362,7 +367,12 @@ export function DataTable<
                   placeholder={props.filterPlaceholder ?? `${messages.filterRows}…`}
                   prefix={<Icon name="search" size="sm" />}
                   size="sm"
-                  style={{ flex: 1, maxWidth: 280 }}
+                  style={{
+                    flexGrow: 1,
+                    flexShrink: 1,
+                    flexBasis: TextScaleResolver.resolveRoom(tokens, 140),
+                    maxWidth: TextScaleResolver.resolveRoom(tokens, 280),
+                  }}
                   testId={testId !== undefined ? `${testId}-filter` : undefined}
                   value={state.activeFilterText}
                 />

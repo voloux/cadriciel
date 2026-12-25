@@ -31,6 +31,8 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
     const baseContainerStyle: PrimitiveStyle = {
       display: "flex",
       flexDirection: state.variant === "compact" ? "row" : "column",
+      // The waveform moves below the controls before it gets too short to use.
+      flexWrap: state.variant === "compact" ? "wrap" : undefined,
       alignItems: state.variant === "compact" ? "center" : "stretch",
       gap: tokens.spacing["3"] ?? 12,
       padding: tokens.spacing["3"] ?? 12,
@@ -212,9 +214,19 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         alignItems: "center",
         gap: tokens.spacing["3"] ?? 12,
-        flex: 1,
+        ...(state.variant === "compact"
+          ? { flexGrow: 1, flexShrink: 1, flexBasis: TextScaleResolver.resolveRoom(tokens, 200) }
+          : { flex: 1 }),
+        minWidth: 0,
       },
-      measuredWrapStyle: { flex: 1, minWidth: 0, display: "flex", alignItems: "center" },
+      measuredWrapStyle: {
+        flex: 1,
+        minWidth: 0,
+        display: "grid",
+        // The waveform is as wide as this box was measured, so it must not hold the box open.
+        gridTemplateColumns: "minmax(0, 1fr)",
+        alignItems: "center",
+      },
       waveformSliderStyle: {
         position: "relative",
         display: "flex",

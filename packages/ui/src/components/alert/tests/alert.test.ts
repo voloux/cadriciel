@@ -92,6 +92,32 @@ await describe("Alert", async () => {
     assert.equal(controller.getState().dismissed, true);
   });
 
+  await it("lets its action move below the text", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", typography: { baseSize: 16 } } },
+        createElement(Alert, {
+          title: "Saved",
+          dismissible: true,
+          testId: "alert",
+          action: createElement("button", { "data-testid": "undo" }, "Undo"),
+        }),
+      ),
+    );
+    try {
+      const line = view.getByTestId("undo").parentElement?.parentElement;
+      assert.ok(line !== null && line !== undefined);
+      assert.equal(line.style.flexWrap, "wrap");
+      assert.ok(line.textContent.includes("Saved"));
+      // 8px between the text and the button, whose slot is 7px less high on each side.
+      assert.equal(line.style.rowGap, "15px");
+      assert.ok(!line.contains(view.getByTestId("alert-dismiss")), "stays in its corner");
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("puts its action on the line of the title without getting higher", () => {
     const view = DomTestController.renderWeb(
       createElement(

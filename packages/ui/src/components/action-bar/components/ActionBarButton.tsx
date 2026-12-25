@@ -41,8 +41,8 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
       onMeasure={onMeasure}
       style={{
         display: "inline-flex",
-        ...ControlLabelStyleResolver.WRAPPER,
-        flexShrink: canShrink === true ? 1 : 0,
+        // Shows its natural width, unless it has to shrink.
+        ...(canShrink === true ? ControlLabelStyleResolver.WRAPPER : { flexShrink: 0 }),
         animation: reducedMotion
           ? undefined
           : "vx-slide-up var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease) both",

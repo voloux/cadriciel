@@ -88,6 +88,10 @@ export function Alert(props: AlertProps): ReactElement | null {
   const titleLineHeight = tokens.typography.sm.lineHeight;
   const iconSize = TextScaleResolver.resolve(tokens, 18);
   const dismissSize = TextScaleResolver.resolveRoom(tokens, 28);
+  const { marginBlock: actionOffset } = FirstLineStyleResolver.resolveInFrame(
+    titleLineHeight,
+    tokens.controlHeights.sm,
+  );
 
   let dismissBg = "transparent";
   if (dismissHovered || dismissFocused) {
@@ -142,6 +146,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                 ariaHidden
                 style={{
                   display: "inline-flex",
+                  flexShrink: 0,
                   ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, iconSize),
                   color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                 }}
@@ -155,24 +160,30 @@ export function Alert(props: AlertProps): ReactElement | null {
               <Box
                 style={{
                   display: "flex",
-                  flexDirection: "column",
-                  gap: tokens.spacing["1"] ?? 4,
+                  flexDirection: "row",
+                  // Without room beside the text, the action moves below it.
+                  flexWrap: "wrap",
+                  alignItems: "flex-start",
                   flex: 1,
+                  minWidth: 0,
+                  columnGap: tokens.spacing["3"] ?? 12,
+                  rowGap:
+                    props.action === undefined
+                      ? undefined
+                      : Math.max(0, (tokens.spacing["2"] ?? 8) - actionOffset),
                 }}
               >
-                <TextPrimitive
-                  as="span"
+                <Box
                   style={{
-                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                    fontSize: tokens.typography.sm.fontSize,
-                    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                    color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foreground,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: tokens.spacing["1"] ?? 4,
+                    flexGrow: 1,
+                    flexShrink: 1,
+                    flexBasis: TextScaleResolver.resolveRoom(tokens, 160),
+                    minWidth: 0,
                   }}
                 >
-                  {props.title}
-                </TextPrimitive>
-                {props.description !== undefined && props.description.length > 0 ? (
                   <TextPrimitive
                     as="span"
                     style={{
@@ -180,30 +191,44 @@ export function Alert(props: AlertProps): ReactElement | null {
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                      color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
-                      opacity: emphasis === "solid" ? 0.88 : undefined,
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
+                      color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foreground,
                     }}
                   >
-                    {props.description}
+                    {props.title}
                   </TextPrimitive>
+                  {props.description !== undefined && props.description.length > 0 ? (
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                        fontSize: tokens.typography.sm.fontSize,
+                        lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                        color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
+                        opacity: emphasis === "solid" ? 0.88 : undefined,
+                      }}
+                    >
+                      {props.description}
+                    </TextPrimitive>
+                  ) : null}
+                </Box>
+                {props.action !== undefined ? (
+                  <Box
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      // Puts an action of any height up to a small button on the title's line.
+                      minHeight: tokens.controlHeights.sm,
+                      marginBlock: actionOffset,
+                    }}
+                  >
+                    {props.action}
+                  </Box>
                 ) : null}
               </Box>
-              {props.action !== undefined ? (
-                <Box
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    // Puts an action of any height up to a small button on the title's line.
-                    minHeight: tokens.controlHeights.sm,
-                    ...FirstLineStyleResolver.resolveInFrame(
-                      titleLineHeight,
-                      tokens.controlHeights.sm,
-                    ),
-                  }}
-                >
-                  {props.action}
-                </Box>
-              ) : null}
               {props.dismissible === true ? (
                 <PressablePrimitive
                   ariaLabel={`Dismiss ${props.title}`}
@@ -224,6 +249,7 @@ export function Alert(props: AlertProps): ReactElement | null {
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    flexShrink: 0,
                     width: dismissSize,
                     height: dismissSize,
                     ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, dismissSize),

@@ -262,6 +262,29 @@ await describe("Calendar", async () => {
     }
   });
 
+  await it("lets only its title get narrower beside the arrows", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Calendar, { value: "2026-09-14", testId: "cal" }),
+      ),
+    );
+    try {
+      const shrinks = ["cal-prev", "cal-title", "cal-next"].map((id) => {
+        const button = view.getByTestId(id);
+        return [button.style.flexShrink, button.parentElement?.style.flexShrink];
+      });
+      assert.deepEqual(shrinks, [
+        ["0", "0"],
+        ["1", "1"],
+        ["0", "0"],
+      ]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("keeps the room of its days in brands with more padding", () => {
     assert.equal(readRoom(4), readRoom(8));
   });

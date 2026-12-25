@@ -18,6 +18,7 @@ import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import {
   BorderStyleResolver,
   ButtonRadiusResolver,
+  MinimumWidth,
   TextSlot,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -164,6 +165,10 @@ export function Calendar(props: CalendarProps): ReactElement {
 
   const calendarBody = (
     <>
+      <MinimumWidth
+        gap={tokens.spacing["2"] ?? 8}
+        width={CalendarStyleResolver.resolveContentWidth(tokens, props.embedded === true)}
+      />
       {props.hideHeader === true ? null : (
         <Box
           style={{
@@ -221,6 +226,7 @@ export function Calendar(props: CalendarProps): ReactElement {
 
           <CalendarHeaderButton
             ariaLabel={`Switch calendar view from ${state.activeView}`}
+            canShrink
             onBlur={() => {
               controller.clearNavFocused("title");
             }}
@@ -261,7 +267,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               fontWeight: weights.semibold,
               fontSize: tokens.typography.sm.fontSize,
               fontVariantNumeric: "tabular-nums",
-              whiteSpace: "nowrap",
+              textAlign: "center",
             }}
             testId={prefix !== undefined ? `${prefix}title` : undefined}
           >

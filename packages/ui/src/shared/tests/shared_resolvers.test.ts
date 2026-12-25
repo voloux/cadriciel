@@ -14,9 +14,11 @@ import {
   ControlLabelStyleResolver,
   countFittingItems,
   DomInteractionController,
+  estimateWordWidth,
   FillHeightStyleResolver,
   findClosestNodeIndex,
   FirstLineStyleResolver,
+  FittedWidthStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   LineNumberStyleResolver,
@@ -33,8 +35,18 @@ function placeAt(left: number, width: number): { readonly getBoundingClientRect:
   return { getBoundingClientRect: () => rect };
 }
 
-function countInRoom(itemWidths: readonly number[], room: number): number {
-  return countFittingItems({ itemWidths, room, gap: 10, overflowButtonWidth: 40 });
+function countInRoom(
+  itemWidths: readonly number[],
+  room: number,
+  minimumItemWidth?: number,
+): number {
+  return countFittingItems({
+    itemWidths,
+    room,
+    gap: 10,
+    overflowButtonWidth: 40,
+    minimumItemWidth,
+  });
 }
 
 function compileTestTokens(overrides?: {
@@ -335,6 +347,31 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     assert.equal(countInRoom([100, 100, 100], 20), 1);
     // Widths are rounded, and may come out slightly wider than their container.
     assert.equal(countInRoom([100.2, 100.1], 210), 2);
+  });
+
+  await it("counts no item that would be cut to less than its smallest width", () => {
+    assert.equal(countInRoom([100, 100], 120, 60), 1);
+    assert.equal(countInRoom([100, 100], 109, 60), 0);
+    assert.equal(countInRoom([40, 100], 90, 60), 1);
+    // A single item needs no button beside it.
+    assert.equal(countInRoom([100], 60, 60), 1);
+    assert.equal(countInRoom([100], 59, 60), 0);
+  });
+
+  await it("gives controls a width of their own that a narrow container can take back", () => {
+    assert.deepEqual(FittedWidthStyleResolver.resolve(240), {
+      width: "min(240px, 100%)",
+      maxWidth: "100%",
+    });
+  });
+
+  await it("estimates how wide the longest word of a text is", () => {
+    assert.equal(estimateWordWidth("Out for delivery", 10), 48);
+    assert.equal(estimateWordWidth("Check-in", 10), 30);
+    // Lines can end between Chinese letters.
+    assert.equal(estimateWordWidth("订单已发货", 10), 10);
+    assert.equal(estimateWordWidth("", 10), 0);
+    assert.equal(estimateWordWidth(undefined, 10), 0);
   });
 
   await it("finds the element of a row under a pointer, or else the closest one", () => {

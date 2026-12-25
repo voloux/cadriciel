@@ -11,4 +11,9 @@ export interface OverflowMeasureOptions {
   readonly gap: number;
   /** The width of the button that opens the items that do not fit. */
   readonly overflowButtonWidth: number;
+  /**
+   * How narrow the last visible item may get before it joins the others behind the button. Without
+   * it, the first item always stays.
+   */
+  readonly minimumItemWidth?: number | undefined;
 }

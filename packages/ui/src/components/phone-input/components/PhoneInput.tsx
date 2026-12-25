@@ -358,6 +358,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
           readOnly={isReadOnly}
           style={{
             flex: 1,
+            width: "100%",
             minWidth: 0,
             borderWidth: 0,
             outline: "none",

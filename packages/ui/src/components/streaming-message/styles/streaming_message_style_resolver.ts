@@ -64,6 +64,8 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         flexDirection: "row",
         alignItems: "center",
         gap: tokens.spacing["2"] ?? 8,
+        maxWidth: "100%",
+        boxSizing: "border-box",
         paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: tokens.spacing["1"] ?? 4,
         borderRadius: tokens.radii.sm,
@@ -76,6 +78,9 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         animation,
       },
       nameStyle: {
+        flexShrink: 1,
+        minWidth: 0,
+        overflowWrap: "anywhere",
         fontFamily: monoFont,
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
@@ -263,6 +268,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
       actionsBarStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         gap: tokens.spacing["2"] ?? 8,
         paddingTop: tokens.spacing["2"] ?? 8,

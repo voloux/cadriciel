@@ -30,6 +30,7 @@ import {
   ComponentTokenOverrideResolver,
   DomInteractionController,
   InputSurfaceStyleResolver,
+  MinimumWidth,
   PillRadiusResolver,
 } from "../../../shared/index.js";
 import { Calendar, CalendarStyleResolver } from "../../calendar/index.js";
@@ -246,6 +247,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             readOnly={isReadOnly}
             style={{
               flex: 1,
+              // The field decides on the width, not the input's own size.
+              width: 0,
               borderWidth: 0,
               backgroundColor: "transparent",
               color: fieldTokens.foreground,
@@ -527,6 +530,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
           </Box>
         </AnchoredPanel>
       ) : null}
+      <MinimumWidth width={DatePickerStyleResolver.resolveWidth(tokens)} />
     </Box>
   );
 }

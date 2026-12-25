@@ -124,6 +124,47 @@ await describe("useOverflowMeasure", async () => {
     }
   });
 
+  await it("lets the first item shrink only when it really is too wide", () => {
+    const hook = renderOverflow({ ...FOUR_ITEMS, itemKeys: ["a", "b"] });
+    const fitInto = (width: number): readonly [number, boolean] => {
+      act(() => {
+        hook.latest().measureContainer(rectOf(width));
+      });
+      const { visibleCount, isTight } = hook.latest();
+      return [visibleCount, isTight];
+    };
+    try {
+      assert.equal(hook.latest().isTight, false, "not measured yet");
+      act(() => {
+        hook.latest().measureItem("a", rectOf(100));
+        hook.latest().measureItem("b", rectOf(100));
+      });
+      assert.deepEqual(fitInto(210), [2, false]);
+      assert.deepEqual(fitInto(150), [1, false]);
+      assert.deepEqual(fitInto(149), [1, true]);
+    } finally {
+      hook.unmount();
+    }
+  });
+
+  await it("moves every item behind the button before the first one gets too narrow", () => {
+    const hook = renderOverflow({ ...FOUR_ITEMS, itemKeys: ["a", "b"], minimumItemWidth: 60 });
+    try {
+      act(() => {
+        hook.latest().measureContainer(rectOf(110));
+        hook.latest().measureItem("a", rectOf(100));
+        hook.latest().measureItem("b", rectOf(100));
+      });
+      assert.equal(hook.latest().visibleCount, 1);
+      act(() => {
+        hook.latest().measureContainer(rectOf(100));
+      });
+      assert.equal(hook.latest().visibleCount, 0);
+    } finally {
+      hook.unmount();
+    }
+  });
+
   await it("keeps room for the parts that always stay, and measures a new label again", () => {
     const options = { ...FOUR_ITEMS, fixedKeys: ["count"], fixedWidth: 20 };
     const hook = renderOverflow(options);

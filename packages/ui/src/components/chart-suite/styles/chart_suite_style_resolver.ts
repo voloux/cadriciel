@@ -301,8 +301,9 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         maxWidth: "100%",
       },
       plotColumnStyle: {
-        display: "flex",
-        flexDirection: "column",
+        display: "grid",
+        // The drawing is as wide as its column was measured, so it must not hold the column open.
+        gridTemplateColumns: "minmax(0, 1fr)",
         flex: 1,
         minWidth: 0,
         gap: tokens.spacing["1"] ?? 4,

@@ -61,8 +61,9 @@ await describe("useNarrowContainer", async () => {
         }),
       );
 
+      let share = 1;
       const resizeContainer = (width: number): boolean => {
-        const visibleWidth = Math.min(width, WIDE_LAYOUT_PX);
+        const visibleWidth = Math.min(width * share, WIDE_LAYOUT_PX);
         Object.defineProperties(element, {
           clientWidth: { configurable: true, value: visibleWidth },
           scrollWidth: { configurable: true, value: isNarrow ? visibleWidth : WIDE_LAYOUT_PX },
@@ -78,6 +79,12 @@ await describe("useNarrowContainer", async () => {
       assert.equal(resizeContainer(500), true);
       assert.equal(resizeContainer(WIDE_LAYOUT_PX), true);
       assert.equal(resizeContainer(700), false);
+
+      // In one of two columns, the container is wide enough for the layout but the column is not.
+      share = 0.5;
+      assert.equal(resizeContainer(900), true);
+      assert.equal(resizeContainer(900), true);
+      assert.equal(resizeContainer(1250), false);
     } finally {
       if (original === undefined) {
         Reflect.deleteProperty(globalThis, "ResizeObserver");

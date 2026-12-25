@@ -31,6 +31,11 @@ export interface PrimitiveStyle {
   readonly width?: number | string | undefined;
   readonly height?: number | string | undefined;
   readonly minWidth?: number | string | undefined;
+  /**
+   * The room that the content of a flexible item needs, such as its longest word. Browsers measure
+   * it by themselves, but React Native would let the item get narrower.
+   */
+  readonly minContentWidth?: number | undefined;
   readonly minHeight?: number | string | undefined;
   readonly maxWidth?: number | string | undefined;
   readonly maxHeight?: number | string | undefined;

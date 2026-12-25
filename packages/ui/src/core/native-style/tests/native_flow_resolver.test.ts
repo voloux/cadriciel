@@ -16,6 +16,10 @@ const TALL_COLUMN = NativeFlowResolver.resolve({
 const SCROLLING_ROW = NativeFlowResolver.resolve({ display: "flex", overflowX: "auto" });
 const BLOCK = NativeFlowResolver.resolve({});
 
+function alignmentOf(style: NativeFlowStyle): string | undefined {
+  return NativeFlowResolver.resolve(style).lineAlignment;
+}
+
 function hugsWidth(style: NativeFlowStyle, parent = SCREEN_FLOW): boolean {
   return NativeFlowResolver.resolve(style, parent).hugsWidth;
 }
@@ -36,6 +40,17 @@ await describe("NativeFlowResolver", async () => {
       NativeFlowResolver.resolve({ display: "inline-flex", flexDirection: "row-reverse" }).axis,
       "row",
     );
+  });
+
+  await it("tells whether items go on in the next line", () => {
+    assert.equal(alignmentOf({ display: "flex", flexWrap: "wrap" }), "stretch");
+    assert.equal(
+      alignmentOf({ display: "inline-flex", flexWrap: "wrap-reverse", alignItems: "center" }),
+      "center",
+    );
+    assert.equal(alignmentOf({ display: "flex", flexWrap: "nowrap" }), undefined);
+    assert.equal(alignmentOf({ display: "flex" }), undefined);
+    assert.equal(alignmentOf({ flexWrap: "wrap" }), undefined);
   });
 
   await it("returns the same object for the same flow, so that its context stays the same", () => {

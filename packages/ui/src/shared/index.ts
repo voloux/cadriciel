@@ -1,5 +1,6 @@
 export { AnchoredPanel } from "./components/anchored-panel/index.js";
 export { IconSlot, IconSlotController, IconSlotModel } from "./components/icon-slot/index.js";
+export { MinimumWidth } from "./components/minimum-width/index.js";
 export { NoJitterLabel } from "./components/no-jitter-label/index.js";
 export { PressTarget } from "./components/press-target/index.js";
 export { TextSlot, TextSlotController, TextSlotModel } from "./components/text-slot/index.js";
@@ -26,6 +27,7 @@ export { ComponentTokenOverrideResolver } from "./styles/component_token_overrid
 export { FillHeightStyleResolver } from "./styles/fill_height_style_resolver.js";
 export { ControlLabelStyleResolver } from "./styles/control_label_style_resolver.js";
 export { FirstLineStyleResolver } from "./styles/first_line_style_resolver.js";
+export { FittedWidthStyleResolver } from "./styles/fitted_width_style_resolver.js";
 export { FontWeightStyleResolver } from "./styles/font_weight_style_resolver.js";
 export { HeadingTextStyleResolver } from "./styles/heading_text_style_resolver.js";
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";
@@ -39,10 +41,12 @@ export { SurfaceEffectsResolver } from "./styles/surface_effects_resolver.js";
 export { UiLabelStyleResolver } from "./styles/ui_label_style_resolver.js";
 export { CodeTokenizer } from "./utils/code_tokenizer.js";
 export { countFittingItems } from "./utils/count_fitting_items.js";
+export { estimateWordWidth } from "./utils/estimate_word_width.js";
 export { findClosestNodeIndex } from "./utils/find_closest_node_index.js";
 
 export type { AnchoredPanelProps } from "./components/anchored-panel/index.js";
 export type { IconSlotProps, IconSlotState } from "./components/icon-slot/index.js";
+export type { MinimumWidthProps } from "./components/minimum-width/index.js";
 export type { PressTargetProps } from "./components/press-target/index.js";
 export type { TextSlotProps, TextSlotState } from "./components/text-slot/index.js";
 export type { AdaptivePresentationInput } from "./types/adaptive_presentation_input.js";

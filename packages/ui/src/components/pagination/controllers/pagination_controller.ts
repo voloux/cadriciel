@@ -20,6 +20,11 @@ export class PaginationController extends BaseController<PaginationState, Pagina
     this.model.syncOptions(options);
   }
 
+  /** Shows as many of the pages asked for as fit in this many pixels. */
+  measureRoom(width: number): void {
+    this.model.setRoom(width);
+  }
+
   goToPage(
     nextPage: number,
     context: {

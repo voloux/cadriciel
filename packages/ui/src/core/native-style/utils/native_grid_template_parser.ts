@@ -92,8 +92,14 @@ export class NativeGridTemplateParser {
   static #parseTrack(track: string): NativeGridTrack | undefined {
     const bounds = NativeGridTemplateParser.#MINMAX.exec(track)?.[1];
     if (bounds !== undefined) {
-      const largest = NativeGridTemplateParser.#split(bounds, /,/)[1];
-      return largest === undefined ? undefined : NativeGridTemplateParser.#parseTrack(largest);
+      const [smallest, largest] = NativeGridTemplateParser.#split(bounds, /,/).map((bound) =>
+        NativeGridTemplateParser.#parseTrack(bound),
+      );
+      return smallest?.kind === "fixed" &&
+        largest?.kind === "fixed" &&
+        smallest.value < largest.value
+        ? { ...largest, minimum: smallest.value }
+        : largest;
     }
     if (NativeGridTemplateParser.#CONTENT_TRACK.test(track)) {
       return { kind: "content", value: 0 };

@@ -16,7 +16,7 @@ import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, MinimumWidth } from "../../../shared/index.js";
 import { mapSurfaceDefaults } from "../constants/map_surface_defaults.js";
 import { MapSurfaceController } from "../controllers/map_surface_controller.js";
 import { MapSurfaceStyleResolver } from "../styles/map_surface_style_resolver.js";
@@ -387,6 +387,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
           ) : null}
         </Box>
       </MeasuredView>
+      <MinimumWidth width={280} />
     </SurfaceFrame>
   );
 }

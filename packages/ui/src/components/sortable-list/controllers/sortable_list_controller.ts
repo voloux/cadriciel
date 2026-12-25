@@ -10,6 +10,7 @@ import { applySortableEdgeScroll } from "../utils/apply_sortable_edge_scroll.js"
 import { readSortableItemRect } from "../utils/read_sortable_item_rect.js";
 import { reorderSortableItems } from "../utils/reorder_sortable_items.js";
 
+import type { NodeBounds } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 
 import type { SortableDragContext } from "../types/sortable_drag_context.js";
@@ -360,30 +361,33 @@ export class SortableListController extends BaseController<SortableListState, So
     fromIndex: number,
     context: SortableDragContext,
   ): number {
-    const items = this.model.getItems();
-    const pointer = context.isHorizontal ? clientX : clientY;
-    let slot = 0;
-    let measured = false;
-    for (let index = 0; index < items.length; index += 1) {
-      const entry = items[index];
-      if (entry === undefined || index === fromIndex) {
-        continue;
-      }
-      const rect = readSortableItemRect(context.itemNodes.get(entry.id));
-      if (rect === null) {
-        continue;
-      }
-      measured = true;
-      const midpoint = context.isHorizontal
-        ? (rect.left + rect.right) / 2
-        : (rect.top + rect.bottom) / 2;
-      const isBeforePointer =
-        context.isHorizontal && context.isRtl ? midpoint > pointer : midpoint < pointer;
-      if (isBeforePointer) {
-        slot += 1;
-      }
+    const rects = this.model
+      .getItems()
+      .filter((_entry, index) => index !== fromIndex)
+      .map((entry) => readSortableItemRect(context.itemNodes.get(entry.id)))
+      .filter((rect) => rect !== null);
+    const [firstRect] = rects;
+    if (firstRect === undefined) {
+      return fromIndex;
     }
-    return measured ? slot : fromIndex;
+    if (!context.isHorizontal) {
+      return rects.filter((rect) => (rect.top + rect.bottom) / 2 < clientY).length;
+    }
+
+    // A horizontal list goes on in further rows when it has no room. The closest one counts.
+    const measureGap = (rect: NodeBounds): number =>
+      Math.max(rect.top - clientY, clientY - rect.bottom, 0);
+    const row = rects.reduce(
+      (closest, rect) => (measureGap(rect) < measureGap(closest) ? rect : closest),
+      firstRect,
+    );
+    return rects.filter((rect) => {
+      if (rect.bottom <= row.top || rect.top >= row.bottom) {
+        return rect.bottom <= row.top;
+      }
+      const midpoint = (rect.left + rect.right) / 2;
+      return context.isRtl ? midpoint > clientX : midpoint < clientX;
+    }).length;
   }
 
   protected override onUnmount(): void {

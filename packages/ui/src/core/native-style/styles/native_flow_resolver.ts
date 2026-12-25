@@ -25,6 +25,9 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
       isBlock: !isFlex && !isGrid,
       stretches: (!isFlex && !isGrid) || alignment === "stretch" || alignment === "normal",
       scrolls: NativeFlowResolver.#scrolls(style, axis, parent),
+      ...(isFlex && style.flexWrap?.startsWith("wrap") === true
+        ? { lineAlignment: alignItems }
+        : {}),
       hugsWidth: NativeFlowResolver.#hugsWidth(style, parent),
       hugsHeight: NativeFlowResolver.#hugsHeight(style, parent),
       // The items of a grid are in cells, which share the height.

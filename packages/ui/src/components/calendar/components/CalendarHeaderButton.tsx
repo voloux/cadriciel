@@ -5,6 +5,7 @@ import { PressablePrimitive } from "@voloux/ui/primitives";
 import type { ReactElement } from "react";
 
 import type { InteractionState } from "@voloux/ui/core";
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { CalendarHeaderButtonProps } from "../types/calendar_header_button_props.js";
 
@@ -14,6 +15,7 @@ export function CalendarHeaderButton(props: CalendarHeaderButtonProps): ReactEle
     hitSlop,
     style,
     testId,
+    canShrink,
     pressScale,
     pressOpacity,
     reducedMotion,
@@ -40,11 +42,14 @@ export function CalendarHeaderButton(props: CalendarHeaderButtonProps): ReactEle
     reducedMotion,
   });
 
+  const shrinkStyle: PrimitiveStyle =
+    canShrink === true ? { flexShrink: 1, minWidth: 0 } : { flexShrink: 0 };
+
   return (
     <MotionView
       opacity={pressMotion.opacity}
       scale={pressMotion.scale}
-      style={{ display: "inline-flex" }}
+      style={{ display: "inline-flex", ...shrinkStyle }}
       tier="micro"
     >
       <PressablePrimitive
@@ -71,6 +76,7 @@ export function CalendarHeaderButton(props: CalendarHeaderButtonProps): ReactEle
         }}
         style={{
           ...style,
+          ...shrinkStyle,
           transition: reducedMotion
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",

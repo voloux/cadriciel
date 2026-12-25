@@ -42,6 +42,7 @@ import {
   KeyValueList,
   Link,
   List,
+  MapSurface,
   MarkdownInput,
   Modal,
   MultiSelect,
@@ -53,6 +54,7 @@ import {
   PinPad,
   Popover,
   PricingTable,
+  ProgressBar,
   ProgressRing,
   RadioGroup,
   RangeSlider,
@@ -257,6 +259,18 @@ function lineWidths(element: ReactElement): ReadonlySet<number> {
     }
   });
   return widths;
+}
+
+/** The width a control has on its own: a line without height that gives in to less room. */
+function readOwnWidth(baseSize: number, element: ReactElement): number | undefined {
+  let width: number | undefined;
+  withBrand({ typography: { baseSize } }, element, (page) => {
+    const line = [...page.querySelectorAll<HTMLElement>("[aria-hidden]")].find(
+      (node) => node.style.height === "0px" && node.style.gridTemplateColumns !== "",
+    );
+    width = Number(/^minmax\(0, (\d+)px\)$/u.exec(line?.style.gridTemplateColumns ?? "")?.[1]);
+  });
+  return width;
 }
 
 await describe("@voloux/ui brand configuration", async () => {
@@ -1019,6 +1033,26 @@ await describe("@voloux/ui brand configuration", async () => {
         }
       },
     );
+  });
+
+  await it("gives controls a width of their own where nothing else does", () => {
+    const OPTIONS = [{ value: "a", label: "A" }];
+    const controls: ReadonlyArray<readonly [string, ReactElement, number, number]> = [
+      ["Select", createElement(Select, { options: OPTIONS }), 200, 276],
+      ["MultiSelect", createElement(MultiSelect, { options: OPTIONS }), 240, 330],
+      ["DatePicker", createElement(DatePicker, {}), 240, 330],
+      ["Slider", createElement(Slider, { ariaLabel: "Volume" }), 160, 160],
+      ["RangeSlider", createElement(RangeSlider, { ariaLabel: "Price" }), 160, 160],
+      ["ProgressBar", createElement(ProgressBar, { value: 40 }), 160, 160],
+      ["MapSurface", createElement(MapSurface, { center: { lat: 0, lng: 0 } }), 280, 280],
+    ];
+    for (const [name, element, width, largeWidth] of controls) {
+      assert.deepEqual(
+        [readOwnWidth(16, element), readOwnWidth(22, element)],
+        [width, largeWidth],
+        name,
+      );
+    }
   });
 
   await it("spaces the parts inside components by the brand's own spacing", () => {

@@ -15,7 +15,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, MinimumWidth } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SliderController } from "../controllers/slider_controller.js";
 import { buildSliderTicks } from "../utils/build_slider_ticks.js";
@@ -378,6 +378,7 @@ export function Slider(props: SliderProps): ReactElement {
           </Box>
         ) : null}
       </MeasuredView>
+      <MinimumWidth width={160} />
     </Box>
   );
 }

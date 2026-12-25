@@ -99,6 +99,11 @@ await describe("WebStyleNormalizer", async () => {
     assert.deepEqual([result.rowGap, result.columnGap], [6, "12px"]);
   });
 
+  await it("leaves out what only React Native needs", () => {
+    const style = { flex: 1, minContentWidth: 80 };
+    assert.deepEqual(WebStyleNormalizer.normalize(style), { flex: 1 });
+  });
+
   await it("writes userSelect for Safari too, unless it is set apart", () => {
     assert.deepEqual(WebStyleNormalizer.normalize({ userSelect: "none" }), {
       userSelect: "none",

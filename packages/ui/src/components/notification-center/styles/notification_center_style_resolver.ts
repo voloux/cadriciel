@@ -57,6 +57,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
       headerRowStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
         paddingInline: space4,
@@ -96,6 +97,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
       controlsRowStyle: {
         display: "flex",
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         gap: space2,
       },

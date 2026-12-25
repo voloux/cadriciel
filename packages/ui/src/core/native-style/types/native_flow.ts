@@ -12,6 +12,8 @@ export interface NativeFlow {
   readonly stretches: boolean;
   /** Whether the container scrolls along the axis, where its content can then be of any length. */
   readonly scrolls: boolean;
+  /** Set where items that do not fit go on in the next line: how the items of a line are aligned. */
+  readonly lineAlignment?: string | undefined;
   /** Whether the container is only as wide as its content. */
   readonly hugsWidth: boolean;
   /** Whether the container is only as tall as its content. */

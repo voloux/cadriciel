@@ -22,6 +22,31 @@ export function NativeGrid(props: NativeGridProps): ReactElement {
   const columnCount = NativeGridController.countColumns(plan, gridWidth, items.length);
   const cells = NativeGridController.placeItems(items, columnCount);
 
+  if (NativeGridController.isColumn(plan)) {
+    return (
+      <>
+        {before}
+        <View style={{ rowGap: plan.rowGap, ...growth }}>
+          {cells.map((cell) => (
+            <View
+              key={cell.key}
+              style={{
+                alignItems: plan.justifyItems,
+                justifyContent: plan.alignItems === "stretch" ? undefined : plan.alignItems,
+                ...growth,
+              }}
+            >
+              <NativeFlowContext value={NativeGridController.resolveCellFlow(plan, flow, cell)}>
+                {cell.node}
+              </NativeFlowContext>
+            </View>
+          ))}
+        </View>
+        {after}
+      </>
+    );
+  }
+
   if (NativeGridController.hasSharedWidth(plan)) {
     // One wrapping row: items stay siblings when the number of columns changes, and keep their state.
     const halfGap = plan.columnGap / 2;

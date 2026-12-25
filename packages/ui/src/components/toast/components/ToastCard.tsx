@@ -12,6 +12,7 @@ import {
   ComponentTokenOverrideResolver,
   FirstLineStyleResolver,
   FontWeightStyleResolver,
+  MinimumWidth,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { Spinner } from "../../spinner/index.js";
@@ -205,7 +206,6 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           alignItems: "flex-start",
           gap: tokens.spacing["3"] ?? 12,
           padding: tokens.spacing["3"] ?? 12,
-          minWidth: 280,
           width: "100%",
           boxSizing: "border-box",
         }}
@@ -217,6 +217,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           ariaHidden
           style={{
             display: "inline-flex",
+            flexShrink: 0,
             ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, iconSize),
             color: ramp.step11,
             animation:
@@ -460,6 +461,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           </Box>
         ) : null}
       </SurfaceFrame>
+      <MinimumWidth width={280} />
     </Box>
   );
 }

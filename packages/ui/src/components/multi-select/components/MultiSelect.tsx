@@ -28,7 +28,7 @@ import {
   useVolouxConfig,
   useVolouxTokens,
 } from "@voloux/ui/surface";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
@@ -41,6 +41,7 @@ import {
   DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  MinimumWidth,
   OptionTypeaheadController,
   RowHeightStyleResolver,
   UiLabelStyleResolver,
@@ -356,7 +357,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       position: "relative",
       display: "inline-flex",
       flexDirection: "column",
-      minWidth: 240,
+      maxWidth: "100%",
     };
     if (props.style !== undefined) {
       return { ...base, ...props.style };
@@ -1010,6 +1011,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             </ScrollViewPrimitive>
           </SurfaceFrame>
         </AnchoredPanel>
+      ) : null}
+      {props.style?.minWidth === undefined ? (
+        <MinimumWidth width={TextScaleResolver.resolveRoom(tokens, 240)} />
       ) : null}
     </Box>
   );

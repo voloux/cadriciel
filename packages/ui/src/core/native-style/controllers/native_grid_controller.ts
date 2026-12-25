@@ -54,6 +54,15 @@ export class NativeGridController {
     );
   }
 
+  /** Whether the items stand below each other, so that the grid can hug the widest one. */
+  static isColumn(plan: NativeGridPlan): boolean {
+    return (
+      NativeGridController.hasSharedWidth(plan) &&
+      plan.minColumnWidth === undefined &&
+      plan.tracks.length === 1
+    );
+  }
+
   /** `gridWidth` includes one column gap, half of it on each side. */
   static countColumns(plan: NativeGridPlan, gridWidth: number, itemCount: number): number {
     if (plan.minColumnWidth === undefined) {
@@ -166,7 +175,15 @@ export class NativeGridController {
     }
     if (tracks.every((entry) => entry.kind === "fixed")) {
       const gaps = plan.columnGap * (tracks.length - 1);
-      return { width: tracks.reduce((sum, entry) => sum + entry.value, gaps), flexShrink: 0 };
+      const width = tracks.reduce((sum, entry) => sum + entry.value, gaps);
+      return tracks.some((entry) => entry.minimum !== undefined)
+        ? {
+            width,
+            minWidth: tracks.reduce((sum, { minimum, value }) => sum + (minimum ?? value), gaps),
+            maxWidth: "100%",
+            flexShrink: 1,
+          }
+        : { width, flexShrink: 0 };
     }
     return { flexShrink: 1 };
   }

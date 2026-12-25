@@ -1,6 +1,11 @@
 import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FittedWidthStyleResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { CalendarGrid } from "@voloux/ui/core";
@@ -22,6 +27,14 @@ export class CalendarStyleResolver {
     return CalendarStyleResolver.resolveMonthWidth(tokens) - 24 + 2 * (tokens.spacing["3"] ?? 12);
   }
 
+  /** The room for the parts of the calendar inside its frame. */
+  static resolveContentWidth(tokens: CompiledTokenSet, isEmbedded: boolean): number {
+    return isEmbedded
+      ? CalendarStyleResolver.resolveMonthWidth(tokens)
+      : CalendarStyleResolver.resolveFramedWidth(tokens) -
+          2 * ((tokens.spacing["3"] ?? 12) + BorderStyleResolver.resolveWidth(tokens));
+  }
+
   static resolveRootStyle(options: {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;
@@ -33,10 +46,11 @@ export class CalendarStyleResolver {
       display: "flex",
       flexDirection: "column",
       gap: options.tokens.spacing["2"] ?? 8,
-      width: options.isEmbedded
-        ? CalendarStyleResolver.resolveMonthWidth(options.tokens)
-        : CalendarStyleResolver.resolveFramedWidth(options.tokens),
-      maxWidth: "100%",
+      ...FittedWidthStyleResolver.resolve(
+        options.isEmbedded
+          ? CalendarStyleResolver.resolveMonthWidth(options.tokens)
+          : CalendarStyleResolver.resolveFramedWidth(options.tokens),
+      ),
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),
       color: options.schemeTokens.foreground,

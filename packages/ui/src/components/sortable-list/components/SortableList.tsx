@@ -289,6 +289,9 @@ export function SortableList(props: SortableListProps): ReactElement {
             style={{
               display: "block",
               flex: isHorizontal ? 1 : undefined,
+              minContentWidth: isHorizontal
+                ? SortableListStyleResolver.resolveItemContentWidth(item, tokens)
+                : undefined,
               opacity: isDragging ? 0.92 : 1,
               outlineStyle: "none",
               position: "relative",
