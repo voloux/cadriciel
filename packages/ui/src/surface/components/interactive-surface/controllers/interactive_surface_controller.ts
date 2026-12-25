@@ -238,6 +238,8 @@ export class InteractiveSurfaceController extends BaseController<
     }
     const style: CSSProperties = {
       all: "unset",
+      // The larger press area of `expandHitTarget` is placed relative to the button.
+      position: "relative",
       display: layout.display ?? "inline-flex",
       boxSizing: "border-box",
       userSelect: "none",
