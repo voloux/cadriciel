@@ -176,4 +176,39 @@ await describe("DateRangePicker", async () => {
     assert.equal(controller.getState().leftTitle, "April 2026");
     assert.equal(controller.getState().rightTitle, "May 2026");
   });
+
+  await it("offers the part of a preset that its limits allow", () => {
+    const updates: DateRangeValue[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DateRangePicker, {
+          minDate: "2027-01-10",
+          presets: [
+            { id: "past", label: "Past", start: "2026-01-01", end: "2026-12-31" },
+            { id: "january", label: "January", start: "2027-01-01", end: "2027-01-31" },
+          ],
+          referenceDate: "2026-03-15",
+          testId: "limits",
+          onChange: (next) => {
+            updates.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      assert.ok(tree.getByTestId("limits-left-title").textContent.includes("January 2027"));
+      assert.equal(tree.getByTestId("limits-preset-past").hasAttribute("disabled"), true);
+      const january = tree.getByTestId("limits-preset-january");
+      act(() => {
+        january.click();
+      });
+      assert.deepEqual(updates, [{ start: "2027-01-10", end: "2027-01-31" }]);
+      assert.equal(january.getAttribute("aria-pressed"), "true");
+    } finally {
+      tree.unmount();
+    }
+  });
 });

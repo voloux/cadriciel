@@ -226,4 +226,70 @@ await describe("Select", async () => {
     );
     assert.ok(html.includes('data-vx-native-select="true"'));
   });
+
+  await it("chooses with Space, unless Space belongs to the text that is being typed", () => {
+    const picks: string[] = [];
+    const options = [
+      { value: "newark", label: "Newark" },
+      { value: "york", label: "New York" },
+      { value: "paris", label: "Paris" },
+    ];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Select, {
+          options,
+          testId: "space",
+          onChange: (next: string) => {
+            picks.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("space-trigger");
+      DomTestController.dispatchKey(trigger, " ");
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      DomTestController.dispatchKey(trigger, "ArrowDown");
+      DomTestController.dispatchKey(trigger, "ArrowDown");
+      DomTestController.dispatchKey(trigger, " ");
+      assert.deepEqual(picks, ["paris"]);
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+
+      DomTestController.dispatchKey(trigger, "ArrowDown");
+      for (const key of ["n", "e", "w", " ", "y"]) {
+        DomTestController.dispatchKey(trigger, key);
+      }
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      DomTestController.dispatchKey(trigger, "Enter");
+      assert.deepEqual(picks, ["paris", "york"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("moves typed text from the button into an open search field", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Select, { options: GROUPED_OPTIONS, searchable: true, testId: "typed" }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("typed-trigger");
+      act(() => {
+        trigger.focus();
+      });
+      DomTestController.dispatchKey(trigger, "ArrowDown");
+      assert.ok(document.activeElement === trigger);
+      DomTestController.dispatchKey(trigger, "o");
+      assert.ok(document.activeElement === tree.getByTestId("typed-search"));
+    } finally {
+      tree.unmount();
+    }
+  });
 });

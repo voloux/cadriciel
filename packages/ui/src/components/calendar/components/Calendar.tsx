@@ -83,6 +83,13 @@ export function Calendar(props: CalendarProps): ReactElement {
     controller.flushPendingFocus(dayButtonRefs.current);
   }, [controller, state.viewYear, state.viewMonth, state.activeView, state.focusedIso]);
 
+  const { autoFocus } = props;
+  useEffect(() => {
+    if (autoFocus === true) {
+      controller.focusCurrentDay(dayButtonRefs.current);
+    }
+  }, [autoFocus, controller]);
+
   const eventsByDate = useMemo(
     () => CalendarController.groupEventsByDate(props.events),
     [props.events],

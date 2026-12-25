@@ -56,5 +56,5 @@ _Source: `packages/ui/src/components/multi-select/types/multi_select_props.ts`._
 
 - **Architecture and state:** Separates state in `MultiSelectModel` and behavior in `MultiSelectController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.input`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.layout.zIndex`, `config.typography.fontFamily`, `config.typography.roles` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="alert"`, `role="combobox"`, `role="listbox"`, `role="option"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="alert"`, `role="combobox"`, `role="listbox"`, `role="option"`. The arrow keys, `Enter`, and `Space` open the list from the button. `Enter` and `Space` then tick the highlighted option and leave the list open. Typed text goes to the search field, or to the next match without one. `Backspace` and `Delete` on the button of a chip remove that chip.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

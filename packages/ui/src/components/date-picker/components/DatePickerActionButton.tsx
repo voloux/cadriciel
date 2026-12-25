@@ -12,8 +12,8 @@ import type { InteractionState } from "@voloux/ui/core";
 import type { DatePickerActionButtonProps } from "../types/date_picker_action_button_props.js";
 
 export function DatePickerActionButton(props: DatePickerActionButtonProps): ReactElement {
-  const { label, ariaPressed, style, testId, pressScale, pressOpacity, reducedMotion, onPress } =
-    props;
+  const { label, ariaPressed, disabled = false, style, testId } = props;
+  const { pressScale, pressOpacity, reducedMotion, onPress } = props;
 
   const config = useVolouxConfig();
   const [interaction, interactionController] = useMvcController<
@@ -24,7 +24,7 @@ export function DatePickerActionButton(props: DatePickerActionButtonProps): Reac
   const pressMotion = usePressMotion({
     pressed: interaction.pressed,
     hovered: interaction.hovered,
-    disabled: false,
+    disabled,
     pressScale,
     pressOpacity,
     hoverLift: 0,
@@ -40,6 +40,7 @@ export function DatePickerActionButton(props: DatePickerActionButtonProps): Reac
     >
       <PressablePrimitive
         ariaPressed={ariaPressed}
+        disabled={disabled}
         onHoverIn={() => {
           interactionController.send({ type: "POINTER_ENTER", pointerType: "fine" });
         }}
@@ -56,6 +57,9 @@ export function DatePickerActionButton(props: DatePickerActionButtonProps): Reac
         }}
         style={{
           ...style,
+          ...(disabled
+            ? { cursor: "not-allowed", opacity: config.interaction.disabledOpacity }
+            : undefined),
           transition: reducedMotion
             ? undefined
             : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",

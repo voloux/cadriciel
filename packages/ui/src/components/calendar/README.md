@@ -45,6 +45,7 @@ export function Example() {
 | `hideHeader`        | `boolean`                                 | `undefined`                           | Configures hide header behavior                                             |
 | `embedded`          | `boolean`                                 | `undefined`                           | Configures embedded behavior                                                |
 | `disableSwipe`      | `boolean`                                 | `undefined`                           | Configures disable swipe behavior                                           |
+| `autoFocus`         | `boolean`                                 | `undefined`                           | Focuses the selected day, or today, when the calendar appears               |
 | `id`                | `string`                                  | `undefined`                           | Explicit element identifier used for label association and DOM targeting    |
 | `testId`            | `string`                                  | `undefined`                           | Stable `data-testid` selector for automated tests                           |
 | `style`             | `PrimitiveStyle`                          | `undefined`                           | Inline style overrides merged onto the root element                         |

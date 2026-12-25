@@ -29,6 +29,8 @@ export interface CalendarProps {
   readonly hideHeader?: boolean | undefined;
   readonly embedded?: boolean | undefined;
   readonly disableSwipe?: boolean | undefined;
+  /** Moves the focus to the selected day, or today, when the calendar appears. */
+  readonly autoFocus?: boolean | undefined;
   readonly id?: string | undefined;
   readonly testId?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;

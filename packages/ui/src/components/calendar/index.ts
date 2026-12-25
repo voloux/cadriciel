@@ -6,6 +6,7 @@ export { CalendarController } from "./controllers/calendar_controller.js";
 export { CalendarModel } from "./models/calendar_model.js";
 export { CalendarStyleResolver } from "./styles/calendar_style_resolver.js";
 export { CalendarLocaleFormatter } from "./utils/calendar_locale_formatter.js";
+export { clampIsoDate } from "./utils/clamp_iso_date.js";
 export { formatIsoDate } from "./utils/format_iso_date.js";
 export { parseIsoDate } from "./utils/parse_iso_date.js";
 export { resolveInitialYearMonth } from "./utils/resolve_initial_year_month.js";

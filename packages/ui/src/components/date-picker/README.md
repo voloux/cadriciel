@@ -49,5 +49,5 @@ _Source: `packages/ui/src/components/date-picker/types/date_picker_props.ts`._
 
 - **Architecture and state:** Separates state in `DatePickerModel`, behavior in `DatePickerController`, and style resolution in `DatePickerStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.date`, `config.defaults.input`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.press`, `config.layout.zIndex` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="group"`, `role="spinbutton"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="group"`, `role="spinbutton"`. The calendar takes the focus when it opens, at the selected day, today, or the nearest day that can be chosen. The focus returns to the button, or to the text that was being typed.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

@@ -27,6 +27,10 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     this.model.syncOptions(options);
   }
 
+  isDateDisabled(isoDate: string): boolean {
+    return this.model.isDateDisabled(isoDate);
+  }
+
   commitDate(nextValue: string | null, onChange?: (isoDate: string | null) => void): boolean {
     if (nextValue !== null && this.model.isDateDisabled(nextValue)) {
       return false;
@@ -64,7 +68,7 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     context: {
       readonly disabled: boolean;
       readonly readOnly: boolean;
-      readonly triggerNode: unknown;
+      readonly returnNode: unknown;
       readonly onChange?: ((isoDate: string | null) => void) | undefined;
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
@@ -75,13 +79,13 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     context.onHaptic?.("selection");
     this.commitDate(isoDate, context.onChange);
     this.model.setOpen(false);
-    DomInteractionController.focusDomElement(context.triggerNode);
+    DomInteractionController.focusDomElement(context.returnNode);
   }
 
   handleToday(context: {
     readonly disabled: boolean;
     readonly readOnly: boolean;
-    readonly triggerNode: unknown;
+    readonly returnNode: unknown;
     readonly onChange?: ((isoDate: string | null) => void) | undefined;
     readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
   }): void {
@@ -92,13 +96,13 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     context.onHaptic?.("selection");
     this.commitDate(todayIso, context.onChange);
     this.model.setOpen(false);
-    DomInteractionController.focusDomElement(context.triggerNode);
+    DomInteractionController.focusDomElement(context.returnNode);
   }
 
   handleClear(context: {
     readonly disabled: boolean;
     readonly readOnly: boolean;
-    readonly triggerNode: unknown;
+    readonly returnNode: unknown;
     readonly onChange?: ((isoDate: string | null) => void) | undefined;
     readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
   }): void {
@@ -108,7 +112,7 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     context.onHaptic?.("impactLight");
     this.commitDate(null, context.onChange);
     this.model.setOpen(false);
-    DomInteractionController.focusDomElement(context.triggerNode);
+    DomInteractionController.focusDomElement(context.returnNode);
   }
 
   openOverlay(): void {
@@ -122,6 +126,7 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
   handleToggle(context: {
     readonly disabled: boolean;
     readonly readOnly: boolean;
+    readonly triggerNode?: unknown;
     readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
   }): void {
     if (context.disabled || context.readOnly) {
@@ -130,6 +135,8 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     context.onHaptic?.("impactLight");
     if (this.model.getState().open) {
       this.closeOverlay();
+      // The calendar had the focus, and Safari does not give it to a button that is clicked.
+      DomInteractionController.focusDomElement(context.triggerNode);
     } else {
       this.openOverlay();
     }
@@ -163,11 +170,11 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     }
   }
 
-  handlePopoverKeyDown(event: DatePickerKeyEvent, triggerNode: unknown): void {
+  handlePopoverKeyDown(event: DatePickerKeyEvent, returnNode: unknown): void {
     if (event.key === "Escape") {
       event.preventDefault();
       this.closeOverlay();
-      DomInteractionController.focusDomElement(triggerNode);
+      DomInteractionController.focusDomElement(returnNode);
     }
   }
 

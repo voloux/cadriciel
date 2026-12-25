@@ -2,6 +2,7 @@ import { TemporalController } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { CalendarModel } from "../models/calendar_model.js";
+import { clampIsoDate } from "../utils/clamp_iso_date.js";
 import { formatIsoDate } from "../utils/format_iso_date.js";
 import { parseIsoDate } from "../utils/parse_iso_date.js";
 import { shiftIsoDate } from "../utils/shift_iso_date.js";
@@ -217,14 +218,7 @@ export class CalendarController extends TemporalController<CalendarModel> {
     }
     event.preventDefault();
 
-    const minDate = this.model.getMinDate();
-    const maxDate = this.model.getMaxDate();
-    if (minDate !== undefined && parseIsoDate(minDate) !== null && nextIso < minDate) {
-      nextIso = minDate;
-    }
-    if (maxDate !== undefined && parseIsoDate(maxDate) !== null && nextIso > maxDate) {
-      nextIso = maxDate;
-    }
+    nextIso = clampIsoDate(nextIso, this.model.getMinDate(), this.model.getMaxDate());
     if (nextIso === isoDate) {
       return;
     }
@@ -255,6 +249,11 @@ export class CalendarController extends TemporalController<CalendarModel> {
       this.#pendingFocusIso = null;
       DomInteractionController.focusDomElement(node);
     }
+  }
+
+  /** Moves the focus to the day that Tab reaches: the selected one, or today. */
+  focusCurrentDay(dayNodes: ReadonlyMap<string, unknown>): void {
+    DomInteractionController.focusDomElement(dayNodes.get(this.model.getState().tabTargetIso));
   }
 
   setHoveredIso(iso: string | null): void {

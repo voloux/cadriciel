@@ -140,6 +140,13 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     }
   }
 
+  /** The range that a preset selects, or `null` when it lies outside of `minDate` and `maxDate`. */
+  resolvePresetRange(
+    preset: DateRangePreset,
+  ): { readonly start: string; readonly end: string } | null {
+    return this.model.resolveAllowedRange(preset);
+  }
+
   selectPreset(
     preset: DateRangePreset,
     context: {
@@ -151,24 +158,15 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (context.nonInteractive) {
       return;
     }
-    let start = preset.start <= preset.end ? preset.start : preset.end;
-    let end = preset.start <= preset.end ? preset.end : preset.start;
-    const minDate = this.model.getMinDate();
-    const maxDate = this.model.getMaxDate();
-    if (minDate !== undefined && start < minDate) {
-      start = minDate;
-    }
-    if (maxDate !== undefined && end > maxDate) {
-      end = maxDate;
-    }
-    if (start > end) {
+    const allowed = this.model.resolveAllowedRange(preset);
+    if (allowed === null) {
       context.onHaptic?.("boundary");
       return;
     }
     context.onHaptic?.("selection");
-    this.commitRange({ start, end }, context.onChange);
+    this.commitRange(allowed, context.onChange);
     this.model.setHoverDate(null);
-    const parsedStart = parseIsoDate(start);
+    const parsedStart = parseIsoDate(allowed.start);
     if (parsedStart !== null) {
       this.model.setViewMonth(parsedStart.year, parsedStart.month);
     }
@@ -199,12 +197,7 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     this.model.setLeftView("month");
     this.model.setRightView("month");
     this.model.setHoverDate(null);
-    const minDate = this.model.getMinDate();
-    const maxDate = this.model.getMaxDate();
-    if (
-      (minDate !== undefined && todayIso < minDate) ||
-      (maxDate !== undefined && todayIso > maxDate)
-    ) {
+    if (this.model.resolveAllowedRange({ start: todayIso, end: todayIso }) === null) {
       context.onHaptic?.("boundary");
       return;
     }

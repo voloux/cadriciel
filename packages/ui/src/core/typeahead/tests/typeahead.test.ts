@@ -25,4 +25,14 @@ await describe("@voloux/ui/core/typeahead", async () => {
     assert.equal(literal.pushChar("a", 0), 0);
     assert.equal(literal.pushChar("a", 100), 1);
   });
+
+  await it("tells whether the next character goes on with the typed text", () => {
+    const typeahead = new TypeaheadController({ items: ["New York", "Newark"] });
+    assert.equal(typeahead.isTyping(0), false);
+    typeahead.pushChar("n", 0);
+    assert.equal(typeahead.isTyping(500), true);
+    assert.equal(typeahead.isTyping(600), false);
+    typeahead.reset();
+    assert.equal(typeahead.isTyping(0), false);
+  });
 });

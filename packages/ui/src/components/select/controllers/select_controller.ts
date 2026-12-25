@@ -1,6 +1,6 @@
-import { BaseController, DisclosureController, TypeaheadController } from "@voloux/ui/core";
+import { BaseController, DisclosureController } from "@voloux/ui/core";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, OptionTypeaheadController } from "../../../shared/index.js";
 import { SelectModel } from "../models/select_model.js";
 
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
@@ -15,8 +15,7 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
   static readonly #POPOVER_ID = "listbox";
 
   #onChange: ((value: string) => void) | undefined;
-  #typeahead: { readonly labelsKey: string; readonly controller: TypeaheadController } | null =
-    null;
+  readonly #typeahead = new OptionTypeaheadController();
   readonly #disclosure = new DisclosureController();
 
   constructor(
@@ -155,7 +154,10 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
       return;
     }
 
-    if (event.key === "Enter" && state.open) {
+    if (
+      state.open &&
+      (event.key === "Enter" || (event.key === " " && !this.#typeahead.isTyping()))
+    ) {
       event.preventDefault();
       const target = state.visibleOptions[state.activeIndex];
       if (target !== undefined) {
@@ -170,13 +172,13 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     }
 
     if (
-      event.key.length === 1 &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      event.key !== " "
+      OptionTypeaheadController.isCharacter(event) &&
+      (event.key !== " " || this.#typeahead.isTyping())
     ) {
-      const matchedIndex = this.#getTypeaheadController().pushChar(event.key, Date.now());
+      // A button would be pressed by Space.
+      event.preventDefault();
+      const labels = state.visibleOptions.map((item) => item.option.label);
+      const matchedIndex = this.#typeahead.findMatch(labels, event.key);
       if (matchedIndex >= 0) {
         const matched = state.visibleOptions[matchedIndex];
         if (matched !== undefined && matched.option.disabled !== true) {
@@ -292,16 +294,7 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     this.model.openDropdown(startIdx >= 0 ? startIdx : state.activeIndex);
   }
 
-  #getTypeaheadController(): TypeaheadController {
-    const labels = this.model.getState().visibleOptions.map((item) => item.option.label);
-    const labelsKey = labels.join("\0");
-    if (this.#typeahead === null || this.#typeahead.labelsKey !== labelsKey) {
-      this.#typeahead = { labelsKey, controller: new TypeaheadController({ items: labels }) };
-    }
-    return this.#typeahead.controller;
-  }
-
   protected override onUnmount(): void {
-    this.#typeahead = null;
+    this.#typeahead.reset();
   }
 }

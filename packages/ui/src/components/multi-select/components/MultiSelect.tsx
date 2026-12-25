@@ -1,4 +1,13 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
 import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
@@ -29,8 +38,10 @@ import {
   AnchoredPanel,
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  OptionTypeaheadController,
   RowHeightStyleResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -59,6 +70,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
 
   const listboxId = useId();
   const containerRef = useRef<unknown>(null);
+  const triggerRef = useRef<unknown>(null);
+  const searchRef = useRef<unknown>(null);
+  const isTypingToSearchRef = useRef(false);
   const composingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   useFocusRecovery(containerRef);
@@ -162,6 +176,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   useOutsidePress(containerRef, closeDropdown, state.open);
 
   const handleToggleOpen = useCallback((): void => {
+    // Neither the field nor, in Safari, its button takes the focus from a click, but the list is
+    // operated from the button.
+    DomInteractionController.focusDomElement(triggerRef.current);
     controller.handleToggleOpen(triggerSelectionFeedback);
   }, [controller, triggerSelectionFeedback]);
 
@@ -229,6 +246,45 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       state.values,
       triggerSelectionFeedback,
     ],
+  );
+
+  // Keys on the button. Those that operate the list bubble to the handler of the whole control.
+  const handleTriggerKeyDown = useCallback(
+    (event: MultiSelectKeyEvent): void => {
+      const isSpace = event.key === " " && !controller.isTyping();
+      if (event.key === "Enter" || isSpace) {
+        if (state.open) {
+          handleKeyDown(event);
+        }
+      } else if (OptionTypeaheadController.isCharacter(event)) {
+        // With the focus, the search field gets the character that is being typed as well.
+        isTypingToSearchRef.current = !state.open;
+        DomInteractionController.focusDomElement(searchRef.current);
+        controller.handleCharacter(event, triggerSelectionFeedback);
+      }
+    },
+    [controller, handleKeyDown, state.open, triggerSelectionFeedback],
+  );
+
+  useLayoutEffect(() => {
+    if (state.open && isTypingToSearchRef.current) {
+      DomInteractionController.focusDomElement(searchRef.current);
+    }
+    isTypingToSearchRef.current = false;
+  }, [state.open]);
+
+  const handleInnerKeyDown = useCallback(
+    (event: MultiSelectKeyEvent): void => {
+      // Enter and Space belong to the control that has the focus, such as the button of a chip.
+      if (event.key === "Enter" || event.key === " ") {
+        return;
+      }
+      handleKeyDown(event);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        DomInteractionController.focusDomElement(triggerRef.current);
+      }
+    },
+    [handleKeyDown],
   );
 
   const activeOption = state.open ? state.filteredOptions[state.activeIndex] : undefined;
@@ -313,7 +369,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   return (
     <Box
       id={props.id}
-      onKeyDown={handleKeyDown}
+      onKeyDown={handleInnerKeyDown}
       ref={containerRef}
       style={wrapperStyle}
       testId={props.testId}
@@ -434,6 +490,13 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                         ariaLabel={formatMessage(messages.removeItem, { label: opt.label })}
                         disabled={isDisabled}
                         expandHitTarget
+                        onKeyDown={(event) => {
+                          if (event.key === "Backspace" || event.key === "Delete") {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            controller.removeChip(opt.value, triggerSelectionFeedback);
+                          }
+                        }}
                         onPress={() => {
                           setHighlightedChipValue(null);
                           controller.removeChip(opt.value, triggerSelectionFeedback);
@@ -531,7 +594,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           onFocus={() => {
             controller.handleTriggerFocus(shouldShowFocusRing());
           }}
+          onKeyDown={handleTriggerKeyDown}
           onPress={handleToggleOpen}
+          ref={triggerRef}
           role="combobox"
           style={{
             display: "inline-flex",
@@ -617,6 +682,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     }
                   }}
                   placeholder={props.searchPlaceholder ?? messages.searchPlaceholder}
+                  ref={searchRef}
                   style={{
                     flex: 1,
                     borderWidth: 0,

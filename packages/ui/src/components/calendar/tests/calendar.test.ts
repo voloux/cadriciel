@@ -18,6 +18,14 @@ function orderOf(locale: string): string {
   return CalendarLocaleFormatter.resolveDateSegmentOrder(locale).join(" ");
 }
 
+/** The month that a calendar shows first, and the day that the keyboard reaches first. */
+function startOf(
+  options: ConstructorParameters<typeof CalendarModel>[0],
+): readonly [string, string] {
+  const { headerLabel, tabTargetIso } = new CalendarModel(options).getState();
+  return [headerLabel, tabTargetIso];
+}
+
 await describe("Calendar", async () => {
   await it("respects config.defaults.date.firstDayOfWeek and selects dates", () => {
     let selected: string | null = null;
@@ -275,5 +283,35 @@ await describe("Calendar", async () => {
     );
     assert.equal(controller.getState().focusedIso, "2026-04-01");
     assert.equal(controller.getState().viewMonth, 3);
+  });
+
+  await it("starts at today, or at the nearest day that can be chosen", () => {
+    const base = { todayDate: "2026-03-15", firstDayOfWeek: 0 } as const;
+
+    assert.deepEqual(startOf(base), ["March 2026", "2026-03-15"]);
+    assert.deepEqual(startOf({ ...base, maxDate: "2008-06-30" }), ["June 2008", "2008-06-30"]);
+    assert.deepEqual(startOf({ ...base, minDate: "2027-01-10" }), ["January 2027", "2027-01-10"]);
+    // A selection and a month from outside come first.
+    assert.deepEqual(startOf({ ...base, maxDate: "2008-06-30", defaultValue: "2005-02-03" }), [
+      "February 2005",
+      "2005-02-03",
+    ]);
+    assert.deepEqual(startOf({ ...base, year: 2026, month: 5 }), ["June 2026", "2026-06-01"]);
+  });
+
+  await it("focuses the current day when it appears with autoFocus", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Calendar, { autoFocus: true, todayDate: "2026-03-15", testId: "focus-cal" }),
+      ),
+    );
+
+    try {
+      assert.ok(document.activeElement === tree.getByTestId("focus-cal-day-2026-03-15"));
+    } finally {
+      tree.unmount();
+    }
   });
 });

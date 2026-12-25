@@ -255,4 +255,78 @@ await describe("DatePicker", async () => {
     );
     assert.ok(html.includes('role="spinbutton"'));
   });
+
+  await it("moves the focus into the calendar and back to where the keyboard was", () => {
+    const picks: Array<string | null> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DatePicker, {
+          testId: "focus-dp",
+          todayDate: "2026-03-15",
+          onChange: (next) => {
+            picks.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("focus-dp-trigger");
+      act(() => {
+        trigger.click();
+      });
+      const today = tree.getByTestId("focus-dp-calendar-day-2026-03-15");
+      assert.ok(document.activeElement === today);
+      DomTestController.dispatchKey(today, "ArrowRight");
+      const next = tree.getByTestId("focus-dp-calendar-day-2026-03-16");
+      assert.ok(document.activeElement === next);
+      DomTestController.dispatchKey(next, "Enter");
+      assert.deepEqual(picks, ["2026-03-16"]);
+      assert.ok(document.activeElement === trigger);
+
+      const input = tree.getByTestId("focus-dp-input");
+      act(() => {
+        input.focus();
+      });
+      DomTestController.dispatchKey(input, "ArrowDown");
+      const chosen = tree.getByTestId("focus-dp-calendar-day-2026-03-16");
+      assert.ok(document.activeElement === chosen);
+      DomTestController.dispatchKey(chosen, "Escape");
+      assert.ok(document.activeElement === input);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("offers no shortcut to a day outside of its limits", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(DatePicker, {
+          maxDate: "2008-06-30",
+          presets: [
+            { label: "Start", value: "2008-01-01" },
+            { label: "Later", value: "2009-01-01" },
+          ],
+          testId: "limits",
+          todayDate: "2026-03-15",
+        }),
+      ),
+    );
+
+    try {
+      act(() => {
+        tree.getByTestId("limits-trigger").click();
+      });
+      assert.equal(tree.getByTestId("limits-today").hasAttribute("disabled"), true);
+      assert.equal(tree.getByTestId("limits-preset-start").hasAttribute("disabled"), false);
+      assert.equal(tree.getByTestId("limits-preset-later").hasAttribute("disabled"), true);
+      assert.ok(tree.getByTestId("limits-calendar-title").textContent.includes("June 2008"));
+    } finally {
+      tree.unmount();
+    }
+  });
 });

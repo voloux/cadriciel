@@ -1,5 +1,6 @@
 import { BaseController, DisclosureController, SelectionController } from "@voloux/ui/core";
 
+import { OptionTypeaheadController } from "../../../shared/index.js";
 import { MultiSelectModel } from "../models/multi_select_model.js";
 
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
@@ -14,6 +15,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
 
   #onChange: ((values: readonly string[]) => void) | undefined;
   readonly #disclosure = new DisclosureController();
+  readonly #typeahead = new OptionTypeaheadController();
 
   constructor(
     modelOrOptions:
@@ -182,6 +184,32 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
         this.toggleOption(target.value, target.disabled, onSelectionFeedback);
       }
     }
+  }
+
+  /** Opens the list, or highlights the option that starts with the characters typed in a row. */
+  handleCharacter(event: MultiSelectKeyEvent, onSelectionFeedback?: () => void): void {
+    const state = this.model.getState();
+    if (state.disabled) {
+      return;
+    }
+    if (!state.open) {
+      this.handleToggleOpen(onSelectionFeedback);
+    }
+    if (state.searchable) {
+      return;
+    }
+    event.preventDefault();
+    const labels = state.filteredOptions.map((option) => option.label);
+    const matchedIndex = this.#typeahead.findMatch(labels, event.key);
+    const matched = state.filteredOptions[matchedIndex];
+    if (matched !== undefined) {
+      this.setActiveIndex(matchedIndex, matched.disabled === true);
+    }
+  }
+
+  /** Whether Space goes on with a text that is being typed, instead of choosing an option. */
+  isTyping(): boolean {
+    return this.#typeahead.isTyping();
   }
 
   setSearchQuery(nextText: string): void {

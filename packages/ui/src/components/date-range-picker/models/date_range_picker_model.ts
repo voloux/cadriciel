@@ -1,6 +1,11 @@
 import { TemporalModel } from "@voloux/ui/core";
 
-import { calendarMonthNames, parseIsoDate, resolveTodayIso } from "../../calendar/index.js";
+import {
+  calendarMonthNames,
+  clampIsoDate,
+  resolveInitialYearMonth,
+  resolveTodayIso,
+} from "../../calendar/index.js";
 
 import type { CalendarView } from "../../calendar/index.js";
 import type { DateRangePickerModelOptions } from "../types/date_range_picker_model_options.js";
@@ -21,11 +26,17 @@ export class DateRangePickerModel extends TemporalModel {
     const isControlled = options.value !== undefined;
     const uncontrolledRange = options.defaultValue ?? { start: null, end: null };
     const range = isControlled ? (options.value ?? { start: null, end: null }) : uncontrolledRange;
-    const initialYm = DateRangePickerModel.#resolveAnchorYearMonth(range, options.referenceDate);
+    const todayIso = resolveTodayIso(options.referenceDate);
+    // Without a selection, the months start at today, or at the nearest day that can be chosen.
+    const initialYm = resolveInitialYearMonth(
+      undefined,
+      undefined,
+      range.start,
+      clampIsoDate(todayIso, options.minDate, options.maxDate),
+    );
     const rightDate = new Date(Date.UTC(initialYm.year, initialYm.month + 1, 1));
     const rightYear = rightDate.getUTCFullYear();
     const rightMonth = rightDate.getUTCMonth();
-    const todayIso = resolveTodayIso(options.referenceDate);
 
     const initialState: DateRangePickerState = {
       viewYear: initialYm.year,
@@ -91,22 +102,6 @@ export class DateRangePickerModel extends TemporalModel {
     return `${calendarMonthNames[month] ?? ""} ${String(year)}`;
   }
 
-  static #resolveAnchorYearMonth(
-    range: DateRangeValue,
-    referenceDate: string | undefined,
-  ): { readonly year: number; readonly month: number } {
-    const fromStart = parseIsoDate(range.start);
-    if (fromStart !== null) {
-      return { year: fromStart.year, month: fromStart.month };
-    }
-    const fromRef = parseIsoDate(referenceDate);
-    if (fromRef !== null) {
-      return { year: fromRef.year, month: fromRef.month };
-    }
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  }
-
   override getState(): Readonly<DateRangePickerState> {
     return this.#rangeState;
   }
@@ -117,6 +112,18 @@ export class DateRangePickerModel extends TemporalModel {
 
   getMaxDate(): string | undefined {
     return this.#maxDate;
+  }
+
+  /** The part of a range that `minDate` and `maxDate` allow, or `null` when they allow none. */
+  resolveAllowedRange(range: {
+    readonly start: string;
+    readonly end: string;
+  }): { readonly start: string; readonly end: string } | null {
+    const [first, last] =
+      range.start <= range.end ? [range.start, range.end] : [range.end, range.start];
+    const start = this.#minDate !== undefined && first < this.#minDate ? this.#minDate : first;
+    const end = this.#maxDate !== undefined && last > this.#maxDate ? this.#maxDate : last;
+    return start > end ? null : { start, end };
   }
 
   syncOptions(options: DateRangePickerModelOptions): void {

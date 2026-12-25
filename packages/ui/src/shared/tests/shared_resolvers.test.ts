@@ -20,6 +20,7 @@ import {
   InputSurfaceStyleResolver,
   LineNumberStyleResolver,
   MicroTextStyleResolver,
+  OptionTypeaheadController,
   RowHeightStyleResolver,
   SpacingValueResolver,
   SurfaceEffectsResolver,
@@ -353,5 +354,24 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       undefined,
     );
     assert.equal(ControlLabelStyleResolver.resolveLineLimit(createElement("i")), undefined);
+  });
+
+  await it("finds options by the characters typed in a row", () => {
+    const typeahead = new OptionTypeaheadController();
+    const labels = ["Newark", "New York", "Paris"];
+    assert.equal(typeahead.isTyping(), false);
+    assert.equal(typeahead.findMatch(labels, "p"), 2);
+    assert.equal(typeahead.isTyping(), true);
+    typeahead.reset();
+    assert.deepEqual(
+      ["n", "e", "w", " "].map((key) => typeahead.findMatch(labels, key)),
+      [0, 0, 0, 1],
+    );
+    // Another list starts over.
+    assert.equal(typeahead.findMatch(["Oslo", "Rome"], "r"), 1);
+
+    assert.equal(OptionTypeaheadController.isCharacter({ key: "é" }), true);
+    assert.equal(OptionTypeaheadController.isCharacter({ key: "Enter" }), false);
+    assert.equal(OptionTypeaheadController.isCharacter({ key: "c", metaKey: true }), false);
   });
 });

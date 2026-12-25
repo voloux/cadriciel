@@ -200,11 +200,16 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             Presets
           </TextPrimitive>
           {presets.map((preset) => {
-            const isSelected = state.range.start === preset.start && state.range.end === preset.end;
+            const presetRange = controller.resolvePresetRange(preset);
+            const isUnavailable = presetRange === null;
+            const isSelected =
+              presetRange !== null &&
+              presetRange.start === state.range.start &&
+              presetRange.end === state.range.end;
             return (
               <DateRangeActionButton
                 ariaPressed={isSelected}
-                disabled={isDisabled}
+                disabled={isDisabled || isUnavailable}
                 key={preset.id}
                 label={preset.label}
                 onPress={() => {
@@ -231,7 +236,10 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   fontSize: tokens.typography.xs.fontSize,
                   fontWeight: isSelected ? weights.semibold : weights.regular,
                   textAlign: "start",
-                  cursor: isDisabled ? "not-allowed" : "pointer",
+                  cursor: isDisabled || isUnavailable ? "not-allowed" : "pointer",
+                  // A disabled picker is faded as a whole.
+                  opacity:
+                    isUnavailable && !isDisabled ? config.interaction.disabledOpacity : undefined,
                   width: "100%",
                 }}
                 testId={prefix !== undefined ? `${prefix}preset-${preset.id}` : undefined}

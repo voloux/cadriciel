@@ -1,6 +1,7 @@
 import { CalendarGridBuilder, TemporalModel } from "@voloux/ui/core";
 
 import { calendarMonthNames } from "../constants/calendar_month_names.js";
+import { clampIsoDate } from "../utils/clamp_iso_date.js";
 import { formatIsoDate } from "../utils/format_iso_date.js";
 import { parseIsoDate } from "../utils/parse_iso_date.js";
 import { resolveInitialYearMonth } from "../utils/resolve_initial_year_month.js";
@@ -42,13 +43,17 @@ export class CalendarModel extends TemporalModel {
     const uncontrolledSelected = options.defaultValue ?? null;
     const selectedDate = isSelectedControlled ? (options.value ?? null) : uncontrolledSelected;
     const todayIso = resolveTodayIso(options.todayDate);
-    const initialYm = resolveInitialYearMonth(options.year, options.month, selectedDate, todayIso);
+    // Without a selection, the calendar starts at today, or at the nearest day that can be chosen.
+    const startIso = clampIsoDate(todayIso, options.minDate, options.maxDate);
+    const initialYm = resolveInitialYearMonth(options.year, options.month, selectedDate, startIso);
     const activeYear = options.year ?? initialYm.year;
     const activeMonth = options.month ?? initialYm.month;
     const isViewControlled = options.view !== undefined;
     const internalView = options.defaultView ?? "month";
     const activeView = isViewControlled ? (options.view ?? "month") : internalView;
-    const focusedIso = selectedDate ?? formatIsoDate(activeYear, activeMonth, 1);
+    const firstOfMonth = formatIsoDate(activeYear, activeMonth, 1);
+    const focusedIso =
+      selectedDate ?? (startIso.startsWith(firstOfMonth.slice(0, 8)) ? startIso : firstOfMonth);
 
     const grid = CalendarGridBuilder.createCalendarGrid({
       year: activeYear,

@@ -33,6 +33,7 @@ import {
   DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  OptionTypeaheadController,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -64,6 +65,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
   const containerRef = useRef<unknown>(null);
   const triggerRef = useRef<unknown>(null);
   const openingPress = useOpeningPress();
+  const searchRef = useRef<unknown>(null);
   const searchComposingRef = useRef(false);
 
   const isControlled = props.value !== undefined;
@@ -182,12 +184,18 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
 
   const handleKeyDown = useCallback(
     (event: SelectKeyEvent): void => {
+      const isCharacter = event.key !== " " && OptionTypeaheadController.isCharacter(event);
+      if (searchable && state.open && isCharacter) {
+        // With the focus, the search field gets the character that is being typed as well.
+        DomInteractionController.focusDomElement(searchRef.current);
+        return;
+      }
       controller.handleKeyDown(event, {
         triggerNode: triggerRef.current,
         onSelectionFeedback: triggerSelectionFeedback,
       });
     },
-    [controller, triggerSelectionFeedback],
+    [controller, searchable, state.open, triggerSelectionFeedback],
   );
 
   const handleSearchChange = useCallback(
@@ -560,6 +568,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                   }}
                   onKeyDown={handleSearchKeyDown}
                   placeholder={props.searchPlaceholder ?? messages.searchPlaceholder}
+                  ref={searchRef}
                   style={{
                     flex: 1,
                     borderWidth: 0,

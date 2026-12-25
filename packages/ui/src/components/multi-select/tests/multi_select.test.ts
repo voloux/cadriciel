@@ -216,4 +216,115 @@ await describe("MultiSelect", async () => {
       tree.unmount();
     }
   });
+
+  await it("is operated from its button: open, highlight, tick, and stay open", () => {
+    const picks: Array<readonly string[]> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          options: TAG_OPTIONS,
+          testId: "keys",
+          onChange: (next: readonly string[]) => {
+            picks.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("keys-trigger");
+      DomTestController.dispatchKey(trigger, "Enter");
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+      assert.equal(picks.length, 0);
+
+      DomTestController.dispatchKey(trigger, "ArrowDown");
+      DomTestController.dispatchKey(trigger, "Enter");
+      DomTestController.dispatchKey(trigger, "ArrowDown");
+      DomTestController.dispatchKey(trigger, " ");
+      assert.deepEqual(picks.at(-1), ["ts", "node"]);
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+      // A key on another button of the control only presses that button.
+      const selectAll = tree.getByTestId("keys-select-all");
+      DomTestController.dispatchKey(selectAll, "Enter");
+      assert.equal(picks.at(-1)?.length, 4);
+      assert.equal(picks.length, 3);
+
+      // From there, the arrow keys go on in the list.
+      act(() => {
+        selectAll.focus();
+      });
+      DomTestController.dispatchKey(selectAll, "ArrowDown");
+      assert.ok(document.activeElement === trigger);
+
+      DomTestController.dispatchKey(trigger, "Escape");
+      assert.equal(trigger.getAttribute("aria-expanded"), "false");
+      assert.equal(picks.length, 3);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("removes the chip whose button has the focus with Backspace or Delete", () => {
+    const picks: Array<readonly string[]> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          options: TAG_OPTIONS,
+          defaultValue: ["react", "ts", "node"],
+          testId: "chips",
+          onChange: (next: readonly string[]) => {
+            picks.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      DomTestController.dispatchKey(tree.getByTestId("chips-chip-remove-react"), "Backspace");
+      assert.deepEqual(picks.at(-1), ["ts", "node"]);
+      DomTestController.dispatchKey(tree.getByTestId("chips-chip-remove-ts"), "Delete");
+      assert.deepEqual(picks.at(-1), ["node"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("types into the search field, or jumps to a match without one", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, { options: TAG_OPTIONS, testId: "search" }),
+        createElement(MultiSelect, { options: TAG_OPTIONS, searchable: false, testId: "plain" }),
+      ),
+    );
+
+    try {
+      const searchTrigger = tree.getByTestId("search-trigger");
+      act(() => {
+        searchTrigger.focus();
+      });
+      DomTestController.dispatchKey(searchTrigger, "n");
+      assert.ok(document.activeElement === tree.getByTestId("search-search"));
+
+      const plainTrigger = tree.getByTestId("plain-trigger");
+      act(() => {
+        plainTrigger.focus();
+      });
+      DomTestController.dispatchKey(plainTrigger, "n");
+      assert.ok(document.activeElement === plainTrigger);
+      assert.equal(plainTrigger.getAttribute("aria-expanded"), "true");
+      assert.equal(
+        plainTrigger.getAttribute("aria-activedescendant"),
+        tree.getByTestId("plain-option-node").id,
+      );
+    } finally {
+      tree.unmount();
+    }
+  });
 });

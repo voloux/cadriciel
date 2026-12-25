@@ -1,6 +1,6 @@
-import { useCallback, useContext, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { InputModalityController, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -28,6 +28,7 @@ import {
   BorderStyleResolver,
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
+  DomInteractionController,
   InputSurfaceStyleResolver,
   PillRadiusResolver,
 } from "../../../shared/index.js";
@@ -65,6 +66,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const popoverId = useId();
   const containerRef = useRef<unknown>(null);
   const triggerRef = useRef<unknown>(null);
+  const returnFocusRef = useRef<unknown>(null);
   const isRtl = direction === "rtl";
 
   const modelOptions = {
@@ -108,6 +110,18 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const { minDate, maxDate, todayDate } = props;
   const onChange = useFormFieldChange(props.onChange);
   useFormFieldValue(state.selectedIso, state.inputFocused);
+
+  // The calendar takes the focus when it opens. Afterwards it goes back to the text that was being
+  // typed, or to the button: in the text field, a finger would get the on-screen keyboard.
+  useLayoutEffect(() => {
+    if (state.open) {
+      const isTyping =
+        controller.getState().inputFocused && InputModalityController.isKeyboardActive();
+      returnFocusRef.current = isTyping
+        ? DomInteractionController.getActiveElement(containerRef.current)
+        : triggerRef.current;
+    }
+  }, [controller, state.open]);
 
   const panelPosition = useAnchoredPanel({
     anchorRef: containerRef,
@@ -273,6 +287,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             controller.handleToggle({
               disabled: isDisabled,
               readOnly: isReadOnly,
+              triggerNode: triggerRef.current,
               onHaptic: haptics.trigger,
             });
           }}
@@ -307,7 +322,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
         <AnchoredPanel onRequestClose={closeOverlay} position={panelPosition}>
           <Box
             onKeyDown={(event) => {
-              controller.handlePopoverKeyDown(event, triggerRef.current);
+              controller.handlePopoverKeyDown(event, returnFocusRef.current);
             }}
           >
             <SurfaceFrame
@@ -356,13 +371,14 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     return (
                       <DatePickerActionButton
                         ariaPressed={isPresetSelected}
+                        disabled={controller.isDateDisabled(preset.value)}
                         key={`${preset.label}-${preset.value}`}
                         label={preset.label}
                         onPress={() => {
                           controller.handleSelectDate(preset.value, {
                             disabled: isDisabled,
                             readOnly: isReadOnly,
-                            triggerNode: triggerRef.current,
+                            returnNode: returnFocusRef.current,
                             onChange,
                             onHaptic: haptics.trigger,
                           });
@@ -405,6 +421,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
               ) : null}
 
               <Calendar
+                autoFocus={state.open}
                 calendar={resolvedCalendar}
                 disabledDates={props.disabledDates}
                 embedded
@@ -420,7 +437,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                   controller.handleSelectDate(isoDate, {
                     disabled: isDisabled,
                     readOnly: isReadOnly,
-                    triggerNode: triggerRef.current,
+                    returnNode: returnFocusRef.current,
                     onChange,
                     onHaptic: haptics.trigger,
                   });
@@ -448,12 +465,13 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                 }}
               >
                 <DatePickerActionButton
+                  disabled={controller.isDateDisabled(state.todayIso)}
                   label={messages.today}
                   onPress={() => {
                     controller.handleToday({
                       disabled: isDisabled,
                       readOnly: isReadOnly,
-                      triggerNode: triggerRef.current,
+                      returnNode: returnFocusRef.current,
                       onChange,
                       onHaptic: haptics.trigger,
                     });
@@ -481,7 +499,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     controller.handleClear({
                       disabled: isDisabled,
                       readOnly: isReadOnly,
-                      triggerNode: triggerRef.current,
+                      returnNode: returnFocusRef.current,
                       onChange,
                       onHaptic: haptics.trigger,
                     });
