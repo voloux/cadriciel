@@ -23,6 +23,8 @@ export class TabsStyleResolver {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: options.isVertical ? "row" : "column",
+      // Without room beside vertical tabs, their panel moves below them.
+      flexWrap: options.isVertical ? "wrap" : undefined,
       gap: options.tokens.spacing["3"] ?? 12,
       width: options.fullWidth ? "100%" : undefined,
       boxSizing: "border-box",

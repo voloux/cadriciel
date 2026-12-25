@@ -170,8 +170,22 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
     return base;
   }, [uiFontFamily, props.style]);
 
-  const showWrite = activeMode === "write" || activeMode === "split";
-  const showPreview = activeMode === "preview" || activeMode === "split";
+  const isSplit = activeMode === "split";
+  const showWrite = activeMode === "write" || isSplit;
+  const showPreview = activeMode === "preview" || isSplit;
+  const lineWidth = BorderStyleResolver.resolveWidth(tokens);
+  // Beside the editor the preview shows its left line, and below it its top line. The other one
+  // lies outside of the box around both, which cuts it off.
+  const dividerStyle: PrimitiveStyle = {
+    borderWidth: 0,
+    borderInlineStartWidth: lineWidth,
+    borderTopWidth: lineWidth,
+    borderStyle: "solid",
+    borderInlineStartColor: fieldTokens.borderSubtle,
+    borderTopColor: fieldTokens.borderSubtle,
+    marginInlineStart: -lineWidth,
+    marginTop: -lineWidth,
+  };
   const charCountLabel = controller.formatCharCountLabel();
   const surfaceState = controller.deriveSurfaceState();
   const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
@@ -328,18 +342,16 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
         <Box
           style={{
             display: "grid",
-            gridTemplateColumns: activeMode === "split" ? "1fr 1fr" : "1fr",
+            gridTemplateColumns: isSplit
+              ? `repeat(auto-fit, minmax(min(100%, ${String(TextScaleResolver.resolveRoom(tokens, 220))}px), 1fr))`
+              : "minmax(0, 1fr)",
             minHeight: 140,
+            overflow: "hidden",
           }}
         >
           {showWrite ? (
             <Box
               style={{
-                borderWidth: 0,
-                borderInlineEndWidth:
-                  activeMode === "split" ? BorderStyleResolver.resolveWidth(tokens) : 0,
-                borderStyle: "solid",
-                borderInlineEndColor: fieldTokens.borderSubtle,
                 animation: reducedMotion
                   ? undefined
                   : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
@@ -397,6 +409,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
           {showPreview ? (
             <Box
               style={{
+                ...(isSplit ? dividerStyle : undefined),
                 animation: reducedMotion
                   ? undefined
                   : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",

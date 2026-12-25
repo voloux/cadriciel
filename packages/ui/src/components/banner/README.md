@@ -41,5 +41,6 @@ _Source: `packages/ui/src/components/banner/types/banner_props.ts`._
 
 - **Architecture and state:** Separates state in `BannerModel` and behavior in `BannerController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.press`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Narrow containers:** Where the text would get too narrow beside the action, the action moves below it.
 - **Accessibility and keyboard support:** Automatically exposes `role="status"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

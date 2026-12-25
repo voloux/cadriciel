@@ -71,6 +71,7 @@ export function Banner(props: BannerProps): ReactElement | null {
   }, [onAction, tactile]);
 
   const isDismissible = props.dismissible === true;
+  const hasAction = props.actionLabel !== undefined && props.actionLabel.length > 0;
   const swipe = useSwipeGesture({
     axis: "horizontal",
     enabled: isDismissible && !dismissed,
@@ -86,7 +87,7 @@ export function Banner(props: BannerProps): ReactElement | null {
       alignItems: "center",
       justifyContent: "space-between",
       width: "100%",
-      gap: tokens.spacing["3"] ?? 12,
+      gap: (hasAction ? tokens.spacing["2"] : tokens.spacing["3"]) ?? 8,
       paddingInline: tokens.spacing["4"] ?? 16,
       paddingBlock: tokens.spacing["3"] ?? 12,
       borderWidth: 0,
@@ -103,7 +104,7 @@ export function Banner(props: BannerProps): ReactElement | null {
       return { ...base, ...props.style };
     }
     return base;
-  }, [tokens, schemeTokens, emphasis, ramp.step6, props.style]);
+  }, [tokens, schemeTokens, emphasis, ramp.step6, hasAction, props.style]);
 
   if (!dismissCollapsible.isMounted) {
     return null;
@@ -187,6 +188,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                 alignItems: "center",
                 gap: tokens.spacing["3"] ?? 12,
                 flex: 1,
+                minWidth: 0,
               }}
             >
               <Box
@@ -194,6 +196,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
+                  flexShrink: 0,
                   color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                 }}
               >
@@ -209,158 +212,172 @@ export function Banner(props: BannerProps): ReactElement | null {
               <Box
                 style={{
                   display: "flex",
-                  flexDirection: "column",
-                  gap: tokens.spacing["0.5"] ?? 2,
+                  flexDirection: "row",
+                  // Without room beside the text, the action moves below it.
+                  flexWrap: "wrap",
+                  alignItems: "center",
                   flex: 1,
+                  minWidth: 0,
+                  columnGap: tokens.spacing["3"] ?? 12,
+                  rowGap: tokens.spacing["2"] ?? 8,
                 }}
               >
-                <TextPrimitive
-                  as="span"
+                <Box
                   style={{
-                    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                    fontSize: tokens.typography.sm.fontSize,
-                    lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                    color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foreground,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: tokens.spacing["0.5"] ?? 2,
+                    flexGrow: 1,
+                    flexShrink: 1,
+                    flexBasis: TextScaleResolver.resolveRoom(tokens, 160),
+                    minWidth: 0,
                   }}
                 >
-                  {props.title}
-                </TextPrimitive>
-                {props.description !== undefined && props.description.length > 0 ? (
                   <TextPrimitive
                     as="span"
                     style={{
                       fontFamily:
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                      fontSize: tokens.typography.xs.fontSize,
-                      lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                      color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
+                      fontSize: tokens.typography.sm.fontSize,
+                      lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
+                      color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foreground,
                     }}
                   >
-                    {props.description}
+                    {props.title}
                   </TextPrimitive>
-                ) : null}
-              </Box>
-            </Box>
-            <Box
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-                gap: tokens.spacing["2"] ?? 8,
-              }}
-            >
-              {props.actionLabel !== undefined && props.actionLabel.length > 0 ? (
-                <PressablePrimitive
-                  onBlur={() => {
-                    controller.handleBlur("action");
-                  }}
-                  onFocus={() => {
-                    controller.handleFocus("action", focusModality.shouldShowFocusRing());
-                  }}
-                  onHoverIn={() => {
-                    controller.handleHoverIn("action");
-                  }}
-                  onHoverOut={() => {
-                    controller.handleHoverOut("action");
-                  }}
-                  onPress={handleAction}
-                  onPressIn={() => {
-                    controller.handlePressIn("action");
-                  }}
-                  onPressOut={() => {
-                    controller.handlePressOut("action");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    height: TextScaleResolver.resolveRoom(tokens, 30),
-                    paddingInline: tokens.spacing["2.5"] ?? 10,
-                    paddingBlock: tokens.spacing["1"] ?? 4,
-                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                    ...BorderStyleResolver.resolve(tokens, schemeTokens, ramp.step8),
-                    ...(emphasis === "solid" ? { borderColor: ramp.onSolid } : undefined),
-                    outlineStyle: "none",
-                    backgroundColor: actionBg,
-                    boxShadow: focusedBtn === "action" ? focusRingShadow : undefined,
-                    color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
-                    fontSize: tokens.typography.xs.fontSize,
-                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                    transform:
-                      pressedBtn === "action" && !isMotionReduced ? pressedTransform : "scale(1)",
-                    transition: !isMotionReduced
-                      ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                      : undefined,
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-action` : undefined}
-                  type="button"
-                >
-                  <TextPrimitive
-                    as="span"
+                  {props.description !== undefined && props.description.length > 0 ? (
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                        fontSize: tokens.typography.xs.fontSize,
+                        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                        color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {props.description}
+                    </TextPrimitive>
+                  ) : null}
+                </Box>
+                {hasAction ? (
+                  <PressablePrimitive
+                    onBlur={() => {
+                      controller.handleBlur("action");
+                    }}
+                    onFocus={() => {
+                      controller.handleFocus("action", focusModality.shouldShowFocusRing());
+                    }}
+                    onHoverIn={() => {
+                      controller.handleHoverIn("action");
+                    }}
+                    onHoverOut={() => {
+                      controller.handleHoverOut("action");
+                    }}
+                    onPress={handleAction}
+                    onPressIn={() => {
+                      controller.handlePressIn("action");
+                    }}
+                    onPressOut={() => {
+                      controller.handlePressOut("action");
+                    }}
                     style={{
-                      fontFamily:
-                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      height: TextScaleResolver.resolveRoom(tokens, 30),
+                      paddingInline: tokens.spacing["2.5"] ?? 10,
+                      paddingBlock: tokens.spacing["1"] ?? 4,
+                      borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                      ...BorderStyleResolver.resolve(tokens, schemeTokens, ramp.step8),
+                      ...(emphasis === "solid" ? { borderColor: ramp.onSolid } : undefined),
+                      outlineStyle: "none",
+                      backgroundColor: actionBg,
+                      boxShadow: focusedBtn === "action" ? focusRingShadow : undefined,
+                      color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
                       fontSize: tokens.typography.xs.fontSize,
                       fontWeight: FontWeightStyleResolver.resolve(
                         config.typography.weights.semibold,
                       ),
-                      color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
-                      ...UiLabelStyleResolver.resolveButton(config),
+                      transform:
+                        pressedBtn === "action" && !isMotionReduced ? pressedTransform : "scale(1)",
+                      transition: !isMotionReduced
+                        ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                        : undefined,
                     }}
+                    testId={props.testId !== undefined ? `${props.testId}-action` : undefined}
+                    type="button"
                   >
-                    {props.actionLabel}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              ) : null}
-              {props.dismissible === true ? (
-                <PressablePrimitive
-                  ariaLabel={`Dismiss ${props.title}`}
-                  onBlur={() => {
-                    controller.handleBlur("dismiss");
-                  }}
-                  onFocus={() => {
-                    controller.handleFocus("dismiss", focusModality.shouldShowFocusRing());
-                  }}
-                  onHoverIn={() => {
-                    controller.handleHoverIn("dismiss");
-                  }}
-                  onHoverOut={() => {
-                    controller.handleHoverOut("dismiss");
-                  }}
-                  onPress={handleDismiss}
-                  onPressIn={() => {
-                    controller.handlePressIn("dismiss");
-                  }}
-                  onPressOut={() => {
-                    controller.handlePressOut("dismiss");
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: TextScaleResolver.resolveRoom(tokens, 28),
-                    height: TextScaleResolver.resolveRoom(tokens, 28),
-                    padding: 0,
-                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-                    borderWidth: 0,
-                    outlineStyle: "none",
-                    backgroundColor: dismissBg,
-                    boxShadow: focusedBtn === "dismiss" ? focusRingShadow : undefined,
-                    color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
-                    transform:
-                      pressedBtn === "dismiss" && !isMotionReduced ? pressedTransform : "scale(1)",
-                    transition: !isMotionReduced
-                      ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                      : undefined,
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-dismiss` : undefined}
-                  type="button"
-                >
-                  <Icon name="x-lg" size="md" />
-                </PressablePrimitive>
-              ) : null}
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily:
+                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                        fontSize: tokens.typography.xs.fontSize,
+                        fontWeight: FontWeightStyleResolver.resolve(
+                          config.typography.weights.semibold,
+                        ),
+                        color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
+                        ...UiLabelStyleResolver.resolveButton(config),
+                      }}
+                    >
+                      {props.actionLabel}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                ) : null}
+              </Box>
             </Box>
+            {props.dismissible === true ? (
+              <PressablePrimitive
+                ariaLabel={`Dismiss ${props.title}`}
+                onBlur={() => {
+                  controller.handleBlur("dismiss");
+                }}
+                onFocus={() => {
+                  controller.handleFocus("dismiss", focusModality.shouldShowFocusRing());
+                }}
+                onHoverIn={() => {
+                  controller.handleHoverIn("dismiss");
+                }}
+                onHoverOut={() => {
+                  controller.handleHoverOut("dismiss");
+                }}
+                onPress={handleDismiss}
+                onPressIn={() => {
+                  controller.handlePressIn("dismiss");
+                }}
+                onPressOut={() => {
+                  controller.handlePressOut("dismiss");
+                }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  width: TextScaleResolver.resolveRoom(tokens, 28),
+                  height: TextScaleResolver.resolveRoom(tokens, 28),
+                  padding: 0,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                  borderWidth: 0,
+                  outlineStyle: "none",
+                  backgroundColor: dismissBg,
+                  boxShadow: focusedBtn === "dismiss" ? focusRingShadow : undefined,
+                  color: emphasis === "solid" ? ramp.onSolid : schemeTokens.foregroundMuted,
+                  transform:
+                    pressedBtn === "dismiss" && !isMotionReduced ? pressedTransform : "scale(1)",
+                  transition: !isMotionReduced
+                    ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                    : undefined,
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-dismiss` : undefined}
+                type="button"
+              >
+                <Icon name="x-lg" size="md" />
+              </PressablePrimitive>
+            ) : null}
           </SurfaceFrame>
         </Box>
       </Box>

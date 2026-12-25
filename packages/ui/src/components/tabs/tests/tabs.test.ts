@@ -39,6 +39,23 @@ function roundCornersOf(orientation: "horizontal" | "vertical"): readonly string
   }
 }
 
+/** Whether the panel can go below the tabs, and from which width on it does. */
+function wrapOf(orientation: "horizontal" | "vertical"): readonly string[] {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(Tabs, { items: TAB_ITEMS, orientation, testId: "t" }),
+    ),
+  );
+  try {
+    const { flexBasis } = tree.getByTestId("t-panel-overview").style;
+    return [tree.getByTestId("t").style.flexWrap, flexBasis];
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("Tabs", async () => {
   await it("rounds underline tabs only on the sides away from the line", () => {
     assert.deepEqual(roundCornersOf("horizontal"), ["start-start", "start-end"]);
@@ -106,6 +123,11 @@ await describe("Tabs", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("moves the panel of vertical tabs below them where it would get too narrow", () => {
+    assert.deepEqual(wrapOf("vertical"), ["wrap", "160px"]);
+    assert.notEqual(wrapOf("horizontal")[0], "wrap");
   });
 
   await it("supports vertical orientation and glass variant in SSR", () => {

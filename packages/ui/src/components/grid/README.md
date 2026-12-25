@@ -21,7 +21,7 @@ export function Example() {
 
 | Name             | Type                                                            | Default     | Description                                                                |
 | ---------------- | --------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------- |
-| `columns`        | `number \| string`                                              | `undefined` | Column definitions configuring headers, widths, and cell rendering         |
+| `columns`        | `number \| string`                                              | `undefined` | Number of equal columns, or a `grid-template-columns` value                |
 | `minColumnWidth` | `number \| string`                                              | `undefined` | Configures min column width behavior                                       |
 | `gap`            | `number \| string`                                              | `undefined` | Space between children: pixels, a spacing step (`"3"`), or a size (`"md"`) |
 | `rowGap`         | `number \| string`                                              | `undefined` | Space between rows, in the same units as `gap`                             |

@@ -494,7 +494,14 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
           role="tabpanel"
           swipeDirections={panelSwipe.swipeDirections}
           style={{
-            flex: 1,
+            ...(isVertical
+              ? {
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  flexBasis: TextScaleResolver.resolveRoom(tokens, 160),
+                  minWidth: 0,
+                }
+              : { flex: 1 }),
             borderRadius: tokens.radii.md,
             touchAction: panelSwipe.touchAction,
             animation: panelAnimation,

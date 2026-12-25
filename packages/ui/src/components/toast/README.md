@@ -46,6 +46,7 @@ _Source: `packages/ui/src/components/toast/types/toast_props.ts`._
 
 - **Architecture and state:** Separates state in `ToastModel`, behavior in `ToastController`, and style resolution in `ToastPositionStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.toast`, `config.defaults.tokens`, `config.interaction.focusRing`, `config.layout.safeArea`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
+- **Narrow windows:** Where the text would get too narrow beside the action, the action moves below it.
 - **Accessibility and keyboard support:** Automatically exposes `role="region"`.
 - **Position:** Keeps the same distance to the edges of the window at every width, and stays clear of notches and home indicators unless `config.layout.safeArea` is `"none"`. With `style={{ position: "relative" }}` or `"static"`, the toasts are part of the page.
 - **React Native:** The root `VolouxProvider` draws the toasts above the app and above its open dialogs, so everything beside them stays usable.

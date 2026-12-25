@@ -536,6 +536,10 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
       delete viewStyle.flexBasis;
     }
     if (NativeFlowResolver.hugsContent(flow)) {
+      // A row that hugs its items has room for their own width, whatever they would grow from.
+      if (flow.axis === "row" && Number(viewStyle.flexGrow) > 0) {
+        delete viewStyle.flexBasis;
+      }
       delete viewStyle.flexGrow;
     }
     return viewStyle;

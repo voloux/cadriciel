@@ -154,6 +154,10 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
     this.model.clearFocusedCommentRowKey(rowKey);
   }
 
+  hasRoomForSplit(minimumSpan: number): boolean {
+    return this.model.hasRoomForSplit(minimumSpan);
+  }
+
   setSplitSpan(span: number): void {
     this.model.setSplitSpan(span);
   }

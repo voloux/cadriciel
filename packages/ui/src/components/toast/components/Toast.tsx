@@ -396,7 +396,16 @@ export function Toast(props: ToastProps): ReactElement | null {
   }
   // The cards follow the arrangement of the region, also when `style` changes it.
   const { display, flexDirection, alignItems, gap } = containerStyle;
-  const listStyle: PrimitiveStyle = { display, flexDirection, alignItems, gap };
+  const listStyle: PrimitiveStyle = {
+    display,
+    flexDirection,
+    alignItems,
+    gap,
+    // The region is as wide as its longest toast. On React Native, where text could not grow in
+    // such a box, it is as wide as the window allows.
+    minWidth: isInline ? undefined : "100%",
+    maxWidth: "100%",
+  };
   let toastAnimation: string | undefined;
   if (!reducedMotion) {
     if (isExiting) {

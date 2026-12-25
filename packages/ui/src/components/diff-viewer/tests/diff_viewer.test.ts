@@ -48,7 +48,42 @@ function countSpacers(onAddComment?: () => void): number {
   }
 }
 
+/** Whether a viewer of this width offers two columns, and whether it shows them. */
+function readColumns(width: number): { readonly offers: boolean; readonly shows: boolean } {
+  const view = DomTestController.renderWeb(createElement(VolouxProvider, null));
+  Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value: () => ({ x: 0, y: 0, left: 0, top: 0, right: width, bottom: 0, width, height: 0 }),
+  });
+  try {
+    view.rerender(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(DiffViewer, {
+          before: BEFORE_TEXT,
+          after: AFTER_TEXT,
+          defaultMode: "split",
+          testId: "diff",
+        }),
+      ),
+    );
+    return {
+      offers: view.query('[data-testid="diff-mode-split"]') !== null,
+      shows: view.query('[data-testid="diff-split-divider"]') !== null,
+    };
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+    view.unmount();
+  }
+}
+
 await describe("DiffViewer", async () => {
+  await it("shows two columns only where there is room for them", () => {
+    assert.deepEqual(readColumns(480), { offers: true, shows: true });
+    assert.deepEqual(readColumns(479), { offers: false, shows: false });
+  });
+
   await it("folds unchanged lines, expands them on click, toggles unified/split mode, and triggers inline comments", () => {
     const comments: Array<{ readonly side: string; readonly lineNumber: number }> = [];
 

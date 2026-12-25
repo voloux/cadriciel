@@ -44,5 +44,6 @@ _Source: `packages/ui/src/components/markdown-input/types/markdown_input_props.t
 
 - **Architecture and state:** Separates state in `MarkdownInputModel` and behavior in `MarkdownInputController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.input`, `config.layout.direction`, `config.motion.durationScale`, `config.motion.reducedMotion`, `config.typography.baseSize`, `config.typography.fontFamily` from the active `VolouxProvider` context.
+- **Narrow containers:** Where the editor and its preview do not fit side by side, the preview stands below the editor.
 - **Accessibility and keyboard support:** Automatically exposes `role="tab"`, `role="tablist"`, `role="toolbar"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

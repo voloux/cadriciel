@@ -40,5 +40,6 @@ _Source: `packages/ui/src/components/diff-viewer/types/diff_viewer_props.ts`._
 
 - **Architecture and state:** Separates state in `DiffViewerModel`, behavior in `DiffViewerController`, and style resolution in `DiffViewerStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Narrow containers:** Without room for two columns of code, the changed lines stand below each other and the choice of the mode is hidden.
 - **Accessibility and keyboard support:** Automatically exposes `role="radio"`, `role="radiogroup"`, `role="region"`, `role="separator"`, `role="status"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

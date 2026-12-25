@@ -17,6 +17,8 @@ import {
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
+const noop = (): void => {};
+
 function drawToast(safeArea: "auto" | "none", style?: PrimitiveStyle): string {
   return DomTestController.renderSsr(
     createElement(
@@ -270,13 +272,52 @@ await describe("Toast", async () => {
 
     const floating = drawToast("auto");
     assert.ok(floating.includes("translateX(-50%)"));
+    assert.ok(floating.includes("min-width:100%"));
     assert.ok(floating.includes("env(safe-area-inset-bottom"));
     assert.ok(!floating.includes("env(safe-area-inset-top"));
     assert.ok(!drawToast("none").includes("env(safe-area-inset"));
 
     const inline = drawToast("auto", { position: "relative" });
     assert.ok(!inline.includes("translateX(-50%)"));
+    assert.ok(!inline.includes("min-width:100%"));
     assert.ok(!inline.includes("env(safe-area-inset"));
+  });
+
+  await it("moves its actions below a text that would get too narrow beside them", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Toast, {
+          portalDisabled: true,
+          testId: "toast",
+          items: [
+            { id: "done", title: "Saved", tone: "success", actionLabel: "Open", onUndo: noop },
+            { id: "busy", title: "Saving", tone: "loading" },
+          ],
+        }),
+      ),
+    );
+    try {
+      const actions = tree.getByTestId("toast-action-done").parentElement;
+      assert.ok(actions === tree.getByTestId("toast-undo-done").parentElement);
+      const row = actions?.parentElement;
+      const text = row?.querySelector<HTMLElement>(":scope > div");
+      assert.equal(row?.style.flexWrap, "wrap");
+      assert.equal(text?.style.flexBasis, "160px");
+      assert.equal(text.textContent, "Saved");
+      assert.ok(!row.contains(tree.getByTestId("toast-dismiss-done")));
+
+      const [iconRoom, spinnerRoom] = ["done", "busy"].map(
+        (id) =>
+          tree.getByTestId(`toast-item-${id}`).querySelector<HTMLElement>('[aria-hidden="true"]')
+            ?.style.width,
+      );
+      assert.equal(iconRoom, "18px");
+      assert.equal(spinnerRoom, iconRoom, "titles stay in line when a loading toast ends");
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("deduplicates toast items by id and invokes inline onUndo", () => {

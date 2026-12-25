@@ -22,6 +22,7 @@ export class DiffViewerModel extends BaseModel<DiffViewerState> {
       focusedCommentRowKey: null,
       splitPercent: DiffViewerModel.DEFAULT_SPLIT_PERCENT,
       splitSpan: DiffViewerModel.DEFAULT_SPLIT_SPAN,
+      isSplitSpanMeasured: false,
       activeHunkIndex: null,
       commentDragRange: null,
     });
@@ -112,9 +113,15 @@ export class DiffViewerModel extends BaseModel<DiffViewerState> {
 
   setSplitSpan(span: number): void {
     const current = this.getState();
-    if (span > 0 && current.splitSpan !== span) {
-      this.setState({ ...current, splitSpan: span });
+    if (span > 0) {
+      this.setState({ ...current, splitSpan: span, isSplitSpanMeasured: true });
     }
+  }
+
+  /** Whether two columns fit, which is assumed until the width is known. */
+  hasRoomForSplit(minimumSpan: number): boolean {
+    const { splitSpan, isSplitSpanMeasured } = this.getState();
+    return !isSplitSpanMeasured || splitSpan >= minimumSpan;
   }
 
   setSplitPercentFromPx(px: number): number {

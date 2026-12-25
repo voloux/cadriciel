@@ -66,6 +66,31 @@ await describe("Banner", async () => {
     }
   });
 
+  await it("moves its action below a text that would get too narrow beside it", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Banner, {
+          actionLabel: "Details",
+          dismissible: true,
+          testId: "banner",
+          title: "Scheduled maintenance",
+        }),
+      ),
+    );
+    try {
+      const row = view.getByTestId("banner-action").parentElement;
+      const text = row?.querySelector<HTMLElement>(":scope > div");
+      assert.equal(row?.style.flexWrap, "wrap");
+      assert.equal(text?.style.flexBasis, "160px");
+      assert.equal(text.textContent, "Scheduled maintenance");
+      assert.ok(!row.contains(view.getByTestId("banner-dismiss")));
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders SSR markup with role=status", () => {
     const html = DomTestController.renderSsr(
       createElement(

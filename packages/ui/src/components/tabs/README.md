@@ -44,5 +44,6 @@ _Source: `packages/ui/src/components/tabs/types/tabs_props.ts`._
 
 - **Architecture and state:** Separates state in `TabsModel`, behavior in `TabsController`, and style resolution in `TabsStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.tabs`, `config.geometry.concentricRadius`, `config.interaction.dragAndDrop`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.preventWeightShift` from the active `VolouxProvider` context.
+- **Narrow containers:** Where the panel would get too narrow beside vertical tabs, it moves below them.
 - **Accessibility and keyboard support:** Automatically exposes `role="tab"`, `role="tablist"`, `role="tabpanel"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

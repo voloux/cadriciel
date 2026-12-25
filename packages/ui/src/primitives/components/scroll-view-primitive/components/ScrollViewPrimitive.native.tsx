@@ -41,7 +41,10 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
 
   const [, controller] = useMvcController(() => new ScrollViewPrimitiveController());
 
-  const scrollsBothWays = minContentWidth !== undefined && horizontal !== true;
+  const isWide = minContentWidth !== undefined;
+  const scrollsBothWays = isWide && horizontal !== true;
+  // The parts of wide content share its width, all others stand next to each other in a row.
+  const isRow = horizontal === true && !isWide;
   const area = useNativeScrollArea(horizontal === true ? "horizontal" : "vertical");
   const innerArea = useNativeScrollArea("horizontal");
   const { onScroll: trackScroll } = area.handlers;
@@ -131,11 +134,11 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
   const layoutStyle = useMemo(
     () =>
       ScrollViewPrimitiveController.resolveNativeLayoutStyle(
-        horizontal,
+        isRow,
         style,
         contentStyle !== undefined,
       ),
-    [horizontal, style, contentStyle],
+    [isRow, style, contentStyle],
   );
   // The content is at least as long as the box that scrolls it.
   const contentLayoutStyle = useMemo(() => ({ flexGrow: 1, ...contentStyle }), [contentStyle]);
@@ -155,6 +158,36 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
     </ContentLayout>
   );
 
+  const wideContent = isWide ? (
+    <ScrollView
+      alwaysBounceHorizontal={false}
+      // Without a width of their own, the rows of a table would each get a different one.
+      contentContainerStyle={{
+        ...(scrollsBothWays ? undefined : nativeContentStyle),
+        flexDirection: "column",
+        width: Math.max(frameWidth, minContentWidth),
+      }}
+      horizontal
+      keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
+      scrollEnabled={innerArea.scrollEnabled}
+      scrollEventThrottle={16}
+      showsHorizontalScrollIndicator={showIndicator}
+      {...innerArea.handlers}
+      {...(scrollsBothWays
+        ? undefined
+        : { accessibilityLabel: ariaLabel, nativeID: id, ref, style: nativeStyle, testID: testId })}
+      onLayout={handleFrameLayout}
+      onScroll={handleHorizontalScroll}
+    >
+      {content}
+    </ScrollView>
+  ) : null;
+
+  if (wideContent !== null && !scrollsBothWays) {
+    return wideContent;
+  }
+
   return (
     <ScrollView
       accessibilityLabel={ariaLabel}
@@ -173,29 +206,7 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
       {...area.handlers}
       onScroll={handleScroll}
     >
-      {scrollsBothWays ? (
-        <ScrollView
-          alwaysBounceHorizontal={false}
-          // Without a width of their own, the rows of a table would each get a different one.
-          contentContainerStyle={{
-            flexDirection: "column",
-            width: Math.max(frameWidth, minContentWidth),
-          }}
-          horizontal
-          keyboardShouldPersistTaps="handled"
-          nestedScrollEnabled
-          scrollEnabled={innerArea.scrollEnabled}
-          scrollEventThrottle={16}
-          showsHorizontalScrollIndicator={showIndicator}
-          {...innerArea.handlers}
-          onLayout={handleFrameLayout}
-          onScroll={handleHorizontalScroll}
-        >
-          {content}
-        </ScrollView>
-      ) : (
-        content
-      )}
+      {wideContent ?? content}
     </ScrollView>
   );
 }

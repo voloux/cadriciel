@@ -11,8 +11,8 @@ export interface ScrollViewPrimitiveProps {
   readonly style?: PrimitiveStyle | undefined;
   readonly contentStyle?: PrimitiveStyle | undefined;
   /**
-   * The width that content needs which scrolls both ways, such as a wide table. A scroll view of
-   * React Native only scrolls one way, so the content goes into a second one there.
+   * The width that the content needs at least, such as a wide table. A scroll view of React Native
+   * only scrolls one way, so content that scrolls both ways goes into a second one there.
    */
   readonly minContentWidth?: number | undefined;
   readonly id?: string | undefined;

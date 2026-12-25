@@ -39,7 +39,9 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
   const modeButtonRefs = useRef<Record<DiffViewerMode, unknown>>({ unified: null, split: null });
   const [activeModeElement, setActiveModeElement] = useState<unknown>(null);
 
-  const activeMode = controller.getActiveMode();
+  // Two columns of code need room. Without it the lines stand below each other in either mode.
+  const canSplit = controller.hasRoomForSplit(TextScaleResolver.resolveRoom(tokens, 480));
+  const activeMode = canSplit ? controller.getActiveMode() : "unified";
   const modeIndicator = useSlidingIndicator({
     containerRef: modeGroupRef,
     activeElement: activeModeElement,
@@ -179,76 +181,77 @@ export function DiffViewer(props: DiffViewerProps): ReactElement {
             </Box>
           </Box>
 
-          <Box
-            ariaLabel="Diff view mode"
-            ref={modeGroupRef}
-            role="radiogroup"
-            style={styles.modeGroupStyle}
-          >
+          {canSplit ? (
             <Box
-              ariaHidden
-              style={{
-                ...styles.modeIndicatorBaseStyle,
-                opacity: modeIndicator.ready ? 1 : 0,
-                transform: modeIndicator.indicatorStyle.transform,
-                width: modeIndicator.indicatorStyle.width,
-                height: modeIndicator.indicatorStyle.height,
-                transition: modeIndicator.indicatorStyle.transition,
-              }}
-            />
-            {(["unified", "split"] as const).map((modeOption) => {
-              const selected = activeMode === modeOption;
-              return (
-                <PressablePrimitive
-                  key={modeOption}
-                  ariaChecked={selected}
-                  onKeyDown={(event) => {
-                    controller.handleModeKeyDown(event, modeOption, modeButtonRefs.current, {
-                      onHaptic: tactile.trigger,
-                      onModeChange: props.onModeChange,
-                      onActiveElementChange: setActiveModeElement,
-                    });
-                  }}
-                  onPress={() => {
-                    controller.selectMode(modeOption, {
-                      onHaptic: tactile.trigger,
-                      onModeChange: props.onModeChange,
-                      onActiveElementChange: setActiveModeElement,
-                      modeNode: modeButtonRefs.current[modeOption],
-                    });
-                  }}
-                  ref={(node) => {
-                    modeButtonRefs.current[modeOption] = node;
-                    if (selected && node !== null && node !== activeModeElement) {
-                      setActiveModeElement(node);
+              ariaLabel="Diff view mode"
+              ref={modeGroupRef}
+              role="radiogroup"
+              style={styles.modeGroupStyle}
+            >
+              <Box
+                ariaHidden
+                style={{
+                  ...styles.modeIndicatorBaseStyle,
+                  opacity: modeIndicator.ready ? 1 : 0,
+                  transform: modeIndicator.indicatorStyle.transform,
+                  width: modeIndicator.indicatorStyle.width,
+                  height: modeIndicator.indicatorStyle.height,
+                  transition: modeIndicator.indicatorStyle.transition,
+                }}
+              />
+              {(["unified", "split"] as const).map((modeOption) => {
+                const selected = activeMode === modeOption;
+                return (
+                  <PressablePrimitive
+                    key={modeOption}
+                    ariaChecked={selected}
+                    onKeyDown={(event) => {
+                      controller.handleModeKeyDown(event, modeOption, modeButtonRefs.current, {
+                        onHaptic: tactile.trigger,
+                        onModeChange: props.onModeChange,
+                        onActiveElementChange: setActiveModeElement,
+                      });
+                    }}
+                    onPress={() => {
+                      controller.selectMode(modeOption, {
+                        onHaptic: tactile.trigger,
+                        onModeChange: props.onModeChange,
+                        onActiveElementChange: setActiveModeElement,
+                        modeNode: modeButtonRefs.current[modeOption],
+                      });
+                    }}
+                    ref={(node) => {
+                      modeButtonRefs.current[modeOption] = node;
+                      if (selected && node !== null && node !== activeModeElement) {
+                        setActiveModeElement(node);
+                      }
+                    }}
+                    role="radio"
+                    style={styles.resolveModeButtonStyle(selected, modeIndicator.ready)}
+                    testId={
+                      props.testId !== undefined ? `${props.testId}-mode-${modeOption}` : undefined
                     }
-                  }}
-                  role="radio"
-                  style={styles.resolveModeButtonStyle(selected, modeIndicator.ready)}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-mode-${modeOption}` : undefined
-                  }
-                  type="button"
-                >
-                  <TextPrimitive as="span" style={styles.resolveModeButtonTextStyle(selected)}>
-                    {modeOption === "unified" ? "Unified" : "Split"}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              );
-            })}
-          </Box>
+                    type="button"
+                  >
+                    <TextPrimitive as="span" style={styles.resolveModeButtonTextStyle(selected)}>
+                      {modeOption === "unified" ? "Unified" : "Split"}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+          ) : null}
         </Box>
+
+        <MeasuredView
+          onMeasure={(rect) => {
+            controller.setSplitSpan(rect.width);
+          }}
+          style={styles.splitSpanStyle}
+        />
 
         {/* Code and its line numbers are always left-to-right, even inside an RTL layout. */}
         <Box dir="ltr" key={activeMode} style={styles.bodyStyle}>
-          {activeMode === "split" ? (
-            <MeasuredView
-              onMeasure={(rect) => {
-                controller.setSplitSpan(rect.width);
-              }}
-              style={styles.splitSpanStyle}
-            />
-          ) : null}
           {activeMode === "split" ? (
             <Box
               ariaLabel="Resize split diff panes"

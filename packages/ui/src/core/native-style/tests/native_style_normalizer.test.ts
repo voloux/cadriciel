@@ -247,6 +247,9 @@ await describe("NativeStyleNormalizer", async () => {
       width: "100%",
     });
     assert.deepEqual(viewStyleOf({ flexGrow: 1 }, HUGGING_ROW), {});
+    // Such a row has room for the item's own width.
+    assert.deepEqual(viewStyleOf({ flex: "1 1 160px" }, HUGGING_ROW), { flexShrink: 1 });
+    assert.deepEqual(viewStyleOf({ flexBasis: 160 }, HUGGING_ROW), { flexBasis: 160 });
   });
 
   await it("keeps inline boxes as wide as their content in a block", () => {

@@ -21,7 +21,7 @@ export function Example() {
 
 | Name        | Type                     | Default     | Description                                                                |
 | ----------- | ------------------------ | ----------- | -------------------------------------------------------------------------- |
-| `columns`   | `number`                 | `undefined` | Column definitions configuring headers, widths, and cell rendering         |
+| `columns`   | `number`                 | `2`         | Number of columns next to each other                                       |
 | `gap`       | `number \| string`       | `undefined` | Space between children: pixels, a spacing step (`"3"`), or a size (`"md"`) |
 | `items`     | `readonly MasonryItem[]` | `undefined` | Collection of data items rendered by the component                         |
 | `as`        | `BoxProps["as"]`         | `undefined` | Semantic host element tag rendered on web platforms                        |

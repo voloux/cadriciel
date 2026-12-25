@@ -14,22 +14,22 @@ export function Example() {
 
 ## Props
 
-| Name                  | Type                                     | Default     | Description                                                                |
-| --------------------- | ---------------------------------------- | ----------- | -------------------------------------------------------------------------- |
-| `ref`                 | `Ref<unknown>`                           | `undefined` | Forwarded reference to the underlying host element                         |
-| `horizontal`          | `boolean`                                | `undefined` | Configures horizontal behavior                                             |
-| `showScrollIndicator` | `boolean`                                | `undefined` | Controls visibility of the scroll indicator                                |
-| `scrollbar`           | `"native" \| "overlay-thin" \| "hidden"` | `undefined` | Configures scrollbar behavior                                              |
-| `style`               | `PrimitiveStyle`                         | `undefined` | Inline style overrides merged onto the root element                        |
-| `contentStyle`        | `PrimitiveStyle`                         | `undefined` | Configures content style behavior                                          |
-| `minContentWidth`     | `number`                                 | `undefined` | The width that content needs which scrolls both ways, such as a wide table |
-| `id`                  | `string`                                 | `undefined` | Explicit element identifier used for label association and DOM targeting   |
-| `role`                | `string`                                 | `undefined` | Explicit `ARIA` role override for the root element                         |
-| `ariaLabel`           | `string`                                 | `undefined` | Accessible label exposed to assistive technologies                         |
-| `tabIndex`            | `number`                                 | `undefined` | Configures tab index behavior                                              |
-| `testId`              | `string`                                 | `undefined` | Stable `data-testid` selector for automated tests                          |
-| `onScroll`            | `((metrics: ScrollMetrics) => void)`     | `undefined` | Callback invoked on scroll                                                 |
-| `children`            | `ReactNode`                              | `undefined` | Nested content rendered inside the component                               |
+| Name                  | Type                                     | Default     | Description                                                              |
+| --------------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------ |
+| `ref`                 | `Ref<unknown>`                           | `undefined` | Forwarded reference to the underlying host element                       |
+| `horizontal`          | `boolean`                                | `undefined` | Configures horizontal behavior                                           |
+| `showScrollIndicator` | `boolean`                                | `undefined` | Controls visibility of the scroll indicator                              |
+| `scrollbar`           | `"native" \| "overlay-thin" \| "hidden"` | `undefined` | Configures scrollbar behavior                                            |
+| `style`               | `PrimitiveStyle`                         | `undefined` | Inline style overrides merged onto the root element                      |
+| `contentStyle`        | `PrimitiveStyle`                         | `undefined` | Configures content style behavior                                        |
+| `minContentWidth`     | `number`                                 | `undefined` | The width that the content needs at least, such as a wide table          |
+| `id`                  | `string`                                 | `undefined` | Explicit element identifier used for label association and DOM targeting |
+| `role`                | `string`                                 | `undefined` | Explicit `ARIA` role override for the root element                       |
+| `ariaLabel`           | `string`                                 | `undefined` | Accessible label exposed to assistive technologies                       |
+| `tabIndex`            | `number`                                 | `undefined` | Configures tab index behavior                                            |
+| `testId`              | `string`                                 | `undefined` | Stable `data-testid` selector for automated tests                        |
+| `onScroll`            | `((metrics: ScrollMetrics) => void)`     | `undefined` | Callback invoked on scroll                                               |
+| `children`            | `ReactNode`                              | `undefined` | Nested content rendered inside the component                             |
 
 _Source: `packages/ui/src/primitives/components/scroll-view-primitive/types/scroll_view_primitive_props.ts`._
 

@@ -83,7 +83,11 @@ export function ToastCard(props: ToastCardProps): ReactElement {
 
   const titleLineHeight = tokens.typography.sm.lineHeight;
   const iconSize = TextScaleResolver.resolve(tokens, item.tone === "loading" ? 16 : 18);
+  // Titles stay in line when a loading toast turns into a finished one.
+  const iconRoom = TextScaleResolver.resolve(tokens, 18);
   const buttonSize = TextScaleResolver.resolveRoom(tokens, 28);
+  const buttonOffset = FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize);
+  const buttonPadding = tokens.spacing["2"] ?? 8;
 
   const isSwiping = horizontalSwipe.isSwiping || verticalSwipe.isSwiping;
   const offsetX = horizontalSwipe.offsetPx;
@@ -217,7 +221,9 @@ export function ToastCard(props: ToastCardProps): ReactElement {
           ariaHidden
           style={{
             display: "inline-flex",
+            justifyContent: "center",
             flexShrink: 0,
+            width: iconRoom,
             ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, iconSize),
             color: ramp.step11,
             animation:
@@ -235,152 +241,189 @@ export function ToastCard(props: ToastCardProps): ReactElement {
         <Box
           style={{
             display: "flex",
-            flexDirection: "column",
-            gap: tokens.spacing["0.5"] ?? 2,
+            flexDirection: "row",
+            // Without room beside the text, the actions move below it.
+            flexWrap: "wrap",
+            alignItems: "flex-start",
             flex: 1,
+            minWidth: 0,
+            columnGap: tokens.spacing["3"] ?? 12,
+            rowGap:
+              hasAction || hasUndo ? (tokens.spacing["1"] ?? 4) - buttonOffset.marginBlock : 0,
           }}
         >
-          <TextPrimitive
-            as="span"
+          <Box
             style={{
-              fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-              fontSize: tokens.typography.sm.fontSize,
-              lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-              color: schemeTokens.foreground,
+              display: "flex",
+              flexDirection: "column",
+              gap: tokens.spacing["0.5"] ?? 2,
+              flexGrow: 1,
+              flexShrink: 1,
+              flexBasis: TextScaleResolver.resolveRoom(tokens, 160),
+              minWidth: 0,
             }}
           >
-            {item.title}
-          </TextPrimitive>
-          {item.description !== undefined && item.description.length > 0 ? (
             <TextPrimitive
               as="span"
               style={{
                 fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
-                textWrap: config.typography.textWrapBody,
+                fontSize: tokens.typography.sm.fontSize,
+                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                color: schemeTokens.foreground,
               }}
             >
-              {item.description}
+              {item.title}
             </TextPrimitive>
+            {item.description !== undefined && item.description.length > 0 ? (
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                  fontSize: tokens.typography.xs.fontSize,
+                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                  color: schemeTokens.foregroundMuted,
+                  textWrap: config.typography.textWrapBody,
+                }}
+              >
+                {item.description}
+              </TextPrimitive>
+            ) : null}
+          </Box>
+          {hasAction || hasUndo ? (
+            <Box
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                columnGap: tokens.spacing["3"] ?? 12,
+                ...buttonOffset,
+                // Below the text, the label of the first button lines up with it.
+                marginInlineStart: -buttonPadding,
+              }}
+            >
+              {hasAction ? (
+                <PressablePrimitive
+                  onBlur={() => {
+                    setFocusedControl((prev) => (prev === "action" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedControl(focusModality.shouldShowFocusRing() ? "action" : null);
+                  }}
+                  onHoverIn={() => {
+                    setHoveredControl("action");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredControl((prev) => (prev === "action" ? null : prev));
+                  }}
+                  onPress={() => {
+                    onActionPress(item.id, entry);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    height: buttonSize,
+                    paddingInline: buttonPadding,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    outlineStyle: "none",
+                    backgroundColor:
+                      hoveredControl === "action"
+                        ? TonalFillResolver.resolve(schemeTokens, "medium", surfaceTone)
+                        : "transparent",
+                    boxShadow: focusedControl === "action" ? focusRingShadow : undefined,
+                    color: ramp.step11,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                    transition: !reducedMotion
+                      ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                      : undefined,
+                  }}
+                  testId={testId !== undefined ? `${testId}-action-${item.id}` : undefined}
+                  type="button"
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                      fontSize: tokens.typography.xs.fontSize,
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
+                      color: ramp.step11,
+                      ...UiLabelStyleResolver.resolveButton(config),
+                    }}
+                  >
+                    {actionLabel}
+                  </TextPrimitive>
+                </PressablePrimitive>
+              ) : null}
+              {hasUndo ? (
+                <PressablePrimitive
+                  onBlur={() => {
+                    setFocusedControl((prev) => (prev === "undo" ? null : prev));
+                  }}
+                  onFocus={() => {
+                    setFocusedControl(focusModality.shouldShowFocusRing() ? "undo" : null);
+                  }}
+                  onHoverIn={() => {
+                    setHoveredControl("undo");
+                  }}
+                  onHoverOut={() => {
+                    setHoveredControl((prev) => (prev === "undo" ? null : prev));
+                  }}
+                  onPress={() => {
+                    onUndoPress?.(item.id, entry);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    height: buttonSize,
+                    paddingInline: buttonPadding,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
+                    borderWidth: 0,
+                    outlineStyle: "none",
+                    backgroundColor:
+                      hoveredControl === "undo"
+                        ? TonalFillResolver.resolve(schemeTokens, "medium", surfaceTone)
+                        : "transparent",
+                    boxShadow: focusedControl === "undo" ? focusRingShadow : undefined,
+                    color: ramp.step11,
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
+                    transition: !reducedMotion
+                      ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                      : undefined,
+                  }}
+                  testId={testId !== undefined ? `${testId}-undo-${item.id}` : undefined}
+                  type="button"
+                >
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily:
+                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                      fontSize: tokens.typography.xs.fontSize,
+                      fontWeight: FontWeightStyleResolver.resolve(
+                        config.typography.weights.semibold,
+                      ),
+                      color: ramp.step11,
+                      ...UiLabelStyleResolver.resolveButton(config),
+                    }}
+                  >
+                    {undoLabel}
+                  </TextPrimitive>
+                </PressablePrimitive>
+              ) : null}
+            </Box>
           ) : null}
         </Box>
-        {hasAction ? (
-          <PressablePrimitive
-            onBlur={() => {
-              setFocusedControl((prev) => (prev === "action" ? null : prev));
-            }}
-            onFocus={() => {
-              setFocusedControl(focusModality.shouldShowFocusRing() ? "action" : null);
-            }}
-            onHoverIn={() => {
-              setHoveredControl("action");
-            }}
-            onHoverOut={() => {
-              setHoveredControl((prev) => (prev === "action" ? null : prev));
-            }}
-            onPress={() => {
-              onActionPress(item.id, entry);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              height: buttonSize,
-              ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize),
-              paddingInline: tokens.spacing["2"] ?? 8,
-              paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              borderWidth: 0,
-              outlineStyle: "none",
-              backgroundColor:
-                hoveredControl === "action"
-                  ? TonalFillResolver.resolve(schemeTokens, "medium", surfaceTone)
-                  : "transparent",
-              boxShadow: focusedControl === "action" ? focusRingShadow : undefined,
-              color: ramp.step11,
-              fontSize: tokens.typography.xs.fontSize,
-              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-              transition: !reducedMotion
-                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                : undefined,
-            }}
-            testId={testId !== undefined ? `${testId}-action-${item.id}` : undefined}
-            type="button"
-          >
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                color: ramp.step11,
-                ...UiLabelStyleResolver.resolveButton(config),
-              }}
-            >
-              {actionLabel}
-            </TextPrimitive>
-          </PressablePrimitive>
-        ) : null}
-        {hasUndo ? (
-          <PressablePrimitive
-            onBlur={() => {
-              setFocusedControl((prev) => (prev === "undo" ? null : prev));
-            }}
-            onFocus={() => {
-              setFocusedControl(focusModality.shouldShowFocusRing() ? "undo" : null);
-            }}
-            onHoverIn={() => {
-              setHoveredControl("undo");
-            }}
-            onHoverOut={() => {
-              setHoveredControl((prev) => (prev === "undo" ? null : prev));
-            }}
-            onPress={() => {
-              onUndoPress?.(item.id, entry);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              height: buttonSize,
-              ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize),
-              paddingInline: tokens.spacing["2"] ?? 8,
-              paddingBlock: tokens.spacing["1"] ?? 4,
-              borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-              borderWidth: 0,
-              outlineStyle: "none",
-              backgroundColor:
-                hoveredControl === "undo"
-                  ? TonalFillResolver.resolve(schemeTokens, "medium", surfaceTone)
-                  : "transparent",
-              boxShadow: focusedControl === "undo" ? focusRingShadow : undefined,
-              color: ramp.step11,
-              fontSize: tokens.typography.xs.fontSize,
-              fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-              transition: !reducedMotion
-                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                : undefined,
-            }}
-            testId={testId !== undefined ? `${testId}-undo-${item.id}` : undefined}
-            type="button"
-          >
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                fontSize: tokens.typography.xs.fontSize,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                color: ramp.step11,
-                ...UiLabelStyleResolver.resolveButton(config),
-              }}
-            >
-              {undoLabel}
-            </TextPrimitive>
-          </PressablePrimitive>
-        ) : null}
         {isDismissible ? (
           <PressablePrimitive
             ariaLabel={`${messages.dismiss} ${item.title}`}
@@ -404,8 +447,10 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               alignItems: "center",
               justifyContent: "center",
               width: buttonSize,
+              flexShrink: 0,
               height: buttonSize,
-              ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize),
+              ...buttonOffset,
+              marginInlineStart: "auto",
               padding: 0,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,

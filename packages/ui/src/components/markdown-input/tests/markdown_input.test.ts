@@ -66,6 +66,40 @@ await describe("MarkdownInput", async () => {
     }
   });
 
+  await it("shows the preview below the editor where the two do not fit side by side", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", surface: { border: { width: 2 } } } },
+        createElement(MarkdownInput, { defaultMode: "split", testId: "md" }),
+      ),
+    );
+    try {
+      const grid = [...tree.container.querySelectorAll("div")].find((node) =>
+        node.style.gridTemplateColumns.includes("auto-fit"),
+      );
+      assert.equal(
+        grid?.style.gridTemplateColumns,
+        "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+      );
+      // Only the line between the two is in sight, wherever the preview is.
+      const preview = grid.lastElementChild;
+      assert.ok(preview instanceof HTMLElement);
+      assert.equal(grid.style.overflow, "hidden");
+      assert.deepEqual(
+        [preview.style.borderTopWidth, preview.style.marginTop, preview.style.marginInlineStart],
+        ["2px", "-2px", "-2px"],
+      );
+      // `borderLeftWidth: 0` would be the same side again, and take the line away.
+      assert.deepEqual(
+        [preview.style.borderInlineStartWidth, preview.style.borderLeftWidth],
+        ["2px", ""],
+      );
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("parses structured markdown blocks safely and renders in SSR", () => {
     const blocks = parseMarkdownBlocks("## Heading\n> Quote\n- Item\n```\ncode()\n```");
     assert.equal(blocks.length, 4);
