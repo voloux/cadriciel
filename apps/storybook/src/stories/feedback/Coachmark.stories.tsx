@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { Button, Coachmark, Stack, Text } from "@voloux/ui";
+import { Button, Card, Coachmark, Heading, Stack, StatCard, Text } from "@voloux/ui";
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
@@ -175,6 +175,80 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = { render: (args) => <InteractiveCoachmarkHarness {...args} /> };
+
+function SpotlightTourDemo() {
+  const [open, setOpen] = useState(false);
+  const revenueRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<unknown>(null);
+
+  return (
+    <Stack gap="4">
+      <Stack align="center" direction="horizontal" gap="3" justify="between" wrap>
+        <Heading level={3}>Quarterly report</Heading>
+        <Stack direction="horizontal" gap="2">
+          <Button
+            emphasis="soft"
+            onPress={() => {
+              setOpen(true);
+            }}
+            size="sm"
+          >
+            Show me around
+          </Button>
+          <Button ref={exportRef} size="sm">
+            Export
+          </Button>
+        </Stack>
+      </Stack>
+      <Stack direction="horizontal" gap="4" wrap>
+        <div ref={revenueRef}>
+          <StatCard delta="+12.4%" label="Revenue" value="$84,200" />
+        </div>
+        <Card id="tour-notes" padding={16}>
+          <Text size="sm">Notes of the team appear here as soon as somebody writes one.</Text>
+        </Card>
+      </Stack>
+      <Coachmark
+        finishLabel="Done"
+        onOpenChange={setOpen}
+        open={open}
+        steps={[
+          {
+            id: "revenue",
+            targetRef: revenueRef,
+            targetLabel: "Key figures",
+            title: "See how the quarter went",
+            description: "The arrow compares the figure with the quarter before.",
+            placement: "right",
+          },
+          {
+            id: "notes",
+            targetSelector: "#tour-notes",
+            targetLabel: "Notes",
+            title: "Leave a note",
+            description: "Everybody who can open the report can read and answer it.",
+          },
+          {
+            id: "export",
+            targetRef: exportRef,
+            targetLabel: "Export",
+            title: "Take it with you",
+            description: "Download the report as a PDF or a spreadsheet.",
+            placement: "bottom-end",
+          },
+          {
+            id: "end",
+            title: "You are all set",
+            description: "You can take this tour again at any time.",
+          },
+        ]}
+      />
+    </Stack>
+  );
+}
+
+/** Steps with a target light it up; a step without one is shown in the middle of the window. */
+export const SpotlightTour: Story = { render: () => <SpotlightTourDemo /> };
 
 function ControlledCoachmarkDemo() {
   const [open, setOpen] = useState(false);

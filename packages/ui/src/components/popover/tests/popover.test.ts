@@ -208,6 +208,25 @@ await describe("Popover", async () => {
     });
     assert.equal(arrow.top, -4);
     assert.equal(arrow.left, 56);
+    assert.equal(
+      arrow.clipPath,
+      "polygon(0px 0px, 8px 0px, 8px 1.4px, 1.4px 8px, 0px 8px)",
+      "only what sticks out of the panel, and what covers its border",
+    );
+
+    const largeArrow = PopoverArrowStyleResolver.resolve({
+      placement: "left-start",
+      arrowX: null,
+      arrowY: 5,
+      floatingWidth: 200,
+      floatingHeight: 120,
+      panelRadius: 12,
+      borderWidth: 3,
+      size: 10,
+    });
+    assert.equal(largeArrow.right, -7);
+    assert.equal(largeArrow.top, 13, "clear of the rounded corner");
+    assert.ok(largeArrow.clipPath.startsWith("polygon(10px 0px, 0px 0px, 0px 4.2px"));
   });
 
   await it("applies config.defaults.tokens.popoverRadius to the floating panel", () => {

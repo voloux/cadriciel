@@ -6,4 +6,6 @@ export interface PopoverArrowInput {
   readonly floatingHeight: number;
   readonly panelRadius: number;
   readonly borderWidth: number;
+  /** Edge length of the square that is turned into the arrow, 8 by default. */
+  readonly size?: number | undefined;
 }

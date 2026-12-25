@@ -1,17 +1,26 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, BrowserNodeGuard } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { CoachmarkModel } from "../models/coachmark_model.js";
 
 import type { BoundingRect } from "@voloux/ui/core";
+import type { ViewportSize } from "@voloux/ui/primitives";
 
-import type { CoachmarkControlId } from "../types/coachmark_control_id.js";
+import type { CoachmarkFollowOptions } from "../types/coachmark_follow_options.js";
 import type { CoachmarkState } from "../types/coachmark_state.js";
 import type { CoachmarkStep } from "../types/coachmark_step.js";
 
 export class CoachmarkController extends BaseController<CoachmarkState, CoachmarkModel> {
   static readonly DEFAULT_SPOTLIGHT_PADDING = 8;
   static readonly ZERO_RECT: BoundingRect = { x: 0, y: 0, width: 0, height: 0 };
+  /** Distance between the card and the spotlight, and between the card and the window's edges. */
+  static readonly CARD_GAP = 12;
+
+  #followed: CoachmarkFollowOptions | null = null;
+  #target: unknown = null;
+  #hasMovedOn = false;
+  #glideEnd = 0;
+  #frame: number | null = null;
 
   constructor(modelOrDefaultStep?: CoachmarkModel | number) {
     super(
@@ -21,20 +30,13 @@ export class CoachmarkController extends BaseController<CoachmarkState, Coachmar
     );
   }
 
-  static getHostWindow(): Window | undefined {
-    if ("window" in globalThis && CoachmarkController.#isHostWindow(globalThis.window)) {
-      return globalThis.window;
-    }
-    return undefined;
-  }
-
-  static #isHostWindow(value: Window | null | undefined): value is Window {
-    return value !== undefined && value !== null;
-  }
-
   static clampStep(step: number, stepCount: number): number {
     const maxStepIndex = Math.max(0, stepCount - 1);
     return Math.min(maxStepIndex, Math.max(0, step));
+  }
+
+  static hasTarget(step: CoachmarkStep): boolean {
+    return step.targetRef !== undefined || (step.targetSelector ?? "").length > 0;
   }
 
   static resolveStepTarget(step: CoachmarkStep | undefined): unknown {
@@ -57,69 +59,66 @@ export class CoachmarkController extends BaseController<CoachmarkState, Coachmar
     return null;
   }
 
-  static readElementRect(node: unknown): BoundingRect | null {
-    if (!CoachmarkController.#hasBoundingRect(node)) {
-      return null;
-    }
-    const rect = node.getBoundingClientRect();
-    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-  }
-
+  /** Scrolls to the target, unless all of it can be seen already. */
   static scrollTargetIntoView(targetEl: unknown, reducedMotion: boolean): void {
-    if (!CoachmarkController.#hasScrollIntoView(targetEl)) {
+    const reveal = (): void => {
+      DomInteractionController.scrollIntoView(targetEl, {
+        isCentered: true,
+        isSmooth: !reducedMotion,
+      });
+    };
+    const view = BrowserNodeGuard.isElement(targetEl) ? targetEl.ownerDocument.defaultView : null;
+    if (
+      !BrowserNodeGuard.isElement(targetEl) ||
+      view === null ||
+      !("IntersectionObserver" in view)
+    ) {
+      reveal();
       return;
     }
-    try {
-      targetEl.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
-    } catch {
-      // Ignore scrollIntoView errors in non-browser test environments.
-    }
+    // Knows about everything that cuts off the target, such as a scroll area around it.
+    const observer = new view.IntersectionObserver((entries) => {
+      observer.disconnect();
+      if (entries.some(({ intersectionRatio }) => intersectionRatio < 0.99)) {
+        reveal();
+      }
+    });
+    observer.observe(targetEl);
   }
 
-  static computeSpotlightRect(targetRect: BoundingRect | null, spotlightPad: number): BoundingRect {
+  /**
+   * The target and the space around it, as far as they lie inside of the window. Without a target
+   * the spotlight closes in the middle of the window.
+   */
+  static computeSpotlightRect(
+    targetRect: BoundingRect | null,
+    spotlightPad: number,
+    viewport?: ViewportSize,
+  ): BoundingRect {
     if (targetRect === null) {
-      return CoachmarkController.ZERO_RECT;
+      const { width: roomX, height: roomY } = viewport ?? CoachmarkController.ZERO_RECT;
+      return { x: roomX / 2, y: roomY / 2, width: 0, height: 0 };
     }
+    const { width: endX = Infinity, height: endY = Infinity } = viewport ?? {};
+    const { x, y, width, height } = targetRect;
+    const left = Math.min(endX, Math.max(0, x - spotlightPad));
+    const top = Math.min(endY, Math.max(0, y - spotlightPad));
+    const right = Math.max(left, Math.min(endX, x + width + spotlightPad));
+    const bottom = Math.max(top, Math.min(endY, y + height + spotlightPad));
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
+  /** The place of the card in the middle of the window, for steps without a visible target. */
+  static computeCenteredPosition(
+    cardRect: BoundingRect,
+    viewport: ViewportSize,
+  ): { readonly x: number; readonly y: number } {
+    const center = (room: number, size: number): number =>
+      Math.max(CoachmarkController.CARD_GAP, Math.round((room - size) / 2));
     return {
-      x: Math.max(0, targetRect.x - spotlightPad),
-      y: Math.max(0, targetRect.y - spotlightPad),
-      width: Math.max(0, targetRect.width + spotlightPad * 2),
-      height: Math.max(0, targetRect.height + spotlightPad * 2),
+      x: center(viewport.width, cardRect.width),
+      y: center(viewport.height, cardRect.height),
     };
-  }
-
-  static #hasBoundingRect(
-    node: unknown,
-  ): node is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
-  static #hasScrollIntoView(
-    node: unknown,
-  ): node is {
-    readonly scrollIntoView: (options?: {
-      readonly behavior?: "auto" | "smooth";
-      readonly block?: "center" | "nearest" | "start" | "end";
-    }) => void;
-  } {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "scrollIntoView" in node &&
-      typeof node.scrollIntoView === "function"
-    );
   }
 
   commitStep(nextIndex: number, stepCount: number, isControlled: boolean): number {
@@ -130,8 +129,32 @@ export class CoachmarkController extends BaseController<CoachmarkState, Coachmar
     return clamped;
   }
 
-  setTargetRect(rect: BoundingRect | null): void {
-    this.model.setTargetRect(rect);
+  /**
+   * Looks for the target of a step now and in every frame, until `stopFollowing`: the page can
+   * scroll, move the target, replace it, or add it later.
+   */
+  followTarget(options: CoachmarkFollowOptions): void {
+    if (this.#followed !== null && this.#followed.stepIndex !== options.stepIndex) {
+      this.#hasMovedOn = true;
+    }
+    this.#followed = options;
+    this.#look();
+  }
+
+  /** Keeps the spotlight where it is while the tour fades out. */
+  stopFollowing(): void {
+    if (this.#frame !== null && "cancelAnimationFrame" in globalThis) {
+      globalThis.cancelAnimationFrame(this.#frame);
+    }
+    this.#frame = null;
+    this.#followed = null;
+    this.#target = null;
+    this.model.endGlide();
+  }
+
+  /** Lets the next tour begin at its first step. */
+  restart(defaultStep: number): void {
+    this.model.restart(defaultStep);
   }
 
   handleCardMeasure(rect: BoundingRect): void {
@@ -140,23 +163,62 @@ export class CoachmarkController extends BaseController<CoachmarkState, Coachmar
     }
   }
 
-  handleHoverIn(control: CoachmarkControlId): void {
-    this.model.setHoveredBtn(control);
+  protected override onUnmount(): void {
+    this.stopFollowing();
   }
 
-  handleHoverOut(control: CoachmarkControlId): void {
-    if (this.getState().hoveredBtn === control) {
-      this.model.setHoveredBtn(null);
+  #look(): void {
+    if (this.#followed === null) {
+      return;
+    }
+    const target = CoachmarkController.resolveStepTarget(this.#followed.step) ?? null;
+    if (target !== this.#target) {
+      this.#target = target;
+      this.#hasMovedOn = true;
+      CoachmarkController.scrollTargetIntoView(target, this.#followed.glideMs === 0);
+    }
+    if (target === null) {
+      this.#place(target, null);
+    } else {
+      DomInteractionController.measureElement(
+        target,
+        (rect) => {
+          this.#place(target, rect);
+        },
+        () => {
+          this.#place(target, null);
+        },
+      );
+    }
+    if (this.#frame === null && "requestAnimationFrame" in globalThis) {
+      this.#frame = globalThis.requestAnimationFrame(() => {
+        this.#frame = null;
+        this.#look();
+      });
     }
   }
 
-  handleFocus(control: CoachmarkControlId, focusVisible: boolean): void {
-    this.model.setFocusedBtn(focusVisible ? control : null);
-  }
-
-  handleBlur(control: CoachmarkControlId): void {
-    if (this.getState().focusedBtn === control) {
-      this.model.setFocusedBtn(null);
+  #place(target: unknown, rect: BoundingRect | null): void {
+    // React Native can answer after the tour has moved on.
+    if (this.#followed === null || target !== this.#target) {
+      return;
     }
+    const { glideMs, viewport } = this.#followed;
+    const { hasLookedForTarget, targetRect } = this.getState();
+    const now = Date.now();
+    if (this.#hasMovedOn) {
+      this.#hasMovedOn = false;
+      // The page scrolls to a target outside of the window, and the spotlight comes with it.
+      const isInWindow =
+        rect === null ||
+        (rect.x >= 0 &&
+          rect.y >= 0 &&
+          rect.x + rect.width <= viewport.width &&
+          rect.y + rect.height <= viewport.height);
+      this.#glideEnd = hasLookedForTarget && isInWindow ? now + glideMs : 0;
+    } else if (rect?.x !== targetRect?.x || rect?.y !== targetRect?.y) {
+      this.#glideEnd = 0;
+    }
+    this.model.setTarget(rect, now < this.#glideEnd);
   }
 }

@@ -33,5 +33,6 @@ _Source: `packages/ui/src/hooks/use-floating-position/use_floating_position.ts`.
 
 ## Responsibilities
 
+- **Room in the window:** Moves the popup to the opposite side when the requested one has less room. A popup beside its anchor goes below or above when it fits on neither side, as is common on phones.
 - **Configuration integration:** Reads `config.layout.anchorPositioning` from the active `VolouxProvider` context.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

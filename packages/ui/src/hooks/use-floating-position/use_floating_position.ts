@@ -42,6 +42,8 @@ export function useFloatingPosition(
       direction,
       offset,
       padding,
+      // Beside an anchor there is often no room on a phone. Above and below, a panel can get lower.
+      crossAxisFlip: !placement.startsWith("top") && !placement.startsWith("bottom"),
     });
   }, [
     open,

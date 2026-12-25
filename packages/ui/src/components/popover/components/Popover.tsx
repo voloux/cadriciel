@@ -353,6 +353,7 @@ export function Popover(props: PopoverProps): ReactElement {
                         right: arrowStyle.right,
                         top: arrowStyle.top,
                         bottom: arrowStyle.bottom,
+                        clipPath: arrowStyle.clipPath,
                       }}
                       testId={props.testId !== undefined ? `${props.testId}-arrow` : undefined}
                     />

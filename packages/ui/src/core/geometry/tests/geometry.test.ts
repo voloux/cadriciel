@@ -65,6 +65,25 @@ await describe("@voloux/ui/core/geometry", async () => {
     assert.equal(horizontalFlip.placement, "left");
   });
 
+  await it("goes above or below when neither side of the anchor has room", () => {
+    const beside = {
+      anchor: { x: 24, y: 80, width: 120, height: 40 },
+      floating: { width: 330, height: 150 },
+      viewport: { width: 360, height: 640 },
+      placement: "right",
+      crossAxisFlip: true,
+    } as const;
+    const phone = FloatingPositionController.computeFloatingPosition(beside);
+    assert.equal(phone.side, "bottom");
+    assert.equal(phone.y, 128);
+
+    const wide = { ...beside, viewport: { width: 900, height: 640 } };
+    assert.equal(FloatingPositionController.computeFloatingPosition(wide).side, "right");
+
+    const kept = { ...beside, crossAxisFlip: false };
+    assert.equal(FloatingPositionController.computeFloatingPosition(kept).side, "right");
+  });
+
   await it("resolves logical directions, safe triangles, rubber-band damping, detents, and swipe commits", () => {
     assert.equal(GesturePhysicsController.resolveLogicalDirection("start", "ltr"), "left");
     assert.equal(GesturePhysicsController.resolveLogicalDirection("end", "ltr"), "right");

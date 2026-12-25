@@ -12,6 +12,83 @@ import {
   CoachmarkModel,
 } from "../../../../dist/components/coachmark/index.js";
 
+import type { ReactElement } from "react";
+
+import type { BoundingRect } from "@voloux/ui/core";
+
+import type { CoachmarkProps } from "../../../../dist/components/coachmark/index.js";
+
+const TOUR_STEPS: CoachmarkProps["steps"] = [
+  { title: "Create", description: "Make a report here.", targetSelector: "#first" },
+  { title: "Share", description: "Send it to others.", targetSelector: "#second" },
+];
+
+/** A page with two buttons and a tour that explains them. */
+function tourPage(props: Partial<CoachmarkProps>): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement("button", { id: "first", type: "button" }, "Report"),
+    createElement("button", { id: "second", type: "button" }, "Share"),
+    createElement(Coachmark, { testId: "tour", steps: TOUR_STEPS, ...props }),
+  );
+}
+
+function launchPage(open: boolean): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement("button", { id: "spotlight-target", type: "button" }, "Launch"),
+    createElement(Coachmark, {
+      testId: "spot-tour",
+      open,
+      tone: "accent",
+      steps: [
+        {
+          id: "spot-1",
+          title: "Launch button",
+          description: "Click here to start your workflow.",
+          targetSelector: "#spotlight-target",
+          placement: "bottom",
+          spotlightPadding: 10,
+        },
+      ],
+    }),
+  );
+}
+
+function find(selector: string): HTMLElement {
+  const element = document.querySelector(selector);
+  assert.ok(element instanceof HTMLElement, `${selector} is on the page`);
+  return element;
+}
+
+function part(name: string): HTMLElement {
+  return find(`[data-testid="tour${name}"]`);
+}
+
+function hasPart(name: string): boolean {
+  return document.querySelector(`[data-testid="tour${name}"]`) !== null;
+}
+
+function placeAt(node: HTMLElement, rect: BoundingRect): void {
+  Object.defineProperty(node, "getBoundingClientRect", { configurable: true, value: () => rect });
+}
+
+async function wait(ms: number): Promise<void> {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, ms);
+    });
+  });
+}
+
+function press(name: string): void {
+  act(() => {
+    part(name).click();
+  });
+}
+
 await describe("Coachmark", async () => {
   await it("navigates steps with Next/Back, finishes on last step, and dismisses on Escape or Skip", () => {
     const visited: number[] = [];
@@ -113,32 +190,9 @@ await describe("Coachmark", async () => {
   });
 
   await it("renders spotlight cutout and highlight ring via PortalPrimitive when targetSelector matches with tone='accent'", () => {
-    const view = DomTestController.renderWeb(
-      createElement(
-        VolouxProvider,
-        { config: { preset: "elevated" } },
-        createElement(
-          "div",
-          null,
-          createElement("button", { id: "spotlight-target", type: "button" }, "Launch"),
-          createElement(Coachmark, {
-            testId: "spot-tour",
-            open: true,
-            tone: "accent",
-            steps: [
-              {
-                id: "spot-1",
-                title: "Launch button",
-                description: "Click here to start your workflow.",
-                targetSelector: "#spotlight-target",
-                placement: "bottom",
-                spotlightPadding: 10,
-              },
-            ],
-          }),
-        ),
-      ),
-    );
+    const view = DomTestController.renderWeb(launchPage(false));
+    placeAt(find("#spotlight-target"), { x: 100, y: 80, width: 90, height: 40 });
+    view.rerender(launchPage(true));
 
     try {
       const spotlight = document.querySelector('[data-testid="spot-tour-spotlight"]');
@@ -181,5 +235,121 @@ await describe("Coachmark", async () => {
       10,
     );
     assert.deepEqual(rect, { x: 10, y: 20, width: 120, height: 60 });
+
+    // Only what lies inside of the window can be lit.
+    const viewport = { width: 1024, height: 768 };
+    assert.deepEqual(
+      CoachmarkController.computeSpotlightRect(
+        { x: -20, y: 700, width: 1100, height: 100 },
+        10,
+        viewport,
+      ),
+      { x: 0, y: 690, width: 1024, height: 78 },
+    );
+    assert.deepEqual(
+      CoachmarkController.computeSpotlightRect(
+        { x: 40, y: -300, width: 100, height: 50 },
+        10,
+        viewport,
+      ),
+      { x: 30, y: 0, width: 120, height: 0 },
+    );
+    assert.deepEqual(CoachmarkController.computeSpotlightRect(null, 10, viewport), {
+      x: 512,
+      y: 384,
+      width: 0,
+      height: 0,
+    });
+  });
+
+  await it("glides to the next target, and stays on it while the page moves", async () => {
+    const view = DomTestController.renderWeb(tourPage({ open: false }));
+    try {
+      placeAt(find("#first"), { x: 100, y: 80, width: 90, height: 40 });
+      placeAt(find("#second"), { x: 400, y: 300, width: 60, height: 40 });
+      view.rerender(tourPage({ open: true }));
+
+      const { style } = part("-ring");
+      assert.deepEqual(
+        [style.left, style.top, style.width, style.height],
+        ["92px", "72px", "106px", "56px"],
+      );
+      assert.equal(style.transition, "", "the spotlight opens in its place");
+      assert.equal(hasPart("-arrow"), true);
+
+      press("-next");
+      assert.deepEqual([style.left, style.top], ["392px", "292px"]);
+      assert.ok(style.transition.startsWith("top "), style.transition);
+
+      placeAt(find("#second"), { x: 400, y: 220, width: 60, height: 40 });
+      await wait(60);
+      assert.equal(style.top, "212px");
+      assert.equal(style.transition, "", "it does not lag behind the page");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("shows steps without a visible target in the middle of the window", async () => {
+    const view = DomTestController.renderWeb(tourPage({ open: true }));
+    try {
+      // Elements that are not laid out have no size.
+      const { style } = part("-ring");
+      assert.deepEqual([style.left, style.top, style.borderWidth], ["512px", "384px", "0px"]);
+      assert.equal(hasPart("-arrow"), false);
+      assert.equal(part("").getAttribute("aria-modal"), "true");
+      assert.ok(document.activeElement === part("-next"));
+
+      placeAt(find("#first"), { x: 100, y: 80, width: 90, height: 40 });
+      await wait(60);
+      assert.deepEqual([style.left, style.borderWidth], ["92px", "2px"], "it has appeared");
+      assert.equal(hasPart("-arrow"), true);
+    } finally {
+      view.unmount();
+    }
+
+    const html = DomTestController.renderSsr(tourPage({ open: true }));
+    assert.equal(html.includes('role="dialog"'), false, "a server knows no places");
+  });
+
+  await it("begins again at its first step", async () => {
+    const view = DomTestController.renderWeb(tourPage({ open: true }));
+    try {
+      press("-next");
+      assert.equal(part("-counter").textContent, "2 / 2");
+      view.rerender(tourPage({ open: false }));
+      await wait(260);
+      assert.equal(hasPart(""), false);
+      view.rerender(tourPage({ open: true }));
+      assert.equal(part("-counter").textContent, "1 / 2");
+
+      press("-dot-1");
+      assert.equal(part("-counter").textContent, "2 / 2");
+      assert.equal(part("-dot-1").getAttribute("aria-current"), "step");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("counts only several steps, and follows the brand's buttons", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", typographyScale: { uiTransform: "uppercase" } } },
+        createElement(Coachmark, {
+          testId: "tour",
+          open: true,
+          steps: [{ title: "Export", description: "Download the table." }],
+        }),
+      ),
+    );
+    try {
+      assert.equal(hasPart("-counter"), false);
+      assert.equal(hasPart("-dots"), false);
+      assert.equal(hasPart("-back"), false);
+      assert.ok(part("-next").innerHTML.includes("uppercase"));
+    } finally {
+      view.unmount();
+    }
   });
 });

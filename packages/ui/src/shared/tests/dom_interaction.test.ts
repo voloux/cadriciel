@@ -61,7 +61,8 @@ await describe("DomInteractionController", async () => {
       });
       DomInteractionController.scrollIntoView(option);
       DomInteractionController.scrollIntoView(null);
-      assert.deepEqual(calls, [{ block: "nearest" }]);
+      DomInteractionController.scrollIntoView(option, { isCentered: true, isSmooth: true });
+      assert.deepEqual(calls, [{ block: "nearest" }, { block: "center", behavior: "smooth" }]);
 
       const scrolls: unknown[] = [];
       Object.defineProperty(host, "scrollTo", {
@@ -95,9 +96,11 @@ await describe("DomInteractionController", async () => {
     DomInteractionController.scrollIntoView(optionAt(300));
     DomInteractionController.scrollIntoView(optionAt(90));
     DomInteractionController.scrollIntoView({ ...nativeViewAt(500, 32), parentElement: null });
+    DomInteractionController.scrollIntoView(optionAt(300), { isCentered: true });
     assert.deepEqual(scrolls, [
       { top: 72, y: 72, animated: false },
       { top: 30, y: 30, animated: false },
+      { top: 156, y: 156, animated: false },
     ]);
 
     const option = { nativeID: "option-1" };
@@ -123,6 +126,35 @@ await describe("DomInteractionController", async () => {
       assert.equal(field.selectionStart, 0);
       assert.equal(field.selectionEnd, field.value.length);
       DomInteractionController.selectText(undefined);
+    } finally {
+      env.dispose();
+    }
+  });
+
+  await it("tells which elements cannot be seen, and measures drawings too", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const widths: Array<number | "hidden"> = [];
+      const measure = (node: unknown): void => {
+        DomInteractionController.measureElement(
+          node,
+          ({ width }) => {
+            widths.push(width);
+          },
+          () => {
+            widths.push("hidden");
+          },
+        );
+      };
+      const drawing = env.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      env.document.body.append(drawing);
+      measure(drawing);
+      Object.defineProperty(drawing, "getBoundingClientRect", {
+        value: () => ({ x: 10, y: 10, width: 24, height: 24 }),
+      });
+      measure(drawing);
+      measure({ nothing: "to measure" });
+      assert.deepEqual(widths, ["hidden", 24, "hidden"]);
     } finally {
       env.dispose();
     }

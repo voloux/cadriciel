@@ -13,6 +13,7 @@ import {
 import type { BoundingRect } from "@voloux/ui/core";
 
 import type { PressedPointer } from "../types/pressed_pointer.js";
+import type { ScrollIntoViewSettings } from "../types/scroll_into_view_settings.js";
 
 export class DomInteractionController {
   static getHostDocument(referenceNode?: unknown): Document | undefined {
@@ -186,15 +187,19 @@ export class DomInteractionController {
   }
 
   /**
-   * Scrolls as little as needed to show the whole element. React Native scrolls to views in
-   * vertical scroll areas, from version 0.82 on.
+   * Scrolls as little as needed to show the whole element, or to the middle with `isCentered`.
+   * React Native scrolls to views in vertical scroll areas, from version 0.82 on.
    */
-  static scrollIntoView(node: unknown): void {
+  static scrollIntoView(node: unknown, options: ScrollIntoViewSettings = {}): void {
+    const { isCentered = false, isSmooth = false } = options;
     if (typeof node !== "object" || node === null) {
       return;
     }
     if ("scrollIntoView" in node) {
-      DomInteractionController.#call(node, "scrollIntoView", { block: "nearest" });
+      DomInteractionController.#call(node, "scrollIntoView", {
+        block: isCentered ? "center" : "nearest",
+        ...(isSmooth ? { behavior: "smooth" } : {}),
+      });
       return;
     }
     let area: unknown = Reflect.get(node, "parentElement");
@@ -207,9 +212,11 @@ export class DomInteractionController {
       return;
     }
     const distance = Math.min(bounds.top - view.top, Math.max(0, bounds.bottom - view.bottom));
+    const toMiddle = (bounds.top + bounds.bottom - view.top - view.bottom) / 2;
     const scrollTop: unknown = Reflect.get(area, "scrollTop");
     if (distance !== 0 && typeof scrollTop === "number") {
-      DomInteractionController.scrollToOffset(area, scrollTop + distance);
+      const offset = Math.max(0, scrollTop + (isCentered ? toMiddle : distance));
+      DomInteractionController.scrollToOffset(area, offset);
     }
   }
 
@@ -221,15 +228,23 @@ export class DomInteractionController {
 
   /**
    * Reports the place of an element in the window. Browsers report it at once, React Native a
-   * moment later. Elements without a size are not laid out yet and are left out.
+   * moment later. Elements without a size are hidden or not laid out yet: `onHidden` hears of
+   * them.
    */
-  static measureElement(node: unknown, onMeasure: (rect: BoundingRect) => void): void {
-    if (DomInteractionController.isHtmlElement(node)) {
-      DomInteractionController.#reportRect(MeasuredViewController.readRect(node), onMeasure);
+  static measureElement(
+    node: unknown,
+    onMeasure: (rect: BoundingRect) => void,
+    onHidden?: () => void,
+  ): void {
+    if (BrowserNodeGuard.isElement(node)) {
+      const rect = MeasuredViewController.readRect(node);
+      DomInteractionController.#reportRect(rect, onMeasure, onHidden);
     } else if (MeasuredViewController.isWindowMeasurable(node)) {
       node.measureInWindow((x, y, width, height) => {
-        DomInteractionController.#reportRect({ x, y, width, height }, onMeasure);
+        DomInteractionController.#reportRect({ x, y, width, height }, onMeasure, onHidden);
       });
+    } else {
+      onHidden?.();
     }
   }
 
@@ -238,7 +253,7 @@ export class DomInteractionController {
    * whenever it moves. Returns a function that stops the reports.
    */
   static watchElement(node: unknown, onMeasure: (rect: BoundingRect) => void): () => void {
-    if (!DomInteractionController.isHtmlElement(node)) {
+    if (!BrowserNodeGuard.isElement(node)) {
       DomInteractionController.measureElement(node, onMeasure);
       return (): void => undefined;
     }
@@ -456,9 +471,15 @@ export class DomInteractionController {
     };
   }
 
-  static #reportRect(rect: BoundingRect, onMeasure: (rect: BoundingRect) => void): void {
+  static #reportRect(
+    rect: BoundingRect,
+    onMeasure: (rect: BoundingRect) => void,
+    onHidden?: () => void,
+  ): void {
     if (rect.width > 0 || rect.height > 0) {
       onMeasure(rect);
+    } else {
+      onHidden?.();
     }
   }
 

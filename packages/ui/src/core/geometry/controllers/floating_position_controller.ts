@@ -65,7 +65,7 @@ export class FloatingPositionController {
           flipped = true;
         }
 
-        // Cross-axis fallback when explicitly opted in and both primary sides overflow.
+        // Neither side has room for the panel, but one next to them does.
         if (
           options.crossAxisFlip === true &&
           FloatingPositionController.#overflowsSide(
@@ -76,29 +76,23 @@ export class FloatingPositionController {
             padding,
           )
         ) {
-          const orthogonalSides: ReadonlyArray<"top" | "bottom" | "left" | "right"> =
-            activeSide === "top" || activeSide === "bottom" ? ["right", "left"] : ["bottom", "top"];
-          let bestOrthoSide: "top" | "bottom" | "left" | "right" | undefined;
-          let bestOrthoSpace = Math.max(preferredSpace, oppositeSpace);
-          for (const ortho of orthogonalSides) {
+          const orthogonalSides =
+            activeSide === "top" || activeSide === "bottom"
+              ? (["right", "left"] as const)
+              : (["bottom", "top"] as const);
+          const roomySide = orthogonalSides.find((side) => {
+            const { width, height } = options.floating;
             const space = FloatingPositionController.#availableSpaceForSide(
-              ortho,
+              side,
               options.anchor,
               options.viewport,
               padding,
               offset,
             );
-            const needed =
-              ortho === "top" || ortho === "bottom"
-                ? options.floating.height
-                : options.floating.width;
-            if (space >= needed && space > bestOrthoSpace) {
-              bestOrthoSpace = space;
-              bestOrthoSide = ortho;
-            }
-          }
-          if (bestOrthoSide !== undefined) {
-            activeSide = bestOrthoSide;
+            return space >= (side === "top" || side === "bottom" ? height : width);
+          });
+          if (roomySide !== undefined) {
+            activeSide = roomySide;
             coords = FloatingPositionController.#coordsForPlacement(
               options.anchor,
               options.floating,
