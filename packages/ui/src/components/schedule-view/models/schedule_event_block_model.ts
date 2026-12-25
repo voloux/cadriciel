@@ -4,13 +4,11 @@ import type { ScheduleEventBlockState } from "../types/schedule_event_block_stat
 
 export class ScheduleEventBlockModel extends BaseModel<ScheduleEventBlockState> {
   constructor() {
-    super({ liveStartMinutes: null, liveDurationMinutes: null, isMoving: false });
+    super({ liveStartMinutes: null, liveDurationMinutes: null, liveShiftPx: 0, isMoving: false });
   }
 
-  setLiveStartMinutes(liveStartMinutes: number | null): void {
-    this.updateState((prev) =>
-      prev.liveStartMinutes === liveStartMinutes ? prev : { ...prev, liveStartMinutes },
-    );
+  setLivePosition(liveStartMinutes: number, liveShiftPx: number): void {
+    this.updateState((prev) => ({ ...prev, liveStartMinutes, liveShiftPx }));
   }
 
   setLiveDurationMinutes(liveDurationMinutes: number | null): void {
@@ -27,7 +25,7 @@ export class ScheduleEventBlockModel extends BaseModel<ScheduleEventBlockState> 
     this.updateState((prev) =>
       !prev.isMoving && prev.liveStartMinutes === null
         ? prev
-        : { ...prev, isMoving: false, liveStartMinutes: null },
+        : { ...prev, isMoving: false, liveStartMinutes: null, liveShiftPx: 0 },
     );
   }
 }

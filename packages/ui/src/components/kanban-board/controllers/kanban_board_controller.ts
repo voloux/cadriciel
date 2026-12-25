@@ -1,12 +1,14 @@
-import { BaseController, CollectionController, GesturePhysicsController } from "@voloux/ui/core";
+import { BaseController, CollectionController } from "@voloux/ui/core";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import {
+  applyDragStyle,
+  DomInteractionController,
+  EdgeScrollController,
+} from "../../../shared/index.js";
 import { isNestedInteractiveEvent } from "../../card/index.js";
 import { KANBAN_DRAG_SETTLE_TRANSITION } from "../constants/kanban_drag_settle_transition.js";
 import { KANBAN_PENDING_FOCUS_TTL_MS } from "../constants/kanban_pending_focus_ttl_ms.js";
 import { KanbanBoardModel } from "../models/kanban_board_model.js";
-import { applyKanbanDragStyle } from "../utils/apply_kanban_drag_style.js";
-import { applyKanbanHorizontalEdgeScroll } from "../utils/apply_kanban_horizontal_edge_scroll.js";
 import { readKanbanNodeRect } from "../utils/read_kanban_node_rect.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
@@ -26,6 +28,7 @@ import type { KanbanPointerEvent } from "../types/kanban_pointer_event.js";
 
 export class KanbanBoardController extends BaseController<KanbanBoardState, KanbanBoardModel> {
   readonly #collectionController: CollectionController<KanbanColumn>;
+  readonly #edgeScroll = new EdgeScrollController();
   #drag: KanbanDragState | null = null;
   #dropTarget: KanbanDropTarget | null = null;
   #columnDrag: KanbanColumnDragState | null = null;
@@ -69,7 +72,9 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
     }
     this.#pendingFocus = null;
     if (pending.kind === "column") {
-      DomInteractionController.focusDomElement(columnHeaderNodes.get(pending.id));
+      const headerNode = columnHeaderNodes.get(pending.id);
+      DomInteractionController.focusDomElement(headerNode);
+      DomInteractionController.scrollIntoView(headerNode);
       return;
     }
     const columnIndex = columns.findIndex((col) =>
@@ -81,9 +86,12 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
     const canUseButton =
       (pending.part === "prev" && columnIndex > 0) ||
       (pending.part === "next" && columnIndex < columns.length - 1);
+    const cardNode = cardNodes.get(pending.id);
     DomInteractionController.focusDomElement(
-      canUseButton ? buttonNodes.get(`${pending.part}-${pending.id}`) : cardNodes.get(pending.id),
+      canUseButton ? buttonNodes.get(`${pending.part}-${pending.id}`) : cardNode,
     );
+    // Browsers leave parts of a focused element out of sight at the side.
+    DomInteractionController.scrollIntoView(cardNode);
   }
 
   clearTouchTimer(): void {
@@ -170,6 +178,7 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
     event?: KanbanPointerEvent,
   ): void {
     this.clearTouchTimer();
+    this.#edgeScroll.end();
     const drag = this.#drag;
     try {
       DomInteractionController.safeReleasePointerCapture(
@@ -179,7 +188,7 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
     } finally {
       if (drag !== null) {
         const cardNode = cardNodes.get(drag.card.id);
-        applyKanbanDragStyle(cardNode, "", reducedMotion ? "none" : KANBAN_DRAG_SETTLE_TRANSITION);
+        applyDragStyle(cardNode, "", reducedMotion ? "none" : KANBAN_DRAG_SETTLE_TRANSITION);
       }
       this.#drag = null;
       this.#dropTarget = null;
@@ -193,6 +202,7 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
     event?: KanbanPointerEvent,
   ): void {
     this.clearTouchTimer();
+    this.#edgeScroll.end();
     const drag = this.#columnDrag;
     try {
       DomInteractionController.safeReleasePointerCapture(
@@ -202,7 +212,7 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
     } finally {
       if (drag !== null) {
         const colNode = columnNodes.get(drag.columnId);
-        applyKanbanDragStyle(colNode, "", reducedMotion ? "none" : KANBAN_DRAG_SETTLE_TRANSITION);
+        applyDragStyle(colNode, "", reducedMotion ? "none" : KANBAN_DRAG_SETTLE_TRANSITION);
       }
       this.#columnDrag = null;
       this.#columnDropIndex = null;
@@ -254,6 +264,7 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
       active: false,
     };
     this.#drag = nextDrag;
+    this.#edgeScroll.begin(context.boardNode, context.isRtl);
 
     if (isTouchPending) {
       this.#touchTimer = setTimeout(() => {
@@ -294,16 +305,34 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
       this.model.setCardDragVisual(drag.card.id, this.#dropTarget);
       context.onTactile?.("dragStart");
     }
+    this.#dragCard(drag, event.clientX, event.clientY, context);
+  }
 
+  /** Keeps the card at the pointer, also while the board scrolls, and finds the place below it. */
+  #dragCard(
+    drag: KanbanDragState,
+    clientX: number,
+    clientY: number,
+    context: KanbanDragContext,
+  ): void {
+    const dx = clientX - drag.startX + this.#edgeScroll.readDistance().x;
+    const dy = clientY - drag.startY;
     const cardNode = context.cardNodes.get(drag.card.id);
     const tilt = Math.max(-3, Math.min(3, dx * 0.03));
     const dragTransform = context.reducedMotion
       ? `translate3d(${String(dx)}px, ${String(dy)}px, 0)`
       : `translate3d(${String(dx)}px, ${String(dy)}px, 0) scale(1.03) rotate(${tilt.toFixed(2)}deg)`;
-    applyKanbanDragStyle(cardNode, dragTransform, "none");
-    this.#triggerBoardEdgeAutoscroll(event.clientX, context);
+    applyDragStyle(cardNode, dragTransform, "none");
+    this.#edgeScroll.follow({
+      axis: "x",
+      pointerPos: clientX,
+      edgePx: context.autoScrollEdgePx,
+      onScroll: () => {
+        this.#dragCard(drag, clientX, clientY, context);
+      },
+    });
 
-    const nextTarget = this.#resolveDropTarget(event.clientX, event.clientY, drag, context);
+    const nextTarget = this.#resolveDropTarget(clientX, clientY, drag, context);
     const prevTarget = this.#dropTarget;
     if (prevTarget?.columnId !== nextTarget?.columnId || prevTarget?.index !== nextTarget?.index) {
       this.#dropTarget = nextTarget;
@@ -375,6 +404,7 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
       active: false,
     };
     this.#columnDrag = nextDrag;
+    this.#edgeScroll.begin(context.boardNode, context.isRtl);
 
     if (isTouchPending) {
       this.#touchTimer = setTimeout(() => {
@@ -415,12 +445,23 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
       this.model.setColumnDragVisual(drag.columnId, this.#columnDropIndex);
       context.onTactile?.("dragStart");
     }
+    this.#dragColumn(drag, event.clientX, context);
+  }
 
+  #dragColumn(drag: KanbanColumnDragState, clientX: number, context: KanbanDragContext): void {
+    const dx = clientX - drag.startX + this.#edgeScroll.readDistance().x;
     const colNode = context.columnNodes.get(drag.columnId);
-    applyKanbanDragStyle(colNode, `translate3d(${String(dx)}px, 0, 0)`, "none");
-    this.#triggerBoardEdgeAutoscroll(event.clientX, context);
+    applyDragStyle(colNode, `translate3d(${String(dx)}px, 0, 0)`, "none");
+    this.#edgeScroll.follow({
+      axis: "x",
+      pointerPos: clientX,
+      edgePx: context.autoScrollEdgePx,
+      onScroll: () => {
+        this.#dragColumn(drag, clientX, context);
+      },
+    });
 
-    const nextIndex = this.#resolveColumnDropIndex(event.clientX, drag.fromIndex, context);
+    const nextIndex = this.#resolveColumnDropIndex(clientX, drag.fromIndex, context);
     if (this.#columnDropIndex !== nextIndex) {
       this.#columnDropIndex = nextIndex;
       this.model.setColumnDragVisual(drag.columnId, nextIndex);
@@ -651,27 +692,9 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
     return measured ? slot : fromIndex;
   }
 
-  #triggerBoardEdgeAutoscroll(clientX: number, context: KanbanDragContext): void {
-    if (context.autoScrollEdgePx <= 0) {
-      return;
-    }
-    const boardRect = readKanbanNodeRect(context.boardNode);
-    if (boardRect === null) {
-      return;
-    }
-    const deltaX = GesturePhysicsController.computeEdgeAutoscroll({
-      pointerPos: clientX,
-      containerStart: boardRect.left,
-      containerEnd: boardRect.right,
-      edgePx: context.autoScrollEdgePx,
-    });
-    if (deltaX !== 0) {
-      applyKanbanHorizontalEdgeScroll(context.boardNode, deltaX);
-    }
-  }
-
   protected override onUnmount(): void {
     this.clearTouchTimer();
+    this.#edgeScroll.end();
     this.#drag = null;
     this.#dropTarget = null;
     this.#columnDrag = null;

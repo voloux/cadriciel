@@ -128,6 +128,8 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
     [tokens, fontFamily, schemeTokens.foreground, style],
   );
 
+  const columnWidth = `min(${String(TextScaleResolver.resolveRoom(tokens, 260))}px, 100%)`;
+
   return (
     <Box
       ariaLabel={ariaLabel ?? "Kanban board"}
@@ -176,11 +178,11 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
               display: "flex",
               flexDirection: "column",
               gap: tokens.spacing["3"] ?? 12,
-              minWidth: 260,
+              minWidth: columnWidth,
               flexGrow: 1,
               flexShrink: 0,
               // Without a basis a column gets as wide as its longest title on one line.
-              flexBasis: 260,
+              flexBasis: columnWidth,
               padding: tokens.spacing["3"] ?? 12,
               boxSizing: "border-box",
               opacity: isDraggingColumn ? 0.9 : 1,

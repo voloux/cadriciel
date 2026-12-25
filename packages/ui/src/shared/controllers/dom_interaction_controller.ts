@@ -10,7 +10,7 @@ import {
   MeasuredViewController,
 } from "@voloux/ui/primitives";
 
-import type { BoundingRect } from "@voloux/ui/core";
+import type { BoundingRect, CartesianPoint } from "@voloux/ui/core";
 
 import type { PressedPointer } from "../types/pressed_pointer.js";
 import type { ScrollIntoViewSettings } from "../types/scroll_into_view_settings.js";
@@ -166,6 +166,44 @@ export class DomInteractionController {
     }
   }
 
+  /** Scrolls an area sideways to a distance in pixels from the side where its content starts. */
+  static scrollToInlineOffset(node: unknown, offset: number, isRtl: boolean): void {
+    if (DomInteractionController.isHtmlElement(node)) {
+      DomInteractionController.#call(node, "scrollTo", { left: isRtl ? -offset : offset });
+    } else if (!isRtl) {
+      // React Native always counts from the left, so it would need to know the width as well.
+      DomInteractionController.#call(node, "scrollTo", { x: offset, animated: false });
+    }
+  }
+
+  /** How far an area is scrolled. React Native tells it from version 0.82 on. */
+  static readScrollOffset(node: unknown): CartesianPoint {
+    return {
+      x: DomInteractionController.#readNumber(node, "scrollLeft"),
+      y: DomInteractionController.#readNumber(node, "scrollTop"),
+    };
+  }
+
+  /** How far an area can be scrolled. React Native tells it from version 0.82 on. */
+  static readScrollRange(node: unknown): CartesianPoint {
+    const read = (key: string): number => DomInteractionController.#readNumber(node, key);
+    return {
+      x: Math.max(0, read("scrollWidth") - read("clientWidth")),
+      y: Math.max(0, read("scrollHeight") - read("clientHeight")),
+    };
+  }
+
+  /** Scrolls an area at once, to an offset as `readScrollOffset` returns it. */
+  static scrollToPoint(node: unknown, { x, y }: CartesianPoint): void {
+    DomInteractionController.#call(
+      node,
+      "scrollTo",
+      DomInteractionController.isHtmlElement(node)
+        ? { left: x, top: y, behavior: "instant" }
+        : { x, y, animated: false },
+    );
+  }
+
   /** Selects the whole text of a text field. */
   static selectText(node: unknown): void {
     if (DomInteractionController.isHtmlElement(node)) {
@@ -188,7 +226,7 @@ export class DomInteractionController {
 
   /**
    * Scrolls as little as needed to show the whole element, or to the middle with `isCentered`.
-   * React Native scrolls to views in vertical scroll areas, from version 0.82 on.
+   * React Native does so from version 0.82 on.
    */
   static scrollIntoView(node: unknown, options: ScrollIntoViewSettings = {}): void {
     const { isCentered = false, isSmooth = false } = options;
@@ -211,13 +249,23 @@ export class DomInteractionController {
     if (typeof area !== "object" || area === null || bounds === null || view === null) {
       return;
     }
-    const distance = Math.min(bounds.top - view.top, Math.max(0, bounds.bottom - view.bottom));
-    const toMiddle = (bounds.top + bounds.bottom - view.top - view.bottom) / 2;
-    const scrollTop: unknown = Reflect.get(area, "scrollTop");
-    if (distance !== 0 && typeof scrollTop === "number") {
-      const offset = Math.max(0, scrollTop + (isCentered ? toMiddle : distance));
-      DomInteractionController.scrollToOffset(area, offset);
+    const down = Math.min(bounds.top - view.top, Math.max(0, bounds.bottom - view.bottom));
+    const across = Math.min(bounds.left - view.left, Math.max(0, bounds.right - view.right));
+    if (down === 0 && across === 0) {
+      return;
     }
+    const toMiddle = (bounds.top + bounds.bottom - view.top - view.bottom) / 2;
+    const { x, y } = DomInteractionController.readScrollOffset(area);
+    DomInteractionController.scrollToPoint(area, {
+      x: Math.max(0, x + across),
+      y: Math.max(0, y + (isCentered && down !== 0 ? toMiddle : down)),
+    });
+  }
+
+  static #readNumber(node: unknown, key: string): number {
+    const value: unknown =
+      typeof node === "object" && node !== null ? Reflect.get(node, key) : undefined;
+    return typeof value === "number" ? value : 0;
   }
 
   static #call(node: unknown, name: string, argument?: unknown): unknown {

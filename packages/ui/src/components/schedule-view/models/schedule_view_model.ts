@@ -51,9 +51,11 @@ export class ScheduleViewModel extends TemporalModel {
       activeView,
       activeDayIndex: 0,
       hoveredEventId: null,
+      movingEventId: null,
       focusedTabIdx: null,
       createDrag: null,
       currentDayOfWeek: new Date().getDay(),
+      hasRoomForWeek: true,
       startHour,
       endHour,
       snapInterval,
@@ -291,6 +293,10 @@ export class ScheduleViewModel extends TemporalModel {
     this.#commitPatch({ hoveredEventId: null });
   }
 
+  setMovingEventId(eventId: string | null): void {
+    this.#commitPatch({ movingEventId: eventId });
+  }
+
   setFocusedTabIdx(idx: number | null): void {
     if (this.#scheduleState.focusedTabIdx === idx) {
       return;
@@ -307,6 +313,18 @@ export class ScheduleViewModel extends TemporalModel {
 
   setCreateDrag(createDrag: ScheduleCreateDragState | null): void {
     this.#commitPatch({ createDrag });
+  }
+
+  /** How many events stand next to each other on a day, at most. */
+  countLanes(): number {
+    const items = [...this.#scheduleState.layoutByDay.values()].flat();
+    return items.reduce((most, item) => Math.max(most, item.totalColumns), 1);
+  }
+
+  setHasRoomForWeek(hasRoomForWeek: boolean): void {
+    if (this.#scheduleState.hasRoomForWeek !== hasRoomForWeek) {
+      this.#commitPatch({ hasRoomForWeek });
+    }
   }
 
   #commitPatch(patch: Partial<ScheduleViewState>): void {

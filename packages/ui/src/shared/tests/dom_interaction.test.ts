@@ -78,6 +78,26 @@ await describe("DomInteractionController", async () => {
     }
   });
 
+  await it("scrolls sideways from the side where the content starts", () => {
+    const env = DomTestController.createDomEnv();
+    const scrolls: unknown[] = [];
+    const scrollTo = (options: unknown): void => {
+      scrolls.push(options);
+    };
+    try {
+      const area = env.document.createElement("div");
+      Object.defineProperty(area, "scrollTo", { value: scrollTo });
+      DomInteractionController.scrollToInlineOffset(area, 120, false);
+      DomInteractionController.scrollToInlineOffset(area, 120, true);
+      DomInteractionController.scrollToInlineOffset({ scrollTo }, 120, false);
+      DomInteractionController.scrollToInlineOffset({ scrollTo }, 120, true);
+      DomInteractionController.scrollToInlineOffset(null, 120, false);
+      assert.deepEqual(scrolls, [{ left: 120 }, { left: -120 }, { x: 120, animated: false }]);
+    } finally {
+      env.dispose();
+    }
+  });
+
   await it("scrolls to views of React Native as far as needed", () => {
     const scrolls: unknown[] = [];
     const area = {
@@ -98,10 +118,20 @@ await describe("DomInteractionController", async () => {
     DomInteractionController.scrollIntoView({ ...nativeViewAt(500, 32), parentElement: null });
     DomInteractionController.scrollIntoView(optionAt(300), { isCentered: true });
     assert.deepEqual(scrolls, [
-      { top: 72, y: 72, animated: false },
-      { top: 30, y: 30, animated: false },
-      { top: 156, y: 156, animated: false },
+      { x: 0, y: 72, animated: false },
+      { x: 0, y: 30, animated: false },
+      { x: 0, y: 156, animated: false },
     ]);
+
+    // A card in a board that scrolls sideways.
+    const board = { ...nativeViewAt(100, 200), scrollLeft: 50, scrollTo: area.scrollTo };
+    DomInteractionController.scrollIntoView({
+      measure: (done: (...values: readonly number[]) => void): void => {
+        done(0, 0, 80, 40, 260, 120);
+      },
+      parentElement: board,
+    });
+    assert.deepEqual(scrolls.slice(3), [{ x: 90, y: 0, animated: false }]);
 
     const option = { nativeID: "option-1" };
     const list = {

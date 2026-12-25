@@ -1,12 +1,14 @@
-import { BaseController, CollectionController, GesturePhysicsController } from "@voloux/ui/core";
+import { BaseController, CollectionController } from "@voloux/ui/core";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import {
+  applyDragStyle,
+  DomInteractionController,
+  EdgeScrollController,
+} from "../../../shared/index.js";
 import { isNestedInteractiveEvent } from "../../card/index.js";
 import { SORTABLE_DRAG_SETTLE_TRANSITION } from "../constants/sortable_drag_settle_transition.js";
 import { SORTABLE_PENDING_FOCUS_TTL_MS } from "../constants/sortable_pending_focus_ttl_ms.js";
 import { SortableListModel } from "../models/sortable_list_model.js";
-import { applySortableDragStyle } from "../utils/apply_sortable_drag_style.js";
-import { applySortableEdgeScroll } from "../utils/apply_sortable_edge_scroll.js";
 import { readSortableItemRect } from "../utils/read_sortable_item_rect.js";
 import { reorderSortableItems } from "../utils/reorder_sortable_items.js";
 
@@ -24,6 +26,7 @@ import type { SortablePointerEvent } from "../types/sortable_pointer_event.js";
 
 export class SortableListController extends BaseController<SortableListState, SortableListModel> {
   readonly #collectionController: CollectionController<SortableItem>;
+  readonly #edgeScroll = new EdgeScrollController();
   #drag: SortableDragState | null = null;
   #dropIndex: number | null = null;
   #isGripPressed = false;
@@ -91,6 +94,7 @@ export class SortableListController extends BaseController<SortableListState, So
     event?: SortablePointerEvent,
   ): void {
     this.clearTouchTimer();
+    this.#edgeScroll.end();
     const drag = this.#drag;
     try {
       DomInteractionController.safeReleasePointerCapture(
@@ -100,11 +104,7 @@ export class SortableListController extends BaseController<SortableListState, So
     } finally {
       if (drag !== null) {
         const itemNode = itemNodes.get(drag.item.id);
-        applySortableDragStyle(
-          itemNode,
-          "",
-          reducedMotion ? "none" : SORTABLE_DRAG_SETTLE_TRANSITION,
-        );
+        applyDragStyle(itemNode, "", reducedMotion ? "none" : SORTABLE_DRAG_SETTLE_TRANSITION);
       }
       this.#drag = null;
       this.#dropIndex = null;
@@ -161,6 +161,7 @@ export class SortableListController extends BaseController<SortableListState, So
       active: false,
     };
     this.#drag = nextDrag;
+    this.#edgeScroll.begin(context.listNode, context.isRtl);
 
     if (isTouchPending) {
       this.#touchTimer = setTimeout(() => {
@@ -201,39 +202,36 @@ export class SortableListController extends BaseController<SortableListState, So
       this.model.setDragVisual(drag.item.id, this.#dropIndex);
       context.onTactile?.("dragStart");
     }
+    this.#dragItem(drag, event.clientX, event.clientY, context);
+  }
 
+  /** Keeps the item at the pointer, also while the list scrolls, and finds the place below it. */
+  #dragItem(
+    drag: SortableDragState,
+    clientX: number,
+    clientY: number,
+    context: SortableDragContext,
+  ): void {
+    const scrolled = this.#edgeScroll.readDistance();
+    const dx = clientX - drag.startX + scrolled.x;
+    const dy = clientY - drag.startY + scrolled.y;
     const itemNode = context.itemNodes.get(drag.item.id);
     const tilt = Math.max(-2, Math.min(2, (context.isHorizontal ? dy : dx) * 0.02));
     const dragTransform = context.reducedMotion
       ? `translate3d(${String(dx)}px, ${String(dy)}px, 0)`
       : `translate3d(${String(dx)}px, ${String(dy)}px, 0) scale(1.03) rotate(${tilt.toFixed(2)}deg)`;
-    applySortableDragStyle(itemNode, dragTransform, "none");
+    applyDragStyle(itemNode, dragTransform, "none");
 
-    if (context.autoScrollEdgePx > 0) {
-      const listRect = readSortableItemRect(context.listNode);
-      if (listRect !== null) {
-        const scrollDelta = GesturePhysicsController.computeEdgeAutoscroll({
-          pointerPos: context.isHorizontal ? event.clientX : event.clientY,
-          containerStart: context.isHorizontal ? listRect.left : listRect.top,
-          containerEnd: context.isHorizontal ? listRect.right : listRect.bottom,
-          edgePx: context.autoScrollEdgePx,
-        });
-        if (scrollDelta !== 0) {
-          applySortableEdgeScroll(
-            context.listNode,
-            context.isHorizontal ? scrollDelta : 0,
-            context.isHorizontal ? 0 : scrollDelta,
-          );
-        }
-      }
-    }
+    this.#edgeScroll.follow({
+      axis: context.isHorizontal ? "x" : "y",
+      pointerPos: context.isHorizontal ? clientX : clientY,
+      edgePx: context.autoScrollEdgePx,
+      onScroll: () => {
+        this.#dragItem(drag, clientX, clientY, context);
+      },
+    });
 
-    const nextDropIndex = this.#resolveDropIndex(
-      event.clientX,
-      event.clientY,
-      drag.fromIndex,
-      context,
-    );
+    const nextDropIndex = this.#resolveDropIndex(clientX, clientY, drag.fromIndex, context);
     if (this.#dropIndex !== nextDropIndex) {
       this.#dropIndex = nextDropIndex;
       this.model.setDragVisual(drag.item.id, nextDropIndex);
@@ -392,6 +390,7 @@ export class SortableListController extends BaseController<SortableListState, So
 
   protected override onUnmount(): void {
     this.clearTouchTimer();
+    this.#edgeScroll.end();
     this.#drag = null;
     this.#dropIndex = null;
     this.#pendingFocus = null;

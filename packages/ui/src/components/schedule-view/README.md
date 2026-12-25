@@ -45,6 +45,8 @@ _Source: `packages/ui/src/components/schedule-view/types/schedule_view_props.ts`
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `ScheduleEventBlockModel`, `ScheduleViewModel`, behavior in `ScheduleEventBlockController`, `ScheduleViewController`, style resolution in `ScheduleViewStyleResolver`, and output serialization in `ScheduleView` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.defaults.date`, `config.interaction.focusRing`, `config.interaction.gestures`, `config.layout.direction`, `config.typography.fontFamily`, `config.typography.roles` from the active `VolouxProvider` context.
+- **Configuration integration:** Reads `config.defaults.date`, `config.interaction.dragAndDrop`, `config.interaction.focusRing`, `config.interaction.gestures`, `config.layout.direction`, `config.typography.fontFamily`, `config.typography.roles` from the active `VolouxProvider` context.
+- **Narrow containers:** A week scrolls sideways before its days get too narrow, and opens at the day with the current time if `currentTimeMinutes` is given.
+- **Dragging:** Shows a dragged event in the day it would land in. A week that scrolls does so for as long as the event is held within `interaction.dragAndDrop.autoScrollEdgePx` of an edge. On React Native, this needs version 0.82 or later.
 - **Accessibility and keyboard support:** Automatically exposes `role="list"`, `role="listitem"`, `role="region"`, `role="separator"`, `role="status"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

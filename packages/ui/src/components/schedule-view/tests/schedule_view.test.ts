@@ -13,6 +13,8 @@ import {
   ScheduleViewModel,
 } from "../../../../dist/components/schedule-view/index.js";
 
+import type { ReactElement } from "react";
+
 import type {
   ScheduleEvent,
   ScheduleSlotRequest,
@@ -24,7 +26,64 @@ const SAMPLE_EVENTS: readonly ScheduleEvent[] = [
   { id: "review", title: "Sprint Review", startMinutes: 660, endMinutes: 720, dayIndex: 2 },
 ];
 
+/** How wide the days of a week are at least in a schedule of this width, and where it opens. */
+function openWeek(
+  width: number,
+  events: readonly ScheduleEvent[],
+  direction: "ltr" | "rtl" = "ltr",
+): { readonly leastWidth: string; readonly scrolls: readonly unknown[] } {
+  const onPage = (content: ReactElement | null): ReactElement =>
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated", layout: { direction } } },
+      content,
+    );
+  const tree = DomTestController.renderWeb(onPage(null));
+  const scrolls: unknown[] = [];
+  Object.defineProperties(HTMLElement.prototype, {
+    getBoundingClientRect: {
+      configurable: true,
+      value: () => ({ x: 0, y: 0, left: 0, top: 0, right: width, bottom: 300, width, height: 300 }),
+    },
+    scrollTo: {
+      configurable: true,
+      value: (options: unknown) => {
+        scrolls.push(options);
+      },
+    },
+  });
+  try {
+    tree.rerender(
+      onPage(
+        createElement(ScheduleView, {
+          currentTimeMinutes: 690,
+          defaultView: "week",
+          events,
+          testId: "sched",
+        }),
+      ),
+    );
+    const content = tree.getByTestId("sched-days").querySelector<HTMLElement>(":scope > div");
+    return { leastWidth: content?.style.minWidth ?? "", scrolls };
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
+    tree.unmount();
+  }
+}
+
 await describe("ScheduleView", async () => {
+  await it("scrolls to today in a week whose days would get too narrow", (context) => {
+    // A Friday, the sixth day of a week that starts on Sunday.
+    context.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 25, 12) });
+    const [, design] = SAMPLE_EVENTS;
+    assert.ok(design !== undefined);
+    assert.deepEqual(openWeek(528, SAMPLE_EVENTS), { leastWidth: "536px", scrolls: [] });
+    assert.deepEqual(openWeek(527, [design]), { leastWidth: "648px", scrolls: [{ left: 460 }] });
+    assert.deepEqual(openWeek(240, [design], "rtl").scrolls, [{ left: -460 }]);
+    assert.equal(openWeek(527, SAMPLE_EVENTS).leastWidth, "956px", "two events at the same time");
+  });
+
   await it("shows the title of a short event in the middle, whatever the brand's spacing", () => {
     for (const spacingUnit of [4, 8]) {
       const tree = DomTestController.renderWeb(
@@ -106,6 +165,125 @@ await describe("ScheduleView", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("moves events by the width of a day and shows the day they are dragged to", () => {
+    const moves: Array<readonly unknown[]> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ScheduleView, {
+          events: SAMPLE_EVENTS,
+          defaultView: "week",
+          onMoveEvent: (...move) => {
+            moves.push(move);
+          },
+          testId: "sched",
+        }),
+      ),
+    );
+    try {
+      // Two events at the same time are half as wide as the day. Days are 5px apart.
+      const block = tree.getByTestId("sched-event-standup").parentElement;
+      const day = block?.parentElement?.parentElement;
+      assert.ok(block !== null && day !== null && day !== undefined);
+      Reflect.set(block, "getBoundingClientRect", () => ({ top: 0, width: 50, height: 48 }));
+      assert.equal(block.style.touchAction, "none", "a finger drags it instead of the week");
+      const send = (type: string, clientX: number): void => {
+        act(() => {
+          block.dispatchEvent(
+            new PointerEvent(type, { clientX, clientY: 60, bubbles: true, pointerId: 1 }),
+          );
+        });
+      };
+      send("pointerdown", 100);
+      send("pointermove", 210);
+      assert.equal(block.style.transform, "translateX(105px)");
+      assert.equal(day.style.zIndex, "5", "it stands above the events of the other day");
+      send("pointerup", 210);
+      assert.deepEqual(moves, [["standup", 540, 1]]);
+      assert.equal(block.style.transform, "");
+      assert.equal(day.style.zIndex, "");
+
+      // A quick mouse is beside the event before it reports its first move.
+      const sendBeside = (type: string, clientX: number, buttons: number): void => {
+        act(() => {
+          const init = { clientX, clientY: 60, bubbles: true, buttons, pointerId: 1 };
+          tree.container.dispatchEvent(new PointerEvent(type, init));
+        });
+      };
+      send("pointerdown", 100);
+      sendBeside("pointermove", 210, 1);
+      assert.equal(block.style.transform, "translateX(105px)");
+      send("pointerup", 210);
+      assert.equal(moves.length, 2);
+
+      send("pointerdown", 100);
+      sendBeside("pointermove", 102, 1);
+      sendBeside("pointerup", 102, 0);
+      send("pointermove", 210);
+      assert.equal(block.style.transform, "", "a press that has ended does not drag");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the focus on an event that the keyboard moves to another day", () => {
+    let events = SAMPLE_EVENTS;
+    const renderWeek = (): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ScheduleView, {
+          events,
+          defaultView: "week",
+          onMoveEvent: (id, startMinutes, dayIndex) => {
+            events = events.map((event) =>
+              event.id === id ? { ...event, startMinutes, dayIndex } : event,
+            );
+          },
+          testId: "sched",
+        }),
+      );
+    const tree = DomTestController.renderWeb(renderWeek());
+    try {
+      act(() => {
+        tree.getByTestId("sched-event-review").focus();
+      });
+      for (const dayIndex of [3, 4]) {
+        DomTestController.dispatchKey(tree.getByTestId("sched-event-review"), "ArrowRight");
+        tree.rerender(renderWeek());
+        assert.equal(events.at(-1)?.dayIndex, dayIndex);
+        const { activeElement } = tree.container.ownerDocument;
+        assert.ok(activeElement === tree.getByTestId("sched-event-review"));
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("shows the same days as before when the days of a scrolling week get wider", () => {
+    const scrolls: unknown[] = [];
+    const area = {
+      scrollLeft: 0,
+      scrollTo: (options: { readonly x: number }): void => {
+        scrolls.push(options.x);
+        area.scrollLeft = options.x;
+      },
+    };
+    const controller = new ScheduleViewController({ events: SAMPLE_EVENTS, firstDayOfWeek: 0 });
+    const align = (dayStep: number, isScrolling = true): void => {
+      controller.alignWeek(area, { dayStep, firstDayIndex: 5, isRtl: false, isScrolling });
+    };
+    align(92);
+    align(92);
+    area.scrollLeft = 184;
+    align(136);
+    assert.deepEqual(scrolls, [460, 272], "it opens at the current day, and stays at the third");
+    align(76, false);
+    align(92);
+    assert.deepEqual(scrolls, [460, 272, 460], "it opened again");
   });
 
   await it("switches between day, week, and agenda views", () => {

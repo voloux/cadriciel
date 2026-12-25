@@ -1,8 +1,14 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import {
+  Box,
+  MeasuredView,
+  PressablePrimitive,
+  ScrollViewPrimitive,
+  TextPrimitive,
+} from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   SurfaceRecipeController,
@@ -44,6 +50,8 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
   const isRtl = useVolouxContext().direction === "rtl";
 
   const tabRefs = useRef<unknown[]>([]);
+  const daysRef = useRef<unknown>(null);
+  const eventRefs = useRef<Map<string, unknown>>(new Map());
 
   const dayHeaderHeight = TextScaleResolver.resolveRoom(tokens, 28);
   const slotHeight = Math.max(24, props.slotHeight ?? TextScaleResolver.resolveRoom(tokens, 48));
@@ -112,6 +120,26 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
   const weights = ScheduleViewStyleResolver.resolveFontWeights(config);
   const segmented = SegmentedStyleResolver.resolve({ tokens, schemeTokens, reducedMotion });
   const focusRingShadow = ScheduleViewStyleResolver.resolveFocusRingShadow(config, schemeTokens);
+  const dayGap = tokens.spacing["1"] ?? 4;
+  const dayCount = state.dayColumns.length;
+  // A week shows all of its days as long as these are wide enough for short words. On less room
+  // they get wide enough for titles, also of events at the same time, and the week scrolls.
+  const leastDayStep = TextScaleResolver.resolveRoom(tokens, 72) + dayGap;
+  const leastWeekWidth = dayCount * leastDayStep - dayGap;
+  const dayStep = state.hasRoomForWeek
+    ? leastDayStep
+    : TextScaleResolver.resolveRoom(tokens, 44 + 44 * Math.min(3, controller.countLanes())) +
+      dayGap;
+  // Keeps the dot of the current time and focus rings, which stand out of a day, in sight.
+  const scrollInset = 4;
+  const isScrolling = state.activeView === "week" && !state.hasRoomForWeek;
+  const firstDayIndex = showCurrentNeedle ? todayColumnIndex : 0;
+  useLayoutEffect(() => {
+    controller.alignWeek(daysRef.current, { isScrolling, dayStep, firstDayIndex, isRtl });
+  }, [controller, isScrolling, dayStep, firstDayIndex, isRtl]);
+  useEffect(() => {
+    controller.consumePendingFocus(props.events, eventRefs.current);
+  }, [controller, props.events]);
   const eventHoverShadow = useMemo(
     () =>
       SurfaceRecipeController.resolve(tokens, {
@@ -122,6 +150,240 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
         state: "hover",
       }).boxShadow,
     [tokens, scheme, tone],
+  );
+
+  const dayGrid = (
+    <Box
+      style={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${String(dayCount)}, minmax(0, 1fr))`,
+        flex: 1,
+        gap: dayGap,
+      }}
+    >
+      {state.dayColumns.map((col) => {
+        const items = state.layoutByDay.get(col.dayIndex) ?? [];
+        return (
+          <Box
+            key={col.key}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              // An event that is dragged to another day stands above the events there.
+              zIndex: items.some((item) => item.id === state.movingEventId) ? 5 : undefined,
+            }}
+          >
+            {state.activeView === "week" ? (
+              <Box
+                style={{
+                  height: dayHeaderHeight,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderWidth: 0,
+                  borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
+                  borderStyle: "solid",
+                  borderBottomColor: schemeTokens.borderSubtle,
+                }}
+              >
+                <TextPrimitive
+                  as="span"
+                  style={{
+                    fontSize: tokens.typography.xs.fontSize,
+                    fontWeight: weights.semibold,
+                    color: schemeTokens.foregroundMuted,
+                  }}
+                >
+                  {col.label}
+                </TextPrimitive>
+              </Box>
+            ) : null}
+
+            <Box
+              onPointerCancel={(event) => {
+                controller.handleColumnPointerEnd(event, {
+                  onCreateSlot,
+                  onHaptic: tactile.trigger,
+                });
+              }}
+              onPointerDown={(event) => {
+                controller.handleColumnPointerDown(col.dayIndex, event, {
+                  hasOnCreateSlot: onCreateSlot !== undefined,
+                  gesturesEnabled: config.interaction.gestures.enabled,
+                });
+              }}
+              onPointerMove={(event) => {
+                controller.handleColumnPointerMove(event, tactile.trigger);
+              }}
+              onPointerUp={(event) => {
+                controller.handleColumnPointerEnd(event, {
+                  onCreateSlot,
+                  onHaptic: tactile.trigger,
+                });
+              }}
+              style={{
+                position: "relative",
+                height: gridHeight,
+                borderWidth: 0,
+                borderInlineStartWidth: 1,
+                borderStyle: "solid",
+                borderInlineStartColor: schemeTokens.borderSubtle,
+              }}
+            >
+              {state.hours.map((hour) => (
+                <PressablePrimitive
+                  ariaLabel={`Create event on ${col.label} at ${formatScheduleTime(hour * 60)}`}
+                  key={`${col.key}-slot-${String(hour)}`}
+                  onPress={() => {
+                    controller.createSlot(col.dayIndex, hour, {
+                      onCreateSlot,
+                      onHaptic: tactile.trigger,
+                    });
+                  }}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    height: slotHeight,
+                    borderWidth: 0,
+                    borderBottomWidth: 1,
+                    borderStyle: "solid",
+                    borderBottomColor: schemeTokens.borderSubtle,
+                    backgroundColor: "transparent",
+                    padding: 0,
+                    boxSizing: "border-box",
+                  }}
+                  testId={
+                    prefix !== undefined
+                      ? `${prefix}slot-${String(col.dayIndex)}-${String(hour)}`
+                      : undefined
+                  }
+                  type="button"
+                />
+              ))}
+
+              {state.createDrag !== null && state.createDrag.dayIndex === col.dayIndex ? (
+                <Box
+                  ariaHidden
+                  style={{
+                    position: "absolute",
+                    left: 2,
+                    right: 2,
+                    top:
+                      ((Math.min(state.createDrag.anchorMinutes, state.createDrag.currentMinutes) -
+                        startMinutes) /
+                        totalMinutesSpan) *
+                      gridHeight,
+                    height: Math.max(
+                      16,
+                      ((Math.abs(state.createDrag.currentMinutes - state.createDrag.anchorMinutes) +
+                        state.snapInterval) /
+                        totalMinutesSpan) *
+                        gridHeight,
+                    ),
+                    borderRadius: tokens.radii.sm,
+                    borderWidth: 1,
+                    borderStyle: "dashed",
+                    borderColor: schemeTokens.ramps[tone].step9,
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
+                    opacity: 0.75,
+                    pointerEvents: "none",
+                    zIndex: 3,
+                  }}
+                  testId={prefix !== undefined ? `${prefix}create-preview` : undefined}
+                />
+              ) : null}
+
+              {showCurrentNeedle && col.dayIndex === todayColumnIndex ? (
+                <Box
+                  ariaHidden
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    top: needleTopPx,
+                    height: 2,
+                    backgroundColor: schemeTokens.ramps.danger.step9,
+                    pointerEvents: "none",
+                    zIndex: 2,
+                  }}
+                  testId={prefix !== undefined ? `${prefix}needle` : undefined}
+                >
+                  <Box
+                    style={{
+                      position: "absolute",
+                      insetInlineStart: -4,
+                      top: -3,
+                      width: 8,
+                      height: 8,
+                      borderRadius: tokens.radii.full,
+                      backgroundColor: schemeTokens.ramps.danger.step9,
+                    }}
+                  />
+                </Box>
+              ) : null}
+
+              {items.map((layoutItem) => {
+                const original = state.eventsById.get(layoutItem.id);
+                if (original === undefined) {
+                  return null;
+                }
+                const widthPct = 100 / layoutItem.totalColumns;
+                const leftPct = layoutItem.column * widthPct;
+                const eventTone = original.tone ?? tone;
+
+                return (
+                  <ScheduleEventBlock
+                    blockRef={(node) => {
+                      if (node === null) {
+                        eventRefs.current.delete(original.id);
+                      } else {
+                        eventRefs.current.set(original.id, node);
+                      }
+                    }}
+                    dayCount={state.dayLabels.length}
+                    daySpacing={dayGap + 1}
+                    daysRef={daysRef}
+                    endMinutes={endMinutes}
+                    event={original}
+                    eventHoverShadow={eventHoverShadow}
+                    eventTone={eventTone}
+                    gridHeight={gridHeight}
+                    isHovered={state.hoveredEventId === original.id}
+                    isRtl={isRtl}
+                    isWeekView={state.activeView === "week"}
+                    key={original.id}
+                    leftPct={leftPct}
+                    onHoverIn={() => {
+                      controller.setHoveredEventId(original.id);
+                    }}
+                    onHoverOut={() => {
+                      controller.clearHoveredEventId(original.id);
+                    }}
+                    onLeaveDay={() => {
+                      controller.requestEventFocus(original.id, props.events);
+                    }}
+                    onMoveEvent={onMoveEvent}
+                    onMovingChange={(isMoving) => {
+                      controller.setMovingEventId(isMoving ? original.id : null);
+                    }}
+                    onResizeEvent={onResizeEvent}
+                    onSelect={(ev) => {
+                      controller.selectEvent(ev, { onSelectEvent, onHaptic: tactile.trigger });
+                    }}
+                    prefix={prefix}
+                    reducedMotion={reducedMotion}
+                    snapInterval={state.snapInterval}
+                    startMinutes={startMinutes}
+                    totalMinutesSpan={totalMinutesSpan}
+                    widthPct={widthPct}
+                  />
+                );
+              })}
+            </Box>
+          </Box>
+        );
+      })}
+    </Box>
   );
 
   return (
@@ -247,8 +509,11 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                     style={{
                       display: "flex",
                       flexDirection: "row",
+                      // Without room beside the title, the time moves below it.
+                      flexWrap: "wrap",
                       alignItems: "center",
-                      justifyContent: "space-between",
+                      columnGap: tokens.spacing["3"] ?? 12,
+                      rowGap: tokens.spacing["0.5"] ?? 2,
                       paddingInline: tokens.spacing["3"] ?? 12,
                       paddingBlock: tokens.spacing["2"] ?? 8,
                       borderRadius: ButtonRadiusResolver.resolve(tokens),
@@ -278,6 +543,10 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                         display: "flex",
                         flexDirection: "column",
                         gap: tokens.spacing["0.5"] ?? 2,
+                        flexGrow: 1,
+                        flexShrink: 1,
+                        flexBasis: TextScaleResolver.resolveRoom(tokens, 120),
+                        minWidth: 0,
                       }}
                     >
                       <TextPrimitive
@@ -307,6 +576,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                         fontSize: tokens.typography.xs.fontSize,
                         fontFamily: config.typography.fontFamily.mono.join(", "),
                         fontVariantNumeric: "tabular-nums",
+                        whiteSpace: "nowrap",
                       }}
                     >
                       {`${dayName} ${formatScheduleTime(event.startMinutes)}–${formatScheduleTime(event.endMinutes)}`}
@@ -379,222 +649,38 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
             ))}
           </Box>
 
-          <Box
-            style={{
-              display: "grid",
-              gridTemplateColumns: `repeat(${String(state.dayColumns.length)}, 1fr)`,
-              flex: 1,
-              gap: tokens.spacing["1"] ?? 4,
-            }}
-          >
-            {state.dayColumns.map((col) => {
-              const items = state.layoutByDay.get(col.dayIndex) ?? [];
-              return (
-                <Box key={col.key} style={{ display: "flex", flexDirection: "column" }}>
-                  {state.activeView === "week" ? (
-                    <Box
-                      style={{
-                        height: dayHeaderHeight,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        borderWidth: 0,
-                        borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
-                        borderStyle: "solid",
-                        borderBottomColor: schemeTokens.borderSubtle,
-                      }}
-                    >
-                      <TextPrimitive
-                        as="span"
-                        style={{
-                          fontSize: tokens.typography.xs.fontSize,
-                          fontWeight: weights.semibold,
-                          color: schemeTokens.foregroundMuted,
-                        }}
-                      >
-                        {col.label}
-                      </TextPrimitive>
-                    </Box>
-                  ) : null}
-
-                  <Box
-                    onPointerCancel={(event) => {
-                      controller.handleColumnPointerEnd(event, {
-                        onCreateSlot,
-                        onHaptic: tactile.trigger,
-                      });
-                    }}
-                    onPointerDown={(event) => {
-                      controller.handleColumnPointerDown(col.dayIndex, event, {
-                        hasOnCreateSlot: onCreateSlot !== undefined,
-                        gesturesEnabled: config.interaction.gestures.enabled,
-                      });
-                    }}
-                    onPointerMove={(event) => {
-                      controller.handleColumnPointerMove(event, tactile.trigger);
-                    }}
-                    onPointerUp={(event) => {
-                      controller.handleColumnPointerEnd(event, {
-                        onCreateSlot,
-                        onHaptic: tactile.trigger,
-                      });
-                    }}
-                    style={{
-                      position: "relative",
-                      height: gridHeight,
-                      borderWidth: 0,
-                      borderInlineStartWidth: 1,
-                      borderStyle: "solid",
-                      borderInlineStartColor: schemeTokens.borderSubtle,
-                    }}
-                  >
-                    {state.hours.map((hour) => (
-                      <PressablePrimitive
-                        ariaLabel={`Create event on ${col.label} at ${formatScheduleTime(hour * 60)}`}
-                        key={`${col.key}-slot-${String(hour)}`}
-                        onPress={() => {
-                          controller.createSlot(col.dayIndex, hour, {
-                            onCreateSlot,
-                            onHaptic: tactile.trigger,
-                          });
-                        }}
-                        style={{
-                          display: "block",
-                          width: "100%",
-                          height: slotHeight,
-                          borderWidth: 0,
-                          borderBottomWidth: 1,
-                          borderStyle: "solid",
-                          borderBottomColor: schemeTokens.borderSubtle,
-                          backgroundColor: "transparent",
-                          padding: 0,
-                          boxSizing: "border-box",
-                        }}
-                        testId={
-                          prefix !== undefined
-                            ? `${prefix}slot-${String(col.dayIndex)}-${String(hour)}`
-                            : undefined
-                        }
-                        type="button"
-                      />
-                    ))}
-
-                    {state.createDrag !== null && state.createDrag.dayIndex === col.dayIndex ? (
-                      <Box
-                        ariaHidden
-                        style={{
-                          position: "absolute",
-                          left: 2,
-                          right: 2,
-                          top:
-                            ((Math.min(
-                              state.createDrag.anchorMinutes,
-                              state.createDrag.currentMinutes,
-                            ) -
-                              startMinutes) /
-                              totalMinutesSpan) *
-                            gridHeight,
-                          height: Math.max(
-                            16,
-                            ((Math.abs(
-                              state.createDrag.currentMinutes - state.createDrag.anchorMinutes,
-                            ) +
-                              state.snapInterval) /
-                              totalMinutesSpan) *
-                              gridHeight,
-                          ),
-                          borderRadius: tokens.radii.sm,
-                          borderWidth: 1,
-                          borderStyle: "dashed",
-                          borderColor: schemeTokens.ramps[tone].step9,
-                          backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
-                          opacity: 0.75,
-                          pointerEvents: "none",
-                          zIndex: 3,
-                        }}
-                        testId={prefix !== undefined ? `${prefix}create-preview` : undefined}
-                      />
-                    ) : null}
-
-                    {showCurrentNeedle && col.dayIndex === todayColumnIndex ? (
-                      <Box
-                        ariaHidden
-                        style={{
-                          position: "absolute",
-                          left: 0,
-                          right: 0,
-                          top: needleTopPx,
-                          height: 2,
-                          backgroundColor: schemeTokens.ramps.danger.step9,
-                          pointerEvents: "none",
-                          zIndex: 2,
-                        }}
-                        testId={prefix !== undefined ? `${prefix}needle` : undefined}
-                      >
-                        <Box
-                          style={{
-                            position: "absolute",
-                            insetInlineStart: -4,
-                            top: -3,
-                            width: 8,
-                            height: 8,
-                            borderRadius: tokens.radii.full,
-                            backgroundColor: schemeTokens.ramps.danger.step9,
-                          }}
-                        />
-                      </Box>
-                    ) : null}
-
-                    {items.map((layoutItem) => {
-                      const original = state.eventsById.get(layoutItem.id);
-                      if (original === undefined) {
-                        return null;
-                      }
-                      const widthPct = 100 / layoutItem.totalColumns;
-                      const leftPct = layoutItem.column * widthPct;
-                      const eventTone = original.tone ?? tone;
-
-                      return (
-                        <ScheduleEventBlock
-                          dayCount={state.dayLabels.length}
-                          endMinutes={endMinutes}
-                          event={original}
-                          eventHoverShadow={eventHoverShadow}
-                          eventTone={eventTone}
-                          gridHeight={gridHeight}
-                          isHovered={state.hoveredEventId === original.id}
-                          isRtl={isRtl}
-                          isWeekView={state.activeView === "week"}
-                          key={original.id}
-                          leftPct={leftPct}
-                          onHoverIn={() => {
-                            controller.setHoveredEventId(original.id);
-                          }}
-                          onHoverOut={() => {
-                            controller.clearHoveredEventId(original.id);
-                          }}
-                          onMoveEvent={onMoveEvent}
-                          onResizeEvent={onResizeEvent}
-                          onSelect={(ev) => {
-                            controller.selectEvent(ev, {
-                              onSelectEvent,
-                              onHaptic: tactile.trigger,
-                            });
-                          }}
-                          prefix={prefix}
-                          reducedMotion={reducedMotion}
-                          snapInterval={state.snapInterval}
-                          startMinutes={startMinutes}
-                          totalMinutesSpan={totalMinutesSpan}
-                          widthPct={widthPct}
-                        />
-                      );
-                    })}
-                  </Box>
-                </Box>
-              );
-            })}
-          </Box>
+          {state.activeView === "week" ? (
+            <MeasuredView
+              measureKey={leastWeekWidth}
+              onMeasure={(rect) => {
+                controller.measureWeek(rect.width, leastWeekWidth);
+              }}
+              style={{ flex: 1, minWidth: 0 }}
+            >
+              <ScrollViewPrimitive
+                contentStyle={{
+                  boxSizing: "border-box",
+                  paddingInline: scrollInset,
+                  paddingBottom: scrollInset,
+                }}
+                horizontal
+                minContentWidth={dayCount * dayStep - dayGap + 2 * scrollInset}
+                ref={daysRef}
+                style={{
+                  marginInline: -scrollInset,
+                  marginBottom: -scrollInset,
+                  scrollPaddingInlineStart: scrollInset,
+                  scrollPaddingInlineEnd: scrollInset,
+                }}
+                tabIndex={-1}
+                testId={prefix !== undefined ? `${prefix}days` : undefined}
+              >
+                {dayGrid}
+              </ScrollViewPrimitive>
+            </MeasuredView>
+          ) : (
+            dayGrid
+          )}
         </Box>
       )}
     </SurfaceFrame>

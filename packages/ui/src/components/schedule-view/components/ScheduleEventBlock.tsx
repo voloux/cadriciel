@@ -36,9 +36,14 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
     isRtl,
     isWeekView,
     dayCount,
+    daySpacing,
+    daysRef,
+    blockRef,
     reducedMotion,
     eventHoverShadow,
     prefix,
+    onMovingChange,
+    onLeaveDay,
     onHoverIn,
     onHoverOut,
     onSelect,
@@ -138,6 +143,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
                 eventId: event.id,
                 isWeekView,
                 onMoveEvent,
+                onMovingChange,
               });
             }
           : undefined
@@ -149,6 +155,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
                 eventId: event.id,
                 isWeekView,
                 onMoveEvent,
+                onMovingChange,
               });
             }
           : undefined
@@ -160,6 +167,10 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
                 gesturesEnabled: config.interaction.gestures.enabled,
                 hasOnMoveEvent: true,
                 event,
+                dayShare: widthPct / 100,
+                daySpacing,
+                daysNode: daysRef.current,
+                isRtl,
               });
             }
           : undefined
@@ -176,6 +187,8 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
                 isWeekView,
                 dayCount,
                 isRtl,
+                autoScrollEdgePx: config.interaction.dragAndDrop.autoScrollEdgePx,
+                onMovingChange,
                 onHaptic: tactile.trigger,
               });
             }
@@ -188,6 +201,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
                 eventId: event.id,
                 isWeekView,
                 onMoveEvent,
+                onMovingChange,
               });
             }
           : undefined
@@ -199,6 +213,11 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
         insetInlineStart: `${String(leftPct)}%`,
         width: `${String(widthPct)}%`,
         zIndex: blockZIndex,
+        touchAction: onMoveEvent !== undefined ? "none" : undefined,
+        transform:
+          blockState.liveShiftPx === 0
+            ? undefined
+            : `translateX(${String(blockState.liveShiftPx)}px)`,
       }}
     >
       <PressablePrimitive
@@ -217,12 +236,14 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
             isRtl,
             onMoveEvent,
             onResizeEvent,
+            onLeaveDay,
             onHaptic: tactile.trigger,
           });
         }}
         onPress={() => {
           blockController.handleSelect(event, onSelect);
         }}
+        ref={blockRef}
         style={{
           width: "100%",
           height: "100%",
@@ -240,7 +261,6 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
           boxSizing: "border-box",
           textAlign: "start",
           cursor: blockCursor,
-          touchAction: onMoveEvent !== undefined ? "none" : undefined,
           transform:
             isHovered && !blockState.isMoving && !reducedMotion
               ? "translateY(-1px)"

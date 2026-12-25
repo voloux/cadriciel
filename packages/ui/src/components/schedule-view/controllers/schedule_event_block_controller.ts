@@ -1,7 +1,7 @@
 import { BaseController } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, EdgeScrollController } from "../../../shared/index.js";
 import { ScheduleEventBlockModel } from "../models/schedule_event_block_model.js";
 import { snapScheduleMinutes } from "../utils/snap_schedule_minutes.js";
 
@@ -10,6 +10,7 @@ import type { HapticEvent } from "@voloux/ui/motion";
 import type { ScheduleEvent } from "../types/schedule_event.js";
 import type { ScheduleEventBlockState } from "../types/schedule_event_block_state.js";
 import type { ScheduleEventKeyEvent } from "../types/schedule_event_key_event.js";
+import type { ScheduleEventMoveContext } from "../types/schedule_event_move_context.js";
 import type { ScheduleEventMoveSession } from "../types/schedule_event_move_session.js";
 import type { SchedulePointerEvent } from "../types/schedule_pointer_event.js";
 
@@ -17,6 +18,7 @@ export class ScheduleEventBlockController extends BaseController<
   ScheduleEventBlockState,
   ScheduleEventBlockModel
 > {
+  readonly #edgeScroll = new EdgeScrollController();
   #moveSession: ScheduleEventMoveSession | null = null;
   #suppressSelect = false;
 
@@ -42,6 +44,11 @@ export class ScheduleEventBlockController extends BaseController<
       readonly gesturesEnabled: boolean;
       readonly hasOnMoveEvent: boolean;
       readonly event: ScheduleEvent;
+      /** The part of a day's width that the event takes beside others at the same time. */
+      readonly dayShare: number;
+      readonly daySpacing: number;
+      readonly daysNode: unknown;
+      readonly isRtl: boolean;
     },
   ): void {
     this.#suppressSelect = false;
@@ -60,26 +67,20 @@ export class ScheduleEventBlockController extends BaseController<
       startY: pointerEvent.clientY,
       initialStartMinutes: context.event.startMinutes,
       initialDayIndex: context.event.dayIndex ?? 0,
-      colWidth: rect !== undefined && rect.width > 0 ? rect.width : 120,
+      dayStep:
+        rect !== undefined && rect.width > 0
+          ? rect.width / context.dayShare + context.daySpacing
+          : 120,
       moved: false,
       lastStartMinutes: context.event.startMinutes,
       lastDayIndex: context.event.dayIndex ?? 0,
     };
+    this.#edgeScroll.begin(context.daysNode, context.isRtl);
   }
 
   handleMovePointerMove(
     pointerEvent: SchedulePointerEvent,
-    context: {
-      readonly pxPerMinute: number;
-      readonly startMinutes: number;
-      readonly endMinutes: number;
-      readonly durationMinutes: number;
-      readonly snapInterval: number;
-      readonly isWeekView: boolean;
-      readonly dayCount: number;
-      readonly isRtl: boolean;
-      readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
-    },
+    context: ScheduleEventMoveContext,
   ): void {
     const session = this.#moveSession;
     if (session === null || session.pointerId !== pointerEvent.pointerId) {
@@ -95,9 +96,20 @@ export class ScheduleEventBlockController extends BaseController<
       session.moved = true;
       DomInteractionController.safeSetPointerCapture(pointerEvent.currentTarget, session.pointerId);
       this.model.setIsMoving(true);
+      context.onMovingChange(true);
       context.onHaptic?.("dragStart");
     }
+    this.#moveTo(pointerEvent.clientX, pointerEvent.clientY, context);
+  }
 
+  /** Finds the time and day below the pointer, also while the week scrolls. */
+  #moveTo(clientX: number, clientY: number, context: ScheduleEventMoveContext): void {
+    const session = this.#moveSession;
+    if (session === null) {
+      return;
+    }
+    const dx = clientX - session.startX + this.#edgeScroll.readDistance().x;
+    const dy = clientY - session.startY;
     const deltaMin = dy / Math.max(0.01, context.pxPerMinute);
     const maxStart = Math.max(context.startMinutes, context.endMinutes - context.durationMinutes);
     const nextStart = Math.max(
@@ -108,17 +120,28 @@ export class ScheduleEventBlockController extends BaseController<
       ),
     );
 
+    const daySign = context.isRtl ? -1 : 1;
     let nextDay = session.initialDayIndex;
     if (context.isWeekView && context.dayCount > 1) {
-      const daySign = context.isRtl ? -1 : 1;
-      const colDelta = Math.round((dx * daySign) / Math.max(24, session.colWidth));
-      nextDay = Math.max(0, Math.min(context.dayCount - 1, session.initialDayIndex + colDelta));
+      const dayDelta = Math.round((dx * daySign) / Math.max(24, session.dayStep));
+      nextDay = Math.max(0, Math.min(context.dayCount - 1, session.initialDayIndex + dayDelta));
+      this.#edgeScroll.follow({
+        axis: "x",
+        pointerPos: clientX,
+        edgePx: context.autoScrollEdgePx,
+        onScroll: () => {
+          this.#moveTo(clientX, clientY, context);
+        },
+      });
     }
 
     if (nextStart !== session.lastStartMinutes || nextDay !== session.lastDayIndex) {
       session.lastStartMinutes = nextStart;
       session.lastDayIndex = nextDay;
-      this.model.setLiveStartMinutes(nextStart);
+      this.model.setLivePosition(
+        nextStart,
+        (nextDay - session.initialDayIndex) * session.dayStep * daySign,
+      );
       context.onHaptic?.("snap");
     }
   }
@@ -131,6 +154,7 @@ export class ScheduleEventBlockController extends BaseController<
       readonly onMoveEvent?:
         | ((eventId: string, nextStartMinutes: number, nextDayIndex?: number) => void)
         | undefined;
+      readonly onMovingChange: (isMoving: boolean) => void;
     },
   ): void {
     const session = this.#moveSession;
@@ -143,9 +167,11 @@ export class ScheduleEventBlockController extends BaseController<
       pointerEvent.pointerId,
     );
     this.#moveSession = null;
+    this.#edgeScroll.end();
     this.model.resetMoveState();
 
     if (session.moved) {
+      context.onMovingChange(false);
       this.#suppressSelect = true;
       if (
         session.lastStartMinutes !== session.initialStartMinutes ||
@@ -176,6 +202,8 @@ export class ScheduleEventBlockController extends BaseController<
         | ((eventId: string, nextStartMinutes: number, nextDayIndex?: number) => void)
         | undefined;
       readonly onResizeEvent?: ((eventId: string, nextDurationMinutes: number) => void) | undefined;
+      /** Runs before the event goes to another day, where it is drawn anew. */
+      readonly onLeaveDay: () => void;
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
@@ -228,12 +256,16 @@ export class ScheduleEventBlockController extends BaseController<
         const currentDay = context.event.dayIndex ?? 0;
         const nextDay = Math.max(0, Math.min(context.dayCount - 1, currentDay + delta));
         context.onHaptic?.(nextDay === currentDay ? "boundary" : "snap");
+        if (nextDay !== currentDay) {
+          context.onLeaveDay();
+        }
         context.onMoveEvent(context.event.id, context.event.startMinutes, nextDay);
       }
     }
   }
 
   protected override onUnmount(): void {
+    this.#edgeScroll.end();
     this.#moveSession = null;
     this.#suppressSelect = false;
   }

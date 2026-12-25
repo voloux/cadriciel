@@ -1,4 +1,5 @@
-export function applySortableDragStyle(node: unknown, transform: string, transition: string): void {
+/** Moves an element with the pointer that drags it, in browsers and on React Native. */
+export function applyDragStyle(node: unknown, transform: string, transition: string): void {
   if (typeof node !== "object" || node === null) {
     return;
   }

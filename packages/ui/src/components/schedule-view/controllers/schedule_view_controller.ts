@@ -10,6 +10,7 @@ import type { HapticEvent } from "@voloux/ui/motion";
 
 import type { ScheduleCreateDragState } from "../types/schedule_create_drag_state.js";
 import type { ScheduleEvent } from "../types/schedule_event.js";
+import type { SchedulePendingFocus } from "../types/schedule_pending_focus.js";
 import type { SchedulePointerEvent } from "../types/schedule_pointer_event.js";
 import type { ScheduleSlotRequest } from "../types/schedule_slot_request.js";
 import type { ScheduleViewMode } from "../types/schedule_view_mode.js";
@@ -17,7 +18,12 @@ import type { ScheduleViewModelOptions } from "../types/schedule_view_model_opti
 import type { ScheduleViewState } from "../types/schedule_view_state.js";
 
 export class ScheduleViewController extends TemporalController<ScheduleViewModel> {
+  /** Later than this, the focus may be wanted elsewhere already. */
+  static readonly #FOCUS_TTL_MS = 1000;
+
   #createDragState: ScheduleCreateDragState | null = null;
+  #dayStep: number | null = null;
+  #pendingFocus: SchedulePendingFocus | null = null;
   #suppressSlotClick = false;
 
   constructor(modelOrOptions: ScheduleViewModel | ScheduleViewModelOptions) {
@@ -34,6 +40,70 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
 
   syncOptions(options: ScheduleViewModelOptions): void {
     this.model.syncOptions(options);
+  }
+
+  countLanes(): number {
+    return this.model.countLanes();
+  }
+
+  /** Lets a week scroll as soon as its area is narrower than all days need at least. */
+  measureWeek(width: number, leastWidth: number): void {
+    if (width > 0) {
+      this.model.setHasRoomForWeek(width >= leastWidth);
+    }
+  }
+
+  /**
+   * Call this when the days have been laid out. A week that is wider than the schedule opens at the
+   * current day, and shows the same days as before when their width changes.
+   */
+  alignWeek(
+    daysNode: unknown,
+    week: {
+      readonly isScrolling: boolean;
+      readonly dayStep: number;
+      readonly firstDayIndex: number;
+      readonly isRtl: boolean;
+    },
+  ): void {
+    const previousStep = this.#dayStep;
+    this.#dayStep = week.isScrolling ? week.dayStep : null;
+    if (!week.isScrolling || previousStep === week.dayStep) {
+      return;
+    }
+    const firstDay =
+      previousStep === null
+        ? week.firstDayIndex
+        : Math.abs(DomInteractionController.readScrollOffset(daysNode).x) / previousStep;
+    if (firstDay > 0) {
+      DomInteractionController.scrollToInlineOffset(
+        daysNode,
+        Math.round(firstDay * week.dayStep),
+        week.isRtl,
+      );
+    }
+  }
+
+  /** Lets an event keep the focus that the keyboard is about to move to another day. */
+  requestEventFocus(eventId: string, sourceEvents: readonly ScheduleEvent[]): void {
+    this.#pendingFocus = { eventId, sourceEvents, requestedAt: Date.now() };
+  }
+
+  consumePendingFocus(
+    events: readonly ScheduleEvent[],
+    eventNodes: ReadonlyMap<string, unknown>,
+  ): void {
+    const pending = this.#pendingFocus;
+    if (pending === null || pending.sourceEvents === events) {
+      return;
+    }
+    this.#pendingFocus = null;
+    if (Date.now() - pending.requestedAt <= ScheduleViewController.#FOCUS_TTL_MS) {
+      const node = eventNodes.get(pending.eventId);
+      DomInteractionController.focusDomElement(node);
+      // Browsers leave parts of a focused element out of sight at the side.
+      DomInteractionController.scrollIntoView(node);
+    }
   }
 
   switchView(
@@ -221,6 +291,10 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
     this.model.clearHoveredEventId(eventId);
   }
 
+  setMovingEventId(eventId: string | null): void {
+    this.model.setMovingEventId(eventId);
+  }
+
   setFocusedTabIdx(idx: number | null): void {
     this.model.setFocusedTabIdx(idx);
   }
@@ -230,6 +304,8 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
   }
 
   protected override onUnmount(): void {
+    this.#dayStep = null;
+    this.#pendingFocus = null;
     this.#createDragState = null;
     this.#suppressSlotClick = false;
   }
