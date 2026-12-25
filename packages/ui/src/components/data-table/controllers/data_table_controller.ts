@@ -4,6 +4,7 @@ import {
   InputModalityController,
   InputModalityModel,
   isComposingKeyEvent,
+  NestedEventGuard,
 } from "@voloux/ui/core";
 import { DragOwnershipController, FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
@@ -510,7 +511,7 @@ export class DataTableController<
     const { orderedColumnIds, rowEntries } = this.model.getState();
     const entry = rowEntries[rowIndex];
     const columnIndex = orderedColumnIds.indexOf(column.id);
-    if (entry === undefined || isComposingKeyEvent(event)) {
+    if (entry === undefined || isComposingKeyEvent(event) || NestedEventGuard.isFromPanel(event)) {
       return;
     }
     if (DomInteractionController.isFromNestedControl(event)) {

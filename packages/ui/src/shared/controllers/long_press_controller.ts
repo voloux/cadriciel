@@ -1,3 +1,4 @@
+import { NestedEventGuard } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import type { LongPressPoint } from "../types/long_press_point.js";
@@ -49,7 +50,11 @@ export class LongPressController {
     },
   ): void {
     // The other buttons of a mouse open a menu, which gets the release instead of the element.
-    if (!config.enabled || DragOwnershipController.isSecondaryPress(event)) {
+    if (
+      !config.enabled ||
+      DragOwnershipController.isSecondaryPress(event) ||
+      NestedEventGuard.isFromPanel(event)
+    ) {
       return;
     }
     if (config.touchOnly && event.pointerType !== "touch") {

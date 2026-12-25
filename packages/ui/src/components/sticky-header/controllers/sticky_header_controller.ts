@@ -1,4 +1,4 @@
-import { PresentationController } from "@voloux/ui/core";
+import { NestedEventGuard, PresentationController } from "@voloux/ui/core";
 
 import { StickyHeaderModel } from "../models/sticky_header_model.js";
 
@@ -55,6 +55,9 @@ export class StickyHeaderController extends PresentationController<
   static isNestedInteractiveEvent(event: unknown): boolean {
     if (typeof event !== "object" || event === null || !("target" in event)) {
       return false;
+    }
+    if (NestedEventGuard.isFromPanel(event)) {
+      return true;
     }
 
     const currentTarget = "currentTarget" in event ? event.currentTarget : null;

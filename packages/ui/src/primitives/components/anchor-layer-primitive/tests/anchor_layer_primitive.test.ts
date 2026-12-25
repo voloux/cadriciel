@@ -65,6 +65,15 @@ function renderWithPopover(element: ReactElement): {
   };
 }
 
+/** The layer is only a mark then, by which containers recognize the events of the panel. */
+function expectNoBox(tree: ReturnType<typeof DomTestController.renderWeb>, message: string): void {
+  const layer = tree.query(LAYER);
+  assert.ok(layer !== null, message);
+  assert.equal(layer.hasAttribute("popover"), false, message);
+  assert.equal(layer.style.display, "contents", message);
+  assert.ok(tree.getByTestId("panel").parentElement === layer, message);
+}
+
 await describe("AnchorLayerPrimitive", async () => {
   await it("lays its children over the parent element in the top layer", () => {
     const { tree, calls, unmount } = renderWithPopover(anchored());
@@ -107,24 +116,22 @@ await describe("AnchorLayerPrimitive", async () => {
   await it("leaves the children in place without `popover`, with `layout.topLayer` off, and on the server", () => {
     const inPlace = DomTestController.renderWeb(anchored());
     try {
-      assert.ok(inPlace.query(LAYER) === null, "a browser without popovers");
-      const parent = inPlace.getByTestId("panel").parentElement;
-      assert.equal(parent?.getAttribute("data-testid"), "anchor");
+      expectNoBox(inPlace, "a browser without popovers");
     } finally {
       inPlace.unmount();
     }
 
     const { tree, calls, unmount } = renderWithPopover(anchored(false));
     try {
-      assert.ok(tree.query(LAYER) === null);
+      expectNoBox(tree, "`topLayer: false`");
       assert.deepEqual(calls, []);
-      assert.equal(tree.getByTestId("panel").textContent, "Panel");
     } finally {
       unmount();
     }
 
     const html = DomTestController.renderSsr(anchored());
     assert.ok(html.includes('data-testid="panel"'));
-    assert.ok(!html.includes("data-vx-anchor-layer="));
+    assert.ok(html.includes('data-vx-anchor-layer="true"'));
+    assert.ok(!html.includes("popover="));
   });
 });

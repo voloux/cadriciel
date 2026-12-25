@@ -48,6 +48,7 @@ const EXPECTED_CORE_EXPORTS = [
   "BaseStyleResolver",
   "BaseView",
   "BrowserNodeGuard",
+  "NestedEventGuard",
   "CollectionController",
   "CollectionModel",
   "FormFieldController",

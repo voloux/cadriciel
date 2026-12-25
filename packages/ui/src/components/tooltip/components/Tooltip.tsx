@@ -21,7 +21,7 @@ import {
 import { CornerRadiusResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
-import { ControlAttributesController, DomInteractionController } from "../../../shared/index.js";
+import { ControlAttributesController, HintController } from "../../../shared/index.js";
 import { defaultTooltipAnchorRect } from "../constants/default_tooltip_anchor_rect.js";
 import { defaultTooltipFloatingRect } from "../constants/default_tooltip_floating_rect.js";
 import { TooltipGroupContext } from "../context/tooltip_group_context.js";
@@ -33,7 +33,6 @@ import type { ReactElement } from "react";
 import type { BoundingRect, DisclosureState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
-import type { TooltipKeyEvent } from "../types/tooltip_key_event.js";
 import type { TooltipProps } from "../types/tooltip_props.js";
 
 export function Tooltip(props: TooltipProps): ReactElement {
@@ -75,11 +74,16 @@ export function Tooltip(props: TooltipProps): ReactElement {
         controlledOpen: props.open,
         disabled: isDisabled,
         delayMs: effectiveDelayMs,
+        closeOnPress: props.closeOnPress,
         groupController,
         onOpenChange: props.onOpenChange,
       });
     },
   );
+
+  useEffect(() => {
+    controller.handleContentChange(props.content);
+  }, [controller, props.content]);
 
   const isOpen = !isDisabled && (props.open ?? controller.isTooltipOpen());
   const isInstant = controller.wasOpenedInstantly();
@@ -96,13 +100,19 @@ export function Tooltip(props: TooltipProps): ReactElement {
     controlAttributes.describe(controlRef.current, isOpen ? tooltipId : undefined);
   }, [controlAttributes, isOpen, tooltipId]);
 
-  const handlePointerEnter = useCallback((): void => {
-    controller.handleEnter("hover");
-  }, [controller]);
+  const handlePointerEnter = useCallback(
+    (event: object): void => {
+      controller.handlePointerEnter(event);
+    },
+    [controller],
+  );
 
-  const handleFocus = useCallback((): void => {
-    controller.handleEnter("focus");
-  }, [controller]);
+  const handleFocus = useCallback(
+    (event: object): void => {
+      controller.handleFocus(event);
+    },
+    [controller],
+  );
 
   const handlePointerLeave = useCallback((): void => {
     controller.handleLeave("hover");
@@ -116,28 +126,25 @@ export function Tooltip(props: TooltipProps): ReactElement {
     controller.handleLeave("outside-press");
   }, [controller]);
 
-  const handleKeyDown = useCallback(
-    (event: TooltipKeyEvent): void => {
-      controller.handleKeyDown(event);
+  const handleUse = useCallback(
+    (event: object): void => {
+      controller.handleUse(event);
     },
     [controller],
   );
 
-  useEffect(() => {
-    const hostDocument = DomInteractionController.getHostDocument();
-    if (!isOpen || hostDocument === undefined) {
-      return undefined;
-    }
-    const onDocumentKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        controller.handleLeave("escape-key");
-      }
-    };
-    hostDocument.addEventListener("keydown", onDocumentKeyDown);
-    return (): void => {
-      hostDocument.removeEventListener("keydown", onDocumentKeyDown);
-    };
-  }, [controller, isOpen]);
+  useEffect(
+    () =>
+      isOpen
+        ? HintController.watchEscape(
+            () => contentRef.current,
+            () => {
+              controller.handleLeave("escape-key");
+            },
+          )
+        : undefined,
+    [controller, isOpen],
+  );
 
   const handleAnchorMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {
@@ -189,7 +196,8 @@ export function Tooltip(props: TooltipProps): ReactElement {
       id={props.id}
       onBlur={handleBlur}
       onFocus={handleFocus}
-      onKeyDown={handleKeyDown}
+      onKeyDown={handleUse}
+      onPointerDown={handleUse}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       style={wrapperStyle}

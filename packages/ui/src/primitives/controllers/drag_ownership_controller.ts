@@ -1,4 +1,9 @@
-import { BrowserNodeGuard, InputModalityModel, TouchActionResolver } from "@voloux/ui/core";
+import {
+  BrowserNodeGuard,
+  InputModalityModel,
+  NestedEventGuard,
+  TouchActionResolver,
+} from "@voloux/ui/core";
 
 import { readEventPath } from "../utils/read_event_path.js";
 
@@ -24,7 +29,7 @@ export class DragOwnershipController {
   /**
    * Takes a drag along the axis for the element that handles the press. Returns `false` when it
    * belongs to something inside of the element: a control that handles such drags itself, another
-   * container that has taken it, or text that the mouse selects.
+   * container that has taken it, a panel that is open there, or text that the mouse selects.
    *
    * Controls say which drags they handle with `touchAction`, as they do for the browser: `none` for
    * all of them, `pan-y` for horizontal ones, and `pan-x` for vertical ones. Containers whose text
@@ -46,6 +51,7 @@ export class DragOwnershipController {
     if (
       isTaken ||
       isFromPortal ||
+      NestedEventGuard.isFromPanel(event) ||
       DragOwnershipController.isSecondaryPress(event) ||
       DragOwnershipController.isCapturedInside(event) ||
       path
@@ -140,7 +146,8 @@ export class DragOwnershipController {
     let isSwipe: boolean | undefined;
 
     const handleTouchStart = (event: TouchEvent): void => {
-      start = event.touches.length === 1 ? event.touches[0] : undefined;
+      const isOwn = event.touches.length === 1 && !NestedEventGuard.isFromPanel(event);
+      start = isOwn ? event.touches[0] : undefined;
       isSwipe = undefined;
     };
     const handleTouchEnd = (): void => {

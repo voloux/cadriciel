@@ -161,6 +161,39 @@ await describe("DomInteractionController", async () => {
     }
   });
 
+  await it("keeps the focus in a panel when a place beside its controls is pressed", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      env.document.body.innerHTML = `
+        <input id="field">
+        <div id="panel"><button id="day">1</button><button id="next">2</button><i id="week">Mo</i></div>`;
+      const find = (id: string): HTMLElement => {
+        const found = env.document.querySelector<HTMLElement>(`#${id}`);
+        assert.ok(found !== null);
+        return found;
+      };
+      const keepsFocus = (target: string): boolean => {
+        let isPrevented = false;
+        const event = {
+          target: find(target),
+          currentTarget: find("panel"),
+          preventDefault: (): void => {
+            isPrevented = true;
+          },
+        };
+        DomInteractionController.keepFocusInside(event);
+        return isPrevented;
+      };
+      find("day").focus();
+      assert.equal(keepsFocus("week"), true);
+      assert.equal(keepsFocus("next"), false, "a control takes the focus");
+      find("field").focus();
+      assert.equal(keepsFocus("week"), false, "the focus is elsewhere");
+    } finally {
+      env.dispose();
+    }
+  });
+
   await it("tells which elements cannot be seen, and measures drawings too", () => {
     const env = DomTestController.createDomEnv();
     try {

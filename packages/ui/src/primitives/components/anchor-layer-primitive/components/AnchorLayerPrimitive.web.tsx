@@ -28,12 +28,15 @@ export function AnchorLayerPrimitive(props: AnchorLayerPrimitiveProps): ReactNod
     return isLifted && layer !== null ? AnchorLayerPrimitiveController.attach(layer) : undefined;
   }, [isLifted]);
 
-  if (!isLifted) {
-    return props.children;
-  }
   return (
-    // A `span` is allowed inside of a paragraph as well.
-    <span data-vx-anchor-layer="true" popover="manual" ref={layerRef} style={anchorLayerStyle}>
+    // A `span` is allowed inside of a paragraph as well. The mark tells the containers around the
+    // control that an event comes from its panel.
+    <span
+      data-vx-anchor-layer="true"
+      popover={isLifted ? "manual" : undefined}
+      ref={layerRef}
+      style={isLifted ? anchorLayerStyle : { display: "contents" }}
+    >
       {props.children}
     </span>
   );

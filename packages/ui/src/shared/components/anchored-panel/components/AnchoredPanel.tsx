@@ -30,7 +30,9 @@ export function AnchoredPanel(props: AnchoredPanelProps): ReactElement {
   return (
     <AnchorLayerPrimitive onRequestClose={onRequestClose} passive={passive} sheet={isSheet}>
       <Box
-        onMouseDown={keepsFocus ? DomInteractionController.keepFocus : undefined}
+        onMouseDown={
+          keepsFocus ? DomInteractionController.keepFocus : DomInteractionController.keepFocusInside
+        }
         ref={panelRef}
         style={position.style}
       >

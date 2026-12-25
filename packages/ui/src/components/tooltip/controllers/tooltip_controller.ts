@@ -1,15 +1,16 @@
 import {
   createOpenChangeDetails,
   DisclosureController,
+  NestedEventGuard,
   TooltipGroupController,
 } from "@voloux/ui/core";
 
+import { HintController } from "../../../shared/index.js";
 import { sharedTooltipGroup } from "../constants/shared_tooltip_group.js";
 import { TooltipModel } from "../models/tooltip_model.js";
 
 import type { OpenChangeDetails, OpenChangeReason } from "@voloux/ui/core";
 
-import type { TooltipKeyEvent } from "../types/tooltip_key_event.js";
 import type { TooltipSyncOptions } from "../types/tooltip_sync_options.js";
 
 export class TooltipController extends DisclosureController {
@@ -20,6 +21,9 @@ export class TooltipController extends DisclosureController {
   #tooltipId = "tooltip";
   #isControlled = false;
   #disabled = false;
+  #closesOnPress = true;
+  #isClosedByPress = false;
+  #content: unknown;
   #openedInstantly = false;
   #onOpenChange: ((open: boolean, details?: OpenChangeDetails) => void) | undefined;
   #timer: ReturnType<typeof setTimeout> | null = null;
@@ -35,6 +39,7 @@ export class TooltipController extends DisclosureController {
     this.#tooltipId = options.tooltipId;
     this.#isControlled = options.controlledOpen !== undefined;
     this.#disabled = options.disabled;
+    this.#closesOnPress = options.closeOnPress !== false;
     this.#onOpenChange = options.onOpenChange;
     this.#tooltipModel.syncControlledOpen(options.controlledOpen);
 
@@ -70,6 +75,7 @@ export class TooltipController extends DisclosureController {
       return;
     }
     this.clearPendingTimer();
+    this.#isClosedByPress = false;
     const now = Date.now();
     const isWarmGroup = this.#contextGroup === null && TooltipModel.isWithinWarmWindow(now);
     const decision = this.#groupController.enter(this.#tooltipId, now);
@@ -93,6 +99,7 @@ export class TooltipController extends DisclosureController {
 
   handleLeave(reason: OpenChangeReason = "hover"): void {
     this.clearPendingTimer();
+    this.#isClosedByPress = false;
     const now = Date.now();
     const wasOpen = this.isTooltipOpen();
     this.#groupController.leave(this.#tooltipId, now);
@@ -105,9 +112,35 @@ export class TooltipController extends DisclosureController {
     }
   }
 
-  handleKeyDown(event: TooltipKeyEvent): void {
-    if (event.key === "Escape" && this.isTooltipOpen()) {
-      this.handleLeave("escape-key");
+  handlePointerEnter(event: object): void {
+    if (HintController.mayShowOnHover(event)) {
+      this.handleEnter("hover");
+    }
+  }
+
+  handleFocus(event: object): void {
+    if (HintController.mayShowOnFocus(event)) {
+      this.handleEnter("focus");
+    } else if (NestedEventGuard.isFromPanel(event)) {
+      this.handleLeave("blur");
+    }
+  }
+
+  /** A press or a key inside of the tooltip's element. */
+  handleUse(event: object): void {
+    const opensPanel = HintController.opensPanel(event);
+    if ((this.#closesOnPress || opensPanel) && HintController.isUsed(event)) {
+      this.handleLeave("trigger-press");
+      this.#isClosedByPress = !opensPanel;
+    }
+  }
+
+  /** A new text answers the press that has closed the tooltip, for example with "Copied". */
+  handleContentChange(content: unknown): void {
+    const hasNewText = typeof content === "string" && content !== this.#content;
+    this.#content = content;
+    if (hasNewText && this.#isClosedByPress) {
+      this.handleEnter("trigger-press");
     }
   }
 

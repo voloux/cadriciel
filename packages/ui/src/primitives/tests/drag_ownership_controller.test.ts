@@ -92,6 +92,27 @@ await describe("DragOwnershipController", async () => {
     }
   });
 
+  await it("leaves a drag to the panel that is open inside of the element", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const [sheet, layer, calendar] = nest(env.document, ["", "", ""]);
+      assert.ok(sheet !== undefined && layer !== undefined && calendar !== undefined);
+      layer.dataset.vxAnchorLayer = "true";
+      const taken: boolean[] = [];
+      for (const element of [sheet, calendar]) {
+        element.addEventListener("pointerdown", (event) => {
+          taken.push(DragOwnershipController.take(event, "vertical"));
+        });
+      }
+      sheet.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+      assert.deepEqual(taken, [true]);
+      layer.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+      assert.deepEqual(taken, [true, false], "a press in the panel");
+    } finally {
+      env.dispose();
+    }
+  });
+
   await it("leaves other buttons and text under the mouse alone", () => {
     const env = DomTestController.createDomEnv();
     try {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { GesturePhysicsController } from "@voloux/ui/core";
+import { GesturePhysicsController, NestedEventGuard } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, PortalPrimitive } from "@voloux/ui/primitives";
 import {
@@ -15,6 +15,7 @@ import {
   ComponentTokenOverrideResolver,
   ControlAttributesController,
   DomInteractionController,
+  HintController,
   TriggerContent,
   useTrigger,
 } from "../../../shared/index.js";
@@ -119,9 +120,45 @@ export function HoverCard(props: HoverCardProps): ReactElement {
   const {
     isOpen: isCardOpen,
     closeImmediately,
+    handleFocus: rawFocus,
+    handleTriggerPointerEnter: rawTriggerPointerEnter,
     handleTriggerPointerLeave: rawTriggerPointerLeave,
     handleContentPointerEnter: rawContentPointerEnter,
   } = disclosure;
+
+  const handleTriggerPointerEnter = useCallback(
+    (event: object): void => {
+      if (HintController.mayShowOnHover(event)) {
+        rawTriggerPointerEnter();
+      }
+    },
+    [rawTriggerPointerEnter],
+  );
+
+  const handleTriggerFocus = useCallback(
+    (event: object): void => {
+      if (HintController.mayShowOnFocus(event)) {
+        rawFocus();
+      } else if (NestedEventGuard.isFromPanel(event)) {
+        closeImmediately("blur");
+      }
+    },
+    [closeImmediately, rawFocus],
+  );
+
+  // The card stays while a link is pressed, but would lie over a menu that the trigger opens.
+  const handleTriggerUse = useCallback(
+    (event: object): void => {
+      if (HintController.opensPanel(event) && HintController.isUsed(event)) {
+        closeImmediately("trigger-press");
+      }
+    },
+    [closeImmediately],
+  );
+
+  const handleRequestClose = useCallback((): void => {
+    closeImmediately();
+  }, [closeImmediately]);
 
   const handleTriggerPointerLeave = useCallback(
     (event?: { readonly clientX?: number; readonly clientY?: number }): void => {
@@ -143,17 +180,20 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     rawContentPointerEnter();
   }, [rawContentPointerEnter]);
 
+  useEffect(
+    () =>
+      isCardOpen
+        ? HintController.watchEscape(() => panelRef.current, handleRequestClose)
+        : undefined,
+    [handleRequestClose, isCardOpen],
+  );
+
   useEffect(() => {
     const hostDocument = DomInteractionController.getHostDocument();
     if (!isCardOpen || hostDocument === undefined) {
       corridorActiveRef.current = false;
       return undefined;
     }
-    const onDocumentKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape" && !event.defaultPrevented) {
-        closeImmediately();
-      }
-    };
     const onDocumentPointerMove = (event: PointerEvent): void => {
       if (!corridorActiveRef.current) {
         return;
@@ -207,13 +247,11 @@ export function HoverCard(props: HoverCardProps): ReactElement {
         rawTriggerPointerLeave();
       }
     };
-    hostDocument.addEventListener("keydown", onDocumentKeyDown);
     hostDocument.addEventListener("pointermove", onDocumentPointerMove);
     return (): void => {
-      hostDocument.removeEventListener("keydown", onDocumentKeyDown);
       hostDocument.removeEventListener("pointermove", onDocumentPointerMove);
     };
-  }, [isCardOpen, closeImmediately, rawContentPointerEnter, rawTriggerPointerLeave]);
+  }, [isCardOpen, rawContentPointerEnter, rawTriggerPointerLeave]);
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -289,7 +327,7 @@ export function HoverCard(props: HoverCardProps): ReactElement {
   }, [controlAttributes, triggerDescribedBy]);
 
   return (
-    <Box id={id} onKeyDown={handleKeyDown} ref={ref} style={containerStyle} testId={testId}>
+    <Box id={id} ref={ref} style={containerStyle} testId={testId}>
       <MeasuredView
         measureKey={disclosure.isOpen}
         onMeasure={handleAnchorMeasure}
@@ -299,8 +337,10 @@ export function HoverCard(props: HoverCardProps): ReactElement {
           ariaDescribedBy={isTriggerFocusable ? undefined : triggerDescribedBy}
           as={isTriggerFocusable || resolvedTrigger.isComponent ? "span" : "div"}
           onBlur={disclosure.handleBlur}
-          onFocus={disclosure.handleFocus}
-          onPointerEnter={disclosure.handleTriggerPointerEnter}
+          onFocus={handleTriggerFocus}
+          onKeyDown={handleTriggerUse}
+          onPointerDown={handleTriggerUse}
+          onPointerEnter={handleTriggerPointerEnter}
           onPointerLeave={handleTriggerPointerLeave}
           ref={resolvedTrigger.attachNode}
           style={{ display: "inline-flex" }}
@@ -325,7 +365,7 @@ export function HoverCard(props: HoverCardProps): ReactElement {
         <PortalPrimitive
           disabled={isInline}
           layer={config.layout.zIndex.popover}
-          onRequestClose={closeImmediately}
+          onRequestClose={handleRequestClose}
           visible={presence.isMounted}
         >
           <Box

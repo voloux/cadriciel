@@ -4,22 +4,33 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { InputModalityController } from "@voloux/ui/core";
 
 import {
+  Button,
+  Carousel,
   ChartSuite,
   ChatComposer,
+  Checkbox,
   Combobox,
+  ContextMenu,
   DataTable,
   DatePicker,
   DropdownMenu,
   HoldToConfirmButton,
   HoverCard,
+  List,
   Modal,
   MultiSelect,
   PhoneInput,
   PinPad,
+  Popover,
+  RadioGroup,
   Select,
   SplitButton,
+  Surface,
+  SwipeableRow,
+  Tooltip,
   VolouxProvider,
 } from "../dist/index.js";
 
@@ -43,6 +54,8 @@ async function withPage(
   element: ReactElement,
   check: (page: Page) => Promise<void> | void,
 ): Promise<void> {
+  // Where the mouse rested on the page before is no longer of interest.
+  InputModalityController.resetForTests();
   const tree = DomTestController.renderWeb(createElement(VolouxProvider, null, element));
   const { body } = tree.container.ownerDocument;
   const query = (testId: string): HTMLElement | null =>
@@ -111,7 +124,188 @@ function isOpen(trigger: HTMLElement): boolean {
   return trigger.getAttribute("aria-expanded") === "true";
 }
 
+type Container = (panel: ReactElement, onUse: () => void) => ReactElement;
+
+/** Containers that react to presses, keys, or menus, with a control inside that opens a panel. */
+const CONTAINERS: Readonly<Record<string, Container>> = {
+  Carousel: (panel, onUse) =>
+    createElement(Carousel, {
+      slides: [
+        { id: "a", content: panel },
+        { id: "b", content: "Two" },
+      ],
+      onIndexChange: onUse,
+    }),
+  Checkbox: (panel, onUse) =>
+    createElement(Checkbox, { label: "Agree", description: panel, onCheckedChange: onUse }),
+  ContextMenu: (panel, onUse) =>
+    createElement(ContextMenu, {
+      trigger: createElement("div", null, panel),
+      items: [{ id: "edit", label: "Edit" }],
+      onOpenChange: onUse,
+    }),
+  DataTable: (panel, onUse) =>
+    createElement(DataTable<{ readonly id: string }>, {
+      columns: [{ id: "name", header: "Name", renderCell: () => panel }],
+      getRowId: (row) => row.id,
+      gridNavigation: true,
+      onSelectionChange: onUse,
+      rows: [{ id: "1" }],
+      selectable: true,
+    }),
+  List: (panel, onUse) =>
+    createElement(List<{ readonly id: string }>, {
+      getItemKey: (item) => item.id,
+      items: [{ id: "1" }],
+      onSelectionChange: onUse,
+      renderItem: () => panel,
+      selectionMode: "multiple",
+    }),
+  RadioGroup: (panel, onUse) =>
+    createElement(RadioGroup, {
+      label: "Plan",
+      onChange: onUse,
+      options: [
+        { value: "a", label: "Free", description: panel },
+        { value: "b", label: "Team" },
+      ],
+    }),
+  Surface: (panel, onUse) =>
+    createElement(Surface, { interactive: true, onPress: onUse, onFocusChange: onUse }, panel),
+  SwipeableRow: (panel, onUse) =>
+    createElement(
+      SwipeableRow,
+      { trailingActions: [{ id: "x", label: "Delete", onAction: onUse }] },
+      panel,
+    ),
+};
+
 await describe("@voloux/ui popups", async () => {
+  await it("keep presses, keys, and menus from the container around their control", async () => {
+    const panel = createElement(
+      Popover,
+      { trigger: createElement(Button, null, "Open"), testId: "part" },
+      createElement("p", { "data-testid": "text" }, "Plain text"),
+      createElement("input", { "aria-label": "Name", "data-testid": "field" }),
+    );
+    for (const [name, container] of Object.entries(CONTAINERS)) {
+      const uses: string[] = [];
+      let current = "opening";
+      const element = container(panel, () => {
+        uses.push(current);
+      });
+      // oxlint-disable-next-line no-await-in-loop -- Every container has a page of its own.
+      await withPage(element, async ({ body, find }) => {
+        const opener = body.querySelector<HTMLElement>("[aria-haspopup]");
+        assert.ok(opener !== null, name);
+        await clickWithMouse(opener, noop);
+        assert.equal(isOpen(opener), true, `the panel in a ${name} opens`);
+        uses.length = 0;
+
+        current = "press";
+        await clickWithMouse(find("text"), noop);
+        current = "focus";
+        act(() => {
+          find("field").focus();
+        });
+        for (const key of [" ", "Enter", "ArrowRight", "ArrowDown", "End", "a"]) {
+          current = `"${key}"`;
+          const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+          assert.equal(send(find("field"), event), false, `${current} is typed in a ${name}`);
+        }
+        current = "menu";
+        send(find("text"), mouse("contextmenu"));
+        assert.equal(uses.length, 0, `a ${name} hears ${uses.join(", ")} of the panel`);
+        assert.equal(isOpen(opener), true);
+      });
+    }
+  });
+
+  await it("are never covered by a hint about the control that opens them", async () => {
+    const menu = createElement(DropdownMenu, {
+      trigger: createElement(Button, { testId: "opener" }, "More"),
+      items: [{ id: "edit", label: "Edit" }],
+      testId: "part",
+    });
+    const hints: Readonly<Record<string, ReactElement>> = {
+      Tooltip: createElement(Tooltip, { content: "Hint", delayMs: 0, closeOnPress: false }, menu),
+      HoverCard: createElement(HoverCard, { trigger: menu, content: "Hint", openDelayMs: 0 }),
+    };
+    for (const [name, element] of Object.entries(hints)) {
+      // oxlint-disable-next-line no-await-in-loop -- Every hint has a page of its own.
+      await withPage(element, async ({ body, find }) => {
+        const opener = find("opener");
+        const isShown = (): boolean => body.textContent.includes("Hint");
+        send(opener, pointer("pointerover"));
+        await wait(20);
+        assert.equal(isShown(), true, `the ${name} shows`);
+        await clickWithMouse(opener, noop);
+        assert.equal(isOpen(opener), true);
+        await wait(200);
+        assert.equal(isShown(), false, `the ${name} makes room for the menu`);
+
+        // React tells the elements around the menu's control when the mouse enters the menu.
+        const item = body.querySelector('[role="menuitem"]');
+        assert.ok(item !== null);
+        send(item, pointer("pointerover"));
+        await wait(20);
+        assert.equal(isShown(), false, `the ${name} stays away`);
+      });
+    }
+  });
+
+  await it("lets Escape close a hint before the dialog around it", async () => {
+    const closed: boolean[] = [];
+    await withPage(
+      createElement(
+        Modal,
+        {
+          defaultOpen: true,
+          title: "Settings",
+          onOpenChange: (isStillOpen: boolean) => {
+            closed.push(!isStillOpen);
+          },
+        },
+        createElement(
+          Tooltip,
+          { content: "Hint", delayMs: 0, testId: "tip" },
+          createElement(Button, { testId: "save" }, "Save"),
+        ),
+      ),
+      async ({ find, has }) => {
+        const save = find("save");
+        act(() => {
+          save.focus();
+        });
+        send(save, pointer("pointerover"));
+        await wait(20);
+        assert.equal(has("tip-content"), true);
+        DomTestController.dispatchKey(save, "Escape");
+        await wait(200);
+        assert.equal(has("tip-content"), false);
+        assert.equal(closed.length, 0, "the dialog stays open");
+        DomTestController.dispatchKey(save, "Escape");
+        assert.deepEqual(closed, [true]);
+      },
+    );
+  });
+
+  await it("keep the focus when a place beside their controls is pressed", async () => {
+    await withPage(
+      createElement(DatePicker, { defaultValue: "2026-12-16", testId: "date" }),
+      async ({ body, find }) => {
+        const opener = [...find("date").querySelectorAll("button")].at(-1);
+        assert.ok(opener !== undefined);
+        await clickWithMouse(opener, noop);
+        const grid = body.querySelector('[role="grid"]');
+        assert.ok(grid !== null);
+        const { activeElement } = body.ownerDocument;
+        assert.ok(grid.contains(activeElement), "the calendar has the focus");
+        assert.equal(send(grid, mouse("mousedown")), true, "and keeps it");
+      },
+    );
+  });
+
   await it("open when the mouse button goes down, and stay open when it is released", async () => {
     const items = [
       { id: "edit", label: "Edit" },

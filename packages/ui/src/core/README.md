@@ -35,7 +35,7 @@ import { AccessibilityMapper, BaseController, BaseModel, BaseStyleResolver } fro
 | `FloatingPositionController` | Controller                                    |
 | `FormFieldController`        | Controller                                    |
 | `useControlRegistration`     | Hook                                          |
-| Additional exports           | 99 additional symbols in the subsystem barrel |
+| Additional exports           | 100 remaining symbols in the subsystem barrel |
 
 _Source: `packages/ui/src/core/index.ts`._
 

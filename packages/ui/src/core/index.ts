@@ -1,4 +1,4 @@
-export { BrowserNodeGuard } from "./browser-node/index.js";
+export { BrowserNodeGuard, NestedEventGuard } from "./browser-node/index.js";
 export {
   composeEventHandlers,
   composeRefs,

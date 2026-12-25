@@ -394,6 +394,51 @@ await describe("InteractiveSurface", async () => {
     }
   });
 
+  await it("leaves the presses, keys, and focus of a control inside of it to that control", () => {
+    let pressCount = 0;
+    const focusChanges: boolean[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(
+          InteractiveSurface,
+          {
+            testID: "tile",
+            onFocusChange: (isFocused: boolean) => {
+              focusChanges.push(isFocused);
+            },
+            onPress: () => {
+              pressCount += 1;
+            },
+          },
+          createElement("span", { "data-testid": "text" }, "Plan "),
+          createElement("a", { href: "#more", "data-testid": "more" }, "More"),
+        ),
+      ),
+    );
+    try {
+      const link = tree.getByTestId("more");
+      act(() => {
+        link.focus();
+        link.click();
+      });
+      DomTestController.dispatchKey(link, "Enter");
+      act(() => {
+        link.blur();
+      });
+      assert.equal(pressCount, 0);
+      assert.equal(focusChanges.length, 0);
+
+      act(() => {
+        tree.getByTestId("text").click();
+      });
+      assert.equal(pressCount, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("shows the focus ring for keyboard focus but not for focus restored after a pointer", () => {
     const tree = DomTestController.renderWeb(
       createElement(

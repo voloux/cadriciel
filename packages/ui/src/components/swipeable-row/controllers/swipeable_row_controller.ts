@@ -1,4 +1,4 @@
-import { BaseController, GesturePhysicsController } from "@voloux/ui/core";
+import { BaseController, GesturePhysicsController, NestedEventGuard } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -227,7 +227,7 @@ export class SwipeableRowController extends BaseController<SwipeableRowState, Sw
   }
 
   handleKeyDown(event: SwipeKeyEvent, context: SwipeableRowGestureContext): void {
-    if (context.isDisabled || isEditableKeyTarget(event)) {
+    if (context.isDisabled || isEditableKeyTarget(event) || NestedEventGuard.isFromPanel(event)) {
       return;
     }
     if (event.key === "Escape") {

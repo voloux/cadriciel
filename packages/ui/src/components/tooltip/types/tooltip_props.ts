@@ -10,6 +10,11 @@ export interface TooltipProps {
   readonly defaultOpen?: boolean | undefined;
   readonly onOpenChange?: ((open: boolean, details?: OpenChangeDetails) => void) | undefined;
   readonly delayMs?: number | undefined;
+  /**
+   * Closes the tooltip when the element inside is pressed. It shows again as soon as its text
+   * changes, for example from "Copy" to "Copied".
+   */
+  readonly closeOnPress?: boolean | undefined;
   readonly disabled?: boolean | undefined;
   readonly portalDisabled?: boolean | undefined;
   readonly id?: string | undefined;

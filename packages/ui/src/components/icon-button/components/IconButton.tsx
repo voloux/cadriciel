@@ -1,6 +1,6 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { InputModalityController, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
@@ -20,6 +20,7 @@ import {
   AnchoredPanel,
   ButtonFillResolver,
   ComponentTokenOverrideResolver,
+  HintController,
   IconSlot,
 } from "../../../shared/index.js";
 import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
@@ -29,9 +30,10 @@ import { IconButtonRadiusStyleResolver } from "../styles/icon_button_radius_styl
 import type { ReactElement } from "react";
 
 import type { InteractionState } from "@voloux/ui/core";
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { BoxPointerEvent, PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { IconButtonProps } from "../types/icon_button_props.js";
+import type { IconButtonTooltipRequest } from "../types/icon_button_tooltip_request.js";
 
 export function IconButton(props: IconButtonProps): ReactElement {
   const config = useVolouxConfig();
@@ -73,6 +75,9 @@ export function IconButton(props: IconButtonProps): ReactElement {
   );
 
   const { hovered, pressed, focused, focusVisible } = interactionState;
+  // Hovering and the keyboard ask for the tooltip. A press puts its text away, but a new text
+  // answers the press, for example with "Copied".
+  const [tooltipRequest, setTooltipRequest] = useState<IconButtonTooltipRequest | null>(null);
 
   const dimension = tokens.controlHeights[size];
   // Without an explicit `shape` prop the brand-wide button shape applies, so pill and
@@ -170,22 +175,53 @@ export function IconButton(props: IconButtonProps): ReactElement {
     controller.handlePressOut();
   }, [controller]);
 
-  const handleHoverIn = useCallback((): void => {
-    controller.handleHoverIn();
-  }, [controller]);
+  const handleHoverIn = useCallback(
+    (event: object): void => {
+      controller.handleHoverIn();
+      setTooltipRequest(HintController.mayShowOnHover(event) ? {} : null);
+    },
+    [controller],
+  );
 
   const handleHoverOut = useCallback((): void => {
     controller.handleHoverOut();
     magnetic.onPointerLeave();
+    setTooltipRequest(null);
   }, [controller, magnetic]);
 
   const handleFocus = useCallback((): void => {
     controller.handleFocus(shouldShowFocusRing());
+    if (InputModalityController.shouldShowFocusVisible()) {
+      setTooltipRequest({});
+    }
   }, [controller, shouldShowFocusRing]);
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
+    setTooltipRequest(null);
   }, [controller]);
+
+  const { tooltip } = props;
+  const handleUse = useCallback(
+    (event: object): void => {
+      if (HintController.isUsed(event)) {
+        const opensPanel = HintController.opensPanel(event);
+        setTooltipRequest((request) =>
+          request === null || opensPanel ? null : { answeredText: tooltip },
+        );
+      }
+    },
+    [tooltip],
+  );
+
+  const { triggerRipple } = ripple;
+  const handlePointerDown = useCallback(
+    (event: BoxPointerEvent): void => {
+      triggerRipple(event);
+      handleUse(event);
+    },
+    [handleUse, triggerRipple],
+  );
 
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -208,7 +244,23 @@ export function IconButton(props: IconButtonProps): ReactElement {
   }, [dimension, joint.cornerStyle, configuredFill, props.style]);
 
   const showTooltip =
-    props.tooltip !== undefined && props.tooltip.length > 0 && (hovered || focused);
+    tooltip !== undefined &&
+    tooltip.length > 0 &&
+    tooltipRequest !== null &&
+    tooltipRequest.answeredText !== tooltip &&
+    (hovered || focused);
+  useEffect(
+    () =>
+      showTooltip
+        ? HintController.watchEscape(
+            () => null,
+            () => {
+              setTooltipRequest(null);
+            },
+          )
+        : undefined,
+    [showTooltip],
+  );
   const containerRef = useRef<unknown>(null);
   const tooltipPosition = useAnchoredPanel({
     anchorRef: containerRef,
@@ -254,7 +306,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
       }}
     >
       <Box
-        onPointerDown={ripple.triggerRipple}
+        onPointerDown={handlePointerDown}
         onPointerEnter={handleHoverIn}
         onPointerLeave={handleHoverOut}
         onPointerMove={magnetic.onPointerMove}
@@ -280,6 +332,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
             id={props.id}
             onBlur={handleBlur}
             onFocus={handleFocus}
+            onKeyDown={handleUse}
             onPress={handlePress}
             onPressIn={handlePressIn}
             onPressOut={handlePressOut}

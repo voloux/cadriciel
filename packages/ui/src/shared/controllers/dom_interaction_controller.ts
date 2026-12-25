@@ -2,6 +2,7 @@ import {
   BrowserNodeGuard,
   InputModalityController,
   InputModalityModel,
+  NestedEventGuard,
   NodeBoundsReader,
 } from "@voloux/ui/core";
 import {
@@ -135,20 +136,31 @@ export class DomInteractionController {
   }
 
   /**
+   * For `onMouseDown` of a panel whose controls take the focus: a press beside them leaves it where
+   * it is. Otherwise the page would get the focus, and with it the keys that the panel needs.
+   */
+  static keepFocusInside(event: {
+    readonly currentTarget?: unknown;
+    readonly preventDefault: () => void;
+  }): void {
+    const { currentTarget: panel } = event;
+    const active = DomInteractionController.getActiveElement(panel);
+    if (
+      BrowserNodeGuard.isElement(panel) &&
+      panel !== active &&
+      panel.contains(active) &&
+      !NestedEventGuard.isFromControl(event)
+    ) {
+      event.preventDefault();
+    }
+  }
+
+  /**
    * Whether an event reached its handler from a control inside of the element, such as a button in
    * a row that can be selected. The control uses the key or press itself then.
    */
   static isFromNestedControl(event: object): boolean {
-    const target: unknown = Reflect.get(event, "target");
-    const container: unknown = Reflect.get(event, "currentTarget");
-    return (
-      target !== container &&
-      DomInteractionController.#isElementLike(target) &&
-      DomInteractionController.isHtmlElement(container) &&
-      FocusScopePrimitiveController.getFocusableElements(container).some((control) =>
-        control.contains(target),
-      )
-    );
+    return NestedEventGuard.isFromControl(event);
   }
 
   /** Moves a scroll area back to its top, in browsers and on React Native. */

@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
-import { InputModalityController, useMvcController } from "@voloux/ui/core";
+import { InputModalityController, NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { VolouxContext } from "@voloux/ui/surface";
 
 import { SlotPrimitive } from "../../slot-primitive/components/SlotPrimitive.web.js";
@@ -115,6 +115,9 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const handleClick = useCallback(
     (event: MouseEvent<HTMLElement>): void => {
+      if (NestedEventGuard.isFromControl(event)) {
+        return;
+      }
       if (isEffectivelyDisabled) {
         event.preventDefault();
         return;
@@ -150,6 +153,11 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   const handlePointerDown = useCallback(
     (event: PointerEvent<HTMLElement>): void => {
       if (isEffectivelyDisabled) {
+        return;
+      }
+      if (NestedEventGuard.isFromControl(event)) {
+        // Browsers click the element around both when such a press ends beside the control.
+        cancelledByDragRef.current = true;
         return;
       }
       // Only the primary button presses. A right/middle click opens a native menu that swallows
@@ -285,6 +293,9 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const handleFocus = useCallback(
     (event: FocusEvent<HTMLElement>): void => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
       const showRing =
         focusVisibility === "always" ||
         InputModalityController.shouldShowFocusVisible(event.target);
@@ -300,15 +311,25 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     [focusVisibility, onFocus],
   );
 
-  const handleBlur = useCallback((): void => {
-    if (nodeRef.current !== null) {
-      delete nodeRef.current.dataset.focusVisible;
-    }
-    onBlur?.();
-  }, [onBlur]);
+  const handleBlur = useCallback(
+    (event: FocusEvent<HTMLElement>): void => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
+      if (nodeRef.current !== null) {
+        delete nodeRef.current.dataset.focusVisible;
+      }
+      onBlur?.();
+    },
+    [onBlur],
+  );
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>): void => {
+      // Something inside of the element has the focus, such as a link in the label of a check box.
+      if (event.target !== event.currentTarget) {
+        return;
+      }
       onKeyDown?.(event);
       if (isEffectivelyDisabled) {
         if (event.key === "Enter" || event.key === " ") {

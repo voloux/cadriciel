@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from "react";
 
-import { InputModalityController, useMvcController } from "@voloux/ui/core";
+import { InputModalityController, NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useHaptics } from "@voloux/ui/motion";
 
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
@@ -75,6 +75,11 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       if (event.button > 0) {
         return;
       }
+      if (NestedEventGuard.isFromControl(event)) {
+        // Browsers click the element around both when such a press ends beside the control.
+        cancelledByDragRef.current = true;
+        return;
+      }
       if (
         event.pointerType === "mouse" &&
         InputModalityController.isSyntheticMouseEvent(touchSyntheticMouseDelayMs)
@@ -137,7 +142,9 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>): void => {
-      surfaceController.handleKeyDown(isDisabled, event.key);
+      if (event.target === event.currentTarget) {
+        surfaceController.handleKeyDown(isDisabled, event.key);
+      }
     },
     [surfaceController, isDisabled],
   );
@@ -176,22 +183,32 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
 
   const handleFocus = useCallback(
     (event: FocusEvent<HTMLButtonElement>): void => {
-      surfaceController.handleFocus(
-        isNativelyDisabled,
-        focusVisibility,
-        onFocusChange,
-        event.target,
-      );
+      if (event.target === event.currentTarget) {
+        surfaceController.handleFocus(
+          isNativelyDisabled,
+          focusVisibility,
+          onFocusChange,
+          event.target,
+        );
+      }
     },
     [surfaceController, isNativelyDisabled, focusVisibility, onFocusChange],
   );
 
-  const handleBlur = useCallback((): void => {
-    surfaceController.handleBlur(onFocusChange);
-  }, [surfaceController, onFocusChange]);
+  const handleBlur = useCallback(
+    (event: FocusEvent<HTMLButtonElement>): void => {
+      if (event.target === event.currentTarget) {
+        surfaceController.handleBlur(onFocusChange);
+      }
+    },
+    [surfaceController, onFocusChange],
+  );
 
   const handleClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>): void => {
+      if (NestedEventGuard.isFromControl(event)) {
+        return;
+      }
       // A drag released outside the element never produces a click, so the flag can still be set
       // when the next activation comes from a keyboard or screen reader (`detail` 0). Only a pointer
       // click belongs to the drag that was cancelled.

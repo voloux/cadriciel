@@ -14,6 +14,16 @@ import {
   IconButtonRadiusStyleResolver,
 } from "../../../../dist/components/icon-button/index.js";
 
+import type { ReactElement } from "react";
+
+function copyButton(tooltip: string): ReactElement {
+  return createElement(
+    VolouxProvider,
+    null,
+    createElement(IconButton, { ariaLabel: "Copy", icon: "copy", tooltip, testId: "copy" }),
+  );
+}
+
 await describe("IconButton", async () => {
   await it("renders mandatory aria-label, swaps activeIcon, and reveals tooltip on focus", () => {
     let pressCount = 0;
@@ -53,6 +63,35 @@ await describe("IconButton", async () => {
         btn.click();
       });
       assert.equal(pressCount, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("shows its tooltip until it is pressed, and again with a new text", () => {
+    const tree = DomTestController.renderWeb(copyButton("Copy"));
+    const shownText = (): string | undefined => tree.query('[role="tooltip"]')?.textContent;
+    try {
+      const copy = tree.getByTestId("copy");
+      DomTestController.dispatchPointer(copy, "pointerover");
+      assert.equal(shownText(), "Copy");
+      act(() => {
+        copy.dispatchEvent(
+          new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }),
+        );
+        // The press leaves the focus on the button, which is no reason for a hint.
+        copy.focus();
+      });
+      assert.equal(shownText(), undefined);
+      tree.rerender(copyButton("Copied"));
+      assert.equal(shownText(), "Copied");
+      DomTestController.dispatchPointer(copy, "pointerout");
+      assert.equal(shownText(), undefined, "although the button still has the focus");
+
+      DomTestController.dispatchPointer(copy, "pointerover");
+      assert.equal(shownText(), "Copied");
+      DomTestController.dispatchKey(copy, "Escape");
+      assert.equal(shownText(), undefined);
     } finally {
       tree.unmount();
     }

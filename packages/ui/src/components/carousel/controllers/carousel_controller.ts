@@ -1,4 +1,9 @@
-import { BaseController, CollectionController, GesturePhysicsController } from "@voloux/ui/core";
+import {
+  BaseController,
+  CollectionController,
+  GesturePhysicsController,
+  NestedEventGuard,
+} from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -113,7 +118,7 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
       readonly onTactile?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (isEditableKeyTarget(event)) {
+    if (isEditableKeyTarget(event) || NestedEventGuard.isFromPanel(event)) {
       return;
     }
     if (event.key === "ArrowRight") {

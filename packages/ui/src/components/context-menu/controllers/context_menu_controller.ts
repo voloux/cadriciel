@@ -2,6 +2,7 @@ import {
   BaseController,
   createOpenChangeDetails,
   ElectronBridgeController,
+  NestedEventGuard,
   RovingFocusController,
 } from "@voloux/ui/core";
 
@@ -175,7 +176,7 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     onOpenTactile?: () => void,
     onSelectTactile?: () => void,
   ): void {
-    if (this.#disabled) {
+    if (this.#disabled || NestedEventGuard.isFromPanel(event)) {
       return;
     }
     event.preventDefault();

@@ -44,5 +44,6 @@ _Source: `packages/ui/src/components/checkbox/types/checkbox_props.ts`._
 - **Architecture and state:** Separates state in `CheckboxModel`, behavior in `CheckboxController`, and style resolution in `CheckboxStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.icons.lineCap`, `config.icons.strokeWidth`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.press`, `config.typography.fontFamily` from the active `VolouxProvider` context.
 - **Size and alignment:** Follows `config.typography.baseSize`. Beside a label with a description, the box stands on the first line. A label alone is centered; for a long one that wraps, `style={{ alignItems: "flex-start" }}` puts the box on its first line.
+- **Links in labels:** `label` and `description` may hold links and other controls. Pressing one of them does not change the check box.
 - **Accessibility and keyboard support:** Automatically exposes `role="checkbox"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

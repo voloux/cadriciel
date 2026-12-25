@@ -55,4 +55,5 @@ _Source: `packages/ui/src/surface/components/interactive-surface/types/interacti
 
 - **Architecture and state:** Separates state in `InteractiveSurfaceModel` and behavior in `InteractiveSurfaceController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.hover`, `config.interaction.press`, `config.motion` from the active `VolouxProvider` context.
+- **Controls inside:** A press or a key on a link, button, or text box inside, or in a panel that one of them has opened, reaches only that control.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

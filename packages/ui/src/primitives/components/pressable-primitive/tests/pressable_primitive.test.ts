@@ -10,6 +10,14 @@ import { PressablePrimitive } from "../../../../../dist/primitives/components/pr
 
 import type { ReactElement } from "react";
 
+function mousePress(type: "pointerdown" | "pointerup"): PointerEvent {
+  return new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1 });
+}
+
+function mouseClick(): MouseEvent {
+  return new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+}
+
 await describe("PressablePrimitive", async () => {
   await it("handles click, keyboard Enter/Space, ariaDisabled, and href", () => {
     let pressCount = 0;
@@ -194,6 +202,61 @@ await describe("PressablePrimitive", async () => {
       assert.equal(element.getAttribute("role"), "button");
       assert.equal(presses, 1);
       assert.equal(mounts, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("leaves the presses, keys, and focus of a control inside of it to that control", () => {
+    const calls: string[] = [];
+    const record = (name: string) => (): void => {
+      calls.push(name);
+    };
+    const tree = DomTestController.renderWeb(
+      createElement(
+        PressablePrimitive,
+        {
+          testId: "agree",
+          role: "checkbox",
+          onBlur: record("blur"),
+          onFocus: record("focus"),
+          onKeyDown: record("key"),
+          onPress: record("press"),
+        },
+        createElement("span", { "data-testid": "text" }, "I agree to the "),
+        createElement("a", { href: "#terms", "data-testid": "terms" }, "terms"),
+      ),
+    );
+    /** Sends an event and returns whether the browser still does what it does by default. */
+    const send = (testId: string, event: Event): boolean => {
+      act(() => {
+        tree.getByTestId(testId).dispatchEvent(event);
+      });
+      return !event.defaultPrevented;
+    };
+
+    try {
+      const box = tree.getByTestId("agree");
+      act(() => {
+        tree.getByTestId("terms").focus();
+      });
+      assert.equal(box.dataset.focusVisible, undefined, "the link has the only focus ring");
+      send("terms", mousePress("pointerdown"));
+      assert.equal(box.dataset.pressed, undefined);
+      assert.equal(send("terms", mouseClick()), true, "the link is followed");
+      const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      assert.equal(send("terms", enter), true, "the link is followed");
+      assert.equal(calls.length, 0);
+
+      // The browser clicks the element around both when the press ends beside the link.
+      send("terms", mousePress("pointerdown"));
+      send("agree", mouseClick());
+      assert.equal(calls.length, 0);
+
+      send("text", mousePress("pointerdown"));
+      send("text", mousePress("pointerup"));
+      send("text", mouseClick());
+      assert.deepEqual(calls, ["press"]);
     } finally {
       tree.unmount();
     }

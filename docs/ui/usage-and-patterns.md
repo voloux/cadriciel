@@ -150,6 +150,36 @@ export function SettingsMenu() {
 }
 ```
 
+## Controls Inside of Labels, Rows, and Dialogs
+
+A press, a key, or a drag belongs to the innermost control that it is meant for:
+
+- **Labels and titles:** A link in the `label` or `description` of a `Checkbox`, `Switch`, or radio option is followed without changing the choice. So are links in the title of an `Accordion` section, in a `ToggleButton`, and in an interactive `Surface`.
+- **Open panels:** A menu, popover, or calendar that opens inside of a list row, table, carousel, swipeable row, or dialog keeps its presses, keys, and drags to itself.
+- **Hints:** A `Tooltip` goes away when its element is pressed, and never covers a panel that the element opens. It shows again when its text changes, for example from "Copy" to "Copied".
+
+A pressable element of your own asks `NestedEventGuard` whether an event is its own. `React` passes on the events of a menu even if it is drawn at the end of the page:
+
+```tsx
+import { Button, DropdownMenu } from "@voloux/ui";
+import { NestedEventGuard } from "@voloux/ui/core";
+
+export function FileRow(props: { readonly onOpen: () => void }) {
+  return (
+    <div
+      onClick={(event) => {
+        if (!NestedEventGuard.isFromControl(event)) {
+          props.onOpen();
+        }
+      }}
+    >
+      Report.pdf
+      <DropdownMenu items={[{ id: "share", label: "Share" }]} trigger={<Button>More</Button>} />
+    </div>
+  );
+}
+```
+
 ## Configurable Advanced Interactions
 
 Global interaction physics live under the `interaction` axis in `voloux.config.json`. Components and hooks read these settings from `useVolouxConfig()`, so a single config change governs gestures, drag-and-drop, resizing, scrubbing, haptics, and tactile audio across the application.

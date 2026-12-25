@@ -17,6 +17,7 @@ export { DomInteractionController } from "./controllers/dom_interaction_controll
 export { DoubleTapController } from "./controllers/double_tap_controller.js";
 export { EdgeScrollController } from "./controllers/edge_scroll_controller.js";
 export { FocusVisibleModalityController } from "./controllers/focus_visible_modality_controller.js";
+export { HintController } from "./controllers/hint_controller.js";
 export { LongPressController } from "./controllers/long_press_controller.js";
 export { MagneticHoverController } from "./controllers/magnetic_hover_controller.js";
 export { OptionTypeaheadController } from "./controllers/option_typeahead_controller.js";
