@@ -60,6 +60,7 @@ await describe("NativeStyleNormalizer", async () => {
     });
     assert.deepEqual(viewStyleOf({ position: "sticky", top: 0 }), { position: "relative", top: 0 });
     assert.deepEqual(viewStyleOf({ visibility: "hidden" }), { opacity: 0, pointerEvents: "none" });
+    assert.deepEqual(viewStyleOf({ justifyContent: "safe center" }), { justifyContent: "center" });
     assert.deepEqual(viewStyleOf({ minWidth: 0 }), { minWidth: 0, flexShrink: 1 });
     assert.deepEqual(viewStyleOf({ minWidth: 0, flex: 1 }), { minWidth: 0, flex: 1 });
   });

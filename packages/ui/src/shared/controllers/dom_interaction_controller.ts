@@ -123,6 +123,23 @@ export class DomInteractionController {
     }
   }
 
+  /**
+   * Whether an event reached its handler from a control inside of the element, such as a button in
+   * a row that can be selected. The control uses the key or press itself then.
+   */
+  static isFromNestedControl(event: object): boolean {
+    const target: unknown = Reflect.get(event, "target");
+    const container: unknown = Reflect.get(event, "currentTarget");
+    return (
+      target !== container &&
+      DomInteractionController.#isElementLike(target) &&
+      DomInteractionController.isHtmlElement(container) &&
+      FocusScopePrimitiveController.getFocusableElements(container).some((control) =>
+        control.contains(target),
+      )
+    );
+  }
+
   /** Selects the whole text of a text field. */
   static selectText(node: unknown): void {
     if (DomInteractionController.isHtmlElement(node)) {

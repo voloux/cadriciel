@@ -58,7 +58,6 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
 
   const listboxId = useId();
   const containerRef = useRef<unknown>(null);
-  const listboxRef = useRef<unknown>(null);
   const composingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   useFocusRecovery(containerRef);
@@ -166,10 +165,6 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   }, [controller]);
 
   useOutsidePress(containerRef, closeDropdown, state.open);
-
-  useEffect(() => {
-    MultiSelectController.syncListboxMultiselectable(listboxRef.current, state.open);
-  }, [state.open]);
 
   const handleToggleOpen = useCallback((): void => {
     controller.handleToggleOpen(triggerSelectionFeedback);
@@ -704,8 +699,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             >
               <Box
                 ariaLabel={props.ariaLabel ?? "Options"}
+                ariaMultiSelectable
                 id={listboxId}
-                ref={listboxRef}
                 role="listbox"
                 style={{ display: "flex", flexDirection: "column", gap: rowGap }}
                 testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}

@@ -6,7 +6,81 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
-import { List, ListController, ListModel } from "../../../../dist/components/list/index.js";
+import {
+  List,
+  ListController,
+  ListModel,
+  ListStyleResolver,
+} from "../../../../dist/components/list/index.js";
+
+import type { ReactElement } from "react";
+
+import type { ListProps } from "../../../../dist/components/list/index.js";
+
+function createRows(count: number): readonly string[] {
+  return Array.from({ length: count }, (_unused, index) => `row-${String(index)}`);
+}
+
+function listOf(props: Partial<ListProps<string>>): ReactElement {
+  return createElement(
+    VolouxProvider,
+    null,
+    createElement(List<string>, {
+      getItemKey: (item) => item,
+      renderItem: (item) => createElement("span", null, item),
+      testId: "list",
+      ...props,
+    }),
+  );
+}
+
+function focusedText(): string | undefined {
+  return document.activeElement?.textContent;
+}
+
+function pressFocused(key: string, options?: { readonly shiftKey?: boolean }): void {
+  const focused = document.activeElement;
+  assert.ok(focused instanceof HTMLElement);
+  DomTestController.dispatchKey(focused, key, options);
+}
+
+function tabStopTexts(container: HTMLElement): ReadonlyArray<string | null> {
+  return Array.from(
+    container.querySelectorAll('[role="option"][tabindex="0"]'),
+    (row) => row.textContent,
+  );
+}
+
+function firstRowStyle(count: number, config?: { readonly baseSize: number }): CSSStyleDeclaration {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { typography: { fontFamily: { sans: ["Inter"] }, baseSize: 16, ...config } } },
+      createElement(List<string>, {
+        items: createRows(count),
+        renderItem: (item) => item,
+        testId: "list",
+      }),
+    ),
+  );
+  try {
+    return tree.getByTestId("list-item-0").style;
+  } finally {
+    tree.unmount();
+  }
+}
+
+function scrollHeights(input: {
+  readonly explicitViewportHeight?: number;
+  readonly style?: { readonly height: string };
+}): readonly unknown[] {
+  const { height, maxHeight } = ListStyleResolver.resolveScrollStyle({
+    isHorizontal: false,
+    viewportHeight: 320,
+    ...input,
+  });
+  return [height, maxHeight];
+}
 
 await describe("List", async () => {
   await it("virtualizes large collections via ViewportWindowController.createVirtualWindow and triggers onRefresh", () => {
@@ -198,5 +272,167 @@ await describe("List", async () => {
     } finally {
       listTree.unmount();
     }
+  });
+
+  await it("moves the focus to rows of a long list that were not rendered yet", () => {
+    const tree = DomTestController.renderWeb(
+      listOf({ items: createRows(200), selectionMode: "single" }),
+    );
+    try {
+      tree.getByTestId("list-item-0").focus();
+      pressFocused("End");
+      assert.equal(focusedText(), "row-199");
+      pressFocused("ArrowUp");
+      assert.equal(focusedText(), "row-198");
+      pressFocused("Home");
+      assert.equal(focusedText(), "row-0");
+      assert.equal(tabStopTexts(tree.container).join(","), "row-0");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("goes on from the row that was pressed", () => {
+    const tree = DomTestController.renderWeb(
+      listOf({ items: createRows(12), selectionMode: "single" }),
+    );
+    try {
+      tree.getByTestId("list-item-5").focus();
+      pressFocused("ArrowDown");
+      assert.equal(focusedText(), "row-6");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps one row in reach of the Tab key while its rows change", () => {
+    const tree = DomTestController.renderWeb(listOf({ items: [], selectionMode: "single" }));
+    try {
+      tree.rerender(listOf({ items: createRows(9), selectionMode: "single" }));
+      assert.deepEqual(tabStopTexts(tree.container), ["row-0"]);
+
+      tree.getByTestId("list-item-7").focus();
+      tree.rerender(listOf({ items: ["new", ...createRows(9)], selectionMode: "single" }));
+      assert.deepEqual(tabStopTexts(tree.container), ["row-7"]);
+      assert.equal(focusedText(), "row-7");
+
+      tree.rerender(listOf({ items: createRows(3), selectionMode: "single" }));
+      assert.deepEqual(tabStopTexts(tree.container), ["row-2"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("is entered at its selected row, even when that row is out of view", () => {
+    const tree = DomTestController.renderWeb(
+      listOf({ items: createRows(200), selectionMode: "single", selectedKeys: ["row-150"] }),
+    );
+    try {
+      assert.deepEqual(tabStopTexts(tree.container), ["row-150"]);
+      assert.equal(tree.container.querySelector('[data-testid="list-item-120"]'), null);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("selects rows in sections and moves across them", () => {
+    const selections: Array<readonly string[]> = [];
+    const tree = DomTestController.renderWeb(
+      listOf({
+        sections: [
+          { id: "pinned", title: "Pinned", items: ["Roadmap", "Design spec"] },
+          { id: "recent", title: "Recent", items: ["Sprint notes"] },
+        ],
+        selectionMode: "multiple",
+        onSelectionChange: (keys) => {
+          selections.push(keys);
+        },
+      }),
+    );
+    try {
+      const listbox = tree.getByTestId("list-list");
+      assert.equal(listbox.getAttribute("role"), "listbox");
+      assert.equal(listbox.getAttribute("aria-multiselectable"), "true");
+      const groupNames = Array.from(listbox.querySelectorAll('[role="group"]'), (group) => {
+        const labelId = group.getAttribute("aria-labelledby");
+        return labelId === null ? null : document.getElementById(labelId)?.textContent;
+      });
+      assert.deepEqual(groupNames, ["Pinned", "Recent"]);
+
+      tree.getByTestId("list-item-1").focus();
+      pressFocused("ArrowDown");
+      assert.equal(focusedText(), "Sprint notes");
+      pressFocused(" ");
+      assert.deepEqual(selections, [["Sprint notes"]]);
+      assert.equal(tree.getByTestId("list-item-2").getAttribute("aria-selected"), "true");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("leaves keys and presses to the controls inside of its rows", () => {
+    let removed = 0;
+    let selected = 0;
+    const tree = DomTestController.renderWeb(
+      listOf({
+        items: createRows(3),
+        selectionMode: "multiple",
+        onSelectionChange: () => {
+          selected += 1;
+        },
+        renderItem: (item) =>
+          createElement(
+            "button",
+            {
+              onClick: () => {
+                removed += 1;
+              },
+            },
+            `Remove ${item}`,
+          ),
+      }),
+    );
+    try {
+      const button = tree.getByTestId("list-item-1").querySelector("button");
+      assert.ok(button !== null);
+      button.focus();
+      act(() => {
+        button.click();
+      });
+      const enter = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" });
+      act(() => {
+        button.dispatchEvent(enter);
+      });
+      assert.equal(removed, 1);
+      assert.equal(selected, 0);
+      assert.equal(enter.defaultPrevented, false);
+      act(() => {
+        tree.getByTestId("list-item-1").click();
+      });
+      assert.equal(selected, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("lets the rows of short lists grow and gives those of long lists one height", () => {
+    assert.equal(firstRowStyle(50).minHeight, "48px");
+    assert.equal(firstRowStyle(50).height, "");
+    assert.equal(firstRowStyle(51).height, "48px");
+    assert.ok(Number.parseFloat(firstRowStyle(5, { baseSize: 22 }).minHeight) > 48);
+  });
+
+  await it("is as tall as its rows unless it is given a height", () => {
+    assert.deepEqual(scrollHeights({}), [undefined, 320]);
+    assert.deepEqual(scrollHeights({ explicitViewportHeight: 320 }), [320, undefined]);
+    assert.deepEqual(scrollHeights({ style: { height: "100%" } }), ["100%", undefined]);
+  });
+
+  await it("follows the reading direction in horizontal lists only", () => {
+    assert.equal(ListController.resolveMoveKey("ArrowLeft", true, false), "ArrowLeft");
+    assert.equal(ListController.resolveMoveKey("ArrowLeft", true, true), "ArrowRight");
+    assert.equal(ListController.resolveMoveKey("ArrowDown", true, false), null);
+    assert.equal(ListController.resolveMoveKey("ArrowLeft", false, false), null);
+    assert.equal(ListController.resolveMoveKey("ArrowDown", false, true), "ArrowDown");
   });
 });

@@ -72,6 +72,7 @@ export function Box(props: BoxProps): ReactElement {
     "aria-level": props.ariaLevel,
     "aria-live": props.ariaLive,
     "aria-modal": props.ariaModal,
+    "aria-multiselectable": props.ariaMultiSelectable,
     "aria-orientation": props.ariaOrientation,
     "aria-posinset": props.ariaPosInSet,
     "aria-pressed": props.ariaPressed,

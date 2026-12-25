@@ -45,6 +45,7 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     "positionTryFallbacks",
     "resize",
     "scrollBehavior",
+    "scrollPaddingTop",
     "scrollbarWidth",
     "textDecorationColor",
     "textDecorationThickness",
@@ -272,6 +273,9 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
       }
       case "flex": {
         return NativeStyleNormalizer.#readFlex(value, flow);
+      }
+      case "justifyContent": {
+        return { justifyContent: value === "safe center" ? "center" : value };
       }
       case "transform": {
         const transform =

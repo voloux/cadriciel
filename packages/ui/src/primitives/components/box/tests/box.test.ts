@@ -81,6 +81,7 @@ await describe("Box", async () => {
         {
           testId: "aria-extra-box",
           ariaLevel: 2,
+          ariaMultiSelectable: true,
           ariaPosInSet: 1,
           ariaSetSize: 3,
           ariaSort: "ascending",
@@ -93,6 +94,7 @@ await describe("Box", async () => {
     try {
       const box = tree.getByTestId("aria-extra-box");
       assert.equal(box.getAttribute("aria-level"), "2");
+      assert.equal(box.getAttribute("aria-multiselectable"), "true");
       assert.equal(box.getAttribute("aria-posinset"), "1");
       assert.equal(box.getAttribute("aria-setsize"), "3");
       assert.equal(box.getAttribute("aria-sort"), "ascending");

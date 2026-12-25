@@ -43,6 +43,7 @@ export interface BoxProps {
   readonly ariaHidden?: boolean | undefined;
   readonly ariaLive?: "off" | "polite" | "assertive" | undefined;
   readonly ariaModal?: boolean | undefined;
+  readonly ariaMultiSelectable?: boolean | undefined;
   readonly ariaExpanded?: boolean | undefined;
   readonly ariaPressed?: boolean | undefined;
   readonly ariaSelected?: boolean | undefined;

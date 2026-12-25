@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DevDiagnosticsController, SelectionModel, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -9,25 +9,24 @@ import {
   ScrollViewPrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import {
-  SurfaceFrame,
-  useColorScheme,
-  useVolouxConfig,
-  useVolouxContext,
-  useVolouxTokens,
-} from "@voloux/ui/surface";
+import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
 import {
   BorderStyleResolver,
   DomInteractionController,
   FontWeightStyleResolver,
+  RowHeightStyleResolver,
 } from "../../../shared/index.js";
 import { ListController } from "../controllers/list_controller.js";
 import { ListStyleResolver } from "../styles/list_style_resolver.js";
+import { ListRow } from "./ListRow.js";
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
+
+import type { RovingFocusKey } from "@voloux/ui/core";
 
 import type { ListProps } from "../types/list_props.js";
 import type { ListScrollMetrics } from "../types/list_scroll_metrics.js";
@@ -37,20 +36,20 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
-  const { direction } = useVolouxContext();
   const schemeTokens = tokens[scheme];
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
-  const isRtl = direction === "rtl";
+  const sectionHeaderId = useId();
 
   const scrollElementRef = useRef<unknown>(null);
-  const itemRefs = useRef<Map<string, unknown>>(new Map());
-  const focusedKeyRef = useRef<string | null>(null);
-  const prevItemKeysRef = useRef<readonly string[]>([]);
+  const rowNodesRef = useRef<Map<number, unknown>>(new Map());
+  const pendingFocusRef = useRef<number | null>(null);
+  const [hasBeenEntered, setHasBeenEntered] = useState(false);
   const prevRenderItemRef = useRef<unknown>(props.renderItem);
   const renderItemChangesRef = useRef(0);
   const selectionMode = props.selectionMode ?? "none";
+  const isSelectable = selectionMode !== "none";
   const isSelectionControlled = props.selectedKeys !== undefined;
   const wasSelectionControlledRef = useRef(isSelectionControlled);
   const [uncontrolledSelectedKeys, setUncontrolledSelectedKeys] = useState<readonly string[]>(
@@ -63,10 +62,9 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
   );
   const selectedKeySet = useMemo(() => new Set(activeSelectedKeys), [activeSelectedKeys]);
 
-  const rawItems = props.items;
-  const items = rawItems ?? [];
-  const sections = props.sections;
-  const itemHeight = props.itemHeight ?? 48;
+  const { items, sections } = props;
+  const hasSections = sections !== undefined && sections.length > 0;
+  const itemHeight = props.itemHeight ?? RowHeightStyleResolver.resolve(tokens, ["md"], "3");
   const viewportHeight = props.viewportHeight ?? 320;
   const overscan = props.overscan ?? 3;
   const isHorizontal = props.horizontal === true;
@@ -85,8 +83,18 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     wasSelectionControlledRef.current = isSelectionControlled;
   }, [isSelectionControlled]);
 
+  const entries = useMemo(
+    () => ListController.createEntries({ getItemKey, items, sections }),
+    [getItemKey, items, sections],
+  );
+  const itemKeys = useMemo(() => entries.map((entry) => entry.key), [entries]);
+  // Rows of short lists are as tall as they need to be. Only the rows in view of a long list are
+  // rendered, so they all have the same height.
+  const longestPlainList = 50;
+  const isWindowed = !hasSections && entries.length > longestPlainList;
+
   useEffect(() => {
-    if (items.length > 50) {
+    if (isWindowed) {
       if (prevRenderItemRef.current !== props.renderItem) {
         renderItemChangesRef.current += 1;
         if (renderItemChangesRef.current >= 2) {
@@ -96,14 +104,6 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
       prevRenderItemRef.current = props.renderItem;
     }
   });
-
-  const itemKeys = useMemo(
-    () =>
-      (rawItems ?? []).map((item, idx) =>
-        getItemKey !== undefined ? getItemKey(item, idx) : `item-${String(idx)}`,
-      ),
-    [rawItems, getItemKey],
-  );
 
   const commitSelection = useCallback(
     (nextKeys: readonly string[]): void => {
@@ -149,7 +149,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     () =>
       new ListController({
         itemKeys,
-        totalCount: items.length,
+        totalCount: entries.length,
         itemHeight,
         viewportHeight,
         overscan,
@@ -158,7 +158,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     (ctrl) => {
       ctrl.syncOptions({
         itemKeys,
-        totalCount: items.length,
+        totalCount: entries.length,
         itemHeight,
         viewportHeight,
         overscan,
@@ -179,8 +179,8 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     [forwardedRef],
   );
 
-  useEffect(() => {
-    if (!isHorizontal) {
+  useLayoutEffect(() => {
+    if (!isWindowed) {
       return undefined;
     }
     const node = scrollElementRef.current;
@@ -200,25 +200,59 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     return (): void => {
       observer.disconnect();
     };
-  }, [controller, isHorizontal]);
+  }, [controller, isHorizontal, isWindowed]);
 
-  useEffect(() => {
-    const prevKeys = prevItemKeysRef.current;
-    const focusedKey = focusedKeyRef.current;
-    if (focusedKey !== null && prevKeys.includes(focusedKey) && !itemKeys.includes(focusedKey)) {
-      const prevIdx = prevKeys.indexOf(focusedKey);
-      const fallbackIdx = Math.min(prevIdx, itemKeys.length - 1);
-      const fallbackKey = fallbackIdx >= 0 ? itemKeys[fallbackIdx] : undefined;
-      if (fallbackKey !== undefined) {
-        focusedKeyRef.current = fallbackKey;
-        DomInteractionController.focusDomElement(itemRefs.current.get(fallbackKey));
-      } else {
-        focusedKeyRef.current = null;
-        DomInteractionController.focusDomElement(scrollElementRef.current);
-      }
+  useLayoutEffect(() => {
+    const pendingIndex = pendingFocusRef.current;
+    if (pendingIndex !== null) {
+      pendingFocusRef.current = null;
+      DomInteractionController.focusDomElement(rowNodesRef.current.get(pendingIndex));
     }
-    prevItemKeysRef.current = itemKeys;
-  }, [itemKeys]);
+  }, [state.activeIndex]);
+
+  useFocusRecovery(scrollElementRef);
+
+  const firstSelectedIndex = useMemo(
+    () => (isSelectable ? itemKeys.findIndex((key) => selectedKeySet.has(key)) : -1),
+    [isSelectable, itemKeys, selectedKeySet],
+  );
+  // Tab enters a list at its selected row, and later at the row it was left from.
+  const tabStopIndex =
+    hasBeenEntered || firstSelectedIndex === -1 ? state.activeIndex : firstSelectedIndex;
+
+  const handleRowNode = useCallback((index: number, node: unknown): void => {
+    if (node === null) {
+      rowNodesRef.current.delete(index);
+    } else {
+      rowNodesRef.current.set(index, node);
+    }
+  }, []);
+
+  const handleRowFocus = useCallback(
+    (index: number): void => {
+      setHasBeenEntered(true);
+      controller.setActiveIndex(index);
+    },
+    [controller],
+  );
+
+  const handleRowMove = useCallback(
+    (key: RovingFocusKey, extendsRange: boolean): void => {
+      const nextIndex = controller.moveFocus(key);
+      const nextNode = rowNodesRef.current.get(nextIndex);
+      if (nextNode === undefined) {
+        // Out of view and not rendered yet. The active row always is, a moment from now.
+        pendingFocusRef.current = nextIndex;
+      } else {
+        DomInteractionController.focusDomElement(nextNode);
+      }
+      const nextKey = itemKeys[nextIndex];
+      if (extendsRange && nextKey !== undefined) {
+        handleSelectItemKey(nextKey, true);
+      }
+    },
+    [controller, handleSelectItemKey, itemKeys],
+  );
 
   const canPullToRefresh = onRefresh !== undefined && !isHorizontal;
   const pullToRefresh = usePullToRefresh({
@@ -235,21 +269,57 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     [controller, isHorizontal, endReachedThreshold, onEndReached],
   );
 
+  const sectionHeaderHeight =
+    RowHeightStyleResolver.resolve(tokens, ["xs"], "2") + BorderStyleResolver.resolveWidth(tokens);
   const scrollStyle = useMemo(
-    () =>
-      ListStyleResolver.resolveScrollStyle({
+    () => ({
+      ...ListStyleResolver.resolveScrollStyle({
         isHorizontal,
         viewportHeight,
         explicitViewportHeight: props.viewportHeight,
         style: props.style,
       }),
-    [isHorizontal, viewportHeight, props.viewportHeight, props.style],
+      scrollPaddingTop: hasSections ? sectionHeaderHeight : undefined,
+    }),
+    [
+      hasSections,
+      isHorizontal,
+      props.style,
+      props.viewportHeight,
+      sectionHeaderHeight,
+      viewportHeight,
+    ],
   );
 
-  const hasSections = sections !== undefined && sections.length > 0;
-  const totalCount = hasSections
-    ? sections.reduce((sum, section) => sum + section.items.length, 0)
-    : items.length;
+  const renderRow = (index: number, hasDivider: boolean): ReactElement | null => {
+    const entry = entries[index];
+    if (entry === undefined) {
+      return null;
+    }
+    return (
+      <ListRow
+        hasDivider={hasDivider}
+        index={index}
+        isFixedSize={isWindowed}
+        isHorizontal={isHorizontal}
+        isSelectable={isSelectable}
+        isSelected={isSelectable && selectedKeySet.has(entry.key)}
+        isTabStop={index === tabStopIndex}
+        key={entry.key}
+        onFocus={handleRowFocus}
+        onMove={handleRowMove}
+        onNode={handleRowNode}
+        onSelect={handleSelectItemKey}
+        onSelectAll={selectionMode === "multiple" ? handleSelectAllItems : undefined}
+        rowCount={hasSections ? undefined : entries.length}
+        rowKey={entry.key}
+        size={isHorizontal && !isWindowed ? props.itemHeight : itemHeight}
+        testId={props.testId !== undefined ? `${props.testId}-item-${String(index)}` : undefined}
+      >
+        {props.renderItem(entry.item, entry.itemIndex)}
+      </ListRow>
+    );
+  };
 
   const refreshBar =
     props.onRefresh !== undefined ? (
@@ -318,7 +388,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
 
   let listContent: ReactElement;
 
-  if (totalCount === 0 && props.emptyState !== undefined) {
+  if (entries.length === 0 && props.emptyState !== undefined) {
     listContent = (
       <Box
         style={{
@@ -334,16 +404,25 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
     );
   } else if (hasSections) {
     const sectionHeaderBg = ListStyleResolver.resolveSectionHeaderBackground(schemeTokens);
+    const sectionStarts = ListController.resolveSectionStarts(sections);
     listContent = (
       <Box
         ariaLabel={props.ariaLabel}
-        role={selectionMode !== "none" ? "listbox" : "list"}
+        ariaMultiSelectable={selectionMode === "multiple" ? true : undefined}
+        role={isSelectable ? "listbox" : "list"}
         style={{ display: "flex", flexDirection: "column", width: "100%" }}
         testId={props.testId !== undefined ? `${props.testId}-list` : undefined}
       >
-        {sections.map((section) => (
-          <Box key={section.id} style={{ display: "flex", flexDirection: "column" }}>
+        {sections.map((section, sectionIndex) => (
+          <Box
+            ariaLabelledBy={isSelectable ? `${sectionHeaderId}-${String(sectionIndex)}` : undefined}
+            key={section.id}
+            role={isSelectable ? "group" : undefined}
+            style={{ display: "flex", flexDirection: "column" }}
+          >
             <Box
+              id={isSelectable ? `${sectionHeaderId}-${String(sectionIndex)}` : undefined}
+              role={isSelectable ? "presentation" : undefined}
               style={{
                 position: "sticky",
                 top: 0,
@@ -375,174 +454,61 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
                 {section.title}
               </TextPrimitive>
             </Box>
-            {section.items.map((item, idx) => {
-              const itemKey =
-                getItemKey !== undefined ? getItemKey(item, idx) : `${section.id}-${String(idx)}`;
-              return (
-                <Box
-                  key={itemKey}
-                  role="listitem"
-                  style={{
-                    minHeight: itemHeight,
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    borderWidth: 0,
-                    borderStyle: "solid",
-                    borderBottomWidth:
-                      idx < section.items.length - 1 ? BorderStyleResolver.resolveWidth(tokens) : 0,
-                    borderBottomColor: schemeTokens.borderSubtle,
-                    boxSizing: "border-box",
-                  }}
-                >
-                  {props.renderItem(item, idx)}
-                </Box>
-              );
-            })}
+            {section.items.map((_item, itemIndex) =>
+              renderRow(
+                (sectionStarts[sectionIndex] ?? 0) + itemIndex,
+                itemIndex < section.items.length - 1,
+              ),
+            )}
           </Box>
         ))}
       </Box>
     );
   } else {
-    const renderedItems: ReactElement[] = [];
-    for (const slot of state.virtualWindow.items) {
-      const item = items[slot.index];
-      if (item === undefined) {
-        continue;
+    const lastIndex = entries.length - 1;
+    const renderedIndices = isWindowed
+      ? ListController.resolveRenderedRows(
+          state.virtualWindow,
+          isSelectable || hasBeenEntered ? tabStopIndex : -1,
+        )
+      : entries.keys();
+    const rows: ReactNode[] = [];
+    let nextIndex = 0;
+    const addSpaceBefore = (index: number, key: string): void => {
+      if (index > nextIndex) {
+        rows.push(
+          <Box
+            ariaHidden
+            key={key}
+            style={ListStyleResolver.resolveSpaceStyle(
+              (index - nextIndex) * itemHeight,
+              isHorizontal,
+            )}
+          />,
+        );
       }
-      const itemKey = itemKeys[slot.index] ?? `item-${String(slot.index)}`;
-      const isSelected = selectionMode !== "none" && selectedKeySet.has(itemKey);
-      const isActiveItem = state.activeIndex === slot.index;
-      let itemTabIndex: number | undefined;
-      if (selectionMode !== "none") {
-        itemTabIndex = isActiveItem ? 0 : -1;
-      }
-      renderedItems.push(
-        <Box
-          ariaPosInSet={slot.index + 1}
-          ariaSelected={selectionMode !== "none" ? isSelected : undefined}
-          ariaSetSize={items.length}
-          key={itemKey}
-          onClick={
-            selectionMode !== "none"
-              ? (event) => {
-                  handleSelectItemKey(itemKey, "shiftKey" in event && event.shiftKey === true);
-                }
-              : undefined
-          }
-          onFocus={() => {
-            focusedKeyRef.current = itemKey;
-          }}
-          onKeyDown={
-            selectionMode !== "none"
-              ? (event) => {
-                  const isMod = event.metaKey || event.ctrlKey;
-                  if (isMod && event.key.toLowerCase() === "a") {
-                    event.preventDefault();
-                    handleSelectAllItems();
-                    return;
-                  }
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    handleSelectItemKey(itemKey, event.shiftKey);
-                    return;
-                  }
-                  let moveKey:
-                    | "ArrowDown"
-                    | "ArrowUp"
-                    | "ArrowLeft"
-                    | "ArrowRight"
-                    | "Home"
-                    | "End"
-                    | null = null;
-                  if (
-                    event.key === "ArrowDown" ||
-                    event.key === "ArrowUp" ||
-                    event.key === "Home" ||
-                    event.key === "End"
-                  ) {
-                    moveKey = event.key;
-                  } else if (
-                    isHorizontal &&
-                    (event.key === "ArrowLeft" || event.key === "ArrowRight")
-                  ) {
-                    const isLeft = event.key === "ArrowLeft";
-                    moveKey = isLeft === isRtl ? "ArrowRight" : "ArrowLeft";
-                  }
-                  if (moveKey !== null) {
-                    event.preventDefault();
-                    const nextIdx = controller.moveFocus(moveKey);
-                    const nextKey = itemKeys[nextIdx];
-                    if (nextKey !== undefined) {
-                      focusedKeyRef.current = nextKey;
-                      DomInteractionController.focusDomElement(itemRefs.current.get(nextKey));
-                      if (event.shiftKey) {
-                        handleSelectItemKey(nextKey, true);
-                      }
-                    }
-                  }
-                }
-              : undefined
-          }
-          ref={(node) => {
-            if (node === null) {
-              itemRefs.current.delete(itemKey);
-            } else {
-              itemRefs.current.set(itemKey, node);
-            }
-          }}
-          role={selectionMode !== "none" ? "option" : "listitem"}
-          style={
-            isHorizontal
-              ? {
-                  position: "absolute",
-                  top: 0,
-                  insetInlineStart: slot.offsetTop,
-                  width: slot.size,
-                  height: "100%",
-                  boxSizing: "border-box",
-                  backgroundColor: isSelected
-                    ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
-                    : undefined,
-                }
-              : {
-                  position: "absolute",
-                  top: slot.offsetTop,
-                  insetInline: 0,
-                  height: slot.size,
-                  borderWidth: 0,
-                  borderStyle: "solid",
-                  borderBottomWidth:
-                    slot.index < items.length - 1 ? BorderStyleResolver.resolveWidth(tokens) : 0,
-                  borderBottomColor: schemeTokens.borderSubtle,
-                  boxSizing: "border-box",
-                  backgroundColor: isSelected
-                    ? TonalFillResolver.resolve(schemeTokens, "subtle", "brand")
-                    : undefined,
-                }
-          }
-          tabIndex={itemTabIndex}
-          testId={
-            props.testId !== undefined ? `${props.testId}-item-${String(slot.index)}` : undefined
-          }
-        >
-          {props.renderItem(item, slot.index)}
-        </Box>,
-      );
+    };
+    for (const index of renderedIndices) {
+      addSpaceBefore(index, nextIndex === 0 ? "space-start" : "space-between");
+      rows.push(renderRow(index, index < lastIndex));
+      nextIndex = index + 1;
     }
+    addSpaceBefore(entries.length, "space-end");
 
     listContent = (
       <Box
         ariaLabel={props.ariaLabel}
-        role={selectionMode !== "none" ? "listbox" : "list"}
+        ariaMultiSelectable={selectionMode === "multiple" ? true : undefined}
+        ariaOrientation={isSelectable && isHorizontal ? "horizontal" : undefined}
+        role={isSelectable ? "listbox" : "list"}
         style={
           isHorizontal
-            ? { position: "relative", width: state.virtualWindow.totalHeight, height: "100%" }
-            : { position: "relative", height: state.virtualWindow.totalHeight, width: "100%" }
+            ? { display: "flex", flexDirection: "row", height: "100%" }
+            : { display: "flex", flexDirection: "column", width: "100%" }
         }
         testId={props.testId !== undefined ? `${props.testId}-list` : undefined}
       >
-        {renderedItems}
+        {rows}
       </Box>
     );
   }
@@ -601,6 +567,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
       onScroll={handleScroll}
       ref={assignScrollRef}
       style={scrollStyle}
+      tabIndex={isSelectable && entries.length > 0 ? -1 : undefined}
       testId={isInset ? undefined : props.testId}
     >
       <Box

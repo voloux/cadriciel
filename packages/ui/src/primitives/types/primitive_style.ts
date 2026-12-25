@@ -60,10 +60,12 @@ export interface PrimitiveStyle {
     | "space-between"
     | "space-around"
     | undefined;
+  /** With `"safe center"`, content that is too large starts at the start instead of losing it. */
   readonly justifyContent?:
     | "flex-start"
     | "flex-end"
     | "center"
+    | "safe center"
     | "space-between"
     | "space-around"
     | "space-evenly"
@@ -226,6 +228,8 @@ export interface PrimitiveStyle {
   readonly willChange?: string | undefined;
   readonly touchAction?: string | undefined;
   readonly scrollBehavior?: "auto" | "smooth" | undefined;
+  /** Room for something that covers the top of a scroll area, such as a sticky header. */
+  readonly scrollPaddingTop?: number | string | undefined;
   readonly scrollbarWidth?: "auto" | "thin" | "none" | undefined;
   readonly cursor?:
     | "auto"

@@ -37,23 +37,6 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     );
   }
 
-  static #isAttributeTarget(
-    value: unknown,
-  ): value is { readonly setAttribute: (name: string, value: string) => void } {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "setAttribute" in value &&
-      typeof value.setAttribute === "function"
-    );
-  }
-
-  static syncListboxMultiselectable(node: unknown, open: boolean): void {
-    if (open && MultiSelectController.#isAttributeTarget(node)) {
-      node.setAttribute("aria-multiselectable", "true");
-    }
-  }
-
   syncOptions(options: MultiSelectSyncOptions): void {
     this.#onChange = options.onChange;
     this.model.syncExternal(options);
