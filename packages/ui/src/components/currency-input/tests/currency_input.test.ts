@@ -107,6 +107,40 @@ await describe("CurrencyInput", async () => {
     }
   });
 
+  await it("makes room for the first digit when there is no amount yet", () => {
+    const amounts: number[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CurrencyInput, {
+          currency: "EUR",
+          locale: "de-DE",
+          testId: "price",
+          onChangeMinorUnits: (minorUnits) => {
+            amounts.push(minorUnits);
+          },
+        }),
+      ),
+    );
+    try {
+      const input = tree.getByTestId("price");
+      assert.equal(Reflect.get(input, "value"), "0,00\u00A0€");
+      act(() => {
+        input.focus();
+      });
+      assert.equal(Reflect.get(input, "value"), "");
+      assert.equal(input.getAttribute("placeholder"), "0,00");
+      act(() => {
+        input.blur();
+      });
+      assert.equal(Reflect.get(input, "value"), "0,00\u00A0€");
+      assert.deepEqual(amounts, [], "Looking into the field is no change");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("keeps the amount in currencies with other smallest units", () => {
     const amounts: number[] = [];
     const tree = DomTestController.renderWeb(

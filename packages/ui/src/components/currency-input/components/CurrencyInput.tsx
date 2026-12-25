@@ -21,7 +21,12 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { CurrencyInputController } from "../controllers/currency_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -63,6 +68,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
   const tactile = useTactileFeedback();
 
+  const onChangeMinorUnits = useFormFieldChange(props.onChangeMinorUnits);
   const [state, controller] = useMvcController<CurrencyInputState, CurrencyInputController>(
     () =>
       new CurrencyInputController(
@@ -83,7 +89,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChangeMinorUnits: props.onChangeMinorUnits,
+        onChangeMinorUnits,
         onCurrencyChange: props.onCurrencyChange,
       });
     },
@@ -92,6 +98,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const currentMinorUnits = state.minorUnits;
   const activeCurrency = state.currency;
   const { exponent, focused } = state;
+  useFormFieldValue(currentMinorUnits, focused);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
@@ -121,18 +128,14 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const commitMinorUnits = useCallback(
     (nextRaw: number): void => {
       controller.commitMinorUnits(nextRaw);
-      formField?.notifyChange(controller.getState().minorUnits);
     },
-    [controller, formField],
+    [controller],
   );
 
   // Before anything is painted, so that nobody sees the old number in the new currency.
   useLayoutEffect(() => {
-    const nextMinorUnits = controller.settleChosenCurrency();
-    if (nextMinorUnits !== undefined) {
-      formField?.notifyChange(nextMinorUnits);
-    }
-  }, [activeCurrency, controller, formField]);
+    controller.settleChosenCurrency();
+  }, [activeCurrency, controller]);
 
   const scrubEnabled =
     props.scrubbable !== false &&
@@ -208,9 +211,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const handleChangeText = useCallback(
     (nextText: string): void => {
       controller.handleChangeText(nextText);
-      formField?.notifyChange(controller.getState().minorUnits);
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleFocus = useCallback((): void => {
@@ -219,7 +221,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-    formField?.notifyBlur(controller.getState().minorUnits);
+    formField?.notifyBlur();
   }, [controller, formField]);
 
   const handleSelectCurrency = useCallback(
@@ -315,7 +317,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           onChangeText={handleChangeText}
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
-          placeholder={props.placeholder}
+          placeholder={props.placeholder ?? controller.formatPlaceholder()}
           readOnly={isReadOnly}
           ref={props.ref}
           style={{

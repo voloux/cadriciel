@@ -36,7 +36,7 @@ import {
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SelectController } from "../controllers/select_controller.js";
 
 import type { ReactElement } from "react";
@@ -76,26 +76,23 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
 
   const { onChange, options: propOptions } = props;
 
-  const handleSelectedChange = useCallback(
-    (nextValue: string): void => {
-      if (onChange !== undefined) {
-        for (const entry of propOptions) {
-          if ("options" in entry) {
-            const matched = entry.options.find((opt) => opt.value === nextValue);
-            if (matched !== undefined) {
-              onChange(matched.value);
-              break;
-            }
-          } else if (entry.value === nextValue) {
-            onChange(entry.value);
-            break;
-          }
+  const handleSelectedChange = useFormFieldChange((nextValue: string): void => {
+    if (onChange === undefined) {
+      return;
+    }
+    for (const entry of propOptions) {
+      if ("options" in entry) {
+        const matched = entry.options.find((opt) => opt.value === nextValue);
+        if (matched !== undefined) {
+          onChange(matched.value);
+          break;
         }
+      } else if (entry.value === nextValue) {
+        onChange(entry.value);
+        break;
       }
-      formField?.notifyChange();
-    },
-    [formField, onChange, propOptions],
-  );
+    }
+  });
 
   const [state, controller] = useMvcController<SelectState, SelectController>(
     () =>
@@ -119,6 +116,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       });
     },
   );
+  useFormFieldValue(state.selectedValue);
 
   const presence = usePresence(state.open, { exitDurationMs: 140 });
   const isExiting = presence.phase === "exiting";
@@ -405,7 +403,9 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
           ariaExpanded={state.open}
           ariaHasPopup="listbox"
+          ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={props.ariaLabel}
+          ariaRequired={formField?.required === true ? true : undefined}
           dataAttributes={{
             "data-active-descendant": activeOptionId,
             "data-invalid": isInvalid ? "true" : undefined,

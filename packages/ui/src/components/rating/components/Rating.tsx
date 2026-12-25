@@ -14,7 +14,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { SurfaceEffectsResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { RatingController } from "../controllers/rating_controller.js";
 
 import type { ReactElement } from "react";
@@ -46,6 +46,7 @@ export function Rating(props: RatingProps): ReactElement {
   const tone = props.tone ?? "warning";
   const scrubEnabled = isInteractive && config.interaction.scrubbing.enabled;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<RatingState, RatingController>(
     () =>
       new RatingController({
@@ -64,12 +65,13 @@ export function Rating(props: RatingProps): ReactElement {
         allowHalf,
         readOnly: isReadOnly,
         disabled: isDisabled,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
 
   const currentValue = state.value;
+  useFormFieldValue(currentValue);
   const { renderIcon } = props;
 
   const triggerSelection = useCallback((): void => {
@@ -126,7 +128,7 @@ export function Rating(props: RatingProps): ReactElement {
       ariaValueText={`${String(currentValue)} out of ${String(max)}`}
       onBlur={() => {
         controller.handleBlur();
-        formField?.notifyBlur(currentValue);
+        formField?.notifyBlur();
       }}
       onFocus={() => {
         controller.handleFocus(shouldShowFocusRing());

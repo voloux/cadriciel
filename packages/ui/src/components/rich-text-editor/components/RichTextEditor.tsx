@@ -13,7 +13,7 @@ import {
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultSlashCommands } from "../constants/default_slash_commands.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
 import { RichTextEditorStyleResolver } from "../styles/rich_text_editor_style_resolver.js";
@@ -69,13 +69,14 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   );
   const describedBy = describedByIds.length > 0 ? describedByIds.join(" ") : undefined;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [ui, controller] = useMvcController<RichTextEditorState, RichTextEditorController>(
     () =>
       new RichTextEditorController({
         mode: richTextInputMode,
         value: props.value ?? props.defaultValue,
         maxLength: props.maxLength,
-        onChange: props.onChange,
+        onChange,
       }),
     (instance) => {
       instance.syncOptions({
@@ -85,7 +86,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
         readOnly: isReadOnly,
         invalid: isInvalid,
         maxLength: props.maxLength,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
@@ -100,6 +101,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     [engine],
   );
   const engineState = useSyncExternalStore(subscribeEngine, getEngineState, getEngineState);
+  useFormFieldValue(engine.getMarkdown(), ui.focused);
 
   const rootRef = useRef<unknown>(null);
   const handleRef = useRef<RichTextInputHandle | null>(null);
@@ -194,7 +196,8 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const handleBlur = useCallback((): void => {
     controller.setFocused(false);
     onBlur?.();
-  }, [controller, onBlur]);
+    formField?.notifyBlur();
+  }, [controller, formField, onBlur]);
 
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const rootStyle = useMemo(

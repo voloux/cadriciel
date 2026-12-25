@@ -1,3 +1,4 @@
+import type { FormFieldScrubHandler } from "./form_field_scrub_handler.js";
 import type { FormFieldValidityState } from "./form_field_validity_state.js";
 
 export interface FormFieldContextValue {
@@ -11,21 +12,17 @@ export interface FormFieldContextValue {
   readonly required: boolean;
   readonly disabled: boolean;
   readonly validity?: FormFieldValidityState | undefined;
+  /** The control lost the focus. The field waits a moment, the focus may only have moved on in it. */
   readonly notifyBlur: (value?: unknown, nativeValidity?: unknown) => void;
+  /** The visitor changed the value. */
   readonly notifyChange: (value?: unknown, nativeValidity?: unknown) => void;
   readonly notifySubmit: (value?: unknown) => void;
-  readonly registerScrubHandler?:
-    | ((
-        handler:
-          | ((
-              deltaPx: number,
-              multipliers: { readonly shift: boolean; readonly alt: boolean },
-            ) => void)
-          | null,
-      ) => void)
-    | undefined;
-  readonly triggerScrubDelta?:
-    | ((deltaPx: number, multipliers: { readonly shift: boolean; readonly alt: boolean }) => void)
-    | undefined;
+  /**
+   * The control shows this value now. It is unfinished while the visitor is still entering it, for
+   * example while a text input has the focus.
+   */
+  readonly registerValue?: ((value: unknown, isUnfinished?: boolean) => void) | undefined;
+  readonly registerScrubHandler?: ((handler: FormFieldScrubHandler | null) => void) | undefined;
+  readonly triggerScrubDelta?: FormFieldScrubHandler | undefined;
   readonly hasScrubHandler?: boolean | undefined;
 }

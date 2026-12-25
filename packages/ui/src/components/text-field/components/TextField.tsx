@@ -28,7 +28,12 @@ import {
   TextSlot,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { TextFieldController } from "../controllers/text_field_controller.js";
 import { TextFieldMetricsStyleResolver } from "../styles/text_field_metrics_style_resolver.js";
 
@@ -74,6 +79,7 @@ export function TextField(props: TextFieldProps): ReactElement {
   const [clearFocused, setClearFocused] = useState(false);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
+  const onChange = useFormFieldChange(props.onChange);
   const [fieldState, controller] = useMvcController<FormFieldState<string>, TextFieldController>(
     () => new TextFieldController(props.value ?? props.defaultValue ?? "", isControlled),
     (instance) => {
@@ -83,7 +89,7 @@ export function TextField(props: TextFieldProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onClear: props.onClear,
         onFocus: props.onFocus,
         onBlur: props.onBlur,
@@ -93,6 +99,7 @@ export function TextField(props: TextFieldProps): ReactElement {
 
   const currentValue = fieldState.value;
   const { focused } = fieldState;
+  useFormFieldValue(currentValue, focused);
   const isFloated = controller.isFloated(props.placeholder);
 
   const resolvedShape = props.shape ?? config.defaults.input.shape;
@@ -119,9 +126,8 @@ export function TextField(props: TextFieldProps): ReactElement {
   const handleChangeText = useCallback(
     (nextValue: string): void => {
       controller.commitValue(nextValue);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const inputNodeRef = useRef<unknown>(null);

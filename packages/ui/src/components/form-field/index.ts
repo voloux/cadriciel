@@ -7,7 +7,11 @@ export { FormFieldRoot } from "./components/FormFieldRoot.js";
 export { FormFieldValidity } from "./components/FormFieldValidity.js";
 export { FormFieldContext } from "./context/form_field_context.js";
 export { FormFieldController } from "./controllers/form_field_controller.js";
+export { FormFieldValidationController } from "./controllers/form_field_validation_controller.js";
+export { useFormFieldChange } from "./hooks/use_form_field_change.js";
+export { useFormFieldValue } from "./hooks/use_form_field_value.js";
 export { FormFieldModel } from "./models/form_field_model.js";
+export { FormFieldValidationModel } from "./models/form_field_validation_model.js";
 export { mergeDescribedBy } from "./utils/merge_described_by.js";
 export { runFormFieldValidation } from "./utils/run_form_field_validation.js";
 
@@ -16,9 +20,13 @@ export type { FormFieldControlProps } from "./types/form_field_control_props.js"
 export type { FormFieldDescriptionProps } from "./types/form_field_description_props.js";
 export type { FormFieldErrorProps } from "./types/form_field_error_props.js";
 export type { FormFieldLabelProps } from "./types/form_field_label_props.js";
+export type { FormFieldNativeFlags } from "./types/form_field_native_flags.js";
 export type { FormFieldProps } from "./types/form_field_props.js";
+export type { FormFieldScrubHandler } from "./types/form_field_scrub_handler.js";
 export type { FormFieldSyncOptions } from "./types/form_field_sync_options.js";
 export type { FormFieldValidationMode } from "./types/form_field_validation_mode.js";
+export type { FormFieldValidationOptions } from "./types/form_field_validation_options.js";
+export type { FormFieldValidationState } from "./types/form_field_validation_state.js";
 export type { FormFieldValidityProps } from "./types/form_field_validity_props.js";
 export type { FormFieldValidityState } from "./types/form_field_validity_state.js";
 export type { FormFieldViewState } from "./types/form_field_view_state.js";

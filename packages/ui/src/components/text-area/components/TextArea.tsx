@@ -21,7 +21,12 @@ import {
   InputSurfaceStyleResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { TextAreaController } from "../controllers/text_area_controller.js";
 
 import type { ReactElement } from "react";
@@ -54,6 +59,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const composingRef = useRef(false);
   const tactile = useTactileFeedback();
 
+  const onChange = useFormFieldChange(props.onChange);
   const [fieldState, controller] = useMvcController<FormFieldState<string>, TextAreaController>(
     () => new TextAreaController(props.value ?? props.defaultValue ?? "", isControlled),
     (instance) => {
@@ -63,7 +69,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onSubmitShortcut: props.onSubmitShortcut,
         onFocus: props.onFocus,
         onBlur: props.onBlur,
@@ -73,6 +79,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
 
   const currentValue = fieldState.value;
   const { focused } = fieldState;
+  useFormFieldValue(currentValue, focused);
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
@@ -164,9 +171,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const handleChangeText = useCallback(
     (nextValue: string): void => {
       controller.commitValue(nextValue);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleKeyDown = useCallback(

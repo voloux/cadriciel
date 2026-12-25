@@ -18,6 +18,7 @@ import {
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
 import { Select } from "../../select/index.js";
 import { TextField } from "../../text-field/index.js";
 import { FILTER_OPERATORS } from "../constants/filter_operators.js";
@@ -105,508 +106,521 @@ export function FilterBar(props: FilterBarProps): ReactElement {
     [tokens, props.style],
   );
 
+  // The search box and the filter fields are not the control of a field around the bar.
   return (
-    <SurfaceFrame
-      ariaLabel={props.ariaLabel ?? "Filter toolbar"}
-      emphasis="soft"
-      id={props.id}
-      padding={tokens.spacing["3"] ?? 12}
-      radius={tokens.radii.lg}
-      ref={assignRootRef}
-      role="toolbar"
-      style={containerStyle}
-      testID={props.testId}
-      tier="raised"
-      tone="neutral"
-    >
-      {hasTopRow ? (
-        <Box
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: tokens.spacing["2"] ?? 8,
-          }}
-        >
-          {onSearchChange !== undefined ? (
-            <TextField
-              ariaLabel="Search filters"
-              inputType="search"
-              onChange={onSearchChange}
-              placeholder={props.searchPlaceholder ?? "Search…"}
-              prefix={<Icon name="search" size={14} />}
-              size="sm"
-              style={{ width: 200 }}
-              testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
-              value={props.searchQuery ?? ""}
-            />
-          ) : null}
-
-          {props.savedViews !== undefined && hasSavedViews ? (
-            <Box
-              ref={(el) => {
-                savedViewsContainerRef.current = el;
-              }}
-              style={{
-                position: "relative",
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-                gap: tokens.spacing["1"] ?? 4,
-              }}
-            >
-              {activeViewElement !== null &&
-              savedViewIndicator.ready &&
-              savedViewIndicator.rect !== null ? (
-                <Box
-                  ariaHidden
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    borderRadius: chipRadius,
-                    ...BorderStyleResolver.resolve(
-                      tokens,
-                      schemeTokens,
-                      schemeTokens.ramps.brand.step9,
-                    ),
-                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
-                    pointerEvents: "none",
-                    boxSizing: "border-box",
-                    transform: `translate3d(${String(savedViewIndicator.rect.x)}px, ${String(savedViewIndicator.rect.y)}px, 0)`,
-                    width: savedViewIndicator.rect.width,
-                    height: savedViewIndicator.rect.height,
-                    transition:
-                      typeof savedViewIndicator.indicatorStyle.transition === "string"
-                        ? savedViewIndicator.indicatorStyle.transition
-                        : undefined,
-                  }}
-                />
-              ) : null}
-              {props.savedViews.map((view) => {
-                const isActive = props.activeViewId === view.id;
-                const indicatorCoversView = activeViewElement !== null && savedViewIndicator.ready;
-                let viewBorderColor = schemeTokens.borderSubtle;
-                let viewBgColor = schemeTokens.canvas;
-                if (isActive) {
-                  viewBorderColor = indicatorCoversView
-                    ? "transparent"
-                    : schemeTokens.ramps.brand.step9;
-                  viewBgColor = indicatorCoversView
-                    ? "transparent"
-                    : TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
-                }
-                return (
-                  <PressablePrimitive
-                    ariaPressed={isActive}
-                    key={view.id}
-                    onPress={() => {
-                      controller.selectView(view, onChange, onSelectView, haptics.trigger);
-                    }}
-                    ref={(el) => {
-                      if (el === null) {
-                        savedViewRefs.current.delete(view.id);
-                      } else {
-                        savedViewRefs.current.set(view.id, el);
-                      }
-                    }}
-                    style={{
-                      position: "relative",
-                      zIndex: 1,
-                      height: tokens.controlHeights.sm,
-                      paddingInline: tokens.spacing["2.5"] ?? 10,
-                      borderRadius: chipRadius,
-                      ...BorderStyleResolver.resolve(tokens, schemeTokens, viewBorderColor),
-                      backgroundColor: viewBgColor,
-                      color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
-                      transition: reducedMotion
-                        ? undefined
-                        : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                    }}
-                    testId={
-                      props.testId !== undefined ? `${props.testId}-view-${view.id}` : undefined
-                    }
-                    type="button"
-                  >
-                    <TextPrimitive
-                      as="span"
-                      style={{
-                        fontFamily,
-                        fontSize: tokens.typography.xs.fontSize,
-                        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                        fontWeight: FontWeightStyleResolver.resolve(
-                          config.typography.weights.medium,
-                        ),
-                        color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
-                        ...UiLabelStyleResolver.resolveButton(config),
-                      }}
-                    >
-                      {view.label}
-                    </TextPrimitive>
-                  </PressablePrimitive>
-                );
-              })}
-            </Box>
-          ) : null}
-
-          {hasActiveState ? (
-            <PressablePrimitive
-              ariaLabel="Reset filters"
-              onBlur={() => {
-                controller.handleBlurControl("reset");
-              }}
-              onFocus={() => {
-                controller.handleFocusControl("reset", focusModality.shouldShowFocusRing());
-              }}
-              onHoverIn={() => {
-                controller.handleHoverInControl("reset");
-              }}
-              onHoverOut={() => {
-                controller.handleHoverOutControl("reset");
-              }}
-              onPress={handleReset}
-              style={{
-                marginInlineStart: "auto",
-                height: tokens.controlHeights.sm,
-                paddingInline: tokens.spacing["2.5"] ?? 10,
-                borderRadius: ButtonRadiusResolver.resolve(tokens),
-                borderWidth: 0,
-                outlineStyle: "none",
-                backgroundColor:
-                  state.hoveredControlKey === "reset"
-                    ? schemeTokens.ramps.danger.step3
-                    : "transparent",
-                boxShadow: state.focusedControlKey === "reset" ? focusRingShadow : undefined,
-                color: schemeTokens.ramps.danger.step11,
-                transition: reducedMotion
-                  ? undefined
-                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-              }}
-              testId={props.testId !== undefined ? `${props.testId}-reset` : undefined}
-              type="button"
-            >
-              <TextPrimitive
-                as="span"
-                style={{
-                  fontFamily,
-                  fontSize: tokens.typography.xs.fontSize,
-                  lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                  color: schemeTokens.ramps.danger.step11,
-                  ...UiLabelStyleResolver.resolveButton(config),
-                }}
-              >
-                Reset filters
-              </TextPrimitive>
-            </PressablePrimitive>
-          ) : null}
-        </Box>
-      ) : null}
-
-      {props.facets.length > 0 ? (
-        <Box
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: tokens.spacing["2"] ?? 8,
-            paddingTop: hasTopRow ? (tokens.spacing["2"] ?? 8) : 0,
-            borderWidth: 0,
-            borderStyle: "solid",
-            borderTopWidth: hasTopRow ? BorderStyleResolver.resolveWidth(tokens) : 0,
-            borderTopColor: schemeTokens.borderSubtle,
-          }}
-        >
-          <Box style={segmented.trackStyle}>
-            {props.facets.map((facet) => {
-              const isSelected = facet.id === effectiveFacetId;
-              const controlKey = `facet-${facet.id}`;
-              return (
-                <PressablePrimitive
-                  ariaPressed={isSelected}
-                  key={facet.id}
-                  onBlur={() => {
-                    controller.handleBlurControl(controlKey);
-                  }}
-                  onFocus={() => {
-                    controller.handleFocusControl(controlKey, focusModality.shouldShowFocusRing());
-                  }}
-                  onHoverIn={() => {
-                    controller.handleHoverInControl(controlKey);
-                  }}
-                  onHoverOut={() => {
-                    controller.handleHoverOutControl(controlKey);
-                  }}
-                  onPress={() => {
-                    controller.selectFacet(facet.id);
-                  }}
-                  style={{
-                    ...segmented.resolveSegmentStyle({
-                      selected: isSelected,
-                      hovered: state.hoveredControlKey === controlKey,
-                      focusRingShadow:
-                        state.focusedControlKey === controlKey ? focusRingShadow : undefined,
-                    }),
-                    outlineStyle: "none",
-                  }}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-facet-${facet.id}` : undefined
-                  }
-                  type="button"
-                >
-                  <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
-                    {facet.label}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              );
-            })}
-          </Box>
-
-          <Box role="group" style={segmented.trackStyle}>
-            {FILTER_OPERATORS.map((op) => {
-              const isSelected = op === state.selectedOperator;
-              const controlKey = `op-${op}`;
-              return (
-                <PressablePrimitive
-                  ariaPressed={isSelected}
-                  key={op}
-                  onBlur={() => {
-                    controller.handleBlurControl(controlKey);
-                  }}
-                  onFocus={() => {
-                    controller.handleFocusControl(controlKey, focusModality.shouldShowFocusRing());
-                  }}
-                  onHoverIn={() => {
-                    controller.handleHoverInControl(controlKey);
-                  }}
-                  onHoverOut={() => {
-                    controller.handleHoverOutControl(controlKey);
-                  }}
-                  onPress={() => {
-                    controller.selectOperator(op);
-                  }}
-                  style={{
-                    ...segmented.resolveSegmentStyle({
-                      selected: isSelected,
-                      hovered: state.hoveredControlKey === controlKey,
-                      focusRingShadow:
-                        state.focusedControlKey === controlKey ? focusRingShadow : undefined,
-                    }),
-                    outlineStyle: "none",
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-op-${op}` : undefined}
-                  type="button"
-                >
-                  <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
-                    {op}
-                  </TextPrimitive>
-                </PressablePrimitive>
-              );
-            })}
-          </Box>
-
-          {activeFacetOptions !== undefined &&
-          activeFacetOptions.length > 0 &&
-          state.selectedOperator !== "between" ? (
-            <Select
-              ariaLabel="Filter value"
-              key={effectiveFacetId}
-              onChange={(next) => {
-                controller.setDraftValue(next);
-              }}
-              options={activeFacetOptions.map((option) => ({ label: option, value: option }))}
-              placeholder="Select value…"
-              size="sm"
-              style={{ minWidth: 140 }}
-              testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
-              value={state.draftValue}
-            />
-          ) : (
-            <TextField
-              ariaLabel="Filter value"
-              onChange={(next) => {
-                controller.setDraftValue(next);
-              }}
-              onSubmit={handleAddFilter}
-              placeholder={state.selectedOperator === "between" ? "From…" : "Value…"}
-              size="sm"
-              style={{ width: 120 }}
-              testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
-              value={state.draftValue}
-            />
-          )}
-
-          {state.selectedOperator === "between" ? (
-            <TextField
-              ariaLabel="Filter range end value"
-              onChange={(next) => {
-                controller.setDraftValueTo(next);
-              }}
-              onSubmit={handleAddFilter}
-              placeholder="To…"
-              size="sm"
-              style={{ width: 120 }}
-              testId={props.testId !== undefined ? `${props.testId}-value-to` : undefined}
-              value={state.draftValueTo}
-            />
-          ) : null}
-
-          <PressablePrimitive
-            ariaLabel="Add filter"
-            onBlur={() => {
-              controller.handleBlurControl("add");
-            }}
-            onFocus={() => {
-              controller.handleFocusControl("add", focusModality.shouldShowFocusRing());
-            }}
-            onHoverIn={() => {
-              controller.handleHoverInControl("add");
-            }}
-            onHoverOut={() => {
-              controller.handleHoverOutControl("add");
-            }}
-            onPress={handleAddFilter}
+    <FormFieldContext value={undefined}>
+      <SurfaceFrame
+        ariaLabel={props.ariaLabel ?? "Filter toolbar"}
+        emphasis="soft"
+        id={props.id}
+        padding={tokens.spacing["3"] ?? 12}
+        radius={tokens.radii.lg}
+        ref={assignRootRef}
+        role="toolbar"
+        style={containerStyle}
+        testID={props.testId}
+        tier="raised"
+        tone="neutral"
+      >
+        {hasTopRow ? (
+          <Box
             style={{
-              display: "inline-flex",
+              display: "flex",
               flexDirection: "row",
+              flexWrap: "wrap",
               alignItems: "center",
-              gap: tokens.spacing["1"] ?? 4,
-              height: tokens.controlHeights.sm,
-              paddingInline: tokens.spacing["2.5"] ?? 10,
-              borderRadius: ButtonRadiusResolver.resolve(tokens),
-              ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
-              outlineStyle: "none",
-              backgroundColor:
-                state.hoveredControlKey === "add"
-                  ? schemeTokens.ramps.brand.step10
-                  : schemeTokens.ramps.brand.step9,
-              boxShadow: state.focusedControlKey === "add" ? focusRingShadow : undefined,
-              color: schemeTokens.ramps.brand.onSolid,
-              transition: reducedMotion
-                ? undefined
-                : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              gap: tokens.spacing["2"] ?? 8,
             }}
-            testId={props.testId !== undefined ? `${props.testId}-add` : undefined}
-            type="button"
           >
-            <Icon color={schemeTokens.ramps.brand.onSolid} name="plus-lg" size={12} />
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily,
-                fontSize: tokens.typography.xs.fontSize,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.ramps.brand.onSolid,
-                ...UiLabelStyleResolver.resolveButton(config),
-              }}
-            >
-              Add
-            </TextPrimitive>
-          </PressablePrimitive>
-        </Box>
-      ) : null}
+            {onSearchChange !== undefined ? (
+              <TextField
+                ariaLabel="Search filters"
+                inputType="search"
+                onChange={onSearchChange}
+                placeholder={props.searchPlaceholder ?? "Search…"}
+                prefix={<Icon name="search" size={14} />}
+                size="sm"
+                style={{ width: 200 }}
+                testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
+                value={props.searchQuery ?? ""}
+              />
+            ) : null}
 
-      {activeFilters.length > 0 ? (
-        <Box
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: tokens.spacing["1.5"] ?? 6,
-          }}
-          testId={props.testId !== undefined ? `${props.testId}-chips` : undefined}
-        >
-          {activeFilters.map((filter) => {
-            const label = facetLabelById.get(filter.facetId) ?? filter.facetId;
-            const summary =
-              filter.operator === "between" && filter.valueTo !== undefined
-                ? `${label} ${filter.operator} ${filter.value}–${filter.valueTo}`
-                : `${label} ${filter.operator} ${filter.value}`;
-            const removeKey = `remove-${filter.id}`;
-
-            return (
-              <SurfaceFrame
-                as="span"
-                emphasis="soft"
-                key={filter.id}
-                padding={0}
-                radius={chipRadius}
+            {props.savedViews !== undefined && hasSavedViews ? (
+              <Box
+                ref={(el) => {
+                  savedViewsContainerRef.current = el;
+                }}
                 style={{
-                  display: "inline-flex",
+                  position: "relative",
+                  display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: tokens.spacing["1.5"] ?? 6,
-                  paddingInline: tokens.spacing["2.5"] ?? 10,
-                  paddingBlock: tokens.spacing["1"] ?? 4,
-                  animation: reducedMotion
-                    ? undefined
-                    : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+                  gap: tokens.spacing["1"] ?? 4,
                 }}
-                testID={
-                  props.testId !== undefined ? `${props.testId}-chip-${filter.id}` : undefined
-                }
-                tier="base"
-                tone="brand"
+              >
+                {activeViewElement !== null &&
+                savedViewIndicator.ready &&
+                savedViewIndicator.rect !== null ? (
+                  <Box
+                    ariaHidden
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      borderRadius: chipRadius,
+                      ...BorderStyleResolver.resolve(
+                        tokens,
+                        schemeTokens,
+                        schemeTokens.ramps.brand.step9,
+                      ),
+                      backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
+                      pointerEvents: "none",
+                      boxSizing: "border-box",
+                      transform: `translate3d(${String(savedViewIndicator.rect.x)}px, ${String(savedViewIndicator.rect.y)}px, 0)`,
+                      width: savedViewIndicator.rect.width,
+                      height: savedViewIndicator.rect.height,
+                      transition:
+                        typeof savedViewIndicator.indicatorStyle.transition === "string"
+                          ? savedViewIndicator.indicatorStyle.transition
+                          : undefined,
+                    }}
+                  />
+                ) : null}
+                {props.savedViews.map((view) => {
+                  const isActive = props.activeViewId === view.id;
+                  const indicatorCoversView =
+                    activeViewElement !== null && savedViewIndicator.ready;
+                  let viewBorderColor = schemeTokens.borderSubtle;
+                  let viewBgColor = schemeTokens.canvas;
+                  if (isActive) {
+                    viewBorderColor = indicatorCoversView
+                      ? "transparent"
+                      : schemeTokens.ramps.brand.step9;
+                    viewBgColor = indicatorCoversView
+                      ? "transparent"
+                      : TonalFillResolver.resolve(schemeTokens, "subtle", "brand");
+                  }
+                  return (
+                    <PressablePrimitive
+                      ariaPressed={isActive}
+                      key={view.id}
+                      onPress={() => {
+                        controller.selectView(view, onChange, onSelectView, haptics.trigger);
+                      }}
+                      ref={(el) => {
+                        if (el === null) {
+                          savedViewRefs.current.delete(view.id);
+                        } else {
+                          savedViewRefs.current.set(view.id, el);
+                        }
+                      }}
+                      style={{
+                        position: "relative",
+                        zIndex: 1,
+                        height: tokens.controlHeights.sm,
+                        paddingInline: tokens.spacing["2.5"] ?? 10,
+                        borderRadius: chipRadius,
+                        ...BorderStyleResolver.resolve(tokens, schemeTokens, viewBorderColor),
+                        backgroundColor: viewBgColor,
+                        color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
+                        transition: reducedMotion
+                          ? undefined
+                          : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                      }}
+                      testId={
+                        props.testId !== undefined ? `${props.testId}-view-${view.id}` : undefined
+                      }
+                      type="button"
+                    >
+                      <TextPrimitive
+                        as="span"
+                        style={{
+                          fontFamily,
+                          fontSize: tokens.typography.xs.fontSize,
+                          lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                          fontWeight: FontWeightStyleResolver.resolve(
+                            config.typography.weights.medium,
+                          ),
+                          color: isActive
+                            ? schemeTokens.ramps.brand.step11
+                            : schemeTokens.foreground,
+                          ...UiLabelStyleResolver.resolveButton(config),
+                        }}
+                      >
+                        {view.label}
+                      </TextPrimitive>
+                    </PressablePrimitive>
+                  );
+                })}
+              </Box>
+            ) : null}
+
+            {hasActiveState ? (
+              <PressablePrimitive
+                ariaLabel="Reset filters"
+                onBlur={() => {
+                  controller.handleBlurControl("reset");
+                }}
+                onFocus={() => {
+                  controller.handleFocusControl("reset", focusModality.shouldShowFocusRing());
+                }}
+                onHoverIn={() => {
+                  controller.handleHoverInControl("reset");
+                }}
+                onHoverOut={() => {
+                  controller.handleHoverOutControl("reset");
+                }}
+                onPress={handleReset}
+                style={{
+                  marginInlineStart: "auto",
+                  height: tokens.controlHeights.sm,
+                  paddingInline: tokens.spacing["2.5"] ?? 10,
+                  borderRadius: ButtonRadiusResolver.resolve(tokens),
+                  borderWidth: 0,
+                  outlineStyle: "none",
+                  backgroundColor:
+                    state.hoveredControlKey === "reset"
+                      ? schemeTokens.ramps.danger.step3
+                      : "transparent",
+                  boxShadow: state.focusedControlKey === "reset" ? focusRingShadow : undefined,
+                  color: schemeTokens.ramps.danger.step11,
+                  transition: reducedMotion
+                    ? undefined
+                    : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+                }}
+                testId={props.testId !== undefined ? `${props.testId}-reset` : undefined}
+                type="button"
               >
                 <TextPrimitive
                   as="span"
                   style={{
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
-                    color: schemeTokens.ramps.brand.step11,
+                    lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                    fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
+                    color: schemeTokens.ramps.danger.step11,
+                    ...UiLabelStyleResolver.resolveButton(config),
                   }}
                 >
-                  {summary}
+                  Reset filters
                 </TextPrimitive>
-                <PressablePrimitive
-                  ariaLabel={`Remove filter ${summary}`}
-                  expandHitTarget
-                  onBlur={() => {
-                    controller.handleBlurControl(removeKey);
-                  }}
-                  onFocus={() => {
-                    controller.handleFocusControl(removeKey, focusModality.shouldShowFocusRing());
-                  }}
-                  onHoverIn={() => {
-                    controller.handleHoverInControl(removeKey);
-                  }}
-                  onHoverOut={() => {
-                    controller.handleHoverOutControl(removeKey);
-                  }}
-                  onPress={() => {
-                    controller.removeFilter(filter.id, activeFilters, onChange, haptics.trigger);
-                  }}
+              </PressablePrimitive>
+            ) : null}
+          </Box>
+        ) : null}
+
+        {props.facets.length > 0 ? (
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: tokens.spacing["2"] ?? 8,
+              paddingTop: hasTopRow ? (tokens.spacing["2"] ?? 8) : 0,
+              borderWidth: 0,
+              borderStyle: "solid",
+              borderTopWidth: hasTopRow ? BorderStyleResolver.resolveWidth(tokens) : 0,
+              borderTopColor: schemeTokens.borderSubtle,
+            }}
+          >
+            <Box style={segmented.trackStyle}>
+              {props.facets.map((facet) => {
+                const isSelected = facet.id === effectiveFacetId;
+                const controlKey = `facet-${facet.id}`;
+                return (
+                  <PressablePrimitive
+                    ariaPressed={isSelected}
+                    key={facet.id}
+                    onBlur={() => {
+                      controller.handleBlurControl(controlKey);
+                    }}
+                    onFocus={() => {
+                      controller.handleFocusControl(
+                        controlKey,
+                        focusModality.shouldShowFocusRing(),
+                      );
+                    }}
+                    onHoverIn={() => {
+                      controller.handleHoverInControl(controlKey);
+                    }}
+                    onHoverOut={() => {
+                      controller.handleHoverOutControl(controlKey);
+                    }}
+                    onPress={() => {
+                      controller.selectFacet(facet.id);
+                    }}
+                    style={{
+                      ...segmented.resolveSegmentStyle({
+                        selected: isSelected,
+                        hovered: state.hoveredControlKey === controlKey,
+                        focusRingShadow:
+                          state.focusedControlKey === controlKey ? focusRingShadow : undefined,
+                      }),
+                      outlineStyle: "none",
+                    }}
+                    testId={
+                      props.testId !== undefined ? `${props.testId}-facet-${facet.id}` : undefined
+                    }
+                    type="button"
+                  >
+                    <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
+                      {facet.label}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+
+            <Box role="group" style={segmented.trackStyle}>
+              {FILTER_OPERATORS.map((op) => {
+                const isSelected = op === state.selectedOperator;
+                const controlKey = `op-${op}`;
+                return (
+                  <PressablePrimitive
+                    ariaPressed={isSelected}
+                    key={op}
+                    onBlur={() => {
+                      controller.handleBlurControl(controlKey);
+                    }}
+                    onFocus={() => {
+                      controller.handleFocusControl(
+                        controlKey,
+                        focusModality.shouldShowFocusRing(),
+                      );
+                    }}
+                    onHoverIn={() => {
+                      controller.handleHoverInControl(controlKey);
+                    }}
+                    onHoverOut={() => {
+                      controller.handleHoverOutControl(controlKey);
+                    }}
+                    onPress={() => {
+                      controller.selectOperator(op);
+                    }}
+                    style={{
+                      ...segmented.resolveSegmentStyle({
+                        selected: isSelected,
+                        hovered: state.hoveredControlKey === controlKey,
+                        focusRingShadow:
+                          state.focusedControlKey === controlKey ? focusRingShadow : undefined,
+                      }),
+                      outlineStyle: "none",
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-op-${op}` : undefined}
+                    type="button"
+                  >
+                    <TextPrimitive as="span" style={segmented.resolveSegmentTextStyle(isSelected)}>
+                      {op}
+                    </TextPrimitive>
+                  </PressablePrimitive>
+                );
+              })}
+            </Box>
+
+            {activeFacetOptions !== undefined &&
+            activeFacetOptions.length > 0 &&
+            state.selectedOperator !== "between" ? (
+              <Select
+                ariaLabel="Filter value"
+                key={effectiveFacetId}
+                onChange={(next) => {
+                  controller.setDraftValue(next);
+                }}
+                options={activeFacetOptions.map((option) => ({ label: option, value: option }))}
+                placeholder="Select value…"
+                size="sm"
+                style={{ minWidth: 140 }}
+                testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
+                value={state.draftValue}
+              />
+            ) : (
+              <TextField
+                ariaLabel="Filter value"
+                onChange={(next) => {
+                  controller.setDraftValue(next);
+                }}
+                onSubmit={handleAddFilter}
+                placeholder={state.selectedOperator === "between" ? "From…" : "Value…"}
+                size="sm"
+                style={{ width: 120 }}
+                testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
+                value={state.draftValue}
+              />
+            )}
+
+            {state.selectedOperator === "between" ? (
+              <TextField
+                ariaLabel="Filter range end value"
+                onChange={(next) => {
+                  controller.setDraftValueTo(next);
+                }}
+                onSubmit={handleAddFilter}
+                placeholder="To…"
+                size="sm"
+                style={{ width: 120 }}
+                testId={props.testId !== undefined ? `${props.testId}-value-to` : undefined}
+                value={state.draftValueTo}
+              />
+            ) : null}
+
+            <PressablePrimitive
+              ariaLabel="Add filter"
+              onBlur={() => {
+                controller.handleBlurControl("add");
+              }}
+              onFocus={() => {
+                controller.handleFocusControl("add", focusModality.shouldShowFocusRing());
+              }}
+              onHoverIn={() => {
+                controller.handleHoverInControl("add");
+              }}
+              onHoverOut={() => {
+                controller.handleHoverOutControl("add");
+              }}
+              onPress={handleAddFilter}
+              style={{
+                display: "inline-flex",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: tokens.spacing["1"] ?? 4,
+                height: tokens.controlHeights.sm,
+                paddingInline: tokens.spacing["2.5"] ?? 10,
+                borderRadius: ButtonRadiusResolver.resolve(tokens),
+                ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
+                outlineStyle: "none",
+                backgroundColor:
+                  state.hoveredControlKey === "add"
+                    ? schemeTokens.ramps.brand.step10
+                    : schemeTokens.ramps.brand.step9,
+                boxShadow: state.focusedControlKey === "add" ? focusRingShadow : undefined,
+                color: schemeTokens.ramps.brand.onSolid,
+                transition: reducedMotion
+                  ? undefined
+                  : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+              }}
+              testId={props.testId !== undefined ? `${props.testId}-add` : undefined}
+              type="button"
+            >
+              <Icon color={schemeTokens.ramps.brand.onSolid} name="plus-lg" size={12} />
+              <TextPrimitive
+                as="span"
+                style={{
+                  fontFamily,
+                  fontSize: tokens.typography.xs.fontSize,
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
+                  color: schemeTokens.ramps.brand.onSolid,
+                  ...UiLabelStyleResolver.resolveButton(config),
+                }}
+              >
+                Add
+              </TextPrimitive>
+            </PressablePrimitive>
+          </Box>
+        ) : null}
+
+        {activeFilters.length > 0 ? (
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: tokens.spacing["1.5"] ?? 6,
+            }}
+            testId={props.testId !== undefined ? `${props.testId}-chips` : undefined}
+          >
+            {activeFilters.map((filter) => {
+              const label = facetLabelById.get(filter.facetId) ?? filter.facetId;
+              const summary =
+                filter.operator === "between" && filter.valueTo !== undefined
+                  ? `${label} ${filter.operator} ${filter.value}–${filter.valueTo}`
+                  : `${label} ${filter.operator} ${filter.value}`;
+              const removeKey = `remove-${filter.id}`;
+
+              return (
+                <SurfaceFrame
+                  as="span"
+                  emphasis="soft"
+                  key={filter.id}
+                  padding={0}
+                  radius={chipRadius}
                   style={{
                     display: "inline-flex",
+                    flexDirection: "row",
                     alignItems: "center",
-                    justifyContent: "center",
-                    width: 18,
-                    height: 18,
-                    borderRadius: chipRadius === 0 ? 0 : tokens.radii.full,
-                    borderWidth: 0,
-                    outlineStyle: "none",
-                    backgroundColor:
-                      state.hoveredControlKey === removeKey
-                        ? TonalFillResolver.resolve(schemeTokens, "medium", "brand")
-                        : "transparent",
-                    boxShadow: state.focusedControlKey === removeKey ? focusRingShadow : undefined,
-                    padding: 0,
+                    gap: tokens.spacing["1.5"] ?? 6,
+                    paddingInline: tokens.spacing["2.5"] ?? 10,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
+                    animation: reducedMotion
+                      ? undefined
+                      : "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                   }}
-                  testId={
-                    props.testId !== undefined ? `${props.testId}-remove-${filter.id}` : undefined
+                  testID={
+                    props.testId !== undefined ? `${props.testId}-chip-${filter.id}` : undefined
                   }
-                  type="button"
+                  tier="base"
+                  tone="brand"
                 >
-                  <Icon color={schemeTokens.ramps.brand.step11} name="x-lg" size={12} />
-                </PressablePrimitive>
-              </SurfaceFrame>
-            );
-          })}
-        </Box>
-      ) : null}
-    </SurfaceFrame>
+                  <TextPrimitive
+                    as="span"
+                    style={{
+                      fontFamily,
+                      fontSize: tokens.typography.xs.fontSize,
+                      color: schemeTokens.ramps.brand.step11,
+                    }}
+                  >
+                    {summary}
+                  </TextPrimitive>
+                  <PressablePrimitive
+                    ariaLabel={`Remove filter ${summary}`}
+                    expandHitTarget
+                    onBlur={() => {
+                      controller.handleBlurControl(removeKey);
+                    }}
+                    onFocus={() => {
+                      controller.handleFocusControl(removeKey, focusModality.shouldShowFocusRing());
+                    }}
+                    onHoverIn={() => {
+                      controller.handleHoverInControl(removeKey);
+                    }}
+                    onHoverOut={() => {
+                      controller.handleHoverOutControl(removeKey);
+                    }}
+                    onPress={() => {
+                      controller.removeFilter(filter.id, activeFilters, onChange, haptics.trigger);
+                    }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      width: 18,
+                      height: 18,
+                      borderRadius: chipRadius === 0 ? 0 : tokens.radii.full,
+                      borderWidth: 0,
+                      outlineStyle: "none",
+                      backgroundColor:
+                        state.hoveredControlKey === removeKey
+                          ? TonalFillResolver.resolve(schemeTokens, "medium", "brand")
+                          : "transparent",
+                      boxShadow:
+                        state.focusedControlKey === removeKey ? focusRingShadow : undefined,
+                      padding: 0,
+                    }}
+                    testId={
+                      props.testId !== undefined ? `${props.testId}-remove-${filter.id}` : undefined
+                    }
+                    type="button"
+                  >
+                    <Icon color={schemeTokens.ramps.brand.step11} name="x-lg" size={12} />
+                  </PressablePrimitive>
+                </SurfaceFrame>
+              );
+            })}
+          </Box>
+        ) : null}
+      </SurfaceFrame>
+    </FormFieldContext>
   );
 }

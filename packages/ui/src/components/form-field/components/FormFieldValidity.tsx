@@ -1,6 +1,7 @@
 import { useContext } from "react";
 
 import { FormFieldContext } from "../context/form_field_context.js";
+import { readNativeValidity } from "../utils/read_native_validity.js";
 
 import type { ReactNode } from "react";
 
@@ -15,15 +16,7 @@ export function FormFieldValidity(props: FormFieldValidityProps): ReactNode {
     touched: false,
     dirty: false,
     error: undefined,
-    valueMissing: false,
-    typeMismatch: false,
-    patternMismatch: false,
-    tooLong: false,
-    tooShort: false,
-    rangeUnderflow: false,
-    rangeOverflow: false,
-    stepMismatch: false,
-    customError: false,
+    ...readNativeValidity(undefined).flags,
   };
   return props.children(state);
 }

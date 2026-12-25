@@ -27,7 +27,7 @@ import {
   ComponentTokenOverrideResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SearchInputController } from "../controllers/search_input_controller.js";
 import { SearchSuggestionRow } from "./SearchSuggestionRow.js";
 
@@ -54,6 +54,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = props.invalid === true || formField?.invalid === true;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<SearchInputState, SearchInputController>(
     () => new SearchInputController(props.value ?? props.defaultValue ?? "", isControlled),
     (instance) => {
@@ -62,7 +63,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
         value: props.value,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onSearch: props.onSearch,
         onClear: props.onClear,
         onFocus: props.onFocus,
@@ -73,6 +74,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
 
   const currentValue = state.value;
   const { focused, listOpen, activeIndex } = state;
+  useFormFieldValue(currentValue, focused);
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
@@ -137,15 +139,13 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const handleChangeText = useCallback(
     (nextValue: string): void => {
       controller.handleChangeText(nextValue);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleClear = useCallback((): void => {
     controller.handleClear(inputNodeRef.current);
-    formField?.notifyChange();
-  }, [controller, formField]);
+  }, [controller]);
 
   const handleFocus = useCallback((): void => {
     controller.handleFocus(suggestions.length);

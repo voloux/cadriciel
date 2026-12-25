@@ -16,7 +16,7 @@ import {
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { RadioGroupController } from "../controllers/radio_group_controller.js";
 import { RadioOptionItem } from "./RadioOptionItem.js";
 
@@ -57,13 +57,12 @@ export function RadioGroup<TValue extends string = string>(
 
   const { onChange, options: propOptions } = props;
 
-  const handleValueChange = (nextValue: string): void => {
+  const handleValueChange = useFormFieldChange((nextValue: string): void => {
     const matched = propOptions.find((option) => option.value === nextValue);
     if (matched !== undefined) {
       onChange?.(matched.value);
     }
-    formField?.notifyChange(nextValue);
-  };
+  });
 
   const [state, controller] = useMvcController<RadioGroupState, RadioGroupController>(
     () =>
@@ -83,6 +82,7 @@ export function RadioGroup<TValue extends string = string>(
       });
     },
   );
+  useFormFieldValue(state.selectedValue);
 
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {

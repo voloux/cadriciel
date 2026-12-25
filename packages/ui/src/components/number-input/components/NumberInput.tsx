@@ -22,7 +22,12 @@ import {
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { NumberInputController } from "../controllers/number_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -80,6 +85,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const holdStartedRef = useRef(false);
   const tactile = useTactileFeedback();
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<NumberInputState, NumberInputController>(
     () =>
       new NumberInputController(
@@ -102,7 +108,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onFocus: props.onFocus,
         onBlur: props.onBlur,
       });
@@ -111,6 +117,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
 
   const currentNumber = state.value;
   const { focused } = state;
+  useFormFieldValue(currentNumber, focused);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
@@ -170,10 +177,9 @@ export function NumberInput(props: NumberInputProps): ReactElement {
 
   const commitValue = useCallback(
     (nextRaw: number): void => {
-      const committed = controller.commitValue(nextRaw);
-      formField?.notifyChange(committed);
+      controller.commitValue(nextRaw);
     },
-    [controller, formField],
+    [controller],
   );
 
   const scrubEnabled =
@@ -290,9 +296,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   const handleChangeText = useCallback(
     (nextText: string): void => {
       controller.handleChangeText(nextText);
-      formField?.notifyChange(controller.getState().value);
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleKeyDown = useCallback(
@@ -345,7 +350,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-    formField?.notifyBlur(controller.getState().value);
+    formField?.notifyBlur();
   }, [controller, formField]);
 
   const handlePointerEnter = useCallback((): void => {

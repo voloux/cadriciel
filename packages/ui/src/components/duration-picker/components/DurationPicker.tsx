@@ -16,7 +16,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { BorderStyleResolver, PillRadiusResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { formatTimeSegment } from "../../time-picker/index.js";
 import { defaultDurationPresets } from "../constants/default_duration_presets.js";
 import { DurationPickerController } from "../controllers/duration_picker_controller.js";
@@ -70,7 +70,8 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
   );
   const state = controller.getState();
 
-  const { onChange } = props;
+  useFormFieldValue(state.totalSeconds);
+  const onChange = useFormFieldChange(props.onChange);
   const actionContextRef = useRef({ disabled: isDisabled, onChange, onHaptic: tactile.trigger });
   useEffect(() => {
     actionContextRef.current = { disabled: isDisabled, onChange, onHaptic: tactile.trigger };
@@ -154,6 +155,8 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
 
   return (
     <SurfaceFrame
+      ariaDescribedBy={formField?.describedBy}
+      ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={formField?.labelId !== undefined ? undefined : "Duration picker"}
       ariaLabelledBy={formField?.labelId}
       emphasis={emphasis}

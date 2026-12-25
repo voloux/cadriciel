@@ -89,7 +89,13 @@ export interface BoxProps {
   readonly onPointerLeave?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onPointerDown?: ((event: BoxPointerEvent) => void) | undefined;
   /** Web only: lets toolbars cancel the focus change a mouse press would cause. */
-  readonly onMouseDown?: ((event: { readonly preventDefault: () => void }) => void) | undefined;
+  readonly onMouseDown?:
+    | ((event: {
+        readonly target?: unknown;
+        readonly currentTarget?: unknown;
+        readonly preventDefault: () => void;
+      }) => void)
+    | undefined;
   readonly onPointerUp?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onPointerMove?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onPointerCancel?: ((event: BoxPointerEvent) => void) | undefined;
@@ -108,7 +114,14 @@ export interface BoxProps {
   readonly onFocus?:
     | ((event: { readonly target?: unknown; readonly currentTarget?: unknown }) => void)
     | undefined;
-  readonly onBlur?: (() => void) | undefined;
+  /** `relatedTarget` is the element that gets the focus instead, if there is one. */
+  readonly onBlur?:
+    | ((event: {
+        readonly target?: unknown;
+        readonly currentTarget?: unknown;
+        readonly relatedTarget?: unknown;
+      }) => void)
+    | undefined;
   readonly onContextMenu?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onWheel?: ((event: BoxWheelEvent) => void) | undefined;
   readonly children?: ReactNode | undefined;

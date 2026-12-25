@@ -1,4 +1,4 @@
-import { useCallback, useContext } from "react";
+import { useCallback, useContext, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -16,7 +16,7 @@ import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { RangeSliderController } from "../controllers/range_slider_controller.js";
 
 import type { ReactElement } from "react";
@@ -51,6 +51,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
   const defaultLow = props.defaultValue?.[0] ?? min;
   const defaultHigh = props.defaultValue?.[1] ?? max;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<RangeSliderState, RangeSliderController>(
     () =>
       new RangeSliderController({
@@ -71,12 +72,14 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
         step,
         minGap,
         disabled: isDisabled,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
 
   const { low, high, lowPercent, highPercent, mergedTooltips } = state;
+  const shownRange = useMemo(() => [low, high], [low, high]);
+  useFormFieldValue(shownRange, state.activeThumb !== null || state.isPanning);
 
   const startThumbDoubleTap = useDoubleTap({
     enabled: !isDisabled,
@@ -388,6 +391,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             ariaValueText={formattedLow}
             onBlur={() => {
               controller.handleThumbBlur();
+              formField?.notifyBlur();
             }}
             onClick={(event) => {
               event.stopPropagation();
@@ -458,6 +462,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
             ariaValueText={formattedHigh}
             onBlur={() => {
               controller.handleThumbBlur();
+              formField?.notifyBlur();
             }}
             onClick={(event) => {
               event.stopPropagation();

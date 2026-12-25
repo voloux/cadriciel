@@ -41,5 +41,5 @@ _Source: `packages/ui/src/components/segmented-control/types/segmented_control_p
 
 - **Architecture and state:** Separates state in `SegmentedControlModel` and behavior in `SegmentedControlController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.geometry.concentricRadius`, `config.interaction.focusRing`, `config.interaction.press`, `config.interaction.scrubbing`, `config.motion.layoutTransitions`, `config.typography.fontFamily` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="radio"`, `role="radiogroup"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="radio"`, `role="radiogroup"`. In a `FormField` it takes the label, the message, and the state of the field.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

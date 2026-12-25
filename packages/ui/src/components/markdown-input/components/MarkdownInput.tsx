@@ -26,7 +26,7 @@ import {
   InputSurfaceStyleResolver,
   SegmentedStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { MarkdownInputController } from "../controllers/markdown_input_controller.js";
 import { MarkdownPreview } from "./MarkdownPreview.js";
 
@@ -78,6 +78,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const [hoveredShortcutId, setHoveredShortcutId] = useState<string | null>(null);
   const [pressedShortcutId, setPressedShortcutId] = useState<string | null>(null);
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<MarkdownInputState, MarkdownInputController>(
     () =>
       new MarkdownInputController(
@@ -96,7 +97,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
         readOnly: isReadOnly,
         invalid: isInvalid,
         maxLength: props.maxLength,
-        onChange: props.onChange,
+        onChange,
         onModeChange: props.onModeChange,
       });
     },
@@ -105,13 +106,13 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const content = state.value;
   const activeMode = state.mode;
   const { focused } = state;
+  useFormFieldValue(content, focused);
 
   const updateValue = useCallback(
     (nextValue: string): void => {
       controller.updateValue(nextValue);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleModeChange = useCallback(

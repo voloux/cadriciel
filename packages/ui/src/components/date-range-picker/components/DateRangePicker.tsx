@@ -20,7 +20,7 @@ import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { BorderStyleResolver, ButtonRadiusResolver } from "../../../shared/index.js";
 import { Calendar, CalendarLocaleFormatter } from "../../calendar/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { DateRangePickerController } from "../controllers/date_range_picker_controller.js";
 import { DateRangePickerStyleResolver } from "../styles/date_range_picker_style_resolver.js";
 import { buildDefaultRangePresets } from "../utils/build_default_range_presets.js";
@@ -84,7 +84,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
     [props.presets, props.referenceDate],
   );
 
-  const { onChange } = props;
+  const onChange = useFormFieldChange(props.onChange);
+  useFormFieldValue(state.range, state.range.start !== null && state.range.end === null);
 
   const monthSwipe = useSwipeGesture({
     axis: "horizontal",
@@ -141,6 +142,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
   return (
     <SurfaceFrame
       ariaDescribedBy={formField?.describedBy}
+      ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={
         props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Choose date range")
       }
@@ -570,7 +572,6 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 onChange,
                 onHaptic: tactile.trigger,
               });
-              formField?.notifyChange();
             }}
             onHoverDate={(isoDate) => {
               controller.handleHoverDate(isoDate, isNonInteractive);
@@ -584,7 +585,6 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 onChange,
                 onHaptic: tactile.trigger,
               });
-              formField?.notifyChange();
             }}
             onViewChange={(view) => {
               controller.setLeftView(view);
@@ -626,7 +626,6 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   onChange,
                   onHaptic: tactile.trigger,
                 });
-                formField?.notifyChange();
               }}
               onHoverDate={(isoDate) => {
                 controller.handleHoverDate(isoDate, isNonInteractive);
@@ -640,7 +639,6 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   onChange,
                   onHaptic: tactile.trigger,
                 });
-                formField?.notifyChange();
               }}
               onViewChange={(view) => {
                 controller.setRightView(view);

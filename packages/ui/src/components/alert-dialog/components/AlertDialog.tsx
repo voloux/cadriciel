@@ -32,6 +32,7 @@ import {
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver } from "../../button/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
 import { TextField } from "../../text-field/index.js";
 import { AlertDialogController } from "../controllers/alert_dialog_controller.js";
 import { AlertDialogToneIconStyleResolver } from "../styles/alert_dialog_tone_icon_style_resolver.js";
@@ -385,17 +386,19 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                     {props.confirmInputLabel ??
                       formatMessage(messages.typeToConfirm, { phrase: confirmPhrase })}
                   </TextPrimitive>
-                  <TextField
-                    id={confirmInputId}
-                    onChange={setTypedPhrase}
-                    placeholder={confirmPhrase}
-                    ref={confirmInputRef}
-                    required
-                    testId={
-                      props.testId !== undefined ? `${props.testId}-confirm-input` : undefined
-                    }
-                    value={typedPhrase}
-                  />
+                  <FormFieldContext value={undefined}>
+                    <TextField
+                      id={confirmInputId}
+                      onChange={setTypedPhrase}
+                      placeholder={confirmPhrase}
+                      ref={confirmInputRef}
+                      required
+                      testId={
+                        props.testId !== undefined ? `${props.testId}-confirm-input` : undefined
+                      }
+                      value={typedPhrase}
+                    />
+                  </FormFieldContext>
                 </Box>
               ) : null}
 

@@ -14,7 +14,7 @@ import {
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { PinPadController } from "../controllers/pin_pad_controller.js";
 import { buildPinPadDigits } from "../utils/build_pin_pad_digits.js";
 import { PinPadDigitButton } from "./PinPadDigitButton.js";
@@ -55,6 +55,7 @@ export function PinPad(props: PinPadProps): ReactElement {
 
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<PinPadState, PinPadController>(
     () => new PinPadController(props.value ?? props.defaultValue ?? "", length, isControlled),
     (instance) => {
@@ -64,7 +65,7 @@ export function PinPad(props: PinPadProps): ReactElement {
         length,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onComplete: props.onComplete,
         onBiometric: props.onBiometric,
       });
@@ -74,6 +75,7 @@ export function PinPad(props: PinPadProps): ReactElement {
   const currentValue = state.value;
   const { hoveredKey, pressedKey, focusedKey } = state;
   const isBackspaceDisabled = isDisabled || currentValue.length === 0;
+  useFormFieldValue(currentValue, currentValue.length < length);
 
   const biometricPressMotion = usePressMotion({
     pressed: pressedKey === "biometric",

@@ -17,7 +17,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { FileUploadController } from "../controllers/file_upload_controller.js";
 import { FileUploadRow } from "./FileUploadRow.js";
 
@@ -54,6 +54,11 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     props.files.length > 1;
   const dropPreviewStyle = config.interaction.dragAndDrop.dropPreviewStyle;
 
+  const handleFilesAdded = useFormFieldChange(props.onFilesAdded);
+  const handleFilesReordered = useFormFieldChange(props.onReorderFiles);
+  const handleFileRemoved = useFormFieldChange(props.onRemoveFile);
+  useFormFieldValue(props.files);
+
   const [state, controller] = useMvcController<FileUploadState, FileUploadController>(
     () => new FileUploadController(),
     (instance) => {
@@ -65,10 +70,10 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         multiple: props.multiple,
         dropzoneDisabled,
         canReorder,
-        onFilesAdded: props.onFilesAdded,
+        onFilesAdded: props.onFilesAdded === undefined ? undefined : handleFilesAdded,
         onFilesRejected: props.onFilesRejected,
-        onReorderFiles: props.onReorderFiles,
-        onRemoveFile: props.onRemoveFile,
+        onReorderFiles: props.onReorderFiles === undefined ? undefined : handleFilesReordered,
+        onRemoveFile: handleFileRemoved,
         onRetryFile: props.onRetryFile,
       });
     },

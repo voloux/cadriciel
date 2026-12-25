@@ -10,7 +10,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { ButtonRadiusResolver, SegmentedStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { TimePickerController } from "../controllers/time_picker_controller.js";
 import { TimePickerStyleResolver } from "../styles/time_picker_style_resolver.js";
 import { formatTimeSegment } from "../utils/format_time_segment.js";
@@ -63,25 +63,13 @@ export function TimePicker(props: TimePickerProps): ReactElement {
   );
   const state = controller.getState();
 
-  const { onChange } = props;
-  const handleTimeChange = (
-    next: Parameters<NonNullable<TimePickerProps["onChange"]>>[0],
-  ): void => {
-    onChange?.(next);
-    formField?.notifyChange();
-  };
-  const actionContextRef = useRef({
-    disabled: isDisabled,
-    onChange: handleTimeChange,
-    onHaptic: tactile.trigger,
-  });
+  useFormFieldValue({ hours: state.hours, minutes: state.minutes, seconds: state.seconds });
+
+  const onChange = useFormFieldChange(props.onChange);
+  const actionContextRef = useRef({ disabled: isDisabled, onChange, onHaptic: tactile.trigger });
   useEffect(() => {
-    actionContextRef.current = {
-      disabled: isDisabled,
-      onChange: handleTimeChange,
-      onHaptic: tactile.trigger,
-    };
-  });
+    actionContextRef.current = { disabled: isDisabled, onChange, onHaptic: tactile.trigger };
+  }, [isDisabled, onChange, tactile.trigger]);
 
   const hoursScrub = useScrubDrag({
     axis: "vertical",

@@ -30,7 +30,7 @@ import {
   InputSurfaceStyleResolver,
   RowHeightStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { ComboboxController } from "../controllers/combobox_controller.js";
 
 import type { ReactElement } from "react";
@@ -89,15 +89,8 @@ export function Combobox(props: ComboboxProps): ReactElement {
     props.shape !== undefined,
   );
 
-  const { onChange, onCreateOption, onLoadOptions } = props;
-
-  const handleSelectedChange = useCallback(
-    (nextValue: string): void => {
-      onChange?.(nextValue);
-      formField?.notifyChange();
-    },
-    [formField, onChange],
-  );
+  const { onCreateOption, onLoadOptions } = props;
+  const onChange = useFormFieldChange(props.onChange);
 
   const [state, controller] = useMvcController<ComboboxState, ComboboxController>(
     () =>
@@ -119,11 +112,12 @@ export function Combobox(props: ComboboxProps): ReactElement {
         invalid: isInvalid,
         loading: isLoading,
         creatable: isCreatable,
-        onChange: handleSelectedChange,
+        onChange,
         onCreateOption,
       });
     },
   );
+  useFormFieldValue(state.value);
 
   useEffect(() => {
     if (onLoadOptions === undefined || !state.open || isDisabled) {

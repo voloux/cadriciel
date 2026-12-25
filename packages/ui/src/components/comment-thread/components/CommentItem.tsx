@@ -7,6 +7,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
 import { TextField } from "../../text-field/index.js";
 import { CommentItemController } from "../controllers/comment_item_controller.js";
 import { CommentItemStyleResolver } from "../styles/comment_item_style_resolver.js";
@@ -173,21 +174,23 @@ export function CommentItem(props: CommentItemProps): ReactElement {
             style={styles.replyComposerRowStyle}
             testId={testId !== undefined ? `${testId}-reply-composer-${comment.id}` : undefined}
           >
-            <TextField
-              ariaLabel={`Reply to ${comment.author}`}
-              onChange={(nextDraft) => {
-                controller.setReplyDraft(nextDraft);
-              }}
-              onSubmit={() => {
-                controller.submitReply(comment.id, onReply, replyToggleRef.current);
-              }}
-              placeholder="Write a reply..."
-              ref={replyInputRef}
-              size="sm"
-              style={{ flex: 1, minWidth: 0 }}
-              testId={testId !== undefined ? `${testId}-reply-input-${comment.id}` : undefined}
-              value={state.replyDraft}
-            />
+            <FormFieldContext value={undefined}>
+              <TextField
+                ariaLabel={`Reply to ${comment.author}`}
+                onChange={(nextDraft) => {
+                  controller.setReplyDraft(nextDraft);
+                }}
+                onSubmit={() => {
+                  controller.submitReply(comment.id, onReply, replyToggleRef.current);
+                }}
+                placeholder="Write a reply..."
+                ref={replyInputRef}
+                size="sm"
+                style={{ flex: 1, minWidth: 0 }}
+                testId={testId !== undefined ? `${testId}-reply-input-${comment.id}` : undefined}
+                value={state.replyDraft}
+              />
+            </FormFieldContext>
             <PressablePrimitive
               disabled={!canSubmitReply}
               onPress={() => {

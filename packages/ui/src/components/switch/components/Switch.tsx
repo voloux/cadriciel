@@ -15,7 +15,12 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { BorderStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { SwitchController } from "../controllers/switch_controller.js";
 import { SwitchMetricsStyleResolver } from "../styles/switch_metrics_style_resolver.js";
 
@@ -49,6 +54,7 @@ export function Switch(props: SwitchProps): ReactElement {
   const size = props.size ?? "md";
   const tone = props.tone ?? "brand";
 
+  const onCheckedChange = useFormFieldChange(props.onCheckedChange);
   const [state, controller] = useMvcController<SwitchState, SwitchController>(
     () => new SwitchController(props.checked ?? props.defaultChecked === true, isControlled),
     (instance) => {
@@ -57,12 +63,13 @@ export function Switch(props: SwitchProps): ReactElement {
         checked: props.checked,
         disabled: isDisabled,
         loading: isLoading,
-        onCheckedChange: props.onCheckedChange,
+        onCheckedChange,
       });
     },
   );
 
   const isChecked = state.checked;
+  useFormFieldValue(isChecked);
   const metrics = useMemo(
     () => SwitchMetricsStyleResolver.resolve({ tokens, size }),
     [tokens, size],
@@ -89,8 +96,7 @@ export function Switch(props: SwitchProps): ReactElement {
 
   const handlePress = useCallback((): void => {
     controller.handlePress(triggerImpact);
-    formField?.notifyChange(!state.checked);
-  }, [controller, formField, state.checked, triggerImpact]);
+  }, [controller, triggerImpact]);
 
   const handleTrackPointerDown = useCallback(
     (event: SwitchPointerEvent): void => {
@@ -139,8 +145,8 @@ export function Switch(props: SwitchProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-    formField?.notifyBlur(state.checked);
-  }, [controller, formField, state.checked]);
+    formField?.notifyBlur();
+  }, [controller, formField]);
 
   const rootStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {

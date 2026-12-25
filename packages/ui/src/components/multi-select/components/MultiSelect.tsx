@@ -34,7 +34,7 @@ import {
   RowHeightStyleResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { MultiSelectController } from "../controllers/multi_select_controller.js";
 
 import type { ReactElement } from "react";
@@ -79,15 +79,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const maxVisibleChips = Math.max(1, props.maxVisibleChips ?? 3);
   const tone = props.tone ?? "brand";
 
-  const { onChange, onLoadOptions, onCreateOption } = props;
-
-  const handleValuesChange = useCallback(
-    (nextValues: readonly string[]): void => {
-      onChange?.(nextValues);
-      formField?.notifyChange();
-    },
-    [formField, onChange],
-  );
+  const { onLoadOptions, onCreateOption } = props;
+  const onChange = useFormFieldChange(props.onChange);
 
   const [state, controller] = useMvcController<MultiSelectState, MultiSelectController>(
     () =>
@@ -113,10 +106,11 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         max: props.max,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: handleValuesChange,
+        onChange,
       });
     },
   );
+  useFormFieldValue(state.values);
 
   useEffect(() => {
     if (onLoadOptions === undefined || !state.open || isDisabled) {
@@ -521,9 +515,11 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           ariaErrorMessage={isInvalid ? formField.errorId : undefined}
           ariaExpanded={state.open}
           ariaHasPopup="listbox"
+          ariaInvalid={isInvalid ? true : undefined}
           ariaLabel={
             props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Toggle options")
           }
+          ariaRequired={formField?.required === true ? true : undefined}
           dataAttributes={isInvalid ? { "data-invalid": "true" } : undefined}
           disabled={isDisabled}
           id={formField?.fieldId}

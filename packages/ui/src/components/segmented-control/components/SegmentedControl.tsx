@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
@@ -15,6 +15,7 @@ import { TonalFillResolver, TokenCompilerController } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { ButtonRadiusResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SegmentedControlController } from "../controllers/segmented_control_controller.js";
 import { SegmentButton } from "./SegmentButton.js";
 
@@ -33,6 +34,7 @@ export function SegmentedControl<TValue extends string = string>(
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const { direction } = useVolouxContext();
+  const formField = useContext(FormFieldContext);
   const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
@@ -43,7 +45,7 @@ export function SegmentedControl<TValue extends string = string>(
   const [activeSegmentEl, setActiveSegmentEl] = useState<unknown>(null);
 
   const isControlled = props.value !== undefined;
-  const isGroupDisabled = props.disabled === true;
+  const isGroupDisabled = props.disabled === true || formField?.disabled === true;
   const fullWidth = props.fullWidth === true;
   const size = props.size ?? "md";
   const tone = props.tone ?? "brand";
@@ -57,12 +59,12 @@ export function SegmentedControl<TValue extends string = string>(
   );
 
   const { onChange, options: propOptions } = props;
-  const handleValueChange = (nextValue: string): void => {
+  const handleValueChange = useFormFieldChange((nextValue: string): void => {
     const matched = propOptions.find((option) => option.value === nextValue);
     if (matched !== undefined) {
       onChange?.(matched.value);
     }
-  };
+  });
 
   const [state, controller] = useMvcController<SegmentedControlState, SegmentedControlController>(
     () =>
@@ -83,6 +85,7 @@ export function SegmentedControl<TValue extends string = string>(
       });
     },
   );
+  useFormFieldValue(state.selectedValue);
 
   const triggerSelection = useCallback((): void => {
     tactile.trigger("selection");
@@ -181,8 +184,12 @@ export function SegmentedControl<TValue extends string = string>(
 
   return (
     <Box
+      ariaDescribedBy={formField?.describedBy}
+      ariaInvalid={formField?.invalid === true ? true : undefined}
       ariaLabel={props.ariaLabel}
-      id={props.id}
+      ariaLabelledBy={props.ariaLabel === undefined ? formField?.labelId : undefined}
+      ariaRequired={formField?.required === true ? true : undefined}
+      id={props.id ?? formField?.fieldId}
       onLostPointerCapture={handleTrackPointerEnd}
       onPointerCancel={handleTrackPointerEnd}
       onPointerDown={handleTrackPointerDown}

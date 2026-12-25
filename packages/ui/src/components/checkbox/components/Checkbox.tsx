@@ -7,7 +7,12 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { BorderStyleResolver, FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { CheckboxController } from "../controllers/checkbox_controller.js";
 import { CheckboxStyleResolver } from "../styles/checkbox_style_resolver.js";
 
@@ -38,6 +43,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
   const tone = props.tone ?? "brand";
   const size = props.size ?? "md";
 
+  const onCheckedChange = useFormFieldChange(props.onCheckedChange);
   const [state, controller] = useMvcController<CheckboxState, CheckboxController>(
     () => new CheckboxController(props.checked ?? props.defaultChecked === true, isControlled),
     (instance) => {
@@ -46,12 +52,13 @@ export function Checkbox(props: CheckboxProps): ReactElement {
         checked: props.checked,
         indeterminate: isIndeterminate,
         disabled: isDisabled,
-        onCheckedChange: props.onCheckedChange,
+        onCheckedChange,
       });
     },
   );
 
   const isChecked = state.checked;
+  useFormFieldValue(isChecked);
   const isFilled = controller.isFilled();
   const { indicatorSize, iconSize } = CheckboxStyleResolver.resolveMetrics(size);
   const typo = tokens.typography[size];
@@ -72,8 +79,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
     controller.handlePress(() => {
       haptics.trigger("selection");
     });
-    formField?.notifyChange(!state.checked);
-  }, [controller, formField, haptics, state.checked]);
+  }, [controller, haptics]);
 
   const handlePressIn = useCallback((): void => {
     controller.handlePressIn();
@@ -145,7 +151,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
       id={props.id ?? formField?.fieldId}
       onBlur={() => {
         handleBlur();
-        formField?.notifyBlur(isChecked);
+        formField?.notifyBlur();
       }}
       onFocus={handleFocus}
       onHoverIn={handleHoverIn}

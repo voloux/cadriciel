@@ -20,6 +20,7 @@ import {
 } from "../../../shared/index.js";
 import { Button } from "../../button/index.js";
 import { Checkbox } from "../../checkbox/index.js";
+import { FormFieldContext } from "../../form-field/index.js";
 import { Pagination } from "../../pagination/index.js";
 import { TextField } from "../../text-field/index.js";
 import { EXPAND_COLUMN_WIDTH } from "../constants/expand_column_width.js";
@@ -312,314 +313,326 @@ export function DataTable<
   }
   addSpaceBefore(rowEntries.length, "space-end");
 
+  // The filter and the check boxes are not the control of a field around the table.
   return (
-    <SurfaceFrame
-      emphasis="soft"
-      id={props.id}
-      padding={0}
-      radius={tokens.radii.lg}
-      ref={props.ref}
-      style={DataTableStyleResolver.resolveContainerStyle(props.style)}
-      testID={testId}
-      tier="raised"
-      tone="neutral"
-    >
-      {props.filterable === true || onExportCsv !== undefined ? (
-        <Box
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexShrink: 0,
-            gap: tokens.spacing["2"] ?? 8,
-            padding: tokens.spacing["3"] ?? 12,
-            ...DataTableStyleResolver.resolveDividerStyle(tokens, schemeTokens),
-          }}
-        >
-          {props.filterable === true ? (
-            <Box
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-                gap: tokens.spacing["2"] ?? 8,
-                flex: 1,
-                minWidth: 0,
-              }}
-            >
-              <TextField
-                ariaLabel={messages.filterRows}
-                clearable
-                clearLabel={messages.clearFilter}
-                inputType="search"
-                onChange={(nextValue) => {
-                  controller.handleFilterChange(nextValue, onFilterChange);
-                }}
-                placeholder={props.filterPlaceholder ?? `${messages.filterRows}…`}
-                prefix={<Icon name="search" size={14} />}
-                size="sm"
-                style={{ flex: 1, maxWidth: 280 }}
-                testId={testId !== undefined ? `${testId}-filter` : undefined}
-                value={state.activeFilterText}
-              />
+    <FormFieldContext value={undefined}>
+      <SurfaceFrame
+        emphasis="soft"
+        id={props.id}
+        padding={0}
+        radius={tokens.radii.lg}
+        ref={props.ref}
+        style={DataTableStyleResolver.resolveContainerStyle(props.style)}
+        testID={testId}
+        tier="raised"
+        tone="neutral"
+      >
+        {props.filterable === true || onExportCsv !== undefined ? (
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexShrink: 0,
+              gap: tokens.spacing["2"] ?? 8,
+              padding: tokens.spacing["3"] ?? 12,
+              ...DataTableStyleResolver.resolveDividerStyle(tokens, schemeTokens),
+            }}
+          >
+            {props.filterable === true ? (
               <Box
                 style={{
-                  display: "inline-flex",
+                  display: "flex",
+                  flexDirection: "row",
                   alignItems: "center",
-                  paddingInline: tokens.spacing["2"] ?? 8,
-                  paddingBlock: tokens.spacing["0.5"] ?? 2,
-                  borderRadius: PillRadiusResolver.resolveBadge(tokens),
-                  backgroundColor: TonalFillResolver.resolve(schemeTokens),
+                  gap: tokens.spacing["2"] ?? 8,
+                  flex: 1,
+                  minWidth: 0,
                 }}
-                testId={testId !== undefined ? `${testId}-match-count` : undefined}
               >
-                <TextPrimitive as="span" style={{ ...captionStyle, whiteSpace: "nowrap" }}>
-                  {formatMessage(messages.rowCount, {
-                    visible: state.visibleRows.length,
-                    total: props.rows.length,
-                  })}
-                </TextPrimitive>
-              </Box>
-            </Box>
-          ) : (
-            <Box />
-          )}
-
-          {onExportCsv !== undefined ? (
-            <Button
-              emphasis="outline"
-              onPress={() => {
-                controller.handleExportCsv(onExportCsv);
-              }}
-              size="sm"
-              testId={testId !== undefined ? `${testId}-export-csv` : undefined}
-            >
-              {messages.exportCsv}
-            </Button>
-          ) : null}
-        </Box>
-      ) : null}
-
-      <Box
-        ariaColCount={
-          columnWindow === null ? undefined : controlColumnCount + orderedColumnIds.length
-        }
-        ariaLabel={props.ariaLabel}
-        ariaMultiSelectable={props.selectable === true ? true : undefined}
-        ariaRowCount={hasMoreRows ? state.visibleRows.length + 1 : undefined}
-        onKeyDown={
-          props.selectable === true
-            ? (event) => {
-                controller.handleTableKeyDown(event, { table: props, onTactile: tactile.trigger });
-              }
-            : undefined
-        }
-        ref={gridRef}
-        role={isTree ? "treegrid" : "grid"}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          flexGrow: 1,
-          flexShrink: 1,
-          minHeight: 0,
-          width: "100%",
-        }}
-        testId={testId !== undefined ? `${testId}-grid` : undefined}
-      >
-        <ScrollViewPrimitive
-          minContentWidth={state.totalTableWidth}
-          onScroll={(metrics) => {
-            controller.handleScroll(metrics);
-          }}
-          ref={scrollRef}
-          style={{
-            ...DataTableStyleResolver.resolveScrollAreaStyle({
-              explicitViewportHeight: props.viewportHeight,
-              viewportHeight,
-              isTallerThanViewport: state.isTallerThanViewport,
-              style: props.style,
-            }),
-            // Keeps what gets the focus clear of the header and of pinned columns.
-            scrollPaddingTop: state.headerHeight ?? undefined,
-            scrollPaddingInlineStart: state.pinLayout.leftWidth,
-            scrollPaddingInlineEnd: state.pinLayout.rightWidth,
-          }}
-          tabIndex={isGridNav || isTree ? -1 : undefined}
-        >
-          <Box ref={contentRef} style={{ display: "flex", flexDirection: "column", width: "100%" }}>
-            <Box
-              ariaRowIndex={hasMoreRows ? 1 : undefined}
-              ref={headerRef}
-              role="row"
-              style={{
-                position: "sticky",
-                top: 0,
-                zIndex: 4,
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "stretch",
-                flexShrink: 0,
-                userSelect: "none",
-                backgroundColor: headerBackground,
-                ...DataTableStyleResolver.resolveDividerStyle(tokens, schemeTokens),
-              }}
-            >
-              {props.reorderableRows === true ? (
-                <Box role="columnheader" style={resolveControlHeaderStyle(GRIP_COLUMN_WIDTH, 0)} />
-              ) : null}
-
-              {props.selectable === true ? (
-                <Box
-                  role="columnheader"
-                  style={resolveControlHeaderStyle(SELECT_COLUMN_WIDTH, gripWidth)}
-                >
-                  <Checkbox
-                    ariaLabel={messages.selectAllRows}
-                    checked={state.selectAllChecked === true}
-                    indeterminate={state.selectAllChecked === "mixed"}
-                    onCheckedChange={() => {
-                      controller.handleToggleSelectAll({ onSelectionChange });
-                    }}
-                    size="sm"
-                    testId={testId !== undefined ? `${testId}-select-all` : undefined}
-                  />
-                </Box>
-              ) : null}
-
-              {hasExpandedRow ? (
-                <Box
-                  role="columnheader"
-                  style={resolveControlHeaderStyle(EXPAND_COLUMN_WIDTH, gripWidth + selectWidth)}
-                />
-              ) : null}
-
-              {columnSlots.map((slot) =>
-                slot.kind === "space" ? (
-                  <Box
-                    ariaHidden
-                    key={slot.key}
-                    style={DataTableStyleResolver.resolveSpaceStyle({ width: slot.width })}
-                  />
-                ) : (
-                  <DataTableHeaderCell
-                    ariaColIndex={slot.ariaColIndex}
-                    column={slot.column}
-                    controller={controller}
-                    defaultWidth={defaultColumnWidth}
-                    index={slot.index}
-                    key={slot.key}
-                    onTactile={tactile.trigger}
-                    state={state}
-                    table={props}
-                    width={slot.width}
-                  />
-                ),
-              )}
-            </Box>
-
-            <Box
-              role="rowgroup"
-              style={{ display: "flex", flexDirection: "column", width: "100%" }}
-            >
-              {rows.length > 0 ? (
-                rows
-              ) : (
-                <Box
-                  role="row"
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    padding: tokens.spacing["6"] ?? 24,
+                <TextField
+                  ariaLabel={messages.filterRows}
+                  clearable
+                  clearLabel={messages.clearFilter}
+                  inputType="search"
+                  onChange={(nextValue) => {
+                    controller.handleFilterChange(nextValue, onFilterChange);
                   }}
-                  testId={testId !== undefined ? `${testId}-empty` : undefined}
+                  placeholder={props.filterPlaceholder ?? `${messages.filterRows}…`}
+                  prefix={<Icon name="search" size={14} />}
+                  size="sm"
+                  style={{ flex: 1, maxWidth: 280 }}
+                  testId={testId !== undefined ? `${testId}-filter` : undefined}
+                  value={state.activeFilterText}
+                />
+                <Box
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    paddingInline: tokens.spacing["2"] ?? 8,
+                    paddingBlock: tokens.spacing["0.5"] ?? 2,
+                    borderRadius: PillRadiusResolver.resolveBadge(tokens),
+                    backgroundColor: TonalFillResolver.resolve(schemeTokens),
+                  }}
+                  testId={testId !== undefined ? `${testId}-match-count` : undefined}
                 >
-                  <Box role="gridcell">
-                    <TextPrimitive
-                      as="span"
-                      style={{
-                        ...DataTableStyleResolver.resolveCellTextStyle(
-                          config,
-                          tokens,
-                          schemeTokens,
-                        ),
-                        color: schemeTokens.foregroundMuted,
-                      }}
-                    >
-                      {state.activeFilterText.trim().length > 0
-                        ? messages.noMatchingRows
-                        : messages.noRowsAvailable}
-                    </TextPrimitive>
-                  </Box>
+                  <TextPrimitive as="span" style={{ ...captionStyle, whiteSpace: "nowrap" }}>
+                    {formatMessage(messages.rowCount, {
+                      visible: state.visibleRows.length,
+                      total: props.rows.length,
+                    })}
+                  </TextPrimitive>
                 </Box>
-              )}
-            </Box>
-          </Box>
-        </ScrollViewPrimitive>
-      </Box>
+              </Box>
+            ) : (
+              <Box />
+            )}
 
-      {state.isPaginated ? (
+            {onExportCsv !== undefined ? (
+              <Button
+                emphasis="outline"
+                onPress={() => {
+                  controller.handleExportCsv(onExportCsv);
+                }}
+                size="sm"
+                testId={testId !== undefined ? `${testId}-export-csv` : undefined}
+              >
+                {messages.exportCsv}
+              </Button>
+            ) : null}
+          </Box>
+        ) : null}
+
         <Box
+          ariaColCount={
+            columnWindow === null ? undefined : controlColumnCount + orderedColumnIds.length
+          }
+          ariaLabel={props.ariaLabel}
+          ariaMultiSelectable={props.selectable === true ? true : undefined}
+          ariaRowCount={hasMoreRows ? state.visibleRows.length + 1 : undefined}
+          onKeyDown={
+            props.selectable === true
+              ? (event) => {
+                  controller.handleTableKeyDown(event, {
+                    table: props,
+                    onTactile: tactile.trigger,
+                  });
+                }
+              : undefined
+          }
+          ref={gridRef}
+          role={isTree ? "treegrid" : "grid"}
           style={{
             display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            flexShrink: 0,
-            gap: tokens.spacing["2"] ?? 8,
-            paddingInline: tokens.spacing["3"] ?? 12,
-            paddingBlock: tokens.spacing["2.5"] ?? 10,
-            borderWidth: 0,
-            borderStyle: "solid",
-            borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
-            borderTopColor: schemeTokens.borderSubtle,
-            backgroundColor: headerBackground,
+            flexDirection: "column",
+            flexGrow: 1,
+            flexShrink: 1,
+            minHeight: 0,
+            width: "100%",
           }}
-          testId={testId !== undefined ? `${testId}-footer` : undefined}
+          testId={testId !== undefined ? `${testId}-grid` : undefined}
         >
-          <TextPrimitive
-            as="span"
-            style={captionStyle}
-            testId={testId !== undefined ? `${testId}-range-summary` : undefined}
-          >
-            {formatMessage(messages.showingRange, {
-              start: state.visibleRows.length === 0 ? 0 : state.pageStartIndex + 1,
-              end: Math.min(state.pageStartIndex + state.pageSize, state.visibleRows.length),
-              total: state.visibleRows.length,
-            })}
-          </TextPrimitive>
-          <Pagination
-            compact
-            onPageChange={(nextPage) => {
-              controller.handlePageChange(nextPage, onPageChange);
+          <ScrollViewPrimitive
+            minContentWidth={state.totalTableWidth}
+            onScroll={(metrics) => {
+              controller.handleScroll(metrics);
             }}
-            page={state.currentPage}
-            testId={testId !== undefined ? `${testId}-pagination` : undefined}
-            totalPages={state.totalPages}
-          />
-        </Box>
-      ) : null}
+            ref={scrollRef}
+            style={{
+              ...DataTableStyleResolver.resolveScrollAreaStyle({
+                explicitViewportHeight: props.viewportHeight,
+                viewportHeight,
+                isTallerThanViewport: state.isTallerThanViewport,
+                style: props.style,
+              }),
+              // Keeps what gets the focus clear of the header and of pinned columns.
+              scrollPaddingTop: state.headerHeight ?? undefined,
+              scrollPaddingInlineStart: state.pinLayout.leftWidth,
+              scrollPaddingInlineEnd: state.pinLayout.rightWidth,
+            }}
+            tabIndex={isGridNav || isTree ? -1 : undefined}
+          >
+            <Box
+              ref={contentRef}
+              style={{ display: "flex", flexDirection: "column", width: "100%" }}
+            >
+              <Box
+                ariaRowIndex={hasMoreRows ? 1 : undefined}
+                ref={headerRef}
+                role="row"
+                style={{
+                  position: "sticky",
+                  top: 0,
+                  zIndex: 4,
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "stretch",
+                  flexShrink: 0,
+                  userSelect: "none",
+                  backgroundColor: headerBackground,
+                  ...DataTableStyleResolver.resolveDividerStyle(tokens, schemeTokens),
+                }}
+              >
+                {props.reorderableRows === true ? (
+                  <Box
+                    role="columnheader"
+                    style={resolveControlHeaderStyle(GRIP_COLUMN_WIDTH, 0)}
+                  />
+                ) : null}
 
-      {props.reorderableRows === true || props.reorderableColumns === true ? (
-        <Box
-          ariaLive="polite"
-          role="status"
-          style={{
-            position: "absolute",
-            width: 1,
-            height: 1,
-            overflow: "hidden",
-            opacity: 0,
-            pointerEvents: "none",
-          }}
-          testId={testId !== undefined ? `${testId}-live` : undefined}
-        >
-          <TextPrimitive as="span">{state.announcement}</TextPrimitive>
+                {props.selectable === true ? (
+                  <Box
+                    role="columnheader"
+                    style={resolveControlHeaderStyle(SELECT_COLUMN_WIDTH, gripWidth)}
+                  >
+                    <Checkbox
+                      ariaLabel={messages.selectAllRows}
+                      checked={state.selectAllChecked === true}
+                      indeterminate={state.selectAllChecked === "mixed"}
+                      onCheckedChange={() => {
+                        controller.handleToggleSelectAll({ onSelectionChange });
+                      }}
+                      size="sm"
+                      testId={testId !== undefined ? `${testId}-select-all` : undefined}
+                    />
+                  </Box>
+                ) : null}
+
+                {hasExpandedRow ? (
+                  <Box
+                    role="columnheader"
+                    style={resolveControlHeaderStyle(EXPAND_COLUMN_WIDTH, gripWidth + selectWidth)}
+                  />
+                ) : null}
+
+                {columnSlots.map((slot) =>
+                  slot.kind === "space" ? (
+                    <Box
+                      ariaHidden
+                      key={slot.key}
+                      style={DataTableStyleResolver.resolveSpaceStyle({ width: slot.width })}
+                    />
+                  ) : (
+                    <DataTableHeaderCell
+                      ariaColIndex={slot.ariaColIndex}
+                      column={slot.column}
+                      controller={controller}
+                      defaultWidth={defaultColumnWidth}
+                      index={slot.index}
+                      key={slot.key}
+                      onTactile={tactile.trigger}
+                      state={state}
+                      table={props}
+                      width={slot.width}
+                    />
+                  ),
+                )}
+              </Box>
+
+              <Box
+                role="rowgroup"
+                style={{ display: "flex", flexDirection: "column", width: "100%" }}
+              >
+                {rows.length > 0 ? (
+                  rows
+                ) : (
+                  <Box
+                    role="row"
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: tokens.spacing["6"] ?? 24,
+                    }}
+                    testId={testId !== undefined ? `${testId}-empty` : undefined}
+                  >
+                    <Box role="gridcell">
+                      <TextPrimitive
+                        as="span"
+                        style={{
+                          ...DataTableStyleResolver.resolveCellTextStyle(
+                            config,
+                            tokens,
+                            schemeTokens,
+                          ),
+                          color: schemeTokens.foregroundMuted,
+                        }}
+                      >
+                        {state.activeFilterText.trim().length > 0
+                          ? messages.noMatchingRows
+                          : messages.noRowsAvailable}
+                      </TextPrimitive>
+                    </Box>
+                  </Box>
+                )}
+              </Box>
+            </Box>
+          </ScrollViewPrimitive>
         </Box>
-      ) : null}
-    </SurfaceFrame>
+
+        {state.isPaginated ? (
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              flexShrink: 0,
+              gap: tokens.spacing["2"] ?? 8,
+              paddingInline: tokens.spacing["3"] ?? 12,
+              paddingBlock: tokens.spacing["2.5"] ?? 10,
+              borderWidth: 0,
+              borderStyle: "solid",
+              borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
+              borderTopColor: schemeTokens.borderSubtle,
+              backgroundColor: headerBackground,
+            }}
+            testId={testId !== undefined ? `${testId}-footer` : undefined}
+          >
+            <TextPrimitive
+              as="span"
+              style={captionStyle}
+              testId={testId !== undefined ? `${testId}-range-summary` : undefined}
+            >
+              {formatMessage(messages.showingRange, {
+                start: state.visibleRows.length === 0 ? 0 : state.pageStartIndex + 1,
+                end: Math.min(state.pageStartIndex + state.pageSize, state.visibleRows.length),
+                total: state.visibleRows.length,
+              })}
+            </TextPrimitive>
+            <Pagination
+              compact
+              onPageChange={(nextPage) => {
+                controller.handlePageChange(nextPage, onPageChange);
+              }}
+              page={state.currentPage}
+              testId={testId !== undefined ? `${testId}-pagination` : undefined}
+              totalPages={state.totalPages}
+            />
+          </Box>
+        ) : null}
+
+        {props.reorderableRows === true || props.reorderableColumns === true ? (
+          <Box
+            ariaLive="polite"
+            role="status"
+            style={{
+              position: "absolute",
+              width: 1,
+              height: 1,
+              overflow: "hidden",
+              opacity: 0,
+              pointerEvents: "none",
+            }}
+            testId={testId !== undefined ? `${testId}-live` : undefined}
+          >
+            <TextPrimitive as="span">{state.announcement}</TextPrimitive>
+          </Box>
+        ) : null}
+      </SurfaceFrame>
+    </FormFieldContext>
   );
 }

@@ -4,6 +4,7 @@ import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { FormFieldContext } from "../../form-field/index.js";
 import { TextField } from "../../text-field/index.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
 import { RichTextEditorStyleResolver } from "../styles/rich_text_editor_style_resolver.js";
@@ -131,33 +132,36 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
       style={RichTextEditorStyleResolver.panelStyle(tokens, schemeTokens)}
       testId={testIdFor("editor")}
     >
-      {draft.needsText ? (
+      {/* A field around the editor is about its text, not about the link. */}
+      <FormFieldContext value={undefined}>
+        {draft.needsText ? (
+          <TextField
+            ariaLabel="Link text"
+            onChange={onChangeText}
+            onSubmit={submit}
+            placeholder="Text to display"
+            ref={textInput}
+            size="sm"
+            style={RichTextEditorStyleResolver.PANEL_FIELD_STYLE}
+            testId={testIdFor("text")}
+            value={draft.text}
+          />
+        ) : null}
         <TextField
-          ariaLabel="Link text"
-          onChange={onChangeText}
+          ariaLabel="Link URL"
+          inputMode="url"
+          inputType="url"
+          invalid={!valid}
+          onChange={onChangeHref}
           onSubmit={submit}
-          placeholder="Text to display"
-          ref={textInput}
+          placeholder="Paste or type a link"
+          ref={hrefInput}
           size="sm"
           style={RichTextEditorStyleResolver.PANEL_FIELD_STYLE}
-          testId={testIdFor("text")}
-          value={draft.text}
+          testId={testIdFor("url")}
+          value={draft.href}
         />
-      ) : null}
-      <TextField
-        ariaLabel="Link URL"
-        inputMode="url"
-        inputType="url"
-        invalid={!valid}
-        onChange={onChangeHref}
-        onSubmit={submit}
-        placeholder="Paste or type a link"
-        ref={hrefInput}
-        size="sm"
-        style={RichTextEditorStyleResolver.PANEL_FIELD_STYLE}
-        testId={testIdFor("url")}
-        value={draft.href}
-      />
+      </FormFieldContext>
       <PressablePrimitive
         ariaDisabled={valid ? undefined : true}
         onPress={submit}

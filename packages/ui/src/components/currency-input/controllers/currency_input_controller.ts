@@ -149,6 +149,11 @@ export class CurrencyInputController extends BaseController<
     return parseCurrencyToMinorUnits(text, exponent, allowNegative, locale);
   }
 
+  /** Shown in an empty field, such as "0.00". */
+  formatPlaceholder(): string {
+    return CurrencyInputModel.formatPlain(this.getState(), 0);
+  }
+
   handleKeyDown(
     event: {
       readonly key: string;

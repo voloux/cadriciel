@@ -32,7 +32,7 @@ import {
   PillRadiusResolver,
 } from "../../../shared/index.js";
 import { Calendar, CalendarStyleResolver } from "../../calendar/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { DatePickerController } from "../controllers/date_picker_controller.js";
 import { DatePickerStyleResolver } from "../styles/date_picker_style_resolver.js";
 import { DatePickerActionButton } from "./DatePickerActionButton.js";
@@ -105,7 +105,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   useOutsidePress(containerRef, closeOverlay, state.open);
 
-  const { onChange, minDate, maxDate, todayDate } = props;
+  const { minDate, maxDate, todayDate } = props;
+  const onChange = useFormFieldChange(props.onChange);
+  useFormFieldValue(state.selectedIso, state.inputFocused);
 
   const panelPosition = useAnchoredPanel({
     anchorRef: containerRef,
@@ -183,7 +185,6 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             onCloseRequest={state.open ? closeOverlay : undefined}
             onCommitDate={(isoDate) => {
               controller.commitDate(isoDate, onChange);
-              formField?.notifyChange();
             }}
             onFocusChange={(focused) => {
               controller.setInputFocused(focused);
@@ -220,7 +221,6 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                 readOnly: isReadOnly,
                 onChange,
               });
-              formField?.notifyChange();
             }}
             onFocus={() => {
               controller.setInputFocused(true);
@@ -424,7 +424,6 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                     onChange,
                     onHaptic: haptics.trigger,
                   });
-                  formField?.notifyChange();
                 }}
                 style={isNativeSheet ? { width: "100%" } : undefined}
                 testId={prefix !== undefined ? `${prefix}calendar` : undefined}

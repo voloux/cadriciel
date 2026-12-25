@@ -33,7 +33,7 @@ import {
   InputSurfaceStyleResolver,
   MicroTextStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultPhoneCountries } from "../constants/default_phone_countries.js";
 import { PhoneInputController } from "../controllers/phone_input_controller.js";
 
@@ -70,6 +70,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   const isControlledValue = props.value !== undefined;
   const isControlledCountryCode = props.countryCode !== undefined;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<PhoneInputState, PhoneInputController>(
     () =>
       new PhoneInputController(
@@ -88,7 +89,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onCountryChange: props.onCountryChange,
       });
     },
@@ -110,6 +111,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   const activeValue = state.value;
   const activeCountryCode = state.countryCode;
   const { pickerOpen, searchQuery, activeOptionIndex, focused } = state;
+  useFormFieldValue(activeValue, focused);
 
   const selectedCountry = useMemo(
     (): PhoneCountry => PhoneInputController.resolveSelectedCountry(countries, activeCountryCode),
@@ -189,7 +191,8 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-  }, [controller]);
+    formField?.notifyBlur();
+  }, [controller, formField]);
 
   const surfaceState = controller.deriveSurfaceState();
   const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;

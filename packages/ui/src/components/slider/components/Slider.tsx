@@ -16,7 +16,7 @@ import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { FontWeightStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SliderController } from "../controllers/slider_controller.js";
 import { buildSliderTicks } from "../utils/build_slider_ticks.js";
 
@@ -49,6 +49,7 @@ export function Slider(props: SliderProps): ReactElement {
   const isControlled = props.value !== undefined;
   const resetTargetValue = props.defaultValue ?? min;
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<SliderState, SliderController>(
     () =>
       new SliderController({
@@ -67,13 +68,14 @@ export function Slider(props: SliderProps): ReactElement {
         max,
         step,
         disabled: isDisabled,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
 
   const currentValue = state.value;
   const { percent, dragging, focused, thumbHovered } = state;
+  useFormFieldValue(currentValue, dragging);
 
   const thumbDoubleTap = useDoubleTap({
     enabled: !isDisabled,
@@ -123,8 +125,8 @@ export function Slider(props: SliderProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-    formField?.notifyBlur(currentValue);
-  }, [controller, currentValue, formField]);
+    formField?.notifyBlur();
+  }, [controller, formField]);
 
   const ticks = useMemo(() => {
     if (props.showTicks !== true) {

@@ -27,7 +27,7 @@ import {
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultColorSwatches } from "../constants/default_color_swatches.js";
 import { ColorPickerController } from "../controllers/color_picker_controller.js";
 
@@ -71,6 +71,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     ColorPickerController.getServerEyeDropperSupport,
   );
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<ColorPickerState, ColorPickerController>(
     () =>
       new ColorPickerController({
@@ -90,10 +91,11 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
         disabled: isDisabled,
         contrastBackground,
         contrastMode: config.color.contrast,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
+  useFormFieldValue(state.currentHex, state.hexFocused || state.draggingChannel !== null);
 
   const triggerSelection = useCallback((): void => {
     tactile.trigger("selection");

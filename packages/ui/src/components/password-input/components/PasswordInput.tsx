@@ -28,7 +28,12 @@ import {
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
+import {
+  FormFieldContext,
+  mergeDescribedBy,
+  useFormFieldChange,
+  useFormFieldValue,
+} from "../../form-field/index.js";
 import { PasswordInputController } from "../controllers/password_input_controller.js";
 import { evaluatePasswordStrength } from "../utils/evaluate_password_strength.js";
 
@@ -61,6 +66,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
   const [toggleFocused, setToggleFocused] = useState(false);
   const [togglePressed, setTogglePressed] = useState(false);
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<PasswordInputState, PasswordInputController>(
     () => new PasswordInputController(props.value ?? props.defaultValue ?? "", isControlled),
     (instance) => {
@@ -70,7 +76,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
         disabled: isDisabled,
         readOnly: isReadOnly,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onFocus: props.onFocus,
         onBlur: props.onBlur,
       });
@@ -79,6 +85,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
   const currentValue = state.value;
   const { revealed, focused, detectedCapsLock } = state;
+  useFormFieldValue(currentValue, focused);
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
@@ -136,7 +143,8 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
 
   const handleBlur = useCallback((): void => {
     controller.handleBlur();
-  }, [controller]);
+    formField?.notifyBlur();
+  }, [controller, formField]);
 
   const handlePointerEnter = useCallback((): void => {
     controller.handleHoverIn();

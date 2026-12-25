@@ -13,7 +13,7 @@ import {
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { OtpInputController } from "../controllers/otp_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -52,6 +52,7 @@ export function OtpInput(props: OtpInputProps): ReactElement {
 
   const cellNodesRef = useRef<Map<number, unknown>>(new Map());
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<OtpInputState, OtpInputController>(
     () =>
       new OtpInputController(
@@ -68,30 +69,29 @@ export function OtpInput(props: OtpInputProps): ReactElement {
         alphanumeric: isAlphanumeric,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onComplete: props.onComplete,
       });
     },
   );
 
   const { cells, focusedIndex } = state;
+  useFormFieldValue(state.value, focusedIndex !== null);
 
   const slots = useMemo(() => OtpInputController.buildSlots(length), [length]);
 
   const handleCellChange = useCallback(
     (index: number, rawInput: string): void => {
       controller.handleCellChange(index, rawInput, cellNodesRef.current);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleCellPaste = useCallback(
     (index: number, pastedText: string): void => {
       controller.handleCellPaste(index, pastedText, cellNodesRef.current);
-      formField?.notifyChange();
     },
-    [controller, formField],
+    [controller],
   );
 
   const handleCellKeyDown = useCallback(

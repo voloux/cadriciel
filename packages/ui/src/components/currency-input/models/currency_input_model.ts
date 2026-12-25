@@ -24,8 +24,16 @@ export class CurrencyInputModel extends BaseModel<CurrencyInputState> {
     });
   }
 
-  /** The amount as somebody types it in this language, such as "1234,50" in German. */
+  /** What is in the field when somebody starts to edit it: nothing yet, if there is no amount. */
   static formatDraft(state: CurrencyInputState, minorUnits: number): string {
+    return minorUnits === 0 ? "" : CurrencyInputModel.formatPlain(state, minorUnits);
+  }
+
+  /** The amount as somebody types it in this language, such as "1234,50" in German. */
+  static formatPlain(
+    state: Pick<CurrencyInputState, "exponent" | "locale">,
+    minorUnits: number,
+  ): string {
     return LocaleNumberParser.formatNumber(minorUnits / 10 ** state.exponent, state.locale, {
       minimumFractionDigits: state.exponent,
       maximumFractionDigits: state.exponent,

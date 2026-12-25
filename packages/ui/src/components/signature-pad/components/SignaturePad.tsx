@@ -22,7 +22,7 @@ import {
   InputSurfaceStyleResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SignaturePadController } from "../controllers/signature_pad_controller.js";
 
 import type { ReactElement } from "react";
@@ -68,6 +68,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     null,
   );
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<SignaturePadState, SignaturePadController>(
     () => new SignaturePadController(width, height, minStrokeWidth, maxStrokeWidth),
     (instance) => {
@@ -78,13 +79,15 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         maxStrokeWidth,
         disabled: isDisabled,
         invalid: isInvalid,
-        onChange: props.onChange,
+        onChange,
         onExport: props.onExport,
       });
     },
   );
 
   const { strokes, canUndo, canRedo, activePoints, activePressure, drawing } = state;
+  const shownPaths = useMemo(() => strokes.map((stroke) => stroke.d), [strokes]);
+  useFormFieldValue(shownPaths, drawing);
 
   const handlePointerDown = useCallback(
     (event: SignatureCanvasPointerEvent): void => {
@@ -212,8 +215,15 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
 
   return (
     <Box
-      id={props.id}
+      ariaDescribedBy={formField?.describedBy}
+      ariaInvalid={isInvalid ? true : undefined}
+      ariaLabel={
+        props.ariaLabel ?? (formField?.labelId === undefined ? "Signature pad" : undefined)
+      }
+      ariaLabelledBy={props.ariaLabel === undefined ? formField?.labelId : undefined}
+      id={props.id ?? formField?.fieldId}
       onKeyDown={handleRootKeyDown}
+      role="group"
       style={rootStyle}
       tabIndex={isDisabled ? undefined : 0}
       testId={props.testId}

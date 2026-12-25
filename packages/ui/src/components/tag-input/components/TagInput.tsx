@@ -30,7 +30,7 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
-import { FormFieldContext } from "../../form-field/index.js";
+import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { TagInputController } from "../controllers/tag_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -85,6 +85,7 @@ export function TagInput(props: TagInputProps): ReactElement {
   useFocusRecovery(rootRef);
   const isRtl = direction === "rtl";
 
+  const onChange = useFormFieldChange(props.onChange);
   const [state, controller] = useMvcController<TagInputState, TagInputController>(
     () => new TagInputController(props.tags ?? props.defaultTags ?? [], isControlled),
     (instance) => {
@@ -96,7 +97,7 @@ export function TagInput(props: TagInputProps): ReactElement {
         maxTags: props.maxTags,
         allowDuplicates,
         delimiters,
-        onChange: props.onChange,
+        onChange,
       });
     },
   );
@@ -112,6 +113,7 @@ export function TagInput(props: TagInputProps): ReactElement {
     editingIndex,
     editingText,
   } = state;
+  useFormFieldValue(activeTags, focused);
 
   // The inline editor mounts unfocused (focus is still on the chip that received F2 or
   // the double tap), so typing went nowhere and blur-to-commit never fired.
@@ -225,9 +227,8 @@ export function TagInput(props: TagInputProps): ReactElement {
         return;
       }
       applyActionFeedback(controller.handleTextChange(nextText));
-      formField?.notifyChange();
     },
-    [applyActionFeedback, controller, formField],
+    [applyActionFeedback, controller],
   );
 
   const handleKeyDown = useCallback(
@@ -236,9 +237,8 @@ export function TagInput(props: TagInputProps): ReactElement {
         return;
       }
       applyActionFeedback(controller.handleKeyDown(event));
-      formField?.notifyChange();
     },
-    [applyActionFeedback, controller, formField],
+    [applyActionFeedback, controller],
   );
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
