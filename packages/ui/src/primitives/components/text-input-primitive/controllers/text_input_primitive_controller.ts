@@ -19,8 +19,12 @@ export class TextInputPrimitiveController extends BaseController<
     super(new TextInputPrimitiveModel(initialValue));
   }
 
-  static resolveWebStyle(style: PrimitiveStyle | undefined): CSSProperties | undefined {
-    return style !== undefined ? WebStyleNormalizer.normalize(style) : undefined;
+  static resolveWebStyle(style: PrimitiveStyle | undefined): CSSProperties {
+    // Safari does not let people type where the text of a container cannot be selected.
+    const selectable: CSSProperties = { userSelect: "text", WebkitUserSelect: "text" };
+    return style === undefined
+      ? selectable
+      : { ...selectable, ...WebStyleNormalizer.normalize(style) };
   }
 
   /** Makes a text box as tall as its text. Its own `minHeight` and `maxHeight` still apply. */

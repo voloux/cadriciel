@@ -19,33 +19,33 @@ export function Example() {
 
 ## Props
 
-| Name              | Type                                                     | Default                              | Description                                                              |
-| ----------------- | -------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------ |
-| `open`            | `boolean`                                                | `undefined`                          | Controlled open visibility state                                         |
-| `defaultOpen`     | `boolean`                                                | `undefined`                          | Initial open state for uncontrolled usage                                |
-| `onOpenChange`    | `((open: boolean, details?: OpenChangeDetails) => void)` | `undefined`                          | Callback invoked when open state changes, with `OpenChangeDetails`       |
-| `side`            | `DrawerSide`                                             | `"end"`                              | Configures side behavior                                                 |
-| `size`            | `DrawerSize`                                             | `"md"`                               | Control sizing step scaled by active geometry density                    |
-| `title`           | `ReactNode`                                              | `undefined`                          | Primary heading content displayed in the header region                   |
-| `description`     | `ReactNode`                                              | `undefined`                          | Secondary explanatory text paired with the primary label or title        |
-| `footer`          | `ReactNode`                                              | `undefined`                          | Optional footer slot for secondary actions or metadata                   |
-| `closeOnBackdrop` | `boolean`                                                | `undefined`                          | Dismisses the overlay when the backdrop scrim is pressed                 |
-| `backdropBlur`    | `boolean`                                                | `config.defaults.sheet.backdropBlur` | Enables or disables backdrop blur on the overlay scrim                   |
-| `closeOnEscape`   | `boolean`                                                | `undefined`                          | Dismisses the overlay when the `Escape` key is pressed                   |
-| `showCloseButton` | `boolean`                                                | `undefined`                          | Displays a close action button in the overlay header                     |
-| `swipeToDismiss`  | `boolean`                                                | `undefined`                          | Configures swipe to dismiss behavior                                     |
-| `resizable`       | `boolean`                                                | `undefined`                          | Configures resizable behavior                                            |
-| `minSize`         | `number`                                                 | `220`                                | Configures min size behavior                                             |
-| `maxSize`         | `number`                                                 | `720`                                | Configures max size behavior                                             |
-| `onSizeChange`    | `((size: number) => void)`                               | `undefined`                          | Callback invoked on size change                                          |
-| `initialFocusRef` | `RefObject<unknown>`                                     | `undefined`                          | Reference receiving focus immediately after the overlay opens            |
-| `finalFocusRef`   | `RefObject<unknown>`                                     | `undefined`                          | Reference receiving focus restoration after the overlay closes           |
-| `dir`             | `"ltr" \| "rtl"`                                         | `direction`                          | Explicit text direction override (`ltr` or `rtl`)                        |
-| `portalDisabled`  | `boolean`                                                | `undefined`                          | Renders overlay content inline instead of portaling to the document body |
-| `id`              | `string`                                                 | `undefined`                          | Explicit element identifier used for label association and DOM targeting |
-| `testId`          | `string`                                                 | `undefined`                          | Stable `data-testid` selector for automated tests                        |
-| `style`           | `PrimitiveStyle`                                         | `undefined`                          | Inline style overrides merged onto the root element                      |
-| `children`        | `ReactNode`                                              | `undefined`                          | Nested content rendered inside the component                             |
+| Name              | Type                                                     | Default                              | Description                                                                               |
+| ----------------- | -------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `open`            | `boolean`                                                | `undefined`                          | Controlled open visibility state                                                          |
+| `defaultOpen`     | `boolean`                                                | `undefined`                          | Initial open state for uncontrolled usage                                                 |
+| `onOpenChange`    | `((open: boolean, details?: OpenChangeDetails) => void)` | `undefined`                          | Callback invoked when open state changes, with `OpenChangeDetails`                        |
+| `side`            | `DrawerSide`                                             | `"end"`                              | Configures side behavior                                                                  |
+| `size`            | `DrawerSize`                                             | `"md"`                               | Control sizing step scaled by active geometry density                                     |
+| `title`           | `ReactNode`                                              | `undefined`                          | Primary heading content displayed in the header region                                    |
+| `description`     | `ReactNode`                                              | `undefined`                          | Secondary explanatory text paired with the primary label or title                         |
+| `footer`          | `ReactNode`                                              | `undefined`                          | Optional footer slot for secondary actions or metadata                                    |
+| `closeOnBackdrop` | `boolean`                                                | `undefined`                          | Dismisses the overlay when the backdrop scrim is pressed                                  |
+| `backdropBlur`    | `boolean`                                                | `config.defaults.sheet.backdropBlur` | Enables or disables backdrop blur on the overlay scrim                                    |
+| `closeOnEscape`   | `boolean`                                                | `undefined`                          | Dismisses the overlay when the `Escape` key is pressed                                    |
+| `showCloseButton` | `boolean`                                                | `undefined`                          | Displays a close action button in the overlay header                                      |
+| `swipeToDismiss`  | `boolean`                                                | `true`                               | Closes the drawer when it is swiped toward its edge. A mouse can still select text inside |
+| `resizable`       | `boolean`                                                | `undefined`                          | Configures resizable behavior                                                             |
+| `minSize`         | `number`                                                 | `220`                                | Configures min size behavior                                                              |
+| `maxSize`         | `number`                                                 | `720`                                | Configures max size behavior                                                              |
+| `onSizeChange`    | `((size: number) => void)`                               | `undefined`                          | Callback invoked on size change                                                           |
+| `initialFocusRef` | `RefObject<unknown>`                                     | `undefined`                          | Reference receiving focus immediately after the overlay opens                             |
+| `finalFocusRef`   | `RefObject<unknown>`                                     | `undefined`                          | Reference receiving focus restoration after the overlay closes                            |
+| `dir`             | `"ltr" \| "rtl"`                                         | `direction`                          | Explicit text direction override (`ltr` or `rtl`)                                         |
+| `portalDisabled`  | `boolean`                                                | `undefined`                          | Renders overlay content inline instead of portaling to the document body                  |
+| `id`              | `string`                                                 | `undefined`                          | Explicit element identifier used for label association and DOM targeting                  |
+| `testId`          | `string`                                                 | `undefined`                          | Stable `data-testid` selector for automated tests                                         |
+| `style`           | `PrimitiveStyle`                                         | `undefined`                          | Inline style overrides merged onto the root element                                       |
+| `children`        | `ReactNode`                                              | `undefined`                          | Nested content rendered inside the component                                              |
 
 _Source: `packages/ui/src/components/drawer/types/drawer_props.ts`._
 

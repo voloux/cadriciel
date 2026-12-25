@@ -31,6 +31,9 @@ export class RichTextInputStyleResolver {
       overflowWrap: "break-word",
       wordBreak: "break-word",
       cursor: editable ? "text" : "default",
+      // Safari does not let people type where the text of a container cannot be selected.
+      userSelect: "text",
+      WebkitUserSelect: "text",
       caretColor: theme.linkColor,
       tabSize: 4,
     };

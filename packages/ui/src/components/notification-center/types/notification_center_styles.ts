@@ -18,6 +18,7 @@ export interface NotificationCenterStyles {
   readonly emptyBoxStyle: PrimitiveStyle;
   readonly emptyTitleTextStyle: PrimitiveStyle;
   readonly emptyDescriptionTextStyle: PrimitiveStyle;
+  readonly listScrollStyle: PrimitiveStyle;
   readonly listColumnStyle: PrimitiveStyle;
   readonly categoryHeaderStyle: PrimitiveStyle;
   readonly categoryTextStyle: PrimitiveStyle;

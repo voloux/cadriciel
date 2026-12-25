@@ -161,6 +161,22 @@ export function useSwipeGesture(options: SwipeGestureOptions): SwipeGestureResul
     [cancelPointer, onPointerDown, onPointerMove, onPointerUp],
   );
 
+  const swipeDirections = useMemo(
+    () =>
+      isEnabled
+        ? SwipeGestureController.resolveDirections({
+            axis: options.axis,
+            dirSign,
+            allowPositive,
+            allowNegative,
+          })
+        : undefined,
+    [allowNegative, allowPositive, dirSign, isEnabled, options.axis],
+  );
+  const touchAction = isEnabled
+    ? SwipeGestureController.resolveTouchAction(options.axis)
+    : undefined;
+
   const activeOffsetPx = isEnabled ? offsetPx : 0;
   const activeIsSwiping = isEnabled && isSwiping;
   const activeDirection: -1 | 0 | 1 = isEnabled ? direction : 0;
@@ -171,7 +187,9 @@ export function useSwipeGesture(options: SwipeGestureOptions): SwipeGestureResul
       isSwiping: activeIsSwiping,
       direction: activeDirection,
       handlers,
+      swipeDirections,
+      touchAction,
     }),
-    [activeDirection, activeIsSwiping, activeOffsetPx, handlers],
+    [activeDirection, activeIsSwiping, activeOffsetPx, handlers, swipeDirections, touchAction],
   );
 }

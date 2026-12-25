@@ -12,7 +12,12 @@ import {
 } from "@voloux/ui/surface";
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ButtonRadiusResolver, FontWeightStyleResolver, IconSlot } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  IconSlot,
+  SwipeGestureController,
+} from "../../../shared/index.js";
 import { EMPTY_SWIPE_ACTIONS } from "../constants/empty_swipe_actions.js";
 import { SWIPE_REBOUND_TRANSITION } from "../constants/swipe_rebound_transition.js";
 import { SwipeableRowController } from "../controllers/swipeable_row_controller.js";
@@ -58,6 +63,21 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
   const containerStyle = useMemo(
     () => SwipeableRowStyleResolver.resolveContainerStyle(props.style),
     [props.style],
+  );
+
+  const canSwipeTowardEnd = hasLeading || state.offsetX < 0;
+  const canSwipeTowardStart = hasTrailing || state.offsetX > 0;
+  const swipeDirections = useMemo(
+    () =>
+      gesturesEnabled
+        ? SwipeGestureController.resolveDirections({
+            axis: "horizontal",
+            dirSign,
+            allowPositive: canSwipeTowardEnd,
+            allowNegative: canSwipeTowardStart,
+          })
+        : undefined,
+    [canSwipeTowardEnd, canSwipeTowardStart, dirSign, gesturesEnabled],
   );
 
   const leadingCommitted = state.offsetX >= thresholdPx;
@@ -254,9 +274,10 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
       ref={props.ref}
       style={{
         ...containerStyle,
-        touchAction: gesturesEnabled ? "pan-y" : containerStyle.touchAction,
-        userSelect: state.dragging ? "none" : undefined,
+        touchAction: gesturesEnabled ? containerStyle.touchAction : undefined,
+        userSelect: gesturesEnabled ? containerStyle.userSelect : undefined,
       }}
+      swipeDirections={swipeDirections}
       tabIndex={isDisabled ? -1 : 0}
       testId={props.testId}
     >

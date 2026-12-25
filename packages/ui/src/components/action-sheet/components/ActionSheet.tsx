@@ -200,50 +200,9 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     (event: ActionSheetPointerEvent): void => {
       controller.handleDialogPointerDown();
       event.stopPropagation();
-      swipe.handlers.onPointerDown({
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      });
+      swipe.handlers.onPointerDown(event);
     },
     [controller, swipe.handlers],
-  );
-
-  const handleDialogPointerMove = useCallback(
-    (event: ActionSheetPointerEvent): void => {
-      swipe.handlers.onPointerMove({
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      });
-    },
-    [swipe.handlers],
-  );
-
-  const handleDialogPointerUp = useCallback(
-    (event: ActionSheetPointerEvent): void => {
-      swipe.handlers.onPointerUp({
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      });
-    },
-    [swipe.handlers],
-  );
-
-  const handleDialogPointerCancel = useCallback(
-    (event: ActionSheetPointerEvent): void => {
-      swipe.handlers.onPointerCancel({
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      });
-    },
-    [swipe.handlers],
   );
 
   const handleDialogClick = useCallback(
@@ -347,7 +306,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
             width: "100%",
             display: "flex",
             justifyContent: "center",
-            touchAction: "pan-x",
+            touchAction: swipe.touchAction,
           }}
           trapped
         >
@@ -359,11 +318,11 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
               ariaModal
               onClick={handleDialogClick}
               onKeyDown={handleDialogKeyDown}
-              onLostPointerCapture={handleDialogPointerCancel}
-              onPointerCancel={handleDialogPointerCancel}
+              onLostPointerCapture={swipe.handlers.onLostPointerCapture}
+              onPointerCancel={swipe.handlers.onPointerCancel}
               onPointerDown={handleDialogPointerDown}
-              onPointerMove={handleDialogPointerMove}
-              onPointerUp={handleDialogPointerUp}
+              onPointerMove={swipe.handlers.onPointerMove}
+              onPointerUp={swipe.handlers.onPointerUp}
               role="dialog"
               style={{
                 display: "flex",
@@ -380,6 +339,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                     : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                 animation: sheetAnimation,
               }}
+              swipeDirections={swipe.swipeDirections}
               testId={testId !== undefined ? `${testId}-dialog` : undefined}
             >
               <SurfaceFrame

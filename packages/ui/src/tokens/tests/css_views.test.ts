@@ -139,6 +139,11 @@ await describe("WebCssView and RuntimeCssView", async () => {
     assert.ok(ruleBody(touch, area).includes("max(100%, var(--vx-touch-target-min, 44px))"));
   });
 
+  await it("keeps the items of a scrolling column at their size unless they say otherwise", () => {
+    const rule = ruleBody(RuntimeCssView.render(), ':where([data-vx-scroll-column="true"] > *)');
+    assert.ok(rule.includes("flex-shrink: 0;"));
+  });
+
   await it("publishes the fills of the page for each scheme", () => {
     const css = renderCss({ preset: "flat" });
     for (const name of ["--vx-fill-subtle", "--vx-fill-strong", "--vx-fill-brand-subtle"]) {

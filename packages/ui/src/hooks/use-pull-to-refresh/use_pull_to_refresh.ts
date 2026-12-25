@@ -64,13 +64,14 @@ export function usePullToRefresh(options: PullToRefreshOptions): PullToRefreshRe
         enabled: isEnabled,
         thresholdPx,
         rubberBand,
+        onReset: resetUiState,
         onDistanceChange: setPullDistance,
         onThresholdCrossed: () => {
           tactile.trigger("selection");
         },
       });
     },
-    [getController, isEnabled, rubberBand, tactile, thresholdPx],
+    [getController, isEnabled, resetUiState, rubberBand, tactile, thresholdPx],
   );
 
   const onPointerUp = useCallback(
@@ -114,7 +115,15 @@ export function usePullToRefresh(options: PullToRefreshOptions): PullToRefreshRe
       isPulling: metrics.isPulling,
       isReady: metrics.isReady,
       handlers,
+      swipeDirections: isEnabled ? PullToRefreshController.SWIPE_DIRECTIONS : undefined,
     }),
-    [handlers, metrics.isPulling, metrics.isReady, metrics.progress, metrics.pullDistance],
+    [
+      handlers,
+      isEnabled,
+      metrics.isPulling,
+      metrics.isReady,
+      metrics.progress,
+      metrics.pullDistance,
+    ],
   );
 }

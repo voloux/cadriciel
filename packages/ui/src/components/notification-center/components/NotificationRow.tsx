@@ -56,7 +56,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
     rowHovered: state.rowHovered,
     showRowActions: controller.shouldShowRowActions(),
     hoveredButton: state.hoveredButton,
-    swipeEnabled,
+    touchAction: swipe.touchAction,
     isSwiping: swipe.isSwiping,
     swipeOffsetPx: swipe.offsetPx,
     isRevealingRead,
@@ -92,6 +92,7 @@ export function NotificationRow(props: NotificationRowProps): ReactElement {
         onPointerMove={swipeEnabled ? swipe.handlers.onPointerMove : undefined}
         onPointerUp={swipeEnabled ? swipe.handlers.onPointerUp : undefined}
         style={styles.rowSurfaceStyle}
+        swipeDirections={swipe.swipeDirections}
       >
         <PressablePrimitive
           onPress={() => {

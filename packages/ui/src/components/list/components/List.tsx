@@ -581,6 +581,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
         onPointerMove={canPullToRefresh ? pullToRefresh.handlers.onPointerMove : undefined}
         onPointerUp={canPullToRefresh ? pullToRefresh.handlers.onPointerUp : undefined}
         style={{ width: "100%", height: isHorizontal ? "100%" : undefined }}
+        swipeDirections={canPullToRefresh ? pullToRefresh.swipeDirections : undefined}
       >
         {pullHeader}
         {refreshBar}

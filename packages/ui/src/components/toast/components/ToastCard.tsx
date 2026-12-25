@@ -173,7 +173,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
       }
       style={{
         width: "100%",
-        touchAction: isDismissible ? "none" : undefined,
+        touchAction: horizontalSwipe.swipeDirections === undefined ? undefined : "none",
         marginTop: isCollapsedStackCard ? -36 : undefined,
         transform: cardTransform,
         opacity: cardOpacity,

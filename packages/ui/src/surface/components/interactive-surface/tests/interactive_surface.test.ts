@@ -21,26 +21,27 @@ function nativeOuterStyle(style: object, isBlock?: boolean): Record<string, unkn
   );
 }
 
+function positionOf(style?: { readonly position: "absolute" }): string {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(
+        InteractiveSurface,
+        { accessibilityLabel: "Close", expandHitTarget: true, style, testID: "close" },
+        "x",
+      ),
+    ),
+  );
+  const button = tree.getByTestId("close");
+  const { position } = button.style;
+  assert.equal(button.getAttribute("data-vx-hit-expand"), "true");
+  tree.unmount();
+  return position;
+}
+
 await describe("InteractiveSurface", async () => {
   await it("keeps the larger press area on the button instead of the panel around it", () => {
-    const positionOf = (style?: { readonly position: "absolute" }): string => {
-      const tree = DomTestController.renderWeb(
-        createElement(
-          VolouxProvider,
-          { config: { preset: "elevated" } },
-          createElement(
-            InteractiveSurface,
-            { accessibilityLabel: "Close", expandHitTarget: true, style, testID: "close" },
-            "x",
-          ),
-        ),
-      );
-      const button = tree.getByTestId("close");
-      const { position } = button.style;
-      assert.equal(button.getAttribute("data-vx-hit-expand"), "true");
-      tree.unmount();
-      return position;
-    };
     assert.equal(positionOf(), "relative");
     assert.equal(positionOf({ position: "absolute" }), "absolute");
   });

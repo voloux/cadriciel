@@ -75,8 +75,9 @@ export function TimePeriodSwitch(props: TimePeriodSwitchProps): ReactElement {
         backgroundColor: trackBackgroundColor,
         height: 36,
         boxSizing: "border-box",
-        touchAction: disabled ? undefined : "pan-y",
+        touchAction: periodSwipe.touchAction,
       }}
+      swipeDirections={periodSwipe.swipeDirections}
       testId={testId}
     >
       {indicator.ready && indicator.rect !== null ? (

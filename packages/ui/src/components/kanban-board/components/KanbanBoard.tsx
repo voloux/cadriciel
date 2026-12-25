@@ -196,6 +196,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
             tone={isColumnDropTarget ? "brand" : "neutral"}
           >
             <Box
+              holdsTouch={canReorderColumn ? isDraggingColumn : undefined}
               onKeyDown={(event) => {
                 controller.handleColumnHeaderKeyDown(event, column.id, column.title, columnIndex, {
                   dndEnabled,
@@ -310,6 +311,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                 justifyContent: "space-between",
                 gap: tokens.spacing["2"] ?? 8,
                 cursor: columnHeaderCursor,
+                touchAction: canReorderColumn && !touchLongPressToDrag ? "none" : undefined,
                 userSelect: canReorderColumn ? "none" : undefined,
               }}
               tabIndex={onMoveColumn !== undefined ? 0 : undefined}
@@ -423,10 +425,6 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   schemeTokens,
                 );
 
-                let cardTouchAction = "auto";
-                if (dndEnabled) {
-                  cardTouchAction = isDragging || !touchLongPressToDrag ? "none" : "pan-y";
-                }
                 let cardCursor: PrimitiveStyle["cursor"] | undefined;
                 if (dndEnabled) {
                   cardCursor = isDragging ? "grabbing" : "grab";
@@ -435,6 +433,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                 return (
                   <Box
                     as="li"
+                    holdsTouch={dndEnabled ? isDragging : undefined}
                     key={card.id}
                     onBlur={() => {
                       controller.clearFocusedCard(card.id);
@@ -534,7 +533,9 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                       opacity: isDragging ? 0.92 : 1,
                       outlineStyle: "none",
                       cursor: cardCursor,
-                      touchAction: cardTouchAction,
+                      // The browser scrolls until a long press has picked up the card.
+                      touchAction: dndEnabled && !touchLongPressToDrag ? "none" : undefined,
+                      userSelect: dndEnabled ? "none" : undefined,
                       position: isDragging ? "relative" : undefined,
                       zIndex: isDragging ? 5 : undefined,
                       transform: shouldShiftSibling ? "translateY(6px)" : undefined,

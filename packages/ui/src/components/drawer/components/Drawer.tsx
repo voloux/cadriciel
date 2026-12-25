@@ -200,57 +200,10 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       controller.handlePanelPointerDown();
       event.stopPropagation();
       if (swipeToDismiss) {
-        swipe.handlers.onPointerDown({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
+        swipe.handlers.onPointerDown(event);
       }
     },
     [controller, swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerMove = useCallback(
-    (event: DrawerPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerMove({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerUp = useCallback(
-    (event: DrawerPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerUp({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerCancel = useCallback(
-    (event: DrawerPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerCancel({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
   );
 
   const handlePanelClick = useCallback(
@@ -397,11 +350,6 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
   }
 
-  let panelTouchAction: "pan-y" | "pan-x" | undefined;
-  if (swipeToDismiss) {
-    panelTouchAction = isHorizontalDrawer ? "pan-y" : "pan-x";
-  }
-
   return (
     <PortalPrimitive
       disabled={props.portalDisabled}
@@ -456,18 +404,18 @@ export function Drawer(props: DrawerProps): ReactElement | null {
             dataAttributes={presence.dataAttributes}
             id={props.id}
             onClick={handlePanelClick}
-            onLostPointerCapture={handlePanelPointerCancel}
-            onPointerCancel={handlePanelPointerCancel}
+            onLostPointerCapture={swipeToDismiss ? swipe.handlers.onLostPointerCapture : undefined}
+            onPointerCancel={swipeToDismiss ? swipe.handlers.onPointerCancel : undefined}
             onPointerDown={handlePanelPointerDown}
-            onPointerMove={handlePanelPointerMove}
-            onPointerUp={handlePanelPointerUp}
+            onPointerMove={swipeToDismiss ? swipe.handlers.onPointerMove : undefined}
+            onPointerUp={swipeToDismiss ? swipe.handlers.onPointerUp : undefined}
             ref={panelRef}
             role="dialog"
             style={{
               position: "relative",
               width: "100%",
               height: "100%",
-              touchAction: panelTouchAction,
+              touchAction: swipe.touchAction,
               transform: swipeTransform,
               transition:
                 swipe.isSwiping || isMotionReduced
@@ -477,6 +425,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
                 ? undefined
                 : DrawerController.resolveSlideAnimation(layout.physicalSide, isExiting),
             }}
+            swipeDirections={swipe.swipeDirections}
             testId={props.testId}
           >
             {resizable ? (

@@ -376,7 +376,11 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                   });
                 }}
                 onDragStartAttempt={(event) => {
-                  controller.handleDragStartAttempt(idx, event);
+                  controller.handleDragStartAttempt(idx, event, {
+                    longPressDelayMs: config.interaction.gestures.longPressDelayMs,
+                    touchLongPressToDrag: config.interaction.dragAndDrop.touchLongPressToDrag,
+                    onTactile: tactile.trigger,
+                  });
                 }}
                 onKeyboardReorder={(direction) => {
                   controller.handleKeyboardReorder(idx, item.id, direction, tactile.trigger);

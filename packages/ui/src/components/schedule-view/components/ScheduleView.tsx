@@ -321,7 +321,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
             flexDirection: "row",
             width: "100%",
             position: "relative",
-            touchAction: "pan-y",
+            touchAction: gridSwipe.touchAction,
             transform:
               gridSwipe.offsetPx !== 0
                 ? `translate3d(${String(Math.round(gridSwipe.offsetPx * 0.25))}px, 0, 0)`
@@ -330,6 +330,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
               ? undefined
               : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)",
           }}
+          swipeDirections={gridSwipe.swipeDirections}
           testId={prefix !== undefined ? `${prefix}grid` : undefined}
         >
           <Box

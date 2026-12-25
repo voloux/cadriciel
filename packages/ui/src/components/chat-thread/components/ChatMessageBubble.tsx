@@ -144,7 +144,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
           paddingBlock: tokens.spacing["2"] ?? 8,
           backgroundColor: bubbleBackground,
           color: bubbleForeground,
-          touchAction: swipeEnabled ? "pan-y" : undefined,
+          touchAction: swipe.touchAction,
           transform:
             swipe.offsetPx !== 0 ? `translate3d(${String(swipe.offsetPx)}px, 0, 0)` : undefined,
           transition:
@@ -153,6 +153,7 @@ export function ChatMessageBubble(props: ChatMessageBubbleProps): ReactElement {
               : undefined,
           ...bubbleRadii,
         }}
+        swipeDirections={swipe.swipeDirections}
         testId={testId !== undefined ? `${testId}-bubble-${message.id}` : undefined}
       >
         {message.replyToPreview !== undefined && message.replyToPreview.length > 0 ? (

@@ -29,7 +29,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
       rowHovered,
       showRowActions,
       hoveredButton,
-      swipeEnabled,
+      touchAction,
       isSwiping,
       swipeOffsetPx,
       isRevealingRead,
@@ -96,7 +96,7 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         backgroundColor: rowHovered
           ? TonalFillResolver.resolve(schemeTokens)
           : BackdropColorResolver.resolve(schemeTokens),
-        touchAction: swipeEnabled ? "pan-y" : undefined,
+        touchAction,
         transform: rowTransform,
         transition:
           !isSwiping && !reducedMotion

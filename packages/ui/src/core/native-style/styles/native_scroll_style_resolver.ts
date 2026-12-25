@@ -28,6 +28,25 @@ export class NativeScrollStyleResolver extends BaseStyleResolver<
     return NativeScrollStyleResolver.#isScrolling(overflowX) ? "horizontal" : undefined;
   }
 
+  /**
+   * Whether a box with this web style scrolls a flex column. Browsers squash items that clip their
+   * own content before such a box starts to scroll, which React Native never does.
+   */
+  static isScrollingColumn(style: {
+    readonly display?: unknown;
+    readonly flexDirection?: unknown;
+    readonly overflow?: unknown;
+    readonly overflowX?: unknown;
+    readonly overflowY?: unknown;
+  }): boolean {
+    const { display, flexDirection } = style;
+    return (
+      NativeScrollStyleResolver.resolveAxis(style) === "vertical" &&
+      (display === "flex" || display === "inline-flex") &&
+      (flexDirection === "column" || flexDirection === "column-reverse")
+    );
+  }
+
   /** What the frame keeps of `viewStyle`, the native form of `style`. */
   static resolveFrame(
     style: object,

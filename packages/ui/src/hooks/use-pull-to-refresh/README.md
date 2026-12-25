@@ -5,13 +5,30 @@ Tracks vertical overscroll pull distance, threshold tension, and async refresh l
 ## Usage
 
 ```tsx
-import { usePullToRefresh } from "@voloux/ui";
+import { useRef } from "react";
 
-export function Example() {
-  const result = usePullToRefresh({ onRefresh: async () => {} });
-  return <pre>{String(result !== undefined)}</pre>;
+import { usePullToRefresh } from "@voloux/ui";
+import { Box, ScrollViewPrimitive } from "@voloux/ui/primitives";
+
+export function Inbox({ onRefresh }: { readonly onRefresh: () => void }) {
+  const offsetRef = useRef(0);
+  const pull = usePullToRefresh({ isAtTop: () => offsetRef.current <= 0, onRefresh });
+  return (
+    <ScrollViewPrimitive
+      onScroll={({ offsetY }) => {
+        offsetRef.current = offsetY;
+      }}
+      style={{ height: 320 }}
+    >
+      <Box {...pull.handlers} swipeDirections={pull.swipeDirections}>
+        {pull.isReady ? "Release to refresh" : "Pull to refresh"}
+      </Box>
+    </ScrollViewPrimitive>
+  );
 }
 ```
+
+Put the handlers on the content that scrolls and pass on `swipeDirections`, so that the browser leaves the pull to the hook.
 
 ## Parameters and Return Value
 

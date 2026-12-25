@@ -84,6 +84,7 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
 
   return (
     <Box
+      holdsTouch={canReorder ? isBeingDragged : undefined}
       onKeyDown={(event) => {
         if (!canReorder || !event.altKey) {
           return;
@@ -106,6 +107,9 @@ export function FileUploadRow(rowProps: FileUploadRowProps): ReactElement {
       style={{
         opacity: isBeingDragged ? 0.45 : 1,
         cursor: canReorder ? "grab" : undefined,
+        touchAction:
+          canReorder && !config.interaction.dragAndDrop.touchLongPressToDrag ? "none" : undefined,
+        userSelect: canReorder ? "none" : undefined,
         boxShadow: dropLineShadow,
         borderRadius: showDropGhost ? tokens.radii.md : undefined,
         backgroundColor: showDropGhost

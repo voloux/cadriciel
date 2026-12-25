@@ -25,6 +25,7 @@ export class SortableListController extends BaseController<SortableListState, So
   readonly #collectionController: CollectionController<SortableItem>;
   #drag: SortableDragState | null = null;
   #dropIndex: number | null = null;
+  #isGripPressed = false;
   #touchTimer: ReturnType<typeof setTimeout> | null = null;
   #pendingFocus: SortablePendingFocus | null = null;
 
@@ -120,12 +121,19 @@ export class SortableListController extends BaseController<SortableListState, So
     this.model.setAnnouncement("Reorder cancelled");
   }
 
+  /** Items are dragged by their grip at once, as nobody scrolls the page from there. */
+  handleGripPointerDown(): void {
+    this.#isGripPressed = true;
+  }
+
   handlePointerDown(
     event: SortablePointerEvent,
     index: number,
     item: SortableItem,
     context: SortableDragContext,
   ): void {
+    const isGripPressed = this.#isGripPressed;
+    this.#isGripPressed = false;
     if (
       !context.dndEnabled ||
       item.disabled === true ||
@@ -135,7 +143,8 @@ export class SortableListController extends BaseController<SortableListState, So
       return;
     }
     this.clearTouchTimer();
-    const isTouchPending = event.pointerType === "touch" && context.touchLongPressToDrag;
+    const isTouchPending =
+      event.pointerType === "touch" && context.touchLongPressToDrag && !isGripPressed;
     if (!isTouchPending) {
       DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     }

@@ -118,9 +118,10 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
     reducedMotion: isMotionReduced,
   });
 
+  const canSwipePanels = props.swipeable === true && !isVertical && items.length > 1;
   const panelSwipe = useSwipeGesture({
     axis: "horizontal",
-    enabled: props.swipeable === true && !isVertical && items.length > 1,
+    enabled: canSwipePanels,
     allowPositive: true,
     allowNegative: true,
     onSwipeCommit: (dir) => {
@@ -482,69 +483,18 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
           id={`${baseId}-panel-${activeItem.value}`}
           key={activeItem.value}
           onLostPointerCapture={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onLostPointerCapture({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
+            canSwipePanels ? panelSwipe.handlers.onLostPointerCapture : undefined
           }
-          onPointerCancel={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onPointerCancel({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
-          }
-          onPointerDown={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onPointerDown({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
-          }
-          onPointerMove={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onPointerMove({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
-          }
-          onPointerUp={
-            props.swipeable === true
-              ? (event) => {
-                  panelSwipe.handlers.onPointerUp({
-                    pointerId: event.pointerId ?? 0,
-                    clientX: event.clientX,
-                    clientY: event.clientY,
-                    currentTarget: event.currentTarget,
-                  });
-                }
-              : undefined
-          }
+          onPointerCancel={canSwipePanels ? panelSwipe.handlers.onPointerCancel : undefined}
+          onPointerDown={canSwipePanels ? panelSwipe.handlers.onPointerDown : undefined}
+          onPointerMove={canSwipePanels ? panelSwipe.handlers.onPointerMove : undefined}
+          onPointerUp={canSwipePanels ? panelSwipe.handlers.onPointerUp : undefined}
           role="tabpanel"
+          swipeDirections={panelSwipe.swipeDirections}
           style={{
             flex: 1,
             borderRadius: tokens.radii.md,
+            touchAction: panelSwipe.touchAction,
             animation: panelAnimation,
             transform:
               panelSwipe.offsetPx !== 0

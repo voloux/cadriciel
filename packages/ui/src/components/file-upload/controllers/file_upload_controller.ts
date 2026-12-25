@@ -1,4 +1,5 @@
 import { BaseController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { FileUploadModel } from "../models/file_upload_model.js";
@@ -19,6 +20,7 @@ import type { FileUploadSyncOptions } from "../types/file_upload_sync_options.js
 export class FileUploadController extends BaseController<FileUploadState, FileUploadModel> {
   #options: FileUploadSyncOptions = { files: [], dropzoneDisabled: false, canReorder: false };
   #dragSession: FileUploadDragSession | null = null;
+  #longPressTimer: ReturnType<typeof setTimeout> | null = null;
   #pendingFocusId: string | null = null;
 
   constructor(model?: FileUploadModel) {
@@ -222,18 +224,60 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     }
   }
 
-  handleDragStartAttempt(idx: number, event: FileUploadPointerEvent): void {
+  handleDragStartAttempt(
+    idx: number,
+    event: FileUploadPointerEvent,
+    context: {
+      readonly longPressDelayMs: number;
+      readonly touchLongPressToDrag: boolean;
+      readonly onTactile?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
     if (!this.#options.canReorder || event.clientX === undefined || event.clientY === undefined) {
       return;
     }
-    this.#dragSession = {
+    // A finger that moves at once scrolls the page; one that rests picks up the row.
+    const isTouchPending = event.pointerType === "touch" && context.touchLongPressToDrag;
+    if (!isTouchPending && !DragOwnershipController.take(event, "vertical")) {
+      return;
+    }
+    this.#endDragSession();
+    const session: FileUploadDragSession = {
       fromIndex: idx,
       pointerId: event.pointerId ?? 1,
       startX: event.clientX,
       startY: event.clientY,
+      isTouchPending,
       activated: false,
       lastDropSlot: idx,
     };
+    this.#dragSession = session;
+    if (isTouchPending) {
+      const target = event.currentTarget;
+      this.#longPressTimer = setTimeout(() => {
+        this.#activateDrag(target, context.onTactile);
+      }, context.longPressDelayMs);
+    }
+  }
+
+  #activateDrag(target: unknown, onTactile: ((event: HapticEvent) => void) | undefined): void {
+    const session = this.#dragSession;
+    if (session === null) {
+      return;
+    }
+    session.isTouchPending = false;
+    session.activated = true;
+    DomInteractionController.safeSetPointerCapture(target, session.pointerId);
+    this.model.setDragVisual(session.fromIndex, this.model.getState().dropTargetIndex);
+    onTactile?.("dragStart");
+  }
+
+  #endDragSession(): void {
+    if (this.#longPressTimer !== null) {
+      clearTimeout(this.#longPressTimer);
+      this.#longPressTimer = null;
+    }
+    this.#dragSession = null;
   }
 
   handleDragMove(
@@ -255,13 +299,15 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     }
     if (!session.activated) {
       const dist = Math.hypot(event.clientX - session.startX, event.clientY - session.startY);
-      if (dist < context.activationDistancePx) {
+      const isScroll = session.isTouchPending && dist >= Math.max(4, context.activationDistancePx);
+      if (isScroll || DragOwnershipController.isReleased(event)) {
+        this.#endDragSession();
         return;
       }
-      session.activated = true;
-      DomInteractionController.safeSetPointerCapture(event.currentTarget, session.pointerId);
-      this.model.setDragVisual(session.fromIndex, this.model.getState().dropTargetIndex);
-      context.onTactile?.("dragStart");
+      if (session.isTouchPending || dist < context.activationDistancePx) {
+        return;
+      }
+      this.#activateDrag(event.currentTarget, context.onTactile);
     }
     const nextDrop = this.#resolveDropSlotFromY(event.clientY, context.rowNodes);
     if (nextDrop !== session.lastDropSlot) {
@@ -276,7 +322,7 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
       return;
     }
-    this.#dragSession = null;
+    this.#endDragSession();
     if (session.activated) {
       DomInteractionController.safeReleasePointerCapture(event.currentTarget, session.pointerId);
       const toIndex =
@@ -293,7 +339,7 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     if (session === null || session.pointerId !== (event.pointerId ?? 1)) {
       return;
     }
-    this.#dragSession = null;
+    this.#endDragSession();
     if (session.activated) {
       DomInteractionController.safeReleasePointerCapture(event.currentTarget, session.pointerId);
     }
@@ -314,7 +360,7 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
   }
 
   protected override onUnmount(): void {
-    this.#dragSession = null;
+    this.#endDragSession();
     this.#pendingFocusId = null;
   }
 }

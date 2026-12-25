@@ -1,6 +1,6 @@
 import { useCallback, useContext, useMemo } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NativeScrollStyleResolver, useMvcController } from "@voloux/ui/core";
 import { VolouxContext } from "@voloux/ui/surface";
 
 import { ScrollViewPrimitiveController } from "../controllers/scroll_view_primitive_controller.js";
@@ -85,6 +85,9 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
       aria-label={ariaLabel}
       data-testid={testId}
       data-vx-focus-ring={resolvedTabIndex !== undefined ? "inside" : undefined}
+      data-vx-scroll-column={
+        NativeScrollStyleResolver.isScrollingColumn(containerStyle) ? "true" : undefined
+      }
       data-vx-scrollbar={resolvedScrollbar}
       id={id}
       onScroll={onScroll !== undefined ? handleScroll : undefined}

@@ -12,7 +12,7 @@ export interface NotificationRowStyleInput {
   readonly rowHovered: boolean;
   readonly showRowActions: boolean;
   readonly hoveredButton: "read" | "archive" | null;
-  readonly swipeEnabled: boolean;
+  readonly touchAction: string | undefined;
   readonly isSwiping: boolean;
   readonly swipeOffsetPx: number;
   readonly isRevealingRead: boolean;

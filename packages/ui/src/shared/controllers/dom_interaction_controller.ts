@@ -1,5 +1,9 @@
 import { InputModalityController, InputModalityModel } from "@voloux/ui/core";
-import { FocusScopePrimitiveController, MeasuredViewController } from "@voloux/ui/primitives";
+import {
+  DragOwnershipController,
+  FocusScopePrimitiveController,
+  MeasuredViewController,
+} from "@voloux/ui/primitives";
 
 import type { BoundingRect } from "@voloux/ui/core";
 
@@ -303,6 +307,7 @@ export class DomInteractionController {
     }
     try {
       target.setPointerCapture?.(pointerId);
+      DragOwnershipController.recordCapture(target, pointerId);
     } catch {
       // Ignore DOMException on synthetic or already-released pointers
     }
@@ -321,6 +326,29 @@ export class DomInteractionController {
       // Ignore NotFoundError when capture was already implicitly released
     }
   }
+
+  /**
+   * Swallows the click that some browsers send at the end of a drag, which would press the control
+   * that the drag began on.
+   */
+  static ignoreClickAfterDrag(): void {
+    const view = DomInteractionController.getHostDocument()?.defaultView;
+    if (view === null || view === undefined) {
+      return;
+    }
+    view.addEventListener("click", DomInteractionController.#swallowClick, { capture: true });
+    setTimeout(() => {
+      view.removeEventListener("click", DomInteractionController.#swallowClick, { capture: true });
+    }, 0);
+  }
+
+  static readonly #swallowClick = (event: MouseEvent): void => {
+    // Clicks that a script sends are meant.
+    if (event.isTrusted) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
 
   /**
    * Reports the release (`pointerup` / `pointercancel`) of a pointer that is tracked without

@@ -260,6 +260,9 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       data-vx-focus-ring={isFocusable ? "outside" : undefined}
       data-vx-inner-radius={String(recipe.innerRadius)}
       data-vx-radius={String(recipe.borderRadius)}
+      data-vx-scroll-column={
+        NativeScrollStyleResolver.isScrollingColumn(props.style ?? {}) ? "true" : undefined
+      }
       data-vx-state={state}
       data-vx-surface={tier}
       id={props.id}

@@ -229,16 +229,10 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     (event: LightboxPointerEvent): void => {
       controller.handleContentPointerDown();
       event.stopPropagation();
-      const pointerPayload = {
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      };
-      pinchPan.handlers.onPointerDown(pointerPayload);
+      pinchPan.handlers.onPointerDown(event);
       if (isUnzoomed) {
-        horizontalSwipe.handlers.onPointerDown(pointerPayload);
-        verticalSwipe.handlers.onPointerDown(pointerPayload);
+        horizontalSwipe.handlers.onPointerDown(event);
+        verticalSwipe.handlers.onPointerDown(event);
       }
     },
     [controller, horizontalSwipe.handlers, isUnzoomed, pinchPan.handlers, verticalSwipe.handlers],
@@ -246,16 +240,10 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
 
   const handleStagePointerMove = useCallback(
     (event: LightboxPointerEvent): void => {
-      const pointerPayload = {
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      };
-      pinchPan.handlers.onPointerMove(pointerPayload);
+      pinchPan.handlers.onPointerMove(event);
       if (isUnzoomed) {
-        horizontalSwipe.handlers.onPointerMove(pointerPayload);
-        verticalSwipe.handlers.onPointerMove(pointerPayload);
+        horizontalSwipe.handlers.onPointerMove(event);
+        verticalSwipe.handlers.onPointerMove(event);
       }
     },
     [horizontalSwipe.handlers, isUnzoomed, pinchPan.handlers, verticalSwipe.handlers],
@@ -263,30 +251,18 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
 
   const handleStagePointerUp = useCallback(
     (event: LightboxPointerEvent): void => {
-      const pointerPayload = {
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      };
-      pinchPan.handlers.onPointerUp(pointerPayload);
-      horizontalSwipe.handlers.onPointerUp(pointerPayload);
-      verticalSwipe.handlers.onPointerUp(pointerPayload);
+      pinchPan.handlers.onPointerUp(event);
+      horizontalSwipe.handlers.onPointerUp(event);
+      verticalSwipe.handlers.onPointerUp(event);
     },
     [horizontalSwipe.handlers, pinchPan.handlers, verticalSwipe.handlers],
   );
 
   const handleStagePointerCancel = useCallback(
     (event: LightboxPointerEvent): void => {
-      const pointerPayload = {
-        pointerId: event.pointerId ?? 0,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        currentTarget: event.currentTarget,
-      };
-      pinchPan.handlers.onPointerCancel(pointerPayload);
-      horizontalSwipe.handlers.onPointerCancel(pointerPayload);
-      verticalSwipe.handlers.onPointerCancel(pointerPayload);
+      pinchPan.handlers.onPointerCancel(event);
+      horizontalSwipe.handlers.onPointerCancel(event);
+      verticalSwipe.handlers.onPointerCancel(event);
     },
     [horizontalSwipe.handlers, pinchPan.handlers, verticalSwipe.handlers],
   );

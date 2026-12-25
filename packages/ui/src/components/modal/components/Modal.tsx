@@ -219,57 +219,10 @@ export function Modal(props: ModalProps): ReactElement | null {
       controller.handlePanelPointerDown();
       event.stopPropagation();
       if (swipeToDismiss) {
-        swipe.handlers.onPointerDown({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
+        swipe.handlers.onPointerDown(event);
       }
     },
     [controller, swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerMove = useCallback(
-    (event: ModalPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerMove({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerUp = useCallback(
-    (event: ModalPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerUp({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
-  );
-
-  const handlePanelPointerCancel = useCallback(
-    (event: ModalPointerEvent): void => {
-      if (swipeToDismiss) {
-        swipe.handlers.onPointerCancel({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }
-    },
-    [swipe.handlers, swipeToDismiss],
   );
 
   const handlePanelClick = useCallback(
@@ -395,17 +348,19 @@ export function Modal(props: ModalProps): ReactElement | null {
               dataAttributes={presence.dataAttributes}
               id={props.id}
               onClick={handlePanelClick}
-              onLostPointerCapture={handlePanelPointerCancel}
-              onPointerCancel={handlePanelPointerCancel}
+              onLostPointerCapture={
+                swipeToDismiss ? swipe.handlers.onLostPointerCapture : undefined
+              }
+              onPointerCancel={swipeToDismiss ? swipe.handlers.onPointerCancel : undefined}
               onPointerDown={handlePanelPointerDown}
-              onPointerMove={handlePanelPointerMove}
-              onPointerUp={handlePanelPointerUp}
+              onPointerMove={swipeToDismiss ? swipe.handlers.onPointerMove : undefined}
+              onPointerUp={swipeToDismiss ? swipe.handlers.onPointerUp : undefined}
               ref={panelRef}
               role="dialog"
               style={{
                 position: "relative",
                 width: "100%",
-                touchAction: swipeToDismiss ? "pan-x" : undefined,
+                touchAction: swipe.touchAction,
                 transform:
                   dragOffset.x !== 0 || dragOffset.y !== 0 || swipe.offsetPx !== 0
                     ? `translate3d(${String(dragOffset.x)}px, ${String(dragOffset.y + swipe.offsetPx)}px, 0)`
@@ -416,6 +371,7 @@ export function Modal(props: ModalProps): ReactElement | null {
                     : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
                 animation: panelAnimation,
               }}
+              swipeDirections={swipe.swipeDirections}
               testId={props.testId}
             >
               <SurfaceFrame

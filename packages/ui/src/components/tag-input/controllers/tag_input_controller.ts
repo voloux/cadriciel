@@ -23,30 +23,41 @@ export class TagInputController extends BaseController<TagInputState, TagInputMo
     );
   }
 
-  static resolveDropIndexFromX(
-    clientX: number,
-    fallbackIndex: number,
-    tagCount: number,
-    chipNodes: ReadonlyMap<number, unknown>,
+  /** The index that a dragged tag gets when it is dropped at a point. Tags flow in lines. */
+  static resolveDropIndex(
+    point: { readonly clientX: number; readonly clientY: number },
+    context: {
+      readonly fromIndex: number;
+      readonly tagCount: number;
+      readonly chipNodes: ReadonlyMap<number, unknown>;
+      readonly isRtl: boolean;
+    },
   ): number {
-    let target = tagCount - 1;
-    for (let i = 0; i < tagCount; i += 1) {
-      const node = chipNodes.get(i);
+    let nextIndex = context.tagCount;
+    for (let index = 0; index < context.tagCount; index += 1) {
+      const node = context.chipNodes.get(index);
       if (TagInputController.#isMeasurableChipNode(node)) {
-        const rect = node.getBoundingClientRect();
-        if (clientX < rect.left + rect.width / 2) {
-          target = i;
+        const { left, top, width, height } = node.getBoundingClientRect();
+        const middle = left + width / 2;
+        const isBeforeMiddle = context.isRtl ? point.clientX > middle : point.clientX < middle;
+        if (point.clientY < top || (point.clientY <= top + height && isBeforeMiddle)) {
+          nextIndex = index;
           break;
         }
       }
     }
-    return Number.isFinite(target) ? target : fallbackIndex;
+    return nextIndex > context.fromIndex ? nextIndex - 1 : nextIndex;
   }
 
   static #isMeasurableChipNode(
     value: unknown,
   ): value is {
-    readonly getBoundingClientRect: () => { readonly left: number; readonly width: number };
+    readonly getBoundingClientRect: () => {
+      readonly left: number;
+      readonly top: number;
+      readonly width: number;
+      readonly height: number;
+    };
   } {
     return (
       typeof value === "object" &&

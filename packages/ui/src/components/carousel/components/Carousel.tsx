@@ -13,8 +13,13 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { BorderStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  SurfaceEffectsResolver,
+  SwipeGestureController,
+} from "../../../shared/index.js";
 import { CAROUSEL_SNAP_TRANSITION } from "../constants/carousel_snap_transition.js";
+import { CAROUSEL_SWIPE_DIRECTIONS } from "../constants/carousel_swipe_directions.js";
 import { CarouselController } from "../controllers/carousel_controller.js";
 import { CarouselStyleResolver } from "../styles/carousel_style_resolver.js";
 
@@ -108,6 +113,7 @@ export function Carousel(props: CarouselProps): ReactElement {
     [tokens, style],
   );
 
+  const canSwipe = gesturesEnabled && slides.length > 1;
   const canGoPrev = slides.length > 1 && (loop || state.activeIndex > 0);
   const canGoNext = slides.length > 1 && (loop || state.activeIndex < slides.length - 1);
   const prevMotion = usePressMotion({
@@ -307,7 +313,15 @@ export function Carousel(props: CarouselProps): ReactElement {
                 onTactile: tactile.trigger,
               });
             }}
-            style={{ width: "100%", overflow: "hidden", touchAction: "pan-y", userSelect: "none" }}
+            style={{
+              width: "100%",
+              overflow: "hidden",
+              touchAction: canSwipe
+                ? SwipeGestureController.resolveTouchAction("horizontal")
+                : undefined,
+              userSelect: canSwipe ? "none" : undefined,
+            }}
+            swipeDirections={canSwipe ? CAROUSEL_SWIPE_DIRECTIONS : undefined}
           >
             <Box
               ref={(el) => {

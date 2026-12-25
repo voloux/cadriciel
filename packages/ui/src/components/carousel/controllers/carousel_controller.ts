@@ -1,4 +1,5 @@
 import { BaseController, CollectionController, GesturePhysicsController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { CAROUSEL_SNAP_TRANSITION } from "../constants/carousel_snap_transition.js";
@@ -154,7 +155,12 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
   }
 
   handleTrackPointerDown(event: CarouselPointerEvent, gesturesEnabled: boolean): void {
-    if (!gesturesEnabled || this.model.getSlideCount() <= 1 || event.button !== 0) {
+    if (
+      !gesturesEnabled ||
+      this.model.getSlideCount() <= 1 ||
+      event.button !== 0 ||
+      !DragOwnershipController.take(event, "horizontal")
+    ) {
       return;
     }
     const now = Date.now();
@@ -176,7 +182,10 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
     if (!context.gesturesEnabled || start === null) {
       return;
     }
-    if (!start.captured && event.pointerType !== "touch" && event.buttons === 0) {
+    if (
+      !start.captured &&
+      (DragOwnershipController.isReleased(event) || DragOwnershipController.isCapturedInside(event))
+    ) {
       this.#dragStart = null;
       return;
     }
@@ -271,6 +280,7 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
     } finally {
       if (start.captured) {
         DomInteractionController.safeReleasePointerCapture(event.currentTarget, start.pointerId);
+        DomInteractionController.ignoreClickAfterDrag();
       }
       this.#dragStart = null;
       applyCarouselTrackStyle(

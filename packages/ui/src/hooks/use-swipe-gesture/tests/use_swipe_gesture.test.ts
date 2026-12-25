@@ -81,6 +81,33 @@ function useSwipeProbe(props: {
   return null;
 }
 
+/** What the hook returns in a page of that direction. */
+function readSwipe(
+  direction: "ltr" | "rtl",
+  props: Partial<Parameters<typeof useSwipeProbe>[0]>,
+  enabled = true,
+): SwipeSnapshot {
+  let snapshot: SwipeSnapshot | undefined;
+  const view = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      {
+        config: createTestConfig({ layout: { direction }, interaction: { gestures: { enabled } } }),
+      },
+      createElement(useSwipeProbe, {
+        axis: "horizontal",
+        onCapture: (value) => {
+          snapshot = value;
+        },
+        ...props,
+      }),
+    ),
+  );
+  view.unmount();
+  assert.ok(snapshot !== undefined);
+  return snapshot;
+}
+
 await describe("useSwipeGesture", async () => {
   await it("commits horizontal swipes, honors RTL, and disables when gestures.enabled is false", () => {
     let snapshot: SwipeSnapshot | undefined;
@@ -364,6 +391,46 @@ await describe("useSwipeGesture", async () => {
       assert.equal(snapshot.isSwiping, false);
       assert.equal(snapshot.offsetPx, 0);
       assert.deepEqual(captured, [13]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("tells the element which swipes and touches it handles", () => {
+    assert.deepEqual(readSwipe("ltr", {}).swipeDirections, ["left", "right"]);
+    assert.deepEqual(readSwipe("ltr", { allowNegative: false }).swipeDirections, ["right"]);
+    assert.deepEqual(readSwipe("rtl", { allowNegative: false }).swipeDirections, ["left"]);
+    const vertical = readSwipe("rtl", { axis: "vertical", allowNegative: false });
+    assert.deepEqual(vertical.swipeDirections, ["down"]);
+    assert.equal(vertical.touchAction, "pan-x pinch-zoom");
+    assert.equal(readSwipe("ltr", {}).touchAction, "pan-y pinch-zoom");
+    const disabled = readSwipe("ltr", {}, false);
+    assert.equal(disabled.swipeDirections, undefined);
+    assert.equal(disabled.touchAction, undefined);
+  });
+
+  await it("forgets a press whose release it never saw", () => {
+    let snapshot: SwipeSnapshot | undefined;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: createTestConfig() },
+        createElement(useSwipeProbe, {
+          axis: "horizontal",
+          onCapture: (value) => {
+            snapshot = value;
+          },
+        }),
+      ),
+    );
+    try {
+      const mouse = { pointerId: 1, pointerType: "mouse", clientY: 0 };
+      act(() => {
+        snapshot?.handlers.onPointerDown({ ...mouse, clientX: 0, buttons: 1 });
+        snapshot?.handlers.onPointerMove({ ...mouse, clientX: 5, buttons: 0 });
+        snapshot?.handlers.onPointerMove({ ...mouse, clientX: 60, buttons: 0 });
+      });
+      assert.equal(snapshot?.isSwiping, false);
     } finally {
       view.unmount();
     }

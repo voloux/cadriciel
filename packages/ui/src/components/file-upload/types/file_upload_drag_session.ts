@@ -3,6 +3,7 @@ export interface FileUploadDragSession {
   readonly pointerId: number;
   readonly startX: number;
   readonly startY: number;
+  isTouchPending: boolean;
   activated: boolean;
   lastDropSlot: number;
 }

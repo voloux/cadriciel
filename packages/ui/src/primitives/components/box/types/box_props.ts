@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from "react";
 
 import type { FocusRingPlacement } from "../../../types/focus_ring_placement.js";
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
+import type { SwipeDirection } from "../../../types/swipe_direction.js";
 import type { SlotRenderProp } from "../../slot-primitive/types/slot_render_prop.js";
 import type { BoxPointerEvent } from "./box_pointer_event.js";
 import type { BoxWheelEvent } from "./box_wheel_event.js";
@@ -91,7 +92,18 @@ export interface BoxProps {
   readonly onPointerUp?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onPointerMove?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onPointerCancel?: ((event: BoxPointerEvent) => void) | undefined;
+  /** Called when the box loses a pointer that it has captured itself. */
   readonly onLostPointerCapture?: ((event: BoxPointerEvent) => void) | undefined;
+  /**
+   * The directions in which the pointer handlers of the box follow a finger. The browser does not
+   * scroll then, unless something under the finger can still be scrolled that way. Web only.
+   */
+  readonly swipeDirections?: readonly SwipeDirection[] | undefined;
+  /**
+   * Keeps a finger on the box from scrolling anything while `true`, such as while an item is
+   * dragged after a long press. Pass `false` before that, so that the box is prepared. Web only.
+   */
+  readonly holdsTouch?: boolean | undefined;
   readonly onFocus?:
     | ((event: { readonly target?: unknown; readonly currentTarget?: unknown }) => void)
     | undefined;

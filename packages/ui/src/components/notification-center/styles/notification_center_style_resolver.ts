@@ -44,7 +44,14 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         overflow: "hidden",
         ...style,
       },
-      regionStyle: { display: "flex", flexDirection: "column", width: "100%" },
+      // With a limited height the list scrolls below the header.
+      regionStyle: {
+        display: "flex",
+        flexDirection: "column",
+        flexShrink: 1,
+        minHeight: 0,
+        width: "100%",
+      },
       headerRowStyle: {
         display: "flex",
         flexDirection: "row",
@@ -147,6 +154,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
       },
+      listScrollStyle: { flexGrow: 0, flexShrink: 1, minHeight: 0, width: "100%" },
       listColumnStyle: { display: "flex", flexDirection: "column" },
       categoryHeaderStyle: {
         paddingInline: space4,

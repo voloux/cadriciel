@@ -29,7 +29,9 @@ import {
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
   SurfaceEffectsResolver,
+  SwipeGestureController,
 } from "../../../shared/index.js";
+import { SHEET_SWIPE_DIRECTIONS } from "../constants/sheet_swipe_directions.js";
 import { BottomSheetController } from "../controllers/bottom_sheet_controller.js";
 
 import type { ReactElement } from "react";
@@ -297,7 +299,14 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
           initialFocusRef={props.initialFocusRef}
           onEscapeKeyDown={handleClose}
           restoreFocus
-          style={{ width: "100%", maxWidth: 640, outline: "none", touchAction: "pan-x" }}
+          style={{
+            width: "100%",
+            maxWidth: 640,
+            outline: "none",
+            touchAction: gesturesConfig.enabled
+              ? SwipeGestureController.resolveTouchAction("vertical")
+              : undefined,
+          }}
           testId={props.testId !== undefined ? `${props.testId}-focus-scope` : undefined}
           trapped
         >
@@ -444,6 +453,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                   onPointerUp={handlePointerUp}
                   ref={handleContentScrollRef}
                   style={{ flex: 1, minHeight: 0, overflowY: "auto" }}
+                  swipeDirections={gesturesConfig.enabled ? SHEET_SWIPE_DIRECTIONS : undefined}
                 >
                   <SafeAreaPrimitive edges={safeAreaEdges}>{props.children}</SafeAreaPrimitive>
                 </Box>

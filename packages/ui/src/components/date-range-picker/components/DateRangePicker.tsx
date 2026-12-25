@@ -535,13 +535,14 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             display: "flex",
             flexDirection: "row",
             gap: tokens.spacing["3"] ?? 12,
-            touchAction: "pan-y",
+            touchAction: monthSwipe.touchAction,
             transform:
               monthSwipe.offsetPx !== 0
                 ? `translate3d(${String(Math.round(monthSwipe.offsetPx * 0.35))}px, 0, 0)`
                 : undefined,
             animation: navAnimation,
           }}
+          swipeDirections={monthSwipe.swipeDirections}
         >
           <Calendar
             calendar={resolvedCalendar}

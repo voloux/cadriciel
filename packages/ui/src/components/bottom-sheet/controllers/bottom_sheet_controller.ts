@@ -1,4 +1,5 @@
 import { BaseController, GesturePhysicsController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { defaultBottomSheetDetents } from "../constants/default_bottom_sheet_detents.js";
@@ -182,6 +183,9 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
     if (fromContent && !BottomSheetController.isScrollContainerAtTop(this.#contentScrollNode)) {
       return;
     }
+    if (!DragOwnershipController.take(event, "vertical")) {
+      return;
+    }
     this.#didDrag = false;
     this.#atBoundary = false;
     const now = Date.now();
@@ -234,6 +238,10 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
       return;
     }
     if (!this.#didDrag) {
+      if (DragOwnershipController.isCapturedInside(event)) {
+        this.#dragStart = null;
+        return;
+      }
       if (Math.abs(deltaY) <= BottomSheetController.DRAG_ACTIVATION_PX) {
         return;
       }
@@ -304,6 +312,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
     if (start === null || !this.#didDrag) {
       return;
     }
+    DomInteractionController.ignoreClickAfterDrag();
     if (this.#rearmTimer !== null) {
       clearTimeout(this.#rearmTimer);
     }

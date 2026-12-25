@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { Box, PressablePrimitive, ScrollViewPrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
@@ -42,7 +42,6 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
 
   const regionRef = useRef<unknown>(null);
   useFocusRecovery(regionRef);
-  const listContainerRef = useRef<unknown>(null);
   const filterTabListRef = useRef<unknown>(null);
   const filterTabRefs = useRef<Record<NotificationFilter, unknown>>({ all: null, unread: null });
   const [activeTabElement, setActiveTabElement] = useState<unknown>(null);
@@ -53,15 +52,11 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
     reducedMotion,
   });
 
-  const isListAtTop = useCallback(
-    (): boolean => NotificationCenterController.isListAtTop(listContainerRef.current),
-    [],
-  );
-
+  const canPull = props.onRefresh !== undefined;
   const pullToRefresh = usePullToRefresh({
-    enabled: props.onRefresh !== undefined,
+    enabled: canPull,
     refreshing: props.refreshing,
-    isAtTop: isListAtTop,
+    isAtTop: () => controller.isListAtTop(),
     onRefresh: props.onRefresh,
   });
 
@@ -213,48 +208,35 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
           </Box>
         ) : null}
 
-        {groupedEntries.length === 0 ? (
+        <ScrollViewPrimitive
+          onScroll={(metrics) => {
+            controller.handleListScroll(metrics.offsetY);
+          }}
+          style={styles.listScrollStyle}
+          tabIndex={-1}
+          testId={props.testId !== undefined ? `${props.testId}-list` : undefined}
+        >
           <Box
-            onPointerCancel={
-              props.onRefresh !== undefined ? pullToRefresh.handlers.onPointerCancel : undefined
-            }
-            onPointerDown={
-              props.onRefresh !== undefined ? pullToRefresh.handlers.onPointerDown : undefined
-            }
-            onPointerMove={
-              props.onRefresh !== undefined ? pullToRefresh.handlers.onPointerMove : undefined
-            }
-            onPointerUp={
-              props.onRefresh !== undefined ? pullToRefresh.handlers.onPointerUp : undefined
-            }
-            ref={listContainerRef}
-            style={styles.emptyBoxStyle}
-            testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
-          >
-            <TextPrimitive as="span" style={styles.emptyTitleTextStyle}>
-              {props.emptyTitle ?? "You are all caught up"}
-            </TextPrimitive>
-            <TextPrimitive as="span" style={styles.emptyDescriptionTextStyle}>
-              {props.emptyDescription ?? "No notifications to display."}
-            </TextPrimitive>
-          </Box>
-        ) : (
-          <Box
-            onPointerCancel={
-              props.onRefresh !== undefined ? pullToRefresh.handlers.onPointerCancel : undefined
-            }
-            onPointerDown={
-              props.onRefresh !== undefined ? pullToRefresh.handlers.onPointerDown : undefined
-            }
-            onPointerMove={
-              props.onRefresh !== undefined ? pullToRefresh.handlers.onPointerMove : undefined
-            }
-            onPointerUp={
-              props.onRefresh !== undefined ? pullToRefresh.handlers.onPointerUp : undefined
-            }
-            ref={listContainerRef}
+            onPointerCancel={canPull ? pullToRefresh.handlers.onPointerCancel : undefined}
+            onPointerDown={canPull ? pullToRefresh.handlers.onPointerDown : undefined}
+            onPointerMove={canPull ? pullToRefresh.handlers.onPointerMove : undefined}
+            onPointerUp={canPull ? pullToRefresh.handlers.onPointerUp : undefined}
             style={styles.listColumnStyle}
+            swipeDirections={pullToRefresh.swipeDirections}
           >
+            {groupedEntries.length === 0 ? (
+              <Box
+                style={styles.emptyBoxStyle}
+                testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
+              >
+                <TextPrimitive as="span" style={styles.emptyTitleTextStyle}>
+                  {props.emptyTitle ?? "You are all caught up"}
+                </TextPrimitive>
+                <TextPrimitive as="span" style={styles.emptyDescriptionTextStyle}>
+                  {props.emptyDescription ?? "No notifications to display."}
+                </TextPrimitive>
+              </Box>
+            ) : null}
             {groupedEntries.map((group) => (
               <Box key={group.category} style={styles.listColumnStyle}>
                 <Box style={styles.categoryHeaderStyle}>
@@ -280,7 +262,7 @@ export function NotificationCenter(props: NotificationCenterProps): ReactElement
               </Box>
             ))}
           </Box>
-        )}
+        </ScrollViewPrimitive>
       </Box>
     </SurfaceFrame>
   );

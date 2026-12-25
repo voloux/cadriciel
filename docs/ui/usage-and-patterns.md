@@ -145,20 +145,29 @@ _Source: `packages/ui/src/config/types/interaction_axis_config.ts`._
 
 Import all eight interaction hooks directly from `@voloux/ui`. Each hook honors its corresponding `interaction.*` configuration flags and automatically triggers `useTactileFeedback` on threshold crossings, snaps, and boundaries.
 
-| Hook                 | Purpose                                                                                                           | Primary Return Values                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `useSwipeGesture`    | Tracks directional pointer swipes with axis locking, velocity commit, and rubber-band damping                     | `offsetPx`, `isSwiping`, `direction`, `handlers`               |
-| `useResizeHandle`    | Drives pointer and keyboard resizing with grid snapping, double-click reset, and dimension HUD labels             | `isResizing`, `showHud`, `hudLabel`, `hitWidthPx`, `handlers`  |
-| `useScrubDrag`       | Supports drag-to-scrub numeric adjustments with `Shift` coarse and `Alt` fine multipliers plus hold-repeat timers | `isScrubbing`, `handlers`, `startHoldRepeat`, `stopHoldRepeat` |
-| `usePinchPanZoom`    | Handles two-finger pinch scaling, wheel zoom, inertial panning, and double-tap zoom gestures                      | Zoom and pan state plus pointer and wheel `handlers`           |
-| `usePullToRefresh`   | Manages top-of-scroll pull gestures with rubber-band resistance and refresh commit thresholds                     | `pullDistance`, `progress`, `isPulling`, `isReady`, `handlers` |
-| `useLongPress`       | Fires timed press callbacks with movement cancellation and optional touch-only filtering                          | `isPressing`, `handlers`                                       |
-| `useDoubleTap`       | Detects single-tap versus double-tap gestures and resolves `"left"`, `"center"`, or `"right"` tap zones           | `handleTap`                                                    |
-| `useTactileFeedback` | Coordinates configured `interaction.haptics` and `interaction.audio` feedback for semantic events                 | `trigger`, `cancel`                                            |
+| Hook                 | Purpose                                                                                                           | Primary Return Values                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `useSwipeGesture`    | Tracks directional pointer swipes with axis locking, velocity commit, and rubber-band damping                     | `offsetPx`, `isSwiping`, `direction`, `handlers`, `swipeDirections`, `touchAction` |
+| `useResizeHandle`    | Drives pointer and keyboard resizing with grid snapping, double-click reset, and dimension HUD labels             | `isResizing`, `showHud`, `hudLabel`, `hitWidthPx`, `handlers`                      |
+| `useScrubDrag`       | Supports drag-to-scrub numeric adjustments with `Shift` coarse and `Alt` fine multipliers plus hold-repeat timers | `isScrubbing`, `handlers`, `startHoldRepeat`, `stopHoldRepeat`                     |
+| `usePinchPanZoom`    | Handles two-finger pinch scaling, wheel zoom, inertial panning, and double-tap zoom gestures                      | Zoom and pan state plus pointer and wheel `handlers`                               |
+| `usePullToRefresh`   | Manages top-of-scroll pull gestures with rubber-band resistance and refresh commit thresholds                     | `pullDistance`, `progress`, `isPulling`, `isReady`, `handlers`                     |
+| `useLongPress`       | Fires timed press callbacks with movement cancellation and optional touch-only filtering                          | `isPressing`, `handlers`                                                           |
+| `useDoubleTap`       | Detects single-tap versus double-tap gestures and resolves `"left"`, `"center"`, or `"right"` tap zones           | `handleTap`                                                                        |
+| `useTactileFeedback` | Coordinates configured `interaction.haptics` and `interaction.audio` feedback for semantic events                 | `trigger`, `cancel`                                                                |
 
 Lists that let people remove items need one more hook. `useFocusRecovery(containerRef)` moves keyboard focus to the next control when the focused one disappears, such as the remove button of a `Chip`. Components with removable items, such as `TagInput`, `FileUpload`, and `NotificationCenter`, already use it.
 
 _Source: `packages/ui/src/index.ts` and `packages/ui/src/hooks/*.ts`._
+
+### Controls That Are Dragged Inside of Swipeable Containers
+
+A drag belongs to the innermost element that handles it along its axis. A `Slider` in a `Drawer`, a `Carousel` in swipeable `Tabs`, or a `ColorPicker` in a `BottomSheet` therefore keep working, and the container moves only when the press starts beside them.
+
+- **Custom controls** say which drags they handle with the CSS property that browsers need for touch input anyway: `touchAction: "none"` for all of them, `"pan-y"` for horizontal ones, and `"pan-x"` for vertical ones.
+- **Custom swipeable areas** pass `touchAction` and `swipeDirections` from `useSwipeGesture` on to a `Box`. A finger scrolls as long as something under it can still scroll that way, and swipes otherwise.
+- **Areas that are picked up** after a long press set `holdsTouch` on their `Box`: `false` at rest and `true` while they follow the finger.
+- **Text** inside of a swipeable area can be selected with the mouse. Set `userSelect: "none"` where the mouse should swipe instead.
 
 ## Token Compilation, Contrast Auditing, and the `voloux-ui` CLI
 

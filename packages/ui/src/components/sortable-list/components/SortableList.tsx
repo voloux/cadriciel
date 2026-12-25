@@ -189,14 +189,12 @@ export function SortableList(props: SortableListProps): ReactElement {
           schemeTokens,
         );
 
-        let itemTouchAction = "auto";
-        if (dndEnabled) {
-          itemTouchAction = isDragging || !touchLongPressToDrag ? "none" : "pan-y";
-        }
+        const canDrag = dndEnabled && !isDisabled;
 
         return (
           <Box
             as="li"
+            holdsTouch={canDrag ? isDragging : undefined}
             key={item.id}
             onBlur={() => {
               controller.clearFocusedItem(item.id);
@@ -297,7 +295,9 @@ export function SortableList(props: SortableListProps): ReactElement {
               zIndex: isDragging ? 4 : undefined,
               transform: siblingShiftTransform,
               transition: isDragging || reducedMotion ? undefined : SORTABLE_DRAG_SETTLE_TRANSITION,
-              touchAction: itemTouchAction,
+              // The browser scrolls until a long press has picked up the item.
+              touchAction: canDrag && !touchLongPressToDrag ? "none" : undefined,
+              userSelect: canDrag ? "none" : undefined,
             }}
             tabIndex={isDisabled ? -1 : 0}
             testId={testId !== undefined ? `${testId}-item-${item.id}` : undefined}
@@ -349,6 +349,9 @@ export function SortableList(props: SortableListProps): ReactElement {
               >
                 <Box
                   ariaHidden
+                  onPointerDown={() => {
+                    controller.handleGripPointerDown();
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -356,6 +359,7 @@ export function SortableList(props: SortableListProps): ReactElement {
                     color: schemeTokens.foregroundMuted,
                     cursor: isDisabled ? "not-allowed" : "grab",
                     flexShrink: 0,
+                    touchAction: canDrag ? "none" : undefined,
                   }}
                   testId={testId !== undefined ? `${testId}-grip-${item.id}` : undefined}
                 >

@@ -93,71 +93,17 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
       ariaLabel={props.ariaLabel ?? "Navigation rail"}
       as="nav"
       id={props.id}
-      onLostPointerCapture={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onLostPointerCapture({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
-      onPointerCancel={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onPointerCancel({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
-      onPointerDown={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onPointerDown({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
-      onPointerMove={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onPointerMove({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
-      onPointerUp={
-        canSwipeExpand
-          ? (event) => {
-              edgeSwipe.handlers.onPointerUp({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }
-          : undefined
-      }
+      onLostPointerCapture={canSwipeExpand ? edgeSwipe.handlers.onLostPointerCapture : undefined}
+      onPointerCancel={canSwipeExpand ? edgeSwipe.handlers.onPointerCancel : undefined}
+      onPointerDown={canSwipeExpand ? edgeSwipe.handlers.onPointerDown : undefined}
+      onPointerMove={canSwipeExpand ? edgeSwipe.handlers.onPointerMove : undefined}
+      onPointerUp={canSwipeExpand ? edgeSwipe.handlers.onPointerUp : undefined}
       ref={props.ref}
       style={{
         ...containerStyle,
-        touchAction: canSwipeExpand ? "pan-y" : containerStyle.touchAction,
+        touchAction: edgeSwipe.touchAction ?? containerStyle.touchAction,
       }}
+      swipeDirections={edgeSwipe.swipeDirections}
       testId={props.testId}
     >
       <SurfaceFrame

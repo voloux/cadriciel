@@ -106,6 +106,7 @@ export {
 export { VisuallyHidden } from "./components/visually-hidden/index.native.js";
 export { ClipboardAdapterContext } from "./context/clipboard_adapter_context.js";
 export { ClipboardController } from "./controllers/clipboard_controller.js";
+export { DragOwnershipController } from "./controllers/drag_ownership_controller.js";
 export { KeyboardHeightController } from "./controllers/keyboard_height_controller.js";
 export { NativeStyleNormalizerController } from "./controllers/native_style_normalizer_controller.js";
 export { OutsidePressController } from "./controllers/outside_press_controller.js";
@@ -238,4 +239,5 @@ export type { KeyboardHeightState } from "./types/keyboard_height_state.js";
 export type { NormalizedNativeViewStyle } from "./types/normalized_native_view_style.js";
 export type { OutsidePressState } from "./types/outside_press_state.js";
 export type { PrimitiveStyle } from "./types/primitive_style.js";
+export type { SwipeDirection } from "./types/swipe_direction.js";
 export type { ViewportSize } from "./types/viewport_size.js";

@@ -149,6 +149,7 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
       onPointerMove={state.canPullToRefresh || state.canDragToPan ? handlePointerMove : undefined}
       onPointerUp={state.canPullToRefresh || state.canDragToPan ? handlePointerUp : undefined}
       style={styles.wrapperStyle}
+      swipeDirections={state.canPullToRefresh ? pullToRefresh.swipeDirections : undefined}
       testId={props.testId}
     >
       {showPullHeader ? (

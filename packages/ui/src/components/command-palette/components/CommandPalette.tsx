@@ -317,51 +317,19 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
               controller.handlePanelClick();
               event.stopPropagation();
             }}
-            onLostPointerCapture={(event) => {
-              swipe.handlers.onPointerCancel({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }}
-            onPointerCancel={(event) => {
-              swipe.handlers.onPointerCancel({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }}
+            onLostPointerCapture={swipe.handlers.onLostPointerCapture}
+            onPointerCancel={swipe.handlers.onPointerCancel}
             onPointerDown={(event) => {
               controller.markPanelPointerDown();
               event.stopPropagation();
-              swipe.handlers.onPointerDown({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
+              swipe.handlers.onPointerDown(event);
             }}
-            onPointerMove={(event) => {
-              swipe.handlers.onPointerMove({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }}
-            onPointerUp={(event) => {
-              swipe.handlers.onPointerUp({
-                pointerId: event.pointerId ?? 0,
-                clientX: event.clientX,
-                clientY: event.clientY,
-                currentTarget: event.currentTarget,
-              });
-            }}
+            onPointerMove={swipe.handlers.onPointerMove}
+            onPointerUp={swipe.handlers.onPointerUp}
             ref={composeRefs(props.ref, panelRef)}
             role="dialog"
             style={{
+              touchAction: swipe.touchAction,
               ...dialogStyle,
               transform:
                 swipe.offsetPx !== 0 ? `translate3d(0, ${String(swipe.offsetPx)}px, 0)` : undefined,
@@ -370,6 +338,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   ? "none"
                   : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
             }}
+            swipeDirections={swipe.swipeDirections}
             testId={props.testId}
           >
             <SurfaceFrame

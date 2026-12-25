@@ -19,6 +19,20 @@ await describe("NativeScrollStyleResolver", async () => {
     assert.equal(NativeScrollStyleResolver.resolveAxis({}), undefined);
   });
 
+  await it("knows the columns whose items a browser would squash", () => {
+    const column = { display: "flex", flexDirection: "column", overflowY: "auto" };
+    assert.equal(NativeScrollStyleResolver.isScrollingColumn(column), true);
+    for (const change of [
+      { overflowY: "hidden" },
+      { overflowY: undefined, overflowX: "auto" },
+      { flexDirection: "row" },
+      { flexDirection: undefined },
+      { display: "block" },
+    ]) {
+      assert.equal(NativeScrollStyleResolver.isScrollingColumn({ ...column, ...change }), false);
+    }
+  });
+
   await it("leaves the size and the look to the frame, and the layout to the content", () => {
     const style = { overflow: "auto", maxHeight: 200, padding: 8, gap: 4, borderRadius: 6 };
     const viewStyle = { ...style, overflow: "scroll" };

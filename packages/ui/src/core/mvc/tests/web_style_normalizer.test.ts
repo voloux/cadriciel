@@ -68,6 +68,17 @@ await describe("WebStyleNormalizer", async () => {
     assert.equal(result.paddingLeft, 8);
   });
 
+  await it("writes userSelect for Safari too, unless it is set apart", () => {
+    assert.deepEqual(WebStyleNormalizer.normalize({ userSelect: "none" }), {
+      userSelect: "none",
+      WebkitUserSelect: "none",
+    });
+    assert.deepEqual(
+      WebStyleNormalizer.normalize({ userSelect: "none", WebkitUserSelect: "text" }),
+      { userSelect: "none", WebkitUserSelect: "text" },
+    );
+  });
+
   await it("sizes padded and bordered boxes with border-box and leaves other styles alone", () => {
     for (const style of [
       { padding: 8 },

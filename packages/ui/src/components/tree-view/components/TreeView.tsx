@@ -223,6 +223,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
       }
 
       const rowBg = TreeViewStyleResolver.resolveRowBackground(isSelected, isHovered, schemeTokens);
+      const canDragNode = isDraggable && !isDisabled;
       const isDraggingNode = state.draggingNodeId === node.id;
       const nodeDropPosition =
         state.dropTarget !== null && state.dropTarget.targetId === node.id
@@ -248,6 +249,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
             ariaPosInSet={posInSet}
             ariaSelected={isSelectable ? isSelected : undefined}
             ariaSetSize={setSize}
+            holdsTouch={canDragNode ? isDraggingNode : undefined}
             onBlur={() => {
               controller.handleBlur(node.id);
             }}
@@ -364,6 +366,8 @@ export function TreeView(props: TreeViewProps): ReactElement {
               color: isSelected ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
               opacity: isDisabled || isDraggingNode ? config.interaction.disabledOpacity : 1,
               cursor: rowCursor,
+              touchAction: canDragNode && !touchLongPressToDrag ? "none" : undefined,
+              userSelect: canDragNode ? "none" : undefined,
               outline: "none",
               transition: reducedMotion
                 ? undefined

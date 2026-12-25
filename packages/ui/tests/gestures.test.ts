@@ -1,0 +1,413 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { act, createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+
+import {
+  Button,
+  Carousel,
+  Drawer,
+  FileUpload,
+  KanbanBoard,
+  Modal,
+  NotificationCenter,
+  Slider,
+  SortableList,
+  SwipeableRow,
+  Tabs,
+  VolouxProvider,
+} from "../dist/index.js";
+
+import type { ReactElement } from "react";
+
+const noop = (): void => {};
+
+type PointerKind = "mouse" | "touch";
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Renders `element` and hands a function to `check` that finds parts of the page by test id. */
+async function withPage(
+  element: ReactElement,
+  check: (find: (testId: string) => HTMLElement) => Promise<void> | void,
+): Promise<void> {
+  const tree = DomTestController.renderWeb(createElement(VolouxProvider, null, element));
+  const { body } = tree.container.ownerDocument;
+  try {
+    await check((testId) => {
+      const found = body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+      assert.ok(found !== null, `"${testId}" is on the page`);
+      return found;
+    });
+  } finally {
+    tree.unmount();
+  }
+}
+
+async function wait(ms: number): Promise<void> {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, ms);
+    });
+  });
+}
+
+/** Sends a pointer event as the browser does. */
+function send(target: Element, type: string, at: Point, kind: PointerKind): void {
+  act(() => {
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        button: 0,
+        buttons: type === "pointerup" ? 0 : 1,
+        clientX: at.x,
+        clientY: at.y,
+        pointerId: 1,
+        pointerType: kind,
+      }),
+    );
+  });
+}
+
+/** Presses `target`, moves in steps, and releases. The events after the press go to the captor. */
+function drag(target: HTMLElement, by: Point, kind: PointerKind = "touch"): void {
+  const start = { x: 200, y: 200 };
+  const { captor, restore } = trackCapture(target);
+  try {
+    send(target, "pointerdown", start, kind);
+    for (const part of [0.1, 0.4, 0.7, 1]) {
+      send(captor(), "pointermove", { x: start.x + by.x * part, y: start.y + by.y * part }, kind);
+    }
+    send(captor(), "pointerup", { x: start.x + by.x, y: start.y + by.y }, kind);
+  } finally {
+    restore();
+  }
+}
+
+/** Follows which element has captured the pointer, as browsers send all events there. */
+function trackCapture(pressed: HTMLElement): {
+  readonly captor: () => HTMLElement;
+  readonly restore: () => void;
+} {
+  const capture = { element: pressed };
+  const elements: HTMLElement[] = [];
+  for (let node: HTMLElement | null = pressed; node !== null; node = node.parentElement) {
+    elements.push(node);
+  }
+  for (const element of elements) {
+    Object.assign(element, {
+      setPointerCapture: () => {
+        capture.element = element;
+      },
+      hasPointerCapture: () => capture.element === element,
+      releasePointerCapture: noop,
+    });
+  }
+  return {
+    captor: () => capture.element,
+    restore: () => {
+      for (const element of elements) {
+        for (const name of ["setPointerCapture", "hasPointerCapture", "releasePointerCapture"]) {
+          Reflect.deleteProperty(element, name);
+        }
+      }
+    },
+  };
+}
+
+function tabsWith(content: ReactElement, log: string[]): ReactElement {
+  return createElement(Tabs, {
+    items: ["one", "two", "three"].map((value) => ({ value, label: value, content })),
+    defaultValue: "one",
+    swipeable: true,
+    testId: "tabs",
+    onChange: (value: string) => {
+      log.push(`tab ${value}`);
+    },
+  });
+}
+
+function rowWith(content: ReactElement, log: string[]): ReactElement {
+  return createElement(
+    SwipeableRow,
+    {
+      testId: "row",
+      trailingActions: [
+        {
+          id: "delete",
+          label: "Delete",
+          onAction: () => {
+            log.push("delete");
+          },
+        },
+      ],
+    },
+    content,
+  );
+}
+
+await describe("gestures", async () => {
+  await it("leaves a drag to the control inside of a container that can be swiped", async () => {
+    const log: string[] = [];
+    const slider = createElement(Slider, { defaultValue: 50, testId: "slider", onChange: noop });
+    await withPage(tabsWith(slider, log), (find) => {
+      drag(find("slider-track"), { x: -160, y: 0 });
+      assert.deepEqual(log, [], "the slider was dragged, not the panel");
+      drag(find("tabs-panel-one"), { x: -160, y: 0 });
+      assert.deepEqual(log, ["tab two"]);
+    });
+  });
+
+  await it("lets the innermost of two containers have the swipe", async () => {
+    const log: string[] = [];
+    const text = createElement("div", { "data-testid": "content" });
+    await withPage(tabsWith(rowWith(text, log), log), (find) => {
+      drag(find("content"), { x: -160, y: 0 });
+      assert.deepEqual(log, ["delete"]);
+    });
+
+    const slides = ["a", "b"].map((id) => ({
+      id,
+      content: createElement("div", { "data-testid": `slide-${id}` }),
+    }));
+    const carousel = createElement(Carousel, {
+      slides,
+      onIndexChange: (index: number) => {
+        log.push(`slide ${String(index)}`);
+      },
+    });
+    await withPage(tabsWith(carousel, log), (find) => {
+      drag(find("slide-a"), { x: -160, y: 0 });
+      assert.deepEqual(log, ["delete", "slide 1"]);
+    });
+  });
+
+  await it("swipes rows whose whole content is a button, and does not press it", async () => {
+    const log: string[] = [];
+    const button = createElement(
+      Button,
+      {
+        testId: "open",
+        onPress: () => {
+          log.push("open");
+        },
+      },
+      "Open message",
+    );
+    await withPage(rowWith(button, log), async (find) => {
+      for (const kind of ["touch", "mouse"] as const) {
+        drag(find("open"), { x: -160, y: 0 }, kind);
+        // Browsers send a click at the end of a drag with the mouse.
+        const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+        Object.defineProperty(click, "isTrusted", { value: true });
+        act(() => {
+          find("open").dispatchEvent(click);
+        });
+        // oxlint-disable-next-line no-await-in-loop -- The second drag starts after the first ends.
+        await wait(5);
+      }
+      assert.deepEqual(log, ["delete", "delete"]);
+
+      act(() => {
+        find("open").click();
+      });
+      assert.deepEqual(log, ["delete", "delete", "open"], "later presses count again");
+    });
+  });
+
+  await it("lets the mouse select text where a finger swipes", async () => {
+    const closed: boolean[] = [];
+    const dialog = createElement(
+      Drawer,
+      {
+        defaultOpen: true,
+        side: "start",
+        title: "Terms",
+        testId: "drawer",
+        onOpenChange: (open: boolean) => {
+          closed.push(!open);
+        },
+      },
+      createElement("p", { "data-testid": "text" }, "Some terms that people copy"),
+    );
+    await withPage(dialog, (find) => {
+      drag(find("text"), { x: -300, y: 0 }, "mouse");
+      assert.deepEqual(closed, []);
+      drag(find("text"), { x: -300, y: 0 }, "touch");
+      assert.deepEqual(closed, [true]);
+    });
+  });
+
+  await it("picks items up after a long press, and by their grip at once", async () => {
+    const orders: string[] = [];
+    const list = createElement(SortableList, {
+      items: ["a", "b", "c"].map((id) => ({ id, label: id })),
+      testId: "list",
+      onReorder: (items: ReadonlyArray<{ readonly id: string }>) => {
+        orders.push(items.map((item) => item.id).join(""));
+      },
+    });
+    const config = { interaction: { gestures: { longPressDelayMs: 200 } } };
+    await withPage(createElement(VolouxProvider, { config }, list), async (find) => {
+      for (const [index, id] of ["a", "b", "c"].entries()) {
+        Object.defineProperty(find(`list-item-${id}`), "getBoundingClientRect", {
+          value: () => ({
+            left: 0,
+            right: 300,
+            top: 180 + index * 50,
+            bottom: 220 + index * 50,
+            width: 300,
+            height: 40,
+          }),
+        });
+      }
+      drag(find("list-item-a"), { x: 0, y: 120 });
+      assert.deepEqual(orders, [], "a finger that moves at once scrolls the page");
+
+      drag(find("list-grip-a"), { x: 0, y: 120 });
+      assert.deepEqual(orders, ["bca"]);
+
+      send(find("list-item-b"), "pointerdown", { x: 200, y: 250 }, "touch");
+      await wait(240);
+      send(find("list-item-b"), "pointermove", { x: 200, y: 185 }, "touch");
+      send(find("list-item-b"), "pointerup", { x: 200, y: 185 }, "touch");
+      assert.equal(orders.length, 2);
+    });
+  });
+
+  await it("reorders files with a finger after a long press", async () => {
+    const orders: string[] = [];
+    const upload = createElement(FileUpload, {
+      files: ["a", "b", "c"].map((id) => ({
+        id,
+        name: `${id}.pdf`,
+        size: 10,
+        progress: 100,
+        status: "complete" as const,
+      })),
+      testId: "files",
+      onReorderFiles: (files: ReadonlyArray<{ readonly id: string }>) => {
+        orders.push(files.map((file) => file.id).join(""));
+      },
+    });
+    const config = { interaction: { gestures: { longPressDelayMs: 200 } } };
+    await withPage(createElement(VolouxProvider, { config }, upload), async (find) => {
+      const rows = ["a", "b", "c"].map((id) => {
+        const row = find(`files-file-${id}`).closest<HTMLElement>('[role="listitem"]');
+        assert.ok(row !== null);
+        return row;
+      });
+      for (const [index, row] of rows.entries()) {
+        Object.defineProperty(row, "getBoundingClientRect", {
+          value: () => ({ left: 0, top: index * 50, width: 300, height: 50 }),
+        });
+      }
+      const [first] = rows;
+      assert.ok(first !== undefined);
+
+      send(first, "pointerdown", { x: 10, y: 25 }, "touch");
+      send(first, "pointermove", { x: 10, y: 80 }, "touch");
+      await wait(240);
+      send(first, "pointermove", { x: 10, y: 140 }, "touch");
+      send(first, "pointerup", { x: 10, y: 140 }, "touch");
+      assert.deepEqual(orders, [], "a finger that moves at once scrolls the page");
+
+      send(first, "pointerdown", { x: 10, y: 25 }, "touch");
+      await wait(240);
+      send(first, "pointermove", { x: 10, y: 80 }, "touch");
+      send(first, "pointerup", { x: 10, y: 80 }, "touch");
+      assert.deepEqual(orders, ["bac"]);
+    });
+  });
+
+  await it("tells the browser which touches a component handles", async () => {
+    const swipes = createElement(
+      "div",
+      null,
+      createElement(Carousel, {
+        slides: ["a", "b"].map((id) => ({ id, content: id })),
+        testId: "carousel",
+      }),
+      createElement(KanbanBoard, {
+        columns: [{ id: "todo", title: "To do", cards: [{ id: "card", title: "Card" }] }],
+        testId: "board",
+        onMoveCard: noop,
+      }),
+    );
+    await withPage(swipes, (find) => {
+      const track = find("carousel").querySelector<HTMLElement>('[style*="touch-action"]');
+      assert.equal(track?.style.touchAction, "pan-y pinch-zoom");
+      const card = find("board-card-card");
+      assert.equal(card.style.touchAction, "", "the board scrolls until a card is picked up");
+      assert.equal(card.style.userSelect, "none");
+    });
+    const config = { interaction: { dragAndDrop: { touchLongPressToDrag: false } } };
+    await withPage(createElement(VolouxProvider, { config }, swipes), (find) => {
+      assert.equal(find("board-card-card").style.touchAction, "none");
+    });
+    const off = { interaction: { gestures: { enabled: false } } };
+    await withPage(createElement(VolouxProvider, { config: off }, swipes), (find) => {
+      assert.equal(find("carousel").querySelector('[style*="touch-action"]'), null);
+    });
+  });
+});
+
+await describe("areas that scroll", async () => {
+  await it("keeps the content of long dialogs at its size", async () => {
+    for (const [component, testId] of [
+      [Modal, "modal"],
+      [Drawer, "drawer"],
+    ] as const) {
+      const dialog = createElement(
+        component,
+        { defaultOpen: true, title: "Photo", testId },
+        createElement("div", { "data-testid": "photo", style: { height: 240 } }),
+      );
+      // oxlint-disable-next-line no-await-in-loop -- Each dialog has a page of its own.
+      await withPage(dialog, (find) => {
+        const content = find("photo").parentElement;
+        assert.equal(content?.getAttribute("data-vx-scroll-column"), "true");
+      });
+    }
+  });
+
+  await it("scrolls the notifications below the header where their height is limited", async () => {
+    let refreshes = 0;
+    const center = createElement(NotificationCenter, {
+      items: ["a", "b"].map((id) => ({ id, title: id, timestamp: "2m", read: false })),
+      testId: "news",
+      style: { height: 300 },
+      onRefresh: () => {
+        refreshes += 1;
+      },
+    });
+    await withPage(center, (find) => {
+      const list = find("news-list");
+      assert.equal(list.style.overflowY, "auto");
+      assert.equal(list.style.minHeight, "0");
+      const [content] = list.children;
+      assert.ok(content instanceof HTMLElement);
+
+      list.scrollTop = 40;
+      act(() => {
+        list.dispatchEvent(new Event("scroll"));
+      });
+      drag(content, { x: 0, y: 200 });
+      assert.equal(refreshes, 0, "the list is not at its top");
+
+      list.scrollTop = 0;
+      act(() => {
+        list.dispatchEvent(new Event("scroll"));
+      });
+      drag(content, { x: 0, y: 200 });
+      assert.equal(refreshes, 1);
+    });
+  });
+});

@@ -5,6 +5,7 @@ import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
+  DragOwnershipController,
   Icon,
   PressablePrimitive,
   TextInputPrimitive,
@@ -310,6 +311,8 @@ export function TagInput(props: TagInputProps): ReactElement {
           const isDropTarget =
             dropTargetIndex === tagIndex && draggedIndex !== null && draggedIndex !== tagIndex;
           const showDropLine = isDropTarget && dropPreviewStyle === "line";
+          // A tag that moves on lands behind the tag it is dropped on, one that moves back before it.
+          const isDropLineOnRight = (draggedIndex !== null && draggedIndex < tagIndex) !== isRtl;
           const showDropGhost =
             isDropTarget && (dropPreviewStyle === "ghost" || dropPreviewStyle === "slot");
 
@@ -367,7 +370,11 @@ export function TagInput(props: TagInputProps): ReactElement {
                 controller.setDragState(null, null);
               }}
               onPointerDown={(event) => {
-                if (!canReorder || isEditing) {
+                if (
+                  !canReorder ||
+                  isEditing ||
+                  !DragOwnershipController.take(event, "horizontal")
+                ) {
                   return;
                 }
                 const pointerId = event.pointerId ?? 1;
@@ -386,6 +393,10 @@ export function TagInput(props: TagInputProps): ReactElement {
                   return;
                 }
                 if (!session.activated) {
+                  if (DragOwnershipController.isReleased(event)) {
+                    dragSessionRef.current = null;
+                    return;
+                  }
                   const dist = Math.hypot(
                     event.clientX - session.startX,
                     event.clientY - session.startY,
@@ -401,12 +412,12 @@ export function TagInput(props: TagInputProps): ReactElement {
                   controller.setDragState(session.fromIndex, dropTargetIndex);
                   tactile.trigger("dragStart");
                 }
-                const nextDrop = TagInputController.resolveDropIndexFromX(
-                  event.clientX,
-                  session.fromIndex,
-                  activeTags.length,
-                  chipNodesRef.current,
-                );
+                const nextDrop = TagInputController.resolveDropIndex(event, {
+                  fromIndex: session.fromIndex,
+                  tagCount: activeTags.length,
+                  chipNodes: chipNodesRef.current,
+                  isRtl,
+                });
                 if (nextDrop !== session.lastDropIndex) {
                   session.lastDropIndex = nextDrop;
                   controller.setDragState(session.fromIndex, nextDrop);
@@ -443,8 +454,10 @@ export function TagInput(props: TagInputProps): ReactElement {
                 gap: 4,
                 opacity: isBeingDragged ? 0.45 : 1,
                 cursor: canReorder && !isEditing ? "grab" : undefined,
+                touchAction: canReorder && !isEditing ? "pan-y pinch-zoom" : undefined,
+                userSelect: canReorder && !isEditing ? "none" : undefined,
                 boxShadow: showDropLine
-                  ? `${isRtl ? "2px" : "-2px"} 0 0 0 ${fieldTokens.ramps.brand.step9}`
+                  ? `${isDropLineOnRight ? "2px" : "-2px"} 0 0 0 ${fieldTokens.ramps.brand.step9}`
                   : undefined,
                 borderRadius: showDropLine ? undefined : tokens.radii.sm,
                 backgroundColor: showDropGhost

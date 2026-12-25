@@ -318,48 +318,14 @@ export function Sidebar(props: SidebarProps): ReactElement {
       as="aside"
       desktopDragRegion={props.desktopDragRegion}
       id={props.id}
-      onLostPointerCapture={(event) => {
-        edgeSwipe.handlers.onLostPointerCapture({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
-      onPointerCancel={(event) => {
-        edgeSwipe.handlers.onPointerCancel({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
-      onPointerDown={(event) => {
-        edgeSwipe.handlers.onPointerDown({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
-      onPointerMove={(event) => {
-        edgeSwipe.handlers.onPointerMove({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
-      onPointerUp={(event) => {
-        edgeSwipe.handlers.onPointerUp({
-          pointerId: event.pointerId ?? 0,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          currentTarget: event.currentTarget,
-        });
-      }}
+      onLostPointerCapture={edgeSwipe.handlers.onLostPointerCapture}
+      onPointerCancel={edgeSwipe.handlers.onPointerCancel}
+      onPointerDown={edgeSwipe.handlers.onPointerDown}
+      onPointerMove={edgeSwipe.handlers.onPointerMove}
+      onPointerUp={edgeSwipe.handlers.onPointerUp}
       ref={props.ref}
-      style={asideStyle}
+      style={{ touchAction: edgeSwipe.touchAction, ...asideStyle }}
+      swipeDirections={edgeSwipe.swipeDirections}
       testId={props.testId}
     >
       <SurfaceFrame

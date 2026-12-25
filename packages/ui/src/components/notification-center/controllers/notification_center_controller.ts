@@ -15,18 +15,18 @@ export class NotificationCenterController extends BaseController<
   NotificationCenterState,
   NotificationCenterModel
 > {
+  #listOffsetY = 0;
+
   static create(options: NotificationCenterOptions = {}): NotificationCenterController {
     return new NotificationCenterController(new NotificationCenterModel(options));
   }
 
-  static isListAtTop(node: unknown): boolean {
-    if (typeof node === "object" && node !== null && "scrollTop" in node) {
-      const top = node.scrollTop;
-      if (typeof top === "number") {
-        return top <= 0;
-      }
-    }
-    return true;
+  handleListScroll(offsetY: number): void {
+    this.#listOffsetY = offsetY;
+  }
+
+  isListAtTop(): boolean {
+    return this.#listOffsetY <= 0;
   }
 
   syncOptions(options: NotificationCenterOptions): void {

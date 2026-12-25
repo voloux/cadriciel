@@ -1,4 +1,5 @@
 import { BaseController, TreeController, TypeaheadController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { TREE_HOVER_EXPAND_DELAY_MS } from "../constants/tree_hover_expand_delay_ms.js";
@@ -197,6 +198,9 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
     }
     this.clearDragTimers();
     const isTouchPending = event.pointerType === "touch" && context.touchLongPressToDrag;
+    if (!isTouchPending && !DragOwnershipController.take(event, "vertical")) {
+      return;
+    }
     const nextDrag: TreeViewDragState = {
       nodeId,
       startX: event.clientX,

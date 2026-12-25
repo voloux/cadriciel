@@ -1,9 +1,14 @@
 import { GesturePhysicsController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
+
+import type { SwipeDirection } from "@voloux/ui/primitives";
 
 import type { PullPointerEvent } from "../types/pull_pointer_event.js";
 import type { PullSession } from "../types/pull_session.js";
 
 export class PullToRefreshController {
+  static readonly SWIPE_DIRECTIONS: readonly SwipeDirection[] = ["down"];
+
   #session: PullSession | null = null;
 
   static computeMetrics(
@@ -38,10 +43,18 @@ export class PullToRefreshController {
     if (!enabled || !isAtTop()) {
       return;
     }
+    // A finger scrolls first what it can still scroll down, such as the page around the list.
+    const isScroll =
+      event.pointerType !== "mouse" && DragOwnershipController.canScroll(event, "down");
+    if (isScroll || !DragOwnershipController.take(event, "vertical")) {
+      return;
+    }
 
     this.#session = {
       pointerId: event.pointerId ?? 0,
+      startX: event.clientX ?? 0,
       startY: event.clientY,
+      axisLock: "none",
       distance: 0,
       crossedThreshold: false,
     };
@@ -54,6 +67,7 @@ export class PullToRefreshController {
       readonly enabled: boolean;
       readonly thresholdPx: number;
       readonly rubberBand: boolean;
+      readonly onReset: () => void;
       readonly onDistanceChange: (distance: number) => void;
       readonly onThresholdCrossed: () => void;
     },
@@ -64,6 +78,19 @@ export class PullToRefreshController {
     }
 
     const rawDeltaY = event.clientY - session.startY;
+    session.axisLock = GesturePhysicsController.resolveAxisLock({
+      dx: (event.clientX ?? session.startX) - session.startX,
+      dy: rawDeltaY,
+      currentLock: session.axisLock,
+    });
+    if (
+      session.axisLock === "horizontal" ||
+      DragOwnershipController.isReleased(event) ||
+      DragOwnershipController.isCapturedInside(event)
+    ) {
+      this.reset(config.onReset);
+      return;
+    }
     if (rawDeltaY <= 0) {
       session.distance = 0;
       session.crossedThreshold = false;

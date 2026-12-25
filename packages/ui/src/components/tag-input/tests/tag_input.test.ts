@@ -135,6 +135,39 @@ await describe("TagInput", async () => {
     }
   });
 
+  await it("drops a dragged tag where the pointer is, also in several lines", () => {
+    // Two lines of three tags, each 50px wide with 10px between them.
+    const chipNodes = new Map(
+      [0, 1, 2, 3, 4, 5].map((index) => [
+        index,
+        {
+          getBoundingClientRect: () => ({
+            left: (index % 3) * 60,
+            top: Math.floor(index / 3) * 30,
+            width: 50,
+            height: 24,
+          }),
+        },
+      ]),
+    );
+    const drop = (fromIndex: number, clientX: number, clientY: number, isRtl = false): number =>
+      TagInputController.resolveDropIndex(
+        { clientX, clientY },
+        { fromIndex, tagCount: 6, chipNodes, isRtl },
+      );
+    assert.equal(drop(0, 20, 10), 0, "a tag that is dropped on itself stays");
+    assert.equal(drop(0, 80, 10), 0, "before the middle of the next tag");
+    assert.equal(drop(0, 90, 10), 1, "after it");
+    assert.equal(drop(0, 140, 10), 1);
+    assert.equal(drop(0, 20, 40), 2, "at the start of the second line");
+    assert.equal(drop(0, 90, 40), 4);
+    assert.equal(drop(0, 400, 80), 5, "below the last line");
+    assert.equal(drop(5, 10, 10), 0);
+    assert.equal(drop(4, 170, 40), 5);
+    assert.equal(drop(0, 20, 10, true), 2, "the lines start at the right");
+    assert.equal(drop(2, 160, 10, true), 0);
+  });
+
   await it("splits, adds, edits, and reorders tags via TagInputModel and TagInputController", () => {
     assert.deepEqual(splitTagCandidates("alpha,beta,", [","]), {
       committed: ["alpha", "beta"],

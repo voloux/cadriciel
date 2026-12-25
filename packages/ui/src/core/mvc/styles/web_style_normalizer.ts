@@ -93,6 +93,11 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
       out.boxSizing = "border-box";
     }
 
+    if (out.userSelect !== undefined && out.WebkitUserSelect === undefined) {
+      // Safari only knows the prefixed property.
+      Reflect.set(out, "WebkitUserSelect", out.userSelect);
+    }
+
     for (const [shorthand, longhands] of WebStyleNormalizer.#SHORTHAND_GROUPS) {
       WebStyleNormalizer.#expandGroup(out, shorthand, longhands);
     }

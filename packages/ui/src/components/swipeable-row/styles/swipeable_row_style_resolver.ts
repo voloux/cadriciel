@@ -16,7 +16,7 @@ export class SwipeableRowStyleResolver extends BaseStyleResolver<
       width: "100%",
       boxSizing: "border-box",
       userSelect: "none",
-      touchAction: "pan-y",
+      touchAction: "pan-y pinch-zoom",
     };
     if (style !== undefined) {
       return { ...base, ...style };

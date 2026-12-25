@@ -9,6 +9,8 @@ import { Box } from "../../../../../dist/primitives/components/box/index.web.js"
 
 import type { ReactElement } from "react";
 
+import type { BoxProps, PrimitiveStyle } from "@voloux/ui/primitives";
+
 function dispatchWheel(element: Element): boolean {
   const event = new Event("wheel", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "deltaY", { value: 40 });
@@ -16,6 +18,37 @@ function dispatchWheel(element: Element): boolean {
     element.dispatchEvent(event);
   });
   return event.defaultPrevented;
+}
+
+/** Sends a touch event with one finger and returns whether its default was prevented. */
+function dispatchTouch(element: Element, type: string, clientX: number, clientY: number): boolean {
+  const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+  Object.defineProperty(event, "touches", { value: [{ clientX, clientY }] });
+  act(() => {
+    element.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+}
+
+/** Moves a finger on a box and returns whether the box kept the browser from scrolling. */
+function holdsBackScrolling(props: Partial<BoxProps>, x: number, y: number): boolean {
+  const tree = DomTestController.renderWeb(createElement(Box, { testId: "box", ...props }));
+  try {
+    const box = tree.getByTestId("box");
+    dispatchTouch(box, "touchstart", 100, 100);
+    return dispatchTouch(box, "touchmove", 100 + x, 100 + y);
+  } finally {
+    tree.unmount();
+  }
+}
+
+function isScrollingColumn(style: PrimitiveStyle): boolean {
+  const tree = DomTestController.renderWeb(createElement(Box, { testId: "box", style }));
+  try {
+    return tree.getByTestId("box").hasAttribute("data-vx-scroll-column");
+  } finally {
+    tree.unmount();
+  }
 }
 
 await describe("Box", async () => {
@@ -128,6 +161,53 @@ await describe("Box", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("reports a lost pointer capture only when it was its own", () => {
+    let losses = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        {
+          testId: "container",
+          onLostPointerCapture: () => {
+            losses += 1;
+          },
+        },
+        createElement("span", { "data-testid": "pressed" }, "Pressed"),
+      ),
+    );
+    try {
+      for (const id of ["pressed", "container"]) {
+        act(() => {
+          tree.getByTestId(id).dispatchEvent(new Event("lostpointercapture", { bubbles: true }));
+        });
+      }
+      assert.equal(losses, 1, "a finger that the box takes over is lost by what was pressed");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the browser from scrolling only while it handles the finger", () => {
+    assert.equal(holdsBackScrolling({}, 0, 20), false);
+    assert.equal(holdsBackScrolling({ swipeDirections: ["down"] }, 0, 20), true);
+    assert.equal(holdsBackScrolling({ swipeDirections: ["down"] }, 0, -20), false);
+    assert.equal(holdsBackScrolling({ swipeDirections: ["down"] }, 20, 4), false);
+    assert.equal(holdsBackScrolling({ swipeDirections: ["left"] }, -20, 4), true);
+    assert.equal(
+      holdsBackScrolling({ holdsTouch: false }, 0, 20),
+      false,
+      "nothing is picked up yet",
+    );
+    assert.equal(holdsBackScrolling({ holdsTouch: true }, 0, 20), true);
+  });
+
+  await it("marks columns that scroll, whose items keep their size", () => {
+    const column = { display: "flex", flexDirection: "column", overflowY: "auto" } as const;
+    assert.equal(isScrollingColumn(column), true);
+    assert.equal(isScrollingColumn({ ...column, overflowY: "hidden" }), false);
+    assert.equal(isScrollingColumn({ ...column, flexDirection: "row" }), false);
   });
 
   await it("lets onWheel cancel scroll, invokes the latest handler, and detaches when removed", () => {

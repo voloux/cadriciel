@@ -1,8 +1,10 @@
 import { GesturePhysicsController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "./dom_interaction_controller.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
+import type { SwipeDirection } from "@voloux/ui/primitives";
 
 import type { SwipePointerEvent } from "../types/swipe_pointer_event.js";
 import type { SwipeTrackingState } from "../types/swipe_tracking_state.js";
@@ -16,6 +18,27 @@ export class SwipeGestureController {
       return timeStamp;
     }
     return Date.now();
+  }
+
+  /** The directions in which a finger moves something along the axis. */
+  static resolveDirections(options: {
+    readonly axis: "horizontal" | "vertical";
+    readonly dirSign: -1 | 1;
+    readonly allowPositive: boolean;
+    readonly allowNegative: boolean;
+  }): readonly SwipeDirection[] {
+    const [start, end]: readonly [SwipeDirection, SwipeDirection] =
+      options.axis === "horizontal" ? ["left", "right"] : ["up", "down"];
+    const [negative, positive] = options.dirSign === 1 ? [start, end] : [end, start];
+    return [
+      ...(options.allowNegative ? [negative] : []),
+      ...(options.allowPositive ? [positive] : []),
+    ];
+  }
+
+  /** The CSS `touch-action` that leaves drags along the axis to the page. */
+  static resolveTouchAction(axis: "horizontal" | "vertical"): string {
+    return axis === "horizontal" ? "pan-y pinch-zoom" : "pan-x pinch-zoom";
   }
 
   stopReleaseWatch(): void {
@@ -43,7 +66,7 @@ export class SwipeGestureController {
       readonly getOnSwipeCancel: () => (() => void) | undefined;
     },
   ): void {
-    if (!config.enabled) {
+    if (!config.enabled || !DragOwnershipController.take(event, config.axis)) {
       return;
     }
 
@@ -101,6 +124,14 @@ export class SwipeGestureController {
   ): void {
     const tracking = this.#tracking;
     if (!config.enabled || tracking === null || tracking.pointerId !== (event.pointerId ?? 0)) {
+      return;
+    }
+
+    if (
+      !tracking.pointerCaptured &&
+      (DragOwnershipController.isReleased(event) || DragOwnershipController.isCapturedInside(event))
+    ) {
+      this.dispose();
       return;
     }
 
@@ -235,6 +266,9 @@ export class SwipeGestureController {
 
     DomInteractionController.safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
     this.reset(config.onReset);
+    if (tracking.pointerCaptured) {
+      DomInteractionController.ignoreClickAfterDrag();
+    }
 
     if (!config.enabled || !wasLocked) {
       return;

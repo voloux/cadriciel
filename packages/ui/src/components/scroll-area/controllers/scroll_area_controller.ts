@@ -1,4 +1,5 @@
 import { PresentationController } from "@voloux/ui/core";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { ScrollAreaModel } from "../models/scroll_area_model.js";
@@ -142,6 +143,15 @@ export class ScrollAreaController extends PresentationController<ScrollAreaState
     }
   }
 
+  static #takesDrag(
+    event: ScrollPanPointerEvent,
+    orientation: "vertical" | "horizontal" | "both",
+  ): boolean {
+    const axes: ReadonlyArray<"vertical" | "horizontal"> =
+      orientation === "both" ? ["horizontal", "vertical"] : [orientation];
+    return axes.every((axis) => DragOwnershipController.take(event, axis));
+  }
+
   handlePanPointerDown(event: ScrollPanPointerEvent): void {
     const state = this.getState();
     // Touch already pans natively. For mouse / pen the pointer is only captured once the
@@ -150,7 +160,8 @@ export class ScrollAreaController extends PresentationController<ScrollAreaState
       state.canDragToPan &&
       this.#viewportElement !== null &&
       event.pointerType !== "touch" &&
-      (event.button ?? 0) === 0
+      (event.button ?? 0) === 0 &&
+      ScrollAreaController.#takesDrag(event, state.orientation)
     ) {
       this.#panSession = {
         pointerId: event.pointerId ?? 0,
@@ -169,7 +180,10 @@ export class ScrollAreaController extends PresentationController<ScrollAreaState
     if (session?.pointerId !== (event.pointerId ?? 0) || viewport === null) {
       return;
     }
-    if (!session.active && event.buttons === 0) {
+    if (
+      !session.active &&
+      (event.buttons === 0 || DragOwnershipController.isCapturedInside(event))
+    ) {
       // The press ended outside the area; a later hover must not start panning.
       this.#panSession = null;
       return;

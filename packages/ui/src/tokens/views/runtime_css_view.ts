@@ -260,6 +260,11 @@ export class RuntimeCssView extends BaseView<void, string> {
     "    cursor: pointer;",
     "  }",
     "}",
+    // What a column scrolls keeps its size, as on React Native. Browsers would squash everything
+    // that clips its own content, such as cards and photos, first. Any style of an item wins.
+    ':where([data-vx-scroll-column="true"] > *) {',
+    "  flex-shrink: 0;",
+    "}",
     // Small controls respond to presses around them: 24px across for a mouse or pen, and the
     // configured touch target for fingers.
     '[data-vx-hit-expand="true"] {',

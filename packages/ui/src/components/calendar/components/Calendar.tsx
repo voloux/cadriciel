@@ -369,13 +369,14 @@ export function Calendar(props: CalendarProps): ReactElement {
               display: "flex",
               flexDirection: "column",
               gap: 2,
-              touchAction: props.disableSwipe !== true ? "pan-y" : undefined,
+              touchAction: monthSwipe.touchAction,
               transform:
                 monthSwipe.offsetPx !== 0
                   ? `translate3d(${String(Math.round(monthSwipe.offsetPx * 0.35))}px, 0, 0)`
                   : undefined,
               animation: monthGridAnimation,
             }}
+            swipeDirections={monthSwipe.swipeDirections}
             testId={prefix !== undefined ? `${prefix}grid` : undefined}
           >
             {state.weekRows.map((weekRow) => (

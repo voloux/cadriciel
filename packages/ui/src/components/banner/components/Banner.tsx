@@ -155,7 +155,7 @@ export function Banner(props: BannerProps): ReactElement | null {
           role="status"
           style={{
             width: "100%",
-            touchAction: isDismissible ? "pan-y" : undefined,
+            touchAction: swipe.touchAction,
             transform:
               swipe.offsetPx !== 0 ? `translate3d(${String(swipe.offsetPx)}px, 0, 0)` : undefined,
             opacity:
@@ -168,6 +168,7 @@ export function Banner(props: BannerProps): ReactElement | null {
               ? "vx-slide-down var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
               : undefined,
           }}
+          swipeDirections={swipe.swipeDirections}
           testId={props.testId}
         >
           <SurfaceFrame
