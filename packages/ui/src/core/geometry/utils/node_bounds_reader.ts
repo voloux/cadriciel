@@ -6,32 +6,31 @@ export class NodeBoundsReader {
     if (typeof node !== "object" || node === null) {
       return null;
     }
-    const getRect: unknown = Reflect.get(node, "getBoundingClientRect");
-    if (typeof getRect === "function") {
-      const rect: unknown = Reflect.apply(getRect, node, []);
-      return typeof rect === "object" && rect !== null
-        ? NodeBoundsReader.#toBounds(
-            Reflect.get(rect, "left"),
-            Reflect.get(rect, "top"),
-            Reflect.get(rect, "width") ??
-              NodeBoundsReader.#subtract(Reflect.get(rect, "right"), Reflect.get(rect, "left")),
-            Reflect.get(rect, "height") ??
-              NodeBoundsReader.#subtract(Reflect.get(rect, "bottom"), Reflect.get(rect, "top")),
-          )
-        : null;
-    }
-
+    // Views of React Native can be measured both ways, but touches use the coordinates of this one.
     const measure: unknown = Reflect.get(node, "measure");
-    const result: { bounds: NodeBounds | null } = { bounds: null };
     if (typeof measure === "function") {
+      const result: { bounds: NodeBounds | null } = { bounds: null };
       // The new architecture of React Native answers at once.
       Reflect.apply(measure, node, [
         (...[, , width, height, pageX, pageY]: readonly unknown[]): void => {
           result.bounds = NodeBoundsReader.#toBounds(pageX, pageY, width, height);
         },
       ]);
+      return result.bounds;
     }
-    return result.bounds;
+
+    const getRect: unknown = Reflect.get(node, "getBoundingClientRect");
+    const rect: unknown = typeof getRect === "function" ? Reflect.apply(getRect, node, []) : null;
+    return typeof rect === "object" && rect !== null
+      ? NodeBoundsReader.#toBounds(
+          Reflect.get(rect, "left"),
+          Reflect.get(rect, "top"),
+          Reflect.get(rect, "width") ??
+            NodeBoundsReader.#subtract(Reflect.get(rect, "right"), Reflect.get(rect, "left")),
+          Reflect.get(rect, "height") ??
+            NodeBoundsReader.#subtract(Reflect.get(rect, "bottom"), Reflect.get(rect, "top")),
+        )
+      : null;
   }
 
   static #subtract(end: unknown, start: unknown): number | undefined {

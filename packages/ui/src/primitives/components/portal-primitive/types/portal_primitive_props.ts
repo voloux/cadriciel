@@ -22,6 +22,13 @@ export interface PortalPrimitiveProps {
    */
   readonly ssrInline?: boolean | undefined;
   /**
+   * Leaves the app below the content usable on React Native, where a portal otherwise opens a
+   * window that takes every touch and closes the keyboard. For content that nobody has to answer,
+   * such as a notification. The root `VolouxProvider` draws it, so React contexts that are provided
+   * further inside do not reach it.
+   */
+  readonly passThrough?: boolean | undefined;
+  /**
    * Called on React Native, where the portal covers the screen, when the user presses beside its
    * content or uses the back button.
    */

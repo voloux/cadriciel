@@ -139,13 +139,17 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     const innerRadius =
       borderRadius > 0 ? Math.max(Math.min(radiusFloor, borderRadius), rawInnerRadius) : 0;
 
-    const backgroundColor = SurfaceRecipeController.#separateFromBackdrop(
+    const fill = SurfaceRecipeController.#separateFromBackdrop(
       layer1.backgroundColor,
       border,
       schemeTokens,
       config,
       coords,
     );
+    const backgroundColor =
+      coords.opaque === true && !layer1.isGlassActive && fill !== "transparent"
+        ? BackdropColorResolver.flatten(fill, coords.backdrop ?? schemeTokens.canvas)
+        : fill;
 
     return {
       backgroundColor,
@@ -836,11 +840,24 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       } else if (isHoverOrSelected) {
         darkAlpha = 0.24;
       }
+      const tint = ColorSpaceController.formatWithAlpha(
+        ColorSpaceController.parseToOklch(ramp.step9),
+        darkAlpha,
+      );
+      // A toast or a floating button lies above text of the page, which must not show through.
+      const isAbovePage = coords.tier === "floating" || coords.tier === "overlay";
       return {
-        backgroundColor: ColorSpaceController.formatWithAlpha(
-          ColorSpaceController.parseToOklch(ramp.step9),
-          darkAlpha,
-        ),
+        backgroundColor: isAbovePage
+          ? BackdropColorResolver.flatten(
+              tint,
+              SurfaceRecipeController.#resolveTierBaseColor(
+                schemeTokens,
+                config,
+                coords.tier,
+                neutral,
+              ).bg,
+            )
+          : tint,
         foregroundColor: ramp.step11,
         isGlassActive: false,
       };

@@ -23,6 +23,9 @@ void describe("core/geometry NodeBoundsReader", async () => {
       },
     };
     assert.deepEqual(NodeBoundsReader.read(view), BOUNDS);
+    // Since 0.82, views have both. Touches do not count the place of the app in the window.
+    const inWindow = { getBoundingClientRect: () => ({ ...BOUNDS, top: 64 }) };
+    assert.deepEqual(NodeBoundsReader.read({ ...view, ...inWindow }), BOUNDS);
     const old = { measure: (): void => undefined };
     assert.equal(NodeBoundsReader.read(old), null, "the old architecture answers later");
   });

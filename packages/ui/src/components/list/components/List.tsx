@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import {
+  BrowserNodeGuard,
   DevDiagnosticsController,
   SelectionModel,
   useMvcController,
@@ -197,7 +198,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
       "ResizeObserver" in globalThis && typeof globalThis.ResizeObserver === "function"
         ? globalThis.ResizeObserver
         : undefined;
-    if (ResizeObserverCtor === undefined || !(node instanceof Element)) {
+    if (ResizeObserverCtor === undefined || !BrowserNodeGuard.isElement(node)) {
       return undefined;
     }
     const observer = new ResizeObserverCtor(measure);

@@ -29,6 +29,14 @@ async function waitForFrame(): Promise<void> {
   });
 }
 
+function nativeViewAt(top: number, height: number): object {
+  return {
+    measure: (done: (...values: readonly number[]) => void): void => {
+      done(0, 0, 300, height, 0, top);
+    },
+  };
+}
+
 await describe("DomInteractionController", async () => {
   await it("finds elements in the same document or shadow root, and scrolls to them", () => {
     const env = DomTestController.createDomEnv();
@@ -67,6 +75,37 @@ await describe("DomInteractionController", async () => {
     } finally {
       env.dispose();
     }
+  });
+
+  await it("scrolls to views of React Native as far as needed", () => {
+    const scrolls: unknown[] = [];
+    const area = {
+      ...nativeViewAt(100, 200),
+      scrollTop: 40,
+      scrollTo: (options: unknown): void => {
+        scrolls.push(options);
+      },
+    };
+    const optionAt = (top: number): object => ({
+      ...nativeViewAt(top, 32),
+      parentElement: { parentElement: area },
+    });
+    DomInteractionController.scrollIntoView(optionAt(120));
+    assert.deepEqual(scrolls, [], "it is in view");
+    DomInteractionController.scrollIntoView(optionAt(300));
+    DomInteractionController.scrollIntoView(optionAt(90));
+    DomInteractionController.scrollIntoView({ ...nativeViewAt(500, 32), parentElement: null });
+    assert.deepEqual(scrolls, [
+      { top: 72, y: 72, animated: false },
+      { top: 30, y: 30, animated: false },
+    ]);
+
+    const option = { nativeID: "option-1" };
+    const list = {
+      getRootNode: () => ({ getElementById: (id: string) => (id === "option-1" ? option : null) }),
+    };
+    assert.ok(DomInteractionController.findElementById("option-1", list) === option);
+    assert.ok(DomInteractionController.findElementById("option-2", list) === null);
   });
 
   await it("keeps the focus where it is unless a text field is pressed, and selects its text", () => {

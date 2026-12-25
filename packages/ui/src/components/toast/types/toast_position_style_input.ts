@@ -6,4 +6,6 @@ export interface ToastPositionStyleInput {
   readonly tokens: CompiledTokenSet;
   readonly position: ToastPosition;
   readonly zIndex?: number | undefined;
+  /** Set when the toasts are part of the page instead of floating above it. */
+  readonly isInline?: boolean | undefined;
 }

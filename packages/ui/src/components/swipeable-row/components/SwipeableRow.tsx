@@ -156,7 +156,9 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
     );
   };
 
-  const showHoverTray = state.hovered && !isDisabled && (hasLeading || hasTrailing);
+  // Once the row is swiped, the same actions show beside it.
+  const showHoverTray =
+    state.hovered && state.offsetX === 0 && !isDisabled && (hasLeading || hasTrailing);
   const visualOffsetX = state.offsetX * dirSign;
 
   return (
@@ -216,8 +218,8 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
       onPointerDown={(event) => {
         controller.handlePointerDown(event, gesturesEnabled);
       }}
-      onPointerEnter={() => {
-        controller.setHovered(true);
+      onPointerEnter={(event) => {
+        controller.setHovered(event.pointerType !== "touch");
       }}
       onPointerLeave={() => {
         controller.setHovered(false);

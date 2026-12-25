@@ -1,4 +1,4 @@
-import { InputModalityModel, TouchActionResolver } from "@voloux/ui/core";
+import { BrowserNodeGuard, InputModalityModel, TouchActionResolver } from "@voloux/ui/core";
 
 import type { SwipeDirection } from "@voloux/ui/core";
 
@@ -216,7 +216,7 @@ export class DragOwnershipController {
   }
 
   static #isElement(node: unknown): node is Element {
-    return typeof node === "object" && node !== null && Reflect.get(node, "nodeType") === 1;
+    return BrowserNodeGuard.isElement(node);
   }
 
   static #hasCapture(node: unknown, pointerId: number): boolean {

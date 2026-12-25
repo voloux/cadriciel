@@ -87,7 +87,41 @@ function lightnessOf(color: string): number {
   return ColorSpaceController.parseToOklch(color).l;
 }
 
+function resolveDarkFill(
+  preset: VolouxPreset,
+  coordinates: Partial<Parameters<typeof SurfaceRecipeController.resolve>[1]>,
+): string {
+  return SurfaceRecipeController.resolve(buildTokensForPreset(preset), {
+    tier: "raised",
+    emphasis: "soft",
+    tone: "neutral",
+    state: "rest",
+    scheme: "dark",
+    ...coordinates,
+  }).backgroundColor;
+}
+
 await describe("SurfaceRecipeController", async () => {
+  await it("hides what lies below floating and opaque surfaces in dark mode", () => {
+    const glass = new Set<VolouxPreset>(["liquid-glass", "frosted-acrylic"]);
+    for (const preset of validPresets.filter((name) => !glass.has(name))) {
+      for (const tier of ["floating", "overlay"] as const) {
+        for (const tone of ["neutral", "brand", "success", "danger"] as const) {
+          for (const state of ["rest", "hover", "press"] as const) {
+            const fill = resolveDarkFill(preset, { tier, tone, state });
+            assert.equal(ColorSpaceController.parseToOklch(fill).alpha, 1, `${preset} ${fill}`);
+          }
+        }
+      }
+      const raised = resolveDarkFill(preset, { opaque: true, tone: "brand" });
+      assert.equal(ColorSpaceController.parseToOklch(raised).alpha, 1, `${preset} ${raised}`);
+    }
+    assert.ok(ColorSpaceController.parseToOklch(resolveDarkFill("soft", {})).alpha < 1);
+    // The blur behind glass hides the text there.
+    const pane = resolveDarkFill("liquid-glass", { emphasis: "glass", opaque: true });
+    assert.ok(ColorSpaceController.parseToOklch(pane).alpha < 1);
+  });
+
   await it("resolves deterministic 4-layer surface recipes across all 8 presets, schemes, and reduced transparency", () => {
     for (const preset of validPresets) {
       const tokens = buildTokensForPreset(preset);

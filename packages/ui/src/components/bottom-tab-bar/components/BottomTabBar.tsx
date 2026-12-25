@@ -87,6 +87,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const tabListContent = (
     <SurfaceFrame
       emphasis={isFloating ? "glass" : "soft"}
+      opaque
       padding={isFloating ? (tokens.spacing["1.5"] ?? 6) : (tokens.spacing["2"] ?? 8)}
       radius={isFloating ? tokens.radii.full : tokens.radii.none}
       style={{

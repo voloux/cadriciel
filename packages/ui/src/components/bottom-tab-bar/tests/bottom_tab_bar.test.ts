@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { BaseController, BaseModel } from "@voloux/ui/core";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { ColorSpaceController } from "@voloux/ui/tokens";
 
 import {
   BottomTabBar,
@@ -71,6 +72,27 @@ await describe("BottomTabBar", async () => {
         homeTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
       });
       assert.deepEqual(selected, ["inbox", "inbox"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("covers the page that scrolls below it in dark mode", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "soft", color: { scheme: "dark" } } },
+        createElement(BottomTabBar, {
+          activeId: "home",
+          items: TAB_ITEMS,
+          onSelect: (): void => undefined,
+          testId: "bar",
+        }),
+      ),
+    );
+    try {
+      const fill = tree.getByTestId("bar-surface").style.backgroundColor;
+      assert.equal(ColorSpaceController.parseToOklch(fill).alpha, 1, fill);
     } finally {
       tree.unmount();
     }

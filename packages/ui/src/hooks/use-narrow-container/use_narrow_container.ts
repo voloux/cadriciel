@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { BrowserNodeGuard } from "@voloux/ui/core";
+
 import type { RefObject } from "react";
 
 /**
@@ -21,7 +23,7 @@ export function useNarrowContainer(ref: RefObject<unknown>): boolean {
       "ResizeObserver" in globalThis && typeof globalThis.ResizeObserver === "function"
         ? globalThis.ResizeObserver
         : undefined;
-    if (ResizeObserverCtor === undefined || !(element instanceof Element)) {
+    if (ResizeObserverCtor === undefined || !BrowserNodeGuard.isElement(element)) {
       return undefined;
     }
     const container = element.parentElement;

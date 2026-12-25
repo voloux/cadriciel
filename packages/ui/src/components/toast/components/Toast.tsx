@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { usePresence, useReducedMotion, useSupportsCssMotion } from "@voloux/ui/motion";
-import { Box, PortalPrimitive } from "@voloux/ui/primitives";
+import { Box, PortalPrimitive, SafeAreaPrimitive } from "@voloux/ui/primitives";
 import {
   useColorScheme,
   useLiveAnnouncer,
@@ -358,12 +358,14 @@ export function Toast(props: ToastProps): ReactElement | null {
     });
   }, []);
 
+  const isInline = props.style?.position === "relative" || props.style?.position === "static";
   const containerStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       ...ToastPositionStyleResolver.resolve({
         tokens,
         position,
         zIndex: config.layout.zIndex.toast,
+        isInline,
       }),
       borderRadius: ComponentTokenOverrideResolver.parseRadiusToken(
         config.defaults.tokens.toastRadius,
@@ -379,6 +381,7 @@ export function Toast(props: ToastProps): ReactElement | null {
     position,
     config.layout.zIndex.toast,
     config.defaults.tokens.toastRadius,
+    isInline,
     props.style,
   ]);
 
@@ -387,6 +390,13 @@ export function Toast(props: ToastProps): ReactElement | null {
   }
 
   const isTopPosition = position.startsWith("top");
+  let safeAreaEdges: ReadonlyArray<"top" | "bottom"> = [];
+  if (!isInline && config.layout.safeArea !== "none") {
+    safeAreaEdges = isTopPosition ? ["top"] : ["bottom"];
+  }
+  // The cards follow the arrangement of the region, also when `style` changes it.
+  const { display, flexDirection, alignItems, gap } = containerStyle;
+  const listStyle: PrimitiveStyle = { display, flexDirection, alignItems, gap };
   let toastAnimation: string | undefined;
   if (!reducedMotion) {
     if (isExiting) {
@@ -401,10 +411,7 @@ export function Toast(props: ToastProps): ReactElement | null {
   }
 
   const hasAssertive = activeQueue.visible.some((item) => item.tone === "danger");
-  const usePortal =
-    props.items !== undefined &&
-    props.style?.position !== "relative" &&
-    props.style?.position !== "static";
+  const usePortal = props.items !== undefined && !isInline;
 
   const toastRegion = (
     <Box
@@ -423,51 +430,58 @@ export function Toast(props: ToastProps): ReactElement | null {
       tabIndex={-1}
       testId={props.testId}
     >
-      {activeQueue.visible.map((item, idx) => {
-        const entry = activeQueue.entryMap.get(item.id);
-        const actionLabel = entry?.actionLabel ?? props.actionLabel;
-        const undoLabel =
-          entry?.onUndo !== undefined ? (entry.undoLabel ?? messages.undo) : undefined;
-        const isDismissible = (entry?.dismissible ?? props.dismissible) !== false;
-        const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
-        const currentRemaining = remainingById[item.id] ?? item.durationMs;
-        const remainingPercent = hasFiniteDuration
-          ? Math.max(0, Math.min(100, (currentRemaining / item.durationMs) * 100))
-          : 0;
+      <SafeAreaPrimitive edges={safeAreaEdges} style={listStyle}>
+        {activeQueue.visible.map((item, idx) => {
+          const entry = activeQueue.entryMap.get(item.id);
+          const actionLabel = entry?.actionLabel ?? props.actionLabel;
+          const undoLabel =
+            entry?.onUndo !== undefined ? (entry.undoLabel ?? messages.undo) : undefined;
+          const isDismissible = (entry?.dismissible ?? props.dismissible) !== false;
+          const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
+          const currentRemaining = remainingById[item.id] ?? item.durationMs;
+          const remainingPercent = hasFiniteDuration
+            ? Math.max(0, Math.min(100, (currentRemaining / item.durationMs) * 100))
+            : 0;
 
-        return (
-          <ToastCard
-            actionLabel={actionLabel}
-            entry={entry}
-            focusRingShadow={focusRingShadow}
-            isDismissible={isDismissible}
-            isRtl={isRtl}
-            isTopPosition={isTopPosition}
-            item={item}
-            key={item.id}
-            onActionPress={handleActionPress}
-            onDismiss={handleDismiss}
-            onFocusWithinChange={handleFocusWithinChange}
-            onPauseChange={setPointerHolding}
-            onUndoPress={handleUndoPress}
-            paused={paused}
-            reducedMotion={reducedMotion}
-            remainingPercent={remainingPercent}
-            stackIndex={idx}
-            stacked={isStacked}
-            testId={props.testId}
-            toastAnimation={toastAnimation}
-            undoLabel={undoLabel}
-            useGpuCountdown={useGpuCountdown}
-          />
-        );
-      })}
+          return (
+            <ToastCard
+              actionLabel={actionLabel}
+              entry={entry}
+              focusRingShadow={focusRingShadow}
+              isDismissible={isDismissible}
+              isRtl={isRtl}
+              isTopPosition={isTopPosition}
+              item={item}
+              key={item.id}
+              onActionPress={handleActionPress}
+              onDismiss={handleDismiss}
+              onFocusWithinChange={handleFocusWithinChange}
+              onPauseChange={setPointerHolding}
+              onUndoPress={handleUndoPress}
+              paused={paused}
+              reducedMotion={reducedMotion}
+              remainingPercent={remainingPercent}
+              stackIndex={idx}
+              stacked={isStacked}
+              testId={props.testId}
+              toastAnimation={toastAnimation}
+              undoLabel={undoLabel}
+              useGpuCountdown={useGpuCountdown}
+            />
+          );
+        })}
+      </SafeAreaPrimitive>
     </Box>
   );
 
   if (usePortal) {
     return (
-      <PortalPrimitive disabled={props.portalDisabled} layer={config.layout.zIndex.toast} visible>
+      <PortalPrimitive
+        disabled={props.portalDisabled}
+        layer={config.layout.zIndex.toast}
+        passThrough
+        visible
+      >
         {toastRegion}
       </PortalPrimitive>
     );

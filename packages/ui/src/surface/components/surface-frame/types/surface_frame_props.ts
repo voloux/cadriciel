@@ -22,6 +22,11 @@ export interface SurfaceFrameProps {
    * on.
    */
   readonly distinct?: boolean | undefined;
+  /**
+   * Set it on bars that content scrolls behind. The tints of dark themes let that content show
+   * through otherwise. Glass keeps blurring what is behind it.
+   */
+  readonly opaque?: boolean | undefined;
   readonly radius?: number | undefined;
   readonly padding?: number | undefined;
   readonly pointerAngle?: number | undefined;

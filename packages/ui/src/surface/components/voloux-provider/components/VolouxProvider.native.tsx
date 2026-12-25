@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 
 import {
@@ -6,6 +6,9 @@ import {
   LiveAnnouncerController,
   NativeFlowContext,
   NativeFlowResolver,
+  NativeOverlayContext,
+  NativeOverlayController,
+  NativeOverlayOutlet,
   NativeViewportContext,
   useMvcController,
 } from "@voloux/ui/core";
@@ -60,6 +63,9 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
   const reducedTransparency = props.reducedTransparency ?? systemReducedTransparency;
   const direction = useResolvedDirection(resolvedConfig.layout.direction);
   const announcerController = LiveAnnouncerController.getShared();
+  // oxlint-disable-next-line react/hook-use-state -- Controller instance is initialized once per mount and never replaced.
+  const [ownOverlays] = useState(() => new NativeOverlayController());
+  const parentOverlays = useContext(NativeOverlayContext);
 
   const { scheme: propScheme } = props;
   const setScheme = useCallback(
@@ -118,6 +124,7 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     <View style={rootViewStyle} testID={props.testID}>
       {parentCtx === null ? <LiveAnnouncerRegion controller={announcerController} /> : null}
       <NativeFlowContext value={flow}>{props.children}</NativeFlowContext>
+      {parentOverlays === null ? <NativeOverlayOutlet controller={ownOverlays} /> : null}
     </View>
   );
 
@@ -137,7 +144,11 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
           <ConcentricRadiusContext value={null}>
             <SurfaceBackdropContext value={null}>
               <InheritedTextStyleContext value={rootTextStyle}>
-                <NativeViewportContext value={viewport}>{wrappedI18n}</NativeViewportContext>
+                <NativeViewportContext value={viewport}>
+                  <NativeOverlayContext value={parentOverlays ?? ownOverlays}>
+                    {wrappedI18n}
+                  </NativeOverlayContext>
+                </NativeViewportContext>
               </InheritedTextStyleContext>
             </SurfaceBackdropContext>
           </ConcentricRadiusContext>

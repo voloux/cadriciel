@@ -334,6 +334,13 @@ Boxes get the same pointer events as on the web: they bubble, know where the box
 - **Tooltips and hover cards** open while a finger rests on their trigger, as in a browser on a phone.
 - **Reordering:** Lists and boards do not scroll by themselves on React Native when an item is dragged to their edge.
 
+### Notifications and Dialogs on React Native
+
+Dialogs, menus, and popovers open in a `Modal`, which takes every touch while it is open. A `Toast` does not: the root `VolouxProvider` draws it above the app, so the screen below stays usable and the keyboard stays open. While a dialog is open, its toasts move into that dialog.
+
+- **A `Modal` of your own** covers the notifications. Put a `NativeOverlayOutlet` from `@voloux/ui/core` in it to show them there. Its [README](../../packages/ui/src/core/native-overlay/README.md) has an example.
+- **Refs:** Components pass on views, not elements of a browser. Views are instances of `HTMLElement` since React Native 0.82, but only have a few of its members. Tell them apart with `BrowserNodeGuard` from `@voloux/ui/core`.
+
 ## Electron Desktop Integration
 
 `@voloux/ui` exports a dedicated `"electron"` package condition across `@voloux/ui`, `@voloux/ui/motion`, `@voloux/ui/surface`, and `@voloux/ui/primitives`. All 126 components run cleanly under Electron's security defaults (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`) and over `file://` or custom protocol origins.

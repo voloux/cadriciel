@@ -192,6 +192,42 @@ await describe("SwipeableRow", async () => {
     }
   });
 
+  await it("offers its actions to a resting mouse, not to a finger or beside a swiped row", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          SwipeableRow,
+          {
+            testId: "row",
+            trailingActions: [{ id: "delete", label: "Delete", onAction: (): void => undefined }],
+          },
+          "Quarterly report",
+        ),
+      ),
+    );
+    const isTrayShown = (): boolean => tree.query('[data-testid="row-hover-tray"]') !== null;
+    const send = (type: string, pointerType: string, clientX = 0): void => {
+      act(() => {
+        const init = { bubbles: true, buttons: 1, clientX, pointerId: 1, pointerType };
+        tree.getByTestId("row").dispatchEvent(new PointerEvent(type, init));
+      });
+    };
+    try {
+      send("pointerover", "touch");
+      assert.equal(isTrayShown(), false);
+      send("pointerout", "touch");
+      send("pointerover", "mouse");
+      assert.equal(isTrayShown(), true);
+      send("pointerdown", "mouse", 100);
+      send("pointermove", "mouse", 60);
+      assert.equal(isTrayShown(), false);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("renders cleanly in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

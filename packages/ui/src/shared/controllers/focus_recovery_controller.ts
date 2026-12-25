@@ -1,4 +1,4 @@
-import { InputModalityController } from "@voloux/ui/core";
+import { BrowserNodeGuard, InputModalityController } from "@voloux/ui/core";
 import { FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "./dom_interaction_controller.js";
@@ -82,7 +82,7 @@ export class FocusRecoveryController {
 
   readonly #handleFocusIn = (event: FocusEvent): void => {
     const origin = event.relatedTarget;
-    if (!(origin instanceof Node) || this.#container?.contains(origin) !== true) {
+    if (!BrowserNodeGuard.isNode(origin) || this.#container?.contains(origin) !== true) {
       this.#cameFrom = origin;
     }
     this.#remember();

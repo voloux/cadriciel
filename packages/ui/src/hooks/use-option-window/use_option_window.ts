@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import { ViewportWindowController } from "@voloux/ui/core";
 
+import { DomInteractionController } from "../../shared/controllers/dom_interaction_controller.js";
 import { useActiveOptionScroll } from "../use-active-option-scroll/index.js";
 
 import type { ScrollMetrics } from "@voloux/ui/primitives";
@@ -46,7 +47,7 @@ export function useOptionWindow(input: OptionWindowInput): OptionWindow {
       scrollTop,
     });
     setScrollTop(nextScrollTop);
-    Reflect.set(node, "scrollTop", nextScrollTop);
+    DomInteractionController.scrollToOffset(node, nextScrollTop);
   }, [activeIndex, isWindowed, pitch, scrollTop, viewportHeight]);
 
   useActiveOptionScroll({ activeOptionId, containerRef, scrollToOption });

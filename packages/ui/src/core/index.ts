@@ -1,3 +1,4 @@
+export { BrowserNodeGuard } from "./browser-node/index.js";
 export {
   composeEventHandlers,
   composeRefs,
@@ -80,6 +81,12 @@ export {
   NativeViewportContext,
   SCREEN_FLOW,
 } from "./native-style/index.js";
+export {
+  NativeOverlayContext,
+  NativeOverlayController,
+  NativeOverlayModel,
+  NativeOverlayOutlet,
+} from "./native-overlay/index.js";
 export {
   NativeScrollAreaController,
   NativeTouchController,
@@ -209,6 +216,11 @@ export type {
   NativeViewport,
   NormalizedNativeStyle,
 } from "./native-style/index.js";
+export type {
+  NativeOverlay,
+  NativeOverlayOutletProps,
+  NativeOverlayState,
+} from "./native-overlay/index.js";
 export type {
   NativeScrollArea,
   NativeScrollAreaHandlers,

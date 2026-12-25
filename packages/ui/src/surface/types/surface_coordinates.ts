@@ -24,6 +24,8 @@ export interface SurfaceCoordinates {
    * when it would disappear there, unless a border or a shadow already draws the part's shape.
    */
   readonly distinct?: boolean | undefined;
+  /** Hides content that scrolls behind the surface. Glass blurs it instead. */
+  readonly opaque?: boolean | undefined;
   readonly scheme: "light" | "dark";
   readonly reducedTransparency?: boolean | undefined;
   readonly pointerAngle?: number | undefined;

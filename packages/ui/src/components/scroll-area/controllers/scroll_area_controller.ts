@@ -1,4 +1,4 @@
-import { PresentationController } from "@voloux/ui/core";
+import { BrowserNodeGuard, PresentationController } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -116,7 +116,7 @@ export class ScrollAreaController extends PresentationController<ScrollAreaState
         ? globalThis.ResizeObserver
         : undefined;
 
-    if (ResizeObserverCtor !== undefined && element instanceof Element) {
+    if (ResizeObserverCtor !== undefined && BrowserNodeGuard.isElement(element)) {
       const observer = new ResizeObserverCtor(measureEdges);
       observer.observe(element);
       return (): void => {

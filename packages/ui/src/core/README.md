@@ -1,6 +1,6 @@
 # `@voloux/ui` Core Subsystem
 
-Hosts twenty-four headless state machines, `MVC` base classes, desktop Electron bridges, formatting helpers, and geometry solvers shared across every platform. Entrypoint: `@voloux/ui/core`.
+Hosts twenty-six headless state machines, `MVC` base classes, desktop Electron bridges, formatting helpers, and geometry solvers shared across every platform. Entrypoint: `@voloux/ui/core`.
 
 ## Usage
 
@@ -17,6 +17,7 @@ import { AccessibilityMapper, BaseController, BaseModel, BaseStyleResolver } fro
 | `BaseModel`                  | Model                                         |
 | `BaseStyleResolver`          | Style resolver                                |
 | `BaseView`                   | View                                          |
+| `BrowserNodeGuard`           | Component or class                            |
 | `CalendarGridBuilder`        | Component or class                            |
 | `ChartScaleEngine`           | Component or class                            |
 | `CollectionController`       | Controller                                    |
@@ -32,7 +33,7 @@ import { AccessibilityMapper, BaseController, BaseModel, BaseStyleResolver } fro
 | `ElectronBridgeController`   | Controller                                    |
 | `FloatingPositionController` | Controller                                    |
 | `FormFieldController`        | Controller                                    |
-| Additional exports           | 95 additional symbols in the subsystem barrel |
+| Additional exports           | 99 additional symbols in the subsystem barrel |
 
 _Source: `packages/ui/src/core/index.ts`._
 

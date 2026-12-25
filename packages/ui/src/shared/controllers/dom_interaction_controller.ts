@@ -1,4 +1,9 @@
-import { InputModalityController, InputModalityModel } from "@voloux/ui/core";
+import {
+  BrowserNodeGuard,
+  InputModalityController,
+  InputModalityModel,
+  NodeBoundsReader,
+} from "@voloux/ui/core";
 import {
   DragOwnershipController,
   FocusScopePrimitiveController,
@@ -17,7 +22,7 @@ export class DomInteractionController {
       "ownerDocument" in referenceNode
     ) {
       const ownerDoc: unknown = Reflect.get(referenceNode, "ownerDocument");
-      if (DomInteractionController.#isDocumentLike(ownerDoc)) {
+      if (BrowserNodeGuard.isDocument(ownerDoc)) {
         return ownerDoc;
       }
     }
@@ -147,10 +152,15 @@ export class DomInteractionController {
 
   /** Moves a scroll area back to its top, in browsers and on React Native. */
   static scrollToTop(node: unknown): void {
+    DomInteractionController.scrollToOffset(node, 0);
+  }
+
+  /** Scrolls an area to a distance in pixels from its top, in browsers and on React Native. */
+  static scrollToOffset(node: unknown, offset: number): void {
     if (typeof node === "object" && node !== null && "scrollTo" in node) {
       const { scrollTo } = node;
       if (typeof scrollTo === "function") {
-        scrollTo.call(node, { top: 0, y: 0, animated: false });
+        scrollTo.call(node, { top: offset, y: offset, animated: false });
       }
     }
   }
@@ -165,26 +175,48 @@ export class DomInteractionController {
     }
   }
 
-  /** Finds an element in the document or shadow root that `referenceNode` belongs to. */
-  static findElementById(id: string, referenceNode: unknown): Element | null {
-    if (!DomInteractionController.isHtmlElement(referenceNode)) {
-      return null;
-    }
-    const root = referenceNode.getRootNode();
-    const getElementById: unknown = Reflect.get(root, "getElementById");
-    const found: unknown =
-      typeof getElementById === "function" ? Reflect.apply(getElementById, root, [id]) : null;
-    return DomInteractionController.#isElementLike(found) ? found : null;
+  /**
+   * Finds an element in the document or shadow root that `referenceNode` belongs to, and views of
+   * React Native from version 0.82 on.
+   */
+  static findElementById(id: string, referenceNode: unknown): object | null {
+    const root = DomInteractionController.#call(referenceNode, "getRootNode");
+    const found = DomInteractionController.#call(root, "getElementById", id);
+    return typeof found === "object" ? found : null;
   }
 
-  /** Scrolls as little as needed to show the whole element. Does nothing on React Native. */
+  /**
+   * Scrolls as little as needed to show the whole element. React Native scrolls to views in
+   * vertical scroll areas, from version 0.82 on.
+   */
   static scrollIntoView(node: unknown): void {
-    if (typeof node === "object" && node !== null && "scrollIntoView" in node) {
-      const candidate = node.scrollIntoView;
-      if (typeof candidate === "function") {
-        candidate.call(node, { block: "nearest" });
-      }
+    if (typeof node !== "object" || node === null) {
+      return;
     }
+    if ("scrollIntoView" in node) {
+      DomInteractionController.#call(node, "scrollIntoView", { block: "nearest" });
+      return;
+    }
+    let area: unknown = Reflect.get(node, "parentElement");
+    while (typeof area === "object" && area !== null && !("scrollTo" in area)) {
+      area = Reflect.get(area, "parentElement");
+    }
+    const bounds = NodeBoundsReader.read(node);
+    const view = NodeBoundsReader.read(area);
+    if (typeof area !== "object" || area === null || bounds === null || view === null) {
+      return;
+    }
+    const distance = Math.min(bounds.top - view.top, Math.max(0, bounds.bottom - view.bottom));
+    const scrollTop: unknown = Reflect.get(area, "scrollTop");
+    if (distance !== 0 && typeof scrollTop === "number") {
+      DomInteractionController.scrollToOffset(area, scrollTop + distance);
+    }
+  }
+
+  static #call(node: unknown, name: string, argument?: unknown): unknown {
+    const method: unknown =
+      typeof node === "object" && node !== null ? Reflect.get(node, name) : undefined;
+    return typeof method === "function" ? Reflect.apply(method, node, [argument]) : undefined;
   }
 
   /**
@@ -226,8 +258,7 @@ export class DomInteractionController {
 
   /** `false` for React Native nodes, which look like elements but cannot be searched or observed. */
   static isHtmlElement(value: unknown): value is HTMLElement {
-    const htmlElementCtor: unknown = Reflect.get(globalThis, "HTMLElement");
-    return typeof htmlElementCtor === "function" && value instanceof htmlElementCtor;
+    return BrowserNodeGuard.isHtmlElement(value);
   }
 
   static isConnectedElement(node: unknown): boolean {
@@ -433,17 +464,6 @@ export class DomInteractionController {
 
   static #isHostDocument(value: Document | null | undefined): value is Document {
     return value !== undefined && value !== null;
-  }
-
-  static #isDocumentLike(value: unknown): value is Document {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "addEventListener" in value &&
-      "removeEventListener" in value &&
-      "nodeType" in value &&
-      Reflect.get(value, "nodeType") === 9
-    );
   }
 
   static #isElementLike(value: unknown): value is Element {

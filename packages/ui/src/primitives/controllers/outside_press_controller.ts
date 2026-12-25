@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, BrowserNodeGuard } from "@voloux/ui/core";
 
 import { OutsidePressModel } from "../models/outside_press_model.js";
 
@@ -41,28 +41,15 @@ export class OutsidePressController extends BaseController<OutsidePressState, Ou
     path: readonly unknown[],
     ref: RefObject<unknown> | ReadonlyArray<RefObject<unknown>>,
   ): { readonly inside: boolean; readonly hasMountedNode: boolean } {
-    const nodeCtor: unknown = Reflect.get(globalThis, "Node");
     const refs: ReadonlyArray<RefObject<unknown>> = Array.isArray(ref) ? ref : [ref];
     let hasMountedNode = false;
 
     for (const item of refs) {
       const container = item.current;
-      if (
-        typeof nodeCtor === "function" &&
-        container instanceof nodeCtor &&
-        "contains" in container
-      ) {
+      if (BrowserNodeGuard.isNode(container)) {
         hasMountedNode = true;
-        const containsFn: unknown = Reflect.get(container, "contains");
         for (const pathItem of path) {
-          if (pathItem === container) {
-            return { inside: true, hasMountedNode: true };
-          }
-          if (
-            pathItem instanceof nodeCtor &&
-            typeof containsFn === "function" &&
-            Reflect.apply(containsFn, container, [pathItem]) === true
-          ) {
+          if (BrowserNodeGuard.isNode(pathItem) && container.contains(pathItem)) {
             return { inside: true, hasMountedNode: true };
           }
         }
@@ -88,8 +75,7 @@ export class OutsidePressController extends BaseController<OutsidePressState, Ou
     target: unknown,
     ref: RefObject<unknown> | ReadonlyArray<RefObject<unknown>>,
   ): boolean {
-    const nodeCtor: unknown = Reflect.get(globalThis, "Node");
-    if (typeof nodeCtor !== "function" || !(target instanceof nodeCtor)) {
+    if (!BrowserNodeGuard.isNode(target)) {
       return false;
     }
     const { inside, hasMountedNode } = OutsidePressController.isPathInsideRefs([target], ref);

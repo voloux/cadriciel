@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { ConfigController } from "@voloux/ui/config";
 import { VolouxProvider } from "@voloux/ui/surface";
+import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   Toast,
@@ -12,6 +14,23 @@ import {
   ToastModel,
   ToastPositionStyleResolver,
 } from "../../../../dist/components/toast/index.js";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
+function drawToast(safeArea: "auto" | "none", style?: PrimitiveStyle): string {
+  return DomTestController.renderSsr(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated", layout: { safeArea } } },
+      createElement(Toast, {
+        items: [{ id: "t1", title: "Saved" }],
+        portalDisabled: true,
+        position: "bottom-center",
+        style,
+      }),
+    ),
+  );
+}
 
 await describe("Toast", async () => {
   await it("renders stacked items, respects maxVisible, and supports dismiss and undo actions", () => {
@@ -239,6 +258,25 @@ await describe("Toast", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("keeps its distance to the window, and stays in the page with a relative position", () => {
+    const tokens = TokenCompilerController.compile(
+      ConfigController.resolve({ preset: "elevated" }),
+    );
+    const centered = ToastPositionStyleResolver.resolve({ tokens, position: "top-center" });
+    assert.equal(centered.maxWidth, "min(420px, calc(100vw - 32px))");
+    assert.equal(centered.width, "max-content");
+
+    const floating = drawToast("auto");
+    assert.ok(floating.includes("translateX(-50%)"));
+    assert.ok(floating.includes("env(safe-area-inset-bottom"));
+    assert.ok(!floating.includes("env(safe-area-inset-top"));
+    assert.ok(!drawToast("none").includes("env(safe-area-inset"));
+
+    const inline = drawToast("auto", { position: "relative" });
+    assert.ok(!inline.includes("translateX(-50%)"));
+    assert.ok(!inline.includes("env(safe-area-inset"));
   });
 
   await it("deduplicates toast items by id and invokes inline onUndo", () => {
