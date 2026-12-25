@@ -21,6 +21,8 @@ export class PressablePrimitiveController extends BaseController<
   PressablePrimitiveModel
 > {
   static readonly LONG_PRESS_MS = PressablePrimitiveModel.LONG_PRESS_MS;
+  /** An element without a box: its content takes part in the layout around it. */
+  static readonly PASSIVE_STYLE = { display: "contents" } as const;
 
   #longPressTimer: ReturnType<typeof setTimeout> | null = null;
 

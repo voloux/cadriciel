@@ -43,7 +43,14 @@ export interface PressablePrimitiveProps {
   readonly className?: string | undefined;
   readonly dataAttributes?: Readonly<Record<string, string | undefined>> | undefined;
   readonly translate?: "yes" | "no" | undefined;
+  /** Draws this element instead of a button or a link, with the content of the pressable. */
   readonly render?: SlotRenderProp | undefined;
+  /**
+   * Steps aside: the element has no box, no role, no tab stop, and hears no presses, as if only its
+   * content were there. For content that may turn out to be a control. Pass `render` as well, so
+   * that the content stays mounted when this changes.
+   */
+  readonly passive?: boolean | undefined;
   readonly testId?: string | undefined;
   readonly suppressDefaultFocusRing?: boolean | undefined;
   /** Placement of the default focus ring. Default: `"outside"`. */

@@ -4,8 +4,15 @@ export { MinimumWidth } from "./components/minimum-width/index.js";
 export { NoJitterLabel } from "./components/no-jitter-label/index.js";
 export { PressTarget } from "./components/press-target/index.js";
 export { TextSlot, TextSlotController, TextSlotModel } from "./components/text-slot/index.js";
+export {
+  TriggerContent,
+  TriggerController,
+  TriggerSlot,
+  useTrigger,
+} from "./components/trigger-slot/index.js";
 export { AdaptivePresentationController } from "./controllers/adaptive_presentation_controller.js";
 export { BodyScrollLockController } from "./controllers/body_scroll_lock_controller.js";
+export { ControlAttributesController } from "./controllers/control_attributes_controller.js";
 export { DomInteractionController } from "./controllers/dom_interaction_controller.js";
 export { DoubleTapController } from "./controllers/double_tap_controller.js";
 export { EdgeScrollController } from "./controllers/edge_scroll_controller.js";
@@ -52,6 +59,12 @@ export type { IconSlotProps, IconSlotState } from "./components/icon-slot/index.
 export type { MinimumWidthProps } from "./components/minimum-width/index.js";
 export type { PressTargetProps } from "./components/press-target/index.js";
 export type { TextSlotProps, TextSlotState } from "./components/text-slot/index.js";
+export type {
+  ResolvedTrigger,
+  TriggerContentProps,
+  TriggerKind,
+  TriggerSlotProps,
+} from "./components/trigger-slot/index.js";
 export type { AdaptivePresentationInput } from "./types/adaptive_presentation_input.js";
 export type { AdaptivePresentationMode } from "./types/adaptive_presentation_mode.js";
 export type { AnchoredPanelOptions } from "./types/anchored_panel_options.js";

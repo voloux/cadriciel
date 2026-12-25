@@ -8,6 +8,8 @@ const EXPECTED_CORE_EXPORTS = [
   "composeRefs",
   "isComposingKeyEvent",
   "mergeProps",
+  "ControlScopeContext",
+  "useControlRegistration",
   "DataTableController",
   "DataTableModel",
   "DevDiagnosticsController",

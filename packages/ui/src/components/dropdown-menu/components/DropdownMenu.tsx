@@ -1,28 +1,14 @@
-import {
-  isValidElement,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
-import {
-  Box,
-  MeasuredView,
-  PortalPrimitive,
-  PressablePrimitive,
-  SlotPrimitive,
-  useOutsidePress,
-} from "@voloux/ui/primitives";
+import { Box, MeasuredView, PortalPrimitive, useOutsidePress } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxContext, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
+import { ControlAttributesController, TriggerSlot, useTrigger } from "../../../shared/index.js";
 import { defaultDropdownMenuAnchorRect } from "../constants/default_dropdown_menu_anchor_rect.js";
 import { defaultDropdownMenuFloatingRect } from "../constants/default_dropdown_menu_floating_rect.js";
 import { DropdownMenuController } from "../controllers/dropdown_menu_controller.js";
@@ -69,6 +55,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
   const openingPress = useOpeningPress();
+  const hasPressedRef = useRef(false);
   const [dragSelectActive, setDragSelectActive] = useState(false);
   const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
 
@@ -145,7 +132,12 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
       readonly clientX?: number | undefined;
       readonly clientY?: number | undefined;
     }): void => {
-      if (!openOnPointerDown || isDisabled || isOpen) {
+      if (
+        !openOnPointerDown ||
+        isDisabled ||
+        isOpen ||
+        ControlAttributesController.hasDisabledControl(containerRef.current)
+      ) {
         return;
       }
       if (event.button !== undefined && event.button !== 0) {
@@ -191,6 +183,12 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   );
 
   const handleToggle = useCallback((): void => {
+    // Holds until the event that has led here is over. The key that presses the trigger comes to the
+    // element around it as well.
+    hasPressedRef.current = true;
+    queueMicrotask(() => {
+      hasPressedRef.current = false;
+    });
     if (openingPress.consumeClick() || isDisabled) {
       return;
     }
@@ -202,6 +200,12 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
   const handleTriggerKeyDown = useCallback(
     (event: DropdownMenuTriggerKeyEvent): void => {
       if (
+        hasPressedRef.current ||
+        ControlAttributesController.hasDisabledControl(containerRef.current)
+      ) {
+        return;
+      }
+      if (
         !isDisabled &&
         !isOpen &&
         (event.key === "ArrowDown" ||
@@ -209,6 +213,8 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
           event.key === "Enter" ||
           event.key === " ")
       ) {
+        // The click that a browser makes of the key would close the menu again.
+        event.preventDefault();
         if (setOpen(true, "trigger-press", event)) {
           controller.handleTriggerKeyDown(event);
         }
@@ -271,31 +277,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
 
   // The panel only exists while it is open or closing.
   const controlledId = presence.isMounted ? menuId : undefined;
-  const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
-  const triggerIsInteractive =
-    isValidElement(trigger) &&
-    (!triggerIsDomElement || trigger.type === "button" || trigger.type === "a");
-  const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
-  const triggerSlotProps = triggerIsDomElement
-    ? {
-        "aria-controls": controlledId,
-        "aria-expanded": isOpen,
-        "aria-haspopup": "menu",
-        "data-testid": triggerTestId,
-        onClick: handleToggle,
-      }
-    : {
-        ariaControls: controlledId,
-        ariaExpanded: isOpen,
-        ariaHasPopup: "menu",
-        testId: triggerTestId,
-        onPress: handleToggle,
-        "aria-controls": controlledId,
-        "aria-expanded": isOpen,
-        "aria-haspopup": "menu",
-        "data-testid": triggerTestId,
-        onClick: handleToggle,
-      };
+  const resolvedTrigger = useTrigger(trigger);
 
   return (
     <Box id={id} ref={containerRef} style={containerStyle} testId={testId}>
@@ -307,32 +289,18 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
           onPointerDown={handleTriggerPointerDown}
           style={{ display: "inline-flex" }}
         >
-          {triggerIsInteractive ? (
-            <SlotPrimitive ref={ref} slotProps={triggerSlotProps}>
-              {trigger}
-            </SlotPrimitive>
-          ) : (
-            <PressablePrimitive
-              ariaControls={controlledId}
-              ariaExpanded={isOpen}
-              ariaHasPopup="menu"
-              ariaLabel={ariaLabel}
-              disabled={isDisabled}
-              onPress={handleToggle}
-              ref={ref}
-              style={{
-                display: "inline-flex",
-                padding: 0,
-                margin: 0,
-                borderWidth: 0,
-                backgroundColor: "transparent",
-              }}
-              testId={triggerTestId}
-              type="button"
-            >
-              {trigger}
-            </PressablePrimitive>
-          )}
+          <TriggerSlot
+            ariaControls={controlledId}
+            ariaExpanded={isOpen}
+            ariaHasPopup="menu"
+            // A control has a name of its own. The label is for the menu then.
+            ariaLabel={resolvedTrigger.kind === "content" ? ariaLabel : undefined}
+            disabled={isDisabled}
+            onPress={handleToggle}
+            ref={ref}
+            testId={testId !== undefined ? `${testId}-trigger` : undefined}
+            trigger={resolvedTrigger}
+          />
         </Box>
       </MeasuredView>
 

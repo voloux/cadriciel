@@ -1,7 +1,12 @@
 import { useCallback, useContext, useMemo } from "react";
 import { Pressable } from "react-native";
 
-import { NativeFlowContext, NativeFlowResolver, useMvcController } from "@voloux/ui/core";
+import {
+  NativeFlowContext,
+  NativeFlowResolver,
+  useControlRegistration,
+  useMvcController,
+} from "@voloux/ui/core";
 import { useHaptics } from "@voloux/ui/motion";
 
 import { useSurfaceVariables } from "../../../hooks/use-surface-variables/index.js";
@@ -17,6 +22,7 @@ import type { InteractiveSurfaceProps } from "../types/interactive_surface_props
 import type { InteractiveSurfaceState } from "../types/interactive_surface_state.js";
 
 export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement {
+  useControlRegistration();
   const { config, activeTokens } = useVolouxContext();
   const [surfaceState, surfaceController] = useMvcController<
     InteractiveSurfaceState,

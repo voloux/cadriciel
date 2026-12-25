@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { act, createElement } from "react";
+import { act, createElement, useEffect } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
 import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
 import { PressablePrimitive } from "../../../../../dist/primitives/components/pressable-primitive/index.web.js";
+
+import type { ReactElement } from "react";
 
 await describe("PressablePrimitive", async () => {
   await it("handles click, keyboard Enter/Space, ariaDisabled, and href", () => {
@@ -146,6 +148,52 @@ await describe("PressablePrimitive", async () => {
       assert.equal(btn.getAttribute("data-vx-focus-ring"), "outside");
       assert.equal(pSuppressed.getAttribute("data-vx-focus-ring"), null);
       assert.equal(tree.getByTestId("p-inside").getAttribute("data-vx-focus-ring"), "inside");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("steps aside while it is passive, without mounting its content again", () => {
+    let mounts = 0;
+    let presses = 0;
+    function useContent(): string {
+      useEffect(() => {
+        mounts += 1;
+      }, []);
+      return "Content";
+    }
+    const onPress = (): void => {
+      presses += 1;
+    };
+    const draw = (passive: boolean): ReactElement =>
+      createElement(
+        PressablePrimitive,
+        { onPress, passive, render: createElement("span"), role: "button", tabIndex: 0 },
+        createElement(useContent),
+      );
+
+    const tree = DomTestController.renderWeb(draw(false));
+    try {
+      const element = tree.query("span");
+      assert.ok(element !== null);
+      assert.equal(element.getAttribute("role"), "button");
+      assert.equal(element.tabIndex, 0);
+      act(() => {
+        element.click();
+      });
+
+      tree.rerender(draw(true));
+      assert.ok(tree.query("span") === element);
+      assert.deepEqual(element.getAttributeNames(), ["style"]);
+      assert.equal(element.style.cssText, "display: contents;");
+      act(() => {
+        element.click();
+      });
+
+      tree.rerender(draw(false));
+      assert.equal(element.getAttribute("role"), "button");
+      assert.equal(presses, 1);
+      assert.equal(mounts, 1);
     } finally {
       tree.unmount();
     }

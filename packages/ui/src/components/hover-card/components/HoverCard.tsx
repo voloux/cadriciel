@@ -1,8 +1,8 @@
-import { isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { GesturePhysicsController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
-import { Box, MeasuredView, PortalPrimitive, SlotPrimitive } from "@voloux/ui/primitives";
+import { Box, MeasuredView, PortalPrimitive } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useVolouxConfig,
@@ -11,7 +11,13 @@ import {
 } from "@voloux/ui/surface";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
-import { ComponentTokenOverrideResolver, DomInteractionController } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  ControlAttributesController,
+  DomInteractionController,
+  TriggerContent,
+  useTrigger,
+} from "../../../shared/index.js";
 import { defaultHoverCardAnchorRect } from "../constants/default_hover_card_anchor_rect.js";
 import { defaultHoverCardCloseDelayMs } from "../constants/default_hover_card_close_delay_ms.js";
 import { defaultHoverCardFloatingRect } from "../constants/default_hover_card_floating_rect.js";
@@ -245,8 +251,11 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     ],
   );
 
+  // Keyboard users can only reach the card through something that takes the focus.
+  const resolvedTrigger = useTrigger(trigger);
+  const isTriggerFocusable = resolvedTrigger.kind !== "content";
   let triggerTabIndex: number | undefined = undefined;
-  if (!isValidElement(trigger)) {
+  if (!isTriggerFocusable) {
     triggerTabIndex = isDisabled ? -1 : 0;
   }
 
@@ -271,49 +280,45 @@ export function HoverCard(props: HoverCardProps): ReactElement {
     return { position: "absolute", left: -cardOffset, top: 0, bottom: 0, width: cardOffset };
   }, [floatingPosition.placement, cardOffset]);
 
-  const triggerIsDomElement = isValidElement(trigger) && typeof trigger.type === "string";
-  const triggerIsInteractive =
-    isValidElement(trigger) &&
-    (!triggerIsDomElement || trigger.type === "button" || trigger.type === "a");
   const triggerTestId = testId !== undefined ? `${testId}-trigger` : undefined;
   const triggerDescribedBy = disclosure.isOpen ? cardId : undefined;
-  const triggerSlotProps = triggerIsDomElement
-    ? { "aria-describedby": triggerDescribedBy, "data-testid": triggerTestId }
-    : {
-        ariaDescribedBy: triggerDescribedBy,
-        testId: triggerTestId,
-        "aria-describedby": triggerDescribedBy,
-        "data-testid": triggerTestId,
-      };
+  const triggerNodeRef = useRef<unknown>(null);
+  const controlAttributes = useMemo(() => new ControlAttributesController(), []);
+  useLayoutEffect(() => {
+    controlAttributes.describe(triggerNodeRef.current, triggerDescribedBy);
+  }, [controlAttributes, triggerDescribedBy]);
 
   return (
     <Box id={id} onKeyDown={handleKeyDown} ref={ref} style={containerStyle} testId={testId}>
-      <MeasuredView measureKey={disclosure.isOpen} onMeasure={handleAnchorMeasure}>
-        {triggerIsInteractive ? (
-          <Box
-            as="span"
-            onBlur={disclosure.handleBlur}
-            onFocus={disclosure.handleFocus}
-            onPointerEnter={disclosure.handleTriggerPointerEnter}
-            onPointerLeave={handleTriggerPointerLeave}
-            style={{ display: "inline-flex" }}
-          >
-            <SlotPrimitive slotProps={triggerSlotProps}>{trigger}</SlotPrimitive>
-          </Box>
-        ) : (
-          <Box
-            ariaDescribedBy={disclosure.isOpen ? cardId : undefined}
-            onBlur={disclosure.handleBlur}
-            onFocus={disclosure.handleFocus}
-            onPointerEnter={disclosure.handleTriggerPointerEnter}
-            onPointerLeave={handleTriggerPointerLeave}
-            style={{ display: "inline-flex" }}
-            tabIndex={triggerTabIndex}
-            testId={testId !== undefined ? `${testId}-trigger` : undefined}
-          >
-            {trigger}
-          </Box>
-        )}
+      <MeasuredView
+        measureKey={disclosure.isOpen}
+        onMeasure={handleAnchorMeasure}
+        ref={triggerNodeRef}
+      >
+        <Box
+          ariaDescribedBy={isTriggerFocusable ? undefined : triggerDescribedBy}
+          as={isTriggerFocusable || resolvedTrigger.isComponent ? "span" : "div"}
+          onBlur={disclosure.handleBlur}
+          onFocus={disclosure.handleFocus}
+          onPointerEnter={disclosure.handleTriggerPointerEnter}
+          onPointerLeave={handleTriggerPointerLeave}
+          ref={resolvedTrigger.attachNode}
+          style={{ display: "inline-flex" }}
+          tabIndex={triggerTabIndex}
+          testId={isTriggerFocusable ? undefined : triggerTestId}
+        >
+          <TriggerContent
+            slotProps={
+              isTriggerFocusable
+                ? {
+                    "data-testid": triggerTestId,
+                    ...(resolvedTrigger.isComponent ? { testId: triggerTestId } : {}),
+                  }
+                : undefined
+            }
+            trigger={resolvedTrigger}
+          />
+        </Box>
       </MeasuredView>
 
       {presence.isMounted ? (

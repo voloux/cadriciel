@@ -15,6 +15,10 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
   /** `parent` is the flow of the container around this one. */
   static resolve(style: NativeFlowStyle = {}, parent: NativeFlow = SCREEN_FLOW): NativeFlow {
     const { display, flexDirection } = style;
+    if (display === "contents") {
+      // The box does not exist, so its children belong to the container around it.
+      return parent;
+    }
     const isFlex = display === "flex" || display === "inline-flex";
     const isGrid = display === "grid" || display === "inline-grid";
     const { alignItems = "stretch", justifyItems = "stretch" } = style;

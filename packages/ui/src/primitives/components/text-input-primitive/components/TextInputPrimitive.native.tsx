@@ -1,7 +1,7 @@
 import { useCallback, useContext, useMemo } from "react";
 import { TextInput } from "react-native";
 
-import { NativeFlowContext, useMvcController } from "@voloux/ui/core";
+import { NativeFlowContext, useControlRegistration, useMvcController } from "@voloux/ui/core";
 import { InheritedTextStyleContext, useSurfaceVariables, VolouxContext } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
@@ -14,6 +14,7 @@ import type { TextInputPrimitiveProps } from "../types/text_input_primitive_prop
 
 export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement {
   const { onChangeText, onKeyDown, onSubmit, value } = props;
+  useControlRegistration();
   const [, controller] = useMvcController(
     () => new TextInputPrimitiveController(value ?? props.defaultValue ?? ""),
   );

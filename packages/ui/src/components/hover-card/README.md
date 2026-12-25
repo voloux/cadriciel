@@ -21,7 +21,7 @@ export function Example() {
 
 | Name             | Type                                                     | Default     | Description                                                              |
 | ---------------- | -------------------------------------------------------- | ----------- | ------------------------------------------------------------------------ |
-| `trigger`        | `ReactNode`                                              | Required    | Anchor element that opens or toggles the floating surface                |
+| `trigger`        | `ReactNode`                                              | Required    | Element that shows the card while it is hovered or has the focus         |
 | `content`        | `ReactNode`                                              | Required    | Floating or panel body content                                           |
 | `open`           | `boolean`                                                | `undefined` | Controlled open visibility state                                         |
 | `defaultOpen`    | `boolean`                                                | `undefined` | Initial open state for uncontrolled usage                                |
@@ -43,6 +43,6 @@ _Source: `packages/ui/src/components/hover-card/types/hover_card_props.ts`._
 
 - **Architecture and state:** Separates state in `HoverCardModel`, behavior in `HoverCardController`, and style resolution in `HoverCardOriginStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.tokens`, `config.layout.zIndex`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="region"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="region"`. A trigger without a control of its own takes the focus, so that the card opens by keyboard as well.
 - **Touch screens:** Opens while a finger rests on the trigger, in browsers and on React Native. Content that has to be pressed belongs in a `Popover`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

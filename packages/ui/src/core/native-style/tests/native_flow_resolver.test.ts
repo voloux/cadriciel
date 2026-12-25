@@ -59,6 +59,12 @@ await describe("NativeFlowResolver", async () => {
     assert.notEqual(ROW, COLUMN);
   });
 
+  await it("leaves the items of a box without a place in the layout to its parent", () => {
+    for (const parent of [ROW, TALL_COLUMN, BLOCK]) {
+      assert.equal(NativeFlowResolver.resolve({ display: "contents" }, parent), parent);
+    }
+  });
+
   await it("hands the writing direction down until a container has one of its own", () => {
     const mirrored = NativeFlowResolver.redirect(SCREEN_FLOW, "rtl");
     assert.equal(mirrored.direction, "rtl");

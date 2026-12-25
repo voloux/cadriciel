@@ -1,7 +1,7 @@
 import { useCallback, useContext, useMemo } from "react";
 import { Linking, Pressable } from "react-native";
 
-import { NativeFlowContext } from "@voloux/ui/core";
+import { NativeFlowContext, useControlRegistration } from "@voloux/ui/core";
 import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
@@ -29,6 +29,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     ariaChecked,
     id,
     testId,
+    passive,
     style,
     onPress,
     onPressIn,
@@ -40,6 +41,9 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     onBlur,
     children,
   } = props;
+
+  const isPassive = passive === true;
+  useControlRegistration(!isPassive);
 
   const isEffectivelyDisabled = PressablePrimitiveController.isEffectivelyDisabled(
     disabled,
@@ -113,6 +117,15 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   );
 
   const accessibilityRole: AccessibilityRole | undefined = a11y.accessibilityRole;
+
+  if (isPassive) {
+    const { PASSIVE_STYLE } = PressablePrimitiveController;
+    return (
+      <Pressable accessible={false} disabled ref={ref} style={PASSIVE_STYLE}>
+        <ContentLayout style={PASSIVE_STYLE}>{children}</ContentLayout>
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable

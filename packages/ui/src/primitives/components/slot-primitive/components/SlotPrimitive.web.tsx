@@ -11,6 +11,7 @@ export function SlotPrimitive(props: SlotPrimitiveProps): ReactElement | null {
   const baseProps: Record<string, unknown> = {
     ...slotProps,
     ...(ref !== undefined ? { ref } : {}),
+    ...(render !== undefined && children !== undefined ? { children } : {}),
   };
 
   if (typeof render === "function") {

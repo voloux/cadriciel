@@ -1,24 +1,8 @@
-import {
-  isValidElement,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
-import {
-  Box,
-  MeasuredView,
-  PortalPrimitive,
-  PressablePrimitive,
-  SlotPrimitive,
-  useOutsidePress,
-} from "@voloux/ui/primitives";
+import { Box, MeasuredView, PortalPrimitive, useOutsidePress } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   SurfaceRecipeController,
@@ -31,7 +15,7 @@ import {
 import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, TriggerSlot, useTrigger } from "../../../shared/index.js";
 import { defaultPopoverAnchorRect } from "../constants/default_popover_anchor_rect.js";
 import { defaultPopoverFloatingRect } from "../constants/default_popover_floating_rect.js";
 import { PopoverController } from "../controllers/popover_controller.js";
@@ -219,32 +203,7 @@ export function Popover(props: PopoverProps): ReactElement {
 
   // The panel only exists while it is open or closing.
   const controlledId = presence.isMounted ? panelId : undefined;
-  const triggerIsDomElement =
-    isValidElement(props.trigger) && typeof props.trigger.type === "string";
-  const triggerIsInteractive =
-    isValidElement(props.trigger) &&
-    (!triggerIsDomElement || props.trigger.type === "button" || props.trigger.type === "a");
-  const triggerTestId = props.testId !== undefined ? `${props.testId}-trigger` : undefined;
-  const slotProps = triggerIsDomElement
-    ? {
-        "aria-controls": controlledId,
-        "aria-expanded": isOpen,
-        "aria-haspopup": "dialog",
-        "data-testid": triggerTestId,
-        onClick: handleToggle,
-      }
-    : {
-        ariaControls: controlledId,
-        ariaExpanded: isOpen,
-        ariaHasPopup: "dialog",
-        testId: triggerTestId,
-        onPress: handleToggle,
-        "aria-controls": controlledId,
-        "aria-expanded": isOpen,
-        "aria-haspopup": "dialog",
-        "data-testid": triggerTestId,
-        onClick: handleToggle,
-      };
+  const trigger = useTrigger(props.trigger);
 
   return (
     <Box
@@ -255,27 +214,14 @@ export function Popover(props: PopoverProps): ReactElement {
       testId={props.testId}
     >
       <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure}>
-        {triggerIsInteractive ? (
-          <SlotPrimitive slotProps={slotProps}>{props.trigger}</SlotPrimitive>
-        ) : (
-          <PressablePrimitive
-            ariaControls={controlledId}
-            ariaExpanded={isOpen}
-            ariaHasPopup="dialog"
-            onPress={handleToggle}
-            style={{
-              display: "inline-flex",
-              padding: 0,
-              margin: 0,
-              borderWidth: 0,
-              backgroundColor: "transparent",
-            }}
-            testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
-            type="button"
-          >
-            {props.trigger}
-          </PressablePrimitive>
-        )}
+        <TriggerSlot
+          ariaControls={controlledId}
+          ariaExpanded={isOpen}
+          ariaHasPopup="dialog"
+          onPress={handleToggle}
+          testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
+          trigger={trigger}
+        />
       </MeasuredView>
 
       {presence.isMounted ? (

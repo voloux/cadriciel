@@ -40,6 +40,7 @@ _Source: `packages/ui/src/components/tooltip/types/tooltip_props.ts`._
 
 - **Architecture and state:** Separates state in `TooltipModel`, behavior in `TooltipController`, and style resolution in `TooltipOriginStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.tooltip`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.textWrapBody` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="tooltip"`.
+- **Triggers of other panels:** A tooltip can stand around the `trigger` of a `Popover`, `DropdownMenu`, or `Collapsible`. A component of your own that only adds something to its child does the same with `MyWrapper.wrapsTrigger = true`.
+- **Accessibility and keyboard support:** Automatically exposes `role="tooltip"`. While it is open, it describes the control inside, next to what else describes it.
 - **Touch screens:** Opens while a finger rests on the element, in browsers and on React Native, and closes when it is lifted.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

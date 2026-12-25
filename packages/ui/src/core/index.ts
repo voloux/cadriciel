@@ -5,6 +5,7 @@ export {
   isComposingKeyEvent,
   mergeProps,
 } from "./composition/index.js";
+export { ControlScopeContext, useControlRegistration } from "./control-scope/index.js";
 export { DataTableController, DataTableModel } from "./data-table/index.js";
 export { DevDiagnosticsController } from "./diagnostics/index.js";
 export {
@@ -127,6 +128,7 @@ export { TreeController, TreeModel } from "./tree/index.js";
 export { TypeaheadController, TypeaheadModel } from "./typeahead/index.js";
 export { UndoRedoController, UndoRedoModel } from "./undo-redo/index.js";
 
+export type { ControlScope } from "./control-scope/index.js";
 export type {
   DataTableColumn,
   DataTableOptions,

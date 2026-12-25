@@ -9,6 +9,10 @@ import { SlotPrimitive } from "../../../../../dist/primitives/components/slot-pr
 
 import type { ReactElement } from "react";
 
+function drawIn(render: ReactElement): string {
+  return DomTestController.renderSsr(createElement(SlotPrimitive, { render }, "Read more"));
+}
+
 await describe("SlotPrimitive", async () => {
   await it("merges slotProps and ref onto a child element and composes event handlers", () => {
     const calls: string[] = [];
@@ -62,6 +66,13 @@ await describe("SlotPrimitive", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("draws its children in the rendered element, unless that has its own", () => {
+    const link = createElement("a", { href: "#docs" });
+    const linkWithText = createElement("a", { href: "#docs" }, "Docs");
+    assert.equal(drawIn(link), '<a href="#docs">Read more</a>');
+    assert.equal(drawIn(linkWithText), '<a href="#docs">Docs</a>');
   });
 
   await it("supports render element, render function, and returns null without a valid element", () => {

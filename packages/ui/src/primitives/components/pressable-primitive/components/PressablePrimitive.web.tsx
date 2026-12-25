@@ -51,6 +51,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     dataAttributes,
     translate,
     render,
+    passive,
     testId,
     suppressDefaultFocusRing,
     focusRing = "outside",
@@ -374,6 +375,18 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     "data-vx-hit-expand": shouldExpandHitTarget ? "true" : undefined,
     "data-vx-pressable": showDefaultFocusRing ? "true" : undefined,
   };
+
+  if (passive === true) {
+    return (
+      <SlotPrimitive
+        ref={assignRef}
+        render={render ?? <span />}
+        slotProps={{ style: PressablePrimitiveController.PASSIVE_STYLE }}
+      >
+        {children}
+      </SlotPrimitive>
+    );
+  }
 
   if (render !== undefined) {
     const slotProps: Record<string, unknown> = {

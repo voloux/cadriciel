@@ -22,6 +22,7 @@ import { AccessibilityMapper, BaseController, BaseModel, BaseStyleResolver } fro
 | `ChartScaleEngine`           | Component or class                            |
 | `CollectionController`       | Controller                                    |
 | `CollectionModel`            | Model                                         |
+| `ControlScopeContext`        | React context                                 |
 | `CurrencyFormatter`          | Component or class                            |
 | `DataTableController`        | Controller                                    |
 | `DataTableModel`             | Model                                         |
@@ -33,6 +34,7 @@ import { AccessibilityMapper, BaseController, BaseModel, BaseStyleResolver } fro
 | `ElectronBridgeController`   | Controller                                    |
 | `FloatingPositionController` | Controller                                    |
 | `FormFieldController`        | Controller                                    |
+| `useControlRegistration`     | Hook                                          |
 | Additional exports           | 99 additional symbols in the subsystem barrel |
 
 _Source: `packages/ui/src/core/index.ts`._

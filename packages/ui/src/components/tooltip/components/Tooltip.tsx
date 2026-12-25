@@ -1,4 +1,13 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { DevDiagnosticsController, useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -12,7 +21,7 @@ import {
 import { CornerRadiusResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
-import { DomInteractionController } from "../../../shared/index.js";
+import { ControlAttributesController, DomInteractionController } from "../../../shared/index.js";
 import { defaultTooltipAnchorRect } from "../constants/default_tooltip_anchor_rect.js";
 import { defaultTooltipFloatingRect } from "../constants/default_tooltip_floating_rect.js";
 import { TooltipGroupContext } from "../context/tooltip_group_context.js";
@@ -79,6 +88,13 @@ export function Tooltip(props: TooltipProps): ReactElement {
     elementRef: contentRef,
   });
   const isExiting = presence.phase === "exiting";
+
+  // A screen reader reads the description of the element that has the focus, not of one around it.
+  const controlRef = useRef<unknown>(null);
+  const controlAttributes = useMemo(() => new ControlAttributesController(), []);
+  useLayoutEffect(() => {
+    controlAttributes.describe(controlRef.current, isOpen ? tooltipId : undefined);
+  }, [controlAttributes, isOpen, tooltipId]);
 
   const handlePointerEnter = useCallback((): void => {
     controller.handleEnter("hover");
@@ -179,7 +195,7 @@ export function Tooltip(props: TooltipProps): ReactElement {
       style={wrapperStyle}
       testId={props.testId}
     >
-      <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure}>
+      <MeasuredView measureKey={isOpen} onMeasure={handleAnchorMeasure} ref={controlRef}>
         {props.children}
       </MeasuredView>
       {presence.isMounted ? (
@@ -256,3 +272,6 @@ export function Tooltip(props: TooltipProps): ReactElement {
     </Box>
   );
 }
+
+// As the trigger of a popover, a tooltip leaves the press to the control inside of it.
+Tooltip.wrapsTrigger = true;

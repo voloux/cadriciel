@@ -124,6 +124,32 @@ Fine-tune brand color fidelity, secondary ink contrast, and global corner roundi
 - **`color.preserveBrandSeed` (`boolean`, default `false`):** Preserve the exact brand hex on `step9` across solid resting and solid selected states, including checked `Switch`, checked `Checkbox`, and active `ToggleButton`. The exact hex also applies to `step11` (active `Tabs`, brand text, and links) whenever it passes text contrast against the surface (`step1`). The active `color.contrast` setting determines compliance, and most presets default to a strict mode; if `voloux-ui audit-contrast` prints a `NOTE` showing a shifted brand color, set `color.contrast` to `"standard"` to preserve it verbatim. Dark brands such as `#000000` or `#122645` are lifted in dark mode so buttons stay visible; set `color.brand.dark` to choose that color yourself.
 - **`geometryScale.radiusMultiplier` (`number`, range `0`–`3`, optional):** Override the active style preset's default corner-radius multiplier (`preset.radiusMultiplier`) directly in configuration. Omit this field to inherit the active style preset's multiplier.
 
+## Triggers of Popovers, Menus, and Collapsible Sections
+
+`Popover`, `DropdownMenu`, `HoverCard`, and `Collapsible` take any content as their `trigger`:
+
+- **Controls:** A `Button`, a `Link`, or a `<button>` opens the panel itself and tells assistive technology whether it is open. A component of your own passes `onPress` on to its control, or `onClick` to a `<button>`.
+- **Other content:** Text, an `Avatar`, or a row of your own gets a button around it, so that it can be pressed and reached by keyboard. In a `Collapsible` it becomes a header with a chevron.
+- **Tooltips:** A `Tooltip` can stand around the trigger or around the whole component. A wrapper of your own that only adds something to its child stays around the trigger as well with `MyWrapper.wrapsTrigger = true`.
+- **React Native:** A control that you build from React Native's own `Pressable` calls `useControlRegistration` from `@voloux/ui/core`. Its [README](../../packages/ui/src/core/control-scope/README.md) has an example.
+
+```tsx
+import { DropdownMenu, IconButton, Tooltip } from "@voloux/ui";
+
+export function SettingsMenu() {
+  return (
+    <DropdownMenu
+      items={[{ id: "profile", label: "Profile" }]}
+      trigger={
+        <Tooltip content="Settings">
+          <IconButton ariaLabel="Settings" icon="gear" />
+        </Tooltip>
+      }
+    />
+  );
+}
+```
+
 ## Configurable Advanced Interactions
 
 Global interaction physics live under the `interaction` axis in `voloux.config.json`. Components and hooks read these settings from `useVolouxConfig()`, so a single config change governs gestures, drag-and-drop, resizing, scrubbing, haptics, and tactile audio across the application.
@@ -334,7 +360,7 @@ Boxes get the same pointer events as on the web: they bubble, know where the box
 
 - **Scroll areas:** React Native lets a `ScrollView` move along while a control inside is dragged. `ScrollArea`, `ScrollViewPrimitive`, and boxes with `overflow: "auto"` stop doing so by themselves. Put `useNativeScrollArea` from `@voloux/ui/core` on a `ScrollView` or `FlatList` of your own that contains a `Slider`, a `SignaturePad`, or anything else that is dragged.
 - **Tooltips and hover cards** open while a finger rests on their trigger, as in a browser on a phone.
-- **Reordering:** Lists and boards do not scroll by themselves on React Native when an item is dragged to their edge.
+- **Reordering:** Before React Native 0.82, lists, boards, and weeks do not scroll by themselves while an item is dragged at their edge.
 
 ### Notifications and Dialogs on React Native
 

@@ -29,9 +29,9 @@ export function Example() {
 | `onSelect`         | `((itemId: string) => void)`                             | `undefined` | Callback invoked when an item or option is selected                      |
 | `align`            | `"start" \| "end"`                                       | `undefined` | Cross-axis alignment of child items                                      |
 | `outsidePressMode` | `"pass-through" \| "consume"`                            | `undefined` | Configures outside press mode behavior                                   |
-| `disabled`         | `boolean`                                                | `undefined` | Disables interaction and applies muted visual styling when `true`        |
+| `disabled`         | `boolean`                                                | `undefined` | Keeps the menu closed and disables its trigger                           |
 | `portalDisabled`   | `boolean`                                                | `undefined` | Renders overlay content inline instead of portaling to the document body |
-| `ariaLabel`        | `string`                                                 | `undefined` | Accessible label exposed to assistive technologies                       |
+| `ariaLabel`        | `string`                                                 | `undefined` | Name of the menu, and of a trigger that is not a control of its own      |
 | `id`               | `string`                                                 | `undefined` | Explicit element identifier used for label association and DOM targeting |
 | `testId`           | `string`                                                 | `undefined` | Stable `data-testid` selector for automated tests                        |
 | `style`            | `PrimitiveStyle`                                         | `undefined` | Inline style overrides merged onto the root element                      |
