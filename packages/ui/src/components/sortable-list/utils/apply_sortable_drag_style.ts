@@ -1,9 +1,16 @@
 export function applySortableDragStyle(node: unknown, transform: string, transition: string): void {
-  if (typeof node === "object" && node !== null && "style" in node) {
-    const styleObj: unknown = node.style;
-    if (typeof styleObj === "object" && styleObj !== null) {
-      Reflect.set(styleObj, "transform", transform);
-      Reflect.set(styleObj, "transition", transition);
-    }
+  if (typeof node !== "object" || node === null) {
+    return;
+  }
+  const style: unknown = Reflect.get(node, "style");
+  if (typeof style === "object" && style !== null) {
+    Reflect.set(style, "transform", transform);
+    Reflect.set(style, "transition", transition);
+    return;
+  }
+  const setNativeProps: unknown = Reflect.get(node, "setNativeProps");
+  if (typeof setNativeProps === "function") {
+    // Views of React Native move without a transition.
+    Reflect.apply(setNativeProps, node, [{ style: { transform } }]);
   }
 }

@@ -35,6 +35,7 @@ export {
 export {
   FloatingPositionController,
   GesturePhysicsController,
+  NodeBoundsReader,
   ViewportWindowController,
 } from "./geometry/index.js";
 export {
@@ -78,6 +79,12 @@ export {
   NativeViewportContext,
   SCREEN_FLOW,
 } from "./native-style/index.js";
+export {
+  NativeScrollAreaController,
+  NativeTouchController,
+  TouchActionResolver,
+  useNativeScrollArea,
+} from "./native-touch/index.js";
 export { OtpController, OtpModel } from "./otp/index.js";
 export { OverlayStackController, OverlayStackModel } from "./overlay-stack/index.js";
 export { RangeController, RangeModel } from "./range/index.js";
@@ -157,6 +164,7 @@ export type {
   FloatingPlacement,
   FloatingPositionOptions,
   FloatingPositionResult,
+  NodeBounds,
   PaginationWindowOptions,
   PinchScaleOptions,
   PinchScaleResult,
@@ -198,6 +206,14 @@ export type {
   NativeViewport,
   NormalizedNativeStyle,
 } from "./native-style/index.js";
+export type {
+  NativeScrollArea,
+  NativeScrollAreaHandlers,
+  NativeTouchEvent,
+  NativeTouchNode,
+  NativeTouchPoint,
+  SwipeDirection,
+} from "./native-touch/index.js";
 export type { OtpChangeResult, OtpOptions, OtpState } from "./otp/index.js";
 export type { OverlayStackRecord } from "./overlay-stack/index.js";
 export type { RangeOptions, RangeState, RangeValues } from "./range/index.js";

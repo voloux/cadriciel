@@ -1,5 +1,5 @@
 import { useContext, useMemo } from "react";
-import { ScrollView, Text } from "react-native";
+import { Text } from "react-native";
 
 import {
   InheritedTextStyleContext,
@@ -15,6 +15,7 @@ import {
 import { VolouxContext } from "../../../context/voloux_context.js";
 import { useSurfaceVariables } from "../../../hooks/use-surface-variables/index.js";
 import { NativeGrid } from "./NativeGrid.native.js";
+import { NativeScrollArea } from "./NativeScrollArea.native.js";
 
 import type { ReactElement } from "react";
 
@@ -75,7 +76,6 @@ export function ContentLayout(props: ContentLayoutProps): ReactElement {
     </Text>
   ));
 
-  const showsIndicator = NativeScrollStyleResolver.showsIndicator(style ?? {});
   const layout =
     plan === undefined ? (
       content
@@ -91,19 +91,14 @@ export function ContentLayout(props: ContentLayoutProps): ReactElement {
         {scrollAxis === undefined ? (
           layout
         ) : (
-          <ScrollView
-            alwaysBounceHorizontal={false}
-            alwaysBounceVertical={false}
-            contentContainerStyle={scrollContentStyle}
-            horizontal={scrollAxis === "horizontal"}
-            keyboardShouldPersistTaps="handled"
-            nestedScrollEnabled
-            showsHorizontalScrollIndicator={showsIndicator}
-            showsVerticalScrollIndicator={showsIndicator}
+          <NativeScrollArea
+            axis={scrollAxis}
+            contentStyle={scrollContentStyle}
+            showsIndicator={NativeScrollStyleResolver.showsIndicator(style ?? {})}
             style={NativeScrollStyleResolver.resolveGrowth(flow.hugsHeight)}
           >
             {layout}
-          </ScrollView>
+          </NativeScrollArea>
         )}
       </NativeFlowContext>
     </InheritedTextStyleContext>

@@ -6,6 +6,7 @@ export interface BoxPointerEvent {
   readonly shiftKey?: boolean | undefined;
   readonly pointerId?: number | undefined;
   readonly pointerType?: string | undefined;
+  readonly timeStamp?: number | undefined;
   readonly currentTarget?:
     | {
         readonly getBoundingClientRect?: () => {

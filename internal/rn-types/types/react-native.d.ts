@@ -73,14 +73,21 @@ declare module "react-native" {
     readonly nativeEvent: { readonly layout: LayoutRectangle };
   }
 
+  export interface NativeTouch {
+    readonly identifier: string;
+    readonly locationX: number;
+    readonly locationY: number;
+    readonly pageX: number;
+    readonly pageY: number;
+    readonly timestamp: number;
+  }
+
   export interface GestureResponderEvent {
-    readonly nativeEvent: {
-      readonly locationX: number;
-      readonly locationY: number;
-      readonly pageX: number;
-      readonly pageY: number;
-      readonly timestamp: number;
+    readonly nativeEvent: NativeTouch & {
+      readonly changedTouches: NativeTouch[];
+      readonly touches: NativeTouch[];
     };
+    readonly stopPropagation: () => void;
   }
 
   export interface NativeScrollEvent {
@@ -144,6 +151,13 @@ declare module "react-native" {
     readonly onResponderMove?: ((event: GestureResponderEvent) => void) | undefined;
     readonly onResponderRelease?: ((event: GestureResponderEvent) => void) | undefined;
     readonly onResponderTerminate?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onResponderTerminationRequest?:
+      | ((event: GestureResponderEvent) => boolean)
+      | undefined;
+    readonly onTouchStart?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchMove?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchEnd?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchCancel?: ((event: GestureResponderEvent) => void) | undefined;
     readonly children?: ReactNode | undefined;
   }
 
@@ -240,6 +254,7 @@ declare module "react-native" {
     readonly showsHorizontalScrollIndicator?: boolean | undefined;
     readonly showsVerticalScrollIndicator?: boolean | undefined;
     readonly contentContainerStyle?: StyleProp<ViewStyle> | undefined;
+    readonly scrollEnabled?: boolean | undefined;
     readonly scrollEventThrottle?: number | undefined;
     readonly keyboardShouldPersistTaps?: boolean | "always" | "never" | "handled" | undefined;
     readonly nestedScrollEnabled?: boolean | undefined;

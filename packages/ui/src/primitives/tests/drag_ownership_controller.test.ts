@@ -7,13 +7,6 @@ import { DragOwnershipController } from "../../../dist/primitives/index.web.js";
 
 type Axis = "horizontal" | "vertical";
 
-/** The axes along which an element with this `touch-action` handles drags. */
-function claims(touchAction: string): readonly boolean[] {
-  return (["horizontal", "vertical"] as const).map((axis) =>
-    DragOwnershipController.claimsAxis(touchAction, axis),
-  );
-}
-
 /** Builds nested elements from the outside in, each with the given style. */
 function nest(document: Document, styles: readonly string[]): readonly HTMLElement[] {
   let parent: HTMLElement = document.body;
@@ -73,17 +66,6 @@ function fill(element: HTMLElement, contentHeight: number, scrollTop: number): v
 }
 
 await describe("DragOwnershipController", async () => {
-  await it("reads from touch-action which drags an element handles", () => {
-    assert.deepEqual(claims(""), [false, false]);
-    assert.deepEqual(claims("auto"), [false, false]);
-    assert.deepEqual(claims("manipulation"), [false, false]);
-    assert.deepEqual(claims("none"), [true, true]);
-    assert.deepEqual(claims("pan-y"), [true, false]);
-    assert.deepEqual(claims("pan-y pinch-zoom"), [true, false]);
-    assert.deepEqual(claims("pan-x"), [false, true]);
-    assert.deepEqual(claims("pan-x pan-y"), [false, false]);
-  });
-
   await it("gives a drag to the innermost element that handles it along the axis", () => {
     const env = DomTestController.createDomEnv();
     try {

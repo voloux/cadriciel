@@ -1,8 +1,9 @@
 import type { ReactNode, Ref } from "react";
 
+import type { SwipeDirection } from "@voloux/ui/core";
+
 import type { FocusRingPlacement } from "../../../types/focus_ring_placement.js";
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
-import type { SwipeDirection } from "../../../types/swipe_direction.js";
 import type { SlotRenderProp } from "../../slot-primitive/types/slot_render_prop.js";
 import type { BoxPointerEvent } from "./box_pointer_event.js";
 import type { BoxWheelEvent } from "./box_wheel_event.js";

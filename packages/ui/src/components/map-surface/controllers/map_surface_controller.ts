@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, NodeBoundsReader } from "@voloux/ui/core";
 
 import { mapSurfaceDefaults } from "../constants/map_surface_defaults.js";
 import { MapSurfaceModel } from "../models/map_surface_model.js";
@@ -9,14 +9,13 @@ import type { HapticEvent } from "@voloux/ui/motion";
 import type { MapCoordinate } from "../types/map_coordinate.js";
 import type { MapKeyEvent } from "../types/map_key_event.js";
 import type { MapMarker } from "../types/map_marker.js";
-import type { MapRectProvider } from "../types/map_rect_provider.js";
 import type { MapSurfaceOptions } from "../types/map_surface_options.js";
 import type { MapSurfaceState } from "../types/map_surface_state.js";
 import type { MapWheelEvent } from "../types/map_wheel_event.js";
 
 export class MapSurfaceController extends BaseController<MapSurfaceState, MapSurfaceModel> {
   #wheelDelta = 0;
-  #viewportNode: MapRectProvider | null = null;
+  #viewportNode: unknown = null;
 
   constructor(modelOrOptions?: MapSurfaceModel | MapSurfaceOptions) {
     super(
@@ -26,21 +25,12 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     );
   }
 
-  static #isRectProvider(node: unknown): node is MapRectProvider {
-    return (
-      typeof node === "object" &&
-      node !== null &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
   syncOptions(options: MapSurfaceOptions): void {
     this.model.syncOptions(options);
   }
 
   setViewportNode(node: unknown): void {
-    this.#viewportNode = MapSurfaceController.#isRectProvider(node) ? node : null;
+    this.#viewportNode = node;
   }
 
   handleViewportMeasure(rect: BoundingRect): void {
@@ -121,8 +111,8 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
   ): void {
     const state = this.getState();
     const nextZoom = Math.min(state.maxZoom, state.activeZoom + 1);
-    const rect = this.#viewportNode?.getBoundingClientRect();
-    if (rect !== undefined && rect.width > 0 && rect.height > 0) {
+    const rect = NodeBoundsReader.read(this.#viewportNode);
+    if (rect !== null && rect.width > 0 && rect.height > 0) {
       const relX = (clientX - rect.left) / rect.width - 0.5;
       const relY = (clientY - rect.top) / rect.height - 0.5;
       this.commitCenter(

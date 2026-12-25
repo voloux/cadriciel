@@ -38,6 +38,6 @@ _Source: `packages/ui/src/surface/components/content-layout/types/content_layout
 
 - **Text:** Hands the text style of the container down to all text inside, and puts loose text into a `Text`, without which React Native crashes.
 - **Grids:** Gives the items of a CSS grid their columns, and the items of a row the same height.
-- **Scrolling:** Puts content that may scroll into a `ScrollView`.
+- **Scrolling:** Puts content that may scroll into a `ScrollView`, which keeps still while a control inside is dragged.
 - **Sizes:** Tells nested styles how the container places and sizes its items through `NativeFlowContext`, on which `flex: 1` and percentages depend.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

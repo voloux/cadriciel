@@ -1,6 +1,6 @@
-import { InputModalityModel } from "@voloux/ui/core";
+import { InputModalityModel, TouchActionResolver } from "@voloux/ui/core";
 
-import type { SwipeDirection } from "../types/swipe_direction.js";
+import type { SwipeDirection } from "@voloux/ui/core";
 
 /**
  * Decides who a drag belongs to where a control that is dragged, such as a slider, sits inside of a
@@ -12,12 +12,6 @@ export class DragOwnershipController {
 
   /** Elements that the browser lets people drag without a `touch-action` that says so. */
   static readonly #DRAGGED_BY_BROWSER = 'input[type="range"], audio[controls], video[controls]';
-
-  /** The `touch-action` values that leave an axis to the browser. */
-  static readonly #SCROLLED_AXES = {
-    horizontal: ["pan-x", "pan-left", "pan-right"],
-    vertical: ["pan-y", "pan-up", "pan-down"],
-  } as const;
 
   /** The elements that handle a drag along an axis, by the event of the browser that started it. */
   static readonly #owners = new WeakMap<object, Map<"horizontal" | "vertical", unknown>>();
@@ -66,17 +60,6 @@ export class DragOwnershipController {
     return true;
   }
 
-  /** Whether an element with this `touch-action` handles drags along the axis itself. */
-  static claimsAxis(touchAction: string, axis: "horizontal" | "vertical"): boolean {
-    const values = touchAction.split(" ");
-    const scrolled: readonly string[] = DragOwnershipController.#SCROLLED_AXES[axis];
-    return (
-      values.some(
-        (value) => value === "none" || value === "pinch-zoom" || value.startsWith("pan-"),
-      ) && !values.some((value) => scrolled.includes(value))
-    );
-  }
-
   /** Remembers that an element has captured a pointer, for the containers around it. */
   static recordCapture(target: unknown, pointerId: number): void {
     for (const [id, captor] of DragOwnershipController.#captors) {
@@ -95,16 +78,18 @@ export class DragOwnershipController {
   static isCapturedInside(event: object): boolean {
     const handler: unknown = Reflect.get(event, "currentTarget");
     const pointerId: unknown = Reflect.get(event, "pointerId");
-    if (!DragOwnershipController.#isElement(handler) || typeof pointerId !== "number") {
+    if (typeof pointerId !== "number") {
       return false;
     }
     const captor = DragOwnershipController.#captors.get(pointerId);
-    return (
-      DragOwnershipController.#isElement(captor) &&
-      captor !== handler &&
-      handler.contains(captor) &&
-      DragOwnershipController.#hasCapture(captor, pointerId)
-    );
+    if (captor === handler || !DragOwnershipController.#hasCapture(captor, pointerId)) {
+      return false;
+    }
+    if (DragOwnershipController.#isElement(handler)) {
+      return DragOwnershipController.#isElement(captor) && handler.contains(captor);
+    }
+    const path = DragOwnershipController.#readPath(DragOwnershipController.#readNativeEvent(event));
+    return path.slice(0, Math.max(0, path.indexOf(handler))).includes(captor);
   }
 
   /**
@@ -125,10 +110,10 @@ export class DragOwnershipController {
   /** Whether a finger that moves this way can still scroll what is under it or an area around it. */
   static canScroll(event: object, direction: SwipeDirection): boolean {
     const path = DragOwnershipController.#readPath(DragOwnershipController.#readNativeEvent(event));
-    return path.some(
-      (node) =>
-        DragOwnershipController.#isElement(node) &&
-        DragOwnershipController.#hasRoom(node, direction),
+    return path.some((node) =>
+      DragOwnershipController.#isElement(node)
+        ? DragOwnershipController.#hasRoom(node, direction)
+        : DragOwnershipController.#call(node, "canScroll", direction) === true,
     );
   }
 
@@ -235,11 +220,13 @@ export class DragOwnershipController {
   }
 
   static #hasCapture(node: unknown, pointerId: number): boolean {
-    return (
-      DragOwnershipController.#isElement(node) &&
-      typeof Reflect.get(node, "hasPointerCapture") === "function" &&
-      node.hasPointerCapture(pointerId)
-    );
+    return DragOwnershipController.#call(node, "hasPointerCapture", pointerId) === true;
+  }
+
+  static #call(node: unknown, name: string, argument: unknown): unknown {
+    const method: unknown =
+      typeof node === "object" && node !== null ? Reflect.get(node, name) : undefined;
+    return typeof method === "function" ? Reflect.apply(method, node, [argument]) : undefined;
   }
 
   static #readNativeEvent(event: object): object {
@@ -247,7 +234,7 @@ export class DragOwnershipController {
     return typeof nativeEvent === "object" && nativeEvent !== null ? nativeEvent : event;
   }
 
-  /** The elements under the pointer, from the innermost one to the page. Empty on React Native. */
+  /** The elements or native views under the pointer, from the innermost one outward. */
   static #readPath(nativeEvent: object): readonly unknown[] {
     const composedPath: unknown = Reflect.get(nativeEvent, "composedPath");
     const path: unknown =
@@ -257,11 +244,13 @@ export class DragOwnershipController {
 
   static #isDraggedItself(node: unknown, axis: "horizontal" | "vertical"): boolean {
     if (!DragOwnershipController.#isElement(node)) {
-      return false;
+      const touchAction: unknown =
+        typeof node === "object" && node !== null ? Reflect.get(node, "touchAction") : undefined;
+      return typeof touchAction === "string" && TouchActionResolver.claimsAxis(touchAction, axis);
     }
     const style = node.ownerDocument.defaultView?.getComputedStyle(node);
     return (
-      DragOwnershipController.claimsAxis(style?.touchAction ?? "", axis) ||
+      TouchActionResolver.claimsAxis(style?.touchAction, axis) ||
       node.matches(DragOwnershipController.#DRAGGED_BY_BROWSER)
     );
   }

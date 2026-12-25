@@ -131,6 +131,7 @@ export type {
   ElectronWindowInsets,
   RuntimePlatformKind,
   RuntimePlatformState,
+  SwipeDirection,
 } from "@voloux/ui/core";
 
 export type { AnchorLayerPrimitiveProps } from "./components/anchor-layer-primitive/index.electron.js";
@@ -241,5 +242,4 @@ export type { KeyboardHeightState } from "./types/keyboard_height_state.js";
 export type { NormalizedNativeViewStyle } from "./types/normalized_native_view_style.js";
 export type { OutsidePressState } from "./types/outside_press_state.js";
 export type { PrimitiveStyle } from "./types/primitive_style.js";
-export type { SwipeDirection } from "./types/swipe_direction.js";
 export type { ViewportSize } from "./types/viewport_size.js";

@@ -312,6 +312,13 @@ export function ClipboardRoot({ children }: { readonly children: React.ReactNode
 }
 ```
 
+### Touches on React Native
+
+Boxes get the same pointer events as on the web: they bubble, know where the box is, and can be captured. A finger scrolls while something under it can still scroll that way, unless a control handles the drag itself.
+
+- **Scroll areas:** React Native lets a `ScrollView` move along while a control inside is dragged. `ScrollArea`, `ScrollViewPrimitive`, and boxes with `overflow: "auto"` stop doing so by themselves. Put `useNativeScrollArea` from `@voloux/ui/core` on a `ScrollView` or `FlatList` of your own that contains a `Slider`, a `SignaturePad`, or anything else that is dragged.
+- **Reordering:** Lists and boards do not scroll by themselves on React Native when an item is dragged to their edge.
+
 ## Electron Desktop Integration
 
 `@voloux/ui` exports a dedicated `"electron"` package condition across `@voloux/ui`, `@voloux/ui/motion`, `@voloux/ui/surface`, and `@voloux/ui/primitives`. All 126 components run cleanly under Electron's security defaults (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`) and over `file://` or custom protocol origins.

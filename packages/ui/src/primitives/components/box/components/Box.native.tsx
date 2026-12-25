@@ -1,19 +1,21 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useContext, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
-import { NativeFlowContext, NativeFlowResolver } from "@voloux/ui/core";
+import { NativeFlowContext, NativeFlowResolver, composeRefs } from "@voloux/ui/core";
 import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { BoxController } from "../controllers/box_controller.js";
+import { NativePointerController } from "../controllers/native_pointer_controller.js";
 
 import type { ReactElement } from "react";
-import type { AccessibilityRole, GestureResponderEvent, ViewStyle } from "react-native";
+import type { AccessibilityRole, ViewStyle } from "react-native";
 
 import type { BoxProps } from "../types/box_props.js";
 
 export function Box(props: BoxProps): ReactElement {
-  const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick } = props;
+  const { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick, holdsTouch, ref } =
+    props;
 
   const a11y = useMemo(
     () =>
@@ -65,46 +67,30 @@ export function Box(props: BoxProps): ReactElement {
     onPointerCancel !== undefined ||
     onClick !== undefined;
 
-  const shouldSetResponder = useCallback((): boolean => true, []);
-
-  const handleResponderGrant = useCallback(
-    (event: GestureResponderEvent): void => {
-      onPointerDown?.(
-        BoxController.createNativePointerEvent(event.nativeEvent.pageX, event.nativeEvent.pageY),
-      );
-    },
-    [onPointerDown],
-  );
-
-  const handleResponderMove = useCallback(
-    (event: GestureResponderEvent): void => {
-      onPointerMove?.(
-        BoxController.createNativePointerEvent(event.nativeEvent.pageX, event.nativeEvent.pageY),
-      );
-    },
-    [onPointerMove],
-  );
-
-  const handleResponderRelease = useCallback(
-    (event: GestureResponderEvent): void => {
-      const pointerEvent = BoxController.createNativePointerEvent(
-        event.nativeEvent.pageX,
-        event.nativeEvent.pageY,
-      );
-      onPointerUp?.(pointerEvent);
-      onClick?.(pointerEvent);
-    },
-    [onPointerUp, onClick],
-  );
-
-  const handleResponderTerminate = useCallback(
-    (event: GestureResponderEvent): void => {
-      onPointerCancel?.(
-        BoxController.createNativePointerEvent(event.nativeEvent.pageX, event.nativeEvent.pageY),
-      );
-    },
-    [onPointerCancel],
-  );
+  // oxlint-disable-next-line react/hook-use-state -- Controller instance is initialized once per mount and never replaced.
+  const [pointer] = useState(() => new NativePointerController());
+  const touchAction = props.style?.touchAction;
+  useLayoutEffect(() => {
+    pointer.syncOptions({
+      holdsTouch,
+      onClick,
+      onPointerCancel,
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      touchAction,
+    });
+  }, [
+    holdsTouch,
+    onClick,
+    onPointerCancel,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    pointer,
+    touchAction,
+  ]);
+  const assignRef = useMemo(() => composeRefs(pointer.attachNode, ref), [pointer, ref]);
 
   const accessibilityRole: AccessibilityRole | undefined = a11y.accessibilityRole;
 
@@ -120,17 +106,10 @@ export function Box(props: BoxProps): ReactElement {
       accessible={props.ariaHidden === true ? undefined : a11y.accessible}
       importantForAccessibility={props.ariaHidden === true ? "no-hide-descendants" : undefined}
       nativeID={props.id}
-      onMoveShouldSetResponder={onPointerMove !== undefined ? shouldSetResponder : undefined}
-      onResponderGrant={onPointerDown !== undefined ? handleResponderGrant : undefined}
-      onResponderMove={onPointerMove !== undefined ? handleResponderMove : undefined}
-      onResponderRelease={
-        onPointerUp !== undefined || onClick !== undefined ? handleResponderRelease : undefined
-      }
-      onResponderTerminate={onPointerCancel !== undefined ? handleResponderTerminate : undefined}
-      onStartShouldSetResponder={hasPointerHandlers ? shouldSetResponder : undefined}
-      ref={props.ref}
+      ref={assignRef}
       style={nativeStyle}
       testID={props.testId}
+      {...(hasPointerHandlers ? pointer.handlers : undefined)}
     >
       <ContentLayout dir={props.dir} style={props.style}>
         {props.children}

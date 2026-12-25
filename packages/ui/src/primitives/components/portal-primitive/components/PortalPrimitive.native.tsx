@@ -14,6 +14,8 @@ import {
   VolouxContext,
 } from "@voloux/ui/surface";
 
+import { stopTouch } from "../utils/stop_touch.js";
+
 import type { ReactNode } from "react";
 
 import type { PortalPrimitiveProps } from "../types/portal_primitive_props.js";
@@ -57,7 +59,14 @@ export function PortalPrimitive(props: PortalPrimitiveProps): ReactNode {
               <NativeFlowContext
                 value={NativeFlowResolver.redirect(SCREEN_FLOW, pageContext?.direction)}
               >
-                <View style={windowStyle}>
+                <View
+                  // React passes on the touches of the window to the boxes it is declared in.
+                  onTouchCancel={stopTouch}
+                  onTouchEnd={stopTouch}
+                  onTouchMove={stopTouch}
+                  onTouchStart={stopTouch}
+                  style={windowStyle}
+                >
                   {props.onRequestClose !== undefined ? (
                     // The window covers the screen, so nothing else notices a press beside a menu.
                     // Dialogs bring a scrim of their own, which lies above this one.

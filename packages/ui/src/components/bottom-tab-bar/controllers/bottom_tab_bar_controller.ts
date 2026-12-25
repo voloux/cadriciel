@@ -1,4 +1,4 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { BaseController, NodeBoundsReader, RovingFocusController } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { BottomTabBarModel } from "../models/bottom_tab_bar_model.js";
@@ -23,30 +23,9 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
     );
   }
 
-  static #readHorizontalRect(
-    node: unknown,
-  ): { readonly left: number; readonly width: number } | null {
-    if (typeof node !== "object" || node === null || !("getBoundingClientRect" in node)) {
-      return null;
-    }
-    const candidate = node.getBoundingClientRect;
-    if (typeof candidate !== "function") {
-      return null;
-    }
-    const rect: unknown = candidate.call(node);
-    if (typeof rect !== "object" || rect === null || !("left" in rect) || !("width" in rect)) {
-      return null;
-    }
-    const { left, width } = rect;
-    if (typeof left === "number" && typeof width === "number") {
-      return { left, width };
-    }
-    return null;
-  }
-
   static #findTabIndexAtClientX(tabNodes: readonly unknown[], clientX: number): number {
     for (let i = 0; i < tabNodes.length; i += 1) {
-      const rect = BottomTabBarController.#readHorizontalRect(tabNodes[i]);
+      const rect = NodeBoundsReader.read(tabNodes[i]);
       if (rect !== null && clientX >= rect.left && clientX <= rect.left + rect.width) {
         return i;
       }
@@ -154,7 +133,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       session.scrubbing = true;
       DomInteractionController.safeSetPointerCapture(event.currentTarget, pointerId);
     }
-    const listRect = BottomTabBarController.#readHorizontalRect(context.tabListNode);
+    const listRect = NodeBoundsReader.read(context.tabListNode);
     if (listRect !== null && context.indicatorWidth !== null) {
       const rawX = event.clientX - listRect.left - context.indicatorWidth / 2;
       const clampedX = Math.max(0, Math.min(listRect.width - context.indicatorWidth, rawX));

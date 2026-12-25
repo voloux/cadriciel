@@ -1,18 +1,17 @@
-import { PresentationController } from "@voloux/ui/core";
+import { NodeBoundsReader, PresentationController } from "@voloux/ui/core";
 
 import { SplitPaneModel } from "../models/split_pane_model.js";
 import { clampSplitRatio } from "../utils/clamp_split_ratio.js";
 
 import type { BoundingRect } from "@voloux/ui/core";
 
-import type { SplitPaneMeasurableNode } from "../types/split_pane_measurable_node.js";
 import type { SplitPaneOptions } from "../types/split_pane_options.js";
 import type { SplitPaneState } from "../types/split_pane_state.js";
 
 export class SplitPaneController extends PresentationController<SplitPaneState, SplitPaneModel> {
   #lastExpandedRatio: number;
   #lastClickTime = 0;
-  #rootElement: SplitPaneMeasurableNode | null = null;
+  #rootElement: unknown = null;
   #controlledRatio: number | undefined;
   #onRatioChange: ((ratio: number) => void) | undefined;
 
@@ -29,15 +28,6 @@ export class SplitPaneController extends PresentationController<SplitPaneState, 
     }
   }
 
-  static isMeasurableNode(node: unknown): node is SplitPaneMeasurableNode {
-    return (
-      node !== null &&
-      typeof node === "object" &&
-      "getBoundingClientRect" in node &&
-      typeof node.getBoundingClientRect === "function"
-    );
-  }
-
   syncOptions(options: SplitPaneOptions): void {
     this.#controlledRatio = options.ratio;
     this.#onRatioChange = options.onRatioChange;
@@ -45,7 +35,7 @@ export class SplitPaneController extends PresentationController<SplitPaneState, 
   }
 
   setRootElement(node: unknown): void {
-    this.#rootElement = SplitPaneController.isMeasurableNode(node) ? node : null;
+    this.#rootElement = node;
   }
 
   updateRatio(nextRatio: number): void {
@@ -71,10 +61,10 @@ export class SplitPaneController extends PresentationController<SplitPaneState, 
   }
 
   measureRootElement(): void {
-    if (this.#rootElement === null) {
+    const rect = NodeBoundsReader.read(this.#rootElement);
+    if (rect === null) {
       return;
     }
-    const rect = this.#rootElement.getBoundingClientRect();
     const span = this.getState().isHorizontal ? rect.width : rect.height;
     this.model.setContainerSpan(span);
   }

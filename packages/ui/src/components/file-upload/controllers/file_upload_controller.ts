@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, NodeBoundsReader } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -25,19 +25,6 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
 
   constructor(model?: FileUploadModel) {
     super(model ?? new FileUploadModel());
-  }
-
-  static #isMeasurableRowNode(
-    value: unknown,
-  ): value is {
-    readonly getBoundingClientRect: () => { readonly top: number; readonly height: number };
-  } {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "getBoundingClientRect" in value &&
-      typeof value.getBoundingClientRect === "function"
-    );
   }
 
   static #isEventTargetLike(
@@ -348,12 +335,9 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
 
   #resolveDropSlotFromY(clientY: number, rowNodes: ReadonlyMap<number, unknown>): number {
     for (let i = 0; i < this.#options.files.length; i += 1) {
-      const node = rowNodes.get(i);
-      if (FileUploadController.#isMeasurableRowNode(node)) {
-        const rect = node.getBoundingClientRect();
-        if (clientY < rect.top + rect.height / 2) {
-          return i;
-        }
+      const bounds = NodeBoundsReader.read(rowNodes.get(i));
+      if (bounds !== null && clientY < bounds.top + bounds.height / 2) {
+        return i;
       }
     }
     return this.#options.files.length;

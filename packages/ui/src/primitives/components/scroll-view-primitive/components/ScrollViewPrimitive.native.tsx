@@ -6,6 +6,7 @@ import {
   NativeFlowResolver,
   NativeScrollStyleResolver,
   useMvcController,
+  useNativeScrollArea,
 } from "@voloux/ui/core";
 import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
@@ -41,13 +42,24 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
   const [, controller] = useMvcController(() => new ScrollViewPrimitiveController());
 
   const scrollsBothWays = minContentWidth !== undefined && horizontal !== true;
+  const area = useNativeScrollArea(horizontal === true ? "horizontal" : "vertical");
+  const innerArea = useNativeScrollArea("horizontal");
+  const { onScroll: trackScroll } = area.handlers;
+  const { onLayout: trackInnerLayout, onScroll: trackInnerScroll } = innerArea.handlers;
   const [frameWidth, setFrameWidth] = useState(0);
-  const handleFrameLayout = useCallback((event: LayoutChangeEvent): void => {
-    setFrameWidth(event.nativeEvent.layout.width);
-  }, []);
+  const handleFrameLayout = useCallback(
+    (event: LayoutChangeEvent): void => {
+      trackInnerLayout(event);
+      setFrameWidth(event.nativeEvent.layout.width);
+    },
+    [trackInnerLayout],
+  );
 
   const recordScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>, axis: "horizontal" | "vertical"): void => {
+      if (onScroll === undefined) {
+        return;
+      }
       const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
       const metrics = {
         offsetX: contentOffset.x,
@@ -67,15 +79,17 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
   );
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
+      trackScroll(event);
       recordScroll(event, "vertical");
     },
-    [recordScroll],
+    [recordScroll, trackScroll],
   );
   const handleHorizontalScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
+      trackInnerScroll(event);
       recordScroll(event, "horizontal");
     },
-    [recordScroll],
+    [recordScroll, trackInnerScroll],
   );
 
   const surfaceVariables = useSurfaceVariables();
@@ -149,13 +163,15 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
       keyboardShouldPersistTaps="handled"
       nativeID={id}
       nestedScrollEnabled
-      onScroll={onScroll !== undefined ? handleScroll : undefined}
       ref={ref}
+      scrollEnabled={area.scrollEnabled}
       scrollEventThrottle={16}
       showsHorizontalScrollIndicator={horizontal === true ? showIndicator : false}
       showsVerticalScrollIndicator={horizontal === true ? false : showIndicator}
       style={nativeStyle}
       testID={testId}
+      {...area.handlers}
+      onScroll={handleScroll}
     >
       {scrollsBothWays ? (
         <ScrollView
@@ -168,10 +184,12 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
           horizontal
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
-          onLayout={handleFrameLayout}
-          onScroll={onScroll !== undefined ? handleHorizontalScroll : undefined}
+          scrollEnabled={innerArea.scrollEnabled}
           scrollEventThrottle={16}
           showsHorizontalScrollIndicator={showIndicator}
+          {...innerArea.handlers}
+          onLayout={handleFrameLayout}
+          onScroll={handleHorizontalScroll}
         >
           {content}
         </ScrollView>

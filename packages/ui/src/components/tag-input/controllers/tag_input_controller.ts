@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, NodeBoundsReader } from "@voloux/ui/core";
 
 import { TagInputModel } from "../models/tag_input_model.js";
 import { splitTagCandidates } from "../utils/split_tag_candidates.js";
@@ -35,9 +35,9 @@ export class TagInputController extends BaseController<TagInputState, TagInputMo
   ): number {
     let nextIndex = context.tagCount;
     for (let index = 0; index < context.tagCount; index += 1) {
-      const node = context.chipNodes.get(index);
-      if (TagInputController.#isMeasurableChipNode(node)) {
-        const { left, top, width, height } = node.getBoundingClientRect();
+      const bounds = NodeBoundsReader.read(context.chipNodes.get(index));
+      if (bounds !== null) {
+        const { left, top, width, height } = bounds;
         const middle = left + width / 2;
         const isBeforeMiddle = context.isRtl ? point.clientX > middle : point.clientX < middle;
         if (point.clientY < top || (point.clientY <= top + height && isBeforeMiddle)) {
@@ -47,24 +47,6 @@ export class TagInputController extends BaseController<TagInputState, TagInputMo
       }
     }
     return nextIndex > context.fromIndex ? nextIndex - 1 : nextIndex;
-  }
-
-  static #isMeasurableChipNode(
-    value: unknown,
-  ): value is {
-    readonly getBoundingClientRect: () => {
-      readonly left: number;
-      readonly top: number;
-      readonly width: number;
-      readonly height: number;
-    };
-  } {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      "getBoundingClientRect" in value &&
-      typeof value.getBoundingClientRect === "function"
-    );
   }
 
   syncOptions(options: TagInputSyncOptions): void {
