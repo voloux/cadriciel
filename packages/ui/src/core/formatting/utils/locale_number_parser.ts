@@ -1,39 +1,17 @@
 /**
- * Locale-aware number formatting and parsing powered by `Intl.NumberFormat`. Normalizes non-Latin
- * decimal numerals (Arabic-Indic, Extended Arabic-Indic, Devanagari, Fullwidth), resolves
- * locale-specific group/decimal/minus symbols via `formatToParts`, and strips pasted currency
- * symbols and whitespace noise.
+ * Reads and writes numbers with the signs and digits of a language. The signs are read from a
+ * formatted sample, because React Native cannot split a number into its parts on iOS.
  */
 export class LocaleNumberParser {
-  static readonly #partsCache = new Map<
+  static readonly #SAMPLE = /^(\P{Nd}*)\p{Nd}{2}(\P{Nd}*)\p{Nd}{3}(\P{Nd}+)\p{Nd}(\P{Nd}*)$/u;
+  static readonly #symbolsCache = new Map<
     string,
     { readonly decimal: string; readonly group: string; readonly minus: string }
   >();
 
+  /** Digits of any script, such as Arabic or Bengali ones, as `0` to `9`. */
   static normalizeUnicodeDigits(input: string): string {
-    let out = "";
-    for (const ch of input) {
-      const code = ch.codePointAt(0);
-      if (code === undefined) {
-        continue;
-      }
-      if (code >= 1632 && code <= 1641) {
-        // Arabic-Indic ٠-٩
-        out += String(code - 1632);
-      } else if (code >= 1776 && code <= 1785) {
-        // Extended Arabic-Indic ۰-۹
-        out += String(code - 1776);
-      } else if (code >= 2406 && code <= 2415) {
-        // Devanagari ०-९
-        out += String(code - 2406);
-      } else if (code >= 65_296 && code <= 65_305) {
-        // Fullwidth ０-９
-        out += String(code - 65_296);
-      } else {
-        out += ch;
-      }
-    }
-    return out;
+    return input.replaceAll(/\p{Nd}/gu, (digit) => String(LocaleNumberParser.#readDigit(digit)));
   }
 
   static getLocaleSymbols(locale?: string): {
@@ -42,83 +20,76 @@ export class LocaleNumberParser {
     readonly minus: string;
   } {
     const key = locale ?? "__default__";
-    const cached = LocaleNumberParser.#partsCache.get(key);
+    const cached = LocaleNumberParser.#symbolsCache.get(key);
     if (cached !== undefined) {
       return cached;
     }
-    let decimal = ".";
-    let group = ",";
-    let minus = "-";
-    try {
-      const formatter = new Intl.NumberFormat(locale);
-      const parts = formatter.formatToParts(-12_345.6);
-      for (const part of parts) {
-        if (part.type === "decimal") {
-          decimal = part.value;
-        } else if (part.type === "group") {
-          group = part.value;
-        } else if (part.type === "minusSign") {
-          minus = part.value;
-        }
-      }
-    } catch {
-      // Fall back to standard symbols on invalid locale
-    }
-    const resolved = { decimal, group, minus };
-    LocaleNumberParser.#partsCache.set(key, resolved);
-    return resolved;
+    const sample = LocaleNumberParser.formatNumber(-12_345.6, locale);
+    const [, before = "", group = ",", decimal = ".", after = ""] =
+      LocaleNumberParser.#SAMPLE.exec(sample) ?? [];
+    // Invisible marks keep the minus on its side in right-to-left languages.
+    const minus = `${before}${after}`.replaceAll(/[\u061C\u200E\u200F]/gu, "");
+    const symbols = { decimal, group, minus: minus.length > 0 ? minus : "-" };
+    LocaleNumberParser.#symbolsCache.set(key, symbols);
+    return symbols;
   }
 
+  /**
+   * Reads what people type or paste, with or without units and grouping. A single `.` or `,` is the
+   * decimal sign, unless the language groups thousands with it and exactly three digits follow.
+   */
   static parseNumber(raw: string, locale?: string): number | null {
-    const trimmed = LocaleNumberParser.normalizeUnicodeDigits(raw).trim();
-    if (trimmed.length === 0) {
-      return null;
-    }
-    const { decimal, group, minus } = LocaleNumberParser.getLocaleSymbols(locale);
-    const isAccountingNeg = trimmed.startsWith("(") && trimmed.endsWith(")");
-    const hasExplicitMinus =
-      isAccountingNeg ||
-      trimmed.includes("-") ||
-      trimmed.includes("\u2212") ||
-      (minus.length > 0 && trimmed.includes(minus));
+    const text = LocaleNumberParser.normalizeUnicodeDigits(raw).trim();
+    const { group, minus } = LocaleNumberParser.getLocaleSymbols(locale);
+    const isNegative =
+      (text.startsWith("(") && text.endsWith(")")) ||
+      ["-", "\u2212", minus].some((sign) => text.includes(sign));
 
-    // Remove whitespace, NBSP, narrow NBSP, currency symbols, and locale group separators
-    let cleaned = trimmed.replaceAll(/[\s\u00A0\u202F]/gu, "");
-    if (group.length > 0 && group !== decimal && !/\s/u.test(group)) {
-      cleaned = cleaned.replaceAll(group, "");
-    }
-    if (decimal !== ".") {
-      cleaned = cleaned.replaceAll(decimal, ".");
-    }
-    // Strip any non-numeric noise (currency symbols, parentheses, letters, signs)
-    cleaned = cleaned.replaceAll(/[^0-9.]/gu, "");
-    if (cleaned.length === 0 || cleaned === ".") {
-      return null;
-    }
-    // If multiple dots remain (e.g. user pasted dot-grouped text in dot-decimal locale), keep the
-    // last dot as decimal separator only when followed by 1-2 digits and others are thousands.
-    const dotParts = cleaned.split(".");
-    if (dotParts.length > 2) {
-      const last = dotParts.at(-1) ?? "";
-      const head = dotParts.slice(0, -1).join("");
-      cleaned = `${head}.${last}`;
-    }
-
-    const parsed = Number.parseFloat(cleaned);
+    const digits = text
+      // Units and currencies may end in a dot, such as "Rs." and "kr."
+      .replaceAll(/\p{L}+\.?/gu, "")
+      .replaceAll("\u066B", ".")
+      .replaceAll(/[^0-9.,]/gu, "");
+    const end = LocaleNumberParser.#findDecimalSign(digits, group);
+    const whole = digits.slice(0, end).replaceAll(/[.,]/gu, "");
+    const parsed = Number.parseFloat(`${whole}.${digits.slice(end + 1)}`);
     if (!Number.isFinite(parsed)) {
       return null;
     }
-    return hasExplicitMinus && parsed !== 0 ? -Math.abs(parsed) : parsed;
+    return isNegative && parsed !== 0 ? -parsed : parsed;
   }
 
   static formatNumber(value: number, locale?: string, options?: Intl.NumberFormatOptions): string {
     if (!Number.isFinite(value)) {
       return "";
     }
+    // Nobody wants to read "-0".
+    const shown = value === 0 ? 0 : value;
     try {
-      return new Intl.NumberFormat(locale, options).format(value);
+      return new Intl.NumberFormat(locale, options).format(shown);
     } catch {
-      return String(value);
+      return String(shown);
     }
+  }
+
+  /** The place of the decimal sign, or the end of the text when all signs group digits. */
+  static #findDecimalSign(digits: string, group: string): number {
+    const index = Math.max(digits.lastIndexOf("."), digits.lastIndexOf(","));
+    const sign = digits[index];
+    const isGrouping =
+      sign === undefined ||
+      digits.indexOf(sign) !== index ||
+      (sign === group && /^[1-9]\d{0,2}[.,]\d{3}$/u.test(digits));
+    return isGrouping ? digits.length : index;
+  }
+
+  /** Unicode keeps the digits of a script in a row, from zero to nine. */
+  static #readDigit(digit: string): number {
+    const code = digit.codePointAt(0) ?? 0;
+    let start = code;
+    while (/\p{Nd}/u.test(String.fromCodePoint(start - 1))) {
+      start -= 1;
+    }
+    return (code - start) % 10;
   }
 }

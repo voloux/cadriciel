@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useRef, useState } from "react";
 
+import { LocaleNumberParser } from "@voloux/ui/core";
 import { Box, TextPrimitive } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -109,11 +110,12 @@ export function DatePickerSegmentedInput(props: DatePickerSegmentedInputProps): 
       updateParts({ ...parts, [segment]: null });
       return;
     }
-    if (/^[0-9]$/.test(key)) {
+    const digit = LocaleNumberParser.normalizeUnicodeDigits(key);
+    if (/^[0-9]$/.test(digit)) {
       event.preventDefault();
       const maxLen = segment === "year" ? 4 : 2;
       const prevBuf = digitBufferRef.current.segment === segment ? digitBufferRef.current.text : "";
-      const nextText = (prevBuf + key).slice(-maxLen);
+      const nextText = (prevBuf + digit).slice(-maxLen);
       digitBufferRef.current = { segment, text: nextText };
       const numeric = Number.parseInt(nextText, 10);
       if (segment === "month") {

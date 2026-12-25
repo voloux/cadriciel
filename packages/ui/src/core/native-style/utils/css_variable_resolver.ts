@@ -2,7 +2,7 @@ import { CssValueReader } from "../../mvc/utils/css_value_reader.js";
 
 /** Resolves `var(--name, fallback)` values for React Native, which has no custom properties. */
 export class CssVariableResolver {
-  static readonly #START = /(?<![\w-])var\(/iu;
+  static readonly #START = /(^|[^\w-])var\(/iu;
 
   /**
    * The value with its variables, or else their fallbacks, filled in. It is `undefined` when one of
@@ -15,10 +15,11 @@ export class CssVariableResolver {
   }
 
   static #fill(value: string, variables: Readonly<Record<string, string>>): string | undefined {
-    const start = value.search(CssVariableResolver.#START);
-    if (start === -1) {
+    const match = CssVariableResolver.#START.exec(value);
+    if (match === null) {
       return value;
     }
+    const start = match.index + (match[1] ?? "").length;
     const end = CssVariableResolver.#findEnd(value, start);
     const [name = "", ...fallback] = CssValueReader.splitList(
       value.slice(value.indexOf("(", start) + 1, end),

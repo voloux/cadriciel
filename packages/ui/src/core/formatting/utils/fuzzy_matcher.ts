@@ -17,7 +17,8 @@ export class FuzzyMatcher {
       }
     }
 
-    return matches.toSorted((a, b) => b.score - a.score);
+    matches.sort((a, b) => b.score - a.score);
+    return matches;
   }
 
   static #scoreCandidate(

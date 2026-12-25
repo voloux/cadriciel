@@ -373,8 +373,11 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     rollAnimation =
       "vx-slide-down var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)";
   }
+  // Grouping signs would get in the way of typing, and years and codes are not grouped either.
+  const isGrouped = props.locale !== undefined && !focused;
   const displayValue =
-    state.draftText ?? NumberInputController.formatDisplay(currentNumber, precision, props.locale);
+    state.draftText ??
+    NumberInputController.formatDisplay(currentNumber, precision, activeLocale, isGrouped);
   const canDecrement = controller.canDecrement();
   const canIncrement = controller.canIncrement();
 

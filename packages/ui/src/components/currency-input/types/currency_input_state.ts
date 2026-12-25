@@ -11,4 +11,5 @@ export interface CurrencyInputState {
   readonly invalid: boolean;
   readonly exponent: number;
   readonly allowNegative: boolean;
+  readonly locale: string;
 }

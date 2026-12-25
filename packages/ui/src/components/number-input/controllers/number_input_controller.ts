@@ -31,13 +31,22 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     );
   }
 
+  /** The most that every engine accepts; the display never rounds a value on its own. */
+  static readonly #MAX_FRACTION_DIGITS = 20;
+
   #locale = "en-US";
 
-  static formatDisplay(value: number, precision: number | undefined, locale?: string): string {
+  static formatDisplay(
+    value: number,
+    precision: number | undefined,
+    locale?: string,
+    useGrouping = true,
+  ): string {
     if (locale !== undefined && locale.length > 0) {
       return LocaleNumberParser.formatNumber(value, locale, {
         minimumFractionDigits: precision,
-        maximumFractionDigits: precision,
+        maximumFractionDigits: precision ?? NumberInputController.#MAX_FRACTION_DIGITS,
+        useGrouping,
       });
     }
     return NumberInputModel.formatDisplay(value, precision);
@@ -136,10 +145,15 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     return { kind: "stepped", direction };
   }
 
+  #parse(text: string): number | null {
+    return (
+      parseNumericDraft(text, this.#locale) ?? LocaleNumberParser.parseNumber(text, this.#locale)
+    );
+  }
+
   handleChangeText(nextText: string): void {
     this.model.setDraftText(nextText);
-    const parsed =
-      parseNumericDraft(nextText) ?? LocaleNumberParser.parseNumber(nextText, this.#locale);
+    const parsed = this.#parse(nextText);
     if (parsed !== null) {
       this.model.setValue(parsed, false);
       this.#onChange?.(parsed);
@@ -155,9 +169,7 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     const state = this.getState();
     this.model.setFocused(false);
     if (state.draftText !== undefined) {
-      const parsed =
-        parseNumericDraft(state.draftText) ??
-        LocaleNumberParser.parseNumber(state.draftText, this.#locale);
+      const parsed = this.#parse(state.draftText);
       if (parsed !== null) {
         this.commitValue(parsed);
       } else {

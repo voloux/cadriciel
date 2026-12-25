@@ -345,8 +345,8 @@ export class RichTextMarkdownParser {
     let joined = "";
     for (const [index, line] of lines.entries()) {
       if (index === lines.length - 1) {
-        joined += line.trimEnd().replace(/(?<!\\)\\$/u, "");
-      } else if (/(?<!\\)\\$/u.test(line)) {
+        joined += line.trimEnd().replace(/(^|[^\\])\\$/u, "$1");
+      } else if (/(?:^|[^\\])\\$/u.test(line)) {
         joined += `${line.slice(0, -1)}\n`;
       } else if (/ {2,}$/u.test(line)) {
         joined += `${line.trimEnd()}\n`;

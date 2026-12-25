@@ -1,4 +1,4 @@
-import { BaseModel } from "@voloux/ui/core";
+import { BaseModel, CurrencyFormatter, LocaleNumberParser } from "@voloux/ui/core";
 
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
@@ -20,6 +20,16 @@ export class CurrencyInputModel extends BaseModel<CurrencyInputState> {
       invalid: false,
       exponent,
       allowNegative,
+      locale: "en-US",
+    });
+  }
+
+  /** The amount as somebody types it in this language, such as "1234,50" in German. */
+  static formatDraft(state: CurrencyInputState, minorUnits: number): string {
+    return LocaleNumberParser.formatNumber(minorUnits / 10 ** state.exponent, state.locale, {
+      minimumFractionDigits: state.exponent,
+      maximumFractionDigits: state.exponent,
+      useGrouping: false,
     });
   }
 
@@ -45,12 +55,14 @@ export class CurrencyInputModel extends BaseModel<CurrencyInputState> {
         options.controlledCurrency && options.currency !== undefined
           ? options.currency
           : prev.currency;
+      const nextExponent =
+        options.exponent ?? CurrencyFormatter.resolveMinorUnitExponent(nextCurrency);
       if (
         prev.minorUnits === nextMinorUnits &&
         prev.controlledMinorUnits === options.controlledMinorUnits &&
         prev.currency === nextCurrency &&
         prev.controlledCurrency === options.controlledCurrency &&
-        prev.exponent === options.exponent &&
+        prev.exponent === nextExponent &&
         prev.allowNegative === options.allowNegative &&
         prev.disabled === options.disabled &&
         prev.readOnly === options.readOnly &&
@@ -64,7 +76,7 @@ export class CurrencyInputModel extends BaseModel<CurrencyInputState> {
         controlledMinorUnits: options.controlledMinorUnits,
         currency: nextCurrency,
         controlledCurrency: options.controlledCurrency,
-        exponent: options.exponent,
+        exponent: nextExponent,
         allowNegative: options.allowNegative,
         disabled: options.disabled,
         readOnly: options.readOnly,
@@ -77,11 +89,10 @@ export class CurrencyInputModel extends BaseModel<CurrencyInputState> {
     const state = this.getState();
     const truncated = Math.trunc(nextRaw);
     const next = state.allowNegative ? truncated : Math.max(0, truncated);
-    const majorUnitStep = Math.max(1, 10 ** state.exponent);
     this.updateState((prev) => {
       let nextDraftText = prev.draftText;
       if (updateDraft) {
-        nextDraftText = prev.focused ? (next / majorUnitStep).toFixed(prev.exponent) : undefined;
+        nextDraftText = prev.focused ? CurrencyInputModel.formatDraft(prev, next) : undefined;
       }
       return {
         ...prev,
@@ -90,6 +101,10 @@ export class CurrencyInputModel extends BaseModel<CurrencyInputState> {
       };
     });
     return next;
+  }
+
+  setLocale(locale: string): void {
+    this.syncStateSilent((prev) => (prev.locale === locale ? prev : { ...prev, locale }));
   }
 
   setDraftText(draftText: string | undefined): void {

@@ -144,7 +144,8 @@ export class ScheduleViewModel extends TemporalModel {
   }
 
   static #sortAgendaEvents(events: readonly ScheduleEvent[]): readonly ScheduleEvent[] {
-    return events.toSorted((a, b) => {
+    const sorted = [...events];
+    sorted.sort((a, b) => {
       const dayA = a.dayIndex ?? 0;
       const dayB = b.dayIndex ?? 0;
       if (dayA !== dayB) {
@@ -152,6 +153,7 @@ export class ScheduleViewModel extends TemporalModel {
       }
       return a.startMinutes - b.startMinutes;
     });
+    return sorted;
   }
 
   static #indexEventsById(events: readonly ScheduleEvent[]): ReadonlyMap<string, ScheduleEvent> {

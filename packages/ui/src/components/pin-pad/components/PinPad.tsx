@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { LocaleNumberParser, useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -156,9 +156,10 @@ export function PinPad(props: PinPadProps): ReactElement {
       if (isDisabled) {
         return;
       }
-      if (/^[0-9]$/.test(event.key)) {
+      const digit = LocaleNumberParser.normalizeUnicodeDigits(event.key);
+      if (/^[0-9]$/.test(digit)) {
         event.preventDefault();
-        handleDigitPress(event.key);
+        handleDigitPress(digit);
         return;
       }
       if (event.key === "Backspace") {

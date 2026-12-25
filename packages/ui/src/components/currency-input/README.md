@@ -21,14 +21,14 @@ export function Example() {
 
 | Name                 | Type                             | Default                          | Description                                                              |
 | -------------------- | -------------------------------- | -------------------------------- | ------------------------------------------------------------------------ |
-| `minorUnits`         | `number`                         | Derived                          | Configures minor units behavior                                          |
+| `minorUnits`         | `number`                         | Derived                          | Controlled amount in the smallest unit of the currency, such as cents    |
 | `defaultMinorUnits`  | `number`                         | `undefined`                      | Initial uncontrolled minor units                                         |
 | `onChangeMinorUnits` | `((minorUnits: number) => void)` | `undefined`                      | Callback invoked on change minor units                                   |
-| `currency`           | `string`                         | Derived                          | Configures currency behavior                                             |
-| `currencies`         | `readonly string[]`              | `undefined`                      | Configures currencies behavior                                           |
+| `currency`           | `string`                         | Derived                          | Controlled ISO 4217 code of the currency                                 |
+| `currencies`         | `readonly string[]`              | `undefined`                      | Currency codes that people can choose from                               |
 | `onCurrencyChange`   | `((currency: string) => void)`   | `undefined`                      | Callback invoked on currency change                                      |
 | `locale`             | `string`                         | `i18nLocale`                     | BCP 47 locale tag overriding the active i18n provider locale             |
-| `minorUnitExponent`  | `number`                         | `2`                              | Configures minor unit exponent behavior                                  |
+| `minorUnitExponent`  | `number`                         | The one of the currency          | Digits of the smallest unit: `2` for cents, `0` for yen                  |
 | `allowNegative`      | `boolean`                        | `undefined`                      | Configures allow negative behavior                                       |
 | `scrubbable`         | `boolean`                        | `undefined`                      | Configures scrubbable behavior                                           |
 | `placeholder`        | `string`                         | `undefined`                      | Hint text shown while the input value is empty                           |
@@ -49,6 +49,8 @@ _Source: `packages/ui/src/components/currency-input/types/currency_input_props.t
 
 ## Responsibilities
 
+- **Amounts of every language:** Shows amounts in the format of the active language, and while the field is edited as plain numbers with its decimal sign (`1234,50`). Reads digits of every script, currency signs, and grouping.
+- **Smallest units:** Uses as many decimals as the currency has. Choosing another currency in the field keeps the amount: $12.00 become ¥12, and `onChangeMinorUnits` reports `12`.
 - **Architecture and state:** Separates state in `CurrencyInputModel` and behavior in `CurrencyInputController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.input`, `config.interaction.scrubbing`, `config.motion.durationScale`, `config.motion.reducedMotion`, `config.typography.baseSize`, `config.typography.fontFamily` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="group"`.

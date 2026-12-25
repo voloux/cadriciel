@@ -115,7 +115,6 @@ const meta = {
     currency: "USD",
     currencies: ["USD", "EUR", "GBP", "JPY"],
     locale: "en-US",
-    minorUnitExponent: 2,
     allowNegative: false,
     emphasis: "outline",
     invalid: false,
@@ -142,12 +141,7 @@ export const LocaleAndCurrencyFormatting: Story = {
         <CurrencyInput defaultMinorUnits={185_050} currency="EUR" locale="de-DE" />
       </FormField>
       <FormField label="Japanese Yen (ja-JP, 0 decimals)">
-        <CurrencyInput
-          defaultMinorUnits={15_800}
-          currency="JPY"
-          locale="ja-JP"
-          minorUnitExponent={0}
-        />
+        <CurrencyInput defaultMinorUnits={15_800} currency="JPY" locale="ja-JP" />
       </FormField>
       <FormField label="Negative Adjustment Allowed">
         <CurrencyInput defaultMinorUnits={-4500} currency="USD" allowNegative />

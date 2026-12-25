@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { CurrencyFormatter, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
@@ -45,7 +45,6 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const isControlled = props.minorUnits !== undefined;
   const isCurrencyControlled = props.currency !== undefined;
   const locale = props.locale ?? i18nLocale;
-  const exponent = props.minorUnitExponent ?? 2;
   const allowNegative = props.allowNegative !== false;
 
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
@@ -69,7 +68,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
       new CurrencyInputController(
         props.minorUnits ?? props.defaultMinorUnits ?? 0,
         props.currency ?? props.currencies?.[0] ?? "USD",
-        exponent,
+        props.minorUnitExponent,
         allowNegative,
       ),
     (instance) => {
@@ -79,7 +78,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         minorUnits: props.minorUnits,
         controlledCurrency: isCurrencyControlled,
         currency: props.currency,
-        exponent,
+        exponent: props.minorUnitExponent,
         allowNegative,
         disabled: isDisabled,
         readOnly: isReadOnly,
@@ -92,7 +91,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
 
   const currentMinorUnits = state.minorUnits;
   const activeCurrency = state.currency;
-  const { focused } = state;
+  const { exponent, focused } = state;
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const inputFontSize = Math.round(14 * (config.typography.baseSize / 16) * 100) / 100;
@@ -126,6 +125,14 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
     },
     [controller, formField],
   );
+
+  // Before anything is painted, so that nobody sees the old number in the new currency.
+  useLayoutEffect(() => {
+    const nextMinorUnits = controller.settleChosenCurrency();
+    if (nextMinorUnits !== undefined) {
+      formField?.notifyChange(nextMinorUnits);
+    }
+  }, [activeCurrency, controller, formField]);
 
   const scrubEnabled =
     props.scrubbable !== false &&

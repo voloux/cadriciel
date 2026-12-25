@@ -1,5 +1,7 @@
+import { LocaleNumberParser } from "@voloux/ui/core";
+
 export function formatPhoneDisplay(raw: string, dialCode: string): string {
-  const digits = raw.replaceAll(/\D/g, "");
+  const digits = LocaleNumberParser.normalizeUnicodeDigits(raw).replaceAll(/\D/g, "");
   if (digits.length === 0) {
     return "";
   }

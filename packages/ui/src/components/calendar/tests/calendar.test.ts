@@ -10,8 +10,13 @@ import { VolouxProvider } from "@voloux/ui/surface";
 import {
   Calendar,
   CalendarController,
+  CalendarLocaleFormatter,
   CalendarModel,
 } from "../../../../dist/components/calendar/index.js";
+
+function orderOf(locale: string): string {
+  return CalendarLocaleFormatter.resolveDateSegmentOrder(locale).join(" ");
+}
 
 await describe("Calendar", async () => {
   await it("respects config.defaults.date.firstDayOfWeek and selects dates", () => {
@@ -52,6 +57,15 @@ await describe("Calendar", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("knows in which order languages write dates", () => {
+    assert.equal(orderOf("en-US"), "month day year");
+    assert.equal(orderOf("de-DE"), "day month year");
+    assert.equal(orderOf("ja-JP"), "year month day");
+    assert.equal(orderOf("ar-EG"), "day month year");
+    assert.equal(orderOf("fa-IR"), "year month day");
+    assert.equal(orderOf("not a locale"), "month day year");
   });
 
   await it("supports month -> year -> decade drill-down and keyboard navigation", () => {

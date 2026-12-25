@@ -164,6 +164,44 @@ await describe("@voloux/ui/core/formatting", async () => {
     assert.ok(path.startsWith("M 0 0 C "));
   });
 
+  await it("reads and writes numbers with the signs and digits of every language", () => {
+    const { normalizeUnicodeDigits, parseNumber, formatNumber } = LocaleNumberParser;
+    for (const numberingSystem of ["arab", "beng", "deva", "fullwide", "mymr", "nkoo", "thai"]) {
+      const digits = new Intl.NumberFormat("en", { numberingSystem, useGrouping: false });
+      assert.equal(normalizeUnicodeDigits(digits.format(9_876_543_210)), "9876543210");
+    }
+    for (const locale of ["en-US", "de-DE", "de-CH", "fr-FR", "sv-SE", "ar-EG", "fa-IR", "bn-BD"]) {
+      for (const value of [-12_345.6, 1_234_567.89, 1234, 0.5]) {
+        assert.equal(parseNumber(formatNumber(value, locale), locale), value, locale);
+      }
+    }
+    assert.deepEqual(LocaleNumberParser.getLocaleSymbols("he-IL"), {
+      decimal: ".",
+      group: ",",
+      minus: "-",
+    });
+
+    // A sign that groups thousands in a language is a decimal sign wherever it cannot do so.
+    assert.equal(parseNumber("1.234", "de-DE"), 1234);
+    assert.equal(parseNumber("1.5", "de-DE"), 1.5);
+    assert.equal(parseNumber("1.234", "fr-FR"), 1.234);
+    assert.equal(parseNumber("1,234", "en-US"), 1234);
+    assert.equal(parseNumber("0,500", "en-US"), 0.5);
+    assert.equal(parseNumber("1.234.567", "en-US"), 1_234_567);
+    assert.equal(parseNumber("Rs. 1,250.50", "en-IN"), 1250.5);
+    assert.equal(formatNumber(-0, "en-US"), "0");
+  });
+
+  await it("knows the smallest units of currencies, and shows codes that are none", () => {
+    assert.equal(CurrencyFormatter.resolveMinorUnitExponent("USD"), 2);
+    assert.equal(CurrencyFormatter.resolveMinorUnitExponent("JPY"), 0);
+    assert.equal(CurrencyFormatter.resolveMinorUnitExponent("KWD"), 3);
+    assert.equal(
+      CurrencyFormatter.formatCurrencyMinorUnits({ minorUnits: 125_050, currency: "USDT" }),
+      "1,250.50\u00A0USDT",
+    );
+  });
+
   await it("parses locale numbers, segments Unicode graphemes/words, and sanitizes URLs", () => {
     assert.equal(LocaleNumberParser.normalizeUnicodeDigits("١٢٣.٤٥"), "123.45");
     assert.equal(LocaleNumberParser.parseNumber("1.234,56", "de-DE"), 1234.56);

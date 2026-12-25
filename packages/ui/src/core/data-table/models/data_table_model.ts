@@ -110,7 +110,8 @@ export class DataTableModel<T extends Readonly<Record<string, unknown>>> extends
     if (this.#sortDescriptors.length === 0) {
       return rows;
     }
-    return rows.toSorted((rowA, rowB) => {
+    const sorted = [...rows];
+    sorted.sort((rowA, rowB) => {
       for (const descriptor of this.#sortDescriptors) {
         const cmp = DataTableModel.#compareValues(
           rowA[descriptor.columnId],
@@ -122,6 +123,7 @@ export class DataTableModel<T extends Readonly<Record<string, unknown>>> extends
       }
       return 0;
     });
+    return sorted;
   }
 
   getSortDescriptors(): readonly DataTableSortDescriptor[] {

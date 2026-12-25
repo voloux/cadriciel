@@ -14,17 +14,21 @@ import {
   CodeBlock,
   CommandPalette,
   DataTable,
+  DatePicker,
   DateRangePicker,
   Drawer,
+  DurationPicker,
   MultiSelect,
   NotificationCenter,
   Pagination,
   PasswordInput,
+  PinPad,
   SearchInput,
   Sidebar,
   SignaturePad,
   TextArea,
   TextField,
+  TimePicker,
   VolouxProvider,
 } from "../dist/index.js";
 
@@ -52,6 +56,59 @@ function collectCopy(element: ReactElement): string {
 }
 
 await describe("@voloux/ui localization", async () => {
+  await it("takes the digits of every keyboard", () => {
+    const values: Record<string, unknown> = {};
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(PinPad, {
+          testId: "pin",
+          onChange: (value) => {
+            values["pin"] = value;
+          },
+        }),
+        createElement(TimePicker, {
+          hours: 10,
+          minutes: 0,
+          hourFormat: "24",
+          testId: "time",
+          onChange: (value) => {
+            values["time"] = value.hours;
+          },
+        }),
+        createElement(DurationPicker, {
+          testId: "duration",
+          onChange: (value) => {
+            values["duration"] = value;
+          },
+        }),
+        createElement(DatePicker, {
+          defaultValue: "2026-03-15",
+          segmented: true,
+          testId: "date",
+          onChange: (value) => {
+            values["date"] = value;
+          },
+        }),
+      ),
+    );
+    try {
+      const press = (testId: string, key: string): void => {
+        act(() => {
+          DomTestController.dispatchKey(tree.getByTestId(testId), key);
+        });
+      };
+      press("pin", "٤");
+      press("time-hours", "٧");
+      press("duration-minutes", "५");
+      press("date-input-segment-month", "٩");
+      assert.deepEqual(values, { pin: "4", time: 7, duration: 300, date: "2026-09-15" });
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("shows the application's messages instead of built-in English text", () => {
     const table = createElement(DataTable<{ readonly id: string }>, {
       columns: [{ id: "name", header: "Name", sortable: true }],

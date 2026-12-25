@@ -23,6 +23,10 @@ function growingBox(value: string): ReturnType<typeof createElement> {
   });
 }
 
+function priceField(value: string): ReturnType<typeof createElement> {
+  return createElement(TextInputPrimitive, { testId: "price", value, onChangeText: () => {} });
+}
+
 /** The test DOM has no layout. Here, each line of a text box is as tall as `LINE_HEIGHT`. */
 function layOutTextBoxes(node: HTMLElement): () => void {
   const prototype: unknown = Object.getPrototypeOf(node);
@@ -140,6 +144,28 @@ await describe("TextInputPrimitive", async () => {
 
       DomTestController.dispatchKey(imeInput, "Enter");
       assert.equal(imeSubmits, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the text selected that Tab has selected when another one is shown", () => {
+    const tree = DomTestController.renderWeb(priceField("1.234 €"));
+    try {
+      const input = tree.getByTestId("price");
+      assert.ok(input instanceof HTMLInputElement);
+      const selection = (): readonly unknown[] => [input.selectionStart, input.selectionEnd];
+
+      input.select();
+      act(() => {
+        input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+      tree.rerender(priceField("1234"));
+      assert.deepEqual(selection(), [0, 4]);
+
+      input.setSelectionRange(2, 2);
+      tree.rerender(priceField("12345"));
+      assert.notDeepEqual(selection(), [0, 5], "only what was selected on focus");
     } finally {
       tree.unmount();
     }

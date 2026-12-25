@@ -7,6 +7,7 @@ import type {
   ClipboardEvent,
   CompositionEvent,
   CSSProperties,
+  FocusEvent,
   ReactElement,
   SyntheticEvent,
 } from "react";
@@ -65,6 +66,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   } = props;
 
   const nodeRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const selectedAtFocusRef = useRef<string | null>(null);
 
   const assignRef = useCallback(
     (node: HTMLInputElement | HTMLTextAreaElement | null): void => {
@@ -88,10 +90,21 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
 
   const handleChange = useCallback(
     (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
+      selectedAtFocusRef.current = null;
       fitHeight();
       onChangeText?.(event.currentTarget.value);
     },
     [fitHeight, onChangeText],
+  );
+
+  const handleFocus = useCallback(
+    (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
+      selectedAtFocusRef.current = TextInputPrimitiveController.readWholeSelection(
+        event.currentTarget,
+      );
+      onFocus?.();
+    },
+    [onFocus],
   );
 
   const handlePaste = useCallback(
@@ -168,6 +181,18 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   // A new value, font, or padding all change the height.
   useLayoutEffect(fitHeight);
 
+  // Fields may show another text while they are edited, such as a number without its currency. What
+  // Tab has selected stays selected.
+  useLayoutEffect(() => {
+    const node = nodeRef.current;
+    if (selectedAtFocusRef.current !== null && node !== null) {
+      if (node.value !== selectedAtFocusRef.current) {
+        node.select();
+      }
+      selectedAtFocusRef.current = null;
+    }
+  });
+
   // A narrower box needs more lines.
   useEffect(() => {
     const node = nodeRef.current;
@@ -216,7 +241,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         onChange={handleChange}
         onCompositionEnd={onCompositionEnd !== undefined ? handleCompositionEnd : undefined}
         onCompositionStart={onCompositionStart !== undefined ? handleCompositionStart : undefined}
-        onFocus={onFocus}
+        onFocus={handleFocus}
         onInvalid={onInvalid !== undefined ? handleInvalid : undefined}
         onPaste={onPaste !== undefined ? handlePaste : undefined}
         placeholder={placeholder}
@@ -263,7 +288,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       onChange={handleChange}
       onCompositionEnd={onCompositionEnd !== undefined ? handleCompositionEnd : undefined}
       onCompositionStart={onCompositionStart !== undefined ? handleCompositionStart : undefined}
-      onFocus={onFocus}
+      onFocus={handleFocus}
       onInvalid={onInvalid !== undefined ? handleInvalid : undefined}
       onPaste={onPaste !== undefined ? handlePaste : undefined}
       pattern={pattern}

@@ -1,3 +1,5 @@
+import { LocaleNumberParser } from "@voloux/ui/core";
+
 import { parseIsoDate } from "./parse_iso_date.js";
 import { resolveOrderedWeekdays } from "./resolve_ordered_weekdays.js";
 
@@ -120,29 +122,29 @@ export class CalendarLocaleFormatter {
     }
   }
 
+  /** Read from a formatted date, because React Native cannot split dates into parts on iOS. */
   static resolveDateSegmentOrder(locale: string): ReadonlyArray<"month" | "day" | "year"> {
+    const segments: Array<"month" | "day" | "year"> = ["month", "day", "year"];
     try {
-      const fmt = new Intl.DateTimeFormat(locale, {
+      const sample = new Intl.DateTimeFormat(locale, {
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
+        calendar: "gregory",
         timeZone: "UTC",
-      });
-      const parts = fmt.formatToParts(new Date(Date.UTC(2026, 2, 15, 12)));
-      const order: Array<"month" | "day" | "year"> = [];
-      for (const part of parts) {
-        if (part.type === "month" || part.type === "day" || part.type === "year") {
-          if (!order.includes(part.type)) {
-            order.push(part.type);
-          }
-        }
-      }
-      if (order.length === 3) {
-        return order;
+      }).format(new Date(Date.UTC(2044, 10, 22, 12)));
+      const text = LocaleNumberParser.normalizeUnicodeDigits(sample);
+      const places = {
+        month: text.indexOf("11"),
+        day: text.indexOf("22"),
+        year: text.indexOf("2044"),
+      };
+      if (!Object.values(places).includes(-1)) {
+        segments.sort((a, b) => places[a] - places[b]);
       }
     } catch {
-      // Fall back to default MDY order
+      // An unknown locale keeps the default order.
     }
-    return ["month", "day", "year"];
+    return segments;
   }
 }

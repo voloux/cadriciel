@@ -1,4 +1,4 @@
-import { BaseController, CurrencyFormatter, LocaleNumberParser } from "@voloux/ui/core";
+import { BaseController, CurrencyFormatter } from "@voloux/ui/core";
 
 import { CurrencyInputModel } from "../models/currency_input_model.js";
 import { parseCurrencyToMinorUnits } from "../utils/parse_currency_to_minor_units.js";
@@ -15,11 +15,8 @@ export class CurrencyInputController extends BaseController<
 > {
   #onChangeMinorUnits: ((minorUnits: number) => void) | undefined;
   #onCurrencyChange: ((currency: string) => void) | undefined;
-  #locale = "en-US";
-
-  setLocale(locale: string): void {
-    this.#locale = locale;
-  }
+  /** What the field showed when somebody chose another currency in it. */
+  #chosen: Pick<CurrencyInputState, "currency" | "exponent" | "minorUnits"> | undefined;
 
   constructor(
     initialMinorUnitsOrModel?: number | CurrencyInputModel,
@@ -79,22 +76,18 @@ export class CurrencyInputController extends BaseController<
     this.model.syncExternal(options);
   }
 
+  setLocale(locale: string): void {
+    this.model.setLocale(locale);
+  }
+
   commitMinorUnits(nextRaw: number): void {
     const next = this.model.setMinorUnits(nextRaw, true);
     this.#onChangeMinorUnits?.(next);
   }
 
   handleChangeText(nextText: string): void {
-    const state = this.getState();
     this.model.setDraftText(nextText);
-    let parsed = parseCurrencyToMinorUnits(nextText, state.exponent, state.allowNegative);
-    if (parsed === undefined) {
-      const localeNum = LocaleNumberParser.parseNumber(nextText, this.#locale);
-      if (localeNum !== null) {
-        const scaled = Math.round(localeNum * 10 ** state.exponent);
-        parsed = state.allowNegative ? scaled : Math.max(0, scaled);
-      }
-    }
+    const parsed = this.#parse(nextText);
     if (parsed !== undefined) {
       this.model.setMinorUnits(parsed, false);
       this.#onChangeMinorUnits?.(parsed);
@@ -103,18 +96,13 @@ export class CurrencyInputController extends BaseController<
 
   handleFocus(): void {
     const state = this.getState();
-    const divisor = 10 ** state.exponent;
-    this.model.setFocused(true, (state.minorUnits / divisor).toFixed(state.exponent));
+    this.model.setFocused(true, CurrencyInputModel.formatDraft(state, state.minorUnits));
   }
 
   handleBlur(): void {
     const state = this.getState();
     if (state.draftText !== undefined) {
-      const parsed = parseCurrencyToMinorUnits(
-        state.draftText,
-        state.exponent,
-        state.allowNegative,
-      );
+      const parsed = this.#parse(state.draftText);
       // Typing already reported every parsed value; re-emitting an unchanged amount on
       // blur made simply tabbing through the field look like an edit.
       if (parsed !== undefined && parsed !== state.minorUnits) {
@@ -126,13 +114,39 @@ export class CurrencyInputController extends BaseController<
   }
 
   handleSelectCurrency(nextCurrency: string): boolean {
-    const state = this.getState();
-    if (state.disabled || state.readOnly) {
+    const { disabled, readOnly, minorUnits, exponent } = this.getState();
+    if (disabled || readOnly) {
       return false;
     }
+    this.#chosen = { currency: nextCurrency, minorUnits, exponent };
     this.model.setCurrency(nextCurrency);
     this.#onCurrencyChange?.(nextCurrency);
     return true;
+  }
+
+  /**
+   * Keeps the amount once a currency that was chosen in the field is shown: 1250 cents become 13
+   * yen. Amounts that the app has changed together with the currency stay as they are. Returns the
+   * new minor units, or `undefined` when nothing has changed.
+   */
+  settleChosenCurrency(): number | undefined {
+    const { currency, minorUnits, exponent } = this.getState();
+    const chosen = this.#chosen;
+    if (chosen === undefined || chosen.currency !== currency) {
+      return undefined;
+    }
+    this.#chosen = undefined;
+    if (chosen.minorUnits !== minorUnits || chosen.exponent === exponent) {
+      return undefined;
+    }
+    const nextMinorUnits = Math.round(minorUnits * 10 ** (exponent - chosen.exponent));
+    this.commitMinorUnits(nextMinorUnits);
+    return nextMinorUnits;
+  }
+
+  #parse(text: string): number | undefined {
+    const { exponent, allowNegative, locale } = this.getState();
+    return parseCurrencyToMinorUnits(text, exponent, allowNegative, locale);
   }
 
   handleKeyDown(

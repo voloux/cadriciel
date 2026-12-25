@@ -27,6 +27,13 @@ export class TextInputPrimitiveController extends BaseController<
       : { ...selectable, ...WebStyleNormalizer.normalize(style) };
   }
 
+  /** The text of a field that is selected as a whole, as it is after pressing Tab. */
+  static readWholeSelection(node: HTMLInputElement | HTMLTextAreaElement): string | null {
+    const { selectionStart, selectionEnd, value } = node;
+    const isWhole = value.length > 0 && selectionStart === 0 && selectionEnd === value.length;
+    return isWhole ? value : null;
+  }
+
   /** Makes a text box as tall as its text. Its own `minHeight` and `maxHeight` still apply. */
   static fitHeight(node: HTMLTextAreaElement): void {
     const { offsetWidth, parentNode } = node;

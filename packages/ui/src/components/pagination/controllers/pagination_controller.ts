@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, LocaleNumberParser } from "@voloux/ui/core";
 
 import { PaginationModel } from "../models/pagination_model.js";
 
@@ -65,7 +65,7 @@ export class PaginationController extends BaseController<PaginationState, Pagina
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    const parsed = Number.parseInt(rawValue.trim(), 10);
+    const parsed = Number.parseInt(LocaleNumberParser.normalizeUnicodeDigits(rawValue).trim(), 10);
     if (Number.isNaN(parsed)) {
       return;
     }
