@@ -253,6 +253,22 @@ await describe("@voloux/ui/core/geometry", async () => {
     assert.equal(pages.at(-1), 20);
   });
 
+  await it("always renders the row in use, also when it is out of view", () => {
+    const view = ViewportWindowController.createVirtualWindow({
+      totalCount: 100,
+      itemHeight: 40,
+      viewportHeight: 80,
+      scrollTop: 400,
+      overscan: 0,
+    });
+    const shown = view.items.map((item) => item.index);
+    const [first = 0] = shown;
+    assert.deepEqual(ViewportWindowController.resolveRenderedIndices(view, first), shown);
+    assert.deepEqual(ViewportWindowController.resolveRenderedIndices(view, -1), shown);
+    assert.deepEqual(ViewportWindowController.resolveRenderedIndices(view, 2), [2, ...shown]);
+    assert.deepEqual(ViewportWindowController.resolveRenderedIndices(view, 90), [...shown, 90]);
+  });
+
   await it("scrolls as little as needed to show a whole row", () => {
     assert.equal(reveal(3, 0), 0, "in view already");
     assert.equal(reveal(5, 0), 40, "one row below the last visible one");

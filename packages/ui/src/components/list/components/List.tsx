@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { DevDiagnosticsController, SelectionModel, useMvcController } from "@voloux/ui/core";
+import {
+  DevDiagnosticsController,
+  SelectionModel,
+  useMvcController,
+  ViewportWindowController,
+} from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -467,7 +472,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
   } else {
     const lastIndex = entries.length - 1;
     const renderedIndices = isWindowed
-      ? ListController.resolveRenderedRows(
+      ? ViewportWindowController.resolveRenderedIndices(
           state.virtualWindow,
           isSelectable || hasBeenEntered ? tabStopIndex : -1,
         )

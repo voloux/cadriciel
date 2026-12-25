@@ -45,6 +45,8 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     "positionTryFallbacks",
     "resize",
     "scrollBehavior",
+    "scrollPaddingInlineEnd",
+    "scrollPaddingInlineStart",
     "scrollPaddingTop",
     "scrollbarWidth",
     "textDecorationColor",

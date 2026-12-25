@@ -8,122 +8,163 @@ import {
 import { EXPAND_COLUMN_WIDTH } from "../constants/expand_column_width.js";
 import { GRIP_COLUMN_WIDTH } from "../constants/grip_column_width.js";
 import { SELECT_COLUMN_WIDTH } from "../constants/select_column_width.js";
+import { collectTreeRows } from "../utils/collect_tree_rows.js";
+import { flattenTreeGridRows } from "../utils/flatten_tree_grid_rows.js";
 
-import type { DataTableSortDescriptor } from "@voloux/ui/core";
+import type { DataTableSortDescriptor, VirtualWindow } from "@voloux/ui/core";
 
+import type { DataTableCellPosition } from "../types/data_table_cell_position.js";
 import type { DataTableColumnDescriptor } from "../types/data_table_column_descriptor.js";
+import type { DataTableColumnWindow } from "../types/data_table_column_window.js";
+import type { DataTableInteractionState } from "../types/data_table_interaction_state.js";
+import type { DataTableLayoutOptions } from "../types/data_table_layout_options.js";
+import type { DataTableMeasurements } from "../types/data_table_measurements.js";
 import type { DataTableModelOptions } from "../types/data_table_model_options.js";
 import type { DataTablePinLayout } from "../types/data_table_pin_layout.js";
+import type { DataTableRowEntry } from "../types/data_table_row_entry.js";
 import type { DataTableScrollMetrics } from "../types/data_table_scroll_metrics.js";
 import type { DataTableViewState } from "../types/data_table_view_state.js";
 
 export class DataTableModel<
   T extends Readonly<Record<string, unknown>> = Readonly<Record<string, unknown>>,
 > extends BaseModel<DataTableViewState<T>> {
+  /** The rows of tables up to this length are as tall as their content. */
+  static readonly LONGEST_PLAIN_TABLE = 50;
+  /** Tables with more unpinned columns render only those in view. */
+  static readonly MOST_PLAIN_COLUMNS = 20;
+
+  static readonly #UNMEASURED: DataTableMeasurements = {
+    viewportHeight: null,
+    viewportWidth: null,
+    headerHeight: null,
+  };
+  static readonly #AT_REST: DataTableInteractionState = {
+    activeRowId: null,
+    activeColumnId: null,
+    rangeAnchor: null,
+    editingCell: null,
+    resizingColumnId: null,
+    draggingColumnId: null,
+    columnDropTargetId: null,
+    draggingRowId: null,
+    rowDropTargetId: null,
+    showLeftShadow: false,
+    showRightShadow: false,
+    headerHeight: null,
+    isTallerThanViewport: false,
+    announcement: "",
+  };
+
   #columns: readonly DataTableColumnDescriptor[];
   #rows: readonly T[];
   #getRowId: (row: T) => string;
+  #getSubRows: ((row: T) => readonly T[] | undefined) | undefined;
   #controlledFilter: string | undefined;
   #uncontrolledFilter = "";
-  #isPaginated: boolean;
-  #pageSize: number;
-  #controlledPage: number | undefined;
+  #layout: DataTableLayoutOptions;
   #uncontrolledPage: number;
-  #rowHeight: number;
-  #viewportHeight: number;
-  #reorderableRows: boolean;
-  #selectable: boolean;
-  #hasExpandedRow: boolean;
 
   #columnOrder: readonly string[] | null = null;
   #rowOrder: readonly string[] | null = null;
   #sortDescriptors: readonly DataTableSortDescriptor[] = [];
-  #isSelectionControlled = false;
-  #selectedRowIds: readonly string[] = [];
+  #isSelectionControlled: boolean;
+  #selectedRowIds: readonly string[];
   #expandedIds: readonly string[] = [];
+  #treeExpandedIds: readonly string[] = [];
   #columnWidths: Readonly<Record<string, number>> = {};
   #scrollTop = 0;
+  #scrollLeft = 0;
+  #measurements: DataTableMeasurements = DataTableModel.#UNMEASURED;
 
   #coreModel: CoreDataTableModel<T>;
 
   constructor(options: DataTableModelOptions<T>) {
-    const columns = options.columns;
-    const rows = options.rows;
-    const getRowId = options.getRowId;
-    const controlledFilter = options.filterValue;
-    const activeFilterText = controlledFilter ?? "";
-    const isPaginated = options.paginated === true;
-    const pageSize = Math.max(1, Math.floor(options.pageSize ?? 20));
+    const { columns, getRowId, getSubRows, rows } = options;
+    const layout = DataTableModel.#resolveLayout(options);
     const uncontrolledPage = Math.max(1, Math.floor(options.defaultPage ?? 1));
-    const controlledPage = options.page;
-    const rowHeight = options.rowHeight ?? 44;
-    const viewportHeight = options.viewportHeight ?? 360;
-    const reorderableRows = options.reorderableRows === true;
-    const selectable = options.selectable === true;
-    const isSelectionControlled = options.selectedRowIds !== undefined;
-    const initialSelectedRowIds = options.selectedRowIds ?? options.defaultSelectedRowIds ?? [];
-    const hasExpandedRow = options.hasExpandedRow === true;
-
+    const selectedRowIds = options.selectedRowIds ?? options.defaultSelectedRowIds ?? [];
+    const activeFilterText = options.filterValue ?? "";
     const coreModel = DataTableModel.#buildCoreModel({
       rows,
       columns,
       getRowId,
       filterText: activeFilterText,
       sortDescriptors: [],
-      selectedRowIds: initialSelectedRowIds,
       columnWidths: {},
     });
 
-    const initialState = DataTableModel.#computeState({
-      coreModel,
-      orderedColumns: columns,
-      getRowId,
-      activeFilterText,
-      sortDescriptors: [],
-      selectedRowIds: initialSelectedRowIds,
-      expandedIds: [],
-      columnWidths: {},
-      rowOrder: null,
-      isPaginated,
-      pageSize,
-      requestedPage: controlledPage ?? uncontrolledPage,
-      rowHeight,
-      viewportHeight,
-      scrollTop: 0,
-      reorderableRows,
-      selectable,
-      hasExpandedRow,
-      hoveredRowId: null,
-      hoveredControlKey: null,
-      focusedControlKey: null,
-      resizingColumnId: null,
-      draggingColumnId: null,
-      columnDropTargetId: null,
-      draggingRowId: null,
-      rowDropTargetId: null,
-      showLeftShadow: false,
-      showRightShadow: false,
-      announcement: "",
-    });
-
-    super(initialState);
+    super(
+      DataTableModel.#computeState({
+        coreModel,
+        orderedColumns: columns,
+        getRowId,
+        getSubRows,
+        layout,
+        activeFilterText,
+        selectedRowIds,
+        expandedIds: [],
+        treeExpandedIds: [],
+        columnWidths: {},
+        rowOrder: null,
+        requestedPage: layout.controlledPage ?? uncontrolledPage,
+        scrollTop: 0,
+        scrollLeft: 0,
+        measurements: DataTableModel.#UNMEASURED,
+        interaction: DataTableModel.#AT_REST,
+        previousEntries: [],
+      }),
+    );
 
     this.#columns = columns;
     this.#rows = rows;
     this.#getRowId = getRowId;
-    this.#controlledFilter = controlledFilter;
-    this.#isPaginated = isPaginated;
-    this.#pageSize = pageSize;
-    this.#controlledPage = controlledPage;
+    this.#getSubRows = getSubRows;
+    this.#controlledFilter = options.filterValue;
+    this.#layout = layout;
     this.#uncontrolledPage = uncontrolledPage;
-    this.#rowHeight = rowHeight;
-    this.#viewportHeight = viewportHeight;
-    this.#reorderableRows = reorderableRows;
-    this.#selectable = selectable;
-    this.#isSelectionControlled = isSelectionControlled;
-    this.#selectedRowIds = initialSelectedRowIds;
-    this.#hasExpandedRow = hasExpandedRow;
+    this.#isSelectionControlled = options.selectedRowIds !== undefined;
+    this.#selectedRowIds = selectedRowIds;
     this.#coreModel = coreModel;
+  }
+
+  static #resolveLayout<TRow extends Readonly<Record<string, unknown>>>(
+    options: DataTableModelOptions<TRow>,
+  ): DataTableLayoutOptions {
+    return {
+      isPaginated: options.paginated === true,
+      pageSize: Math.max(1, Math.floor(options.pageSize ?? 20)),
+      controlledPage: options.page,
+      rowHeight: options.rowHeight ?? 44,
+      viewportHeight: options.viewportHeight ?? 360,
+      viewportWidth: options.viewportWidth ?? 800,
+      virtualizeColumns: options.virtualizeColumns === true,
+      reorderableRows: options.reorderableRows === true,
+      selectable: options.selectable === true,
+      hasExpandedRow: options.hasExpandedRow === true,
+    };
+  }
+
+  static #sameLayout(left: DataTableLayoutOptions, right: DataTableLayoutOptions): boolean {
+    return (
+      left.isPaginated === right.isPaginated &&
+      left.pageSize === right.pageSize &&
+      left.controlledPage === right.controlledPage &&
+      left.rowHeight === right.rowHeight &&
+      left.viewportHeight === right.viewportHeight &&
+      left.viewportWidth === right.viewportWidth &&
+      left.virtualizeColumns === right.virtualizeColumns &&
+      left.reorderableRows === right.reorderableRows &&
+      left.selectable === right.selectable &&
+      left.hasExpandedRow === right.hasExpandedRow
+    );
+  }
+
+  static #sameIds(left: readonly string[], right: readonly string[]): boolean {
+    return left.length === right.length && left.every((id, index) => id === right[index]);
+  }
+
+  static #toggleId(ids: readonly string[], toggledId: string): readonly string[] {
+    return ids.includes(toggledId) ? ids.filter((id) => id !== toggledId) : [...ids, toggledId];
   }
 
   static #orderColumns(
@@ -148,13 +189,35 @@ export class DataTableModel<
     return result;
   }
 
+  static #orderRows<TRow>(
+    rows: readonly TRow[],
+    getRowId: (row: TRow) => string,
+    rowOrder: readonly string[] | null,
+  ): readonly TRow[] {
+    if (rowOrder === null) {
+      return rows;
+    }
+    const byId = new Map(rows.map((row) => [getRowId(row), row]));
+    const ordered: TRow[] = [];
+    for (const id of rowOrder) {
+      const row = byId.get(id);
+      if (row !== undefined) {
+        ordered.push(row);
+        byId.delete(id);
+      }
+    }
+    for (const remaining of byId.values()) {
+      ordered.push(remaining);
+    }
+    return ordered;
+  }
+
   static #buildCoreModel<TRow extends Readonly<Record<string, unknown>>>(params: {
     readonly rows: readonly TRow[];
     readonly columns: readonly DataTableColumnDescriptor[];
     readonly getRowId: (row: TRow) => string;
     readonly filterText: string;
     readonly sortDescriptors: readonly DataTableSortDescriptor[];
-    readonly selectedRowIds: readonly string[];
     readonly columnWidths: Readonly<Record<string, number>>;
   }): CoreDataTableModel<TRow> {
     const core = new CoreDataTableModel<TRow>({
@@ -170,9 +233,6 @@ export class DataTableModel<
       if (sort.direction === "desc") {
         core.toggleSort(sort.columnId, true);
       }
-    }
-    if (params.selectedRowIds.length > 0) {
-      core.setSelectedRowIds(params.selectedRowIds);
     }
     for (const [columnId, widthPx] of Object.entries(params.columnWidths)) {
       core.setColumnWidth(columnId, widthPx);
@@ -242,180 +302,256 @@ export class DataTableModel<
     return draggingIndex !== -1 && targetIndex > draggingIndex;
   }
 
-  static #computeState<TRow extends Readonly<Record<string, unknown>>>(params: {
-    readonly coreModel: CoreDataTableModel<TRow>;
-    readonly orderedColumns: readonly DataTableColumnDescriptor[];
-    readonly getRowId: (row: TRow) => string;
-    readonly activeFilterText: string;
-    readonly sortDescriptors: readonly DataTableSortDescriptor[];
-    readonly selectedRowIds: readonly string[];
-    readonly expandedIds: readonly string[];
-    readonly columnWidths: Readonly<Record<string, number>>;
-    readonly rowOrder: readonly string[] | null;
-    readonly isPaginated: boolean;
-    readonly pageSize: number;
-    readonly requestedPage: number;
-    readonly rowHeight: number;
-    readonly viewportHeight: number;
-    readonly scrollTop: number;
-    readonly reorderableRows: boolean;
-    readonly selectable: boolean;
-    readonly hasExpandedRow: boolean;
-    readonly hoveredRowId: string | null;
-    readonly hoveredControlKey: string | null;
-    readonly focusedControlKey: string | null;
-    readonly resizingColumnId: string | null;
-    readonly draggingColumnId: string | null;
-    readonly columnDropTargetId: string | null;
-    readonly draggingRowId: string | null;
-    readonly rowDropTargetId: string | null;
-    readonly showLeftShadow: boolean;
-    readonly showRightShadow: boolean;
-    readonly announcement: string;
-  }): DataTableViewState<TRow> {
-    const rawVisibleRows = params.coreModel.getRows();
-    let visibleRows: readonly TRow[] = rawVisibleRows;
-    if (params.rowOrder !== null) {
-      const byId = new Map(rawVisibleRows.map((row) => [params.getRowId(row), row]));
-      const ordered: TRow[] = [];
-      for (const id of params.rowOrder) {
-        const row = byId.get(id);
-        if (row !== undefined) {
-          ordered.push(row);
-          byId.delete(id);
-        }
-      }
-      for (const remaining of byId.values()) {
-        ordered.push(remaining);
-      }
-      visibleRows = ordered;
-    }
+  /** The columns that come before those of the app: grips, check boxes, and expand buttons. */
+  static #resolveLeadingWidth(layout: DataTableLayoutOptions): number {
+    return (
+      (layout.reorderableRows ? GRIP_COLUMN_WIDTH : 0) +
+      (layout.selectable ? SELECT_COLUMN_WIDTH : 0) +
+      (layout.hasExpandedRow ? EXPAND_COLUMN_WIDTH : 0)
+    );
+  }
 
-    const totalPages = Math.max(1, Math.ceil(visibleRows.length / params.pageSize));
-    const currentPage = Math.max(1, Math.min(params.requestedPage, totalPages));
-    const pageStartIndex = params.isPaginated ? (currentPage - 1) * params.pageSize : 0;
-    const displayedRows = params.isPaginated
-      ? visibleRows.slice(pageStartIndex, pageStartIndex + params.pageSize)
-      : visibleRows;
-
-    const virtualWindow = ViewportWindowController.createVirtualWindow({
-      totalCount: displayedRows.length,
-      itemHeight: params.rowHeight,
-      viewportHeight: params.viewportHeight,
-      scrollTop: params.scrollTop,
+  static #computeRowWindow(
+    totalCount: number,
+    layout: DataTableLayoutOptions,
+    measurements: DataTableMeasurements,
+    scrollTop: number,
+  ): VirtualWindow {
+    return ViewportWindowController.createVirtualWindow({
+      totalCount,
+      itemHeight: layout.rowHeight,
+      viewportHeight: measurements.viewportHeight ?? layout.viewportHeight,
+      scrollTop,
       overscan: 4,
     });
+  }
 
-    const gripColumnWidth = params.reorderableRows ? GRIP_COLUMN_WIDTH : 0;
-    const selectColumnWidth = params.selectable ? SELECT_COLUMN_WIDTH : 0;
-    const expandColumnWidth = params.hasExpandedRow ? EXPAND_COLUMN_WIDTH : 0;
+  /** The columns in view and three more on each side. They may all have different widths. */
+  static #computeColumnWindow(
+    columnWidths: readonly number[],
+    layout: DataTableLayoutOptions,
+    measurements: DataTableMeasurements,
+    scrollLeft: number,
+  ): DataTableColumnWindow {
+    const overscan = 3;
+    const viewportWidth = measurements.viewportWidth ?? layout.viewportWidth;
+    const leadingWidth = DataTableModel.#resolveLeadingWidth(layout);
+    const totalWidth = columnWidths.reduce((sum, width) => sum + width, leadingWidth);
+    const viewStart = Math.max(0, Math.min(scrollLeft, totalWidth - viewportWidth));
+    const lastIndex = columnWidths.length - 1;
+    let startIndex = lastIndex;
+    let endIndex = 0;
+    let columnStart = leadingWidth;
+    for (const [index, width] of columnWidths.entries()) {
+      const columnEnd = columnStart + width;
+      if (columnEnd > viewStart && columnStart < viewStart + viewportWidth) {
+        startIndex = Math.min(startIndex, index);
+        endIndex = Math.max(endIndex, index);
+      }
+      columnStart = columnEnd;
+    }
+    return {
+      startIndex: Math.max(0, startIndex - overscan),
+      endIndex: Math.min(lastIndex, endIndex + overscan),
+    };
+  }
 
+  static #computePinLayout(
+    orderedColumns: readonly DataTableColumnDescriptor[],
+    leadingWidth: number,
+    getColumnWidth: (columnId: string) => number,
+  ): DataTablePinLayout {
     const leftOffsets = new Map<string, number>();
     const rightOffsets = new Map<string, number>();
-    let leftCursor = gripColumnWidth + selectColumnWidth + expandColumnWidth;
+    let leftCursor = leadingWidth;
     let lastLeftPinnedId: string | undefined;
-    for (const col of params.orderedColumns) {
+    for (const col of orderedColumns) {
       if (col.pinned === "left") {
         leftOffsets.set(col.id, leftCursor);
-        leftCursor += params.coreModel.getColumnWidth(col.id);
+        leftCursor += getColumnWidth(col.id);
         lastLeftPinnedId = col.id;
       }
     }
 
     let rightCursor = 0;
     let firstRightPinnedId: string | undefined;
-    for (let index = params.orderedColumns.length - 1; index >= 0; index -= 1) {
-      const col = params.orderedColumns[index];
-      if (col?.pinned === "right") {
+    for (const col of orderedColumns.toReversed()) {
+      if (col.pinned === "right") {
         rightOffsets.set(col.id, rightCursor);
-        rightCursor += params.coreModel.getColumnWidth(col.id);
+        rightCursor += getColumnWidth(col.id);
         firstRightPinnedId = col.id;
       }
     }
 
-    const pinLayout: DataTablePinLayout = {
+    return {
       leftOffsets,
       rightOffsets,
       lastLeftPinnedId,
       firstRightPinnedId,
+      leftWidth: lastLeftPinnedId === undefined ? 0 : leftCursor,
+      rightWidth: rightCursor,
     };
+  }
 
-    let totalTableWidth = gripColumnWidth + selectColumnWidth + expandColumnWidth;
-    for (const col of params.orderedColumns) {
-      totalTableWidth += params.coreModel.getColumnWidth(col.id);
+  /** The active row stays the same one. When it is gone, the row in its place takes over. */
+  static #followActiveRow<TRow>(
+    activeRowId: string | null,
+    previousEntries: ReadonlyArray<DataTableRowEntry<TRow>>,
+    entries: ReadonlyArray<DataTableRowEntry<TRow>>,
+  ): string | null {
+    if (activeRowId === null || entries.some((entry) => entry.rowId === activeRowId)) {
+      return activeRowId;
     }
+    const previousIndex = previousEntries.findIndex((entry) => entry.rowId === activeRowId);
+    const parentId = previousEntries[previousIndex]?.parentId;
+    const closedParent = entries.find((entry) => entry.rowId === parentId && !entry.isExpanded);
+    const placeholder = entries[Math.min(Math.max(0, previousIndex), entries.length - 1)];
+    return (closedParent ?? placeholder)?.rowId ?? null;
+  }
 
-    let flexibleColumnId: string | undefined;
-    for (let index = params.orderedColumns.length - 1; index >= 0; index -= 1) {
-      const col = params.orderedColumns[index];
-      if (col !== undefined && col.pinned === undefined) {
-        flexibleColumnId = col.id;
-        break;
-      }
-    }
-    flexibleColumnId ??= params.orderedColumns.at(-1)?.id;
-
-    const selectedIdSet = new Set(params.selectedRowIds);
-    let selectedCount = 0;
-    for (const row of visibleRows) {
-      if (selectedIdSet.has(params.getRowId(row))) {
-        selectedCount += 1;
-      }
-    }
-    const allVisibleSelected = visibleRows.length > 0 && selectedCount === visibleRows.length;
+  static #summarizeSelection(
+    rowIds: readonly string[],
+    selectedRowIds: readonly string[],
+  ): Pick<
+    DataTableViewState,
+    "allVisibleSelected" | "selectAllChecked" | "selectedRowIds" | "someVisibleSelected"
+  > {
+    const selectedIds = new Set(selectedRowIds);
+    const selectedCount = rowIds.filter((id) => selectedIds.has(id)).length;
+    const allVisibleSelected = rowIds.length > 0 && selectedCount === rowIds.length;
     const someVisibleSelected = !allVisibleSelected && selectedCount > 0;
-    let selectAllChecked: boolean | "mixed" = false;
-    if (allVisibleSelected) {
-      selectAllChecked = true;
-    } else if (someVisibleSelected) {
-      selectAllChecked = "mixed";
-    }
-
-    const orderedColumnIds = params.orderedColumns.map((col) => col.id);
-
     return {
+      selectedRowIds,
+      allVisibleSelected,
+      someVisibleSelected,
+      selectAllChecked: someVisibleSelected ? "mixed" : allVisibleSelected,
+    };
+  }
+
+  static #computeState<TRow extends Readonly<Record<string, unknown>>>(params: {
+    readonly coreModel: CoreDataTableModel<TRow>;
+    readonly orderedColumns: readonly DataTableColumnDescriptor[];
+    readonly getRowId: (row: TRow) => string;
+    readonly getSubRows: ((row: TRow) => readonly TRow[] | undefined) | undefined;
+    readonly layout: DataTableLayoutOptions;
+    readonly activeFilterText: string;
+    readonly selectedRowIds: readonly string[];
+    readonly expandedIds: readonly string[];
+    readonly treeExpandedIds: readonly string[];
+    readonly columnWidths: Readonly<Record<string, number>>;
+    readonly rowOrder: readonly string[] | null;
+    readonly requestedPage: number;
+    readonly scrollTop: number;
+    readonly scrollLeft: number;
+    readonly measurements: DataTableMeasurements;
+    readonly interaction: DataTableInteractionState;
+    readonly previousEntries: ReadonlyArray<DataTableRowEntry<TRow>>;
+  }): DataTableViewState<TRow> {
+    const { coreModel, getRowId, getSubRows, interaction, layout, measurements, orderedColumns } =
+      params;
+    const getColumnWidth = (columnId: string): number => coreModel.getColumnWidth(columnId);
+    const visibleRows = DataTableModel.#orderRows(coreModel.getRows(), getRowId, params.rowOrder);
+
+    const totalPages = Math.max(1, Math.ceil(visibleRows.length / layout.pageSize));
+    const currentPage = Math.max(1, Math.min(params.requestedPage, totalPages));
+    const pageStartIndex = layout.isPaginated ? (currentPage - 1) * layout.pageSize : 0;
+    const displayedRows = layout.isPaginated
+      ? visibleRows.slice(pageStartIndex, pageStartIndex + layout.pageSize)
+      : visibleRows;
+    const rowEntries = flattenTreeGridRows({
+      rows: displayedRows,
+      getRowId,
+      getSubRows: DataTableModel.#sortSubRows(coreModel, getSubRows),
+      expandedIds: new Set(params.treeExpandedIds),
+    });
+    const isWindowed =
+      !layout.hasExpandedRow &&
+      getSubRows === undefined &&
+      rowEntries.length > DataTableModel.LONGEST_PLAIN_TABLE;
+
+    const leadingWidth = DataTableModel.#resolveLeadingWidth(layout);
+    const orderedColumnIds = orderedColumns.map((col) => col.id);
+    const orderedColumnWidths = orderedColumnIds.map(getColumnWidth);
+    const unpinnedColumns = orderedColumns.filter((col) => col.pinned === undefined);
+    const hasColumnWindow =
+      unpinnedColumns.length > 0 &&
+      (layout.virtualizeColumns || unpinnedColumns.length > DataTableModel.MOST_PLAIN_COLUMNS);
+
+    const { editingCell, rangeAnchor } = interaction;
+    const isShown = (rowId: string | undefined): boolean =>
+      rowEntries.some((entry) => entry.rowId === rowId);
+    return {
+      ...interaction,
+      activeRowId: DataTableModel.#followActiveRow(
+        interaction.activeRowId,
+        params.previousEntries,
+        rowEntries,
+      ),
+      rangeAnchor: isShown(rangeAnchor?.rowId) ? rangeAnchor : null,
+      editingCell: isShown(editingCell?.rowId) ? editingCell : null,
       orderedColumnIds,
       visibleRows,
       displayedRows,
+      rowEntries,
       activeFilterText: params.activeFilterText,
-      sortDescriptors: params.coreModel.getSortDescriptors(),
-      selectedRowIds: params.selectedRowIds,
+      sortDescriptors: coreModel.getSortDescriptors(),
+      ...DataTableModel.#summarizeSelection(
+        collectTreeRows(visibleRows, getSubRows).map((row) => getRowId(row)),
+        params.selectedRowIds,
+      ),
       expandedIds: params.expandedIds,
+      treeExpandedIds: params.treeExpandedIds,
       columnWidths: params.columnWidths,
+      orderedColumnWidths,
       currentPage,
       totalPages,
       pageStartIndex,
-      pageSize: params.pageSize,
-      isPaginated: params.isPaginated,
-      virtualWindow,
-      pinLayout,
-      totalTableWidth,
-      flexibleColumnId,
-      allVisibleSelected,
-      someVisibleSelected,
-      selectAllChecked,
-      hoveredRowId: params.hoveredRowId,
-      hoveredControlKey: params.hoveredControlKey,
-      focusedControlKey: params.focusedControlKey,
-      resizingColumnId: params.resizingColumnId,
-      draggingColumnId: params.draggingColumnId,
-      columnDropTargetId: params.columnDropTargetId,
-      draggingRowId: params.draggingRowId,
-      rowDropTargetId: params.rowDropTargetId,
+      pageSize: layout.pageSize,
+      isPaginated: layout.isPaginated,
+      isWindowed,
+      isTallerThanViewport: isWindowed || interaction.isTallerThanViewport,
+      virtualWindow: DataTableModel.#computeRowWindow(
+        rowEntries.length,
+        layout,
+        measurements,
+        params.scrollTop,
+      ),
+      columnWindow: hasColumnWindow
+        ? DataTableModel.#computeColumnWindow(
+            orderedColumnWidths,
+            layout,
+            measurements,
+            params.scrollLeft,
+          )
+        : null,
+      pinLayout: DataTableModel.#computePinLayout(orderedColumns, leadingWidth, getColumnWidth),
+      totalTableWidth: orderedColumnWidths.reduce((sum, width) => sum + width, leadingWidth),
+      flexibleColumnId: unpinnedColumns.at(-1)?.id ?? orderedColumnIds.at(-1),
       rowDropsAfterTarget: DataTableModel.#computeRowDropsAfterTarget(
         visibleRows,
-        params.getRowId,
-        params.draggingRowId,
-        params.rowDropTargetId,
+        getRowId,
+        interaction.draggingRowId,
+        interaction.rowDropTargetId,
       ),
       columnDropsAfterTarget: DataTableModel.#computeColumnDropsAfterTarget(
         orderedColumnIds,
-        params.draggingColumnId,
-        params.columnDropTargetId,
+        interaction.draggingColumnId,
+        interaction.columnDropTargetId,
       ),
-      showLeftShadow: params.showLeftShadow,
-      showRightShadow: params.showRightShadow,
-      announcement: params.announcement,
+    };
+  }
+
+  /** Nested rows follow the sorted columns as well, below the row they belong to. */
+  static #sortSubRows<TRow extends Readonly<Record<string, unknown>>>(
+    coreModel: CoreDataTableModel<TRow>,
+    getSubRows: ((row: TRow) => readonly TRow[] | undefined) | undefined,
+  ): ((row: TRow) => readonly TRow[] | undefined) | undefined {
+    if (getSubRows === undefined) {
+      return undefined;
+    }
+    return (row) => {
+      const subRows = getSubRows(row);
+      return subRows === undefined ? undefined : coreModel.sortRows(subRows);
     };
   }
 
@@ -436,73 +572,60 @@ export class DataTableModel<
   }
 
   isPageControlled(): boolean {
-    return this.#controlledPage !== undefined;
+    return this.#layout.controlledPage !== undefined;
   }
 
+  /** The rows of all pages in their shown order, with the nested rows of a tree table. */
   exportCsv(): string {
-    return this.#coreModel.exportCsv();
+    return this.#coreModel.exportCsv(
+      collectTreeRows(
+        this.getState().visibleRows,
+        DataTableModel.#sortSubRows(this.#coreModel, this.#getSubRows),
+      ),
+    );
   }
 
   syncOptions(options: DataTableModelOptions<T>): void {
-    const nextIsPaginated = options.paginated === true;
-    const nextPageSize = Math.max(1, Math.floor(options.pageSize ?? 20));
-    const nextRowHeight = options.rowHeight ?? 44;
-    const nextViewportHeight = options.viewportHeight ?? 360;
-    const nextReorderableRows = options.reorderableRows === true;
-    const nextSelectable = options.selectable === true;
-    const nextHasExpandedRow = options.hasExpandedRow === true;
+    const nextLayout = DataTableModel.#resolveLayout(options);
+    const nextIsSelectionControlled = options.selectedRowIds !== undefined;
+    const nextSelectedRowIds = options.selectedRowIds ?? this.#selectedRowIds;
 
     const coreInputsChanged =
       this.#rows !== options.rows ||
       !DataTableModel.#sameColumns(this.#columns, options.columns) ||
       this.#getRowId !== options.getRowId ||
       this.#controlledFilter !== options.filterValue;
-
-    const layoutInputsChanged =
-      this.#isPaginated !== nextIsPaginated ||
-      this.#pageSize !== nextPageSize ||
-      this.#controlledPage !== options.page ||
-      this.#rowHeight !== nextRowHeight ||
-      this.#viewportHeight !== nextViewportHeight ||
-      this.#reorderableRows !== nextReorderableRows ||
-      this.#selectable !== nextSelectable ||
-      this.#hasExpandedRow !== nextHasExpandedRow;
-
-    if (!coreInputsChanged && !layoutInputsChanged) {
+    const pageChanged = this.#layout.controlledPage !== nextLayout.controlledPage;
+    const isUnchanged =
+      !coreInputsChanged &&
+      DataTableModel.#sameLayout(this.#layout, nextLayout) &&
+      this.#getSubRows === options.getSubRows &&
+      this.#isSelectionControlled === nextIsSelectionControlled &&
+      DataTableModel.#sameIds(this.#selectedRowIds, nextSelectedRowIds);
+    if (isUnchanged) {
       return;
     }
 
-    this.#columns = options.columns;
-    this.#rows = options.rows;
-    this.#getRowId = options.getRowId;
-    this.#controlledFilter = options.filterValue;
-    this.#isPaginated = nextIsPaginated;
-    this.#pageSize = nextPageSize;
-    this.#controlledPage = options.page;
-    this.#rowHeight = nextRowHeight;
-    this.#viewportHeight = nextViewportHeight;
-    this.#reorderableRows = nextReorderableRows;
-    this.#selectable = nextSelectable;
-    this.#hasExpandedRow = nextHasExpandedRow;
-
-    const nextIsSelectionControlled = options.selectedRowIds !== undefined;
     DevDiagnosticsController.warnControlledSwitch(
       "DataTable",
       "selectedRowIds",
       this.#isSelectionControlled,
       nextIsSelectionControlled,
     );
+    this.#columns = options.columns;
+    this.#rows = options.rows;
+    this.#getRowId = options.getRowId;
+    this.#getSubRows = options.getSubRows;
+    this.#controlledFilter = options.filterValue;
+    this.#layout = nextLayout;
     this.#isSelectionControlled = nextIsSelectionControlled;
-    if (options.selectedRowIds !== undefined && options.selectedRowIds !== this.#selectedRowIds) {
-      this.#selectedRowIds = options.selectedRowIds;
-      this.#coreModel.setSelectedRowIds(options.selectedRowIds);
-    }
-
+    this.#selectedRowIds = nextSelectedRowIds;
     if (coreInputsChanged) {
       this.#rebuildCoreModel();
     }
-
-    this.syncStateSilent((prev) => this.#buildNextState(prev));
+    this.syncStateSilent((prev) =>
+      this.#buildNextState(pageChanged ? this.#leavePage(prev) : prev),
+    );
   }
 
   setFilterText(nextValue: string): void {
@@ -529,81 +652,38 @@ export class DataTableModel<
     shiftRange: boolean,
     lastSelectedRowId: string | null,
   ): readonly string[] {
-    let nextSelected: readonly string[];
-    if (shiftRange && lastSelectedRowId !== null) {
-      const allRowIds = this.#coreModel.getRows().map((row) => this.#getRowId(row));
-      const anchorIdx = allRowIds.indexOf(lastSelectedRowId);
-      const targetIdx = allRowIds.indexOf(rowId);
-      if (anchorIdx !== -1 && targetIdx !== -1) {
-        const start = Math.min(anchorIdx, targetIdx);
-        const end = Math.max(anchorIdx, targetIdx);
-        const merged = new Set(this.#coreModel.getSelectedRowIds());
-        for (let idx = start; idx <= end; idx += 1) {
-          const rangeId = allRowIds[idx];
-          if (rangeId !== undefined) {
-            merged.add(rangeId);
-          }
-        }
-        nextSelected = [...merged];
-      } else {
-        const toggled = new Set(this.#coreModel.getSelectedRowIds());
-        if (toggled.has(rowId)) {
-          toggled.delete(rowId);
-        } else {
-          toggled.add(rowId);
-        }
-        nextSelected = [...toggled];
+    const selected = new Set(this.#selectedRowIds);
+    const shownIds = shiftRange ? this.#listShownRowIds() : [];
+    const anchorIndex = lastSelectedRowId === null ? -1 : shownIds.indexOf(lastSelectedRowId);
+    const targetIndex = shownIds.indexOf(rowId);
+    if (anchorIndex !== -1 && targetIndex !== -1) {
+      const start = Math.min(anchorIndex, targetIndex);
+      const end = Math.max(anchorIndex, targetIndex);
+      for (const id of shownIds.slice(start, end + 1)) {
+        selected.add(id);
       }
-    } else {
-      const toggled = new Set(this.#coreModel.getSelectedRowIds());
-      if (toggled.has(rowId)) {
-        toggled.delete(rowId);
-      } else {
-        toggled.add(rowId);
-      }
-      nextSelected = [...toggled];
+    } else if (!selected.delete(rowId)) {
+      selected.add(rowId);
     }
-
-    if (!this.#isSelectionControlled) {
-      this.#selectedRowIds = nextSelected;
-      this.#coreModel.setSelectedRowIds(nextSelected);
-      this.setState(this.#buildNextState(this.getState()));
-    }
-    return nextSelected;
+    return this.#commitSelection([...selected]);
   }
 
   toggleSelectAll(): readonly string[] {
-    const rowsNow = this.#coreModel.getRows();
-    const currentSelected = new Set(this.#coreModel.getSelectedRowIds());
-    const allSelected =
-      rowsNow.length > 0 && rowsNow.every((row) => currentSelected.has(this.#getRowId(row)));
-    if (allSelected) {
-      for (const row of rowsNow) {
-        currentSelected.delete(this.#getRowId(row));
-      }
-    } else {
-      for (const row of rowsNow) {
-        currentSelected.add(this.#getRowId(row));
+    const rowIds = this.#listAllRowIds();
+    const selected = new Set(this.#selectedRowIds);
+    const isAllSelected = rowIds.length > 0 && rowIds.every((id) => selected.has(id));
+    for (const id of rowIds) {
+      if (isAllSelected) {
+        selected.delete(id);
+      } else {
+        selected.add(id);
       }
     }
-    const nextSelected = [...currentSelected];
-    if (!this.#isSelectionControlled) {
-      this.#selectedRowIds = nextSelected;
-      this.#coreModel.setSelectedRowIds(nextSelected);
-      this.setState(this.#buildNextState(this.getState()));
-    }
-    return nextSelected;
+    return this.#commitSelection([...selected]);
   }
 
   selectAllVisible(): readonly string[] {
-    const rowsNow = this.#coreModel.getRows();
-    const nextSelected = rowsNow.map((row) => this.#getRowId(row));
-    if (!this.#isSelectionControlled) {
-      this.#selectedRowIds = nextSelected;
-      this.#coreModel.setSelectedRowIds(nextSelected);
-      this.setState(this.#buildNextState(this.getState()));
-    }
-    return nextSelected;
+    return this.#commitSelection(this.#listAllRowIds());
   }
 
   setColumnWidth(columnId: string, widthPx: number): Readonly<Record<string, number>> | null {
@@ -636,90 +716,104 @@ export class DataTableModel<
   }
 
   toggleExpand(rowId: string): void {
-    this.#expandedIds = this.#expandedIds.includes(rowId)
-      ? this.#expandedIds.filter((id) => id !== rowId)
-      : [...this.#expandedIds, rowId];
+    this.#expandedIds = DataTableModel.#toggleId(this.#expandedIds, rowId);
     this.updateState((prev) => ({ ...prev, expandedIds: this.#expandedIds }));
+  }
+
+  /** Opens or closes the nested rows of a row. */
+  toggleTreeRow(rowId: string): void {
+    this.#treeExpandedIds = DataTableModel.#toggleId(this.#treeExpandedIds, rowId);
+    this.setState(this.#buildNextState(this.getState()));
   }
 
   setPage(nextPage: number): number {
     const clamped = Math.max(1, Math.min(nextPage, this.getState().totalPages));
     if (!this.isPageControlled()) {
       this.#uncontrolledPage = clamped;
+      this.setState(this.#buildNextState(this.#leavePage(this.getState())));
     }
-    this.setState(this.#buildNextState(this.getState()));
     return clamped;
   }
 
-  updateScroll(metrics: DataTableScrollMetrics, canVirtualize: boolean): void {
-    const prev = this.getState();
-    const nextScrollTop = canVirtualize
-      ? Math.floor(metrics.offsetY / this.#rowHeight) * this.#rowHeight
-      : this.#scrollTop;
-    const scrolledInline = Math.abs(metrics.offsetX);
-    const maxScrollInline = Math.max(0, metrics.contentWidth - metrics.viewportWidth);
-    const nextShowLeftShadow = scrolledInline > 0;
-    const nextShowRightShadow = maxScrollInline > 0 && scrolledInline < maxScrollInline - 1;
-
-    if (
-      nextScrollTop === this.#scrollTop &&
-      nextShowLeftShadow === prev.showLeftShadow &&
-      nextShowRightShadow === prev.showRightShadow
-    ) {
-      return;
-    }
-
-    this.#scrollTop = nextScrollTop;
-    const virtualWindow = ViewportWindowController.createVirtualWindow({
-      totalCount: prev.displayedRows.length,
-      itemHeight: this.#rowHeight,
-      viewportHeight: this.#viewportHeight,
-      scrollTop: this.#scrollTop,
-      overscan: 4,
-    });
-
-    this.setState({
+  updateScroll(metrics: DataTableScrollMetrics): void {
+    const { rowHeight } = this.#layout;
+    // Every step of less than a row shows the same rows.
+    this.#scrollTop = Math.floor(metrics.offsetY / rowHeight) * rowHeight;
+    this.#scrollLeft = Math.abs(metrics.offsetX);
+    const { contentWidth, viewportHeight = 0, viewportWidth } = metrics;
+    this.#measurements = {
+      headerHeight: this.#measurements.headerHeight,
+      viewportHeight: viewportHeight > 0 ? viewportHeight : this.#measurements.viewportHeight,
+      viewportWidth: viewportWidth > 0 ? viewportWidth : this.#measurements.viewportWidth,
+    };
+    // Rows and their order stay as they are, so only the parts that follow the view are updated.
+    this.updateState((prev) => ({
       ...prev,
-      virtualWindow,
-      showLeftShadow: nextShowLeftShadow,
-      showRightShadow: nextShowRightShadow,
-    });
+      virtualWindow: DataTableModel.#computeRowWindow(
+        prev.rowEntries.length,
+        this.#layout,
+        this.#measurements,
+        this.#scrollTop,
+      ),
+      columnWindow:
+        prev.columnWindow === null
+          ? null
+          : DataTableModel.#computeColumnWindow(
+              prev.orderedColumnWidths,
+              this.#layout,
+              this.#measurements,
+              this.#scrollLeft,
+            ),
+      showLeftShadow: this.#scrollLeft > 0,
+      showRightShadow: this.#scrollLeft < Math.max(0, contentWidth - viewportWidth) - 1,
+      headerHeight: this.#measurements.headerHeight,
+    }));
   }
 
-  setHoveredRowId(rowId: string | null): void {
+  /**
+   * Takes over the sizes of the rendered table, before the first paint and when they change.
+   * `contentHeight` is the height of the header and all rows.
+   */
+  measure(
+    metrics: DataTableScrollMetrics,
+    headerHeight: number | null,
+    contentHeight: number,
+  ): void {
+    this.#measurements = { ...this.#measurements, headerHeight };
+    this.updateScroll(metrics);
+    this.updateState((prev) => ({
+      ...prev,
+      isTallerThanViewport: prev.isWindowed || contentHeight > this.#layout.viewportHeight,
+    }));
+  }
+
+  /** How many rows PageUp and PageDown move by: one less than fit below the header. */
+  getPageRowCount(): number {
+    const { headerHeight, viewportHeight } = this.#measurements;
+    const { rowHeight } = this.#layout;
+    const visibleHeight =
+      (viewportHeight ?? this.#layout.viewportHeight) - (headerHeight ?? rowHeight);
+    return Math.max(1, Math.floor(visibleHeight / rowHeight) - 1);
+  }
+
+  /** Any focus inside of a row makes it the active one. */
+  setActiveRow(rowId: string): void {
     this.updateState((prev) =>
-      prev.hoveredRowId === rowId ? prev : { ...prev, hoveredRowId: rowId },
+      prev.activeRowId === rowId ? prev : { ...prev, activeRowId: rowId, rangeAnchor: null },
     );
   }
 
-  clearHoveredRowId(rowId: string): void {
-    this.updateState((prev) =>
-      prev.hoveredRowId === rowId ? { ...prev, hoveredRowId: null } : prev,
-    );
+  setActiveCell(position: DataTableCellPosition, extendsRange: boolean): void {
+    this.updateState((prev) => ({
+      ...prev,
+      activeRowId: position.rowId,
+      activeColumnId: position.columnId,
+      rangeAnchor: extendsRange ? (prev.rangeAnchor ?? position) : position,
+    }));
   }
 
-  setHoveredControlKey(key: string | null): void {
-    this.updateState((prev) =>
-      prev.hoveredControlKey === key ? prev : { ...prev, hoveredControlKey: key },
-    );
-  }
-
-  clearHoveredControlKey(key: string): void {
-    this.updateState((prev) =>
-      prev.hoveredControlKey === key ? { ...prev, hoveredControlKey: null } : prev,
-    );
-  }
-
-  setFocusedControlKey(key: string | null): void {
-    this.updateState((prev) =>
-      prev.focusedControlKey === key ? prev : { ...prev, focusedControlKey: key },
-    );
-  }
-
-  clearFocusedControlKey(key: string): void {
-    this.updateState((prev) =>
-      prev.focusedControlKey === key ? { ...prev, focusedControlKey: null } : prev,
-    );
+  setEditingCell(position: DataTableCellPosition | null): void {
+    this.updateState((prev) => ({ ...prev, editingCell: position }));
   }
 
   setResizingColumnId(columnId: string | null): void {
@@ -768,53 +862,67 @@ export class DataTableModel<
     });
   }
 
+  /** Another page starts at its first row, for the eyes and for the keyboard. */
+  #leavePage(state: Readonly<DataTableViewState<T>>): Readonly<DataTableViewState<T>> {
+    this.#scrollTop = 0;
+    return { ...state, activeRowId: null, rangeAnchor: null };
+  }
+
+  /** Rows of all pages in the order in which they are shown, without closed nested rows. */
+  #listShownRowIds(): readonly string[] {
+    return flattenTreeGridRows({
+      rows: this.getState().visibleRows,
+      getRowId: this.#getRowId,
+      getSubRows: DataTableModel.#sortSubRows(this.#coreModel, this.#getSubRows),
+      expandedIds: new Set(this.#treeExpandedIds),
+    }).map((entry) => entry.rowId);
+  }
+
+  #listAllRowIds(): readonly string[] {
+    return collectTreeRows(this.getState().visibleRows, this.#getSubRows).map((row) =>
+      this.#getRowId(row),
+    );
+  }
+
+  #commitSelection(selectedRowIds: readonly string[]): readonly string[] {
+    if (!this.#isSelectionControlled) {
+      this.#selectedRowIds = selectedRowIds;
+      const selection = DataTableModel.#summarizeSelection(this.#listAllRowIds(), selectedRowIds);
+      this.updateState((prev) => ({ ...prev, ...selection }));
+    }
+    return selectedRowIds;
+  }
+
   #rebuildCoreModel(): void {
-    const orderedColumns = DataTableModel.#orderColumns(this.#columns, this.#columnOrder);
-    const activeFilterText = this.#controlledFilter ?? this.#uncontrolledFilter;
     this.#coreModel = DataTableModel.#buildCoreModel({
       rows: this.#rows,
-      columns: orderedColumns,
+      columns: DataTableModel.#orderColumns(this.#columns, this.#columnOrder),
       getRowId: this.#getRowId,
-      filterText: activeFilterText,
+      filterText: this.#controlledFilter ?? this.#uncontrolledFilter,
       sortDescriptors: this.#sortDescriptors,
-      selectedRowIds: this.#selectedRowIds,
       columnWidths: this.#columnWidths,
     });
   }
 
   #buildNextState(prev: Readonly<DataTableViewState<T>>): DataTableViewState<T> {
-    const orderedColumns = DataTableModel.#orderColumns(this.#columns, this.#columnOrder);
-    const activeFilterText = this.#controlledFilter ?? this.#uncontrolledFilter;
     return DataTableModel.#computeState({
       coreModel: this.#coreModel,
-      orderedColumns,
+      orderedColumns: DataTableModel.#orderColumns(this.#columns, this.#columnOrder),
       getRowId: this.#getRowId,
-      activeFilterText,
-      sortDescriptors: this.#sortDescriptors,
+      getSubRows: this.#getSubRows,
+      layout: this.#layout,
+      activeFilterText: this.#controlledFilter ?? this.#uncontrolledFilter,
       selectedRowIds: this.#selectedRowIds,
       expandedIds: this.#expandedIds,
+      treeExpandedIds: this.#treeExpandedIds,
       columnWidths: this.#columnWidths,
       rowOrder: this.#rowOrder,
-      isPaginated: this.#isPaginated,
-      pageSize: this.#pageSize,
-      requestedPage: this.#controlledPage ?? this.#uncontrolledPage,
-      rowHeight: this.#rowHeight,
-      viewportHeight: this.#viewportHeight,
+      requestedPage: this.#layout.controlledPage ?? this.#uncontrolledPage,
       scrollTop: this.#scrollTop,
-      reorderableRows: this.#reorderableRows,
-      selectable: this.#selectable,
-      hasExpandedRow: this.#hasExpandedRow,
-      hoveredRowId: prev.hoveredRowId,
-      hoveredControlKey: prev.hoveredControlKey,
-      focusedControlKey: prev.focusedControlKey,
-      resizingColumnId: prev.resizingColumnId,
-      draggingColumnId: prev.draggingColumnId,
-      columnDropTargetId: prev.columnDropTargetId,
-      draggingRowId: prev.draggingRowId,
-      rowDropTargetId: prev.rowDropTargetId,
-      showLeftShadow: prev.showLeftShadow,
-      showRightShadow: prev.showRightShadow,
-      announcement: prev.announcement,
+      scrollLeft: this.#scrollLeft,
+      measurements: this.#measurements,
+      interaction: prev,
+      previousEntries: prev.rowEntries,
     });
   }
 }

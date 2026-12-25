@@ -102,11 +102,15 @@ export class DataTableModel<T extends Readonly<Record<string, unknown>>> extends
       });
     }
 
-    if (this.#sortDescriptors.length === 0) {
-      return filtered;
-    }
+    return this.sortRows(filtered);
+  }
 
-    return filtered.toSorted((rowA, rowB) => {
+  /** Puts rows in the order of the sorted columns, for example the nested rows of a tree table. */
+  sortRows(rows: readonly T[]): readonly T[] {
+    if (this.#sortDescriptors.length === 0) {
+      return rows;
+    }
+    return rows.toSorted((rowA, rowB) => {
       for (const descriptor of this.#sortDescriptors) {
         const cmp = DataTableModel.#compareValues(
           rowA[descriptor.columnId],
@@ -208,11 +212,11 @@ export class DataTableModel<T extends Readonly<Record<string, unknown>>> extends
     });
   }
 
-  exportCsv(): string {
+  exportCsv(rows: readonly T[] = this.getRows()): string {
     const headerRow = this.#columns
       .map((col) => DataTableModel.#escapeCsvCell(col.header))
       .join(",");
-    const dataRows = this.getRows().map((row) =>
+    const dataRows = rows.map((row) =>
       this.#columns.map((col) => DataTableModel.#escapeCsvCell(row[col.id])).join(","),
     );
     return [headerRow, ...dataRows].join("\n");

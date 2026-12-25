@@ -86,6 +86,10 @@ await describe("Box", async () => {
           ariaSetSize: 3,
           ariaSort: "ascending",
           ariaOrientation: "horizontal",
+          ariaRowCount: 201,
+          ariaRowIndex: 12,
+          ariaColCount: 30,
+          ariaColIndex: 4,
         },
         "Item",
       ),
@@ -99,6 +103,10 @@ await describe("Box", async () => {
       assert.equal(box.getAttribute("aria-setsize"), "3");
       assert.equal(box.getAttribute("aria-sort"), "ascending");
       assert.equal(box.getAttribute("aria-orientation"), "horizontal");
+      assert.equal(box.getAttribute("aria-rowcount"), "201");
+      assert.equal(box.getAttribute("aria-rowindex"), "12");
+      assert.equal(box.getAttribute("aria-colcount"), "30");
+      assert.equal(box.getAttribute("aria-colindex"), "4");
     } finally {
       tree.unmount();
     }

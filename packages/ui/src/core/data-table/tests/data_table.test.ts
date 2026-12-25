@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DataTableController } from "../../../../dist/core/data-table/index.js";
+import { DataTableController, DataTableModel } from "../../../../dist/core/data-table/index.js";
 import { ViewportWindowController } from "../../../../dist/core/geometry/index.js";
 
 await describe("@voloux/ui/core/data-table", async () => {
@@ -25,6 +25,26 @@ await describe("@voloux/ui/core/data-table", async () => {
     assert.equal(table.getRows()[1]?.name, "Alpha");
     assert.equal(table.getRows()[2]?.name, "Beta");
     assert.ok(table.exportCsv().startsWith("Name,Score\n"));
+  });
+
+  await it("sorts and exports rows that are given to it, such as nested ones", () => {
+    const table = new DataTableModel({
+      rows: [{ id: "1", name: "Desk" }],
+      columns: [{ id: "name", header: "Name" }],
+      getRowId: (row) => row.id,
+    });
+    const parts = [
+      { id: "2", name: "Top" },
+      { id: "3", name: "Leg" },
+    ];
+    assert.deepEqual(table.sortRows(parts), parts, "without a sort they stay in order");
+    table.toggleSort("name", false);
+    const sorted = table.sortRows(parts);
+    assert.deepEqual(
+      sorted.map((row) => row.id),
+      ["3", "2"],
+    );
+    assert.equal(table.exportCsv(sorted), "Name\nLeg\nTop");
   });
 
   await it("quotes CSV cells containing a bare carriage return", () => {

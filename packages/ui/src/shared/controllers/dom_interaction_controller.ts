@@ -101,11 +101,12 @@ export class DomInteractionController {
     return active;
   }
 
-  static focusDomElement(node: unknown): void {
+  /** Moves the focus to an element. With `preventScroll`, browsers do not scroll to it. */
+  static focusDomElement(node: unknown, options?: { readonly preventScroll: boolean }): void {
     if (typeof node === "object" && node !== null && "focus" in node) {
       const candidate = node.focus;
       if (typeof candidate === "function") {
-        candidate.call(node);
+        candidate.call(node, options);
       }
     }
   }
@@ -138,6 +139,16 @@ export class DomInteractionController {
         control.contains(target),
       )
     );
+  }
+
+  /** Moves a scroll area back to its top, in browsers and on React Native. */
+  static scrollToTop(node: unknown): void {
+    if (typeof node === "object" && node !== null && "scrollTo" in node) {
+      const { scrollTo } = node;
+      if (typeof scrollTo === "function") {
+        scrollTo.call(node, { top: 0, y: 0, animated: false });
+      }
+    }
   }
 
   /** Selects the whole text of a text field. */

@@ -6,6 +6,7 @@ export interface DataTableModelOptions<
   readonly columns: readonly DataTableColumnDescriptor[];
   readonly rows: readonly T[];
   readonly getRowId: (row: T) => string;
+  readonly getSubRows?: ((row: T) => readonly T[] | undefined) | undefined;
   readonly filterValue?: string | undefined;
   readonly paginated?: boolean | undefined;
   readonly pageSize?: number | undefined;
@@ -13,6 +14,8 @@ export interface DataTableModelOptions<
   readonly defaultPage?: number | undefined;
   readonly rowHeight?: number | undefined;
   readonly viewportHeight?: number | undefined;
+  readonly viewportWidth?: number | undefined;
+  readonly virtualizeColumns?: boolean | undefined;
   readonly reorderableRows?: boolean | undefined;
   readonly selectable?: boolean | undefined;
   readonly selectedRowIds?: readonly string[] | undefined;

@@ -1,7 +1,15 @@
-import { BaseController, GesturePhysicsController } from "@voloux/ui/core";
+import {
+  BaseController,
+  GesturePhysicsController,
+  InputModalityController,
+  InputModalityModel,
+  isComposingKeyEvent,
+} from "@voloux/ui/core";
+import { FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { DataTableModel } from "../models/data_table_model.js";
+import { formatCellValue } from "../utils/format_cell_value.js";
 import { hasNoButtonsPressed } from "../utils/has_no_buttons_pressed.js";
 import { hasShiftKey } from "../utils/has_shift_key.js";
 import { readElementBounds } from "../utils/read_element_bounds.js";
@@ -9,15 +17,25 @@ import { reorderStringIds } from "../utils/reorder_string_ids.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
 
+import type { DataTableCellEdit } from "../types/data_table_cell_edit.js";
+import type { DataTableCellKeyOptions } from "../types/data_table_cell_key_options.js";
+import type { DataTableCellPosition } from "../types/data_table_cell_position.js";
+import type { DataTableCellRange } from "../types/data_table_cell_range.js";
 import type { DataTableColumn } from "../types/data_table_column.js";
 import type { DataTableColumnReorderDragState } from "../types/data_table_column_reorder_drag_state.js";
+import type { DataTableColumnSlot } from "../types/data_table_column_slot.js";
+import type { DataTableColumnWindow } from "../types/data_table_column_window.js";
 import type { DataTableKeyEvent } from "../types/data_table_key_event.js";
 import type { DataTableModelOptions } from "../types/data_table_model_options.js";
+import type { DataTableNodeKind } from "../types/data_table_node_kind.js";
 import type { DataTablePendingFocus } from "../types/data_table_pending_focus.js";
 import type { DataTablePointerEvent } from "../types/data_table_pointer_event.js";
+import type { DataTableProps } from "../types/data_table_props.js";
 import type { DataTableResizeDragState } from "../types/data_table_resize_drag_state.js";
+import type { DataTableRowEntry } from "../types/data_table_row_entry.js";
 import type { DataTableRowReorderDragState } from "../types/data_table_row_reorder_drag_state.js";
 import type { DataTableScrollMetrics } from "../types/data_table_scroll_metrics.js";
+import type { DataTableTreeAction } from "../types/data_table_tree_action.js";
 import type { DataTableViewState } from "../types/data_table_view_state.js";
 
 export class DataTableController<
@@ -33,6 +51,13 @@ export class DataTableController<
   #rowDrag: DataTableRowReorderDragState | null = null;
   #rowDropTarget: string | null = null;
   #pendingFocus: DataTablePendingFocus | null = null;
+  #lastCopiedText = "";
+  readonly #nodes: Readonly<Record<DataTableNodeKind, Map<string, unknown>>> = {
+    cell: new Map(),
+    column: new Map(),
+    grip: new Map(),
+    row: new Map(),
+  };
 
   constructor(modelOrOptions: DataTableModel<T> | DataTableModelOptions<T>) {
     super(
@@ -42,8 +67,173 @@ export class DataTableController<
     );
   }
 
+  static toCellKey(position: DataTableCellPosition): string {
+    return JSON.stringify([position.rowId, position.columnId]);
+  }
+
+  /** The cell a key leads to from another one, or `null` for keys that do not move the focus. */
+  static resolveCellMove(
+    event: Pick<DataTableKeyEvent, "altKey" | "ctrlKey" | "key" | "metaKey">,
+    from: { readonly rowIndex: number; readonly columnIndex: number },
+    grid: {
+      readonly rowCount: number;
+      readonly columnCount: number;
+      readonly pageRowCount: number;
+      readonly isRtl: boolean;
+    },
+  ): { readonly rowIndex: number; readonly columnIndex: number } | null {
+    const { columnCount, isRtl, pageRowCount, rowCount } = grid;
+    const inlineStep = isRtl ? -1 : 1;
+    const edgeRowStep = event.ctrlKey === true || event.metaKey === true ? rowCount : 0;
+    const steps = new Map<string, readonly [rows: number, columns: number]>([
+      ["ArrowDown", [1, 0]],
+      ["ArrowUp", [-1, 0]],
+      ["ArrowRight", [0, inlineStep]],
+      ["ArrowLeft", [0, -inlineStep]],
+      ["Home", [-edgeRowStep, -columnCount]],
+      ["End", [edgeRowStep, columnCount]],
+      ["PageDown", [pageRowCount, 0]],
+      ["PageUp", [-pageRowCount, 0]],
+    ]);
+    const step = steps.get(event.key);
+    if (step === undefined || event.altKey === true) {
+      return null;
+    }
+    return {
+      rowIndex: Math.max(0, Math.min(rowCount - 1, from.rowIndex + step[0])),
+      columnIndex: Math.max(0, Math.min(columnCount - 1, from.columnIndex + step[1])),
+    };
+  }
+
+  /** What an arrow key does with nested rows: open or close them, or lead in or out of them. */
+  static resolveTreeAction<TRow>(
+    key: string,
+    entries: ReadonlyArray<DataTableRowEntry<TRow>>,
+    rowIndex: number,
+    isRtl: boolean,
+  ): DataTableTreeAction | null {
+    const entry = entries[rowIndex];
+    if (entry === undefined || (key !== "ArrowLeft" && key !== "ArrowRight")) {
+      return null;
+    }
+    const isOpenKey = (key === "ArrowRight") !== isRtl;
+    if (entry.hasSubRows && entry.isExpanded !== isOpenKey) {
+      return { kind: "toggle", rowId: entry.rowId };
+    }
+    const targetId = isOpenKey && entry.isExpanded ? entries[rowIndex + 1]?.rowId : entry.parentId;
+    if (targetId === undefined || targetId === null || (isOpenKey && !entry.isExpanded)) {
+      return null;
+    }
+    return { kind: isOpenKey ? "enter" : "leave", rowId: targetId };
+  }
+
+  /** The block of marked cells, or `null` when no shown cell is active. */
+  static resolveCellRange<TRow extends Readonly<Record<string, unknown>>>(
+    state: Pick<
+      DataTableViewState<TRow>,
+      "activeColumnId" | "activeRowId" | "orderedColumnIds" | "rangeAnchor" | "rowEntries"
+    >,
+  ): DataTableCellRange | null {
+    const { activeColumnId, activeRowId, orderedColumnIds, rangeAnchor, rowEntries } = state;
+    const findCell = (rowId: string, columnId: string): readonly [row: number, column: number] => [
+      rowEntries.findIndex((entry) => entry.rowId === rowId),
+      orderedColumnIds.indexOf(columnId),
+    ];
+    if (activeRowId === null || activeColumnId === null) {
+      return null;
+    }
+    const active = findCell(activeRowId, activeColumnId);
+    if (active.includes(-1)) {
+      return null;
+    }
+    const anchor =
+      rangeAnchor === null ? active : findCell(rangeAnchor.rowId, rangeAnchor.columnId);
+    const [anchorRow, anchorColumn] = anchor.includes(-1) ? active : anchor;
+    const [activeRow, activeColumn] = active;
+    return {
+      rowStart: Math.min(activeRow, anchorRow),
+      rowEnd: Math.max(activeRow, anchorRow),
+      columnStart: Math.min(activeColumn, anchorColumn),
+      columnEnd: Math.max(activeColumn, anchorColumn),
+    };
+  }
+
+  /** The columns to render in their order, with the room of those that are out of view. */
+  static resolveColumnSlots<TRow extends Readonly<Record<string, unknown>>>(options: {
+    readonly columns: ReadonlyArray<DataTableColumn<TRow>>;
+    readonly columnWidths: readonly number[];
+    readonly columnWindow: DataTableColumnWindow | null;
+    /** Columns in use that must not disappear, such as the one that is being resized. */
+    readonly keptColumnIds: ReadonlyArray<string | null | undefined>;
+    /** The columns of grips, check boxes, and expand buttons before those of the app. */
+    readonly controlColumnCount: number;
+  }): ReadonlyArray<DataTableColumnSlot<TRow>> {
+    const { columns, columnWidths, columnWindow, controlColumnCount, keptColumnIds } = options;
+    const slots: Array<DataTableColumnSlot<TRow>> = [];
+    let skippedWidth = 0;
+    for (const [index, column] of columns.entries()) {
+      const width = columnWidths[index] ?? 0;
+      const isRendered =
+        columnWindow === null ||
+        column.pinned !== undefined ||
+        keptColumnIds.includes(column.id) ||
+        (index >= columnWindow.startIndex && index <= columnWindow.endIndex);
+      if (isRendered) {
+        if (skippedWidth > 0) {
+          slots.push({ kind: "space", key: `space-before-${column.id}`, width: skippedWidth });
+          skippedWidth = 0;
+        }
+        slots.push({
+          kind: "column",
+          key: column.id,
+          column,
+          index,
+          width,
+          ariaColIndex: columnWindow === null ? undefined : controlColumnCount + index + 1,
+        });
+      } else {
+        skippedWidth += width;
+      }
+    }
+    if (skippedWidth > 0) {
+      slots.push({ kind: "space", key: "space-end", width: skippedWidth });
+    }
+    return slots;
+  }
+
+  static async #readClipboardText(): Promise<string> {
+    const navigatorValue: unknown = Reflect.get(globalThis, "navigator");
+    const clipboard: unknown =
+      typeof navigatorValue === "object" && navigatorValue !== null
+        ? Reflect.get(navigatorValue, "clipboard")
+        : undefined;
+    const readText: unknown =
+      typeof clipboard === "object" && clipboard !== null
+        ? Reflect.get(clipboard, "readText")
+        : undefined;
+    if (typeof readText !== "function") {
+      return "";
+    }
+    try {
+      const text: unknown = await Reflect.apply(readText, clipboard, []);
+      return typeof text === "string" ? text : "";
+    } catch {
+      // The visitor may not allow the page to read the clipboard.
+      return "";
+    }
+  }
+
   syncOptions(options: DataTableModelOptions<T>): void {
     this.model.syncOptions(options);
+  }
+
+  /** For `ref`: keeps the elements that take the focus or are dragged over. */
+  setNode(kind: DataTableNodeKind, id: string, node: unknown): void {
+    if (node === null) {
+      this.#nodes[kind].delete(id);
+    } else {
+      this.#nodes[kind].set(id, node);
+    }
   }
 
   getColumnWidth(columnId: string): number {
@@ -228,8 +418,375 @@ export class DataTableController<
     onPageChange?.(clamped);
   }
 
-  handleScroll(metrics: DataTableScrollMetrics, canVirtualize: boolean): void {
-    this.model.updateScroll(metrics, canVirtualize);
+  handleScroll(metrics: DataTableScrollMetrics): void {
+    this.model.updateScroll(metrics);
+  }
+
+  /** Reads the sizes of the rendered table. Does nothing without a browser. */
+  measureLayout(nodes: {
+    readonly scrollNode: unknown;
+    readonly headerNode: unknown;
+    readonly contentNode: unknown;
+  }): void {
+    const { contentNode, headerNode, scrollNode } = nodes;
+    if (!DomInteractionController.isHtmlElement(scrollNode)) {
+      return;
+    }
+    const headerHeight = DomInteractionController.isHtmlElement(headerNode)
+      ? headerNode.offsetHeight
+      : 0;
+    const contentHeight = DomInteractionController.isHtmlElement(contentNode)
+      ? contentNode.offsetHeight
+      : 0;
+    this.model.measure(
+      {
+        offsetX: scrollNode.scrollLeft,
+        offsetY: scrollNode.scrollTop,
+        contentWidth: scrollNode.scrollWidth,
+        viewportWidth: scrollNode.clientWidth,
+        viewportHeight: scrollNode.clientHeight,
+      },
+      headerHeight > 0 ? headerHeight : null,
+      contentHeight,
+    );
+  }
+
+  handleToggleTreeRow(rowId: string, onTactile?: (event: HapticEvent) => void): void {
+    this.model.toggleTreeRow(rowId);
+    onTactile?.("selection");
+  }
+
+  /** Moves the focus to the cell at this place, or to the last one before it. */
+  focusCell(rowIndex: number, columnIndex: number, extendsRange: boolean): void {
+    const { orderedColumnIds, rowEntries } = this.model.getState();
+    const rowId = rowEntries[Math.min(Math.max(0, rowIndex), rowEntries.length - 1)]?.rowId;
+    const columnId =
+      orderedColumnIds[Math.min(Math.max(0, columnIndex), orderedColumnIds.length - 1)];
+    if (rowId !== undefined && columnId !== undefined) {
+      const position = { rowId, columnId };
+      this.model.setActiveCell(position, extendsRange);
+      this.#focusNode("cell", DataTableController.toCellKey(position));
+    }
+  }
+
+  /** Takes note of a cell that got the focus, or a control inside of it, and shows all of it. */
+  handleCellFocus(position: DataTableCellPosition): void {
+    const { activeColumnId, activeRowId, pinLayout } = this.model.getState();
+    if (activeRowId !== position.rowId || activeColumnId !== position.columnId) {
+      this.model.setActiveCell(position, false);
+    }
+    // Nothing may move under a pointer that is about to be released.
+    if (InputModalityController.getModality() !== "pointer") {
+      const cell = this.#nodes.cell.get(DataTableController.toCellKey(position));
+      const isPinned =
+        pinLayout.leftOffsets.has(position.columnId) ||
+        pinLayout.rightOffsets.has(position.columnId);
+      // Browsers would scroll sideways to where a pinned cell is without its pin. Its row is enough.
+      DomInteractionController.scrollIntoView(
+        isPinned && DomInteractionController.isHtmlElement(cell) ? cell.parentElement : cell,
+      );
+    }
+  }
+
+  /** Shift marks a range of cells, so it must not select the text between them as well. */
+  handleCellMouseDown(event: { readonly preventDefault: () => void }): void {
+    if (hasShiftKey(event) && !DomInteractionController.isFromNestedControl(event)) {
+      event.preventDefault();
+    }
+  }
+
+  handleCellClick(rowIndex: number, columnIndex: number, event: object): void {
+    if (!DomInteractionController.isFromNestedControl(event)) {
+      this.focusCell(rowIndex, columnIndex, hasShiftKey(event));
+    }
+  }
+
+  handleCellKeyDown(
+    rowIndex: number,
+    column: DataTableColumn<T>,
+    event: DataTableKeyEvent,
+    options: DataTableCellKeyOptions<T>,
+  ): void {
+    const { orderedColumnIds, rowEntries } = this.model.getState();
+    const entry = rowEntries[rowIndex];
+    const columnIndex = orderedColumnIds.indexOf(column.id);
+    if (entry === undefined || isComposingKeyEvent(event)) {
+      return;
+    }
+    if (DomInteractionController.isFromNestedControl(event)) {
+      // Controls keep their keys. Escape leads back to the cell unless they need it themselves.
+      if (event.key === "Escape" && Reflect.get(event, "defaultPrevented") !== true) {
+        event.preventDefault();
+        this.focusCell(rowIndex, columnIndex, false);
+      }
+      return;
+    }
+    const { isEditable, isRtl, onCopy, onTactile, table } = options;
+    const position = { rowId: entry.rowId, columnId: column.id };
+    if (event.metaKey === true || event.ctrlKey === true) {
+      const shortcut = event.key.toLowerCase();
+      if (shortcut === "c") {
+        event.preventDefault();
+        this.#lastCopiedText = this.readRangeText();
+        onCopy(this.#lastCopiedText);
+        return;
+      }
+      if (shortcut === "v") {
+        event.preventDefault();
+        void this.pasteCells(table);
+        return;
+      }
+    }
+    if (event.key === "Enter" || event.key === "F2") {
+      this.#openCell(position, event, isEditable, columnIndex === 0 && entry.hasSubRows, onTactile);
+      return;
+    }
+    if (event.key === " " && table.selectable === true) {
+      event.preventDefault();
+      this.handleToggleRowSelection(entry.rowId, {
+        shiftRange: event.shiftKey === true,
+        onSelectionChange: table.onSelectionChange,
+        onTactile,
+      });
+      return;
+    }
+    const treeAction =
+      columnIndex === 0 && event.shiftKey !== true
+        ? DataTableController.resolveTreeAction(event.key, rowEntries, rowIndex, isRtl)
+        : null;
+    if (treeAction?.kind === "toggle") {
+      event.preventDefault();
+      this.handleToggleTreeRow(entry.rowId, onTactile);
+      return;
+    }
+    if (treeAction?.kind === "leave") {
+      event.preventDefault();
+      const parentIndex = rowEntries.findIndex((other) => other.rowId === treeAction.rowId);
+      this.focusCell(parentIndex, columnIndex, false);
+      return;
+    }
+    const nextCell = DataTableController.resolveCellMove(
+      event,
+      { rowIndex, columnIndex },
+      {
+        rowCount: rowEntries.length,
+        columnCount: orderedColumnIds.length,
+        pageRowCount: this.model.getPageRowCount(),
+        isRtl,
+      },
+    );
+    if (nextCell !== null) {
+      event.preventDefault();
+      this.focusCell(nextCell.rowIndex, nextCell.columnIndex, event.shiftKey === true);
+    }
+  }
+
+  /** Edits a cell, or enters the controls that it shows, or opens and closes its nested rows. */
+  #openCell(
+    position: DataTableCellPosition,
+    event: DataTableKeyEvent,
+    isEditable: boolean,
+    hasSubRows: boolean,
+    onTactile: ((event: HapticEvent) => void) | undefined,
+  ): void {
+    if (isEditable) {
+      event.preventDefault();
+      this.model.setEditingCell(position);
+      return;
+    }
+    const node = this.#nodes.cell.get(DataTableController.toCellKey(position));
+    const control = DomInteractionController.isHtmlElement(node)
+      ? FocusScopePrimitiveController.getFocusableElements(node).find((candidate) =>
+          FocusScopePrimitiveController.isTabbable(candidate),
+        )
+      : undefined;
+    if (control !== undefined) {
+      event.preventDefault();
+      DomInteractionController.focusDomElement(control);
+    } else if (hasSubRows) {
+      event.preventDefault();
+      this.handleToggleTreeRow(position.rowId, onTactile);
+    }
+  }
+
+  handleCellDoubleClick(position: DataTableCellPosition, event: object): void {
+    if (!DomInteractionController.isFromNestedControl(event)) {
+      this.model.setEditingCell(position);
+    }
+  }
+
+  /** Ends an edit and moves the focus by `columnStep`, unless it already went somewhere else. */
+  settleCellEdit(
+    position: DataTableCellPosition,
+    value: string | null,
+    columnStep: -1 | 0 | 1 | null,
+    onCellCommit: DataTableProps<T>["onCellCommit"],
+  ): void {
+    this.model.setEditingCell(null);
+    if (value !== null) {
+      onCellCommit?.(position.rowId, position.columnId, value);
+    }
+    if (columnStep !== null) {
+      const { orderedColumnIds, rowEntries } = this.model.getState();
+      this.focusCell(
+        rowEntries.findIndex((entry) => entry.rowId === position.rowId),
+        orderedColumnIds.indexOf(position.columnId) + columnStep,
+        false,
+      );
+    }
+  }
+
+  /** The keys of a row in a tree table without `gridNavigation`. */
+  handleRowKeyDown(
+    rowIndex: number,
+    event: DataTableKeyEvent,
+    options: {
+      readonly isRtl: boolean;
+      readonly table: DataTableProps<T>;
+      readonly onTactile?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    const { rowEntries } = this.model.getState();
+    const entry = rowEntries[rowIndex];
+    if (
+      entry === undefined ||
+      isComposingKeyEvent(event) ||
+      DomInteractionController.isFromNestedControl(event)
+    ) {
+      return;
+    }
+    const { rowId } = entry;
+    const { isRtl, onTactile, table } = options;
+    if (event.key === "Enter" && entry.hasSubRows) {
+      event.preventDefault();
+      this.handleToggleTreeRow(rowId, onTactile);
+      return;
+    }
+    if (event.key === " " && table.selectable === true) {
+      event.preventDefault();
+      this.handleToggleRowSelection(rowId, {
+        shiftRange: event.shiftKey === true,
+        onSelectionChange: table.onSelectionChange,
+        onTactile,
+      });
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const action = DataTableController.resolveTreeAction(event.key, rowEntries, rowIndex, isRtl);
+      if (action?.kind === "toggle") {
+        this.handleToggleTreeRow(rowId, onTactile);
+      } else if (action !== null) {
+        this.focusRow(action.rowId);
+      }
+      return;
+    }
+    const nextRow = DataTableController.resolveCellMove(
+      // With one column, Home and End lead to the first and last row.
+      { key: event.key, altKey: event.altKey, ctrlKey: true },
+      { rowIndex, columnIndex: 0 },
+      {
+        rowCount: rowEntries.length,
+        columnCount: 1,
+        pageRowCount: this.model.getPageRowCount(),
+        isRtl,
+      },
+    );
+    const nextRowId = nextRow === null ? undefined : rowEntries[nextRow.rowIndex]?.rowId;
+    if (nextRowId !== undefined) {
+      event.preventDefault();
+      this.focusRow(nextRowId);
+    }
+  }
+
+  focusRow(rowId: string): void {
+    this.#focusNode("row", rowId);
+  }
+
+  handleRowFocus(rowId: string): void {
+    this.model.setActiveRow(rowId);
+  }
+
+  /** Command+A and Ctrl+A select all rows, except in a text field, where they select its text. */
+  handleTableKeyDown(
+    event: DataTableKeyEvent,
+    options: {
+      readonly table: DataTableProps<T>;
+      readonly onTactile?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    const isSelectAll =
+      (event.metaKey === true || event.ctrlKey === true) &&
+      event.altKey !== true &&
+      event.key.toLowerCase() === "a";
+    if (
+      isSelectAll &&
+      options.table.selectable === true &&
+      !InputModalityModel.isTextInputLike(Reflect.get(event, "target"))
+    ) {
+      event.preventDefault();
+      this.handleSelectAllVisible({
+        onSelectionChange: options.table.onSelectionChange,
+        onTactile: options.onTactile,
+      });
+    }
+  }
+
+  /** The marked cells as lines with tabs between the values, as spreadsheets copy them. */
+  readRangeText(): string {
+    const { orderedColumnIds, rowEntries } = this.model.getState();
+    const range = DataTableController.resolveCellRange(this.model.getState());
+    if (range === null) {
+      return "";
+    }
+    const columnIds = orderedColumnIds.slice(range.columnStart, range.columnEnd + 1);
+    return rowEntries
+      .slice(range.rowStart, range.rowEnd + 1)
+      .map(({ row }) => columnIds.map((columnId) => formatCellValue(row[columnId])).join("\t"))
+      .join("\n");
+  }
+
+  /** The cells that a text copied from a spreadsheet changes, from the first marked cell on. */
+  resolvePastedCells(
+    text: string,
+    columns: ReadonlyArray<DataTableColumn<T>>,
+  ): readonly DataTableCellEdit[] {
+    const { rowEntries } = this.model.getState();
+    const range = DataTableController.resolveCellRange(this.model.getState());
+    if (range === null) {
+      return [];
+    }
+    const lines = text.replaceAll("\r\n", "\n").split("\n");
+    // Spreadsheets end the last line with a line break as well.
+    const filledLines = lines.at(-1) === "" ? lines.slice(0, -1) : lines;
+    return filledLines.flatMap((line, lineIndex) => {
+      const rowId = rowEntries[range.rowStart + lineIndex]?.rowId;
+      return line.split("\t").flatMap((value, valueIndex) => {
+        const column = columns[range.columnStart + valueIndex];
+        return rowId === undefined || column === undefined || column.editable === false
+          ? []
+          : [{ rowId, columnId: column.id, value }];
+      });
+    });
+  }
+
+  /** Writes the text of the clipboard into the cells, or what was copied here before. */
+  async pasteCells(table: DataTableProps<T>): Promise<void> {
+    const clipboardText = await DataTableController.#readClipboardText();
+    const edits = this.resolvePastedCells(
+      clipboardText === "" ? this.#lastCopiedText : clipboardText,
+      this.resolveOrderedColumns(table.columns),
+    );
+    if (edits.length === 0) {
+      return;
+    }
+    if (table.onPasteCells !== undefined) {
+      table.onPasteCells(edits);
+      return;
+    }
+    for (const edit of edits) {
+      table.onCellCommit?.(edit.rowId, edit.columnId, edit.value);
+    }
   }
 
   cancelActiveDrags(onTactile?: (event: HapticEvent) => void): void {
@@ -259,14 +816,14 @@ export class DataTableController<
       const targetId = currentIds[idx - 1];
       if (targetId !== undefined) {
         event.preventDefault();
-        this.#pendingFocus = { kind: "row", id: rowId };
+        this.#pendingFocus = { kind: "grip", id: rowId };
         this.handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId), rowId, options);
       }
     } else if (event.key === "ArrowDown" && idx !== -1 && idx < currentIds.length - 1) {
       const targetId = currentIds[idx + 1];
       if (targetId !== undefined) {
         event.preventDefault();
-        this.#pendingFocus = { kind: "row", id: rowId };
+        this.#pendingFocus = { kind: "grip", id: rowId };
         this.handleCommitRowOrder(reorderStringIds(currentIds, rowId, targetId), rowId, options);
       }
     }
@@ -292,7 +849,6 @@ export class DataTableController<
     event: DataTablePointerEvent,
     options: {
       readonly activationDistancePx: number;
-      readonly rowNodes: ReadonlyMap<string, unknown>;
       readonly onTactile?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
@@ -313,7 +869,7 @@ export class DataTableController<
       options.onTactile?.("dragStart");
     }
     let nextTarget: string | null = null;
-    for (const [candidateId, rowEl] of options.rowNodes.entries()) {
+    for (const [candidateId, rowEl] of this.#nodes.row.entries()) {
       if (candidateId === rowId) {
         continue;
       }
@@ -421,7 +977,6 @@ export class DataTableController<
     event: DataTablePointerEvent,
     options: {
       readonly activationDistancePx: number;
-      readonly headerNodes: ReadonlyMap<string, unknown>;
       readonly onTactile?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
@@ -448,7 +1003,7 @@ export class DataTableController<
       options.onTactile?.("dragStart");
     }
     let nextTarget: string | null = null;
-    for (const [candidateId, headerEl] of options.headerNodes.entries()) {
+    for (const [candidateId, headerEl] of this.#nodes.column.entries()) {
       if (candidateId === columnId) {
         continue;
       }
@@ -593,44 +1148,26 @@ export class DataTableController<
     }
   }
 
-  flushPendingFocus(
-    rowGripNodes: ReadonlyMap<string, unknown>,
-    headerNodes: ReadonlyMap<string, unknown>,
-  ): void {
+  /** Call after every render: focuses what was out of view, or has just been moved. */
+  flushPendingFocus(): void {
     const pending = this.#pendingFocus;
-    if (pending === null) {
-      return;
-    }
     this.#pendingFocus = null;
-    DomInteractionController.focusDomElement(
-      pending.kind === "row" ? rowGripNodes.get(pending.id) : headerNodes.get(pending.id),
-    );
-  }
-
-  setHoveredRowId(rowId: string | null): void {
-    this.model.setHoveredRowId(rowId);
-  }
-
-  clearHoveredRowId(rowId: string): void {
-    this.model.clearHoveredRowId(rowId);
-  }
-
-  setHoveredControlKey(key: string | null): void {
-    this.model.setHoveredControlKey(key);
-  }
-
-  clearHoveredControlKey(key: string): void {
-    this.model.clearHoveredControlKey(key);
-  }
-
-  focusControl(key: string, shouldShowFocusRing: boolean): void {
-    if (shouldShowFocusRing) {
-      this.model.setFocusedControlKey(key);
+    const node = pending === null ? undefined : this.#nodes[pending.kind].get(pending.id);
+    if (pending !== null && node !== undefined) {
+      this.#focusNode(pending.kind, pending.id);
     }
   }
 
-  clearFocusedControlKey(key: string): void {
-    this.model.clearFocusedControlKey(key);
+  #focusNode(kind: DataTableNodeKind, id: string): void {
+    const node = this.#nodes[kind].get(id);
+    if (node === undefined) {
+      // Out of view and not rendered yet. The active row always is, a moment from now.
+      this.#pendingFocus = { kind, id };
+    } else {
+      // Browsers leave a cell where it is as soon as a part of it can be seen, for example beside a
+      // pinned column. `handleCellFocus` scrolls just as far as needed to show all of it.
+      DomInteractionController.focusDomElement(node, { preventScroll: kind === "cell" });
+    }
   }
 
   protected override onUnmount(): void {

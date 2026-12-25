@@ -2,6 +2,7 @@ import type { ReactNode, Ref } from "react";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
+import type { DataTableCellEdit } from "./data_table_cell_edit.js";
 import type { DataTableColumn } from "./data_table_column.js";
 
 export interface DataTableProps<
@@ -18,15 +19,7 @@ export interface DataTableProps<
   readonly viewportWidth?: number | undefined;
   readonly gridNavigation?: boolean | undefined;
   readonly onCellCommit?: ((rowId: string, columnId: string, value: string) => void) | undefined;
-  readonly onPasteCells?:
-    | ((
-        edits: ReadonlyArray<{
-          readonly rowId: string;
-          readonly columnId: string;
-          readonly value: string;
-        }>,
-      ) => void)
-    | undefined;
+  readonly onPasteCells?: ((edits: readonly DataTableCellEdit[]) => void) | undefined;
   readonly getSubRows?: ((row: T) => readonly T[] | undefined) | undefined;
   readonly filterable?: boolean | undefined;
   readonly filterPlaceholder?: string | undefined;

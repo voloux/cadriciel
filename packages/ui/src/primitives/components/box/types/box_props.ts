@@ -58,6 +58,10 @@ export interface BoxProps {
   readonly ariaLevel?: number | undefined;
   readonly ariaPosInSet?: number | undefined;
   readonly ariaSetSize?: number | undefined;
+  readonly ariaRowCount?: number | undefined;
+  readonly ariaRowIndex?: number | undefined;
+  readonly ariaColCount?: number | undefined;
+  readonly ariaColIndex?: number | undefined;
   readonly ariaSort?: "none" | "ascending" | "descending" | "other" | undefined;
   readonly ariaOrientation?: "horizontal" | "vertical" | undefined;
   readonly tabIndex?: number | undefined;
@@ -78,7 +82,7 @@ export interface BoxProps {
   readonly style?: PrimitiveStyle | undefined;
   readonly onKeyDown?: ((event: PrimitiveKeyEvent) => void) | undefined;
   readonly onClick?: ((event: BoxPointerEvent) => void) | undefined;
-  readonly onDoubleClick?: (() => void) | undefined;
+  readonly onDoubleClick?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onPointerEnter?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onPointerLeave?: ((event: BoxPointerEvent) => void) | undefined;
   readonly onPointerDown?: ((event: BoxPointerEvent) => void) | undefined;

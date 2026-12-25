@@ -54,6 +54,16 @@ await describe("DomInteractionController", async () => {
       DomInteractionController.scrollIntoView(option);
       DomInteractionController.scrollIntoView(null);
       assert.deepEqual(calls, [{ block: "nearest" }]);
+
+      const scrolls: unknown[] = [];
+      Object.defineProperty(host, "scrollTo", {
+        value: (options: unknown) => {
+          scrolls.push(options);
+        },
+      });
+      DomInteractionController.scrollToTop(host);
+      DomInteractionController.scrollToTop(null);
+      assert.deepEqual(scrolls, [{ top: 0, y: 0, animated: false }]);
     } finally {
       env.dispose();
     }

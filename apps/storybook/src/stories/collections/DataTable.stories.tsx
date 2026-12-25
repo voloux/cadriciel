@@ -183,12 +183,13 @@ const meta = {
     },
     rowHeight: {
       control: { type: "number", min: 32, max: 72, step: 4 },
-      description: "Fixed height in pixels for each virtualized data row.",
+      description:
+        "Least height of a row in pixels, from the theme by default. Tables with more than 50 rows use exactly this height.",
       table: { category: "Appearance" },
     },
     viewportHeight: {
       control: { type: "number", min: 180, max: 520, step: 20 },
-      description: "Scrollable body viewport height in pixels.",
+      description: "Most height of the scrolling part in pixels. Shorter tables hug their rows.",
       table: { category: "Appearance" },
     },
     ariaLabel: {
@@ -221,7 +222,6 @@ const meta = {
     selectable: true,
     filterable: true,
     filterPlaceholder: "Filter services...",
-    rowHeight: 44,
     viewportHeight: 300,
     ariaLabel: "Production services table",
   },

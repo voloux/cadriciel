@@ -230,6 +230,8 @@ export interface PrimitiveStyle {
   readonly scrollBehavior?: "auto" | "smooth" | undefined;
   /** Room for something that covers the top of a scroll area, such as a sticky header. */
   readonly scrollPaddingTop?: number | string | undefined;
+  readonly scrollPaddingInlineStart?: number | string | undefined;
+  readonly scrollPaddingInlineEnd?: number | string | undefined;
   readonly scrollbarWidth?: "auto" | "thin" | "none" | undefined;
   readonly cursor?:
     | "auto"

@@ -4,7 +4,7 @@ import { ListModel } from "../models/list_model.js";
 import { readListClientHeight } from "../utils/read_list_client_height.js";
 import { readListClientWidth } from "../utils/read_list_client_width.js";
 
-import type { RovingFocusKey, VirtualWindow } from "@voloux/ui/core";
+import type { RovingFocusKey } from "@voloux/ui/core";
 
 import type { ListEntry } from "../types/list_entry.js";
 import type { ListModelOptions } from "../types/list_model_options.js";
@@ -54,16 +54,6 @@ export class ListController extends BaseController<ListState, ListModel> {
       nextStart += section.items.length;
       return start;
     });
-  }
-
-  /** The rows in view, and the one that holds the focus, which must not disappear. */
-  static resolveRenderedRows(virtualWindow: VirtualWindow, focusIndex: number): readonly number[] {
-    const { endIndex, startIndex } = virtualWindow;
-    const indices = virtualWindow.items.map((item) => item.index);
-    if (focusIndex < 0 || (focusIndex >= startIndex && focusIndex <= endIndex)) {
-      return indices;
-    }
-    return focusIndex < startIndex ? [focusIndex, ...indices] : [...indices, focusIndex];
   }
 
   /** The move a key stands for in a list that lies in this direction. */

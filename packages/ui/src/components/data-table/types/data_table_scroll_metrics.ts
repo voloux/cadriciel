@@ -3,4 +3,5 @@ export interface DataTableScrollMetrics {
   readonly offsetY: number;
   readonly contentWidth: number;
   readonly viewportWidth: number;
+  readonly viewportHeight?: number | undefined;
 }
