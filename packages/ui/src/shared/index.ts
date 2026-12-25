@@ -29,6 +29,7 @@ export { HeadingTextStyleResolver } from "./styles/heading_text_style_resolver.j
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";
 export { LineNumberStyleResolver } from "./styles/line_number_style_resolver.js";
 export { MicroTextStyleResolver } from "./styles/micro_text_style_resolver.js";
+export { PillRadiusResolver } from "./styles/pill_radius_resolver.js";
 export { RowHeightStyleResolver } from "./styles/row_height_style_resolver.js";
 export { SegmentedStyleResolver } from "./styles/segmented_style_resolver.js";
 export { SpacingValueResolver } from "./styles/spacing_value_resolver.js";

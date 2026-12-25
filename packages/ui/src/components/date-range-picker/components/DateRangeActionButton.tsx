@@ -1,6 +1,9 @@
 import { InteractionController, useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion } from "@voloux/ui/motion";
 import { PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useVolouxConfig } from "@voloux/ui/surface";
+
+import { UiLabelStyleResolver } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -26,6 +29,7 @@ export function DateRangeActionButton(props: DateRangeActionButtonProps): ReactE
     onPress,
   } = props;
 
+  const config = useVolouxConfig();
   const [interaction, interactionController] = useMvcController<
     InteractionState,
     InteractionController
@@ -84,7 +88,9 @@ export function DateRangeActionButton(props: DateRangeActionButtonProps): ReactE
         testId={testId}
         type="button"
       >
-        <TextPrimitive as="span">{label}</TextPrimitive>
+        <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
+          {label}
+        </TextPrimitive>
       </PressablePrimitive>
     </MotionView>
   );

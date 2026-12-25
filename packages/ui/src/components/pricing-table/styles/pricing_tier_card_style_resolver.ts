@@ -5,6 +5,8 @@ import {
   BorderStyleResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -77,7 +79,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
       badgeBoxStyle: {
         paddingInline: space2,
         paddingBlock: 2,
-        borderRadius: tokens.radii.full,
+        borderRadius: PillRadiusResolver.resolveBadge(tokens),
         backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         animation: reducedMotion
           ? undefined
@@ -88,6 +90,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: semibold,
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveBadge(config),
       },
       descriptionTextStyle: {
         margin: 0,

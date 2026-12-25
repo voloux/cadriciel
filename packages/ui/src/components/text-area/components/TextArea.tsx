@@ -16,7 +16,11 @@ import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  InputSurfaceStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { TextAreaController } from "../controllers/text_area_controller.js";
 
@@ -253,6 +257,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
             color: isInvalid ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+            ...UiLabelStyleResolver.resolve(config),
           }}
         >
           {props.label}

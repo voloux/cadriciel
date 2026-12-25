@@ -6,10 +6,14 @@ import { Fragment, act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 
 import {
+  ActionBar,
   AlertDialog,
+  AudioPlayer,
+  Banner,
   BottomSheet,
   BottomTabBar,
   Button,
+  Calendar,
   Card,
   ChartSuite,
   ChatComposer,
@@ -28,9 +32,13 @@ import {
   DiffViewer,
   Drawer,
   DropdownMenu,
+  DurationPicker,
   EmptyState,
+  FilterBar,
   Heading,
+  KeyValueList,
   Link,
+  List,
   MarkdownInput,
   Modal,
   MultiSelect,
@@ -39,6 +47,7 @@ import {
   NumberInput,
   PasswordInput,
   PhoneInput,
+  PinPad,
   Popover,
   PricingTable,
   RadioGroup,
@@ -72,6 +81,7 @@ import type { ReactElement } from "react";
 import type { PartialVolouxConfig } from "@voloux/ui/config";
 
 const noop = (): void => {};
+const FILTERS = { facets: [], activeFilters: [], onChange: noop };
 
 /** Renders under a brand configuration and hands over the page, portaled overlays included. */
 function withBrand(
@@ -144,6 +154,11 @@ function closestRadius(element: HTMLElement): number {
     current = current.parentElement;
   }
   return 0;
+}
+
+/** Corner radius of the element, or of the closest ancestor that sets one. */
+function cornersOf(element: HTMLElement): string {
+  return Number.parseFloat(inheritedStyle(element, "border-radius")).toString();
 }
 
 /** The color a `var(--name, fallback)` style ends up with. Other colors stay as they are. */
@@ -546,6 +561,124 @@ await describe("@voloux/ui brand configuration", async () => {
       });
       withBrand({}, element, (page) => {
         assert.equal(inheritedStyle(findByText(page, label), "text-transform"), "", label);
+      });
+    }
+  });
+
+  await it("cases the small buttons inside other components like every button", () => {
+    const toast = { id: "saved", title: "Saved", actionLabel: "View", onAction: noop };
+    const buttons: ReadonlyArray<readonly [string, ReactElement]> = [
+      ["Save", createElement(Button, null, "Save")],
+      [
+        "Archive",
+        createElement(ActionBar, {
+          selectedCount: 2,
+          actions: [{ id: "archive", label: "Archive", onPress: noop }],
+          onClear: noop,
+        }),
+      ],
+      ["Upgrade", createElement(Banner, { title: "Trial", actionLabel: "Upgrade" })],
+      ["Today", createElement(Calendar, { showTodayButton: true })],
+      ["Copy", createElement(CodeBlock, { code: "pnpm build", language: "bash" })],
+      ["View", createElement(Toast, { items: [toast], portalDisabled: true })],
+      ["Clear", createElement(SignaturePad)],
+    ];
+    const brands: readonly PartialVolouxConfig[] = [
+      { typographyScale: { uiTransform: "uppercase" } },
+      { defaults: { button: { textTransform: "uppercase" } } },
+    ];
+    for (const [label, element] of buttons) {
+      for (const brand of brands) {
+        withBrand(brand, element, (page) => {
+          const text = findByText(page, label);
+          assert.equal(inheritedStyle(text, "text-transform"), "uppercase", label);
+          assert.match(inheritedStyle(text, "letter-spacing"), /^0\.0[34]/, label);
+        });
+      }
+      withBrand({}, element, (page) => {
+        assert.equal(inheritedStyle(findByText(page, label), "text-transform"), "", label);
+      });
+    }
+  });
+
+  await it("cases the labels of fields and leaves the text of choices alone", () => {
+    const options = [{ value: "daily", label: "Daily" }];
+    const config = { typographyScale: { uiTransform: "uppercase" } } as const;
+    const fields: ReadonlyArray<readonly [string, ReactElement]> = [
+      ["Title", createElement(TextField, { label: "Title" })],
+      ["Title", createElement(TextField, { label: "Title", labelMode: "floating" })],
+      ["Notes", createElement(TextArea, { label: "Notes" })],
+      ["Secret", createElement(PasswordInput, { label: "Secret" })],
+      ["Digest", createElement(CheckboxGroup, { label: "Digest", options })],
+      ["Digest", createElement(RadioGroup, { label: "Digest", options })],
+    ];
+    for (const [label, element] of fields) {
+      withBrand(config, element, (page) => {
+        const transform = inheritedStyle(findByText(page, label), "text-transform");
+        assert.equal(transform, "uppercase", label);
+        if (label === "Digest") {
+          const choice = findByText(page, "Daily");
+          assert.equal(inheritedStyle(choice, "text-transform"), "", "Daily");
+        }
+      });
+    }
+  });
+
+  await it("outlines small solid buttons in brands that outline every shape", () => {
+    const track = { src: "tides.mp3", title: "Tides", durationSec: 90 };
+    const buttons: ReadonlyArray<readonly [string, ReactElement]> = [
+      ["send-submit", createElement(ChatComposer, { testId: "send", defaultValue: "Hello" })],
+      ["play-play-toggle", createElement(AudioPlayer, { testId: "play", ...track })],
+    ];
+    const outlined = { surface: { border: { colorMode: "foreground", width: 2 } } } as const;
+    for (const [testId, element] of buttons) {
+      withBrand(outlined, element, (page) => {
+        const button = page.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+        assert.equal(button?.style.borderWidth, "2px", testId);
+      });
+      withBrand({}, element, (page) => {
+        const button = page.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+        assert.equal(button?.style.borderWidth, "0px", testId);
+      });
+    }
+  });
+
+  await it("shapes badges, chips, and buttons inside other components like the brand's own", () => {
+    const icon = "bell";
+    const tabs = [{ id: "home", label: "Home", icon, badge: 5 }];
+    const tier = { id: "pro", name: "Pro", monthlyPrice: 9, annualPrice: 90, features: [] };
+    const views = [{ id: "mine", label: "Mine", filters: [] }];
+    const parts: ReadonlyArray<readonly [string, ReactElement]> = [
+      ["7", createElement(Tabs, { items: [{ value: "a", label: "Inbox", badge: "7" }] })],
+      ["Popular", createElement(PricingTable, { tiers: [{ ...tier, badge: "Popular" }] })],
+      [
+        "Live",
+        createElement(KeyValueList, {
+          items: [{ key: "status", label: "Status", value: "On", badge: "Live" }],
+        }),
+      ],
+      [
+        "Beta",
+        createElement(Sidebar, {
+          sections: [{ id: "main", items: [{ id: "labs", label: "Labs", icon, badge: "Beta" }] }],
+        }),
+      ],
+      ["5", createElement(BottomTabBar, { items: tabs, activeId: "home", onSelect: noop })],
+      ["+12%", createElement(StatCard, { label: "Revenue", value: "42", delta: "+12%" })],
+      ["Mine", createElement(FilterBar, { ...FILTERS, savedViews: views })],
+      ["15m", createElement(DurationPicker, { presets: [{ label: "15m", seconds: 900 }] })],
+      ["Refresh", createElement(List, { items: ["A"], renderItem: String, onRefresh: noop })],
+      ["1", createElement(PinPad, { length: 4 })],
+    ];
+    const sharp = { shape: "sharp" } as const;
+    const square = { defaults: { badge: sharp, chip: sharp, button: sharp } };
+    const plain = { geometry: { radiusBase: 8 } };
+    for (const [text, element] of parts) {
+      withBrand(square, element, (page) => {
+        assert.equal(cornersOf(findByText(page, text)), "0", text);
+      });
+      withBrand(plain, element, (page) => {
+        assert.equal(cornersOf(findByText(page, text)), "9999", text);
       });
     }
   });

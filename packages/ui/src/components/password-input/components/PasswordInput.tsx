@@ -26,6 +26,7 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { PasswordInputController } from "../controllers/password_input_controller.js";
@@ -185,6 +186,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
             color: isInvalid ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+            ...UiLabelStyleResolver.resolve(config),
           }}
         >
           {props.label}

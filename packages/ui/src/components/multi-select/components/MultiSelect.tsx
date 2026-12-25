@@ -32,6 +32,7 @@ import {
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   RowHeightStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { MultiSelectController } from "../controllers/multi_select_controller.js";
@@ -666,7 +667,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-select-all` : undefined}
                 type="button"
               >
-                <TextPrimitive as="span">
+                <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
                   {props.selectAllLabel ?? messages.selectAll}
                 </TextPrimitive>
               </PressablePrimitive>
@@ -687,7 +688,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                 testId={props.testId !== undefined ? `${props.testId}-clear` : undefined}
                 type="button"
               >
-                <TextPrimitive as="span">{props.clearLabel ?? messages.clear}</TextPrimitive>
+                <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
+                  {props.clearLabel ?? messages.clear}
+                </TextPrimitive>
               </PressablePrimitive>
             </Box>
 

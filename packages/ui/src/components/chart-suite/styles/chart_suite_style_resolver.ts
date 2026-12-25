@@ -7,6 +7,7 @@ import {
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
   MicroTextStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -150,6 +151,7 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foreground,
         whiteSpace: "nowrap",
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       stageStyle: {
         position: "relative",

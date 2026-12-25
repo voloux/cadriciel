@@ -1,6 +1,9 @@
 import { InteractionController, useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion } from "@voloux/ui/motion";
 import { PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { useVolouxConfig } from "@voloux/ui/surface";
+
+import { UiLabelStyleResolver } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -12,6 +15,7 @@ export function DatePickerActionButton(props: DatePickerActionButtonProps): Reac
   const { label, ariaPressed, style, testId, pressScale, pressOpacity, reducedMotion, onPress } =
     props;
 
+  const config = useVolouxConfig();
   const [interaction, interactionController] = useMvcController<
     InteractionState,
     InteractionController
@@ -59,7 +63,9 @@ export function DatePickerActionButton(props: DatePickerActionButtonProps): Reac
         testId={testId}
         type="button"
       >
-        <TextPrimitive as="span">{label}</TextPrimitive>
+        <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
+          {label}
+        </TextPrimitive>
       </PressablePrimitive>
     </MotionView>
   );

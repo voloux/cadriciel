@@ -20,6 +20,7 @@ import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { SignaturePadController } from "../controllers/signature_pad_controller.js";
@@ -358,6 +359,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.foreground,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
               {messages.undo}
@@ -415,6 +417,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.foreground,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
               Redo
@@ -474,6 +477,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.foreground,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
               {messages.clear}
@@ -530,6 +534,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
               fontSize: tokens.typography.xs.fontSize,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
               color: schemeTokens.ramps.brand.step11,
+              ...UiLabelStyleResolver.resolveButton(config),
             }}
           >
             Export SVG

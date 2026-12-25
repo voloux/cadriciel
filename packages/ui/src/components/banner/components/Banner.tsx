@@ -16,6 +16,7 @@ import {
   FontWeightStyleResolver,
   IconSlot,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { BannerController } from "../controllers/banner_controller.js";
 
@@ -295,6 +296,7 @@ export function Banner(props: BannerProps): ReactElement | null {
                         config.typography.weights.semibold,
                       ),
                       color: emphasis === "solid" ? ramp.onSolid : ramp.step11,
+                      ...UiLabelStyleResolver.resolveButton(config),
                     }}
                   >
                     {props.actionLabel}

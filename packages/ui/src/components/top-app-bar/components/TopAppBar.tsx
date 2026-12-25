@@ -27,6 +27,7 @@ import {
   HeadingTextStyleResolver,
   IconSlot,
   TextSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { DropdownMenu } from "../../dropdown-menu/index.js";
 import { topBarSafeEdges } from "../constants/top_bar_safe_edges.js";
@@ -216,7 +217,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                 justifyContent: "center",
                 width: tokens.controlHeights.sm,
                 height: tokens.controlHeights.sm,
-                borderRadius: tokens.radii.full,
+                borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
                 borderWidth: 0,
                 backgroundColor: backInteraction.hovered
                   ? TonalFillResolver.resolve(schemeTokens)
@@ -374,7 +375,11 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                 >
                   <IconSlot icon={item.icon} size={16} />
                   {item.label !== undefined ? (
-                    <TextPrimitive as="span" numberOfLines={1}>
+                    <TextPrimitive
+                      as="span"
+                      numberOfLines={1}
+                      style={UiLabelStyleResolver.resolveButton(config)}
+                    >
                       {item.label}
                     </TextPrimitive>
                   ) : null}
@@ -398,7 +403,7 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
                       flexShrink: 0,
                       width: iconButtonSize,
                       height: iconButtonSize,
-                      borderRadius: tokens.radii.full,
+                      borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
                       borderWidth: 0,
                       backgroundColor: "transparent",
                       color: schemeTokens.foreground,

@@ -18,6 +18,7 @@ import {
   BorderStyleResolver,
   IconSlot,
   MicroTextStyleResolver,
+  PillRadiusResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { bottomSafeEdges } from "../constants/bottom_safe_edges.js";
@@ -274,7 +275,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                       minWidth: badgeHeight,
                       height: badgeHeight,
                       paddingInline: 4,
-                      borderRadius: tokens.radii.full,
+                      borderRadius: PillRadiusResolver.resolveBadge(tokens),
                       backgroundColor: schemeTokens.ramps.danger.step9,
                       display: "inline-flex",
                       alignItems: "center",
@@ -296,6 +297,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
                         fontWeight: weights.semibold,
                         fontVariantNumeric: "tabular-nums",
                         color: schemeTokens.ramps.danger.onSolid,
+                        ...UiLabelStyleResolver.resolveBadge(config),
                       }}
                     >
                       {badgeText}

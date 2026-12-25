@@ -22,9 +22,11 @@ import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
 import {
   BorderStyleResolver,
+  ButtonRadiusResolver,
   DomInteractionController,
   FontWeightStyleResolver,
   RowHeightStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { ListController } from "../controllers/list_controller.js";
 import { ListStyleResolver } from "../styles/list_style_resolver.js";
@@ -353,7 +355,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
             gap: tokens.spacing["1.5"] ?? 6,
             paddingInline: tokens.spacing["3"] ?? 12,
             paddingBlock: tokens.spacing["1"] ?? 4,
-            borderRadius: tokens.radii.full,
+            borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
             backgroundColor: TonalFillResolver.resolve(schemeTokens),
             color: schemeTokens.foreground,
             borderWidth: 0,
@@ -384,6 +386,7 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
               lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
               color: schemeTokens.foreground,
+              ...UiLabelStyleResolver.resolveButton(config),
             }}
           >
             {props.refreshing === true ? "Refreshing…" : "Refresh"}

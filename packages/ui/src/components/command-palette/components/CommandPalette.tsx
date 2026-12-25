@@ -43,6 +43,7 @@ import {
   ComponentTokenOverrideResolver,
   DomInteractionController,
   IconSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { Highlight } from "../../highlight/index.js";
 import { Kbd } from "../../kbd/index.js";
@@ -605,6 +606,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                               fontFamily,
                               fontSize: tokens.typography.xs.fontSize,
                               fontWeight: weights.medium,
+                              ...UiLabelStyleResolver.resolveButton(config),
                             }}
                           >
                             {messages.clearSearch}

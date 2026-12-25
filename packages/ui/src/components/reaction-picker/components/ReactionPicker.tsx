@@ -32,6 +32,7 @@ import {
   DomInteractionController,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PillRadiusResolver,
 } from "../../../shared/index.js";
 import { ReactionPickerController } from "../controllers/reaction_picker_controller.js";
 
@@ -270,7 +271,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                   as="span"
                   emphasis={isSelected ? "soft" : config.defaults.input.emphasis}
                   focused={state.focusedId === item.id}
-                  radius={tokens.radii.full}
+                  radius={PillRadiusResolver.resolveChip(tokens)}
                   state={pillState}
                   style={{
                     display: "inline-flex",
@@ -352,7 +353,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               as="span"
               emphasis={config.defaults.input.emphasis}
               focused={state.focusedId === "__expand__"}
-              radius={tokens.radii.full}
+              radius={PillRadiusResolver.resolveChip(tokens)}
               state={isDisabled ? "disabled" : "rest"}
               style={{
                 display: "inline-flex",

@@ -5,6 +5,7 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
@@ -191,8 +192,9 @@ export class RichTextEditorStyleResolver {
       gap: tokens.spacing["1"] ?? 4,
       height: 28,
       paddingInline: tokens.spacing["2.5"] ?? 10,
-      ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle),
-      ...(primary ? { borderWidth: 0 } : {}),
+      ...(primary
+        ? BorderStyleResolver.resolveSolid(tokens, schemeTokens)
+        : BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.borderSubtle)),
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       backgroundColor: primary ? schemeTokens.ramps.brand.step9 : "transparent",
       color: primary ? schemeTokens.ramps.brand.onSolid : schemeTokens.foreground,
@@ -200,6 +202,7 @@ export class RichTextEditorStyleResolver {
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
       cursor: "pointer",
       textDecoration: "none",
+      ...UiLabelStyleResolver.resolveButton(config),
     };
   }
 

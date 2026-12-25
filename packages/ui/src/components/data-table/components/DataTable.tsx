@@ -15,6 +15,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   BorderStyleResolver,
   DomInteractionController,
+  PillRadiusResolver,
   RowHeightStyleResolver,
 } from "../../../shared/index.js";
 import { Button } from "../../button/index.js";
@@ -368,7 +369,7 @@ export function DataTable<
                   alignItems: "center",
                   paddingInline: tokens.spacing["2"] ?? 8,
                   paddingBlock: tokens.spacing["0.5"] ?? 2,
-                  borderRadius: tokens.radii.full,
+                  borderRadius: PillRadiusResolver.resolveBadge(tokens),
                   backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 }}
                 testId={testId !== undefined ? `${testId}-match-count` : undefined}

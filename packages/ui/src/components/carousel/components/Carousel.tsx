@@ -15,6 +15,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   BorderStyleResolver,
+  ButtonRadiusResolver,
   SurfaceEffectsResolver,
   SwipeGestureController,
 } from "../../../shared/index.js";
@@ -223,7 +224,7 @@ export function Carousel(props: CarouselProps): ReactElement {
                 justifyContent: "center",
                 width: 36,
                 height: 36,
-                borderRadius: tokens.radii.full,
+                borderRadius: ButtonRadiusResolver.resolveRound(tokens),
                 ...BorderStyleResolver.resolve(
                   tokens,
                   schemeTokens,
@@ -417,7 +418,7 @@ export function Carousel(props: CarouselProps): ReactElement {
                 justifyContent: "center",
                 width: 36,
                 height: 36,
-                borderRadius: tokens.radii.full,
+                borderRadius: ButtonRadiusResolver.resolveRound(tokens),
                 ...BorderStyleResolver.resolve(
                   tokens,
                   schemeTokens,

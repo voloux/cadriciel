@@ -26,6 +26,7 @@ import {
   InputSurfaceStyleResolver,
   SurfaceEffectsResolver,
   TextSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, mergeDescribedBy } from "../../form-field/index.js";
 import { TextFieldController } from "../controllers/text_field_controller.js";
@@ -221,6 +222,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
             color: isInvalid ? schemeTokens.ramps.danger.step11 : schemeTokens.foreground,
+            ...UiLabelStyleResolver.resolve(config),
           }}
         >
           {props.label}
@@ -295,6 +297,7 @@ export function TextField(props: TextFieldProps): ReactElement {
                 color: isInvalid ? fieldTokens.ramps.danger.step11 : fieldTokens.foregroundMuted,
                 pointerEvents: "none",
                 transition: floatingLabelTransition,
+                ...UiLabelStyleResolver.resolve(config),
               }}
             >
               {props.label}

@@ -29,6 +29,7 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   InputSurfaceStyleResolver,
+  PillRadiusResolver,
 } from "../../../shared/index.js";
 import { Calendar, CalendarStyleResolver } from "../../calendar/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
@@ -374,7 +375,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
                           alignItems: "center",
                           paddingInline: tokens.spacing["2"] ?? 8,
                           paddingBlock: tokens.spacing["1"] ?? 4,
-                          borderRadius: tokens.radii.full,
+                          borderRadius: PillRadiusResolver.resolveChip(tokens),
                           ...BorderStyleResolver.resolve(
                             tokens,
                             schemeTokens,

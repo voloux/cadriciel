@@ -5,6 +5,8 @@ import {
   BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -46,7 +48,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       gap: space1,
       paddingInline: space2,
       paddingBlock: 2,
-      borderRadius: tokens.radii.full,
+      borderRadius: PillRadiusResolver.resolveChip(tokens),
       ...BorderStyleResolver.resolve(
         tokens,
         schemeTokens,
@@ -144,6 +146,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: resolved ? schemeTokens.ramps.success.step11 : schemeTokens.foregroundMuted,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       bodyTextStyle: {
         margin: 0,
@@ -181,6 +184,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: medium,
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       replyComposerRowStyle: {
         display: "flex",
@@ -198,7 +202,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         paddingInline: space3,
         paddingBlock: space1,
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-        borderWidth: 0,
+        ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         backgroundColor: schemeTokens.ramps.brand.step9,
         opacity: canSubmitReply ? 1 : config.interaction.disabledOpacity,
         cursor: canSubmitReply ? "pointer" : "not-allowed",
@@ -208,6 +212,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: semibold,
         color: schemeTokens.ramps.brand.onSolid,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       repliesRowStyle: { display: "flex", flexDirection: "row", gap: space2 },
       railButtonStyle: {
@@ -246,6 +251,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         fontWeight: medium,
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       repliesInnerStyle: { overflow: "hidden", minHeight: 0 },
       repliesListStyle: {

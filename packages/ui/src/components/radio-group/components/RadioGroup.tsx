@@ -11,7 +11,11 @@ import {
 } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { RadioGroupController } from "../controllers/radio_group_controller.js";
 import { RadioOptionItem } from "./RadioOptionItem.js";
@@ -121,6 +125,7 @@ export function RadioGroup<TValue extends string = string>(
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
             color: schemeTokens.foreground,
+            ...UiLabelStyleResolver.resolve(config),
           }}
         >
           {props.label}

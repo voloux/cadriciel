@@ -63,4 +63,18 @@ export class BorderStyleResolver {
       borderColor: BorderStyleResolver.resolveColor(tokens, schemeTokens, color),
     };
   }
+
+  /**
+   * Border of a small button with a solid fill, such as the send button of a composer: none, unless
+   * the brand outlines its shapes in the color of its text.
+   */
+  static resolveSolid(
+    tokens: CompiledTokenSet,
+    schemeTokens: SchemeTokenSet,
+  ): Pick<PrimitiveStyle, "borderColor" | "borderStyle" | "borderWidth"> {
+    const { border } = tokens.config.surface;
+    return border.colorMode === "foreground" && border.width > 0
+      ? BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.foreground)
+      : { borderWidth: 0 };
+  }
 }

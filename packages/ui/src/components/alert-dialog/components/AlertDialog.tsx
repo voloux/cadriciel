@@ -29,6 +29,7 @@ import {
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver } from "../../button/index.js";
 import { TextField } from "../../text-field/index.js";
@@ -84,11 +85,6 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
   const actionFontWeight = FontWeightStyleResolver.resolve(
     config.typography.weights[config.defaults.button.fontWeight],
   );
-  const actionTransform =
-    config.defaults.button.textTransform !== "none"
-      ? config.defaults.button.textTransform
-      : config.typography.uiTransform;
-  const actionTextTransform = actionTransform === "uppercase" ? "uppercase" : undefined;
 
   useBodyScrollLock(isOpen);
   const panelRef = useRef<unknown>(null);
@@ -480,7 +476,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       fontWeight: actionFontWeight,
-                      textTransform: actionTextTransform,
+                      ...UiLabelStyleResolver.resolveButton(config),
                     }}
                     tier="raised"
                     tone="neutral"
@@ -573,7 +569,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
                         config.typography.fontFamily[config.typography.roles.ui].join(", "),
                       fontSize: tokens.typography.sm.fontSize,
                       fontWeight: actionFontWeight,
-                      textTransform: actionTextTransform,
+                      ...UiLabelStyleResolver.resolveButton(config),
                     }}
                     tier="raised"
                     tone={tone}

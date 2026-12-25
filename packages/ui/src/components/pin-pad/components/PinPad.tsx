@@ -9,7 +9,11 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { PinPadController } from "../controllers/pin_pad_controller.js";
 import { buildPinPadDigits } from "../utils/build_pin_pad_digits.js";
@@ -191,6 +195,7 @@ export function PinPad(props: PinPadProps): ReactElement {
   const topDigits = digits.slice(0, 9);
   const lastDigit = digits[9] ?? "0";
   const keySize = tokens.controlHeights.xl;
+  const keyRadius = ButtonRadiusResolver.resolveRound(tokens, "lg");
 
   const dotActiveColor = isInvalid
     ? schemeTokens.ramps.danger.step9
@@ -318,7 +323,7 @@ export function PinPad(props: PinPadProps): ReactElement {
               }}
               pressOpacity={config.interaction.press.opacity}
               pressScale={config.interaction.press.scale}
-              radiusFull={tokens.radii.full}
+              radius={keyRadius}
               reducedMotion={reducedMotion}
               reducedMotionMode={config.motion.reducedMotion}
               rippleColor={schemeTokens.ramps.brand.step6}
@@ -370,7 +375,7 @@ export function PinPad(props: PinPadProps): ReactElement {
                 padding: 0,
                 margin: 0,
                 borderWidth: 0,
-                borderRadius: tokens.radii.full,
+                borderRadius: keyRadius,
                 backgroundColor: "transparent",
                 boxShadow: focusedKey === "biometric" ? focusRingShadow : undefined,
                 outline: "none",
@@ -383,7 +388,7 @@ export function PinPad(props: PinPadProps): ReactElement {
               <SurfaceFrame
                 as="span"
                 emphasis="ghost"
-                radius={tokens.radii.full}
+                radius={keyRadius}
                 state={controller.deriveKeyState("biometric", isDisabled)}
                 style={{
                   position: "relative",
@@ -430,7 +435,7 @@ export function PinPad(props: PinPadProps): ReactElement {
           }}
           pressOpacity={config.interaction.press.opacity}
           pressScale={config.interaction.press.scale}
-          radiusFull={tokens.radii.full}
+          radius={keyRadius}
           reducedMotion={reducedMotion}
           reducedMotionMode={config.motion.reducedMotion}
           rippleColor={schemeTokens.ramps.brand.step6}
@@ -480,7 +485,7 @@ export function PinPad(props: PinPadProps): ReactElement {
               padding: 0,
               margin: 0,
               borderWidth: 0,
-              borderRadius: tokens.radii.full,
+              borderRadius: keyRadius,
               backgroundColor: "transparent",
               boxShadow: focusedKey === "backspace" ? focusRingShadow : undefined,
               outline: "none",
@@ -493,7 +498,7 @@ export function PinPad(props: PinPadProps): ReactElement {
             <SurfaceFrame
               as="span"
               emphasis="ghost"
-              radius={tokens.radii.full}
+              radius={keyRadius}
               state={controller.deriveKeyState("backspace", isBackspaceDisabled)}
               style={{
                 width: keySize,

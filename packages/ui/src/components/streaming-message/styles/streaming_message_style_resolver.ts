@@ -6,6 +6,7 @@ import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
@@ -304,6 +305,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: positiveIconColor,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       negativeButtonStyle: {
         ...baseActionButtonStyle,
@@ -314,11 +316,13 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: negativeIconColor,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       actionTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
     };
   }

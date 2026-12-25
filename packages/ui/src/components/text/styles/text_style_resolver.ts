@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SemanticTone } from "@voloux/ui/tokens";
@@ -100,6 +100,7 @@ export class TextStyleResolver extends BaseStyleResolver<TextStyleInput, TextSty
       fontFamily: toggleFontFamily,
       fontSize: toggleFontSize,
       lineHeight: toggleLineHeight,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const containerStyle: PrimitiveStyle = {

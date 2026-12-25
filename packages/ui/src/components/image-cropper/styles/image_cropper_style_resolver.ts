@@ -6,6 +6,7 @@ import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -262,6 +263,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         fontFamily: uiFontFamily,
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       ruleOfThirdsPaths: [
         { d: "M 33.33 0 L 33.33 100", stroke: gridStroke, strokeWidth: 0.75 },

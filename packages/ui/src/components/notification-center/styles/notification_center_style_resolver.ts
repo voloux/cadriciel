@@ -6,7 +6,9 @@ import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
+  PillRadiusResolver,
   SegmentedStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -78,7 +80,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         minWidth: 20,
         paddingInline: 6,
         paddingBlock: 2,
-        borderRadius: tokens.radii.full,
+        borderRadius: PillRadiusResolver.resolveBadge(tokens),
         backgroundColor:
           unreadCount > 0
             ? schemeTokens.ramps.brand.step9
@@ -114,6 +116,7 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: medium,
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       pullRefreshStyle: {
         display: "flex",

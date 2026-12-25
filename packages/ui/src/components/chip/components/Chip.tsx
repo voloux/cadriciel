@@ -12,6 +12,7 @@ import {
   ControlLabelStyleResolver,
   FontWeightStyleResolver,
   IconSlot,
+  PillRadiusResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -101,10 +102,7 @@ export function Chip(props: ChipProps): ReactElement {
   const hasTrailingRemove = onRemove !== undefined;
   const isStatusOnly = variant === "status" && onPress === undefined && onRemove === undefined;
   const labelPaddingStart = hasLeading ? 8 : 10;
-  let radius = tokens.radii.full;
-  if (config.defaults.chip.shape !== "pill") {
-    radius = config.defaults.chip.shape === "sharp" ? 0 : tokens.radii.sm;
-  }
+  const radius = PillRadiusResolver.resolveChip(tokens);
 
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {

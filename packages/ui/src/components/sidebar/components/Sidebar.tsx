@@ -16,7 +16,12 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { BorderStyleResolver, IconSlot, UiLabelStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  IconSlot,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { SidebarController } from "../controllers/sidebar_controller.js";
 import { SidebarStyleResolver } from "../styles/sidebar_style_resolver.js";
 import { formatSidebarBadge } from "../utils/format_sidebar_badge.js";
@@ -264,8 +269,9 @@ export function Sidebar(props: SidebarProps): ReactElement {
                     fontVariantNumeric: "tabular-nums",
                     color: schemeTokens.foregroundMuted,
                     paddingInline: tokens.spacing["1.5"] ?? 6,
-                    borderRadius: tokens.radii.full,
+                    borderRadius: PillRadiusResolver.resolveBadge(tokens),
                     backgroundColor: TonalFillResolver.resolve(schemeTokens),
+                    ...UiLabelStyleResolver.resolveBadge(config),
                   }}
                 >
                   {badgeText}

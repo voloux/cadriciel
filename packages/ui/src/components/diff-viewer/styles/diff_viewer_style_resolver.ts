@@ -8,6 +8,7 @@ import {
   LineNumberStyleResolver,
   MicroTextStyleResolver,
   SegmentedStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -301,6 +302,7 @@ export class DiffViewerStyleResolver extends BaseStyleResolver<
         fontSize: tokens.typography.xs.fontSize,
         fontWeight: medium,
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       lineNumberStyle: {
         // Three digits at least, so the two columns stay apart in short texts.

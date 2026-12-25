@@ -11,6 +11,7 @@ import {
 } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { ButtonRadiusResolver } from "../../../shared/index.js";
 import { BackToTopController } from "../controllers/back_to_top_controller.js";
 import { BackToTopStyleResolver } from "../styles/back_to_top_style_resolver.js";
 
@@ -109,7 +110,7 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
           padding: 0,
           margin: 0,
           borderWidth: 0,
-          borderRadius: tokens.radii.full,
+          borderRadius: ButtonRadiusResolver.resolveRound(tokens),
           backgroundColor: "transparent",
           animation: !isMotionReduced
             ? "vx-pop var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
@@ -128,7 +129,7 @@ export function BackToTop(props: BackToTopProps): ReactElement | null {
           <SurfaceFrame
             as="span"
             emphasis="soft"
-            radius={tokens.radii.full}
+            radius={ButtonRadiusResolver.resolveRound(tokens)}
             state={surfaceState}
             style={{
               position: "relative",

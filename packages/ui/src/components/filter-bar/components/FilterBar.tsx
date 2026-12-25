@@ -13,8 +13,10 @@ import {
   BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  PillRadiusResolver,
   SegmentedStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { Select } from "../../select/index.js";
 import { TextField } from "../../text-field/index.js";
@@ -77,6 +79,8 @@ export function FilterBar(props: FilterBarProps): ReactElement {
   const handleAddFilter = useCallback((): void => {
     controller.addFilter(activeFilters, onChange, haptics.trigger);
   }, [controller, activeFilters, onChange, haptics.trigger]);
+
+  const chipRadius = PillRadiusResolver.resolveChip(tokens);
 
   const handleReset = useCallback((): void => {
     controller.resetFilters(onChange, onSearchChange, haptics.trigger);
@@ -161,7 +165,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     position: "absolute",
                     top: 0,
                     left: 0,
-                    borderRadius: tokens.radii.full,
+                    borderRadius: chipRadius,
                     ...BorderStyleResolver.resolve(
                       tokens,
                       schemeTokens,
@@ -212,7 +216,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                       zIndex: 1,
                       height: tokens.controlHeights.sm,
                       paddingInline: tokens.spacing["2.5"] ?? 10,
-                      borderRadius: tokens.radii.full,
+                      borderRadius: chipRadius,
                       ...BorderStyleResolver.resolve(tokens, schemeTokens, viewBorderColor),
                       backgroundColor: viewBgColor,
                       color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
@@ -235,6 +239,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                           config.typography.weights.medium,
                         ),
                         color: isActive ? schemeTokens.ramps.brand.step11 : schemeTokens.foreground,
+                        ...UiLabelStyleResolver.resolveButton(config),
                       }}
                     >
                       {view.label}
@@ -289,6 +294,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
                   fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                   color: schemeTokens.ramps.danger.step11,
+                  ...UiLabelStyleResolver.resolveButton(config),
                 }}
               >
                 Reset filters
@@ -470,7 +476,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               height: tokens.controlHeights.sm,
               paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens),
-              borderWidth: 0,
+              ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
               outlineStyle: "none",
               backgroundColor:
                 state.hoveredControlKey === "add"
@@ -493,6 +499,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
                 color: schemeTokens.ramps.brand.onSolid,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
               Add
@@ -526,7 +533,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 emphasis="soft"
                 key={filter.id}
                 padding={0}
-                radius={tokens.radii.full}
+                radius={chipRadius}
                 style={{
                   display: "inline-flex",
                   flexDirection: "row",
@@ -578,7 +585,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                     justifyContent: "center",
                     width: 18,
                     height: 18,
-                    borderRadius: tokens.radii.full,
+                    borderRadius: chipRadius === 0 ? 0 : tokens.radii.full,
                     borderWidth: 0,
                     outlineStyle: "none",
                     backgroundColor:

@@ -15,7 +15,7 @@ export interface ActionBarButtonProps {
   readonly minHeight: number;
   readonly paddingInline: number;
   readonly gap: number;
-  readonly radiusFull: number;
+  readonly radius: number;
   /** Whether the label may end in an ellipsis, because this is the only action left in the bar. */
   readonly canShrink?: boolean | undefined;
   readonly testId: string | undefined;

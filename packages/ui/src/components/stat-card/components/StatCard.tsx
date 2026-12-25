@@ -23,6 +23,7 @@ import {
   ComponentTokenOverrideResolver,
   DomInteractionController,
   FontWeightStyleResolver,
+  PillRadiusResolver,
   PressTarget,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -339,7 +340,7 @@ export function StatCard(props: StatCardProps): ReactElement {
               as="span"
               distinct
               emphasis="soft"
-              radius={tokens.radii.full}
+              radius={PillRadiusResolver.resolveBadge(tokens)}
               style={{
                 display: "inline-flex",
                 alignItems: "center",

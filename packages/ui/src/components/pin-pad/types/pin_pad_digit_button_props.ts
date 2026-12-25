@@ -11,7 +11,7 @@ export interface PinPadDigitButtonProps {
   readonly isFocused: boolean;
   readonly surfaceState: SurfaceInteractionState;
   readonly focusRingShadow: string | undefined;
-  readonly radiusFull: number;
+  readonly radius: number;
   readonly fontSize: number;
   readonly fontWeight: PrimitiveStyle["fontWeight"];
   readonly textColor: string;

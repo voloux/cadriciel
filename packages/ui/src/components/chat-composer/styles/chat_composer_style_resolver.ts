@@ -3,6 +3,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
+  ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
 } from "../../../shared/index.js";
@@ -228,7 +229,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         flexShrink: 0,
         width: buttonSize,
         height: buttonSize,
-        borderRadius: tokens.radii.full,
+        borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
         ...BorderStyleResolver.resolve(
           tokens,
           schemeTokens,
@@ -244,8 +245,8 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         flexShrink: 0,
         width: buttonSize,
         height: buttonSize,
-        borderRadius: tokens.radii.full,
-        borderWidth: 0,
+        borderRadius: ButtonRadiusResolver.resolveRound(tokens, "sm"),
+        ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         backgroundColor: submitBackground,
         cursor: state.streaming || state.canSend ? "pointer" : "not-allowed",
         transition: state.reducedMotion

@@ -19,6 +19,17 @@ export class ButtonRadiusResolver {
   }
 
   /**
+   * Corner radius of a button that is round by design, such as the arrows of a carousel: round,
+   * unless the brand asks for sharp buttons or for an exact radius.
+   */
+  static resolveRound(tokens: CompiledTokenSet, step: RadiusStep = "md"): number {
+    const { button, tokens: overrides } = tokens.config.defaults;
+    return overrides.buttonRadius === undefined && button.shape !== "sharp"
+      ? tokens.radii.full
+      : ButtonRadiusResolver.resolve(tokens, step);
+  }
+
+  /**
    * Corner radius of a `Button` of this size. An explicit `shape` is exact; otherwise the
    * configured shape and button radius apply.
    */

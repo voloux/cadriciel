@@ -3,6 +3,7 @@ import { BackdropColorResolver } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
@@ -81,8 +82,8 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
       playButtonStyle: {
         width: 36,
         height: 36,
-        borderRadius: tokens.radii.full,
-        borderWidth: 0,
+        borderRadius: ButtonRadiusResolver.resolveRound(tokens),
+        ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         backgroundColor: schemeTokens.ramps.brand.step9,
         color: schemeTokens.ramps.brand.onSolid,
         display: "inline-flex",

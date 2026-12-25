@@ -12,8 +12,10 @@ import {
   BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  PillRadiusResolver,
   SurfaceEffectsResolver,
   TextSlot,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { KeyValueListController } from "../controllers/key_value_list_controller.js";
 import { resolveKeyValueCopyText } from "../utils/resolve_key_value_copy_text.js";
@@ -110,7 +112,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
             as="span"
             distinct
             emphasis="soft"
-            radius={tokens.radii.full}
+            radius={PillRadiusResolver.resolveBadge(tokens)}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -123,7 +125,9 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
             tier="base"
             tone={item.badgeTone ?? "neutral"}
           >
-            <TextPrimitive as="span">{item.badge}</TextPrimitive>
+            <TextPrimitive as="span" style={UiLabelStyleResolver.resolveBadge(config)}>
+              {item.badge}
+            </TextPrimitive>
           </SurfaceFrame>
         ) : null}
 

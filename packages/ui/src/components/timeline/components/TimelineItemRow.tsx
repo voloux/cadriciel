@@ -3,7 +3,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 import { TIMELINE_NODE_SIZE } from "../constants/timeline_node_size.js";
 import { TimelineStyleResolver } from "../styles/timeline_style_resolver.js";
 import { resolveTimelineNodeStatusLabel } from "../utils/resolve_timeline_node_status_label.js";
@@ -223,7 +223,7 @@ export function TimelineItemRow(props: TimelineItemRowProps): ReactElement {
               testId={testId !== undefined ? `${testId}-toggle-${item.id}` : undefined}
               type="button"
             >
-              <TextPrimitive as="span">
+              <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
                 {isExpanded ? "Hide details" : "Show details"}
               </TextPrimitive>
               <Box

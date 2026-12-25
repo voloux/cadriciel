@@ -7,7 +7,7 @@ import { PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { ButtonRadiusResolver } from "../../../shared/index.js";
+import { ButtonRadiusResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 import { SkipLinkController } from "../controllers/skip_link_controller.js";
 import { SkipLinkStyleResolver } from "../styles/skip_link_style_resolver.js";
 
@@ -87,6 +87,7 @@ export function SkipLink(props: SkipLinkProps): ReactElement {
             lineHeight: `${tokens.typography.sm.lineHeight}px`,
             fontWeight: SkipLinkStyleResolver.resolveSemiboldWeight(config),
             color: "inherit",
+            ...UiLabelStyleResolver.resolveButton(config),
           }}
         >
           {label}

@@ -15,7 +15,12 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
-import { BorderStyleResolver, ButtonRadiusResolver, TextSlot } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  ButtonRadiusResolver,
+  TextSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { calendarMonthNames } from "../constants/calendar_month_names.js";
 import { CalendarController } from "../controllers/calendar_controller.js";
 import { CalendarStyleResolver } from "../styles/calendar_style_resolver.js";
@@ -808,7 +813,9 @@ export function Calendar(props: CalendarProps): ReactElement {
             testId={prefix !== undefined ? `${prefix}today` : undefined}
             type="button"
           >
-            <TextPrimitive as="span">{messages.today}</TextPrimitive>
+            <TextPrimitive as="span" style={UiLabelStyleResolver.resolveButton(config)}>
+              {messages.today}
+            </TextPrimitive>
           </PressablePrimitive>
         </Box>
       ) : null}

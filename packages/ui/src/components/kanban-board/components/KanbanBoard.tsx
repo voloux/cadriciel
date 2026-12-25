@@ -18,7 +18,9 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
+  PillRadiusResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { KANBAN_DRAG_SETTLE_TRANSITION } from "../constants/kanban_drag_settle_transition.js";
 import { KanbanBoardController } from "../controllers/kanban_board_controller.js";
@@ -343,7 +345,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   as="span"
                   distinct
                   emphasis="soft"
-                  radius={tokens.radii.full}
+                  radius={PillRadiusResolver.resolveBadge(tokens)}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -367,7 +369,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                 <SurfaceFrame
                   as="span"
                   emphasis="soft"
-                  radius={tokens.radii.full}
+                  radius={PillRadiusResolver.resolveBadge(tokens)}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -383,7 +385,9 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   tone="warning"
                 >
                   <Icon name="exclamation-triangle" size={12} />
-                  <TextPrimitive as="span">WIP limit</TextPrimitive>
+                  <TextPrimitive as="span" style={UiLabelStyleResolver.resolveBadge(config)}>
+                    WIP limit
+                  </TextPrimitive>
                 </SurfaceFrame>
               ) : null}
             </Box>
@@ -754,7 +758,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                         <SurfaceFrame
                           as="span"
                           emphasis="soft"
-                          radius={tokens.radii.full}
+                          radius={PillRadiusResolver.resolveBadge(tokens)}
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
@@ -767,7 +771,12 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                           tier="base"
                           tone={card.tone ?? "neutral"}
                         >
-                          <TextPrimitive as="span">{card.tag}</TextPrimitive>
+                          <TextPrimitive
+                            as="span"
+                            style={UiLabelStyleResolver.resolveBadge(config)}
+                          >
+                            {card.tag}
+                          </TextPrimitive>
                         </SurfaceFrame>
                       ) : null}
                     </SurfaceFrame>

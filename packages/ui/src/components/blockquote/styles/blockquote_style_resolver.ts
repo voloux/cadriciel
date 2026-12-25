@@ -1,6 +1,6 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -92,6 +92,7 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       fontWeight: mediumWeight,
       color: schemeTokens.ramps[state.tone].step11,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const authorTextStyle: PrimitiveStyle = {

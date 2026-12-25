@@ -11,6 +11,7 @@ import {
   ButtonRadiusResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { Spinner } from "../../spinner/index.js";
 import { ToastController } from "../controllers/toast_controller.js";
@@ -302,6 +303,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                 color: ramp.step11,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
               {actionLabel}
@@ -357,6 +359,7 @@ export function ToastCard(props: ToastCardProps): ReactElement {
                 fontSize: tokens.typography.xs.fontSize,
                 fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                 color: ramp.step11,
+                ...UiLabelStyleResolver.resolveButton(config),
               }}
             >
               {undoLabel}

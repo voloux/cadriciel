@@ -13,7 +13,7 @@ export interface FabSpeedDialItemProps {
   readonly fontSize: number;
   readonly lineHeight: number;
   readonly fontWeight: PrimitiveStyle["fontWeight"];
-  readonly radiusFull: number;
+  readonly radius: number;
   readonly gap: number;
   readonly paddingInline: number;
   readonly testId: string | undefined;

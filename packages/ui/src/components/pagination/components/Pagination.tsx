@@ -19,7 +19,11 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { ButtonRadiusResolver, InputSurfaceStyleResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  InputSurfaceStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { PaginationController } from "../controllers/pagination_controller.js";
 import { PaginationStyleResolver } from "../styles/pagination_style_resolver.js";
 
@@ -566,6 +570,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                       fontSize: tokens.typography.xs.fontSize,
                       fontWeight: isSelected ? weights.semibold : weights.regular,
                       fontVariantNumeric: "tabular-nums",
+                      ...UiLabelStyleResolver.resolveButton(config),
                     }}
                   >
                     {`${String(option)}/page`}

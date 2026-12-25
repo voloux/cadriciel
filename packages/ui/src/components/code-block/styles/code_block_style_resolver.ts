@@ -7,6 +7,7 @@ import {
   FontWeightStyleResolver,
   LineNumberStyleResolver,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -224,6 +225,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       color: wrapTextColor,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const copyButtonStyle: PrimitiveStyle = {
@@ -253,6 +255,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       fontSize: tokens.typography.xs.fontSize,
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       color: copyTextColor,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const srStatusStyle: PrimitiveStyle = {
@@ -342,6 +345,7 @@ export class CodeBlockStyleResolver extends BaseStyleResolver<
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       fontWeight: mediumWeight,
       color: schemeTokens.ramps.brand.step11,
+      ...UiLabelStyleResolver.resolveButton(config),
     };
 
     const expandChevronStyle: PrimitiveStyle = {

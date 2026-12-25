@@ -75,6 +75,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
       fontSize: tokens.typography.xs.fontSize,
       fontWeight: semibold,
       color: selected ? schemeTokens.ramps.brand.onSolid : schemeTokens.ramps.success.step11,
+      ...UiLabelStyleResolver.resolveBadge(tokens.config),
     });
 
     return {

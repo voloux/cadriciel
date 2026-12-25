@@ -23,6 +23,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useOverflowMeasure } from "../../../hooks/use-overflow-measure/index.js";
 import {
+  ButtonRadiusResolver,
   ControlLabelStyleResolver,
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
@@ -56,6 +57,11 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
   );
 
   const barPadding = tokens.spacing["3.5"] ?? 14;
+  const barPaddingBlock = tokens.spacing["2"] ?? 8;
+  const actionRadius = ButtonRadiusResolver.resolveRound(tokens, "sm");
+  // The bar follows the corners of its buttons at the distance of its padding.
+  const barRadius =
+    actionRadius === 0 ? 0 : Math.min(tokens.radii.full, actionRadius + barPaddingBlock);
   const barGap = tokens.spacing["2"] ?? 8;
   const actionGap = tokens.spacing["1"] ?? 4;
   const dividerWidth = 1;
@@ -168,14 +174,14 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
         style={{
           display: "inline-flex",
           ...ControlLabelStyleResolver.WRAPPER,
-          borderRadius: tokens.radii.full,
+          borderRadius: barRadius,
         }}
         tabIndex={-1}
         testId={props.testId}
       >
         <SurfaceFrame
           emphasis={emphasis}
-          radius={tokens.radii.full}
+          radius={barRadius}
           style={{
             display: "inline-flex",
             flexDirection: "row",
@@ -184,7 +190,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
             boxSizing: "border-box",
             gap: barGap,
             paddingInline: barPadding,
-            paddingBlock: tokens.spacing["2"] ?? 8,
+            paddingBlock: barPaddingBlock,
           }}
           tier="floating"
           tone={tone}
@@ -265,7 +271,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
                 }}
                 onSelect={handleSelectAction}
                 paddingInline={tokens.spacing["3"] ?? 12}
-                radiusFull={tokens.radii.full}
+                radius={actionRadius}
                 reducedMotion={reducedMotion}
                 testId={
                   props.testId !== undefined ? `${props.testId}-action-${action.id}` : undefined
@@ -298,7 +304,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
                       flexShrink: 0,
                       width: iconButtonSize,
                       height: iconButtonSize,
-                      borderRadius: tokens.radii.full,
+                      borderRadius: actionRadius,
                       borderWidth: 0,
                       backgroundColor: "transparent",
                       color: schemeTokens.foreground,
@@ -335,7 +341,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
               flexShrink: 0,
               width: iconButtonSize,
               height: iconButtonSize,
-              borderRadius: tokens.radii.full,
+              borderRadius: actionRadius,
               borderWidth: 0,
               backgroundColor: state.clearHovered
                 ? TonalFillResolver.resolve(schemeTokens)

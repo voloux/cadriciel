@@ -1,9 +1,9 @@
 import { MotionView } from "@voloux/ui/motion";
 import { TextPrimitive } from "@voloux/ui/primitives";
-import { InteractiveSurface } from "@voloux/ui/surface";
+import { InteractiveSurface, useVolouxConfig } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
-import { IconSlot } from "../../../shared/index.js";
+import { IconSlot, UiLabelStyleResolver } from "../../../shared/index.js";
 import { FloatingActionButtonController } from "../controllers/floating_action_button_controller.js";
 
 import type { ReactElement } from "react";
@@ -22,13 +22,14 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
     fontSize,
     lineHeight,
     fontWeight,
-    radiusFull,
+    radius,
     gap,
     paddingInline,
     testId,
     onSelect,
   } = props;
 
+  const config = useVolouxConfig();
   const staggerIndex = exiting ? Math.max(0, totalCount - 1 - index) : index;
   const staggerDelay = useStaggerDelay(staggerIndex, {
     stepMs: exiting ? 30 : 45,
@@ -61,7 +62,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
         onPress={() => {
           onSelect(action);
         }}
-        radius={radiusFull}
+        radius={radius}
         style={{
           display: "inline-flex",
           flexDirection: "row",
@@ -85,6 +86,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
             lineHeight: `${String(lineHeight)}px`,
             fontWeight,
             whiteSpace: "nowrap",
+            ...UiLabelStyleResolver.resolveButton(config),
           }}
         >
           {action.label}

@@ -13,10 +13,12 @@ import {
 
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   IconSlot,
   SwipeGestureController,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { EMPTY_SWIPE_ACTIONS } from "../constants/empty_swipe_actions.js";
 import { SWIPE_REBOUND_TRANSITION } from "../constants/swipe_rebound_transition.js";
@@ -112,7 +114,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
           backgroundColor: ramp.step9,
           color: ramp.onSolid,
           borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
-          borderWidth: 0,
+          ...BorderStyleResolver.resolveSolid(tokens, schemeTokens),
         }}
         testId={
           props.testId !== undefined ? `${props.testId}-${prefix}-action-${action.id}` : undefined
@@ -148,6 +150,7 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
             lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
             color: ramp.onSolid,
+            ...UiLabelStyleResolver.resolveButton(config),
           }}
         >
           {action.label}

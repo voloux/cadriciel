@@ -13,7 +13,11 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import {
+  FontWeightStyleResolver,
+  PillRadiusResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { BadgeController } from "../controllers/badge_controller.js";
 
 import type { ReactElement } from "react";
@@ -44,21 +48,10 @@ export function Badge(props: BadgeProps): ReactElement | null {
     pulseRef,
     isDot && isPulse && config.motion.pauseOffscreenAnimations,
   );
-  const effectiveTransform =
-    config.defaults.badge.textTransform !== "none"
-      ? config.defaults.badge.textTransform
-      : config.typography.uiTransform;
-  const isUppercase = effectiveTransform === "uppercase";
+  const casing = UiLabelStyleResolver.resolveBadge(config);
 
   const resolvedShape = props.shape ?? config.defaults.badge.shape;
-  let badgeRadius = tokens.radii.full;
-  if (!isDot) {
-    if (resolvedShape === "rounded") {
-      badgeRadius = tokens.radii.sm;
-    } else if (resolvedShape === "sharp") {
-      badgeRadius = 0;
-    }
-  }
+  const badgeRadius = PillRadiusResolver.resolve(tokens, isDot ? "pill" : resolvedShape);
 
   const isStandaloneTextChild =
     props.label === undefined &&
@@ -132,8 +125,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
           lineHeight: "16px",
           fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
           fontVariantNumeric: "tabular-nums",
-          letterSpacing: isUppercase ? "0.04em" : undefined,
-          textTransform: isUppercase ? "uppercase" : undefined,
+          ...casing,
           whiteSpace: "nowrap",
           animation:
             isBumping && !isMotionReduced
@@ -162,7 +154,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
     isDot,
     isAnchored,
     isBumping,
-    isUppercase,
+    casing,
     direction,
     config.typography.fontFamily,
     config.typography.roles.ui,
@@ -214,13 +206,7 @@ export function Badge(props: BadgeProps): ReactElement | null {
           />
         ) : null}
         {!isDot ? (
-          <TextPrimitive
-            as="span"
-            numberOfLines={1}
-            style={
-              isUppercase ? { textTransform: "uppercase", letterSpacing: "0.04em" } : undefined
-            }
-          >
+          <TextPrimitive as="span" numberOfLines={1} style={casing}>
             {content}
           </TextPrimitive>
         ) : null}

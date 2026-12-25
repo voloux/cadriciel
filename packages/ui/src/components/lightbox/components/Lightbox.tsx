@@ -28,7 +28,11 @@ import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { usePinchPanZoom } from "../../../hooks/use-pinch-pan-zoom/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  FontWeightStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { defaultLightboxMaxZoom } from "../constants/default_lightbox_max_zoom.js";
 import { defaultLightboxMinZoom } from "../constants/default_lightbox_min_zoom.js";
 import { defaultLightboxZoomStep } from "../constants/default_lightbox_zoom_step.js";
@@ -69,6 +73,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
+  const roundRadius = ButtonRadiusResolver.resolveRound(tokens);
   const scheme = useColorScheme();
   const { direction, reducedTransparency } = useVolouxContext();
   const { messages } = useVolouxMessages();
@@ -480,7 +485,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                     disabled={zoom <= minZoom}
                     emphasis="solid"
                     onPress={handleZoomOut}
-                    radius={tokens.radii.full}
+                    radius={roundRadius}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -522,7 +527,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                     disabled={zoom >= maxZoom}
                     emphasis="solid"
                     onPress={handleZoomIn}
-                    radius={tokens.radii.full}
+                    radius={roundRadius}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -549,7 +554,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                     emphasis="solid"
                     expandHitTarget
                     onPress={handleClose}
-                    radius={tokens.radii.full}
+                    radius={roundRadius}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -600,7 +605,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       emphasis="solid"
                       expandHitTarget
                       onPress={handlePrev}
-                      radius={tokens.radii.full}
+                      radius={roundRadius}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -702,7 +707,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
                       emphasis="solid"
                       expandHitTarget
                       onPress={handleNext}
-                      radius={tokens.radii.full}
+                      radius={roundRadius}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",

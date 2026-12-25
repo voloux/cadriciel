@@ -9,6 +9,7 @@ import {
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { Checkbox } from "../../checkbox/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
@@ -118,6 +119,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
               lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
               fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
               color: schemeTokens.foreground,
+              ...UiLabelStyleResolver.resolve(config),
             }}
           >
             {props.label}

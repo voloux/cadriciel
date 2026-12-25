@@ -11,6 +11,7 @@ import {
   ComponentTokenOverrideResolver,
   HeadingTextStyleResolver,
   InputSurfaceStyleResolver,
+  PillRadiusResolver,
   SegmentedStyleResolver,
   UiLabelStyleResolver,
 } from "../../../dist/shared/index.js";
@@ -84,6 +85,39 @@ await describe("@voloux/ui/shared brand styles", async () => {
     );
   });
 
+  await it("outlines solid buttons only where the brand outlines shapes in its text color", () => {
+    const plain = compileBorder(2);
+    assert.deepEqual(BorderStyleResolver.resolveSolid(plain, plain.light), { borderWidth: 0 });
+
+    const inked = compile({ surface: { border: { colorMode: "foreground", width: 2 } } });
+    assert.deepEqual(BorderStyleResolver.resolveSolid(inked, inked.light), {
+      borderWidth: 2,
+      borderStyle: "solid",
+      borderColor: inked.light.foreground,
+    });
+
+    const borderless = compile({ surface: { border: { colorMode: "foreground", width: 0 } } });
+    assert.deepEqual(BorderStyleResolver.resolveSolid(borderless, borderless.light), {
+      borderWidth: 0,
+    });
+  });
+
+  await it("cases button labels by their own setting and then by the one for all labels", () => {
+    const uppercase = { textTransform: "uppercase", letterSpacing: "0.04em" };
+    const buttons = compile({ defaults: { button: { textTransform: "uppercase" } } }).config;
+    assert.deepEqual(UiLabelStyleResolver.resolveButton(buttons), uppercase);
+    assert.deepEqual(UiLabelStyleResolver.resolve(buttons), {});
+
+    const labels = compile({ typographyScale: { uiTransform: "uppercase" } }).config;
+    assert.deepEqual(UiLabelStyleResolver.resolveButton(labels), uppercase);
+    assert.deepEqual(UiLabelStyleResolver.resolveBadge(labels), uppercase);
+    assert.deepEqual(UiLabelStyleResolver.resolveButton(compile().config), {});
+
+    const badges = compile({ defaults: { badge: { textTransform: "uppercase" } } }).config;
+    assert.deepEqual(UiLabelStyleResolver.resolveBadge(badges), uppercase);
+    assert.deepEqual(UiLabelStyleResolver.resolveButton(badges), {});
+  });
+
   await it("scales a configured radius for parts drawn on another step of the radius scale", () => {
     const plain = compile();
     assert.equal(
@@ -121,6 +155,24 @@ await describe("@voloux/ui/shared brand styles", async () => {
       defaults: { button: { shape: "pill" }, tokens: { buttonRadius: "6px" } },
     });
     assert.equal(ButtonRadiusResolver.resolve(exact), 6);
+  });
+
+  await it("keeps round buttons, badges, and chips round until the brand shapes them", () => {
+    const plain = compile();
+    assert.equal(ButtonRadiusResolver.resolveRound(plain), plain.radii.full);
+    assert.equal(PillRadiusResolver.resolveBadge(plain), plain.radii.full);
+    assert.equal(PillRadiusResolver.resolveChip(plain), plain.radii.full);
+
+    const sharp = compile({ defaults: { button: { shape: "sharp" }, badge: { shape: "sharp" } } });
+    assert.equal(ButtonRadiusResolver.resolveRound(sharp), 0);
+    assert.equal(PillRadiusResolver.resolveBadge(sharp), 0);
+    assert.equal(PillRadiusResolver.resolveChip(sharp), sharp.radii.full);
+
+    const soft = compile({
+      defaults: { tokens: { buttonRadius: "6px" }, chip: { shape: "rounded" } },
+    });
+    assert.equal(ButtonRadiusResolver.resolveRound(soft), 6);
+    assert.equal(PillRadiusResolver.resolveChip(soft), soft.radii.sm);
   });
 
   await it("applies buttonBg to the primary button only and keeps its label readable", () => {

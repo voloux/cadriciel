@@ -10,8 +10,10 @@ import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   BorderStyleResolver,
+  ButtonRadiusResolver,
   IconSlot,
   MicroTextStyleResolver,
+  PillRadiusResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { NavigationRailController } from "../controllers/navigation_rail_controller.js";
@@ -87,6 +89,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
   const weights = NavigationRailStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const badgeHeight = MicroTextStyleResolver.resolvePillHeight(tokens, 18);
+  const pillRadius = ButtonRadiusResolver.resolveRound(tokens);
 
   return (
     <Box
@@ -174,7 +177,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
               <SurfaceFrame
                 distinct
                 emphasis="soft"
-                radius={isExpanded ? tokens.radii.lg : tokens.radii.full}
+                radius={isExpanded ? tokens.radii.lg : pillRadius}
                 style={{
                   position: "absolute",
                   top: 0,
@@ -222,7 +225,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                       minWidth: badgeHeight,
                       height: badgeHeight,
                       paddingInline: 5,
-                      borderRadius: tokens.radii.full,
+                      borderRadius: PillRadiusResolver.resolveBadge(tokens),
                       backgroundColor: schemeTokens.ramps[tone].step9,
                       display: "inline-flex",
                       alignItems: "center",
@@ -241,6 +244,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                         fontWeight: weights.semibold,
                         fontVariantNumeric: "tabular-nums",
                         color: schemeTokens.ramps[tone].onSolid,
+                        ...UiLabelStyleResolver.resolveBadge(config),
                       }}
                     >
                       {badgeText}
@@ -340,7 +344,7 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
                         justifyContent: "center",
                         minWidth: isExpanded ? 24 : 48,
                         height: 32,
-                        borderRadius: tokens.radii.full,
+                        borderRadius: pillRadius,
                         backgroundColor:
                           !isExpanded && isActive && !indicator.ready
                             ? TonalFillResolver.resolve(schemeTokens, "subtle", tone)

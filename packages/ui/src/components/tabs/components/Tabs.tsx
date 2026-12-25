@@ -18,6 +18,7 @@ import {
   FontWeightStyleResolver,
   IconSlot,
   NoJitterLabel,
+  PillRadiusResolver,
   TextSlot,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -286,7 +287,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
               minWidth: 18,
               height: 18,
               paddingInline: 5,
-              borderRadius: tokens.radii.full,
+              borderRadius: PillRadiusResolver.resolveBadge(tokens),
               backgroundColor: visuals.badgeBg,
               fontFamily,
               fontSize: tokens.typography.xs.fontSize,

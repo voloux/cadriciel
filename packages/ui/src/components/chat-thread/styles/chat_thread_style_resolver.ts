@@ -5,6 +5,7 @@ import {
   BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
@@ -161,6 +162,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         fontFamily: sansFont,
         fontSize: tokens.typography.xs.fontSize,
         color: schemeTokens.foregroundMuted,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
       metaRowStyle: {
         display: "flex",
@@ -188,7 +190,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         paddingInline: tokens.spacing["3"] ?? 12,
         paddingBlock: tokens.spacing["2"] ?? 8,
-        borderRadius: tokens.radii.full,
+        borderRadius: tokens.radii.lg,
         backgroundColor: TonalFillResolver.resolve(schemeTokens),
         alignSelf: "flex-start",
         opacity: typingEntered ? 1 : 0,
@@ -229,7 +231,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         paddingInline: tokens.spacing["3"] ?? 12,
         paddingBlock: tokens.spacing["2"] ?? 8,
-        borderRadius: tokens.radii.full,
+        borderRadius: ButtonRadiusResolver.resolveRound(tokens),
         ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.brand.step7),
         backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         color: schemeTokens.ramps.brand.step11,
@@ -241,6 +243,7 @@ export class ChatThreadStyleResolver extends BaseStyleResolver<
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
         fontVariantNumeric: "tabular-nums",
         color: schemeTokens.ramps.brand.step11,
+        ...UiLabelStyleResolver.resolveButton(config),
       },
     };
   }

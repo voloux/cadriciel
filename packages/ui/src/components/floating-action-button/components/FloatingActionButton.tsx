@@ -29,9 +29,11 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import {
   ButtonFillResolver,
+  ButtonRadiusResolver,
   FontWeightStyleResolver,
   IconSlot,
   SurfaceEffectsResolver,
+  UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { FloatingActionButtonController } from "../controllers/floating_action_button_controller.js";
 import { FabPositionStyleResolver } from "../styles/fab_position_style_resolver.js";
@@ -289,7 +291,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                 <SurfaceFrame
                   as="span"
                   emphasis={emphasis}
-                  radius={tokens.radii.full}
+                  radius={ButtonRadiusResolver.resolveRound(tokens, "lg")}
                   state={fabSurfaceState}
                   style={{
                     position: "relative",
@@ -358,6 +360,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                           animation: reducedMotion
                             ? undefined
                             : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter) both",
+                          ...UiLabelStyleResolver.resolveButton(config),
                         }}
                       >
                         {props.label}
@@ -418,7 +421,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                   lineHeight={tokens.typography.sm.lineHeight}
                   onSelect={handleSelectSpeedDialAction}
                   paddingInline={tokens.spacing["3.5"] ?? 14}
-                  radiusFull={tokens.radii.full}
+                  radius={ButtonRadiusResolver.resolveRound(tokens)}
                   reducedMotion={reducedMotion}
                   testId={
                     props.testId !== undefined ? `${props.testId}-action-${action.id}` : undefined

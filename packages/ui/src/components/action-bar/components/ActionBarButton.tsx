@@ -1,8 +1,12 @@
 import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
-import { InteractiveSurface } from "@voloux/ui/surface";
+import { InteractiveSurface, useVolouxConfig } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
-import { ControlLabelStyleResolver, IconSlot } from "../../../shared/index.js";
+import {
+  ControlLabelStyleResolver,
+  IconSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
 
@@ -21,13 +25,14 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
     minHeight,
     paddingInline,
     gap,
-    radiusFull,
+    radius,
     canShrink,
     testId,
     onMeasure,
     onSelect,
   } = props;
 
+  const config = useVolouxConfig();
   const staggerDelay = useStaggerDelay(index, { stepMs: 40, durationScale, reducedMotion });
 
   return (
@@ -52,7 +57,7 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
         onPress={() => {
           onSelect(action);
         }}
-        radius={radiusFull}
+        radius={radius}
         style={{
           display: "inline-flex",
           flexDirection: "row",
@@ -74,7 +79,13 @@ export function ActionBarButton(props: ActionBarButtonProps): ReactElement {
         <TextPrimitive
           as="span"
           numberOfLines={1}
-          style={{ fontFamily, fontSize, lineHeight: `${String(lineHeight)}px`, fontWeight }}
+          style={{
+            fontFamily,
+            fontSize,
+            lineHeight: `${String(lineHeight)}px`,
+            fontWeight,
+            ...UiLabelStyleResolver.resolveButton(config),
+          }}
         >
           {action.label}
         </TextPrimitive>
