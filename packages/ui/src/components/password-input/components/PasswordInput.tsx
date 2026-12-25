@@ -280,7 +280,7 @@ export function PasswordInput(props: PasswordInputProps): ReactElement {
               backgroundColor: fieldTokens.ramps.warning.step3,
               borderRadius: tokens.radii.full,
               paddingInline: tokens.spacing["2"] ?? 8,
-              paddingBlock: 2,
+              paddingBlock: tokens.spacing["0.5"] ?? 2,
               flexShrink: 0,
               animation: reducedMotion
                 ? undefined

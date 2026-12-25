@@ -205,7 +205,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
         position: "relative",
         display: "flex",
         flexDirection: "column",
-        gap: 8,
+        gap: tokens.spacing["2"] ?? 8,
         fontFamily,
         ...props.style,
       }}
@@ -217,7 +217,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
           flexDirection: "row",
           flexWrap: "wrap",
           alignItems: "center",
-          gap: 6,
+          gap: tokens.spacing["1.5"] ?? 6,
         }}
       >
         {quickReactions.map((item) => {
@@ -277,8 +277,8 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                     display: "inline-flex",
                     flexDirection: "row",
                     alignItems: "center",
-                    gap: 4,
-                    paddingBlock: 4,
+                    gap: tokens.spacing["1"] ?? 4,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
                     paddingInline: 9,
                     transition: reducedMotion
                       ? undefined
@@ -448,7 +448,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                     color: fieldTokens.foreground,
                     fontFamily,
                     fontSize: tokens.typography.sm.fontSize,
-                    paddingBlock: 6,
+                    paddingBlock: tokens.spacing["1.5"] ?? 6,
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-search` : undefined}
                   value={state.searchQuery}
@@ -507,10 +507,10 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
                           flexDirection: "column",
                           alignItems: "center",
                           justifyContent: "center",
-                          gap: 2,
+                          gap: tokens.spacing["0.5"] ?? 2,
                           width: "100%",
-                          paddingBlock: 6,
-                          paddingInline: 4,
+                          paddingBlock: tokens.spacing["1.5"] ?? 6,
+                          paddingInline: tokens.spacing["1"] ?? 4,
                           borderRadius: ComponentTokenOverrideResolver.resolveRowRadius(
                             tokens,
                             "popoverRadius",

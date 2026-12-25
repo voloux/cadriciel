@@ -180,7 +180,12 @@ export function Accordion(props: AccordionProps): ReactElement {
               >
                 <Box
                   as="span"
-                  style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: tokens.spacing["0.5"] ?? 2,
+                    flex: 1,
+                  }}
                 >
                   <TextPrimitive
                     as="span"
@@ -238,6 +243,7 @@ export function Accordion(props: AccordionProps): ReactElement {
                 open={isOpen}
                 paddingBottom={tokens.spacing["4"] ?? 16}
                 paddingInline={tokens.spacing["4"] ?? 16}
+                paddingTop={tokens.spacing["1"] ?? 4}
                 panelId={panelId}
                 testId={props.testId !== undefined ? `${props.testId}-panel-${item.id}` : undefined}
               >

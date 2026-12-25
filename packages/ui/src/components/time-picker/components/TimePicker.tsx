@@ -152,7 +152,14 @@ export function TimePicker(props: TimePickerProps): ReactElement {
     >
       {/* Clocks read from left to right everywhere. */}
       <Box dir="ltr" style={TimePickerStyleResolver.resolveClockStyle(tokens)}>
-        <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: tokens.spacing["0.5"] ?? 2,
+          }}
+        >
           <TimeStepButton
             ariaLabel="Increment hours"
             disabled={isDisabled}
@@ -277,7 +284,14 @@ export function TimePicker(props: TimePickerProps): ReactElement {
           :
         </TextPrimitive>
 
-        <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: tokens.spacing["0.5"] ?? 2,
+          }}
+        >
           <TimeStepButton
             ariaLabel="Increment minutes"
             disabled={isDisabled}
@@ -401,7 +415,14 @@ export function TimePicker(props: TimePickerProps): ReactElement {
             >
               :
             </TextPrimitive>
-            <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+            <Box
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: tokens.spacing["0.5"] ?? 2,
+              }}
+            >
               <TimeStepButton
                 ariaLabel="Increment seconds"
                 disabled={isDisabled}

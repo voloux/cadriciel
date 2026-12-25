@@ -51,7 +51,7 @@ export class PaginationStyleResolver {
       alignItems: "center",
       width: TextScaleResolver.resolveRoom(options.tokens, 56),
       height: options.buttonSize,
-      paddingInline: 8,
+      paddingInline: options.tokens.spacing["2"] ?? 8,
       boxSizing: "border-box",
       ...InputSurfaceStyleResolver.resolveSurfaceStyle(options.config, options.schemeTokens, {
         emphasis: options.config.defaults.input.emphasis,

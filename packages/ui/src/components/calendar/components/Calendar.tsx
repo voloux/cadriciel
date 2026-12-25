@@ -143,8 +143,14 @@ export function Calendar(props: CalendarProps): ReactElement {
 
   const rootStyle = useMemo(
     () =>
-      CalendarStyleResolver.resolveRootStyle({ config, tokens, schemeTokens, style: props.style }),
-    [config, tokens, schemeTokens, props.style],
+      CalendarStyleResolver.resolveRootStyle({
+        config,
+        tokens,
+        schemeTokens,
+        isEmbedded: props.embedded === true,
+        style: props.style,
+      }),
+    [config, tokens, schemeTokens, props.embedded, props.style],
   );
 
   const hasRangeSelection = props.rangeStart !== undefined && props.rangeStart !== null;
@@ -255,6 +261,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               fontWeight: weights.semibold,
               fontSize: tokens.typography.sm.fontSize,
               fontVariantNumeric: "tabular-nums",
+              whiteSpace: "nowrap",
             }}
             testId={prefix !== undefined ? `${prefix}title` : undefined}
           >
@@ -331,7 +338,11 @@ export function Calendar(props: CalendarProps): ReactElement {
         >
           <Box
             role="row"
-            style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2 }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(7, 1fr)",
+              gap: tokens.spacing["0.5"] ?? 2,
+            }}
             testId={prefix !== undefined ? `${prefix}weekdays` : undefined}
           >
             {orderedWeekdays.map((weekday) => (
@@ -380,7 +391,7 @@ export function Calendar(props: CalendarProps): ReactElement {
             style={{
               display: "flex",
               flexDirection: "column",
-              gap: 2,
+              gap: tokens.spacing["0.5"] ?? 2,
               touchAction: monthSwipe.touchAction,
               transform:
                 monthSwipe.offsetPx !== 0
@@ -398,7 +409,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(7, 1fr)",
-                  gap: hasRangeSelection ? 0 : 2,
+                  gap: hasRangeSelection ? 0 : (tokens.spacing["0.5"] ?? 2),
                 }}
               >
                 {weekRow.cells.map((cell) => {
@@ -555,7 +566,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                             transform: "translateX(-50%)",
                             display: "flex",
                             flexDirection: "row",
-                            gap: 2,
+                            gap: tokens.spacing["0.5"] ?? 2,
                             pointerEvents: "none",
                           }}
                           testId={

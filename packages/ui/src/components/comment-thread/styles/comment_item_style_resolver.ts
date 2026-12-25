@@ -47,7 +47,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
       alignItems: "center",
       gap: space1,
       paddingInline: space2,
-      paddingBlock: 2,
+      paddingBlock: tokens.spacing["0.5"] ?? 2,
       borderRadius: PillRadiusResolver.resolveChip(tokens),
       ...BorderStyleResolver.resolve(
         tokens,
@@ -131,7 +131,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         gap: space1,
         paddingInline: space2,
-        paddingBlock: 2,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         ...BorderStyleResolver.resolve(
           tokens,
@@ -173,7 +173,7 @@ export class CommentItemStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         paddingInline: space2,
-        paddingBlock: 2,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
         borderWidth: 0,
         backgroundColor: "transparent",

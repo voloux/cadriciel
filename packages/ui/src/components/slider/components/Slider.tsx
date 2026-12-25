@@ -162,6 +162,11 @@ export function Slider(props: SliderProps): ReactElement {
     thumbCursor = "grabbing";
   }
 
+  const tooltipRoom = Math.max(
+    28,
+    tokens.typography.xs.lineHeight + 2 * (tokens.spacing["0.5"] ?? 2) + 4,
+  );
+
   return (
     <Box
       id={props.id}
@@ -170,7 +175,7 @@ export function Slider(props: SliderProps): ReactElement {
         display: "flex",
         flexDirection: "column",
         width: "100%",
-        paddingTop: props.showValueTooltip === true ? 28 : 8,
+        paddingTop: props.showValueTooltip === true ? tooltipRoom : 8,
         paddingBottom: props.showTicks === true ? 12 : 8,
         opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         fontFamily,
@@ -234,8 +239,8 @@ export function Slider(props: SliderProps): ReactElement {
                 left: `${String(visualPercent)}%`,
                 bottom: 24,
                 transform: "translateX(-50%)",
-                paddingBlock: 2,
-                paddingInline: 6,
+                paddingBlock: tokens.spacing["0.5"] ?? 2,
+                paddingInline: tokens.spacing["1.5"] ?? 6,
                 borderRadius: tokens.radii.sm,
                 backgroundColor: schemeTokens.foreground,
                 color: schemeTokens.canvas,

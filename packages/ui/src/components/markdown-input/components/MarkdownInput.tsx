@@ -208,9 +208,9 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 8,
-            paddingBlock: 6,
-            paddingInline: 8,
+            gap: tokens.spacing["2"] ?? 8,
+            paddingBlock: tokens.spacing["1.5"] ?? 6,
+            paddingInline: tokens.spacing["2"] ?? 8,
             borderWidth: 0,
             borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",
@@ -254,7 +254,12 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
           <Box
             ariaLabel="Markdown shortcuts"
             role="toolbar"
-            style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 4 }}
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: tokens.spacing["1"] ?? 4,
+            }}
           >
             {MarkdownInputController.SHORTCUTS.map((shortcut) => {
               const shortcutDisabled = isDisabled || isReadOnly || activeMode === "preview";
@@ -373,7 +378,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   width: "100%",
                   height: "100%",
                   boxSizing: "border-box",
-                  padding: 12,
+                  padding: tokens.spacing["3"] ?? 12,
                   borderWidth: 0,
                   outline: "none",
                   resize: "none",
@@ -410,8 +415,8 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             display: "flex",
             flexDirection: "row",
             justifyContent: "flex-end",
-            paddingBlock: 6,
-            paddingInline: 12,
+            paddingBlock: tokens.spacing["1.5"] ?? 6,
+            paddingInline: tokens.spacing["3"] ?? 12,
             borderWidth: 0,
             borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
             borderStyle: "solid",

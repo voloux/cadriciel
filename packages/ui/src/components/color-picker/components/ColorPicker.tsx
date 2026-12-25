@@ -231,8 +231,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 12,
-        padding: 12,
+        gap: tokens.spacing["3"] ?? 12,
+        padding: tokens.spacing["3"] ?? 12,
         width: "100%",
         boxSizing: "border-box",
         opacity: isDisabled ? config.interaction.disabledOpacity : 1,
@@ -249,7 +249,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
         ariaLabel={props.ariaLabel ?? "Color picker"}
         ariaLabelledBy={formField?.labelId}
         role="group"
-        style={{ display: "flex", flexDirection: "column", gap: 12 }}
+        style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["3"] ?? 12 }}
       >
         <Box
           style={{
@@ -258,10 +258,17 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 10,
+            gap: tokens.spacing["2.5"] ?? 10,
           }}
         >
-          <Box style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: tokens.spacing["2"] ?? 8,
+            }}
+          >
             <Box
               style={{
                 width: 36,
@@ -316,8 +323,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 placeholder={showAlpha ? "#3b82f6ff" : "#3b82f6"}
                 style={{
                   width: "100%",
-                  paddingBlock: 6,
-                  paddingInline: 8,
+                  paddingBlock: tokens.spacing["1.5"] ?? 6,
+                  paddingInline: tokens.spacing["2"] ?? 8,
                   borderWidth: 0,
                   outline: "none",
                   backgroundColor: "transparent",
@@ -413,9 +420,9 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
               display: "inline-flex",
               flexDirection: "row",
               alignItems: "center",
-              gap: 6,
-              paddingBlock: 4,
-              paddingInline: 8,
+              gap: tokens.spacing["1.5"] ?? 6,
+              paddingBlock: tokens.spacing["1"] ?? 4,
+              paddingInline: tokens.spacing["2"] ?? 8,
               borderRadius: tokens.radii.full,
               backgroundColor: contrastRamp.step3,
             }}
@@ -513,8 +520,8 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
           />
         </Box>
 
-        <Box style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["2"] ?? 8 }}>
+          <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1"] ?? 4 }}>
             <Box style={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
               <TextPrimitive
                 as="span"
@@ -604,7 +611,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             </Box>
           </Box>
 
-          <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1"] ?? 4 }}>
             <Box style={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
               <TextPrimitive
                 as="span"
@@ -693,7 +700,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             </Box>
           </Box>
 
-          <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <Box style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1"] ?? 4 }}>
             <Box style={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}>
               <TextPrimitive
                 as="span"
@@ -783,7 +790,9 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
           </Box>
 
           {showAlpha ? (
-            <Box style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <Box
+              style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["1"] ?? 4 }}
+            >
               <Box
                 style={{ display: "flex", flexDirection: "row", justifyContent: "space-between" }}
               >
@@ -881,7 +890,12 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
           <Box
             ariaLabel="Color swatches"
             role="group"
-            style={{ display: "flex", flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: tokens.spacing["1.5"] ?? 6,
+            }}
             testId={props.testId !== undefined ? `${props.testId}-swatches` : undefined}
           >
             {swatches.map((swatchHex, swatchIdx) => {

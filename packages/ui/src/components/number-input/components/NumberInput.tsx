@@ -561,7 +561,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              paddingInline: 4,
+              paddingInline: tokens.spacing["1"] ?? 4,
               height: stepperButtonSize,
               cursor: "ew-resize",
               touchAction: "none",

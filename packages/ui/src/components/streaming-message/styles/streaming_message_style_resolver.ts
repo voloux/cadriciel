@@ -248,7 +248,7 @@ export class StreamingMessageStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         gap: tokens.spacing["1"] ?? 4,
         paddingInline: tokens.spacing["2"] ?? 8,
-        paddingBlock: 2,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderRadius: tokens.radii.full,
         ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.brand.step7),
         backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),

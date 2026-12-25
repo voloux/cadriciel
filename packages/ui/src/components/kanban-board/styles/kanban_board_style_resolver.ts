@@ -53,14 +53,14 @@ export class KanbanBoardStyleResolver extends BaseStyleResolver<
         borderTopWidth: 2,
         borderTopColor: schemeTokens.ramps.brand.step9,
         borderStyle: "solid",
-        paddingTop: 4,
+        paddingTop: tokens.spacing["1"] ?? 4,
       };
     }
     if (dropPreviewStyle === "ghost") {
       return {
         backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         borderRadius: ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "md"),
-        paddingTop: 4,
+        paddingTop: tokens.spacing["1"] ?? 4,
       };
     }
     return {
@@ -69,7 +69,7 @@ export class KanbanBoardStyleResolver extends BaseStyleResolver<
       borderColor: schemeTokens.ramps.brand.step8,
       borderRadius: ComponentTokenOverrideResolver.resolvePartRadius(tokens, "cardRadius", "md"),
       backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
-      paddingTop: 4,
+      paddingTop: tokens.spacing["1"] ?? 4,
     };
   }
 

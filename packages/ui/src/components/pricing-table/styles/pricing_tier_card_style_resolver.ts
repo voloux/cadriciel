@@ -82,7 +82,7 @@ export class PricingTierCardStyleResolver extends BaseStyleResolver<
       },
       badgeBoxStyle: {
         paddingInline: space2,
-        paddingBlock: 2,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderRadius: PillRadiusResolver.resolveBadge(tokens),
         backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", "brand"),
         animation: reducedMotion

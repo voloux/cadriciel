@@ -349,7 +349,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    paddingInline: 8,
+                    paddingInline: tokens.spacing["2"] ?? 8,
                     height: TextScaleResolver.resolveRoom(tokens, 20),
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
@@ -373,8 +373,8 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 4,
-                    paddingInline: 8,
+                    gap: tokens.spacing["1"] ?? 4,
+                    paddingInline: tokens.spacing["2"] ?? 8,
                     height: TextScaleResolver.resolveRoom(tokens, 20),
                     fontFamily,
                     fontSize: tokens.typography.xs.fontSize,
@@ -597,7 +597,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             display: "inline-flex",
                             flexDirection: "row",
                             alignItems: "center",
-                            gap: 2,
+                            gap: tokens.spacing["0.5"] ?? 2,
                             flexShrink: 0,
                             opacity: isCardActive ? 1 : 0,
                             transition: reducedMotion
@@ -763,7 +763,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactElement {
                             display: "inline-flex",
                             alignItems: "center",
                             alignSelf: "flex-start",
-                            paddingInline: 8,
+                            paddingInline: tokens.spacing["2"] ?? 8,
                             height: TextScaleResolver.resolveRoom(tokens, 20),
                             fontFamily,
                             fontSize: tokens.typography.xs.fontSize,

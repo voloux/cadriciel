@@ -231,7 +231,14 @@ export function ToastCard(props: ToastCardProps): ReactElement {
             <Icon name={ToastController.resolveToastIcon(item.tone)} size={iconSize} />
           )}
         </Box>
-        <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: tokens.spacing["0.5"] ?? 2,
+            flex: 1,
+          }}
+        >
           <TextPrimitive
             as="span"
             style={{
@@ -282,8 +289,8 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               justifyContent: "center",
               height: buttonSize,
               ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize),
-              paddingInline: 8,
-              paddingBlock: 4,
+              paddingInline: tokens.spacing["2"] ?? 8,
+              paddingBlock: tokens.spacing["1"] ?? 4,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               outlineStyle: "none",
@@ -339,8 +346,8 @@ export function ToastCard(props: ToastCardProps): ReactElement {
               justifyContent: "center",
               height: buttonSize,
               ...FirstLineStyleResolver.resolveInFrame(titleLineHeight, buttonSize),
-              paddingInline: 8,
-              paddingBlock: 4,
+              paddingInline: tokens.spacing["2"] ?? 8,
+              paddingBlock: tokens.spacing["1"] ?? 4,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               borderWidth: 0,
               outlineStyle: "none",

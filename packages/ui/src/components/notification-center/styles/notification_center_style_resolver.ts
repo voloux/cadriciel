@@ -78,8 +78,8 @@ export class NotificationCenterStyleResolver extends BaseStyleResolver<
         alignItems: "center",
         justifyContent: "center",
         minWidth: TextScaleResolver.resolveRoom(tokens, 20),
-        paddingInline: 6,
-        paddingBlock: 2,
+        paddingInline: tokens.spacing["1.5"] ?? 6,
+        paddingBlock: tokens.spacing["0.5"] ?? 2,
         borderRadius: PillRadiusResolver.resolveBadge(tokens),
         backgroundColor:
           unreadCount > 0

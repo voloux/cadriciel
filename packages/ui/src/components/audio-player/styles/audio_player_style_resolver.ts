@@ -74,7 +74,7 @@ export class AudioPlayerStyleResolver extends BaseStyleResolver<
         display: "flex",
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
+        gap: tokens.spacing["2.5"] ?? 10,
         flexGrow: 1,
         minWidth: 0,
       },

@@ -123,8 +123,8 @@ export class SplitPaneStyleResolver extends BaseStyleResolver<
     const hudFrameStyle: PrimitiveStyle = {
       position: "absolute",
       zIndex: config.layout.zIndex.tooltip,
-      paddingInline: 6,
-      paddingBlock: 2,
+      paddingInline: tokens.spacing["1.5"] ?? 6,
+      paddingBlock: tokens.spacing["0.5"] ?? 2,
       pointerEvents: "none",
       whiteSpace: "nowrap",
     };

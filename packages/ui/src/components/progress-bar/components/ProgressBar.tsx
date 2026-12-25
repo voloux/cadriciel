@@ -63,7 +63,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
-      gap: 6,
+      gap: tokens.spacing["1.5"] ?? 6,
       width: "100%",
       boxSizing: "border-box",
     };
@@ -71,7 +71,7 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [props.style]);
+  }, [props.style, tokens.spacing]);
 
   const percentText = `${String(Math.round(clampedValue))}%`;
   const hasExplicitLabel = props.label !== undefined && props.label.length > 0;
@@ -142,7 +142,14 @@ export function ProgressBar(props: ProgressBarProps): ReactElement {
       ) : null}
 
       {segmentCount > 1 ? (
-        <Box style={{ display: "flex", flexDirection: "row", gap: 4, width: "100%" }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            gap: tokens.spacing["1"] ?? 4,
+            width: "100%",
+          }}
+        >
           {segmentDescriptors.map((segment) => (
             <SurfaceFrame
               emphasis="soft"

@@ -195,7 +195,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         top: 8,
         left: "50%",
         transform: "translateX(-50%)",
-        paddingInline: 8,
+        paddingInline: tokens.spacing["2"] ?? 8,
         paddingBlock: 3,
         borderRadius: tokens.radii.sm,
         backgroundColor: tokens.dark.scrim,
@@ -243,7 +243,12 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         padding: tokens.spacing["2"] ?? 8,
       },
-      toolbarGroupStyle: { display: "flex", flexDirection: "row", alignItems: "center", gap: 6 },
+      toolbarGroupStyle: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: tokens.spacing["1.5"] ?? 6,
+      },
       zoomValueStyle: {
         fontFamily: monoFontFamily,
         fontSize: tokens.typography.xs.fontSize,

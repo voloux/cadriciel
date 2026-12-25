@@ -204,7 +204,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       position: "relative",
       display: "flex",
       flexDirection: "column",
-      gap: 6,
+      gap: tokens.spacing["1.5"] ?? 6,
       width: "100%",
       fontFamily,
     };
@@ -212,7 +212,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [fontFamily, props.style]);
+  }, [fontFamily, props.style, tokens.spacing]);
 
   const controlHeight = tokens.controlHeights.md;
   const activeCountry = pickerOpen ? filteredCountries[activeOptionIndex] : undefined;

@@ -180,9 +180,9 @@ export function DataTableHeaderCell<T extends Readonly<Record<string, unknown>>>
             backgroundColor: isSortHovered
               ? TonalFillResolver.resolve(schemeTokens, "medium")
               : "transparent",
-            paddingInline: 4,
-            paddingBlock: 2,
-            marginInline: -4,
+            paddingInline: tokens.spacing["1"] ?? 4,
+            paddingBlock: tokens.spacing["0.5"] ?? 2,
+            marginInline: -(tokens.spacing["1"] ?? 4),
             color: schemeTokens.foregroundMuted,
             transition: DataTableStyleResolver.resolveFillTransition(reducedMotion),
           }}

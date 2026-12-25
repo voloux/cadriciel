@@ -116,7 +116,7 @@ export function KeyValueRow(props: KeyValueRowProps): ReactElement {
             style={{
               display: "inline-flex",
               alignItems: "center",
-              paddingInline: 8,
+              paddingInline: tokens.spacing["2"] ?? 8,
               height: TextScaleResolver.resolveRoom(tokens, 20),
               fontFamily,
               fontSize: tokens.typography.xs.fontSize,

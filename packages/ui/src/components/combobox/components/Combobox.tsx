@@ -369,7 +369,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
             fontFamily,
             fontSize: tokens.typography.sm.fontSize,
             lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-            paddingBlock: 6,
+            paddingBlock: tokens.spacing["1.5"] ?? 6,
           }}
           testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
           value={state.query}

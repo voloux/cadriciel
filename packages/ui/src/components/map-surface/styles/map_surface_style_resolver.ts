@@ -55,7 +55,7 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
           transform: `translate(-50%, -50%) scale(${isRaised ? "1.06" : "1"})`,
           minWidth: TextScaleResolver.resolveRoom(tokens, 30),
           height: TextScaleResolver.resolveRoom(tokens, 30),
-          paddingInline: 8,
+          paddingInline: tokens.spacing["2"] ?? 8,
           borderRadius: tokens.radii.full,
           boxShadow: "0 3px 8px rgba(0, 0, 0, 0.28)",
         }
@@ -268,8 +268,8 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        gap: 4,
-        padding: 6,
+        gap: tokens.spacing["1"] ?? 4,
+        padding: tokens.spacing["1.5"] ?? 6,
         zIndex: 4,
       },
       zoomInStyle: {
@@ -302,7 +302,11 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         gap: tokens.spacing["2"] ?? 8,
         zIndex: 5,
       },
-      detailColumnStyle: { display: "flex", flexDirection: "column", gap: 2 },
+      detailColumnStyle: {
+        display: "flex",
+        flexDirection: "column",
+        gap: tokens.spacing["0.5"] ?? 2,
+      },
       detailTitleStyle: {
         fontFamily: uiFontFamily,
         fontSize: tokens.typography.sm.fontSize,

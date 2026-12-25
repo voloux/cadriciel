@@ -206,6 +206,11 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
     rangeBarCursor = "grabbing";
   }
 
+  const tooltipRoom = Math.max(
+    28,
+    tokens.typography.xs.lineHeight + 2 * (tokens.spacing["0.5"] ?? 2) + 4,
+  );
+
   return (
     <Box
       ariaDescribedBy={formField?.describedBy}
@@ -219,7 +224,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
         display: "flex",
         flexDirection: "column",
         width: "100%",
-        paddingTop: showTooltips ? 28 : 8,
+        paddingTop: showTooltips ? tooltipRoom : 8,
         paddingBottom: 8,
         opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         fontFamily,
@@ -291,8 +296,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                 left: `${String((visualLowPercent + visualHighPercent) / 2)}%`,
                 bottom: 24,
                 transform: "translateX(-50%)",
-                paddingBlock: 2,
-                paddingInline: 8,
+                paddingBlock: tokens.spacing["0.5"] ?? 2,
+                paddingInline: tokens.spacing["2"] ?? 8,
                 borderRadius: tokens.radii.sm,
                 backgroundColor: schemeTokens.foreground,
                 color: schemeTokens.canvas,
@@ -325,8 +330,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                   left: `${String(visualLowPercent)}%`,
                   bottom: 24,
                   transform: "translateX(-50%)",
-                  paddingBlock: 2,
-                  paddingInline: 6,
+                  paddingBlock: tokens.spacing["0.5"] ?? 2,
+                  paddingInline: tokens.spacing["1.5"] ?? 6,
                   borderRadius: tokens.radii.sm,
                   backgroundColor: schemeTokens.foreground,
                   color: schemeTokens.canvas,
@@ -355,8 +360,8 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
                   left: `${String(visualHighPercent)}%`,
                   bottom: 24,
                   transform: "translateX(-50%)",
-                  paddingBlock: 2,
-                  paddingInline: 6,
+                  paddingBlock: tokens.spacing["0.5"] ?? 2,
+                  paddingInline: tokens.spacing["1.5"] ?? 6,
                   borderRadius: tokens.radii.sm,
                   backgroundColor: schemeTokens.foreground,
                   color: schemeTokens.canvas,

@@ -26,6 +26,23 @@ function startOf(
   return [headerLabel, tabTargetIso];
 }
 
+/** Width inside the frame of a calendar in a brand with the given spacing. */
+const readRoom = (spacingUnit: number): number => {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated", geometry: { spacingUnit, radiusBase: 10 } } },
+      createElement(Calendar, { defaultValue: "2026-03-15", testId: "cal" }),
+    ),
+  );
+  try {
+    const { style } = tree.getByTestId("cal");
+    return Number.parseFloat(style.width) - 2 * Number.parseFloat(style.padding);
+  } finally {
+    tree.unmount();
+  }
+};
+
 await describe("Calendar", async () => {
   await it("respects config.defaults.date.firstDayOfWeek and selects dates", () => {
     let selected: string | null = null;
@@ -243,6 +260,10 @@ await describe("Calendar", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("keeps the room of its days in brands with more padding", () => {
+    assert.equal(readRoom(4), readRoom(8));
   });
 
   await it("extends TemporalModel and TemporalController with CalendarGridBuilder state management", () => {

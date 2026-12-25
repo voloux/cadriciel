@@ -248,7 +248,7 @@ export function TagInput(props: TagInputProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
-      gap: 6,
+      gap: tokens.spacing["1.5"] ?? 6,
       width: "100%",
       fontFamily,
     };
@@ -256,7 +256,7 @@ export function TagInput(props: TagInputProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [fontFamily, props.style]);
+  }, [fontFamily, props.style, tokens.spacing]);
 
   const frameState = controller.deriveSurfaceState();
   const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
@@ -451,7 +451,7 @@ export function TagInput(props: TagInputProps): ReactElement {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 4,
+                gap: tokens.spacing["1"] ?? 4,
                 opacity: isBeingDragged ? 0.45 : 1,
                 cursor: canReorder && !isEditing ? "grab" : undefined,
                 touchAction: canReorder && !isEditing ? "pan-y pinch-zoom" : undefined,
@@ -477,9 +477,9 @@ export function TagInput(props: TagInputProps): ReactElement {
                   display: "inline-flex",
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 4,
-                  paddingBlock: 2,
-                  paddingInline: 8,
+                  gap: tokens.spacing["1"] ?? 4,
+                  paddingBlock: tokens.spacing["0.5"] ?? 2,
+                  paddingInline: tokens.spacing["2"] ?? 8,
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",

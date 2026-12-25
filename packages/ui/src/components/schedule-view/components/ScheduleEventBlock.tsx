@@ -112,6 +112,10 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
   );
   const showHud = blockState.isMoving || resizeHandle.showHud;
   const padding = tokens.spacing["1.5"] ?? 6;
+  const titleLineHeight = tokens.typography.xs.lineHeight;
+  // The title of a short event gets the room it needs and stands in the middle of the block.
+  const roomAroundTitle = heightPx - titleLineHeight - 2 * BorderStyleResolver.resolveWidth(tokens);
+  const paddingBlock = Math.max(0, Math.min(padding, Math.floor(roomAroundTitle / 2)));
 
   let blockZIndex = 1;
   if (blockState.isMoving || resizeHandle.isResizing) {
@@ -229,7 +233,8 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
         style={{
           width: "100%",
           height: "100%",
-          padding,
+          paddingBlock,
+          paddingInline: padding,
           borderRadius: CornerRadiusResolver.fit(tokens.radii.sm, padding),
           ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps[eventTone].step7),
           backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", eventTone),
@@ -261,6 +266,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
           style={{
             maxWidth: "100%",
             fontSize: tokens.typography.xs.fontSize,
+            lineHeight: `${String(titleLineHeight)}px`,
             fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
           }}
         >
@@ -310,8 +316,8 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
             position: "absolute",
             top: -22,
             insetInlineStart: 0,
-            paddingInline: 6,
-            paddingBlock: 2,
+            paddingInline: tokens.spacing["1.5"] ?? 6,
+            paddingBlock: tokens.spacing["0.5"] ?? 2,
             borderRadius: tokens.radii.sm,
             backgroundColor: schemeTokens.ramps.neutral.step12,
             pointerEvents: "none",

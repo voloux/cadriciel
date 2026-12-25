@@ -186,6 +186,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                   borderStyle: "solid",
                   borderInlineEndColor: schemeTokens.borderSubtle,
                   minWidth: 120,
+                  maxWidth: 200,
+                  flexShrink: 0,
                 }
           }
           testId={prefix !== undefined ? `${prefix}presets` : undefined}

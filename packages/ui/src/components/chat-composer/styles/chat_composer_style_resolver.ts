@@ -174,7 +174,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: 2,
+        padding: tokens.spacing["0.5"] ?? 2,
         borderWidth: 0,
         backgroundColor: "transparent",
         cursor: "pointer",

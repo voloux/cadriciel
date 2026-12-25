@@ -45,6 +45,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
 
   const tabRefs = useRef<unknown[]>([]);
 
+  const dayHeaderHeight = TextScaleResolver.resolveRoom(tokens, 28);
   const slotHeight = Math.max(24, props.slotHeight ?? TextScaleResolver.resolveRoom(tokens, 48));
   const tone = props.tone ?? "brand";
   const firstDayOfWeek = config.defaults.date.firstDayOfWeek;
@@ -270,7 +271,14 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                     testId={prefix !== undefined ? `${prefix}event-${event.id}` : undefined}
                     type="button"
                   >
-                    <Box as="span" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <Box
+                      as="span"
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: tokens.spacing["0.5"] ?? 2,
+                      }}
+                    >
                       <TextPrimitive
                         as="span"
                         style={{
@@ -338,7 +346,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
               display: "flex",
               flexDirection: "column",
               width: TextScaleResolver.resolveRoom(tokens, 56),
-              paddingTop: state.activeView === "week" ? 28 : 0,
+              paddingTop: state.activeView === "week" ? dayHeaderHeight : 0,
               flexShrink: 0,
             }}
           >
@@ -385,7 +393,7 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
                   {state.activeView === "week" ? (
                     <Box
                       style={{
-                        height: TextScaleResolver.resolveRoom(tokens, 28),
+                        height: dayHeaderHeight,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",

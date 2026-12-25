@@ -95,6 +95,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
   );
 
   const { onMoveNode, onSelect, onExpandedChange, onLoadChildren } = props;
+  const toggleSize = TextScaleResolver.resolveRoom(tokens, 20);
 
   const requestLazyLoad = useCallback(
     (nodeId: string): void => {
@@ -202,7 +203,9 @@ export function TreeView(props: TreeViewProps): ReactElement {
               ariaHidden
               key={`${node.id}-guide-${String(level)}`}
               style={{
-                width: 16,
+                // The line runs through the middle of the arrow one level up.
+                marginInlineStart: toggleSize / 2,
+                width: toggleSize / 2 + 4,
                 alignSelf: "stretch",
                 minHeight: tokens.controlHeights.sm,
                 borderWidth: 0,
@@ -215,7 +218,6 @@ export function TreeView(props: TreeViewProps): ReactElement {
                 transition: reducedMotion
                   ? undefined
                   : "border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
-                marginInlineStart: 8,
                 boxSizing: "border-box",
               }}
             />,
@@ -359,7 +361,9 @@ export function TreeView(props: TreeViewProps): ReactElement {
               alignItems: "center",
               gap: tokens.spacing["1.5"] ?? 6,
               minHeight: tokens.controlHeights.sm,
-              paddingInlineStart: showIndentGuides ? (tokens.spacing["1"] ?? 4) : depth * 20 + 8,
+              paddingInlineStart: showIndentGuides
+                ? (tokens.spacing["1"] ?? 4)
+                : depth * (tokens.spacing["5"] ?? 20) + (tokens.spacing["2"] ?? 8),
               paddingInlineEnd: tokens.spacing["2.5"] ?? 10,
               borderRadius: tokens.radii.md,
               backgroundColor: rowBg,
@@ -396,8 +400,8 @@ export function TreeView(props: TreeViewProps): ReactElement {
                   }
                 }}
                 style={{
-                  width: TextScaleResolver.resolveRoom(tokens, 20),
-                  height: TextScaleResolver.resolveRoom(tokens, 20),
+                  width: toggleSize,
+                  height: toggleSize,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -433,7 +437,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                 )}
               </Box>
             ) : (
-              <Box ariaHidden style={{ width: 20, height: 20 }} />
+              <Box ariaHidden style={{ width: toggleSize, height: toggleSize }} />
             )}
 
             {node.icon !== undefined ? (

@@ -25,6 +25,42 @@ const SAMPLE_EVENTS: readonly ScheduleEvent[] = [
 ];
 
 await describe("ScheduleView", async () => {
+  await it("shows the title of a short event in the middle, whatever the brand's spacing", () => {
+    for (const spacingUnit of [4, 8]) {
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated", geometry: { spacingUnit, radiusBase: 10 } } },
+          createElement(ScheduleView, {
+            events: [
+              { id: "call", title: "Call", startMinutes: 540, endMinutes: 570, dayIndex: 0 },
+            ],
+            defaultView: "day",
+            startHour: 8,
+            endHour: 14,
+            slotHeight: 44,
+            testId: "sched",
+          }),
+        ),
+      );
+      try {
+        const title = [...tree.getByTestId("sched-event-call").querySelectorAll("span")].find(
+          (node) => node.textContent === "Call",
+        );
+        const frame = title?.closest<HTMLElement>('[style*="padding-block"]');
+        assert.ok(title !== undefined && frame !== null && frame !== undefined);
+        const block = tree.getByTestId("sched-event-call");
+        const height = Number.parseFloat(
+          block.style.height === "" ? frame.style.height : block.style.height,
+        );
+        const padding = Number.parseFloat(frame.style.paddingBlock);
+        assert.ok(Number.parseFloat(title.style.lineHeight) + 2 * padding <= height);
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
+
   await it("partitions overlapping events, renders current-time needle, and fires callbacks", () => {
     const selectedEvents: ScheduleEvent[] = [];
     const createdSlots: ScheduleSlotRequest[] = [];

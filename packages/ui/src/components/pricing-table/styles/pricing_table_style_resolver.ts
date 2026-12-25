@@ -102,7 +102,7 @@ export class PricingTableStyleResolver extends BaseStyleResolver<
         padding: space1,
         borderRadius: cycleTrackRadius,
         backgroundColor: SegmentedStyleResolver.resolveTrackColor(schemeTokens),
-        gap: 4,
+        gap: tokens.spacing["1"] ?? 4,
       },
       cycleIndicatorBaseStyle: {
         position: "absolute",

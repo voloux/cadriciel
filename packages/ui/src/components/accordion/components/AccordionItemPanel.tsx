@@ -13,6 +13,7 @@ export function AccordionItemPanel(props: AccordionItemPanelProps): ReactElement
     panelId,
     testId,
     paddingInline,
+    paddingTop,
     paddingBottom,
     fontFamily,
     fontSize,
@@ -47,6 +48,7 @@ export function AccordionItemPanel(props: AccordionItemPanelProps): ReactElement
         <Box
           style={{
             paddingInline,
+            paddingTop,
             paddingBottom,
             fontFamily,
             fontSize,

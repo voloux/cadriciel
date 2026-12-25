@@ -113,7 +113,12 @@ export function TableOfContents(props: TableOfContentsProps): ReactElement {
           >
             <TextPrimitive
               as="span"
-              style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 6 }}
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "center",
+                gap: tokens.spacing["1.5"] ?? 6,
+              }}
             >
               <TextPrimitive
                 as="span"

@@ -190,7 +190,7 @@ export function Pagination(props: PaginationProps): ReactElement {
               justifyContent: "center",
               minWidth: buttonSize,
               height: buttonSize,
-              paddingInline: 6,
+              paddingInline: tokens.spacing["1.5"] ?? 6,
               boxSizing: "border-box",
             }}
             tier="base"
@@ -323,7 +323,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                     justifyContent: "center",
                     minWidth: buttonSize,
                     height: buttonSize,
-                    paddingInline: 8,
+                    paddingInline: tokens.spacing["2"] ?? 8,
                     boxSizing: "border-box",
                     animation:
                       isCurrent && !isMotionReduced
@@ -405,7 +405,7 @@ export function Pagination(props: PaginationProps): ReactElement {
               justifyContent: "center",
               minWidth: buttonSize,
               height: buttonSize,
-              paddingInline: 6,
+              paddingInline: tokens.spacing["1.5"] ?? 6,
               boxSizing: "border-box",
             }}
             tier="base"
@@ -558,7 +558,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                     alignItems: "center",
                     justifyContent: "center",
                     height: buttonSize,
-                    paddingInline: 8,
+                    paddingInline: tokens.spacing["2"] ?? 8,
                     boxSizing: "border-box",
                   }}
                   tier="base"

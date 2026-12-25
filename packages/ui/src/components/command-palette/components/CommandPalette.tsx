@@ -384,9 +384,9 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       display: "inline-flex",
                       flexDirection: "row",
                       alignItems: "center",
-                      gap: 4,
-                      paddingInline: 8,
-                      paddingBlock: 2,
+                      gap: tokens.spacing["1"] ?? 4,
+                      paddingInline: tokens.spacing["2"] ?? 8,
+                      paddingBlock: tokens.spacing["0.5"] ?? 2,
                       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                       borderWidth: 0,
                       backgroundColor: TonalFillResolver.resolve(schemeTokens),
@@ -438,7 +438,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     fontFamily,
                     fontSize: tokens.typography.sm.fontSize,
                     lineHeight: `${tokens.typography.sm.lineHeight}px`,
-                    paddingBlock: 4,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
                   }}
                   testId={props.testId !== undefined ? `${props.testId}-input` : undefined}
                   value={state.query}
@@ -490,7 +490,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 style={{
                   display: "flex",
                   flexDirection: "column",
-                  gap: 2,
+                  gap: tokens.spacing["0.5"] ?? 2,
                   padding: tokens.spacing["1.5"] ?? 6,
                   maxHeight: 320,
                   overflowY: "auto",
@@ -506,7 +506,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      paddingBlock: 8,
+                      paddingBlock: tokens.spacing["2"] ?? 8,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-loading` : undefined}
                   >
@@ -529,7 +529,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      paddingBlock: 8,
+                      paddingBlock: tokens.spacing["2"] ?? 8,
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-error` : undefined}
                   >
@@ -553,8 +553,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                       alignItems: "center",
                       justifyContent: "center",
                       gap: tokens.spacing["2"] ?? 8,
-                      paddingBlock: 24,
-                      paddingInline: 12,
+                      paddingBlock: tokens.spacing["6"] ?? 24,
+                      paddingInline: tokens.spacing["3"] ?? 12,
                       textAlign: "center",
                     }}
                     testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}
@@ -648,8 +648,11 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                             role="presentation"
                             style={{
                               paddingInline: tokens.spacing["2.5"] ?? 10,
-                              paddingTop: itemIndex > 0 ? (tokens.spacing["2"] ?? 8) : 4,
-                              paddingBottom: 2,
+                              paddingTop:
+                                itemIndex > 0
+                                  ? (tokens.spacing["2"] ?? 8)
+                                  : (tokens.spacing["1"] ?? 4),
+                              paddingBottom: tokens.spacing["0.5"] ?? 2,
                             }}
                             testId={
                               props.testId !== undefined
@@ -757,7 +760,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 style={{
                                   display: "flex",
                                   flexDirection: "column",
-                                  gap: 2,
+                                  gap: tokens.spacing["0.5"] ?? 2,
                                   minWidth: 0,
                                 }}
                               >

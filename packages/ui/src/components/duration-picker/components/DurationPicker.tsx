@@ -180,7 +180,14 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
           fontFamily: config.typography.fontFamily.mono.join(", "),
         }}
       >
-        <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: tokens.spacing["0.5"] ?? 2,
+          }}
+        >
           <DurationStepButton
             ariaLabel="Add 1 hour"
             disabled={isDisabled}
@@ -286,7 +293,14 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
           />
         </Box>
 
-        <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+        <Box
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: tokens.spacing["0.5"] ?? 2,
+          }}
+        >
           <DurationStepButton
             ariaLabel="Add 1 minute"
             disabled={isDisabled}
@@ -394,7 +408,14 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
         </Box>
 
         {showSeconds ? (
-          <Box style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+          <Box
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: tokens.spacing["0.5"] ?? 2,
+            }}
+          >
             <DurationStepButton
               ariaLabel="Add 1 second"
               disabled={isDisabled}

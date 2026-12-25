@@ -101,7 +101,9 @@ export function Chip(props: ChipProps): ReactElement {
   const hasLeading = selected || props.leadingIcon !== undefined;
   const hasTrailingRemove = onRemove !== undefined;
   const isStatusOnly = variant === "status" && onPress === undefined && onRemove === undefined;
-  const labelPaddingStart = hasLeading ? 8 : 10;
+  const labelGap = tokens.spacing["1.5"] ?? 6;
+  const labelPadding = tokens.spacing["2.5"] ?? 10;
+  const labelPaddingStart = hasLeading ? (tokens.spacing["2"] ?? 8) : labelPadding;
   const radius = PillRadiusResolver.resolveChip(tokens);
 
   const frameStyle: PrimitiveStyle = useMemo(() => {
@@ -109,10 +111,12 @@ export function Chip(props: ChipProps): ReactElement {
       display: "inline-flex",
       flexDirection: "row",
       alignItems: isStatusOnly ? "center" : "stretch",
-      gap: isStatusOnly ? 6 : 0,
+      gap: isStatusOnly ? labelGap : 0,
       ...ControlLabelStyleResolver.CONTROL,
       height: tokens.controlHeights.sm,
-      ...(isStatusOnly ? { paddingInlineStart: labelPaddingStart, paddingInlineEnd: 10 } : {}),
+      ...(isStatusOnly
+        ? { paddingInlineStart: labelPaddingStart, paddingInlineEnd: labelPadding }
+        : {}),
       boxSizing: "border-box",
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
       fontSize: tokens.typography.xs.fontSize,
@@ -136,6 +140,8 @@ export function Chip(props: ChipProps): ReactElement {
     tokens.typography.xs.fontSize,
     tokens.typography.xs.lineHeight,
     isStatusOnly,
+    labelGap,
+    labelPadding,
     labelPaddingStart,
     disabled,
     config.interaction.disabledOpacity,
@@ -255,11 +261,11 @@ export function Chip(props: ChipProps): ReactElement {
             flexDirection: "row",
             alignItems: "center",
             ...ControlLabelStyleResolver.WRAPPER,
-            gap: 6,
+            gap: labelGap,
             // The label fills the chip up to its edges, so the whole chip can be pressed.
             paddingBlock: 0,
             paddingInlineStart: labelPaddingStart,
-            paddingInlineEnd: hasTrailingRemove ? 4 : 10,
+            paddingInlineEnd: hasTrailingRemove ? (tokens.spacing["1"] ?? 4) : labelPadding,
             borderRadius: radius,
             borderWidth: 0,
             outlineStyle: "none",

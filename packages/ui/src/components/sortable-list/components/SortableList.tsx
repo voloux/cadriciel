@@ -366,7 +366,14 @@ export function SortableList(props: SortableListProps): ReactElement {
                   <Icon name="grip-vertical" size="md" />
                 </Box>
 
-                <Box style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                <Box
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: tokens.spacing["0.5"] ?? 2,
+                    minWidth: 0,
+                  }}
+                >
                   <TextPrimitive
                     as="span"
                     style={{
@@ -401,7 +408,7 @@ export function SortableList(props: SortableListProps): ReactElement {
                   display: "inline-flex",
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 2,
+                  gap: tokens.spacing["0.5"] ?? 2,
                   flexShrink: 0,
                   opacity: isRowActive ? 1 : 0,
                   transition: reducedMotion

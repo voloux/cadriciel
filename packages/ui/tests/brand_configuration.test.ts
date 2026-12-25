@@ -932,6 +932,75 @@ await describe("@voloux/ui brand configuration", async () => {
     }
   });
 
+  await it("spaces the parts inside components by the brand's own spacing", () => {
+    const SPACES = [
+      "column-gap",
+      "gap",
+      "margin-block-end",
+      "margin-bottom",
+      "margin-top",
+      "padding",
+      "padding-block",
+      "padding-bottom",
+      "padding-inline",
+      "padding-top",
+      "row-gap",
+    ];
+    // Narrower spaces belong to press areas, marks in running text, and small counters.
+    const readSpaces = (spacingUnit: number, element: ReactElement): readonly number[] => {
+      let spaces: readonly number[] = [];
+      withBrand({ geometry: { spacingUnit, radiusBase: 4 } }, element, (page) => {
+        spaces = [...page.querySelectorAll<HTMLElement>("[style]")].flatMap((node) =>
+          SPACES.map((name) => Number.parseFloat(node.style.getPropertyValue(name))).filter(
+            (space) => space >= (spacingUnit / 4) * 6,
+          ),
+        );
+      });
+      return spaces;
+    };
+
+    const elements: ReadonlyArray<readonly [string, ReactElement]> = [
+      [
+        "Alert",
+        createElement(Alert, { title: "Saved", description: "All done", dismissible: true }),
+      ],
+      ["Banner", createElement(Banner, { title: "News", actionLabel: "Read", dismissible: true })],
+      ["Breadcrumbs", createElement(Breadcrumbs, { items: [{ label: "A" }, { label: "B" }] })],
+      ["Calendar", createElement(Calendar, { defaultValue: "2026-03-15", showTodayButton: true })],
+      ["Card", createElement(Card, null, "Text")],
+      [
+        "ChartSuite",
+        createElement(ChartSuite, {
+          type: "donut",
+          title: "Sales",
+          series: [{ id: "a", label: "A", data: [{ label: "Q1", value: 4 }] }],
+        }),
+      ],
+      ["CheckboxGroup", createElement(CheckboxGroup, { label: "Pick", options: [] })],
+      ["Chip", createElement(Chip, { label: "New" })],
+      ["CodeBlock", createElement(CodeBlock, { code: "a", title: "a.ts" })],
+      ["Drawer", createElement(Drawer, { defaultOpen: true, title: "Filters" }, "Text")],
+      ["EmptyState", createElement(EmptyState, { title: "Nothing here", description: "Yet" })],
+      [
+        "KeyValueList",
+        createElement(KeyValueList, { items: [{ key: "a", label: "A", value: "1" }] }),
+      ],
+      ["Modal", createElement(Modal, { defaultOpen: true, title: "Rename" }, "Text")],
+      ["StatCard", createElement(StatCard, { label: "Users", value: "12" })],
+      ["Timeline", createElement(Timeline, { items: [{ id: "a", title: "Start" }] })],
+      ["Toast", createElement(Toast, { title: "Saved" })],
+    ];
+    for (const [name, element] of elements) {
+      const regular = readSpaces(4, element);
+      assert.ok(regular.length > 0, `${name} has spaces`);
+      assert.deepEqual(
+        readSpaces(8, element),
+        regular.map((space) => space * 2),
+        name,
+      );
+    }
+  });
+
   await it("draws every line of a component in the brand's border width", () => {
     const rows = [{ id: "1", region: "Oslo" }];
     const table = { columns: [{ id: "region", header: "Region" }], getRowId: () => "1", rows };

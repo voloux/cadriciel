@@ -17,17 +17,25 @@ export class CalendarStyleResolver {
     return TextScaleResolver.resolveRoom(tokens, CalendarStyleResolver.#MONTH_WIDTH);
   }
 
+  /** Width with the frame's padding, which takes no room from the days in brands with more of it. */
+  static resolveFramedWidth(tokens: CompiledTokenSet): number {
+    return CalendarStyleResolver.resolveMonthWidth(tokens) - 24 + 2 * (tokens.spacing["3"] ?? 12);
+  }
+
   static resolveRootStyle(options: {
     readonly config: ResolvedVolouxConfig;
     readonly tokens: CompiledTokenSet;
     readonly schemeTokens: SchemeTokenSet;
+    readonly isEmbedded: boolean;
     readonly style?: PrimitiveStyle | undefined;
   }): PrimitiveStyle {
     const base: PrimitiveStyle = {
       display: "flex",
       flexDirection: "column",
       gap: options.tokens.spacing["2"] ?? 8,
-      width: CalendarStyleResolver.resolveMonthWidth(options.tokens),
+      width: options.isEmbedded
+        ? CalendarStyleResolver.resolveMonthWidth(options.tokens)
+        : CalendarStyleResolver.resolveFramedWidth(options.tokens),
       maxWidth: "100%",
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),

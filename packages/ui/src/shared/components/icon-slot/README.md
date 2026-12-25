@@ -17,7 +17,7 @@ export function Example() {
 | Name          | Type        | Default     | Description                                           |
 | ------------- | ----------- | ----------- | ----------------------------------------------------- |
 | `icon`        | `ReactNode` | Required    | Icon name or custom node displayed inside the control |
-| `size`        | `number`    | `undefined` | Named sizes follow the text, numbers are pixels       |
+| `size`        | `IconSize`  | `undefined` | Named sizes follow the text, numbers are pixels       |
 | `color`       | `string`    | `undefined` | Configures color behavior                             |
 | `strokeWidth` | `number`    | `undefined` | Configures stroke width behavior                      |
 

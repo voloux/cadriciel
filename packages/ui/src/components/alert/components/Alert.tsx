@@ -152,7 +152,14 @@ export function Alert(props: AlertProps): ReactElement | null {
                   <Icon name={AlertController.resolveAlertIcon(tone)} size={iconSize} />
                 )}
               </Box>
-              <Box style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
+              <Box
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: tokens.spacing["1"] ?? 4,
+                  flex: 1,
+                }}
+              >
                 <TextPrimitive
                   as="span"
                   style={{
@@ -260,11 +267,11 @@ export function Alert(props: AlertProps): ReactElement | null {
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 6,
+                    gap: tokens.spacing["1.5"] ?? 6,
                     alignSelf: "flex-start",
-                    paddingInline: 4,
-                    paddingBlock: 2,
-                    marginInlineStart: -4,
+                    paddingInline: tokens.spacing["1"] ?? 4,
+                    paddingBlock: tokens.spacing["0.5"] ?? 2,
+                    marginInlineStart: -(tokens.spacing["1"] ?? 4),
                     borderRadius: tokens.radii.xs,
                     borderWidth: 0,
                     outlineStyle: "none",

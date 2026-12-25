@@ -206,7 +206,14 @@ export function Banner(props: BannerProps): ReactElement | null {
                   />
                 )}
               </Box>
-              <Box style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
+              <Box
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: tokens.spacing["0.5"] ?? 2,
+                  flex: 1,
+                }}
+              >
                 <TextPrimitive
                   as="span"
                   style={{
@@ -269,8 +276,8 @@ export function Banner(props: BannerProps): ReactElement | null {
                     alignItems: "center",
                     justifyContent: "center",
                     height: TextScaleResolver.resolveRoom(tokens, 30),
-                    paddingInline: 10,
-                    paddingBlock: 4,
+                    paddingInline: tokens.spacing["2.5"] ?? 10,
+                    paddingBlock: tokens.spacing["1"] ?? 4,
                     borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
                     ...BorderStyleResolver.resolve(tokens, schemeTokens, ramp.step8),
                     ...(emphasis === "solid" ? { borderColor: ramp.onSolid } : undefined),

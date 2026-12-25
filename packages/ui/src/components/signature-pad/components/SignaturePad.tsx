@@ -198,7 +198,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "column",
-      gap: 8,
+      gap: tokens.spacing["2"] ?? 8,
       width,
       maxWidth: "100%",
       boxSizing: "border-box",
@@ -208,7 +208,13 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [config.typography.fontFamily, config.typography.roles.ui, props.style, width]);
+  }, [
+    config.typography.fontFamily,
+    config.typography.roles.ui,
+    props.style,
+    width,
+    tokens.spacing,
+  ]);
 
   const isActiveDrawing = drawing && !isDisabled;
   const canvasSurfaceState = controller.deriveCanvasSurfaceState();
@@ -314,10 +320,10 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
+          gap: tokens.spacing["2"] ?? 8,
         }}
       >
-        <Box style={{ display: "flex", flexDirection: "row", gap: 6 }}>
+        <Box style={{ display: "flex", flexDirection: "row", gap: tokens.spacing["1.5"] ?? 6 }}>
           <PressablePrimitive
             ariaLabel="Undo stroke"
             disabled={isDisabled || !canUndo}
@@ -341,7 +347,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             }}
             style={{
               paddingBlock: 5,
-              paddingInline: 10,
+              paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               ...BorderStyleResolver.resolve(
                 tokens,
@@ -399,7 +405,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             }}
             style={{
               paddingBlock: 5,
-              paddingInline: 10,
+              paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               ...BorderStyleResolver.resolve(
                 tokens,
@@ -457,7 +463,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
             }}
             style={{
               paddingBlock: 5,
-              paddingInline: 10,
+              paddingInline: tokens.spacing["2.5"] ?? 10,
               borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
               ...BorderStyleResolver.resolve(
                 tokens,
@@ -518,7 +524,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
           }}
           style={{
             paddingBlock: 5,
-            paddingInline: 10,
+            paddingInline: tokens.spacing["2.5"] ?? 10,
             borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
             ...BorderStyleResolver.resolve(tokens, schemeTokens, schemeTokens.ramps.brand.step7),
             backgroundColor:

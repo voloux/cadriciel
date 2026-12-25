@@ -26,7 +26,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
 
   if (blocks.length === 0) {
     return (
-      <Box style={{ padding: 12 }} testId={props.testId}>
+      <Box style={{ padding: tokens.spacing["3"] ?? 12 }} testId={props.testId}>
         <TextPrimitive
           as="p"
           style={{
@@ -46,8 +46,8 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 8,
-        padding: 12,
+        gap: tokens.spacing["2"] ?? 8,
+        padding: tokens.spacing["3"] ?? 12,
         color: schemeTokens.foreground,
       }}
       testId={props.testId}
@@ -61,7 +61,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
               key={block.id}
               style={{
                 margin: 0,
-                padding: 10,
+                padding: tokens.spacing["2.5"] ?? 10,
                 borderRadius: tokens.radii.sm,
                 backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 overflowX: "auto",
@@ -159,7 +159,7 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
               key={block.id}
               style={{
                 margin: 0,
-                paddingInlineStart: 12,
+                paddingInlineStart: tokens.spacing["3"] ?? 12,
                 borderWidth: 0,
                 borderInlineStartWidth: 3,
                 borderStyle: "solid",
@@ -186,7 +186,12 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
           return (
             <Box
               key={block.id}
-              style={{ display: "flex", flexDirection: "row", alignItems: "flex-start", gap: 8 }}
+              style={{
+                display: "flex",
+                flexDirection: "row",
+                alignItems: "flex-start",
+                gap: tokens.spacing["2"] ?? 8,
+              }}
             >
               <Box
                 ariaHidden

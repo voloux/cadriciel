@@ -203,7 +203,12 @@ export function Stepper(props: StepperProps): ReactElement {
             {showsLabel ? (
               <TextPrimitive
                 as="span"
-                style={{ display: "flex", flexDirection: "column", gap: 2, flexShrink: 1 }}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: tokens.spacing["0.5"] ?? 2,
+                  flexShrink: 1,
+                }}
               >
                 <TextPrimitive
                   as="span"

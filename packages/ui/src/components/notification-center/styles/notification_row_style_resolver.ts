@@ -126,7 +126,11 @@ export class NotificationRowStyleResolver extends BaseStyleResolver<
         backgroundColor: read ? "transparent" : indicatorColor,
         flexShrink: 0,
       },
-      textColumnStyle: { display: "flex", flexDirection: "column", gap: 2 },
+      textColumnStyle: {
+        display: "flex",
+        flexDirection: "column",
+        gap: tokens.spacing["0.5"] ?? 2,
+      },
       titleTextStyle: {
         fontFamily: sansFont,
         fontSize: tokens.typography.sm.fontSize,

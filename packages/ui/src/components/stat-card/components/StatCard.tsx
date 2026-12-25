@@ -298,7 +298,7 @@ export function StatCard(props: StatCardProps): ReactElement {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                paddingInline: 6,
+                paddingInline: tokens.spacing["1.5"] ?? 6,
                 height: TextScaleResolver.resolveRoom(tokens, 20),
               }}
               tier="base"
@@ -350,8 +350,8 @@ export function StatCard(props: StatCardProps): ReactElement {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 4,
-                paddingInline: 8,
+                gap: tokens.spacing["1"] ?? 4,
+                paddingInline: tokens.spacing["2"] ?? 8,
                 height: TextScaleResolver.resolveRoom(tokens, 22),
               }}
               tier="base"
