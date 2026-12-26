@@ -18,7 +18,9 @@ import type { TonalRamp } from "../types/tonal_ramp.js";
  * Cards and quiet shapes come from the same neutral ramp, so a chip can have exactly the color of
  * the card it sits on. Every surface therefore publishes fills that stand out from its own color:
  * the ramp's steps where those are visible, and shades of the surface itself where they are not.
- * Grays also take the surface's tint, so a chip on a cream page does not look blue.
+ * Grays also take the surface's tint, so a chip on a cream page does not look blue. Muted text and
+ * text in the fill's own tone stay readable on the subtle and medium fills that a surface
+ * publishes.
  */
 export class TonalFillResolver {
   static readonly CSS_VARS: Readonly<
@@ -85,18 +87,9 @@ export class TonalFillResolver {
     contrast: ResolvedVolouxConfig["color"]["contrast"],
     tone: TonalFillTone = "neutral",
   ): TonalFills {
-    let byBackdrop = TonalFillResolver.#resolved.get(schemeTokens);
-    if (byBackdrop === undefined) {
-      byBackdrop = new Map();
-      TonalFillResolver.#resolved.set(schemeTokens, byBackdrop);
-    }
-    const key = `${tone} ${backdrop}`;
-    let fills = byBackdrop.get(key);
-    if (fills === undefined) {
-      fills = TonalFillResolver.#create(schemeTokens, backdrop, contrast, tone);
-      byBackdrop.set(key, fills);
-    }
-    return fills;
+    return TonalFillResolver.#cached(schemeTokens, `${tone} ${backdrop}`, () =>
+      TonalFillResolver.#create(schemeTokens, backdrop, contrast, tone),
+    );
   }
 
   /** Custom properties a surface of color `backdrop` publishes for its content. */
@@ -106,8 +99,8 @@ export class TonalFillResolver {
     contrast: ResolvedVolouxConfig["color"]["contrast"],
   ): Readonly<Record<string, string>> {
     const { neutral, brand } = TonalFillResolver.CSS_VARS;
-    const gray = TonalFillResolver.resolveOn(schemeTokens, backdrop, contrast);
-    const tint = TonalFillResolver.resolveOn(schemeTokens, backdrop, contrast, "brand");
+    const gray = TonalFillResolver.#resolveBehindText(schemeTokens, backdrop, contrast, "neutral");
+    const tint = TonalFillResolver.#resolveBehindText(schemeTokens, backdrop, contrast, "brand");
     return {
       [neutral.subtle]: gray.subtle,
       [neutral.medium]: gray.medium,
@@ -118,6 +111,35 @@ export class TonalFillResolver {
     };
   }
 
+  static #cached(schemeTokens: SchemeTokenSet, key: string, create: () => TonalFills): TonalFills {
+    let resolved = TonalFillResolver.#resolved.get(schemeTokens);
+    if (resolved === undefined) {
+      resolved = new Map();
+      TonalFillResolver.#resolved.set(schemeTokens, resolved);
+    }
+    let fills = resolved.get(key);
+    if (fills === undefined) {
+      fills = create();
+      resolved.set(key, fills);
+    }
+    return fills;
+  }
+
+  /** The fills with a medium one as close to the subtle one as the quiet text on it needs. */
+  static #resolveBehindText(
+    schemeTokens: SchemeTokenSet,
+    backdrop: string,
+    contrast: ResolvedVolouxConfig["color"]["contrast"],
+    tone: TonalFillTone,
+  ): TonalFills {
+    return TonalFillResolver.#cached(schemeTokens, `${tone} ${backdrop} text`, () => {
+      const fills = TonalFillResolver.resolveOn(schemeTokens, backdrop, contrast, tone);
+      const inks = [schemeTokens.foregroundMuted, schemeTokens.ramps[tone].step11];
+      const guard = new ContrastGuardModel(contrast);
+      return { ...fills, medium: guard.resolveReadableFill(fills.medium, fills.subtle, inks) };
+    });
+  }
+
   static #create(
     schemeTokens: SchemeTokenSet,
     backdrop: string,
@@ -125,28 +147,27 @@ export class TonalFillResolver {
     tone: TonalFillTone,
   ): TonalFills {
     const ramp = schemeTokens.ramps[tone];
-    const guard = new ContrastGuardModel(contrast);
     const behind = OklchColorModel.parseToOklch(backdrop);
     const isDark = schemeTokens.scheme === "dark";
     const first = OklchColorModel.parseToOklch(ramp.step3);
     // Highlights go darker on light surfaces and lighter on dark ones, so all three levels of a gray
     // have to be on that side of the surface. A color of its own shows on either side.
     const isAhead = isDark ? first.l > behind.l : first.l < behind.l;
-    if (
+    const fitsRamp =
       (isAhead || first.c >= TonalFillResolver.#COLORFUL_CHROMA) &&
-      TonalFillResolver.isVisibleOn(ramp.step3, backdrop)
-    ) {
-      return TonalFillResolver.#fromRamp(ramp, first, behind);
-    }
-
-    const ink = tone === "neutral" ? schemeTokens.foregroundMuted : ramp.step11;
-    const usual = TonalFillResolver.#shift(behind, ramp, isDark);
-    if (guard.passes(ink, usual.subtle, "text")) {
+      TonalFillResolver.isVisibleOn(ramp.step3, backdrop);
+    const usual = fitsRamp
+      ? TonalFillResolver.#fromRamp(ramp, first, behind)
+      : TonalFillResolver.#shift(behind, ramp, isDark);
+    const guard = new ContrastGuardModel(contrast);
+    const carriesText = (fill: string): boolean =>
+      [schemeTokens.foregroundMuted, ramp.step11].every((ink) => guard.passes(ink, fill, "text"));
+    if (carriesText(usual.subtle)) {
       return usual;
     }
     // On a mid-tone surface the usual direction can bring the fill too close to the text color.
     const opposite = TonalFillResolver.#shift(behind, ramp, !isDark);
-    return guard.passes(ink, opposite.subtle, "text") ? opposite : usual;
+    return carriesText(opposite.subtle) ? opposite : usual;
   }
 
   static #fromRamp(ramp: TonalRamp, first: OklchColor, surface: OklchColor): TonalFills {

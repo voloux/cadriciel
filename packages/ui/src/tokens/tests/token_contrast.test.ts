@@ -147,6 +147,26 @@ await describe("Token contrast across brands", async () => {
     assert.ok(guard.passes(nudged.light.foregroundMuted, nudged.light.surfaceRecessed));
   });
 
+  await it("moves a fill only as far toward its quiet shade as the text on it requires", () => {
+    const guard = new ContrastGuardModel("standard");
+    const ink = "#5f6673";
+    assert.equal(guard.resolveReadableFill("#e8ebf0", "#f1f3f6", [ink]), "#e8ebf0", "kept exact");
+
+    const moved = guard.resolveReadableFill("#b8c2d0", "#f1f3f6", [ink, "#111111"]);
+    assert.ok(guard.passes(ink, moved) && !guard.passes(ink, "#b8c2d0"));
+    const [strong, fitted, quiet] = ["#b8c2d0", moved, "#f1f3f6"].map((color) =>
+      guard.computeWcagRatio(color, "#000000"),
+    );
+    assert.ok(strong !== undefined && fitted !== undefined && quiet !== undefined);
+    assert.ok(strong < fitted && fitted < quiet, `${moved} lies between the two`);
+
+    assert.equal(
+      guard.resolveReadableFill("#b8c2d0", "#c2cad6", ["#9aa3b2"]),
+      "#b8c2d0",
+      "moving would not make the text readable",
+    );
+  });
+
   await it("labels the default warning fill in dark ink", () => {
     const { light } = compile({});
     const guard = new ContrastGuardModel("standard");

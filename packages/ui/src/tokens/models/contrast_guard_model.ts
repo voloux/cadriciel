@@ -93,6 +93,34 @@ export class ContrastGuardModel {
   }
 
   /**
+   * Counterpart of `resolveNearestReadable` for quiet shapes, whose fill gives way to the text on
+   * it: returns `fill` unchanged when every ink is readable on it, and otherwise brings it as close
+   * to `quietFill`, a weaker shade of it, as the text needs. Where not even that one carries the
+   * text, nothing is gained by moving, and `fill` stays.
+   */
+  resolveReadableFill(fillHex: string, quietFillHex: string, inkHexes: readonly string[]): string {
+    const carriesText = (background: string): boolean =>
+      inkHexes.every((ink) => this.passes(ink, background, "text"));
+    if (carriesText(fillHex) || !carriesText(quietFillHex)) {
+      return fillHex;
+    }
+    const fill = OklchColorModel.parseToOklch(fillHex);
+    const quiet = OklchColorModel.parseToOklch(quietFillHex);
+    for (let step = 9; step >= 1; step -= 1) {
+      const share = step / 10;
+      const candidate = OklchColorModel.oklchToSrgbHex({
+        ...fill,
+        l: quiet.l + (fill.l - quiet.l) * share,
+        c: quiet.c + (fill.c - quiet.c) * share,
+      });
+      if (carriesText(candidate)) {
+        return candidate;
+      }
+    }
+    return quietFillHex;
+  }
+
+  /**
    * Whether a solid fill reads as a shape of its own against the surfaces behind it.
    *
    * In a dark scheme a fill has to reach 3:1 (WCAG 1.4.11, in every contrast mode), because dark

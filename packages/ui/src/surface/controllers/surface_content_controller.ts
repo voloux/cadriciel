@@ -104,8 +104,9 @@ export class SurfaceContentController {
 
   /**
    * Text colors are chosen for the page, its cards, and its fields. The tint of a tone comes on top
-   * of the lift of a tier, so muted and toned text of the page can be too faint there. Only these
-   * inks move, as far as they have to, and everything else stays as on the page.
+   * of the lift of a tier, and the pointer strengthens both, so muted and toned text of the page
+   * can be too faint there. Only these inks move, as far as they have to, and everything else stays
+   * as on the page.
    */
   static #resolveTintedContext(
     context: VolouxContextValue,
@@ -120,15 +121,19 @@ export class SurfaceContentController {
     const state = selected ? "selected" : "rest";
     const key = ["tinted", tier, emphasis, tone, state, backdrop].join(":");
     return SurfaceContentController.#cached(context, key, () => {
-      const { backgroundColor } = SurfaceRecipeController.resolve(tokens, {
-        tier,
-        emphasis,
-        tone,
-        state,
-        scheme,
-        backdrop,
-      });
-      const fill = BackdropColorResolver.flatten(backgroundColor, backdrop);
+      const fills = ([state, "hover"] as const).map((shown) =>
+        BackdropColorResolver.flatten(
+          SurfaceRecipeController.resolve(tokens, {
+            tier,
+            emphasis,
+            tone,
+            state: shown,
+            scheme,
+            backdrop,
+          }).backgroundColor,
+          backdrop,
+        ),
+      );
       const guard = new ContrastGuardModel(config.color.contrast);
       const { foreground, foregroundMuted, ramps } = activeTokens;
       const inks = [
@@ -136,11 +141,11 @@ export class SurfaceContentController {
         foregroundMuted,
         ...Object.values(ramps).flatMap(({ step11, step12 }) => [step11, step12]),
       ];
-      if (inks.every((ink) => guard.passes(ink, fill, "text"))) {
+      if (inks.every((ink) => fills.every((fill) => guard.passes(ink, fill, "text")))) {
         return context;
       }
       const fit = (ink: string): string =>
-        guard.resolveNearestReadable(ColorSpaceController.parseToOklch(ink), [fill]);
+        guard.resolveNearestReadable(ColorSpaceController.parseToOklch(ink), fills);
       const fittedRamps = { ...ramps };
       for (const item of ["neutral", ...SurfaceContentController.#TONES] as const) {
         const { step11, step12 } = ramps[item];

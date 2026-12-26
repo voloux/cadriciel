@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { ConfigController } from "@voloux/ui/config";
-import { ContrastGuardModel, TokenCompilerController } from "@voloux/ui/tokens";
+import {
+  ColorSpaceController,
+  ContrastGuardModel,
+  TokenCompilerController,
+} from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
@@ -220,6 +224,25 @@ await describe("@voloux/ui/shared brand styles", async () => {
     assert.equal(title.textWrap, "wrap");
     assert.equal(UiLabelStyleResolver.resolve(tokens.config).textTransform, "uppercase");
     assert.deepEqual(UiLabelStyleResolver.resolve(compile().config), {});
+  });
+
+  await it("keeps the other segments readable in a recessed header", () => {
+    const { config, light } = compile({
+      color: {
+        canvas: { light: "#e2e9f2" },
+        surfaceRecessed: { light: "#ccd5df" },
+        foregroundMuted: { light: "#6b6357" },
+      },
+    });
+    const guard = new ContrastGuardModel(config.color.contrast);
+    const ink = SegmentedStyleResolver.resolveInactiveColor(config.color.contrast, light);
+    for (const backdrop of [light.canvas, light.surface, light.surfaceRecessed]) {
+      const track = ColorSpaceController.compositeOver(
+        SegmentedStyleResolver.resolveTrackColor(light),
+        backdrop,
+      );
+      assert.ok(guard.passes(ink, track), `${ink} on ${track}`);
+    }
   });
 
   await it("draws one selected segment and nests its corners in the track", () => {

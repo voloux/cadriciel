@@ -61,6 +61,41 @@ await describe("TonalFillResolver", async () => {
     }
   });
 
+  await it("publishes fills that carry muted text and text in their own tone", () => {
+    const deepRecess: PartialVolouxConfig = {
+      palette: { brand: "#122645", neutral: "#56606d" },
+      color: {
+        canvas: { light: "#e2e9f2" },
+        surface: { light: "#f7fafe" },
+        surfaceRecessed: { light: "#ccd5df" },
+        foregroundMuted: { light: "#6b6357" },
+      },
+    };
+    const configs = [deepRecess, ...validPresets.map((preset) => ({ preset }))];
+    for (const config of configs) {
+      const { contrast } = ConfigController.resolve(config).color;
+      const guard = new ContrastGuardModel(contrast);
+      for (const tokens of compile(config)) {
+        for (const surface of [tokens.canvas, tokens.surface, tokens.surfaceRecessed]) {
+          const vars = TonalFillResolver.buildCssVars(tokens, surface, contrast);
+          for (const tone of TONES) {
+            for (const level of ["subtle", "medium"] as const) {
+              const fill = vars[TonalFillResolver.CSS_VARS[tone][level]];
+              assert.ok(fill !== undefined);
+              for (const ink of [tokens.foregroundMuted, tokens.ramps[tone].step11]) {
+                const label = `${config.preset ?? "brand"} ${tokens.scheme}: ${tone} ${level}`;
+                assert.ok(guard.passes(ink, fill), `${label}: ${ink} on ${fill} on ${surface}`);
+              }
+            }
+          }
+        }
+        for (const { step3, step4, step11 } of Object.values(tokens.ramps)) {
+          assert.ok(guard.passes(step11, step3) && guard.passes(step11, step4));
+        }
+      }
+    }
+  });
+
   await it("keeps the steps of the ramp where they can be seen", () => {
     for (const tokens of compile({ preset: "flat" })) {
       const { neutral, brand } = tokens.ramps;

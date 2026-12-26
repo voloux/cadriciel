@@ -144,6 +144,28 @@ await describe("useSurfaceContent", async () => {
     assert.equal(plain?.activeTokens.foregroundMuted, page.activeTokens.foregroundMuted);
   });
 
+  await it("keeps the placeholder of a recessed field readable while it is hovered", () => {
+    const guard = new ContrastGuardModel("standard");
+    const color = {
+      canvas: { light: "#E2E9F2" },
+      surfaceRecessed: { light: "#CCD5DF" },
+      foregroundMuted: { light: "#6B6357" },
+    };
+    const { page, contents } = readContexts("light", [{ tier: "recessed" }], color);
+    const { foregroundMuted } = contents[0]?.activeTokens ?? page.activeTokens;
+    for (const state of ["rest", "hover"] as const) {
+      const { backgroundColor } = SurfaceRecipeController.resolve(page.tokens, {
+        tier: "recessed",
+        emphasis: "outline",
+        tone: "neutral",
+        state,
+        scheme: "light",
+      });
+      const fill = ColorSpaceController.compositeOver(backgroundColor, page.activeTokens.canvas);
+      assert.ok(guard.passes(foregroundMuted, fill), `${state}: ${foregroundMuted} on ${fill}`);
+    }
+  });
+
   await it("hands derived tokens to SurfaceFrame children but resets them for portals and nested providers", () => {
     const seen: Record<string, VolouxContextValue> = {};
 

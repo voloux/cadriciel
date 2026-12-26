@@ -270,6 +270,8 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       );
     }
     const step11 = guard.resolveNearestReadable(ink, inkBackgrounds);
+    // The hover shade of a tinted part carries the same text as the fill it has at rest.
+    const step4 = guard.resolveReadableFill(hexSteps[3] ?? "#e2e8f0", step3, [step11]);
 
     const step12L = scheme === "light" ? 0.175 : 0.93;
     const step12C = neutralMode
@@ -281,7 +283,7 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
       step1,
       step2: hexSteps[1] ?? "#f8fafc",
       step3,
-      step4: hexSteps[3] ?? "#e2e8f0",
+      step4,
       step5: hexSteps[4] ?? "#cbd5e1",
       step6: hexSteps[5] ?? "#94a3b8",
       step7: hexSteps[6] ?? "#64748b",

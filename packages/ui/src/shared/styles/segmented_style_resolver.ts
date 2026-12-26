@@ -38,16 +38,18 @@ export class SegmentedStyleResolver extends BaseStyleResolver<
   /** Muted text color for unselected segments, which has to be readable on the track itself. */
   static resolveInactiveColor(
     contrast: ResolvedVolouxConfig["color"]["contrast"],
-    schemeTokens: Pick<SchemeTokenSet, "canvas" | "foreground" | "foregroundMuted">,
+    schemeTokens: Pick<
+      SchemeTokenSet,
+      "canvas" | "foreground" | "foregroundMuted" | "surface" | "surfaceRecessed"
+    >,
   ): string {
+    const { canvas, foregroundMuted, surface, surfaceRecessed } = schemeTokens;
+    const track = SegmentedStyleResolver.resolveTrackColor(schemeTokens);
     return new ContrastGuardModel(contrast).resolveNearestReadable(
-      ColorSpaceController.parseToOklch(schemeTokens.foregroundMuted),
-      [
-        ColorSpaceController.compositeOver(
-          SegmentedStyleResolver.resolveTrackColor(schemeTokens),
-          schemeTokens.canvas,
-        ),
-      ],
+      ColorSpaceController.parseToOklch(foregroundMuted),
+      [canvas, surface, surfaceRecessed].map((backdrop) =>
+        ColorSpaceController.compositeOver(track, backdrop),
+      ),
     );
   }
 
