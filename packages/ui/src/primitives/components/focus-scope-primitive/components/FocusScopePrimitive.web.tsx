@@ -29,6 +29,7 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
   const escapeIdRef = useRef<symbol | null>(null);
   const trappedIdRef = useRef<symbol | null>(null);
   const overlayStackIdRef = useRef<symbol | null>(null);
+  const handledTabRef = useRef<KeyboardEvent | null>(null);
 
   const hasEscapeHandler = onEscapeKeyDown !== undefined;
   const isTrapped = trapped === true;
@@ -103,7 +104,7 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
       return undefined;
     }
 
-    const active = FocusScopePrimitiveController.getDeepActiveElement(containerRef.current);
+    const active = FocusScopePrimitiveController.resolveReturnFocus(containerRef.current);
     if (active !== null) {
       previousActiveRef.current = active;
       restoreFallbacksRef.current = FocusScopePrimitiveController.captureRestoreFallbacks(active);
@@ -164,78 +165,33 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
     [onEscapeKeyDown],
   );
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (container === null) {
-      return undefined;
-    }
-
-    const handleKeyDown = (event: Event): void => {
-      if (!(event instanceof KeyboardEvent)) {
-        return;
-      }
-
-      if (!isTrapped || event.key !== "Tab") {
-        return;
-      }
-
-      if (!FocusScopePrimitiveController.isTopTrapped(trappedIdRef.current)) {
-        return;
-      }
-
-      const focusables = FocusScopePrimitiveController.getFocusableElements(container);
-      const tabbables = focusables.filter((el) => FocusScopePrimitiveController.isTabbable(el));
-      const first = tabbables[0];
-      const last = tabbables.at(-1);
-      if (first === undefined || last === undefined) {
-        event.preventDefault();
-        container.focus();
-        return;
-      }
-
-      const active = FocusScopePrimitiveController.getDeepActiveElement(container);
-
-      if (active === null || !container.contains(active)) {
-        event.preventDefault();
-        if (event.shiftKey) {
-          last.focus();
-        } else {
-          first.focus();
-        }
-        return;
-      }
-
-      // Wrap whenever no tab stop remains in the travel direction. Comparing against the first /
-      // last *focusable* element missed scopes that begin or end with tabindex="-1" items, and
-      // the browser then moved focus out of the trap.
-      const activeIndex = focusables.indexOf(active);
-
-      if (event.shiftKey) {
-        const hasEarlierStop =
-          activeIndex > 0 &&
-          focusables
-            .slice(0, activeIndex)
-            .some((el) => FocusScopePrimitiveController.isTabbable(el));
-        if (active === container || (activeIndex !== -1 && !hasEarlierStop)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (
-        activeIndex !== -1 &&
-        !focusables
-          .slice(activeIndex + 1)
-          .some((el) => FocusScopePrimitiveController.isTabbable(el))
+  const trapTab = useCallback(
+    (event: KeyboardEvent): void => {
+      const container = containerRef.current;
+      handledTabRef.current = event;
+      if (
+        !isTrapped ||
+        container === null ||
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        !FocusScopePrimitiveController.isTopTrapped(trappedIdRef.current)
       ) {
-        event.preventDefault();
-        first.focus();
+        return;
       }
-    };
-
-    container.addEventListener("keydown", handleKeyDown);
-    return (): void => {
-      container.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isTrapped]);
+      // What is open above the scope, such as a popover, is not in its element.
+      const active = FocusScopePrimitiveController.getDeepActiveElement(container);
+      const isAbove =
+        active !== null &&
+        !container.contains(active) &&
+        overlayStackIdRef.current !== null &&
+        OverlayStackController.isEventInsideOverlayAbove(overlayStackIdRef.current, [active]);
+      if (!isAbove) {
+        FocusScopePrimitiveController.wrapTab(event, container);
+      }
+    },
+    [isTrapped],
+  );
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -264,24 +220,9 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
         return;
       }
 
-      if (event.key === "Tab" && isTrapped && container !== null) {
-        if (!FocusScopePrimitiveController.isTopTrapped(trappedIdRef.current)) {
-          return;
-        }
-        const active = FocusScopePrimitiveController.getDeepActiveElement(container);
-        if (active !== null && container.contains(active)) {
-          return;
-        }
-        event.preventDefault();
-        const tabbables = FocusScopePrimitiveController.getFocusableElements(container).filter(
-          (el) => FocusScopePrimitiveController.isTabbable(el),
-        );
-        if (tabbables.length === 0) {
-          container.focus();
-          return;
-        }
-        const target = event.shiftKey ? tabbables.at(-1) : tabbables[0];
-        target?.focus();
+      // The focus is somewhere outside, or nowhere at all.
+      if (event.key === "Tab" && handledTabRef.current !== event) {
+        trapTab(event);
       }
     };
 
@@ -289,13 +230,15 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
     return (): void => {
       document.removeEventListener("keydown", handleDocumentKeyDown);
     };
-  }, [closeOnEscape, trapped, isTrapped, onEscapeKeyDown]);
+  }, [closeOnEscape, trapTab, trapped, isTrapped, onEscapeKeyDown]);
 
   // Handled where React bubbles the event, and not in a listener on the container, which would run
   // before the handlers of what is open or being edited inside of the scope.
   const handleKeyDownInside = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
     if (event.key === "Escape" && closeOnEscape(event.nativeEvent)) {
       event.stopPropagation();
+    } else if (event.key === "Tab") {
+      trapTab(event.nativeEvent);
     }
   };
 
@@ -306,7 +249,7 @@ export function FocusScopePrimitive(props: FocusScopePrimitiveProps): ReactEleme
 
   return (
     <FocusScopeDepthContext value={depth + 1}>
-      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only reacts to Escape from the controls inside, the element is no control of its own */}
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only reacts to Escape and Tab from the controls inside, the element is no control of its own */}
       <div
         data-testid={testId}
         data-vx-focus-scope={isTrapped ? "trapped" : "free"}

@@ -4,10 +4,34 @@ import { describe, it } from "node:test";
 import { act, createElement, createRef } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { VolouxProvider } from "@voloux/ui/surface";
 
+import { InputModalityController } from "../../../../../dist/core/index.js";
 import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
 import { FocusScopePrimitive } from "../../../../../dist/primitives/components/focus-scope-primitive/index.web.js";
 import { PressablePrimitive } from "../../../../../dist/primitives/components/pressable-primitive/index.web.js";
+
+import type { KeyboardEvent as ReactKeyboardEvent, ReactElement } from "react";
+
+/** A page with a button of its own that opens a dialog. */
+function renderPage(open: boolean): ReactElement {
+  return createElement(
+    VolouxProvider,
+    null,
+    createElement(
+      "button",
+      { type: "button", "data-testid": "open" },
+      createElement("span", { "data-testid": "label" }, "Open"),
+    ),
+    open
+      ? createElement(
+          FocusScopePrimitive,
+          { trapped: true, autoFocus: true, restoreFocus: true, isolateBackground: false },
+          createElement("button", { type: "button", "data-testid": "close" }, "Close"),
+        )
+      : null,
+  );
+}
 
 await describe("FocusScopePrimitive", async () => {
   await it("manages focus with autoFocus, Escape, and Tab trap", () => {
@@ -190,6 +214,53 @@ await describe("FocusScopePrimitive", async () => {
       });
       assert.equal(midTabPrevented, false);
       assert.equal(document.activeElement, stopA);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("gives the focus back to the button that was clicked, which Safari has not focused", () => {
+    const tree = DomTestController.renderWeb(renderPage(false));
+    try {
+      assert.equal(document.activeElement, document.body);
+      DomTestController.dispatchPointer(tree.getByTestId("label"), "pointerdown");
+      tree.rerender(renderPage(true));
+      assert.equal(document.activeElement, tree.getByTestId("close"));
+      tree.rerender(renderPage(false));
+      assert.equal(document.activeElement, tree.getByTestId("open"));
+    } finally {
+      tree.unmount();
+      InputModalityController.resetForTests();
+    }
+  });
+
+  await it("leaves Tab to what handles it inside of the scope", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        FocusScopePrimitive,
+        { trapped: true },
+        createElement("button", { type: "button", "data-testid": "first" }, "First"),
+        createElement("textarea", {
+          "data-testid": "list",
+          onKeyDown: (event: ReactKeyboardEvent) => {
+            // As an editor does that indents a list.
+            event.preventDefault();
+          },
+        }),
+      ),
+    );
+    try {
+      const list = tree.getByTestId("list");
+      list.focus();
+      DomTestController.dispatchKey(list, "Tab");
+      assert.equal(document.activeElement, list);
+      tree.getByTestId("first").focus();
+      DomTestController.dispatchKey(tree.getByTestId("first"), "Tab", { ctrlKey: true });
+      DomTestController.dispatchKey(tree.getByTestId("first"), "Tab", {
+        ctrlKey: true,
+        shiftKey: true,
+      });
+      assert.equal(document.activeElement, tree.getByTestId("first"), "browsers switch their tabs");
     } finally {
       tree.unmount();
     }

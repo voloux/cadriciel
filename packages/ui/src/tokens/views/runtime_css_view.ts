@@ -202,7 +202,8 @@ export class RuntimeCssView extends BaseView<void, string> {
     "  outline-offset: var(--vx-focus-ring-offset, 2px);",
     "  box-shadow: var(--vx-focus-ring-pointer-glow, none);",
     "}",
-    '[data-vx-pressable="true"]:focus-visible, [data-vx-focus-ring]:focus-visible {',
+    // Safari shows no ring when a key moves the focus after a click, for example in a list.
+    '[data-vx-pressable="true"]:focus-visible, [data-vx-focus-ring]:focus-visible, :where([data-vx-modality="keyboard"]) :is([data-vx-pressable="true"], [data-vx-focus-ring]):focus {',
     "  outline-style: var(--vx-focus-ring-line, solid);",
     "  box-shadow: var(--vx-focus-ring-glow, none);",
     "}",
@@ -211,7 +212,7 @@ export class RuntimeCssView extends BaseView<void, string> {
     "  outline-offset: calc(-1 * var(--vx-focus-ring-line-width, var(--vx-focus-ring-width, 2px)));",
     "  box-shadow: none;",
     "}",
-    '[data-vx-focus-ring="inside"]:focus-visible {',
+    '[data-vx-focus-ring="inside"]:focus-visible, :where([data-vx-modality="keyboard"]) [data-vx-focus-ring="inside"]:focus {',
     "  box-shadow: inset 0 0 0 calc(var(--vx-focus-ring-line-width, var(--vx-focus-ring-width, 2px)) + clamp(1px, var(--vx-focus-ring-offset, 2px), var(--vx-focus-ring-width, 2px))) var(--vx-canvas);",
     "}",
     // Browsers also show the ring when a script moves the focus while the mouse is in use, for

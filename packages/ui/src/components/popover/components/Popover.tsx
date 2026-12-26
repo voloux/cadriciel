@@ -104,6 +104,8 @@ export function Popover(props: PopoverProps): ReactElement {
   useLayoutEffect(() => {
     if (isOpen) {
       controller.rememberFocus(triggerRef.current);
+    } else {
+      controller.returnLostFocus(panelRef.current);
     }
   }, [controller, isOpen]);
 
@@ -253,6 +255,12 @@ export function Popover(props: PopoverProps): ReactElement {
               <Box
                 ariaLabel={props.ariaLabel}
                 id={panelId}
+                onBlur={() => {
+                  controller.trackPanelFocus(false);
+                }}
+                onFocus={() => {
+                  controller.trackPanelFocus(true);
+                }}
                 onKeyDown={handlePanelKeyDown}
                 ref={panelRef}
                 role="dialog"

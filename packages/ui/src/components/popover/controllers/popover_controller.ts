@@ -13,7 +13,9 @@ export class PopoverController extends DisclosureController {
   #closeOnEscape = true;
   #onOpenChange: ((open: boolean) => void) | undefined;
   #restoreFocusNode: unknown = null;
+  #triggerNode: unknown = null;
   #focusPanelOnOpen = false;
+  #isFocusInPanel = false;
 
   constructor(modelOrOpen?: PopoverModel | boolean) {
     const model =
@@ -61,6 +63,7 @@ export class PopoverController extends DisclosureController {
 
   /** Call when the panel opens, before focus moves into it. */
   rememberFocus(triggerNode: unknown): void {
+    this.#triggerNode = triggerNode;
     this.#restoreFocusNode = DomInteractionController.resolveReturnFocus(triggerNode);
   }
 
@@ -68,6 +71,26 @@ export class PopoverController extends DisclosureController {
     if (this.isPopoverOpen() && this.#focusPanelOnOpen) {
       this.#focusPanelOnOpen = false;
       DomInteractionController.focusDomElement(panelNode);
+    }
+  }
+
+  trackPanelFocus(isInside: boolean): void {
+    this.#isFocusInPanel = isInside;
+  }
+
+  /** Call once the panel has closed, which a control inside of it or the app may do at any time. */
+  returnLostFocus(panelNode: unknown): void {
+    if (!this.#isFocusInPanel) {
+      return;
+    }
+    this.#isFocusInPanel = false;
+    const active = DomInteractionController.getActiveElement(this.#triggerNode);
+    if (
+      active === null ||
+      active === active.ownerDocument.body ||
+      (DomInteractionController.isHtmlElement(panelNode) && panelNode.contains(active))
+    ) {
+      this.#focusTrigger();
     }
   }
 
@@ -94,7 +117,7 @@ export class PopoverController extends DisclosureController {
     if (isBackward) {
       event.preventDefault();
     }
-    DomInteractionController.restoreFocus(this.#restoreFocusNode);
+    this.#focusTrigger();
   }
 
   handleKeyDown(event: PopoverKeyEvent, onTactile?: () => void): void {
@@ -104,5 +127,13 @@ export class PopoverController extends DisclosureController {
       this.closePopover(onTactile);
       DomInteractionController.focusDomElement(this.#restoreFocusNode);
     }
+  }
+
+  #focusTrigger(): void {
+    // Something else may have had the focus when the panel was opened.
+    const trigger = DomInteractionController.isHtmlElement(this.#triggerNode)
+      ? FocusScopePrimitiveController.getFocusableElements(this.#triggerNode)[0]
+      : undefined;
+    DomInteractionController.restoreFocus(trigger, null, [this.#restoreFocusNode]);
   }
 }

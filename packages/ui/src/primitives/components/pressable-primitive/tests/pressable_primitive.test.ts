@@ -11,6 +11,8 @@ import { PressablePrimitive } from "../../../../../dist/primitives/components/pr
 
 import type { ReactElement } from "react";
 
+import type { PressablePrimitiveProps } from "@voloux/ui/primitives";
+
 function mousePress(type: "pointerdown" | "pointerup"): PointerEvent {
   return new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1 });
 }
@@ -21,6 +23,25 @@ function mouseClick(): MouseEvent {
 
 function readDisabled(button: HTMLElement): readonly [boolean, string | null] {
   return [button.hasAttribute("disabled"), button.getAttribute("aria-disabled")];
+}
+
+function renderLink(disabled: boolean): ReactElement {
+  return createElement(
+    PressablePrimitive,
+    { disabled, href: "/next", testId: "next" },
+    "Next page",
+  );
+}
+
+function readTabIndex(props: Partial<PressablePrimitiveProps>): string | null {
+  const tree = DomTestController.renderWeb(
+    createElement(PressablePrimitive, { testId: "pressed", ...props }, "Press"),
+  );
+  try {
+    return tree.getByTestId("pressed").getAttribute("tabindex");
+  } finally {
+    tree.unmount();
+  }
 }
 
 await describe("PressablePrimitive", async () => {
@@ -81,6 +102,44 @@ await describe("PressablePrimitive", async () => {
       DomTestController.dispatchKey(button, "Enter");
       tree.rerender(renderButton(true));
       assert.deepEqual(readDisabled(button), [false, "true"]);
+    } finally {
+      tree.unmount();
+      InputModalityController.resetForTests();
+    }
+  });
+
+  await it("gives its element a tab index, without which Safari does not focus it", () => {
+    assert.deepEqual(
+      [
+        readTabIndex({}),
+        readTabIndex({ type: "submit" }),
+        readTabIndex({ href: "/next" }),
+        readTabIndex({ href: "/next", render: createElement("a") }),
+        readTabIndex({ tabIndex: -1 }),
+        readTabIndex({ disabled: true }),
+        readTabIndex({ disabled: true, href: "/next" }),
+        // A label leaves the focus to its own control.
+        readTabIndex({ render: createElement("label") }),
+      ],
+      ["0", "0", "0", "0", "-1", null, "-1", null],
+    );
+  });
+
+  await it("keeps the focus on a link that is disabled under it, although it has no address then", () => {
+    InputModalityController.resetForTests("keyboard");
+    const tree = DomTestController.renderWeb(renderLink(false));
+    try {
+      const link = tree.getByTestId("next");
+      act(() => {
+        link.focus();
+      });
+      tree.rerender(renderLink(true));
+      assert.equal(link.getAttribute("href"), null);
+      assert.equal(link.getAttribute("tabindex"), "0", "browsers only focus links with an address");
+      act(() => {
+        link.blur();
+      });
+      assert.equal(link.getAttribute("tabindex"), "-1");
     } finally {
       tree.unmount();
       InputModalityController.resetForTests();

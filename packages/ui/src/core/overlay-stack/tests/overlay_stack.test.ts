@@ -41,6 +41,10 @@ await describe("@voloux/ui/core/overlay-stack", async () => {
       false,
     );
 
+    assert.equal(OverlayStackController.isEventInsideOverlayAbove(modalId, [popoverNode]), true);
+    assert.equal(OverlayStackController.isEventInsideOverlayAbove(modalId, [modalNode]), false);
+    assert.equal(OverlayStackController.isEventInsideOverlayAbove(popoverId, [modalNode]), false);
+
     const escapeEvent = {};
     assert.equal(OverlayStackController.markEscapeHandled(escapeEvent), true);
     assert.equal(OverlayStackController.markEscapeHandled(escapeEvent), false);

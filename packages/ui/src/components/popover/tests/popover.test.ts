@@ -7,6 +7,7 @@ import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import { Button } from "../../../../dist/components/button/index.js";
+import { Modal } from "../../../../dist/components/modal/index.js";
 import {
   Popover,
   PopoverArrowStyleResolver,
@@ -14,6 +15,14 @@ import {
   PopoverModel,
   PopoverOriginStyleResolver,
 } from "../../../../dist/components/popover/index.js";
+
+import type { ReactElement } from "react";
+
+function find(selector: string): HTMLElement {
+  const node = document.querySelector<HTMLElement>(selector);
+  assert.ok(node !== null, selector);
+  return node;
+}
 
 await describe("Popover", async () => {
   await it("toggles floating panel with arrow, closes on Escape and outside press", () => {
@@ -171,6 +180,83 @@ await describe("Popover", async () => {
       });
       DomTestController.dispatchKey(last, "Tab");
       assert.equal(document.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("hands focus back to the trigger when something in the panel closes it", () => {
+    for (const reducedMotion of ["system", "instant"] as const) {
+      const config = { preset: "elevated", motion: { reducedMotion } } as const;
+      const renderPopover = (open: boolean): ReactElement =>
+        createElement(
+          VolouxProvider,
+          { config },
+          createElement(
+            Popover,
+            { trigger: "Filter", open, testId: "filter" },
+            createElement("button", { id: "apply", type: "button" }, "Apply"),
+          ),
+          createElement("button", { id: "other", type: "button" }, "Other"),
+        );
+      const tree = DomTestController.renderWeb(renderPopover(true));
+      try {
+        act(() => {
+          find("#apply").focus();
+        });
+        tree.rerender(renderPopover(false));
+        assert.ok(document.activeElement === find('[data-testid="filter-trigger"]'), reducedMotion);
+
+        // It stays where the user has moved it.
+        tree.rerender(renderPopover(true));
+        act(() => {
+          find("#other").focus();
+        });
+        tree.rerender(renderPopover(false));
+        assert.ok(document.activeElement === find("#other"), reducedMotion);
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
+
+  await it("keeps Tab among its own fields when it is open above a dialog", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Modal,
+          { open: true, title: "Report" },
+          createElement(
+            Popover,
+            { trigger: "Filter", testId: "filter" },
+            createElement("input", { id: "from" }),
+            createElement("input", { id: "to" }),
+          ),
+          createElement("button", { type: "button" }, "Print"),
+        ),
+      ),
+    );
+    try {
+      const trigger = find('[data-testid="filter-trigger"]');
+      act(() => {
+        trigger.click();
+      });
+      const from = find("#from");
+      act(() => {
+        from.focus();
+      });
+      DomTestController.dispatchKey(from, "Tab");
+      assert.ok(document.activeElement === from, "the browser moves the focus on from here");
+      assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+      const to = find("#to");
+      act(() => {
+        to.focus();
+      });
+      DomTestController.dispatchKey(to, "Tab");
+      assert.ok(document.activeElement === trigger, "the browser goes on to the next control");
     } finally {
       tree.unmount();
     }

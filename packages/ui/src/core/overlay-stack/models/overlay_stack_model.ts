@@ -39,11 +39,7 @@ export class OverlayStackModel extends BaseModel<{ readonly count: number }> {
   static getTopmost(): OverlayStackRecord | undefined {
     let top: OverlayStackRecord | undefined;
     for (const entry of OverlayStackModel.#records) {
-      if (
-        top === undefined ||
-        entry.depth > top.depth ||
-        (entry.depth === top.depth && entry.order > top.order)
-      ) {
+      if (top === undefined || OverlayStackModel.#isAbove(entry, top)) {
         top = entry;
       }
     }
@@ -101,6 +97,19 @@ export class OverlayStackModel extends BaseModel<{ readonly count: number }> {
     return false;
   }
 
+  /** Whether the event belongs to an overlay that lies above this one, such as a popover in it. */
+  static isEventInsideOverlayAbove(id: symbol, eventPath: readonly unknown[]): boolean {
+    const own = OverlayStackModel.#records.find((entry) => entry.id === id);
+    return (
+      own !== undefined &&
+      OverlayStackModel.#records.some(
+        (entry) =>
+          OverlayStackModel.#isAbove(entry, own) &&
+          eventPath.some((node) => entry.containsNode?.(node) === true),
+      )
+    );
+  }
+
   static markEscapeHandled(event: object): boolean {
     if (OverlayStackModel.#handledEscapeEvents.has(event)) {
       return false;
@@ -115,6 +124,10 @@ export class OverlayStackModel extends BaseModel<{ readonly count: number }> {
     }
     OverlayStackModel.#handledOutsideEvents.add(event);
     return true;
+  }
+
+  static #isAbove(entry: OverlayStackRecord, other: OverlayStackRecord): boolean {
+    return entry.depth === other.depth ? entry.order > other.order : entry.depth > other.depth;
   }
 
   static getActiveCount(): number {

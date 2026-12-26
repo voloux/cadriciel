@@ -10,6 +10,7 @@ export class InputModalityController extends BaseController<InputModality, Input
   static #lastTouchEndTimestamp = 0;
   static #pointerPosition: { readonly x: number; readonly y: number } | null = null;
   static #isKeyboardActive = false;
+  static #lastPressed: WeakRef<object> | undefined;
 
   constructor(model = new InputModalityModel("keyboard")) {
     super(model);
@@ -44,6 +45,7 @@ export class InputModalityController extends BaseController<InputModality, Input
     InputModalityController.#lastTouchEndTimestamp = 0;
     InputModalityController.#pointerPosition = null;
     InputModalityController.#isKeyboardActive = false;
+    InputModalityController.#lastPressed = undefined;
     InputModalityController.setModality(modality);
   }
 
@@ -56,6 +58,11 @@ export class InputModalityController extends BaseController<InputModality, Input
       return false;
     }
     return nowMs - InputModalityController.#lastTouchEndTimestamp <= windowMs;
+  }
+
+  /** The element that the last press of a pointer has met, or `null`. */
+  static getLastPressed(): unknown {
+    return InputModalityController.#lastPressed?.deref() ?? null;
   }
 
   /** `true` from a key press until the mouse moves, presses, or scrolls. */
@@ -200,6 +207,7 @@ export class InputModalityController extends BaseController<InputModality, Input
     InputModalityController.#lastPointerTimestamp = Date.now();
     InputModalityController.#isKeyboardActive = false;
     if (typeof event === "object" && event !== null) {
+      InputModalityController.#lastPressed = InputModalityController.#getPressed(event);
       const pointerType: unknown = Reflect.get(event, "pointerType");
       if (pointerType === "") {
         InputModalityController.setModality("virtual");
@@ -225,6 +233,15 @@ export class InputModalityController extends BaseController<InputModality, Input
       InputModalityController.setModality("virtual");
     }
   };
+
+  static #getPressed(event: object): WeakRef<object> | undefined {
+    // Its target would be the element around a shadow tree.
+    const getPath: unknown = Reflect.get(event, "composedPath");
+    const path: unknown =
+      typeof getPath === "function" ? Reflect.apply(getPath, event, []) : undefined;
+    const pressed: unknown = Array.isArray(path) ? path[0] : undefined;
+    return typeof pressed === "object" && pressed !== null ? new WeakRef(pressed) : undefined;
+  }
 
   static #getHostDocument(): object | undefined {
     const rawDoc: unknown = Reflect.get(globalThis, "document");

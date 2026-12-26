@@ -398,6 +398,10 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     style?.outline === undefined &&
     style?.outlineStyle === undefined;
   const isLink = href !== undefined;
+  // Safari focuses a button or link that is clicked, and stops there with Tab, only when it has a
+  // tab index. So does every browser with a link whose address is gone because it is disabled.
+  // An app's own element stays as it is, since it may be a label.
+  const ownTabIndex = tabIndex ?? (render === undefined || isLink ? 0 : undefined);
   const shouldExpandHitTarget = expandHitTarget === true || hitSlop !== undefined;
 
   const computedStyle: CSSProperties = useMemo(
@@ -468,7 +472,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       rel: isLink ? computedRel : undefined,
       role,
       style: computedStyle,
-      tabIndex: isNativeDisabled ? -1 : tabIndex,
+      tabIndex: isNativeDisabled ? -1 : ownTabIndex,
       target: isLink ? target : undefined,
       translate,
     };
@@ -516,7 +520,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         rel={computedRel}
         role={role}
         style={computedStyle}
-        tabIndex={isNativeDisabled ? -1 : tabIndex}
+        tabIndex={isNativeDisabled ? -1 : ownTabIndex}
         target={target}
         translate={translate}
       >
@@ -559,7 +563,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     onPointerUp: handlePointerUp,
     role,
     style: computedStyle,
-    tabIndex,
+    tabIndex: isNativeDisabled ? tabIndex : ownTabIndex,
     translate,
   };
 
