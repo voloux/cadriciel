@@ -17,6 +17,7 @@ interface Content {
   readonly description?: ReactNode;
   readonly disabled?: boolean;
   readonly label?: ReactNode;
+  readonly style?: LabeledControlProps["style"];
 }
 
 interface Page {
@@ -91,6 +92,18 @@ function mouse(type: string): MouseEvent {
   return new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1 });
 }
 
+/** Where the element around a control stands whose app gives it this position. */
+function positionWith(position?: "absolute" | "static"): string | undefined {
+  let found: string | undefined;
+  withControl(
+    { label: LINKED, ...(position === undefined ? {} : { style: { position } }) },
+    ({ control }) => {
+      found = control.parentElement?.style.position;
+    },
+  );
+  return found;
+}
+
 await describe("LabeledControl", async () => {
   await it("is one button with its label and description when both are plain text", () => {
     withControl({ label: "Newsletter", description: "Once a week" }, ({ control, find }) => {
@@ -116,6 +129,13 @@ await describe("LabeledControl", async () => {
       assert.equal(control.contains(find("terms")), false);
       assert.equal(nameOf(control), "Terms");
     });
+  });
+
+  await it("stands where the app puts it, and holds the pressed area either way", () => {
+    assert.deepEqual(
+      [positionWith(), positionWith("static"), positionWith("absolute")],
+      ["relative", "relative", "absolute"],
+    );
   });
 
   await it("is used by a press beside the link, and keeps the focus", () => {

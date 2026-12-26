@@ -113,11 +113,13 @@ export function useAnchoredPanel(options: AnchoredPanelOptions): AnchoredPanelPo
   ]);
 
   const sheetMargin = sheetPadding * 2 + (layout.safeArea === "none" ? 0 : safeAreaHeight);
+  // A sheet has the whole window, whatever room there was beside the anchor before.
+  const room = sheet && viewport.height > 0 ? viewport.height - sheetMargin : position.maxHeight;
 
   return {
     isSheet: sheet,
     opensUpward,
-    maxHeight: Math.min(maxHeight, position.maxHeight - (sheet ? sheetMargin : 0)),
+    maxHeight: Math.min(maxHeight, room),
     transformOrigin: position.transformOrigin,
     style,
     onMeasure,

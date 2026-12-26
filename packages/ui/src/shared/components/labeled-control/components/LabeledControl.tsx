@@ -108,6 +108,8 @@ export function LabeledControl(props: LabeledControlProps): ReactElement {
     );
   }
 
+  const hasOwnPosition = style?.position !== undefined && style.position !== "static";
+
   return (
     <Box
       as="span"
@@ -135,7 +137,8 @@ export function LabeledControl(props: LabeledControlProps): ReactElement {
         cursor: control.disabled === true ? "not-allowed" : "pointer",
         userSelect: "none",
         ...style,
-        position: "relative",
+        // The pressed area lies inside of this element.
+        position: hasOwnPosition ? style.position : "relative",
       }}
     >
       <PressTarget

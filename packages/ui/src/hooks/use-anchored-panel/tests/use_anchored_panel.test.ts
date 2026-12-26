@@ -168,6 +168,36 @@ await describe("useAnchoredPanel", async () => {
     assert.equal(sheet.style.position, "fixed");
     assert.equal(sheet.style.bottom, 0);
     assert.ok(sheet.maxHeight < WINDOW_HEIGHT);
+    assert.ok(sheet.maxHeight > WINDOW_HEIGHT * 0.9);
+  });
+
+  await it("gives a sheet the whole window when a phone is turned while a panel is open", () => {
+    const captured: PanelPosition[] = [];
+    const element = (open: boolean, sheet = false): ReactElement =>
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(useAnchoredPanelProbe, {
+          open,
+          options: { offset: 4, sheet },
+          onCapture: (value) => {
+            captured.push(value);
+          },
+        }),
+      );
+    const tree = DomTestController.renderWeb(element(false));
+    try {
+      assert.ok(anchorRef.current !== null);
+      Object.defineProperty(anchorRef.current, "getBoundingClientRect", {
+        value: () => rectOf(100, 400, 200, 40),
+      });
+      tree.rerender(element(true));
+      assert.ok((captured.at(-1)?.maxHeight ?? 0) < WINDOW_HEIGHT * 0.6, "beside the anchor");
+      tree.rerender(element(true, true));
+      assert.ok((captured.at(-1)?.maxHeight ?? 0) > WINDOW_HEIGHT * 0.9);
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("lets presses through while it is inert", () => {
