@@ -2,19 +2,21 @@ import { BaseModel } from "@voloux/ui/core";
 import { ColorSpaceController, ContrastGuardModel } from "@voloux/ui/tokens";
 
 import { hsvToHex } from "../utils/hsv_to_hex.js";
-import { parseHexToHsv } from "../utils/parse_hex_to_hsv.js";
+import { ColorChannelsModel } from "./color_channels_model.js";
 
 import type { OklchColor } from "@voloux/ui/tokens";
 
+import type { ColorChannels } from "../types/color_channels.js";
 import type { ColorDragChannel } from "../types/color_drag_channel.js";
 import type { ColorFocusableControl } from "../types/color_focusable_control.js";
-import type { ColorHsv } from "../types/color_hsv.js";
 import type { ColorPickerState } from "../types/color_picker_state.js";
 
 export class ColorPickerModel extends BaseModel<ColorPickerState> {
   #controlled: boolean;
   #contrastBackground: string;
   #contrastMode: "standard" | "high" | "apca-strict";
+  /** The channels of the last color that was chosen, for when the app hands this color back. */
+  #chosen: { readonly hex: string; readonly channels: ColorChannels } | undefined;
 
   constructor(options: {
     readonly initialHex: string;
@@ -28,6 +30,7 @@ export class ColorPickerModel extends BaseModel<ColorPickerState> {
     const contrastMode = options.contrastMode ?? "standard";
     const derived = ColorPickerModel.#deriveColor(
       options.initialHex,
+      ColorChannelsModel.fromHex(options.initialHex),
       contrastBackground,
       contrastMode,
     );
@@ -64,36 +67,30 @@ export class ColorPickerModel extends BaseModel<ColorPickerState> {
 
   static #deriveColor(
     hex: string,
+    channels: ColorChannels,
     contrastBackground: string,
     contrastMode: "standard" | "high" | "apca-strict",
-  ): {
-    readonly oklch: OklchColor;
-    readonly hsv: ColorHsv;
-    readonly planeHue: number;
-    readonly pureHueHex: string;
-    readonly opaqueCurrentHex: string;
-    readonly contrastWcagRatio: number;
-    readonly contrastApcaLc: number;
-    readonly contrastRating: string;
-  } {
-    const oklch = ColorSpaceController.parseToOklch(hex);
-    const hsv = parseHexToHsv(hex);
-    const planeHue = hsv.s > 0.001 && hsv.v > 0.001 ? hsv.h : oklch.h;
-    const pureHueHex = hsvToHex(planeHue, 1, 1);
-    const opaqueCurrentHex = ColorSpaceController.oklchToSrgbHex({ ...oklch, alpha: 1 });
+  ): Pick<
+    ColorPickerState,
+    | keyof ColorChannels
+    | "contrastApcaLc"
+    | "contrastRating"
+    | "contrastWcagRatio"
+    | "opaqueCurrentHex"
+    | "pureHueHex"
+  > {
     const guard = new ContrastGuardModel(contrastMode);
     const contrastWcagRatio = guard.computeWcagRatio(hex, contrastBackground);
-    const contrastApcaLc = guard.computeApcaLc(hex, contrastBackground);
-    const contrastRating = ColorPickerModel.#resolveContrastRating(contrastWcagRatio);
     return {
-      oklch,
-      hsv,
-      planeHue,
-      pureHueHex,
-      opaqueCurrentHex,
+      ...channels,
+      pureHueHex: hsvToHex(channels.planeHue, 1, 1),
+      opaqueCurrentHex: ColorSpaceController.oklchToSrgbHex({
+        ...ColorSpaceController.parseToOklch(hex),
+        alpha: 1,
+      }),
       contrastWcagRatio,
-      contrastApcaLc,
-      contrastRating,
+      contrastApcaLc: guard.computeApcaLc(hex, contrastBackground),
+      contrastRating: ColorPickerModel.#resolveContrastRating(contrastWcagRatio),
     };
   }
 
@@ -125,6 +122,7 @@ export class ColorPickerModel extends BaseModel<ColorPickerState> {
       }
       const derived = ColorPickerModel.#deriveColor(
         nextHex,
+        this.#resolveChannels(nextHex, prev),
         this.#contrastBackground,
         this.#contrastMode,
       );
@@ -138,29 +136,66 @@ export class ColorPickerModel extends BaseModel<ColorPickerState> {
     });
   }
 
+  #resolveChannels(nextHex: string, prev: ColorPickerState): ColorChannels {
+    if (nextHex === prev.currentHex) {
+      return prev;
+    }
+    return nextHex === this.#chosen?.hex
+      ? this.#chosen.channels
+      : ColorChannelsModel.fromHex(nextHex, prev);
+  }
+
   commitHex(nextHex: string): string | null {
-    if (this.getState().disabled) {
+    const normalized = nextHex.toLowerCase();
+    return this.#commit(normalized, ColorChannelsModel.fromHex(normalized, this.getState()));
+  }
+
+  /**
+   * Moves sliders. The others keep what was chosen for them, also while the color passes grey,
+   * white, black, or a hue with less chroma.
+   */
+  commitChannels(patch: Partial<OklchColor>): string | null {
+    const { oklch, chosenChroma, showAlpha } = this.getState();
+    const chosen: OklchColor = { ...oklch, c: chosenChroma, ...patch };
+    const hex = ColorSpaceController.oklchToSrgbHex(showAlpha ? chosen : { ...chosen, alpha: 1 });
+    const channels = ColorChannelsModel.fromSliders(chosen, hex);
+    return this.#commit(
+      hex,
+      patch.c === undefined ? channels : { ...channels, chosenChroma: channels.oklch.c },
+    );
+  }
+
+  /** Moves the handle in the plane. */
+  commitPlane(saturation: number, brightness: number): string | null {
+    const state = this.getState();
+    const hsv = {
+      h: state.planeHue,
+      s: Math.max(0, Math.min(1, saturation)),
+      v: Math.max(0, Math.min(1, brightness)),
+    };
+    const hex = hsvToHex(hsv.h, hsv.s, hsv.v, state.showAlpha ? state.oklch.alpha : undefined);
+    return this.#commit(hex, ColorChannelsModel.fromPlane(hsv, state));
+  }
+
+  #commit(hex: string, channels: ColorChannels): string | null {
+    const { currentHex, disabled } = this.getState();
+    if (disabled) {
       return null;
     }
-    const normalized = nextHex.toLowerCase();
-    if (!this.#controlled) {
-      const derived = ColorPickerModel.#deriveColor(
-        normalized,
-        this.#contrastBackground,
-        this.#contrastMode,
-      );
-      this.updateState((prev) => ({
-        ...prev,
-        currentHex: normalized,
-        hexDraft: normalized,
-        ...derived,
-      }));
-    } else {
-      this.updateState((prev) =>
-        prev.hexDraft === normalized ? prev : { ...prev, hexDraft: normalized },
-      );
+    this.#chosen = { hex, channels };
+    // An app that keeps the color itself hands it back, unless only a slider has moved.
+    if (this.#controlled && hex !== currentHex) {
+      this.updateState((prev) => (prev.hexDraft === hex ? prev : { ...prev, hexDraft: hex }));
+      return hex;
     }
-    return normalized;
+    const derived = ColorPickerModel.#deriveColor(
+      hex,
+      channels,
+      this.#contrastBackground,
+      this.#contrastMode,
+    );
+    this.updateState((prev) => ({ ...prev, currentHex: hex, hexDraft: hex, ...derived }));
+    return hex;
   }
 
   setHexDraft(hexDraft: string): void {

@@ -30,7 +30,10 @@ import {
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultColorSwatches } from "../constants/default_color_swatches.js";
+import { hueTrack } from "../constants/hue_track.js";
 import { ColorPickerController } from "../controllers/color_picker_controller.js";
+import { resolveChromaTrack } from "../utils/resolve_chroma_track.js";
+import { toHexColor } from "../utils/to_hex_color.js";
 
 import type { ReactElement } from "react";
 
@@ -61,7 +64,10 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const showAlpha = props.showAlpha === true;
   const isControlled = props.value !== undefined;
-  const initialHex = props.defaultValue ?? schemeTokens.ramps.brand.step9;
+  const brandHex = schemeTokens.ramps.brand.step9;
+  const initialHex = toHexColor(props.defaultValue ?? brandHex) ?? brandHex;
+  // An empty form field hands over an empty text.
+  const value = isControlled ? (toHexColor(props.value) ?? initialHex) : undefined;
   const swatches = props.swatches ?? defaultColorSwatches;
   const contrastBackground = props.contrastBackground ?? schemeTokens.canvas;
   const swatchRefs = useRef<unknown[]>([]);
@@ -76,7 +82,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const [state, controller] = useMvcController<ColorPickerState, ColorPickerController>(
     () =>
       new ColorPickerController({
-        initialHex: props.value ?? initialHex,
+        initialHex: value ?? initialHex,
         controlled: isControlled,
         showAlpha,
         disabled: isDisabled,
@@ -86,7 +92,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     (instance) => {
       instance.syncOptions({
         controlled: isControlled,
-        value: props.value,
+        value,
         fallbackHex: initialHex,
         showAlpha,
         disabled: isDisabled,
@@ -580,8 +586,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 borderColor: schemeTokens.borderSubtle,
                 boxSizing: "border-box",
                 backgroundOrigin: "border-box",
-                backgroundImage:
-                  "linear-gradient(to right, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)",
+                backgroundImage: hueTrack,
                 boxShadow: state.focusedControl === "hue" ? focusRingShadow : undefined,
                 outline: "none",
                 touchAction: "pan-y",
@@ -759,7 +764,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 borderColor: schemeTokens.borderSubtle,
                 boxSizing: "border-box",
                 backgroundOrigin: "border-box",
-                backgroundImage: `linear-gradient(to right, #808080, ${opaqueCurrentHex})`,
+                backgroundImage: resolveChromaTrack(oklch, 0.4),
                 boxShadow: state.focusedControl === "chroma" ? focusRingShadow : undefined,
                 outline: "none",
                 touchAction: "pan-y",
