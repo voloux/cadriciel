@@ -18,7 +18,8 @@ import type { NativePointerOptions } from "../types/native_pointer_options.js";
  * dragging where nothing handles a drag, and so does this.
  *
  * React Native itself knows one view that a touch belongs to, its responder. A box asks to be it
- * when it is clicked and when it has captured the finger, which ends the press of a button in it.
+ * when it is clicked and when it has captured the finger, which ends the press of a button in it. A
+ * box that only waits for a drag leaves the press to the button or clicked box around it.
  */
 export class NativePointerController implements NativeTouchNode {
   static readonly #NOWHERE: NodeBounds = {
@@ -51,10 +52,16 @@ export class NativePointerController implements NativeTouchNode {
       TouchActionResolver.claimsBothAxes(this.#options.touchAction),
     onMoveShouldSetResponder: (): boolean => this.#isDragged(),
     // Keeps the scrolling containers of Android, which take a finger without asking, from it.
-    onResponderGrant: (): boolean =>
-      this.#isDragged() || TouchActionResolver.claimsBothAxes(this.#options.touchAction),
+    onResponderGrant: (): boolean => {
+      this.#isResponder = true;
+      return this.#isDragged() || TouchActionResolver.claimsBothAxes(this.#options.touchAction);
+    },
     onResponderRelease: (): void => {
+      this.#isResponder = false;
       this.#isClick = true;
+    },
+    onResponderTerminate: (): void => {
+      this.#isResponder = false;
     },
     onResponderTerminationRequest: (): boolean => !this.#isDragged(),
   };
@@ -64,6 +71,7 @@ export class NativePointerController implements NativeTouchNode {
   #node: unknown = null;
   #lastBounds: NodeBounds | null = null;
   #isClick = false;
+  #isResponder = false;
 
   get touchAction(): string | undefined {
     return this.#options.touchAction;
@@ -127,6 +135,7 @@ export class NativePointerController implements NativeTouchNode {
       const touch = NativeTouchController.open(event.nativeEvent, point);
       touch.enter(this);
       this.#touches.set(touch.pointerId, touch);
+      this.#assignPress(touch);
       const pointerEvent = this.#createEvent(touch, 1, event.nativeEvent);
       // A finger enters a box by touching it, and leaves it by letting go.
       this.#options.onPointerEnter?.(pointerEvent);
@@ -159,10 +168,19 @@ export class NativePointerController implements NativeTouchNode {
         this.#options.onPointerUp?.(pointerEvent);
       }
       this.#options.onPointerLeave?.(pointerEvent);
-      if (isClick && !touch.isDrag && this.#contains(point)) {
+      const isOwnClick = isClick && !touch.isDrag;
+      if ((isOwnClick || touch.isPressOf(this)) && this.#contains(point)) {
         this.#options.onClick?.(pointerEvent);
       }
       this.#touches.delete(touch.pointerId);
+    }
+  }
+
+  #assignPress(touch: NativeTouchController): void {
+    if (this.#options.onClick !== undefined) {
+      touch.takePress(this);
+    } else if (this.#isResponder && this.#touches.size === 1) {
+      touch.passPress();
     }
   }
 

@@ -500,6 +500,17 @@ await describe("ChartSuite", async () => {
     // Assistive technology presses a part without a pointer.
     donut.handleCategoryPress(2);
     assert.equal(donut.getState().hoveredIndex, 2);
+    donut.handleStagePointerLeave();
+    assert.equal(donut.getState().hoveredIndex, null);
+
+    // React Native presses a part first, and then the finger leaves the chart.
+    donut.handleStagePointerDown(pointerAt(first.x, first.y), noCallbacks);
+    donut.handleCategoryPress(0);
+    donut.handleStagePointerEnd(pointerAt(first.x, first.y), noCallbacks);
+    donut.handleStagePointerLeave();
+    assert.equal(donut.getState().hoveredIndex, 0);
+    donut.handleStagePointerLeave();
+    assert.equal(donut.getState().hoveredIndex, null);
   });
 
   await it("puts labels under their marks and leaves out those without room", () => {

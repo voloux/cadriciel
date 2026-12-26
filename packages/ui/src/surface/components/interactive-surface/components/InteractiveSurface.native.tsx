@@ -4,8 +4,10 @@ import { Pressable } from "react-native";
 import {
   NativeFlowContext,
   NativeFlowResolver,
+  composeRefs,
   useControlRegistration,
   useMvcController,
+  useNativePress,
 } from "@voloux/ui/core";
 import { useHaptics } from "@voloux/ui/motion";
 
@@ -77,6 +79,13 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
     }
   }, [isDisabled, onPress]);
 
+  const press = useNativePress({
+    onPress: isDisabled ? undefined : handlePress,
+    onPressIn: handlePressIn,
+    onPressOut: handlePressOut,
+  });
+  const assignRef = useMemo(() => composeRefs(press.attachNode, props.ref), [press, props.ref]);
+
   const { block, style } = props;
   const { frameStyle, outerStyle } = useMemo(() => {
     const split = InteractiveSurfaceController.splitNativeStyles(style);
@@ -129,8 +138,9 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
 
   return (
     <Pressable
-      ref={props.ref}
+      ref={assignRef}
       {...rippleProps}
+      {...press.handlers}
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole={role}
       accessibilityState={accessibilityState}

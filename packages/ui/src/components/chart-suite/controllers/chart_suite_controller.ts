@@ -21,6 +21,8 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
   #brushRange: readonly [number, number] | null = null;
   /** The mark under a press whose click is still to come. */
   #pressedIndex: number | null = null;
+  #isPointerDown = false;
+  #keepsTooltip = false;
   #lastHapticIndex: number | null = null;
   #lastHapticTime = 0;
 
@@ -116,6 +118,8 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
   handleCategoryPress(idx: number): void {
     const pressed = this.#pressedIndex ?? idx;
     this.#pressedIndex = null;
+    // React Native presses the mark before the finger leaves the chart, a browser does afterward.
+    this.#keepsTooltip = this.#isPointerDown;
     this.activateCategoryByIndex(pressed);
   }
 
@@ -145,6 +149,8 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
     if (state.type === "sparkline" || DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
+    this.#isPointerDown = true;
+    this.#keepsTooltip = false;
     const hit = this.#hitTestFromEvent(event);
     this.#pressedIndex = hit?.hitIdx ?? null;
     if (hit === null || !state.scrubbingEnabled) {
@@ -209,6 +215,7 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
+    this.#isPointerDown = false;
     if (this.#dragPointerId === null) {
       return;
     }
@@ -227,6 +234,11 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
 
   handleStagePointerLeave(): void {
     if (this.#dragPointerId !== null) {
+      return;
+    }
+    if (this.#keepsTooltip) {
+      this.#keepsTooltip = false;
+      this.model.setInteractionState({ pointerPos: null });
       return;
     }
     this.#lastHapticIndex = null;

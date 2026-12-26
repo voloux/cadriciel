@@ -1,13 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { createElement } from "react";
+
+import { DomTestController } from "@voloux/test-utils";
+
 import {
+  NativePressController,
   NativeScrollAreaController,
   NativeTouchController,
   TouchActionResolver,
+  useNativePress,
 } from "../../../../dist/core/index.js";
 
-import type { NativeTouchNode } from "../../../../dist/core/index.js";
+import type {
+  NativePress,
+  NativePressActions,
+  NativeTouchNode,
+} from "../../../../dist/core/index.js";
 
 const at = (pageX: number, pageY: number) => ({ identifier: 1, pageX, pageY });
 
@@ -162,6 +172,22 @@ void describe("core/native-touch", async () => {
     assert.equal(touch.isDrag, false);
   });
 
+  await it("gives the press on a box that waits for a drag to the first button around it", () => {
+    const [box, button, outer] = [createBox({ touchAction: "none" }), createBox(), createBox()];
+    const touch = touchOf(box.box);
+    assert.equal(touch.takePress(button.box), false, "it has got the finger itself");
+    touch.passPress();
+    touch.enter(button.box);
+    assert.equal(touch.takePress(button.box), true);
+    assert.equal(touch.takePress(outer.box), false);
+
+    touch.capture(box.box);
+    assert.equal(touch.isPressOf(button.box), true, "nothing has moved yet");
+    touch.move(at(120, 100));
+    touch.release(box.box);
+    assert.equal(touch.isPressOf(button.box), false, "a drag is no press");
+  });
+
   await it("does not lock an area when the view under the finger disappears", () => {
     const { area, changes } = createArea();
     const box = createBox({ touchAction: "none" });
@@ -189,5 +215,115 @@ void describe("core/native-touch", async () => {
     });
     assert.equal(row.canScroll("left"), false, "it is at its end");
     assert.equal(row.canScroll("right"), true);
+  });
+});
+
+/** A `Pressable` of 100 × 50 px at (10, 20), and a finger on a box inside of it. */
+function createButton(isDisabled = false): {
+  readonly calls: string[];
+  readonly press: NativePressController;
+  readonly touchBox: () => NativeTouchController;
+} {
+  const calls: string[] = [];
+  const hears = (name: string) => (): void => {
+    calls.push(name);
+  };
+  const press = new NativePressController();
+  press.attachNode({
+    getBoundingClientRect: () => ({ left: 10, top: 20, width: 100, height: 50 }),
+  });
+  press.syncActions({
+    onPress: isDisabled ? undefined : hears("press"),
+    onPressIn: hears("in"),
+    onPressOut: hears("out"),
+  });
+  return {
+    calls,
+    press,
+    touchBox: () => {
+      const nativeEvent = at(20, 30);
+      const touch = NativeTouchController.open(nativeEvent, nativeEvent);
+      touch.enter({ touchAction: "none" });
+      touch.passPress();
+      press.handlers.onTouchStart({ nativeEvent });
+      return touch;
+    },
+  };
+}
+
+await describe("core NativePressController", async () => {
+  await it("presses a button for a box inside of it that has got the finger", () => {
+    const { calls, press, touchBox } = createButton();
+    touchBox();
+    press.handlers.onTouchMove({ nativeEvent: at(21, 30) });
+    assert.deepEqual(calls, ["in"]);
+    press.handlers.onTouchEnd({ nativeEvent: at(21, 30) });
+    assert.deepEqual(calls, ["in", "out", "press"]);
+  });
+
+  await it("leaves the presses that React Native reports to the button itself", () => {
+    const { calls, press } = createButton();
+    press.handlers.onTouchStart({ nativeEvent: at(20, 30) });
+    press.handlers.onTouchEnd({ nativeEvent: at(20, 30) });
+    assert.equal(calls.length, 0);
+  });
+
+  await it("is not pressed by a finger that leaves it, drags, or scrolls", () => {
+    const { calls, press, touchBox } = createButton();
+    touchBox();
+    press.handlers.onTouchMove({ nativeEvent: at(20, 200) });
+    assert.deepEqual(calls, ["in", "out"]);
+    press.handlers.onTouchMove({ nativeEvent: at(20, 30) });
+    press.handlers.onTouchEnd({ nativeEvent: at(20, 200) });
+    assert.deepEqual(calls.splice(0), ["in", "out", "in", "out"]);
+
+    const touch = touchBox();
+    touch.capture({});
+    touch.move(at(40, 30));
+    press.handlers.onTouchMove({ nativeEvent: at(40, 30) });
+    press.handlers.onTouchEnd({ nativeEvent: at(40, 30) });
+    assert.deepEqual(calls.splice(0), ["in", "out"]);
+
+    press.cancelTouch(touchBox());
+    press.handlers.onTouchEnd({ nativeEvent: at(20, 30) });
+    touchBox();
+    press.handlers.onTouchCancel();
+    press.handlers.onTouchEnd({ nativeEvent: at(20, 30) });
+    assert.deepEqual(calls, ["in", "out", "in", "out"]);
+  });
+
+  await it("leaves the press to the button around it while it is disabled", () => {
+    const { calls, touchBox } = createButton(true);
+    const around = {};
+    assert.equal(touchBox().takePress(around), true);
+    assert.equal(calls.length, 0);
+  });
+
+  await it("does what the button does after its last render", () => {
+    const calls: string[] = [];
+    const presses: NativePress[] = [];
+    const useProbe = (actions: NativePressActions): null => {
+      presses.push(useNativePress(actions));
+      return null;
+    };
+    const draw = (name: string) =>
+      createElement(useProbe, {
+        onPress: () => {
+          calls.push(name);
+        },
+      });
+    const tree = DomTestController.renderWeb(draw("first"));
+    try {
+      tree.rerender(draw("second"));
+      const [press, next] = presses;
+      assert.ok(press !== undefined && press === next, "the handlers stay the same");
+      const nativeEvent = at(20, 30);
+      NativeTouchController.open(nativeEvent, nativeEvent).passPress();
+      press.handlers.onTouchStart({ nativeEvent });
+      press.handlers.onTouchEnd({ nativeEvent });
+      assert.deepEqual(calls, ["second"]);
+    } finally {
+      tree.unmount();
+    }
   });
 });

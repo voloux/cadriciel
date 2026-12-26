@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { NativePressController } from "../../../../../dist/core/index.js";
 import { NativePointerController } from "../../../../../dist/primitives/components/box/controllers/native_pointer_controller.js";
 import { DragOwnershipController } from "../../../../../dist/primitives/index.web.js";
 
+import type { NativeTouchEvent } from "../../../../../dist/core/index.js";
 import type { BoxPointerEvent } from "../../../../../dist/primitives/index.web.js";
 
 type TouchKind = "onTouchStart" | "onTouchMove" | "onTouchEnd" | "onTouchCancel";
@@ -38,9 +40,13 @@ function createBox(options: Parameters<NativePointerController["syncOptions"]>[0
   return { box, heard };
 }
 
-/** Sends a touch event to boxes, from the innermost one outward, as React Native does. */
+interface TouchTarget {
+  readonly handlers: Readonly<Record<TouchKind, (event: NativeTouchEvent) => void>>;
+}
+
+/** Sends a touch event to views, from the innermost one outward, as React Native does. */
 function send(
-  boxes: readonly NativePointerController[],
+  boxes: readonly TouchTarget[],
   kind: TouchKind,
   pageX: number,
   pageY: number,
@@ -189,6 +195,44 @@ void describe("primitives NativePointerController", async () => {
     const { box } = createBox({ touchAction: "none" });
     assert.equal(box.handlers.onStartShouldSetResponder(), true);
     assert.equal(box.handlers.onResponderGrant(), true);
+  });
+
+  await it("leaves a tap to the button or clicked box around it while it waits for a drag", () => {
+    const calls: string[] = [];
+    const track = createBox({
+      onPointerMove: (event) => {
+        event.currentTarget?.setPointerCapture?.(event.pointerId ?? 0);
+      },
+      touchAction: "none",
+    });
+    const row = createBox({
+      onClick: () => {
+        calls.push("click");
+      },
+    });
+    const button = new NativePressController();
+    button.syncActions({
+      onPress: () => {
+        calls.push("press");
+      },
+    });
+    const release = (views: readonly TouchTarget[], toX: number): readonly string[] => {
+      track.box.handlers.onResponderGrant();
+      send(views, "onTouchStart", 20, 30);
+      send(views, "onTouchMove", toX, 30);
+      track.box.handlers.onResponderRelease();
+      send(views, "onTouchEnd", toX, 30);
+      return calls.splice(0);
+    };
+    assert.deepEqual(release([track.box, button, row.box], 21), ["press"]);
+    assert.deepEqual(release([track.box, row.box], 21), ["click"]);
+    assert.deepEqual(release([track.box, button], 60), []);
+    assert.deepEqual(release([track.box, row.box], 60), []);
+
+    // The finger was on a button inside of the track, so React Native presses that one.
+    send([track.box, row.box], "onTouchStart", 20, 30);
+    send([track.box, row.box], "onTouchEnd", 20, 30);
+    assert.equal(calls.length, 0);
   });
 
   await it("ends when the system takes the touch away", () => {

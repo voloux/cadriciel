@@ -89,9 +89,11 @@ export {
   NativeOverlayOutlet,
 } from "./native-overlay/index.js";
 export {
+  NativePressController,
   NativeScrollAreaController,
   NativeTouchController,
   TouchActionResolver,
+  useNativePress,
   useNativeScrollArea,
 } from "./native-touch/index.js";
 export { OtpController, OtpModel } from "./otp/index.js";
@@ -224,6 +226,9 @@ export type {
   NativeOverlayState,
 } from "./native-overlay/index.js";
 export type {
+  NativePress,
+  NativePressActions,
+  NativePressHandlers,
   NativeScrollArea,
   NativeScrollAreaHandlers,
   NativeTouchEvent,

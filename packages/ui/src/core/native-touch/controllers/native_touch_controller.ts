@@ -23,6 +23,8 @@ export class NativeTouchController {
   readonly #nodes: NativeTouchNode[] = [];
   #point: NativeTouchPoint;
   #captor: NativeTouchNode | null = null;
+  #presser: NativeTouchNode | null = null;
+  #isPressPassed = false;
   #outcome: "undecided" | "drag" | "scroll" = "undecided";
 
   constructor(point: NativeTouchPoint) {
@@ -79,6 +81,30 @@ export class NativeTouchController {
     }
   }
 
+  /**
+   * Leaves the press to whoever takes it first among the views around. React Native gives a finger
+   * to one view alone, so a box that waits for a drag would keep it from the button around the
+   * box.
+   */
+  passPress(): void {
+    this.#isPressPassed = true;
+  }
+
+  /** Gives a button the press that a box inside of it has passed on, if there is one. */
+  takePress(node: NativeTouchNode): boolean {
+    if (!this.#isPressPassed) {
+      return false;
+    }
+    this.#isPressPassed = false;
+    this.#presser = node;
+    return true;
+  }
+
+  /** Whether the finger still presses the button that has taken the press. A drag ends it. */
+  isPressOf(node: NativeTouchNode): boolean {
+    return this.#presser === node;
+  }
+
   /** The views under the finger, from the innermost one outward, as the event of a browser. */
   composedPath(): readonly NativeTouchNode[] {
     return this.#nodes;
@@ -101,7 +127,7 @@ export class NativeTouchController {
     } else {
       this.#outcome = "drag";
     }
-    this.#updateAreas();
+    this.#settle();
   }
 
   /** Gives the finger to a box: nothing scrolls, and nothing inside of the box hears of it. */
@@ -111,7 +137,7 @@ export class NativeTouchController {
     }
     this.#captor = node;
     this.#cancel(this.#nodes.slice(0, Math.max(0, this.#nodes.indexOf(node))));
-    this.#updateAreas();
+    this.#settle();
   }
 
   release(node: NativeTouchNode): void {
@@ -154,6 +180,14 @@ export class NativeTouchController {
     for (const node of nodes) {
       node.cancelTouch?.(this);
     }
+  }
+
+  /** Applies what the finger does from now on. */
+  #settle(): void {
+    if (this.isDrag || this.#outcome === "scroll") {
+      this.#presser = null;
+    }
+    this.#updateAreas();
   }
 
   #updateAreas(): void {

@@ -201,6 +201,10 @@ declare module "react-native" {
     readonly onBlur?: (() => void) | undefined;
     readonly onHoverIn?: (() => void) | undefined;
     readonly onHoverOut?: (() => void) | undefined;
+    readonly onTouchStart?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchMove?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchEnd?: ((event: GestureResponderEvent) => void) | undefined;
+    readonly onTouchCancel?: ((event: GestureResponderEvent) => void) | undefined;
     readonly children?: ReactNode | ((state: PressableStateCallbackType) => ReactNode) | undefined;
   }
 

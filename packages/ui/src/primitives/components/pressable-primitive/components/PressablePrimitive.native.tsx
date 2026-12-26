@@ -1,7 +1,12 @@
 import { useCallback, useContext, useMemo } from "react";
 import { Linking, Pressable } from "react-native";
 
-import { NativeFlowContext, useControlRegistration } from "@voloux/ui/core";
+import {
+  NativeFlowContext,
+  composeRefs,
+  useControlRegistration,
+  useNativePress,
+} from "@voloux/ui/core";
 import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
@@ -109,6 +114,13 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     }
   }, [isEffectivelyDisabled, onLongPress]);
 
+  const press = useNativePress({
+    onPress: isEffectivelyDisabled ? undefined : handlePress,
+    onPressIn: handlePressIn,
+    onPressOut: handlePressOut,
+  });
+  const assignRef = useMemo(() => composeRefs(press.attachNode, ref), [press, ref]);
+
   const surfaceVariables = useSurfaceVariables();
   const flow = useContext(NativeFlowContext);
   const nativeStyle = useMemo<ViewStyle | undefined>(
@@ -129,6 +141,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   return (
     <Pressable
+      {...press.handlers}
       accessibilityLabel={a11y.accessibilityLabel}
       accessibilityLabelledBy={ariaLabelledBy?.split(" ")}
       accessibilityRole={accessibilityRole}
@@ -144,7 +157,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       onPress={handlePress}
       onPressIn={onPressIn !== undefined ? handlePressIn : undefined}
       onPressOut={onPressOut !== undefined ? handlePressOut : undefined}
-      ref={ref}
+      ref={assignRef}
       style={nativeStyle}
       testID={testId}
     >

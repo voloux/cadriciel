@@ -389,6 +389,7 @@ export function ClipboardRoot({ children }: { readonly children: React.ReactNode
 Boxes get the same pointer events as on the web: they bubble, know where the box is, and can be captured. A finger scrolls while something under it can still scroll that way, unless a control handles the drag itself.
 
 - **Scroll areas:** React Native lets a `ScrollView` move along while a control inside is dragged. `ScrollArea`, `ScrollViewPrimitive`, and boxes with `overflow: "auto"` stop doing so by themselves. Put `useNativeScrollArea` from `@voloux/ui/core` on a `ScrollView` or `FlatList` of your own that contains a `Slider`, a `SignaturePad`, or anything else that is dragged.
+- **Presses:** React Native gives a finger to one view alone, so a control that is dragged in every direction keeps it from the `Pressable` around it. All components are still pressed there. Put `useNativePress` from `@voloux/ui/core` on a `Pressable` of your own.
 - **Tooltips and hover cards** open while a finger rests on their trigger, as in a browser on a phone.
 - **Reordering:** Before React Native 0.82, lists, boards, and weeks do not scroll by themselves while an item is dragged at their edge.
 
