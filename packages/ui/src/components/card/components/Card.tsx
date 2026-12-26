@@ -17,7 +17,11 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ComponentTokenOverrideResolver, PressTarget } from "../../../shared/index.js";
+import {
+  ComponentTokenOverrideResolver,
+  PressTarget,
+  readNodeText,
+} from "../../../shared/index.js";
 import { CardController } from "../controllers/card_controller.js";
 import { CardStyleResolver } from "../styles/card_style_resolver.js";
 import { isStackElement } from "../utils/is_stack_element.js";
@@ -243,6 +247,7 @@ export function Card(props: CardProps): ReactElement {
           ariaLabelledBy={props.header !== undefined ? headerId : contentId}
           ariaPressed={props.selected}
           disabled={isDisabled}
+          labelText={readNodeText(props.header ?? props.children)}
           onBlur={() => {
             controller.handleBlur();
           }}

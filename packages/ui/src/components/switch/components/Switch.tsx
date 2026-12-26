@@ -2,7 +2,7 @@ import { useCallback, useContext, useId, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePressMotion, useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import { Box, Icon } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   useColorScheme,
@@ -17,7 +17,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   BorderStyleResolver,
   FirstLineStyleResolver,
-  FontWeightStyleResolver,
+  LabeledControl,
 } from "../../../shared/index.js";
 import {
   FormFieldContext,
@@ -207,20 +207,23 @@ export function Switch(props: SwitchProps): ReactElement {
     thumbRadius = 0;
   }
 
-  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const firstLineHeight =
     props.label === undefined ? tokens.typography.sm.lineHeight : metrics.lineHeight;
 
   return (
-    <PressablePrimitive
+    <LabeledControl
       ariaChecked={isChecked}
       ariaDescribedBy={descriptionId}
       ariaErrorMessage={isInvalid ? formField.errorId : undefined}
       ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={props.ariaLabel}
       ariaRequired={isRequired ? true : undefined}
+      description={props.description}
+      descriptionId={generatedDescriptionId}
       disabled={isEffectivelyDisabled}
       id={props.id ?? formField?.fieldId}
+      label={props.label}
+      labelSize={metrics}
       onBlur={handleBlur}
       onFocus={handleFocus}
       onHoverIn={handleHoverIn}
@@ -234,9 +237,7 @@ export function Switch(props: SwitchProps): ReactElement {
       ref={props.ref}
       role="switch"
       style={rootStyle}
-      suppressDefaultFocusRing
       testId={props.testId}
-      type="button"
     >
       <Box
         as="span"
@@ -246,6 +247,7 @@ export function Switch(props: SwitchProps): ReactElement {
         onPointerMove={handleTrackPointerMove}
         onPointerUp={handleTrackPointerEnd}
         style={{
+          position: "relative",
           display: "inline-flex",
           flexShrink: 0,
           touchAction: dragEnabled ? "none" : undefined,
@@ -332,47 +334,6 @@ export function Switch(props: SwitchProps): ReactElement {
           </Box>
         </SurfaceFrame>
       </Box>
-
-      {props.label !== undefined || props.description !== undefined ? (
-        <Box
-          as="span"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            flexShrink: 1,
-            gap: tokens.spacing["0.5"] ?? 2,
-          }}
-        >
-          {props.label !== undefined ? (
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily,
-                fontSize: metrics.fontSize,
-                lineHeight: `${String(metrics.lineHeight)}px`,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.foreground,
-              }}
-            >
-              {props.label}
-            </TextPrimitive>
-          ) : null}
-          {props.description !== undefined ? (
-            <TextPrimitive
-              as="span"
-              id={generatedDescriptionId}
-              style={{
-                fontFamily,
-                fontSize: tokens.typography.sm.fontSize,
-                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
-              }}
-            >
-              {props.description}
-            </TextPrimitive>
-          ) : null}
-        </Box>
-      ) : null}
-    </PressablePrimitive>
+    </LabeledControl>
   );
 }

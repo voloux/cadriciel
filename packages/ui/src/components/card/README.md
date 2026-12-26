@@ -51,5 +51,5 @@ _Source: `packages/ui/src/components/card/types/card_props.ts`._
 
 - **Architecture and state:** Separates state in `CardModel`, behavior in `CardController`, and style resolution in `CardStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.card`, `config.defaults.tokens`, `config.geometry.concentricRadius`, `config.geometry.concentricRadiusFloor`, `config.interaction.focusRing`, `config.interaction.hover` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** A pressable card has one button behind its content, named by `ariaLabel`, the header, or else the body. React Native on iOS cannot name a button after other text, so set `ariaLabel` there. Controls inside the card stay separate, so screen readers and the keyboard reach them.
+- **Accessibility and keyboard support:** A pressable card has one button behind its content, named by `ariaLabel`, the header, or else the body. React Native on iOS reads the text that you pass in the header or body; when a component draws it, set `ariaLabel` there. Controls inside the card stay separate, so screen readers and the keyboard reach them.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

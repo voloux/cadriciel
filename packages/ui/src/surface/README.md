@@ -37,7 +37,7 @@ import {
 | `ThemeInitScriptView`          | View                                          |
 | `ThemeModel`                   | Model                                         |
 | `VolouxContext`                | React context                                 |
-| Additional exports             | 23 additional symbols in the subsystem barrel |
+| Additional exports             | 24 additional symbols in the subsystem barrel |
 
 _Source: `packages/ui/src/surface/index.web.ts`._
 

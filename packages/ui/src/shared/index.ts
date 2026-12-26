@@ -1,5 +1,6 @@
 export { AnchoredPanel } from "./components/anchored-panel/index.js";
 export { IconSlot, IconSlotController, IconSlotModel } from "./components/icon-slot/index.js";
+export { LabeledControl, LabeledControlController } from "./components/labeled-control/index.js";
 export { MinimumWidth } from "./components/minimum-width/index.js";
 export { NoJitterLabel } from "./components/no-jitter-label/index.js";
 export { PressTarget } from "./components/press-target/index.js";
@@ -54,9 +55,15 @@ export { CodeTokenizer } from "./utils/code_tokenizer.js";
 export { countFittingItems } from "./utils/count_fitting_items.js";
 export { estimateWordWidth } from "./utils/estimate_word_width.js";
 export { findClosestNodeIndex } from "./utils/find_closest_node_index.js";
+export { hasElements } from "./utils/has_elements.js";
+export { readNodeText } from "./utils/read_node_text.js";
 
 export type { AnchoredPanelProps } from "./components/anchored-panel/index.js";
 export type { IconSlotProps, IconSlotState } from "./components/icon-slot/index.js";
+export type {
+  LabeledControlHandlers,
+  LabeledControlProps,
+} from "./components/labeled-control/index.js";
 export type { MinimumWidthProps } from "./components/minimum-width/index.js";
 export type { PressTargetProps } from "./components/press-target/index.js";
 export type { TextSlotProps, TextSlotState } from "./components/text-slot/index.js";

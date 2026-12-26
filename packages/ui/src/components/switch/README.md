@@ -46,5 +46,5 @@ _Source: `packages/ui/src/components/switch/types/switch_props.ts`._
 - **Configuration integration:** Reads `config.defaults.switch`, `config.interaction.focusRing`, `config.interaction.gestures`, `config.interaction.press`, `config.surface.elevation`, `config.typography.fontFamily` from the active `VolouxProvider` context.
 - **Size and alignment:** Follows `config.typography.baseSize`. Beside a label with a description, the switch stands on the first line. A label alone is centered; for a long one that wraps, `style={{ alignItems: "flex-start" }}` puts the switch on its first line.
 - **Links in labels:** `label` and `description` may hold links and other controls. Pressing one of them does not change the switch.
-- **Accessibility and keyboard support:** Automatically exposes `role="switch"`.
+- **Accessibility and keyboard support:** Automatically exposes `role="switch"`, named by `ariaLabel`, by its own `label`, or else by the label of its `FormField`. Links and other controls in the label or description stay separate, so screen readers and the keyboard reach them.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

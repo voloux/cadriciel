@@ -17,11 +17,17 @@ await describe("PressTarget", async () => {
       createElement(
         "div",
         null,
-        createElement(PressTarget, { ariaLabelledBy: "title", onPress, testId: "titled" }),
+        createElement(PressTarget, {
+          ariaLabelledBy: "title",
+          labelText: "Report",
+          onPress,
+          testId: "titled",
+        }),
         createElement(PressTarget, {
           ariaLabel: "Open report",
           ariaLabelledBy: "title",
           disabled: true,
+          labelText: "Report",
           onPress,
           testId: "labeled",
         }),
@@ -33,6 +39,8 @@ await describe("PressTarget", async () => {
       assert.equal(titled.tagName, "BUTTON");
       assert.equal(titled.style.position, "absolute");
       assert.equal(titled.getAttribute("aria-labelledby"), "title");
+      // Where a control cannot point to the title, it still says the same.
+      assert.equal(titled.getAttribute("aria-label"), "Report");
 
       // `aria-labelledby` would win over a label the app chose itself.
       const labeled = tree.getByTestId("labeled");

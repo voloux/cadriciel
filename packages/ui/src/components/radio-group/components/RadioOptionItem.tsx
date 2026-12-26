@@ -1,5 +1,6 @@
+import { useId } from "react";
+
 import { MotionView, usePressMotion } from "@voloux/ui/motion";
-import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TextScaleResolver } from "@voloux/ui/tokens";
 
@@ -7,7 +8,7 @@ import {
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   FirstLineStyleResolver,
-  FontWeightStyleResolver,
+  LabeledControl,
 } from "../../../shared/index.js";
 
 import type { ReactElement } from "react";
@@ -45,6 +46,7 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
     setItemRef,
   } = itemProps;
 
+  const descriptionId = useId();
   const pressMotion = usePressMotion({
     pressed: isPressed,
     hovered: isHovered,
@@ -68,7 +70,6 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
 
   const radioSize = TextScaleResolver.resolve(tokens, 20);
   const cardPadding = tokens.spacing["3"] ?? 12;
-  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const radioDot = (
     <MotionView
@@ -123,49 +124,15 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
     </MotionView>
   );
 
-  const labelContent = (
-    <Box
-      as="span"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        flexShrink: 1,
-        gap: tokens.spacing["0.5"] ?? 2,
-        ...FirstLineStyleResolver.resolveText(tokens.typography.md.lineHeight, radioSize),
-      }}
-    >
-      <TextPrimitive
-        as="span"
-        style={{
-          fontFamily,
-          fontSize: tokens.typography.md.fontSize,
-          lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-          fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-          color: schemeTokens.foreground,
-        }}
-      >
-        {option.label}
-      </TextPrimitive>
-      {option.description !== undefined ? (
-        <TextPrimitive
-          as="span"
-          style={{
-            fontFamily,
-            fontSize: tokens.typography.sm.fontSize,
-            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-            color: schemeTokens.foregroundMuted,
-          }}
-        >
-          {option.description}
-        </TextPrimitive>
-      ) : null}
-    </Box>
-  );
-
   const pressable = (
-    <PressablePrimitive
+    <LabeledControl
       ariaChecked={isSelected}
+      ariaDescribedBy={option.description !== undefined ? descriptionId : undefined}
+      description={option.description}
+      descriptionId={descriptionId}
       disabled={isItemDisabled}
+      label={option.label}
+      labelSize={tokens.typography.md}
       onBlur={onBlur}
       onFocus={onFocus}
       onHoverIn={onHoverIn}
@@ -198,14 +165,12 @@ export function RadioOptionItem(itemProps: RadioOptionItemProps): ReactElement {
         width: variant === "card" ? "100%" : undefined,
         boxSizing: "border-box",
       }}
-      suppressDefaultFocusRing
       tabIndex={isTabTarget ? 0 : -1}
       testId={itemTestId}
-      type="button"
+      textStyle={FirstLineStyleResolver.resolveText(tokens.typography.md.lineHeight, radioSize)}
     >
       {radioDot}
-      {labelContent}
-    </PressablePrimitive>
+    </LabeledControl>
   );
 
   if (variant === "card") {

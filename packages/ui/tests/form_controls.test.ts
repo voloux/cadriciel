@@ -350,6 +350,32 @@ await describe("form controls in a FormField", async () => {
     assert.deepEqual(wrong, []);
   });
 
+  await it("names a control by its own label, and by the label of the field when it has none", () => {
+    for (const control of [Checkbox, Switch]) {
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          null,
+          createElement(
+            FormField,
+            { fieldId: "own", label: "Terms" },
+            createElement(control, { label: "I agree" }),
+          ),
+          createElement(FormField, { fieldId: "none", label: "Sound" }, createElement(control)),
+        ),
+      );
+      try {
+        const [own, none] = ["own", "none"].map((id) => tree.query(`[id="${id}"][aria-checked]`));
+        const labelId = own?.getAttribute("aria-labelledby") ?? "";
+        assert.equal(tree.query(`[id="${labelId}"]`)?.textContent, "I agree");
+        assert.equal(none?.getAttribute("aria-labelledby"), null);
+        assert.equal(tree.query('label[for="none"]')?.textContent, "Sound");
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
+
   await it("keeps the fields inside other components out of the field around them", () => {
     const wrong: string[] = [];
     for (const [name, element] of Object.entries({

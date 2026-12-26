@@ -44,6 +44,34 @@ const readGroup = (props: Partial<CheckboxGroupProps>): readonly string[] => {
   }
 };
 
+/** Opacity of a disabled option together with everything around it. */
+const readDisabledOpacity = (variant: CheckboxGroupProps["variant"]): number => {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { interaction: { disabledOpacity: 0.5 } } },
+      createElement(CheckboxGroup, {
+        label: "News",
+        options: [{ value: "a", label: "Weekly", disabled: true }],
+        testId: "news",
+        variant,
+      }),
+    ),
+  );
+  try {
+    let opacity = 1;
+    let element: HTMLElement | null = tree.getByTestId("news-option-a");
+    while (element !== null) {
+      const own = element.style.opacity;
+      opacity *= own === "" ? 1 : Number(own);
+      element = element.parentElement;
+    }
+    return opacity;
+  } finally {
+    tree.unmount();
+  }
+};
+
 await describe("CheckboxGroup", async () => {
   await it("orchestrates multi-select and select-all tri-state", () => {
     const snapshots: Array<readonly string[]> = [];
@@ -212,6 +240,11 @@ await describe("CheckboxGroup", async () => {
     controller.toggleOption("b");
     assert.deepEqual(controller.getState().values, ["c", "a"]);
     assert.equal(snapshots.length, 2);
+  });
+
+  await it("fades a disabled option once, also in a card", () => {
+    assert.equal(readDisabledOpacity(undefined), 0.5);
+    assert.equal(readDisabledOpacity("card"), 0.5);
   });
 
   await it("keeps the same distance to its label as a radio group", () => {

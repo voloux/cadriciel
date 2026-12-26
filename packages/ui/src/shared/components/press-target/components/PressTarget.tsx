@@ -5,24 +5,20 @@ import type { ReactElement } from "react";
 import type { PressTargetProps } from "../types/press_target_props.js";
 
 /**
- * The button of a pressable card. It lies behind the content instead of around it, because a screen
- * reader treats everything inside a button as plain text and would hide the card's own controls.
+ * The button of a pressable card, or the control of a label with links. It lies behind the content
+ * instead of around it, because a screen reader treats everything inside a button as plain text and
+ * would hide the controls in there.
  *
  * Place it first in a positioned container, give the content `position: "relative"`, and draw the
  * focus ring on the container.
  */
 export function PressTarget(props: PressTargetProps): ReactElement {
+  const { ariaLabel, ariaLabelledBy, labelText, ...target } = props;
   return (
     <PressablePrimitive
-      ariaLabel={props.ariaLabel}
-      ariaLabelledBy={props.ariaLabel === undefined ? props.ariaLabelledBy : undefined}
-      ariaPressed={props.ariaPressed}
-      disabled={props.disabled}
-      onBlur={props.onBlur}
-      onFocus={props.onFocus}
-      onPress={props.onPress}
-      onPressIn={props.onPressIn}
-      onPressOut={props.onPressOut}
+      {...target}
+      ariaLabel={ariaLabel ?? labelText}
+      ariaLabelledBy={ariaLabel === undefined ? ariaLabelledBy : undefined}
       style={{
         position: "absolute",
         top: 0,
@@ -35,7 +31,6 @@ export function PressTarget(props: PressTargetProps): ReactElement {
         outline: "none",
       }}
       suppressDefaultFocusRing
-      testId={props.testId}
       type="button"
     />
   );

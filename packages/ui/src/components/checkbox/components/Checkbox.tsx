@@ -2,14 +2,14 @@ import { useCallback, useContext, useId, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { MotionView, useHaptics, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
+import { Icon, VectorCanvas } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
   BorderStyleResolver,
   FirstLineStyleResolver,
-  FontWeightStyleResolver,
+  LabeledControl,
 } from "../../../shared/index.js";
 import {
   FormFieldContext,
@@ -142,19 +142,22 @@ export function Checkbox(props: CheckboxProps): ReactElement {
   );
   const ariaChecked: boolean | "mixed" = isIndeterminate ? "mixed" : isChecked;
   const indicatorRadius = Math.min(tokens.radii.xs, Math.round(indicatorSize * 0.25));
-  const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   return (
-    <PressablePrimitive
+    <LabeledControl
       ariaChecked={ariaChecked}
       ariaDescribedBy={descriptionId}
       ariaErrorMessage={isInvalid ? formField.errorId : undefined}
       ariaInvalid={isInvalid ? true : undefined}
       ariaLabel={props.ariaLabel}
       ariaRequired={isRequired ? true : undefined}
+      description={props.description}
+      descriptionId={generatedDescriptionId}
       disabled={isDisabled}
       expandHitTarget={props.label === undefined && props.description === undefined}
       id={props.id ?? formField?.fieldId}
+      label={props.label}
+      labelSize={typo}
       onBlur={() => {
         handleBlur();
         formField?.notifyBlur();
@@ -168,9 +171,12 @@ export function Checkbox(props: CheckboxProps): ReactElement {
       ref={props.ref}
       role="checkbox"
       style={rootStyle}
-      suppressDefaultFocusRing
       testId={props.testId}
-      type="button"
+      textStyle={
+        props.description !== undefined
+          ? FirstLineStyleResolver.resolveText(firstLineHeight, indicatorSize)
+          : undefined
+      }
     >
       <MotionView
         opacity={pressMotion.opacity}
@@ -243,50 +249,6 @@ export function Checkbox(props: CheckboxProps): ReactElement {
           ) : null}
         </SurfaceFrame>
       </MotionView>
-
-      {props.label !== undefined || props.description !== undefined ? (
-        <Box
-          as="span"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            flexShrink: 1,
-            gap: tokens.spacing["0.5"] ?? 2,
-            ...(props.description !== undefined
-              ? FirstLineStyleResolver.resolveText(firstLineHeight, indicatorSize)
-              : undefined),
-          }}
-        >
-          {props.label !== undefined ? (
-            <TextPrimitive
-              as="span"
-              style={{
-                fontFamily,
-                fontSize: typo.fontSize,
-                lineHeight: `${String(typo.lineHeight)}px`,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
-                color: schemeTokens.foreground,
-              }}
-            >
-              {props.label}
-            </TextPrimitive>
-          ) : null}
-          {props.description !== undefined ? (
-            <TextPrimitive
-              as="span"
-              id={generatedDescriptionId}
-              style={{
-                fontFamily,
-                fontSize: tokens.typography.sm.fontSize,
-                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                color: schemeTokens.foregroundMuted,
-              }}
-            >
-              {props.description}
-            </TextPrimitive>
-          ) : null}
-        </Box>
-      ) : null}
-    </PressablePrimitive>
+    </LabeledControl>
   );
 }

@@ -104,7 +104,14 @@ export function CheckboxCardItem(cardProps: CheckboxCardItemProps): ReactElement
             onCheckedChange={() => {
               onToggle(option.value);
             }}
-            style={{ alignItems: "flex-start", width: "100%", padding, boxSizing: "border-box" }}
+            style={{
+              alignItems: "flex-start",
+              width: "100%",
+              padding,
+              boxSizing: "border-box",
+              // The card surface fades the whole option when disabled.
+              opacity: 1,
+            }}
             testId={itemTestId}
             tone={tone}
           />
