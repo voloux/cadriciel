@@ -12,8 +12,10 @@ export interface VideoPlayerStyles {
   readonly speedBoostTextStyle: PrimitiveStyle;
   readonly titleOverlayStyle: PrimitiveStyle;
   readonly titleTextStyle: PrimitiveStyle;
+  readonly captionsAnchorStyle: PrimitiveStyle;
   readonly captionsOverlayStyle: PrimitiveStyle;
   readonly captionsTextStyle: PrimitiveStyle;
+  readonly controlsLayerStyle: PrimitiveStyle;
   readonly controlsBarStyle: PrimitiveStyle;
   readonly scrubSliderStyle: PrimitiveStyle;
   readonly scrubTrackStyle: PrimitiveStyle;

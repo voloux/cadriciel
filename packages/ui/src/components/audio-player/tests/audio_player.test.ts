@@ -310,6 +310,11 @@ await describe("AudioPlayer", async () => {
       assert.ok(firstX > lastX);
 
       act(() => {
+        view.getByTestId("rtl-time").click();
+      });
+      assert.match(view.getByTestId("rtl-time").textContent, /^\u2066-\d:\d\d\u2069 \/ 1:40$/u);
+
+      act(() => {
         waveform.focus();
       });
       assert.ok(waveform.style.boxShadow.startsWith("0 0 0 3px"));

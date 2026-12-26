@@ -38,6 +38,7 @@ export class VideoPlayerModel extends MediaPlaybackModel {
       seeking: false,
       mediaDurationSec: null,
       captionsOn: resolved.captionsEnabled,
+      captionCue: "",
       syncedMutedProp: resolved.muted,
       syncedCaptionsProp: resolved.captionsEnabled,
       syncedRateProp: resolved.playbackRate,
@@ -46,6 +47,7 @@ export class VideoPlayerModel extends MediaPlaybackModel {
       isSpeedBoost: false,
       seekFlash: null,
       isFullscreen: false,
+      width: 0,
       showRemaining: false,
       hudHovered: false,
       seekHovered: false,
@@ -214,6 +216,20 @@ export class VideoPlayerModel extends MediaPlaybackModel {
       return;
     }
     this.#commitPatch({ captionsOn });
+  }
+
+  setCaptionCue(captionCue: string): void {
+    if (this.#videoState.captionCue === captionCue) {
+      return;
+    }
+    this.#commitPatch({ captionCue });
+  }
+
+  setWidth(width: number): void {
+    if (this.#videoState.width === width) {
+      return;
+    }
+    this.#commitPatch({ width });
   }
 
   setScrubFocused(scrubFocused: boolean): void {

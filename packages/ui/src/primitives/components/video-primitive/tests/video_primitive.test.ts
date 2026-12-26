@@ -10,6 +10,64 @@ import {
   VideoPrimitiveController,
 } from "../../../../../dist/primitives/components/video-primitive/index.web.js";
 
+import type { VideoPrimitiveProps } from "@voloux/ui/primitives";
+
+/** Tells its listeners about events, as the tracks of a video do. */
+class Emitter {
+  readonly #listeners = new Map<string, Set<() => void>>();
+
+  addEventListener(type: string, listener: () => void): void {
+    const listeners = this.#listeners.get(type) ?? new Set();
+    this.#listeners.set(type, listeners.add(listener));
+  }
+
+  removeEventListener(type: string, listener: () => void): void {
+    this.#listeners.get(type)?.delete(listener);
+  }
+
+  emit(type: string): void {
+    for (const listener of this.#listeners.get(type) ?? []) {
+      listener();
+    }
+  }
+
+  countListeners(): number {
+    return [...this.#listeners.values()].reduce((sum, listeners) => sum + listeners.size, 0);
+  }
+}
+
+/** A track of captions, since the test DOM loads no files and plays nothing. */
+class CaptionTrack extends Emitter {
+  mode = "disabled";
+  activeCues: readonly object[] = [];
+
+  show(...texts: readonly string[]): void {
+    this.activeCues = texts.map((text) => ({
+      getCueAsHTML: (): DocumentFragment => {
+        const fragment = document.createDocumentFragment();
+        const voice = document.createElement("span");
+        voice.textContent = text;
+        fragment.append(voice);
+        return fragment;
+      },
+    }));
+    this.emit("cuechange");
+  }
+}
+
+class CaptionTrackList extends Emitter {
+  readonly #tracks: readonly CaptionTrack[];
+
+  constructor(tracks: readonly CaptionTrack[]) {
+    super();
+    this.#tracks = tracks;
+  }
+
+  [Symbol.iterator](): Iterator<CaptionTrack> {
+    return this.#tracks[Symbol.iterator]();
+  }
+}
+
 await describe("VideoPrimitive", async () => {
   await it("renders video element with src, poster, captions track, and ARIA attributes", () => {
     const tree = DomTestController.renderWeb(
@@ -39,6 +97,74 @@ await describe("VideoPrimitive", async () => {
       assert.equal(tracks.item(0).getAttribute("label"), "English");
       assert.equal(tracks.item(0).getAttribute("srclang"), "en");
     } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("hands its captions to an app that asks for them, instead of drawing them", () => {
+    const track = new CaptionTrack();
+    const tracks = new CaptionTrackList([track]);
+    const captions: string[] = [];
+    const renderVideo = (props: VideoPrimitiveProps): ReturnType<typeof createElement> =>
+      createElement(VideoPrimitive, {
+        captionsEnabled: true,
+        captionsSrc: "https://example.com/en.vtt",
+        onCaptionChange: (text: string) => {
+          captions.push(text);
+        },
+        testId: "video",
+        ...props,
+      });
+
+    const tree = DomTestController.renderWeb(createElement("div"));
+    const prototype = Reflect.getPrototypeOf(document.createElement("video"));
+    assert.ok(prototype !== null);
+    Object.defineProperty(prototype, "textTracks", { configurable: true, get: () => tracks });
+    try {
+      tree.rerender(renderVideo({}));
+      const video = tree.getByTestId("video");
+      assert.equal(video.querySelector("track")?.hasAttribute("default"), false);
+      assert.equal(track.mode, "hidden");
+      assert.deepEqual(captions, []);
+
+      track.show("Welcome to the tour.\nIt takes a minute.");
+      track.show("Welcome to the tour.\nIt takes a minute.");
+      track.show(" Two voices ", "at once");
+      track.show();
+      assert.deepEqual(captions, [
+        "Welcome to the tour.\nIt takes a minute.",
+        "Two voices\nat once",
+        "",
+      ]);
+
+      // Another file has other captions, also while the video stands still.
+      track.show("Hello");
+      track.activeCues = [];
+      tree.rerender(renderVideo({ captionsSrc: "https://example.com/de.vtt" }));
+      assert.deepEqual(captions.slice(3), ["Hello", ""]);
+
+      // A browser may be set to always show captions.
+      track.mode = "showing";
+      tracks.emit("change");
+      assert.equal(track.mode, "hidden");
+
+      // The fullscreen of an iPhone shows nothing but the video.
+      video.dispatchEvent(new Event("webkitbeginfullscreen"));
+      tracks.emit("change");
+      assert.equal(track.mode, "showing");
+      video.dispatchEvent(new Event("webkitendfullscreen"));
+      assert.equal(track.mode, "hidden");
+      tree.rerender(renderVideo({ captionsEnabled: false }));
+      video.dispatchEvent(new Event("webkitbeginfullscreen"));
+      assert.equal(track.mode, "hidden");
+
+      // Without the callback, the browser draws the captions.
+      tree.rerender(renderVideo({ onCaptionChange: undefined }));
+      assert.equal(track.mode, "showing");
+      assert.equal(video.querySelector("track")?.hasAttribute("default"), true);
+      assert.equal(track.countListeners() + tracks.countListeners(), 0);
+    } finally {
+      Reflect.deleteProperty(prototype, "textTracks");
       tree.unmount();
     }
   });

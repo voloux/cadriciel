@@ -12,6 +12,11 @@ export interface VideoPrimitiveProps {
   readonly playbackRate?: number | undefined;
   readonly currentTime?: number | undefined;
   readonly captionsEnabled?: boolean | undefined;
+  /**
+   * Receives the text of the captions that are due, or `""` between two of them. The browser then
+   * no longer draws them itself, so that they can be shown in the style of the app.
+   */
+  readonly onCaptionChange?: ((text: string) => void) | undefined;
   readonly loop?: boolean | undefined;
   readonly playsInline?: boolean | undefined;
   readonly ariaLabel?: string | undefined;

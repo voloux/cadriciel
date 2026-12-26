@@ -26,11 +26,11 @@ export function Example() {
 | `title`                | `string`                             | `undefined` | Primary heading content displayed in the header region                   |
 | `durationSec`          | `number`                             | `undefined` | Configures duration sec behavior                                         |
 | `initialTimeSec`       | `number`                             | `undefined` | Configures initial time sec behavior                                     |
-| `captionsEnabled`      | `boolean`                            | `undefined` | Configures captions enabled behavior                                     |
-| `captionText`          | `string`                             | `undefined` | Configures caption text behavior                                         |
-| `captionsSrc`          | `string`                             | `undefined` | Configures captions src behavior                                         |
-| `captionsLabel`        | `string`                             | `undefined` | Configures captions label behavior                                       |
-| `captionsLang`         | `string`                             | `undefined` | Configures captions lang behavior                                        |
+| `captionsEnabled`      | `boolean`                            | `undefined` | Whether the captions are switched on                                     |
+| `captionText`          | `string`                             | `undefined` | Caption to show right now, for an app that times its captions itself     |
+| `captionsSrc`          | `string`                             | `undefined` | URL of a WebVTT file, whose captions the player shows when they are due  |
+| `captionsLabel`        | `string`                             | `undefined` | Name of the captions, such as their language                             |
+| `captionsLang`         | `string`                             | `undefined` | Language code of the captions                                            |
 | `playbackRate`         | `number`                             | `undefined` | Configures playback rate behavior                                        |
 | `muted`                | `boolean`                            | `undefined` | Configures muted behavior                                                |
 | `onPlayChange`         | `((playing: boolean) => void)`       | `undefined` | Callback invoked on play change                                          |
@@ -51,4 +51,6 @@ _Source: `packages/ui/src/components/video-player/types/video_player_props.ts`._
 - **Architecture and state:** Separates state in `VideoPlayerModel`, behavior in `VideoPlayerController`, and style resolution in `VideoPlayerStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.press`, `config.layout.direction`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles` from the active `VolouxProvider` context.
 - **Accessibility and keyboard support:** Automatically exposes `role="region"`, `role="slider"`, `role="status"`.
+- **Captions:** Draws the captions of `captionsSrc` itself, above the controls and in the fonts of the configuration, and enlarges them on a wide picture. `captionText` takes their place if both are given. The fullscreen of an iPhone shows nothing but the video, so there the browser draws them.
+- **Small pictures:** Keeps the controls in one row. On a narrow player the skip buttons and the volume slider go first (a double tap, the arrow keys, and the timeline skip as well), then the total duration, and last the playback speed. While captions are on, the title gives way to them.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

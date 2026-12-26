@@ -5,8 +5,13 @@ export { VideoPlayerController } from "./controllers/video_player_controller.js"
 export { VideoPlayerModel } from "./models/video_player_model.js";
 export { VideoPlayerStyleResolver } from "./styles/video_player_style_resolver.js";
 export { formatMediaClock } from "./utils/format_media_clock.js";
+export { formatMediaProgress } from "./utils/format_media_progress.js";
+export { VideoLayoutResolver } from "./utils/video_layout_resolver.js";
 
+export type { MediaProgress } from "./types/media_progress.js";
 export type { VideoKeyEvent } from "./types/video_key_event.js";
+export type { VideoLayout } from "./types/video_layout.js";
+export type { VideoLayoutInput } from "./types/video_layout_input.js";
 export type { VideoPlayerOptions } from "./types/video_player_options.js";
 export type { VideoPlayerProps } from "./types/video_player_props.js";
 export type { VideoPlayerState } from "./types/video_player_state.js";

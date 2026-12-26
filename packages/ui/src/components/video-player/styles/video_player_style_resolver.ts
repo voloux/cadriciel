@@ -6,6 +6,7 @@ import {
   FontWeightStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
+import { videoPlayerDefaults } from "../constants/video_player_defaults.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -37,7 +38,9 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
     const trackBg = ColorSpaceController.formatWithAlpha(oklch, 0.28);
     const timeText = ColorSpaceController.formatWithAlpha(oklch, 0.92);
     const controlsShade = ColorSpaceController.formatWithAlpha(shade, 0.78);
+    const timelineShade = ColorSpaceController.formatWithAlpha(shade, 0.62);
     const thumbShadow = ColorSpaceController.formatWithAlpha(shade, 0.45);
+    const captionText = VideoPlayerStyleResolver.#resolveCaptionText(input);
 
     const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
     const monoFontFamily = config.typography.fontFamily.mono.join(", ");
@@ -67,8 +70,8 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      minWidth: TextScaleResolver.resolveRoom(tokens, 32),
-      height: TextScaleResolver.resolveRoom(tokens, 32),
+      minWidth: TextScaleResolver.resolveRoom(tokens, videoPlayerDefaults.buttonSize),
+      height: TextScaleResolver.resolveRoom(tokens, videoPlayerDefaults.buttonSize),
       paddingInline: tokens.spacing["1.5"] ?? 6,
       borderRadius: ButtonRadiusResolver.resolve(tokens, "sm"),
       borderWidth: 0,
@@ -170,36 +173,53 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
         fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
         color: onMediaText,
       },
-      captionsOverlayStyle: {
+      // Without a padding, since React Native would leave it out of the `100%` of the captions.
+      controlsLayerStyle: { position: "absolute", insetInline: 0, bottom: 0 },
+      captionsAnchorStyle: {
         position: "absolute",
-        bottom: 76,
+        zIndex: 1,
+        insetInline: 0,
+        bottom: "100%",
+        // The top of the bar is only its shade, which the captions may cover.
+        marginBottom: -16,
         display: "flex",
+        flexDirection: "row",
+        justifyContent: "center",
+        paddingInline: "6%",
+        pointerEvents: "none",
+      },
+      captionsOverlayStyle: {
+        display: "flex",
+        minWidth: 0,
+        flexShrink: 1,
+        // About as many characters as a line of text should have at most.
+        maxWidth: captionText.fontSize * 32,
+        boxSizing: "border-box",
         paddingInline: tokens.spacing["3"] ?? 12,
-        paddingBlock: tokens.spacing["1.5"] ?? 6,
+        paddingBlock: tokens.spacing["1"] ?? 4,
         borderRadius: tokens.radii.sm,
-        backgroundColor: mediaControlBg,
-        opacity: state.playing && !state.hudHovered ? 0.84 : 1,
-        transition: state.reducedMotion
-          ? undefined
-          : "opacity var(--vx-motion-duration-base) var(--vx-motion-ease-standard)",
+        // Captions have to be readable on any picture, and most of all while it plays.
+        backgroundColor: controlsShade,
       },
       captionsTextStyle: {
         fontFamily: uiFontFamily,
-        fontSize: tokens.typography.xs.fontSize,
-        lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+        fontSize: captionText.fontSize,
+        lineHeight: `${String(captionText.lineHeight)}px`,
+        textAlign: "center",
+        textWrap: "balance",
+        whiteSpace: "pre-line",
+        overflowWrap: "anywhere",
         color: onMediaText,
       },
       controlsBarStyle: {
-        position: "absolute",
-        insetInline: 0,
-        bottom: 0,
         display: "flex",
         flexDirection: "column",
         gap: tokens.spacing["1.5"] ?? 6,
         paddingTop: 28,
         paddingInline: tokens.spacing["3"] ?? 12,
         paddingBottom: tokens.spacing["2.5"] ?? 10,
-        backgroundImage: `linear-gradient(to top, ${controlsShade}, transparent)`,
+        // Dark enough up to the timeline, so that all controls stand out on a bright picture.
+        backgroundImage: `linear-gradient(to top, ${controlsShade}, ${timelineShade} 60%, transparent)`,
       },
       scrubSliderStyle: {
         position: "relative",
@@ -297,7 +317,7 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
       },
       volumeSliderStyle: {
         position: "relative",
-        width: 64,
+        width: videoPlayerDefaults.volumeWidth,
         height: 16,
         display: "flex",
         alignItems: "center",
@@ -337,6 +357,21 @@ export class VideoPlayerStyleResolver extends BaseStyleResolver<
         color: onMediaText,
       },
     };
+  }
+
+  /** Captions grow with the picture, about as much as those that a browser draws. */
+  static #resolveCaptionText(input: VideoPlayerStyleInput): {
+    readonly fontSize: number;
+    readonly lineHeight: number;
+  } {
+    const { layout, state, tokens } = input;
+    const { md, xl, xs } = tokens.typography;
+    if (layout.size !== "small") {
+      return layout.size === "wide" ? xl : md;
+    }
+    // Large text would fill the picture of a phone with a single caption.
+    const fontSize = Math.min(xs.fontSize, Math.max(12, Math.round(state.width * 0.04)));
+    return { fontSize, lineHeight: Math.round((fontSize * xs.lineHeight) / xs.fontSize) };
   }
 
   resolve(input: VideoPlayerStyleInput): VideoPlayerStyles {

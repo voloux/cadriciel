@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { VideoPrimitiveController } from "../controllers/video_primitive_controller.js";
 
@@ -27,9 +27,17 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     onTimeUpdate,
     onEnded,
     onDurationChange,
+    onCaptionChange,
   } = props;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const onCaptionChangeRef = useRef(onCaptionChange);
+  const captionRef = useRef("");
+  const isCaptionReported = onCaptionChange !== undefined;
+
+  useLayoutEffect(() => {
+    onCaptionChangeRef.current = onCaptionChange;
+  }, [onCaptionChange]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -79,11 +87,31 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
 
   useEffect(() => {
     const el = videoRef.current;
-    if (el === null || captionsEnabled === undefined) {
-      return;
+    if (el === null) {
+      return undefined;
     }
-    VideoPrimitiveController.syncCaptionTracks(el, captionsEnabled);
-  }, [captionsEnabled]);
+    if (isCaptionReported) {
+      return VideoPrimitiveController.takeOverCaptions(el, captionsEnabled === true);
+    }
+    if (captionsEnabled !== undefined) {
+      VideoPrimitiveController.syncCaptionTracks(el, captionsEnabled);
+    }
+    return undefined;
+  }, [captionsEnabled, isCaptionReported]);
+
+  // Another video or file has other captions, also while nothing plays.
+  useEffect(() => {
+    const el = videoRef.current;
+    if (el === null || !isCaptionReported) {
+      return undefined;
+    }
+    return VideoPrimitiveController.watchCaptions(el, (text) => {
+      if (captionRef.current !== text) {
+        captionRef.current = text;
+        onCaptionChangeRef.current?.(text);
+      }
+    });
+  }, [captionsSrc, isCaptionReported, src]);
 
   const handleTimeUpdate = useCallback((): void => {
     const el = videoRef.current;
@@ -117,7 +145,7 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
       style={cssStyle}
     >
       <track
-        default={captionsEnabled === true}
+        default={captionsEnabled === true && !isCaptionReported}
         kind="captions"
         label={captionsLabel ?? "Captions"}
         src={captionsSrc}

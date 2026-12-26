@@ -24,7 +24,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import { BoxStyleResolver, MinimumWidth } from "../../../shared/index.js";
-import { formatMediaClock } from "../../video-player/index.js";
+import { formatMediaClock, formatMediaProgress } from "../../video-player/index.js";
 import { audioPlayerDefaults } from "../constants/audio_player_defaults.js";
 import { AudioPlayerController } from "../controllers/audio_player_controller.js";
 import { AudioPlayerStyleResolver } from "../styles/audio_player_style_resolver.js";
@@ -507,9 +507,12 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
               type="button"
             >
               <TextPrimitive as="span" style={styles.timeTextStyle}>
-                {state.showRemaining
-                  ? `-${formatMediaClock(Math.max(0, state.duration - state.currentTime))} / ${formatMediaClock(state.duration)}`
-                  : `${formatMediaClock(state.currentTime)} / ${formatMediaClock(state.duration)}`}
+                {formatMediaProgress({
+                  currentTime: state.currentTime,
+                  duration: state.duration,
+                  isRemaining: state.showRemaining,
+                  isRtl,
+                })}
               </TextPrimitive>
             </PressablePrimitive>
           </Box>

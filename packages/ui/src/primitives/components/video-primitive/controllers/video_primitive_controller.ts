@@ -38,8 +38,88 @@ export class VideoPrimitiveController extends BaseController<
     el: { readonly textTracks: Iterable<{ mode: "disabled" | "hidden" | "showing" }> },
     enabled: boolean,
   ): void {
+    const mode = enabled ? "showing" : "hidden";
     for (const track of el.textTracks) {
-      track.mode = enabled ? "showing" : "hidden";
+      if (track.mode !== mode) {
+        track.mode = mode;
+      }
     }
+  }
+
+  /** The text of the captions that are due right now, without their markup. */
+  static readCaption(
+    tracks: Iterable<{ readonly activeCues: Iterable<object> | null | undefined }>,
+  ): string {
+    const texts: string[] = [];
+    for (const track of tracks) {
+      for (const cue of track.activeCues ?? []) {
+        if (VideoPrimitiveController.#isTextCue(cue)) {
+          texts.push(cue.getCueAsHTML().textContent.trim());
+        }
+      }
+    }
+    return texts.filter((text) => text !== "").join("\n");
+  }
+
+  /**
+   * Reports the captions that are due, now and whenever they change. Returns a function that stops
+   * the reports.
+   */
+  static watchCaptions(
+    el: Pick<HTMLVideoElement, "textTracks">,
+    onCaption: (text: string) => void,
+  ): () => void {
+    const tracks = [...el.textTracks];
+    const report = (): void => {
+      onCaption(VideoPrimitiveController.readCaption(tracks));
+    };
+    for (const track of tracks) {
+      track.addEventListener("cuechange", report);
+    }
+    report();
+    return (): void => {
+      for (const track of tracks) {
+        track.removeEventListener("cuechange", report);
+      }
+    };
+  }
+
+  /**
+   * Keeps the browser from drawing captions that the app draws. The fullscreen of an iPhone shows
+   * nothing but the video, so there the browser takes over. Returns a function that ends this.
+   */
+  static takeOverCaptions(
+    el: Pick<HTMLVideoElement, "addEventListener" | "removeEventListener" | "textTracks">,
+    enabled: boolean,
+  ): () => void {
+    const { textTracks } = el;
+    let isVideoAlone = false;
+    const enter = (): void => {
+      isVideoAlone = true;
+      VideoPrimitiveController.syncCaptionTracks(el, enabled);
+    };
+    const leave = (): void => {
+      isVideoAlone = false;
+      VideoPrimitiveController.syncCaptionTracks(el, false);
+    };
+    // A browser that is set to always show captions turns them on by itself.
+    const keepHidden = (): void => {
+      if (!isVideoAlone) {
+        VideoPrimitiveController.syncCaptionTracks(el, false);
+      }
+    };
+    keepHidden();
+    el.addEventListener("webkitbeginfullscreen", enter);
+    el.addEventListener("webkitendfullscreen", leave);
+    textTracks.addEventListener("change", keepHidden);
+    return (): void => {
+      el.removeEventListener("webkitbeginfullscreen", enter);
+      el.removeEventListener("webkitendfullscreen", leave);
+      textTracks.removeEventListener("change", keepHidden);
+    };
+  }
+
+  static #isTextCue(cue: object): cue is Pick<VTTCue, "getCueAsHTML"> {
+    return "getCueAsHTML" in cue && typeof cue.getCueAsHTML === "function";
   }
 }

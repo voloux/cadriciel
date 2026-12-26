@@ -69,6 +69,14 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     this.#rootNode = node;
   }
 
+  setCaptionCue(text: string): void {
+    this.model.setCaptionCue(text);
+  }
+
+  setWidth(width: number): void {
+    this.model.setWidth(Math.round(width));
+  }
+
   setSuppressNextTap(suppress: boolean): void {
     this.#suppressNextTap = suppress;
   }
