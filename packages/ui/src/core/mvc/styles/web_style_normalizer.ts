@@ -1,4 +1,5 @@
 import { CssValueReader } from "../utils/css_value_reader.js";
+import { StyleCascade } from "../utils/style_cascade.js";
 import { BaseStyleResolver } from "./base_style_resolver.js";
 
 import type { CSSProperties } from "react";
@@ -58,32 +59,26 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
     /^border(?:Top|Right|Bottom|Left|(?:Block|Inline)(?:Start|End)?)?(?:Width|Style|Color)$/u;
 
   /**
-   * Cleans a web style: drops `undefined` entries and what only React Native needs, expands
-   * shorthands that conflict with a longhand, and sizes padded or bordered boxes with
-   * `border-box`.
+   * Cleans a web style: drops `undefined` entries, parts that a later shorthand replaces, and what
+   * only React Native needs, expands shorthands that conflict with a longhand, and sizes padded or
+   * bordered boxes with `border-box`.
    *
    * React Native always lays out with `border-box`, so a web box using the browser's `content-box`
    * default would grow past the size it was given (`width: "100%"` plus padding overflows its
    * parent). An explicit `boxSizing` is kept.
    */
   static normalize(style: CSSProperties): CSSProperties {
-    const out: CSSProperties = {};
-    let hasKey = false;
-    let hasBoxInset = false;
-
-    for (const [key, value] of Object.entries(style)) {
-      if (value !== undefined && key !== "minContentWidth") {
-        Reflect.set(out, key, value);
-        hasKey = true;
-        hasBoxInset ||= WebStyleNormalizer.#BOX_INSET_KEY.test(key);
-      }
-    }
-
-    if (!hasKey) {
+    const { minContentWidth: _nativeOnly, ...entries } = StyleCascade.read(style);
+    const out: CSSProperties = entries;
+    const keys = Object.keys(entries);
+    if (keys.length === 0) {
       return out;
     }
 
-    if (hasBoxInset && out.boxSizing === undefined) {
+    if (
+      out.boxSizing === undefined &&
+      keys.some((key) => WebStyleNormalizer.#BOX_INSET_KEY.test(key))
+    ) {
       out.boxSizing = "border-box";
     }
 
@@ -102,6 +97,45 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
 
     // Fills stand first: left or start may be the same side, and what is given has to win.
     return Object.keys(fills).length === 0 ? out : { ...fills, ...out };
+  }
+
+  /**
+   * The padding on the top, right, bottom, and left of a box, whatever names a style gives them.
+   * Sides that it does not mention are `undefined`.
+   */
+  static readPadding(
+    style: CSSProperties,
+    direction: "ltr" | "rtl" = "ltr",
+  ): readonly [unknown, unknown, unknown, unknown] {
+    const [start, end] = direction === "rtl" ? ([1, 3] as const) : ([3, 1] as const);
+    const positions: Readonly<Record<string, readonly number[]>> = {
+      padding: [0, 1, 2, 3],
+      paddingBlock: [0, 2],
+      paddingBlockEnd: [2],
+      paddingBlockStart: [0],
+      paddingBottom: [2],
+      paddingInline: [start, end],
+      paddingInlineEnd: [end],
+      paddingInlineStart: [start],
+      paddingLeft: [3],
+      paddingRight: [1],
+      paddingTop: [0],
+    };
+    const sides: [unknown, unknown, unknown, unknown] = [
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ];
+    for (const [key, value] of Object.entries(style)) {
+      if (value !== undefined) {
+        const values = CssValueReader.readSides(value);
+        for (const [index, position] of (positions[key] ?? []).entries()) {
+          sides[position] = values[index];
+        }
+      }
+    }
+    return sides;
   }
 
   static #nameSides(shorthand: string, prefix: string, suffix: string): StyleSideGroup {

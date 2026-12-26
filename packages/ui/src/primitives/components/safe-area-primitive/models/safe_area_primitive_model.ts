@@ -1,4 +1,4 @@
-import { BaseModel } from "@voloux/ui/core";
+import { BaseModel, WebStyleNormalizer } from "@voloux/ui/core";
 
 import type { ElectronWindowInsets } from "@voloux/ui/core";
 
@@ -9,16 +9,12 @@ import type { SafeAreaPrimitiveState } from "../types/safe_area_primitive_state.
 export class SafeAreaPrimitiveModel extends BaseModel<SafeAreaPrimitiveState> {
   static readonly DEFAULT_EDGES: readonly SafeAreaEdge[] = ["top", "right", "bottom", "left"];
 
-  static readonly #PADDING_KEYS = {
-    top: ["paddingTop", "paddingBlock"],
-    right: ["paddingRight", "paddingInline"],
-    bottom: ["paddingBottom", "paddingBlock"],
-    left: ["paddingLeft", "paddingInline"],
-  } as const satisfies Record<SafeAreaEdge, readonly [keyof PrimitiveStyle, keyof PrimitiveStyle]>;
-
-  static readonly #AXIS_SIDES = [
-    ["paddingInline", ["paddingLeft", "paddingRight"]],
-    ["paddingBlock", ["paddingTop", "paddingBottom"]],
+  /** The sides in the order in which CSS lists them. */
+  static readonly #SIDES = [
+    ["top", "paddingTop"],
+    ["right", "paddingRight"],
+    ["bottom", "paddingBottom"],
+    ["left", "paddingLeft"],
   ] as const;
 
   constructor(edges?: readonly SafeAreaEdge[]) {
@@ -32,8 +28,9 @@ export class SafeAreaPrimitiveModel extends BaseModel<SafeAreaPrimitiveState> {
   static resolveWebStyle(
     edges: readonly SafeAreaEdge[] | undefined,
     style: PrimitiveStyle | undefined,
+    direction?: "ltr" | "rtl",
   ): PrimitiveStyle {
-    return SafeAreaPrimitiveModel.#addInsets(edges, style, {
+    return SafeAreaPrimitiveModel.#addInsets(edges, style, direction, {
       top: "env(safe-area-inset-top, 0px)",
       right: "env(safe-area-inset-right, 0px)",
       bottom: "env(safe-area-inset-bottom, 0px)",
@@ -45,8 +42,9 @@ export class SafeAreaPrimitiveModel extends BaseModel<SafeAreaPrimitiveState> {
     edges: readonly SafeAreaEdge[] | undefined,
     titleBarInsets: ElectronWindowInsets,
     style: PrimitiveStyle | undefined,
+    direction?: "ltr" | "rtl",
   ): PrimitiveStyle {
-    return SafeAreaPrimitiveModel.#addInsets(edges, style, {
+    return SafeAreaPrimitiveModel.#addInsets(edges, style, direction, {
       top:
         titleBarInsets.top > 0
           ? `max(${String(titleBarInsets.top)}px, env(titlebar-area-height, 0px), env(safe-area-inset-top, 0px))`
@@ -87,39 +85,34 @@ export class SafeAreaPrimitiveModel extends BaseModel<SafeAreaPrimitiveState> {
   static #addInsets(
     edges: readonly SafeAreaEdge[] | undefined,
     style: PrimitiveStyle | undefined,
+    direction: "ltr" | "rtl" | undefined,
     insets: Readonly<Record<SafeAreaEdge, string>>,
   ): PrimitiveStyle {
-    const out: Record<string, unknown> = { ...style };
-    for (const edge of SafeAreaPrimitiveModel.resolveEdges(edges)) {
-      const [ownKey, axisKey] = SafeAreaPrimitiveModel.#PADDING_KEYS[edge];
-      const own = SafeAreaPrimitiveModel.#toCssLength(
-        style?.[ownKey] ?? style?.[axisKey] ?? style?.padding,
-      );
-      out[ownKey] = own === null ? insets[edge] : `calc(${own} + ${insets[edge]})`;
+    const insetEdges = SafeAreaPrimitiveModel.resolveEdges(edges);
+    if (insetEdges.length === 0) {
+      return style ?? {};
     }
-
-    // Physical longhands only win over `paddingInline` and `paddingBlock` when those are spelled
-    // out per side, so the sides without an inset keep their value explicitly.
-    for (const [axisKey, sides] of SafeAreaPrimitiveModel.#AXIS_SIDES) {
-      const axisValue = style?.[axisKey];
-      if (axisValue !== undefined && sides.some((side) => out[side] !== undefined)) {
-        Reflect.deleteProperty(out, axisKey);
-        for (const side of sides) {
-          out[side] ??= axisValue;
-        }
+    const out = Object.fromEntries(
+      Object.entries(style ?? {}).filter(([key]) => !key.startsWith("padding")),
+    );
+    const padding = WebStyleNormalizer.readPadding(style ?? {}, direction);
+    for (const [index, [edge, key]] of SafeAreaPrimitiveModel.#SIDES.entries()) {
+      const own = padding[index];
+      if (insetEdges.includes(edge)) {
+        const length = SafeAreaPrimitiveModel.#toCssLength(own);
+        out[key] = length === null ? insets[edge] : `calc(${length} + ${insets[edge]})`;
+      } else if (own !== undefined) {
+        out[key] = own;
       }
     }
     return out;
   }
 
   /** Returns the value as a CSS length, or `null` when there is nothing to add to an inset. */
-  static #toCssLength(value: number | string | undefined): string | null {
+  static #toCssLength(value: unknown): string | null {
     if (typeof value === "number") {
       return value === 0 ? null : `${String(value)}px`;
     }
-    // Multi-value shorthands ("8px 16px") cannot be used inside calc().
-    return value === undefined || value === "0" || /\s/u.test(value.replaceAll(/\(.*\)/gu, ""))
-      ? null
-      : value;
+    return typeof value === "string" && value !== "0" ? value : null;
   }
 }

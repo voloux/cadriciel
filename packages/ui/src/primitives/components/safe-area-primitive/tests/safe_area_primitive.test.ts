@@ -53,9 +53,33 @@ await describe("SafeAreaPrimitive", async () => {
       padding: "1rem",
       paddingInline: 8,
     });
-    assert.equal(bar.paddingLeft, "calc(8px + env(safe-area-inset-left, 0px))");
-    assert.equal(bar.paddingRight, 8);
-    assert.equal(bar.padding, "1rem");
+    assert.deepEqual(bar, {
+      paddingTop: "1rem",
+      paddingRight: 8,
+      paddingBottom: "1rem",
+      paddingLeft: "calc(8px + env(safe-area-inset-left, 0px))",
+    });
+
+    const bottom = "env(safe-area-inset-bottom, 0px)";
+    assert.deepEqual(
+      SafeAreaPrimitiveController.resolveWebStyle(["bottom"], { padding: "8px 16px", gap: 4 }),
+      {
+        gap: 4,
+        paddingTop: "8px",
+        paddingRight: "16px",
+        paddingBottom: `calc(8px + ${bottom})`,
+        paddingLeft: "16px",
+      },
+    );
+    const mirrored = SafeAreaPrimitiveController.resolveWebStyle(
+      ["bottom"],
+      { paddingInlineStart: 24, paddingBlockEnd: "calc(1px + 2px)" },
+      "rtl",
+    );
+    assert.deepEqual(mirrored, {
+      paddingRight: 24,
+      paddingBottom: `calc(calc(1px + 2px) + ${bottom})`,
+    });
 
     const electron = SafeAreaPrimitiveController.resolveElectronStyle(
       ["top"],

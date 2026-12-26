@@ -175,6 +175,36 @@ await describe("NativeStyleNormalizer", async () => {
     });
   });
 
+  await it("reads sides in the order in which they are given, as browsers do", () => {
+    // React Native has an order of its own: start and end win over left and right.
+    assert.deepEqual(viewStyleOf({ paddingInlineStart: 12, paddingLeft: 4 }), { paddingLeft: 4 });
+    assert.deepEqual(viewStyleOf({ paddingLeft: 4, paddingInlineStart: 12 }), { paddingStart: 12 });
+    assert.deepEqual(viewStyleOf({ insetInline: 0, left: 8 }), { end: 0, left: 8 });
+    assert.deepEqual(viewStyleOf({ paddingInline: "8px 16px", paddingRight: 4 }), {
+      paddingStart: 8,
+      paddingRight: 4,
+    });
+    const rightToLeft = NativeStyleNormalizer.normalize(
+      { marginInlineStart: 12, marginLeft: 4, borderEndEndRadius: 6, borderBottomLeftRadius: 0 },
+      "rtl",
+    );
+    assert.deepEqual(rightToLeft.viewStyle, {
+      marginStart: 12,
+      marginEnd: 4,
+      borderBottomEndRadius: 0,
+    });
+    // A shorthand that comes later replaces them all.
+    assert.deepEqual(viewStyleOf({ paddingInlineStart: 12, paddingBottom: 4, padding: 32 }), {
+      padding: 32,
+    });
+    assert.deepEqual(viewStyleOf({ paddingBottom: 4, padding: "8px 14px" }), {
+      paddingTop: 8,
+      paddingRight: 14,
+      paddingBottom: 8,
+      paddingLeft: 14,
+    });
+  });
+
   await it("reads the shorthands of `flex`", () => {
     // The later one of a shorthand and its parts wins.
     assert.deepEqual(viewStyleOf({ flexGrow: 0, flexShrink: 0, flex: 1 }), { flex: 1 });

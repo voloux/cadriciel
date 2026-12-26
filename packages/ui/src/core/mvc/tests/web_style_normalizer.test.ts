@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { WebStyleNormalizer } from "../../../../dist/core/mvc/index.js";
 
-/** Every way to give the sides of a box, from the least to the most specific, with its values. */
+/** Every way to give the sides of a box, with its values. */
 const PADDINGS: ReadonlyArray<readonly [string, string]> = [
   ["padding", "1px 2px 3px 4px"],
   ["paddingBlock", "5px 6px"],
@@ -45,6 +45,21 @@ function paintSides(
     }
   }
   return sides;
+}
+
+/** Every way to put up to `limit` of the items in a row. */
+function listOrders<Item>(items: readonly Item[], limit: number): ReadonlyArray<readonly Item[]> {
+  return limit === 0
+    ? [[]]
+    : items.flatMap((item) =>
+        [
+          [],
+          ...listOrders(
+            items.filter((other) => other !== item),
+            limit - 1,
+          ),
+        ].map((rest) => [item, ...rest]),
+      );
 }
 
 await describe("WebStyleNormalizer", async () => {
@@ -216,23 +231,57 @@ await describe("WebStyleNormalizer", async () => {
     );
   });
 
-  await it("lets the more specific side win, however and in whatever order sides are given", () => {
-    for (let choice = 1; choice < 2 ** PADDINGS.length; choice += 1) {
-      const given = PADDINGS.filter((_padding, index) => Math.floor(choice / 2 ** index) % 2 === 1);
-      if (given.length <= 4) {
-        // Sides with a value of their own keep their order, which decides between left and start.
-        const shorthands = given.filter(([, value]) => value.includes(" "));
-        const sides = given.filter(([, value]) => !value.includes(" "));
-        const style = WebStyleNormalizer.normalize(Object.fromEntries([...sides, ...shorthands]));
-        for (const isRtl of [false, true]) {
-          assert.deepEqual(
-            paintSides(Object.entries(style), isRtl),
-            paintSides([...shorthands, ...sides], isRtl),
-            JSON.stringify(Object.fromEntries(given)),
-          );
-        }
+  await it("reads sides in the order in which they are given, as browsers do", () => {
+    for (const given of listOrders(PADDINGS, 3)) {
+      const style = Object.fromEntries(given);
+      for (const isRtl of [false, true]) {
+        const painted = paintSides(given, isRtl);
+        const direction = isRtl ? "rtl" : "ltr";
+        assert.deepEqual(
+          paintSides(Object.entries(WebStyleNormalizer.normalize(style)), isRtl),
+          painted,
+          JSON.stringify(style),
+        );
+        assert.deepEqual(
+          WebStyleNormalizer.readPadding(style, direction).map((side) => side ?? "0"),
+          painted,
+          JSON.stringify(style),
+        );
       }
     }
+  });
+
+  await it("lets a later shorthand replace every part of it, whatever a component has given", () => {
+    const own = {
+      paddingInlineStart: 12,
+      paddingBottom: 4,
+      overflowX: "clip" as const,
+      flexGrow: 1,
+    };
+    assert.deepEqual(
+      WebStyleNormalizer.normalize({ ...own, padding: 32, overflow: "visible", flex: "none" }),
+      { padding: 32, overflow: "visible", flex: "none", boxSizing: "border-box" },
+    );
+    assert.deepEqual(
+      WebStyleNormalizer.normalize({
+        borderTopWidth: 1,
+        borderRadius: 4,
+        backgroundColor: "#ffffff",
+        outlineOffset: 2,
+        outlineWidth: 2,
+        border: "none",
+        background: "none",
+        outline: "none",
+      }),
+      {
+        borderRadius: 4,
+        outlineOffset: 2,
+        border: "none",
+        background: "none",
+        outline: "none",
+        boxSizing: "border-box",
+      },
+    );
   });
 
   await it("leaves out what only React Native needs", () => {

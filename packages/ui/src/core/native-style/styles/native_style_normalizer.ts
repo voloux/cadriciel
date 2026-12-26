@@ -1,5 +1,6 @@
 import { BaseStyleResolver } from "../../mvc/styles/base_style_resolver.js";
 import { CssValueReader } from "../../mvc/utils/css_value_reader.js";
+import { StyleCascade } from "../../mvc/utils/style_cascade.js";
 import { CssVariableResolver } from "../utils/css_variable_resolver.js";
 import { NativeGradientReader } from "../utils/native_gradient_reader.js";
 import { NativeShadowReader } from "../utils/native_shadow_reader.js";
@@ -232,6 +233,11 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     borderBottomRightRadius: "borderBottomStartRadius",
   };
 
+  static readonly #SAME_SIDES: Readonly<Record<"ltr" | "rtl", ReadonlyMap<string, string>>> = {
+    ltr: NativeStyleNormalizer.#pairNames("Start", "End"),
+    rtl: NativeStyleNormalizer.#pairNames("End", "Start"),
+  };
+
   /**
    * `variables` holds the custom properties of the nearest surface (`useSurfaceVariables`), and
    * `flow` tells how the container around the element places it (`NativeFlowContext`). The
@@ -243,18 +249,13 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     variables?: Readonly<Record<string, string>>,
     flow?: NativeFlow,
   ): NormalizedNativeStyle {
-    const source = NativeStyleNormalizer.#readSource(style);
-    const ownStyle = NativeStyleNormalizer.#expandShorthands(source, variables);
+    const layoutDirection = flow?.direction ?? direction;
+    const source = NativeStyleNormalizer.#readSource(style, layoutDirection);
+    const ownStyle = NativeStyleNormalizer.#expandShorthands(source, layoutDirection, variables);
 
     for (const [key, raw] of Object.entries(source)) {
       const value = NativeStyleNormalizer.#readValue(raw, variables);
       if (value !== undefined && value !== null && !NativeStyleNormalizer.#isLeftOut(key, value)) {
-        if (key === "flex") {
-          // As in CSS, the shorthand also replaces what stands before it.
-          delete ownStyle.flexGrow;
-          delete ownStyle.flexShrink;
-          delete ownStyle.flexBasis;
-        }
         Object.assign(ownStyle, NativeStyleNormalizer.#convert(key, value, flow));
       }
     }
@@ -269,7 +270,6 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
       }
     }
     const viewStyle = NativeStyleNormalizer.#addLayoutDefaults(ownStyle, source, flow);
-    const layoutDirection = flow?.direction ?? direction;
     return {
       viewStyle:
         layoutDirection === "rtl" ? NativeStyleNormalizer.#keepSides(viewStyle) : viewStyle,
@@ -281,20 +281,58 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     };
   }
 
-  /** The style without what would move a sticky box, which scrolls along on React Native. */
-  static #readSource(style: object): Readonly<Record<string, unknown>> {
-    const entries = Object.entries(style);
-    const isSticky = entries.some(([key, value]) => key === "position" && value === "sticky");
-    return Object.fromEntries(
-      isSticky ? entries.filter(([key]) => !NativeStyleNormalizer.#OFFSET.test(key)) : entries,
+  /**
+   * The style with a single name for each side, and without what would move a sticky box, which
+   * scrolls along on React Native. The later name of a side wins in CSS, but start and end always
+   * win over left and right on React Native.
+   */
+  static #readSource(style: object, direction: "ltr" | "rtl"): Readonly<Record<string, unknown>> {
+    const source = StyleCascade.read(style);
+    const isSticky = source.position === "sticky";
+    const keys = Object.keys(source);
+    for (const [index, key] of keys.entries()) {
+      const otherName = NativeStyleNormalizer.#SAME_SIDES[direction].get(key);
+      const isReplaced = otherName !== undefined && keys.indexOf(otherName) > index;
+      if (isReplaced || (isSticky && NativeStyleNormalizer.#OFFSET.test(key))) {
+        Reflect.deleteProperty(source, key);
+      }
+    }
+    return source;
+  }
+
+  /** The physical and the logical name of each side, and of each corner, that can be mirrored. */
+  static #pairNames(left: string, right: string): ReadonlyMap<string, string> {
+    const names = [
+      ["left", `insetInline${left}`],
+      ["right", `insetInline${right}`],
+      ["marginLeft", `marginInline${left}`],
+      ["marginRight", `marginInline${right}`],
+      ["paddingLeft", `paddingInline${left}`],
+      ["paddingRight", `paddingInline${right}`],
+      ["borderLeftWidth", `borderInline${left}Width`],
+      ["borderRightWidth", `borderInline${right}Width`],
+      ["borderLeftColor", `borderInline${left}Color`],
+      ["borderRightColor", `borderInline${right}Color`],
+      ["borderTopLeftRadius", `borderStart${left}Radius`],
+      ["borderTopRightRadius", `borderStart${right}Radius`],
+      ["borderBottomLeftRadius", `borderEnd${left}Radius`],
+      ["borderBottomRightRadius", `borderEnd${right}Radius`],
+    ] as const;
+    return new Map(
+      names.flatMap(([physical, logical]) => [
+        [physical, logical],
+        [logical, physical],
+      ]),
     );
   }
 
   static #expandShorthands(
     source: Readonly<Record<string, unknown>>,
+    direction: "ltr" | "rtl",
     variables: Readonly<Record<string, string>> | undefined,
   ): Record<string, unknown> {
     const ownStyle: Record<string, unknown> = {};
+    const sameSides = NativeStyleNormalizer.#SAME_SIDES[direction];
     for (const [shorthand, sides] of NativeStyleNormalizer.#SHORTHANDS) {
       const value = CssVariableResolver.resolve(source[shorthand], variables);
       if (!NativeStyleNormalizer.#isExpanded(shorthand, value)) {
@@ -308,7 +346,9 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
         if (
           length !== undefined &&
           !CssValueReader.hasSeveralValues(length) &&
-          otherKeys.every((key) => source[key] === undefined)
+          [...otherKeys, sameSides.get(`${shorthand}${index === 0 ? "Start" : "End"}`)].every(
+            (key) => key === undefined || source[key] === undefined,
+          )
         ) {
           ownStyle[side] = length;
         }

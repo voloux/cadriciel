@@ -94,6 +94,8 @@ Every component takes a `style`. Keys that size or place it (`width`, `flex`, `a
 </Stack>
 ```
 
+The keys of a `style` count in their order, as in CSS: `padding` replaces every side that the component gives itself, `paddingTop` only that one.
+
 An `Image`, `Skeleton`, `QrCode`, `MapSurface`, or `SignaturePad` with a width in pixels keeps it next to long text, but never gets wider than its container. A share of the container, such as `width="50%"`, gives way like any other content.
 
 ## Global Control Shapes and Component Defaults
