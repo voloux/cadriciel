@@ -288,6 +288,26 @@ await describe("DropdownMenu", async () => {
     }
   });
 
+  await it("gives the focus back to its trigger after every kind of item", () => {
+    const tree = DomTestController.renderWeb(viewMenu(["new", "autosave", "theme-dark"]));
+    try {
+      const trigger = getById("view-trigger");
+      for (const id of ["new", "autosave", "theme-dark"]) {
+        act(() => {
+          trigger.focus();
+          trigger.click();
+        });
+        act(() => {
+          getById(`view-menu-item-${id}`).click();
+        });
+        assert.equal(trigger.getAttribute("aria-expanded"), "false");
+        assert.ok(document.activeElement === trigger, id);
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("keeps the keyboard on its item while the app changes the items", () => {
     const tree = DomTestController.renderWeb(viewMenu(["new", "autosave", "delete"]));
     try {

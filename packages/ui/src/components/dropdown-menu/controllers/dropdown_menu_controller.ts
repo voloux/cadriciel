@@ -89,8 +89,6 @@ export class DropdownMenuController extends DisclosureController {
     onHaptic?.();
     item.onSelect?.();
     this.#onSelect?.(item.id);
-    if (item.type !== "checkbox") {
-      this.closeMenuAndRestoreFocus();
-    }
+    this.closeMenuAndRestoreFocus();
   }
 }
