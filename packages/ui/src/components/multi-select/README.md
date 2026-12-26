@@ -25,7 +25,7 @@ export function Example() {
 | `value`             | `readonly string[]`                                                         | Derived               | Controlled value of the component                                           |
 | `defaultValue`      | `readonly string[]`                                                         | `undefined`           | Initial value used in uncontrolled mode                                     |
 | `onChange`          | `((values: readonly string[]) => void)`                                     | `undefined`           | Callback invoked whenever the active value changes                          |
-| `onLoadOptions`     | `\| ((query: string, signal: AbortSignal) => Promise<readonly MultiSele...` | `undefined`           | Callback invoked on load options                                            |
+| `onLoadOptions`     | `\| ((query: string, signal: AbortSignal) => Promise<readonly MultiSele...` | `undefined`           | Finds the options for a typed text, see below                               |
 | `debounceMs`        | `number`                                                                    | `180`                 | Configures debounce ms behavior                                             |
 | `creatable`         | `boolean`                                                                   | `undefined`           | Configures creatable behavior                                               |
 | `onCreateOption`    | `((query: string) => void)`                                                 | `undefined`           | Callback invoked on create option                                           |
@@ -51,6 +51,21 @@ export function Example() {
 | `ref`               | `Ref<unknown>`                                                              | `undefined`           | Forwarded reference to the underlying host element                          |
 
 _Source: `packages/ui/src/components/multi-select/types/multi_select_props.ts`._
+
+## Options from a server
+
+`onLoadOptions` gets the typed text (an empty one when the list opens) and an `AbortSignal` that ends outdated requests. The options that it returns are listed as they are, without a further search in their labels. Chosen options stay chosen and keep their chips while other options are listed. They also count for `min` and `max`. Pass the options of the values that are chosen from the start in `options`, so that their chips have a label.
+
+```tsx
+<MultiSelect
+  defaultValue={["ada"]}
+  options={[{ value: "ada", label: "Ada Lovelace" }]}
+  onLoadOptions={async (query, signal) => {
+    const response = await fetch(`/people?search=${encodeURIComponent(query)}`, { signal });
+    return (await response.json()) as readonly MultiSelectOption[];
+  }}
+/>
+```
 
 ## Responsibilities
 

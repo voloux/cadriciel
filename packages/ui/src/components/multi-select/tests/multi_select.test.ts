@@ -12,6 +12,25 @@ import {
   MultiSelectModel,
 } from "../../../../dist/components/multi-select/index.js";
 
+const PEOPLE = [
+  { value: "alice", label: "Alice", description: "Sales" },
+  { value: "bob", label: "Bob", description: "Support" },
+  { value: "carol", label: "Carol", description: "Sales" },
+  { value: "dan", label: "Dan", description: "Legal", disabled: true },
+];
+
+function typeInto(element: Element, text: string): void {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, text);
+  const key = Object.keys(element).find((name) => name.startsWith("__reactProps$"));
+  const reactProps: unknown = key === undefined ? undefined : Reflect.get(element, key);
+  assert.ok(typeof reactProps === "object" && reactProps !== null);
+  const onChange: unknown = Reflect.get(reactProps, "onChange");
+  assert.ok(typeof onChange === "function");
+  act(() => {
+    Reflect.apply(onChange, undefined, [{ target: element, currentTarget: element }]);
+  });
+}
+
 const TAG_OPTIONS = [
   { value: "react", label: "React" },
   { value: "ts", label: "TypeScript" },
@@ -324,6 +343,165 @@ await describe("MultiSelect", async () => {
         plainTrigger.getAttribute("aria-activedescendant"),
         tree.getByTestId("plain-option-node").id,
       );
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps chosen values whose option is not listed, and counts them", () => {
+    const changes: Array<readonly string[]> = [];
+    const controller = new MultiSelectController({ options: PEOPLE.slice(0, 1) });
+    const list = (options: typeof PEOPLE, max?: number): void => {
+      controller.syncOptions({
+        options,
+        controlled: false,
+        searchable: true,
+        maxVisibleChips: 5,
+        max,
+        disabled: false,
+        invalid: false,
+        onChange: (values) => {
+          changes.push(values);
+        },
+      });
+    };
+    const [alice, bob, carol, dan] = PEOPLE;
+    assert.ok(alice !== undefined && bob !== undefined && carol !== undefined && dan !== undefined);
+
+    list([alice]);
+    controller.toggleOption("alice", false);
+    list([bob, carol], 2);
+    controller.toggleOption("bob", false);
+    assert.deepEqual(changes.at(-1), ["alice", "bob"]);
+    const chipLabels = controller.getState().visibleChips.map((chip) => chip.label);
+    assert.deepEqual(chipLabels, ["Alice", "Bob"]);
+
+    // The limit counts the person who is not listed as well.
+    assert.equal(controller.toggleOption("carol", false), null);
+    assert.equal(controller.selectAll(), null);
+    list([bob, carol]);
+    assert.deepEqual(controller.selectAll(), ["alice", "bob", "carol"]);
+    assert.deepEqual(controller.removeChip("alice"), ["bob", "carol"]);
+    list([alice]);
+    assert.deepEqual(controller.clearAll(), []);
+    assert.equal(changes.length, 5);
+  });
+
+  await it("keeps the choice of a disabled option, listed or not", () => {
+    const controller = new MultiSelectController({ options: PEOPLE, initialValues: ["dan"] });
+    controller.syncOptions({
+      options: PEOPLE.slice(0, 2),
+      controlled: false,
+      searchable: true,
+      maxVisibleChips: 3,
+      disabled: false,
+      invalid: false,
+    });
+    assert.deepEqual(controller.toggleOption("bob", false), ["dan", "bob"]);
+    assert.deepEqual(controller.clearAll(), ["dan"]);
+    assert.equal(controller.removeChip("dan"), null);
+  });
+
+  await it("shows loaded options as the app has found them, and keeps the choice while searching", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const changes: Array<readonly string[]> = [];
+    const queries: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          options: [{ value: "erin", label: "Erin" }],
+          defaultValue: ["erin"],
+          debounceMs: 40,
+          testId: "people",
+          onChange: (next: readonly string[]) => {
+            changes.push(next);
+          },
+          // Finds people by their nickname, which is not part of the options.
+          onLoadOptions: async (query: string) => {
+            queries.push(query);
+            await Promise.resolve();
+            return query === "boss" ? PEOPLE.slice(1, 2) : PEOPLE.slice(0, 1);
+          },
+        }),
+      ),
+    );
+    const load = async (): Promise<void> => {
+      await act(async () => {
+        context.mock.timers.tick(20);
+        context.mock.timers.tick(20);
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+    };
+
+    try {
+      act(() => {
+        tree.getByTestId("people-trigger").click();
+      });
+      await load();
+      act(() => {
+        tree.getByTestId("people-option-alice").click();
+      });
+      assert.deepEqual(changes.at(-1), ["erin", "alice"]);
+
+      const search = tree.getByTestId("people-search");
+      typeInto(search, "boss");
+      // Nobody listed so far fits, and what the app finds is not here yet.
+      assert.equal(tree.queryAll("[role='option']").length, 0);
+      DomTestController.dispatchKey(search, "Enter");
+      await load();
+      assert.deepEqual(queries, ["", "boss"]);
+      act(() => {
+        tree.getByTestId("people-option-bob").click();
+      });
+      assert.deepEqual(changes, [
+        ["erin", "alice"],
+        ["erin", "alice", "bob"],
+      ]);
+      const chips = ["erin", "alice", "bob"].map(
+        (name) => tree.getByTestId(`people-chip-${name}`).textContent,
+      );
+      assert.deepEqual(chips, ["Erin", "Alice", "Bob"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("chooses nothing with Enter while the options are hidden behind the loading text", () => {
+    const changes: Array<readonly string[]> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          options: TAG_OPTIONS,
+          creatable: true,
+          loading: true,
+          testId: "busy",
+          onChange: (next: readonly string[]) => {
+            changes.push(next);
+          },
+        }),
+      ),
+    );
+
+    try {
+      const trigger = tree.getByTestId("busy-trigger");
+      act(() => {
+        trigger.click();
+      });
+      assert.equal(tree.queryAll("[role='option']").length, 0);
+      assert.equal(trigger.getAttribute("aria-activedescendant"), null);
+      const search = tree.getByTestId("busy-search");
+      DomTestController.dispatchKey(search, "Enter");
+      DomTestController.dispatchKey(trigger, " ");
+      typeInto(search, "Rust");
+      assert.equal(tree.query("[data-testid='busy-create']"), null);
+      assert.deepEqual(changes, []);
     } finally {
       tree.unmount();
     }

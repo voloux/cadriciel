@@ -78,6 +78,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const abortRef = useRef<AbortController | null>(null);
   useFocusRecovery(containerRef);
   const [asyncOptions, setAsyncOptions] = useState<readonly MultiSelectOption[] | null>(null);
+  const [asyncQuery, setAsyncQuery] = useState<string | undefined>(undefined);
   const [asyncLoading, setAsyncLoading] = useState(false);
   const [asyncError, setAsyncError] = useState<unknown>(null);
   const [retryCounter, setRetryCounter] = useState(0);
@@ -113,6 +114,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     (instance) => {
       instance.syncOptions({
         options: effectiveOptions,
+        unlistedOptions: props.options,
+        searchedQuery: asyncQuery,
         controlled: isControlled,
         value: props.value,
         searchable,
@@ -142,6 +145,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
           const loaded = await onLoadOptions(state.searchQuery, abortController.signal);
           if (!abortController.signal.aborted) {
             setAsyncOptions(loaded);
+            setAsyncQuery(state.searchQuery);
             setAsyncLoading(false);
           }
         } catch (error: unknown) {
@@ -183,10 +187,12 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     controller.handleToggleOpen(triggerSelectionFeedback);
   }, [controller, triggerSelectionFeedback]);
 
+  const showsOptions = !isLoading && asyncError === null;
   const trimmedQuery = state.searchQuery.trim();
   const showCreateRow =
     props.creatable === true &&
     trimmedQuery.length > 0 &&
+    !isLoading &&
     !effectiveOptions.some(
       (opt) =>
         opt.value.toLowerCase() === trimmedQuery.toLowerCase() ||
@@ -235,6 +241,11 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         handleCreateToken();
         return;
       }
+      const isChoosing = event.key === "Enter" || event.key === " ";
+      if (isChoosing && state.open && !showsOptions) {
+        event.preventDefault();
+        return;
+      }
       controller.handleKeyDown(event, triggerSelectionFeedback);
     },
     [
@@ -242,7 +253,9 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       handleCreateToken,
       highlightedChipValue,
       showCreateRow,
+      showsOptions,
       state.filteredOptions.length,
+      state.open,
       state.searchQuery.length,
       state.values,
       triggerSelectionFeedback,
@@ -288,7 +301,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
     [handleKeyDown],
   );
 
-  const activeOption = state.open ? state.filteredOptions[state.activeIndex] : undefined;
+  const activeOption =
+    state.open && showsOptions ? state.filteredOptions[state.activeIndex] : undefined;
   const activeOptionId =
     activeOption !== undefined ? `${listboxId}-option-${activeOption.value}` : undefined;
   const hasDescriptions = useMemo(
@@ -822,10 +836,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   </Box>
                 ) : null}
 
-                {!isLoading &&
-                asyncError === null &&
-                state.filteredOptions.length === 0 &&
-                !showCreateRow ? (
+                {showsOptions && state.filteredOptions.length === 0 && !showCreateRow ? (
                   <Box testId={props.testId !== undefined ? `${props.testId}-empty` : undefined}>
                     {props.emptySlot ?? (
                       <TextPrimitive
@@ -844,11 +855,11 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                   </Box>
                 ) : null}
 
-                {!isLoading && asyncError === null && rows.spaceBefore > 0 ? (
+                {showsOptions && rows.spaceBefore > 0 ? (
                   <Box ariaHidden style={{ height: rows.spaceBefore, flexShrink: 0 }} />
                 ) : null}
 
-                {!isLoading && asyncError === null
+                {showsOptions
                   ? rows.indices.map((idx) => {
                       const option = state.filteredOptions[idx];
                       if (option === undefined) {
@@ -963,7 +974,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                     })
                   : null}
 
-                {!isLoading && asyncError === null && rows.spaceAfter > 0 ? (
+                {showsOptions && rows.spaceAfter > 0 ? (
                   <Box ariaHidden style={{ height: rows.spaceAfter, flexShrink: 0 }} />
                 ) : null}
 
