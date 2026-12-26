@@ -29,7 +29,8 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
   #useNativeMenu = false;
   #onOpenChange: ((open: boolean, details?: OpenChangeDetails) => void) | undefined;
   #onSelect: ((itemId: string) => void) | undefined;
-  #openedByLongPress = false;
+  /** What the press on the area has done so far: it may open the menu and then choose an item. */
+  #press: "dragged" | "none" | "opened" | "started" = "none";
   #restoreFocusNode: unknown = null;
   #menuNode: unknown = null;
 
@@ -114,7 +115,6 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
   }
 
   closeMenu(reason: OpenChangeReason = "outside-press"): void {
-    this.#openedByLongPress = false;
     this.setOpenState(false, reason);
   }
 
@@ -155,14 +155,17 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     onOpenTactile?: () => void,
     onSelectTactile?: () => void,
   ): void {
-    if (this.#disabled) {
+    // Browsers may send `contextmenu` for the long press that has just opened the menu.
+    if (this.#disabled || this.#press === "opened" || this.#press === "dragged") {
       return;
     }
     if (!fromLongPress && this.canUseNativeMenu()) {
       void this.openNativeMenu(x, y, onSelectTactile);
       return;
     }
-    this.#openedByLongPress = fromLongPress;
+    if (this.#press === "started") {
+      this.#press = "opened";
+    }
     this.model.setAnchorPoint(x, y);
     if (!fromLongPress) {
       onOpenTactile?.();
@@ -188,7 +191,7 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     if (item.disabled === true) {
       return;
     }
-    this.#openedByLongPress = false;
+    this.#press = "none";
     onSelectTactile?.();
     item.onSelect?.();
     this.#onSelect?.(item.id);
@@ -196,16 +199,18 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     DomInteractionController.restoreFocus(this.#restoreFocusNode);
   }
 
-  handleItemPointerEnter(
-    focusableIdx: number,
-    isItemDisabled: boolean,
-    onTactile?: () => void,
-  ): void {
-    // A finger that slides over the items does not hover them. The mouse uses `handleItemHoverIn`.
-    if (this.#openedByLongPress && focusableIdx >= 0 && !isItemDisabled) {
-      this.model.setActiveFocusableIndex(this.#roving.setActiveIndex(focusableIdx));
-      onTactile?.();
+  handlePressStart(): void {
+    this.#press = "started";
+  }
+
+  handlePressDrag(): void {
+    if (this.#press === "opened") {
+      this.#press = "dragged";
     }
+  }
+
+  handlePressEnd(): void {
+    this.#press = "none";
   }
 
   handleItemHoverIn(focusableIdx: number, isItemDisabled: boolean): void {
@@ -214,8 +219,13 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     }
   }
 
+  /**
+   * Chooses the item that the press which opened the menu ends on, as menus of the system do. The
+   * menu appears at the pointer, so only a drag to an item counts. Any other press clicks its
+   * item.
+   */
   handleItemPointerUp(item: ContextMenuItem, onSelectTactile?: () => void): void {
-    if (this.#openedByLongPress && item.disabled !== true) {
+    if (this.#press === "dragged") {
       this.selectItem(item, onSelectTactile);
     }
   }

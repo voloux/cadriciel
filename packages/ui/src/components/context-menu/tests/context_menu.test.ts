@@ -14,6 +14,14 @@ import {
   ContextMenuOriginStyleResolver,
 } from "../../../../dist/components/context-menu/index.js";
 
+import type { TestContext } from "node:test";
+
+import type { ReactElement } from "react";
+
+import type { OpenChangeDetails } from "@voloux/ui/core";
+
+import type { ContextMenuItem } from "../../../../dist/components/context-menu/index.js";
+
 const ITEMS = [
   { id: "copy", label: "Copy", shortcut: "⌘C" },
   { id: "rename", label: "Rename" },
@@ -34,6 +42,55 @@ const renderControlledMenu = (open: boolean) =>
       testId: "controlled-ctx",
     }),
   );
+
+const REGION = { clientX: 40, clientY: 80 };
+
+/** A menu around a region, which writes what it reports into `log`. */
+const regionMenu = (log: string[], items: readonly ContextMenuItem[] = ITEMS): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(ContextMenu, {
+      trigger: createElement("button", { type: "button", "data-testid": "region" }, "Region"),
+      items,
+      testId: "ctx",
+      onOpenChange: (open: boolean, details?: OpenChangeDetails) => {
+        log.push(open ? "open" : `closed by ${String(details?.reason)}`);
+      },
+      onSelect: (id: string) => {
+        log.push(id);
+      },
+    }),
+  );
+
+/** An element of the page, also inside of a portal. */
+const getById = (testId: string): HTMLElement => {
+  const element = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  assert.ok(element !== null, testId);
+  return element;
+};
+
+const send = (target: Element, type: string, init: PointerEventInit = {}): void => {
+  act(() => {
+    target.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, ...init }),
+    );
+  });
+};
+
+const pressRight = (target: Element, point = REGION): void => {
+  send(target, "pointerdown", { ...point, button: 2, buttons: 2, pointerType: "mouse" });
+  send(target, "contextmenu", { ...point, button: 2, buttons: 2 });
+};
+
+/** Mocked time passes in small steps, so that what each timer starts can run as well. */
+const passTime = (context: TestContext, ms: number): void => {
+  for (let passed = 0; passed < ms; passed += 20) {
+    act(() => {
+      context.mock.timers.tick(20);
+    });
+  }
+};
 
 await describe("ContextMenu", async () => {
   await it("opens on right-click, selects an item, and closes on Escape", () => {
@@ -207,6 +264,61 @@ await describe("ContextMenu", async () => {
 
       DomTestController.dispatchKey(firstItem, "Escape");
       assert.equal(document.activeElement, opener);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("selects an item with a tap after a long press, and not before its click", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const log: string[] = [];
+    const tree = DomTestController.renderWeb(regionMenu(log));
+    try {
+      const region = getById("region");
+      send(region, "pointerdown", { ...REGION, pointerType: "touch" });
+      passTime(context, 600);
+      send(region, "contextmenu", { ...REGION, pointerType: "touch" });
+      assert.deepEqual(log, ["open"], "one press opens the menu once");
+      send(region, "pointerup", { ...REGION, pointerType: "touch" });
+      passTime(context, 20);
+
+      // The browser clicks what lies below, when the menu goes with the release of the finger.
+      const rename = getById("ctx-item-rename");
+      send(rename, "pointerdown", { pointerId: 2, pointerType: "touch" });
+      send(rename, "pointerup", { pointerId: 2, pointerType: "touch" });
+      assert.deepEqual(log, ["open"]);
+      act(() => {
+        rename.click();
+      });
+      assert.deepEqual(log, ["open", "rename", "closed by item-press"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("selects the item that the right button is dragged to", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const log: string[] = [];
+    const tree = DomTestController.renderWeb(regionMenu(log));
+    try {
+      const region = getById("region");
+      pressRight(region);
+      send(getById("ctx-item-copy"), "pointerup", { ...REGION, button: 2 });
+      passTime(context, 20);
+      assert.deepEqual(log, ["open"], "the menu may open under a pointer that rests");
+
+      const copy = getById("ctx-item-copy");
+      send(copy, "pointermove", { clientX: 200, clientY: 90 });
+      send(copy, "pointerup", { clientX: 200, clientY: 90 });
+      assert.deepEqual(log, ["open"], "that press is over");
+      DomTestController.dispatchKey(copy, "Escape");
+      log.length = 0;
+
+      pressRight(region);
+      const rename = getById("ctx-item-rename");
+      send(rename, "pointermove", { clientX: 60, clientY: 130, buttons: 2 });
+      send(rename, "pointerup", { clientX: 60, clientY: 130, button: 2 });
+      assert.deepEqual(log, ["open", "rename", "closed by item-press"]);
     } finally {
       tree.unmount();
     }

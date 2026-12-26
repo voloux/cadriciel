@@ -30,6 +30,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFloatingPosition } from "../../../hooks/use-floating-position/index.js";
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
+import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   BorderStyleResolver,
@@ -45,7 +46,7 @@ import { ContextMenuOriginStyleResolver } from "../styles/context_menu_origin_st
 import type { ReactElement } from "react";
 
 import type { BoundingRect } from "@voloux/ui/core";
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { BoxPointerEvent, PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ContextMenuItem } from "../types/context_menu_item.js";
 import type { ContextMenuKeyEvent } from "../types/context_menu_key_event.js";
@@ -86,6 +87,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
   const menuId = useId();
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
+  const openingPress = useOpeningPress();
   const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
   const [floatingRect, setFloatingRect] = useState<BoundingRect>(defaultContextMenuFloatingRect);
   const isDisabled = disabled === true;
@@ -172,6 +174,25 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     },
   });
 
+  const { onPointerDown: startLongPress } = longPress.handlers;
+  const handleTriggerPointerDown = useCallback(
+    (event: BoxPointerEvent): void => {
+      controller.handlePressStart();
+      openingPress.begin({
+        pointer: event,
+        triggerNode: containerRef.current,
+        onDrag: () => {
+          controller.handlePressDrag();
+        },
+        onEnd: () => {
+          controller.handlePressEnd();
+        },
+      });
+      startLongPress(event);
+    },
+    [controller, openingPress, startLongPress],
+  );
+
   const handleContextMenu = useCallback(
     (event: ContextMenuPointerEvent): void => {
       controller.handleContextMenu(event, triggerOpenTactile, triggerSelectionTactile);
@@ -239,7 +260,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
       <Box
         onContextMenu={handleContextMenu}
         onPointerCancel={longPress.handlers.onPointerCancel}
-        onPointerDown={longPress.handlers.onPointerDown}
+        onPointerDown={handleTriggerPointerDown}
         onPointerLeave={longPress.handlers.onPointerLeave}
         onPointerMove={longPress.handlers.onPointerMove}
         onPointerUp={longPress.handlers.onPointerUp}
@@ -373,12 +394,8 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
                       return (
                         <Box
                           key={item.id}
-                          onPointerEnter={() => {
-                            controller.handleItemPointerEnter(
-                              focusableIdx,
-                              isItemDisabled,
-                              triggerSelectionTactile,
-                            );
+                          onPointerDown={() => {
+                            controller.handlePressEnd();
                           }}
                           onPointerUp={() => {
                             controller.handleItemPointerUp(item, triggerSelectionTactile);
