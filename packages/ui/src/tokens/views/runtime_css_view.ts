@@ -385,6 +385,14 @@ export class RuntimeCssView extends BaseView<void, string> {
     "[data-vx-preset] {",
     "  overflow-wrap: break-word;",
     "}",
+    // Safari measures the spaces of fonts such as Inter without `tabular-nums`, but draws them with
+    // it, so that long texts run out of the boxes made for them. Any distance between words makes it
+    // measure what it draws. Form controls would otherwise reset the distance.
+    "@supports (font: -apple-system-body) {",
+    "  :where([data-vx-preset], [data-vx-preset] :is(button, input, select, textarea)) {",
+    "    word-spacing: 0.001em;",
+    "  }",
+    "}",
     // Safari on an iPhone zooms into a field whose text is smaller than 16px as soon as it has the
     // focus, and does not zoom back. Part of the page is out of sight then.
     "@supports (-webkit-touch-callout: none) {",

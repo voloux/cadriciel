@@ -109,6 +109,15 @@ await describe("WebCssView and RuntimeCssView", async () => {
     assert.equal(css.split("--vx-field-text-min").length, 2, "only there");
   });
 
+  await it("makes Safari measure the spaces of a text as it draws them", () => {
+    const css = RuntimeCssView.render();
+    const safari = cssFrom(css, "@supports (font: -apple-system-body)");
+    const spacing =
+      /:where\(\[data-vx-preset\], [^{]*button, input[^{]*\{\s*word-spacing: 0\.001em;/u;
+    assert.match(safari, spacing);
+    assert.equal(css.split("word-spacing").length, 2, "other browsers keep their own spaces");
+  });
+
   await it("restores the full chroma of a wide-gamut brand on P3 screens and keeps sRGB brands exact", () => {
     const vivid = "oklch(0.55 0.3 262)";
     const vividCss = renderCss({ palette: { brand: vivid }, color: { preserveBrandSeed: true } });
