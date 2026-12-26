@@ -198,26 +198,27 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             fontFamily={uiFontFamily}
             fontSize={tokens.typography.sm.fontSize}
             id={formField?.fieldId}
-            isRtl={isRtl}
             locale={resolvedLocale}
             mutedColor={fieldTokens.foregroundMuted}
-            onCloseRequest={state.open ? closeOverlay : undefined}
-            onCommitDate={(isoDate) => {
-              controller.commitDate(isoDate, onChange);
+            onBlur={(event) => {
+              controller.handleSegmentsBlur(event, onChange);
+              formField?.notifyBlur();
             }}
-            onFocusChange={(focused) => {
-              controller.setInputFocused(focused);
-              if (!focused) {
-                formField?.notifyBlur();
-              }
+            onFocus={() => {
+              controller.setInputFocused(true);
             }}
-            onOpenRequest={() => {
-              controller.openOverlay();
+            onSegmentKeyDown={(segment, event, moveFocus) => {
+              controller.handleSegmentKeyDown(segment, event, {
+                disabled: isDisabled,
+                readOnly: isReadOnly,
+                isRtl,
+                moveFocus,
+                onChange,
+              });
             }}
-            readOnly={isReadOnly}
+            parts={controller.getParts()}
             testId={prefix !== undefined ? `${prefix}input` : undefined}
             textColor={fieldTokens.foreground}
-            value={state.selectedIso}
           />
         ) : (
           <TextInputPrimitive

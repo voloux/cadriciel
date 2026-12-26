@@ -1,11 +1,13 @@
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { BoxProps, PrimitiveStyle } from "@voloux/ui/primitives";
+
+import type { DateParts } from "./date_parts.js";
+import type { DatePickerKeyEvent } from "./date_picker_key_event.js";
+import type { DateSegment } from "./date_segment.js";
 
 export interface DatePickerSegmentedInputProps {
-  readonly value: string | null;
+  readonly parts: DateParts;
   readonly locale: string;
-  readonly isRtl: boolean;
   readonly disabled: boolean;
-  readonly readOnly: boolean;
   readonly id?: string | undefined;
   readonly ariaLabel?: string | undefined;
   readonly ariaDescribedBy?: string | undefined;
@@ -21,8 +23,13 @@ export interface DatePickerSegmentedInputProps {
   readonly borderRadius: number;
   readonly testId?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;
-  readonly onCommitDate: (isoDate: string | null) => void;
-  readonly onFocusChange?: ((focused: boolean) => void) | undefined;
-  readonly onOpenRequest?: (() => void) | undefined;
-  readonly onCloseRequest?: (() => void) | undefined;
+  readonly onFocus?: BoxProps["onFocus"];
+  /** Also called when the focus moves from one part to another. */
+  readonly onBlur?: BoxProps["onBlur"];
+  /** `moveFocus` goes to the next or the previous part, if there is one. */
+  readonly onSegmentKeyDown: (
+    segment: DateSegment,
+    event: DatePickerKeyEvent,
+    moveFocus: (step: -1 | 1) => void,
+  ) => void;
 }

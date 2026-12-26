@@ -13,6 +13,8 @@ import {
   DatePickerModel,
 } from "../../../../dist/components/date-picker/index.js";
 
+import type { DatePickerProps } from "../../../../dist/components/date-picker/index.js";
+
 function setInputValue(element: HTMLElement, nextValue: string): void {
   if (!(element instanceof HTMLInputElement)) {
     throw new TypeError("Expected HTMLInputElement");
@@ -32,6 +34,51 @@ function setInputValue(element: HTMLElement, nextValue: string): void {
       });
     }
   }
+}
+
+/** Presses keys one after the other, wherever the focus is then. */
+function pressKeys(keys: Iterable<string>): void {
+  for (const key of keys) {
+    const { activeElement } = document;
+    assert.ok(activeElement !== null);
+    DomTestController.dispatchKey(activeElement, key);
+  }
+}
+
+/** Renders a date picker that is filled in part by part, and reads what it shows and reports. */
+function renderSegments(props: DatePickerProps): {
+  readonly tree: ReturnType<typeof DomTestController.renderWeb>;
+  readonly changes: Array<string | null>;
+  readonly focus: (testId: string) => void;
+  readonly read: () => string;
+} {
+  const changes: Array<string | null> = [];
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(DatePicker, {
+        segmented: true,
+        testId: "parts",
+        todayDate: "2026-01-15",
+        onChange: (next) => {
+          changes.push(next);
+        },
+        ...props,
+      }),
+      createElement("button", { "data-testid": "after" }),
+    ),
+  );
+  return {
+    tree,
+    changes,
+    focus: (testId) => {
+      act(() => {
+        tree.getByTestId(testId).focus();
+      });
+    },
+    read: () => tree.getByTestId("parts-input").textContent,
+  };
 }
 
 await describe("DatePicker", async () => {
@@ -254,6 +301,117 @@ await describe("DatePicker", async () => {
       ),
     );
     assert.ok(html.includes('role="spinbutton"'));
+  });
+
+  await it("reports a date that is typed part by part once it is complete and valid", () => {
+    const { tree, changes, focus, read } = renderSegments({});
+    try {
+      focus("parts-input-segment-month");
+      pressKeys("0229202");
+      assert.equal(changes.length, 0);
+      pressKeys(["8"]);
+      assert.deepEqual(changes, ["2028-02-29"]);
+
+      pressKeys("2027");
+      assert.equal(read(), "02/29/2027");
+      assert.equal(changes.length, 1);
+      focus("after");
+      assert.equal(read(), "02/28/2027");
+      assert.deepEqual(changes, ["2028-02-29", "2027-02-28"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps a typed day until the month that has it is typed too", () => {
+    const { tree, changes, focus, read } = renderSegments({
+      defaultValue: "2026-02-10",
+      locale: "en-GB",
+    });
+    try {
+      focus("parts-input-segment-day");
+      pressKeys("31");
+      assert.equal(read(), "31/02/2026");
+      pressKeys("12");
+      assert.equal(read(), "31/12/2026");
+      assert.deepEqual(changes, ["2026-12-31"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("completes a part with few digits when the focus leaves it", () => {
+    const { tree, changes, focus, read } = renderSegments({ defaultValue: "2026-03-15" });
+    try {
+      focus("parts-input-segment-year");
+      pressKeys("85");
+      focus("parts-input-segment-month");
+      assert.equal(read(), "03/15/1985");
+      pressKeys(["1"]);
+      assert.deepEqual(changes, ["1985-03-15"]);
+      focus("after");
+      assert.deepEqual(changes, ["1985-03-15", "1985-01-15"]);
+
+      focus("parts-input-segment-year");
+      pressKeys("202");
+      focus("after");
+      assert.equal(read(), "01/15/1985");
+      assert.equal(changes.length, 2);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("shows its date again after parts that were not finished", () => {
+    const { tree, changes, focus, read } = renderSegments({ defaultValue: "2026-03-15" });
+    const removeMonth = (): void => {
+      focus("parts-input-segment-month");
+      pressKeys(["Backspace"]);
+      assert.equal(read(), "MM/15/2026");
+    };
+    try {
+      removeMonth();
+      focus("after");
+      assert.equal(read(), "03/15/2026");
+      assert.equal(changes.length, 0);
+
+      removeMonth();
+      act(() => {
+        tree.getByTestId("parts-trigger").click();
+      });
+      act(() => {
+        tree.getByTestId("parts-calendar-day-2026-03-20").click();
+      });
+      assert.equal(read(), "03/20/2026");
+
+      focus("parts-input-segment-month");
+      pressKeys(["Backspace"]);
+      act(() => {
+        tree.getByTestId("parts-trigger").click();
+      });
+      act(() => {
+        tree.getByTestId("parts-clear").click();
+      });
+      assert.equal(read(), "MM/DD/YYYY");
+      assert.deepEqual(changes, ["2026-03-20", null]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("starts with the present year when an arrow key fills in the year", () => {
+    const { tree, changes, focus, read } = renderSegments({ todayDate: "2031-05-05" });
+    try {
+      focus("parts-input-segment-year");
+      pressKeys(["ArrowUp"]);
+      assert.equal(read(), "MM/DD/2031");
+      focus("parts-input-segment-month");
+      pressKeys(["ArrowDown", "ArrowRight", "ArrowDown"]);
+      assert.equal(read(), "12/31/2031");
+      assert.deepEqual(changes, ["2031-12-31"]);
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("moves the focus into the calendar and back to where the keyboard was", () => {
