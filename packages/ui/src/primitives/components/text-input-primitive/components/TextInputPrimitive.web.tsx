@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { TextInputPrimitiveController } from "../controllers/text_input_primitive_controller.js";
+import { useTextEdit } from "../hooks/use_text_edit.js";
 
 import type {
   ChangeEvent,
@@ -67,6 +68,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   const nodeRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const selectedAtFocusRef = useRef<string | null>(null);
   const hasFittedHeightRef = useRef(false);
+  const { shownValue, trackEdit, startComposition, endComposition } = useTextEdit(nodeRef, value);
 
   const assignRef = useCallback(
     (node: HTMLInputElement | HTMLTextAreaElement | null): void => {
@@ -93,9 +95,10 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
       selectedAtFocusRef.current = null;
       fitHeight();
+      trackEdit();
       onChangeText?.(event.currentTarget.value);
     },
-    [fitHeight, onChangeText],
+    [fitHeight, onChangeText, trackEdit],
   );
 
   const handleFocus = useCallback(
@@ -131,14 +134,16 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   );
 
   const handleCompositionStart = useCallback((): void => {
+    startComposition();
     onCompositionStart?.();
-  }, [onCompositionStart]);
+  }, [onCompositionStart, startComposition]);
 
   const handleCompositionEnd = useCallback(
     (event: CompositionEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
+      endComposition();
       onCompositionEnd?.(event.data);
     },
-    [onCompositionEnd],
+    [endComposition, onCompositionEnd],
   );
 
   const handleInvalid = useCallback(
@@ -258,8 +263,8 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         name={name}
         onBlur={handleBlur}
         onChange={handleChange}
-        onCompositionEnd={onCompositionEnd !== undefined ? handleCompositionEnd : undefined}
-        onCompositionStart={onCompositionStart !== undefined ? handleCompositionStart : undefined}
+        onCompositionEnd={handleCompositionEnd}
+        onCompositionStart={handleCompositionStart}
         onFocus={handleFocus}
         onInvalid={onInvalid !== undefined ? handleInvalid : undefined}
         onPaste={onPaste !== undefined ? handlePaste : undefined}
@@ -271,7 +276,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         rows={rows}
         style={growsWithText ? { boxSizing: "border-box", ...cssStyle } : cssStyle}
         translate={translate}
-        value={value}
+        value={shownValue}
       />
     );
   }
@@ -305,8 +310,8 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       name={name}
       onBlur={handleBlur}
       onChange={handleChange}
-      onCompositionEnd={onCompositionEnd !== undefined ? handleCompositionEnd : undefined}
-      onCompositionStart={onCompositionStart !== undefined ? handleCompositionStart : undefined}
+      onCompositionEnd={handleCompositionEnd}
+      onCompositionStart={handleCompositionStart}
       onFocus={handleFocus}
       onInvalid={onInvalid !== undefined ? handleInvalid : undefined}
       onPaste={onPaste !== undefined ? handlePaste : undefined}
@@ -320,7 +325,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       style={cssStyle}
       translate={translate}
       type={resolvedType}
-      value={value}
+      value={shownValue}
     />
   );
 }

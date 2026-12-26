@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
@@ -10,6 +10,8 @@ import {
   TextInputPrimitive,
   TextInputPrimitiveController,
 } from "../../../../../dist/primitives/components/text-input-primitive/index.web.js";
+
+import type { ReactElement } from "react";
 
 const LINE_HEIGHT = 20;
 
@@ -36,6 +38,46 @@ function isKept(target: HTMLElement, type: string, repeat = false): boolean {
   const event = new KeyboardEvent(type, { key: "Enter", bubbles: true, cancelable: true, repeat });
   target.dispatchEvent(event);
   return event.defaultPrevented;
+}
+
+/** A field of an app that shows its text in another form than it was typed in. */
+function useRewritingProbe(props: { readonly rewrite: (text: string) => string }): ReactElement {
+  const [text, setText] = useState("");
+  return createElement(
+    "div",
+    null,
+    createElement(TextInputPrimitive, {
+      testId: "code",
+      value: text,
+      onChangeText: (typed: string) => {
+        setText(props.rewrite(typed));
+      },
+    }),
+    createElement("button", {
+      type: "button",
+      onClick: () => {
+        setText("");
+      },
+    }),
+  );
+}
+
+function callHandler(node: HTMLElement, name: string, event: Record<string, unknown> = {}): void {
+  const key = Object.keys(node).find((entry) => entry.startsWith("__reactProps$"));
+  const reactProps: unknown = key === undefined ? undefined : Reflect.get(node, key);
+  assert.ok(typeof reactProps === "object" && reactProps !== null);
+  const handler: unknown = Reflect.get(reactProps, name);
+  assert.ok(typeof handler === "function");
+  act(() => {
+    Reflect.apply(handler, undefined, [{ target: node, currentTarget: node, ...event }]);
+  });
+}
+
+/** Changes the text like a key does: the browser first, and then React hears of it. */
+function typeText(node: HTMLInputElement, text: string, caret = text.length): void {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(node, text);
+  node.setSelectionRange(caret, caret);
+  callHandler(node, "onChange");
 }
 
 /** The test DOM has no layout. Here, each line of a text box is as tall as `LINE_HEIGHT`. */
@@ -337,6 +379,87 @@ await describe("TextInputPrimitive", async () => {
       assert.equal(render({ height: 90 }), "90px");
     } finally {
       restore();
+      tree.unmount();
+    }
+  });
+
+  await it("leaves a word alone while it is composed, and shows the text of the app afterwards", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(useRewritingProbe, { rewrite: (text: string) => text.toUpperCase() }),
+    );
+    try {
+      const input = tree.getByTestId("code");
+      assert.ok(input instanceof HTMLInputElement);
+      input.focus();
+      callHandler(input, "onCompositionStart");
+      for (const text of ["h", "he", "hey"]) {
+        typeText(input, text);
+        // Another text here would make the keyboard of an Android phone add the word once more.
+        assert.equal(input.value, text);
+      }
+      callHandler(input, "onCompositionEnd", { data: "hey" });
+      assert.equal(input.value, "HEY");
+      typeText(input, "HEY y");
+      assert.equal(input.value, "HEY Y");
+
+      // Firefox reports a text that is chosen at the end only after the composition.
+      callHandler(input, "onCompositionStart");
+      typeText(input, "HEY Yo");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        input,
+        "HEY You",
+      );
+      callHandler(input, "onCompositionEnd", { data: "You" });
+      assert.equal(input.value, "HEY You");
+      callHandler(input, "onChange");
+      assert.equal(input.value, "HEY YOU");
+
+      // An app may empty the field in the middle of a word, for example when it sends the text.
+      callHandler(input, "onCompositionStart");
+      typeText(input, "bye");
+      act(() => {
+        tree.query("button")?.click();
+      });
+      assert.equal(input.value, "");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the cursor where people type, whatever the app makes of the text", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(useRewritingProbe, {
+        rewrite: (text: string) =>
+          text
+            .replaceAll(/[^\dA-Z]/giu, "")
+            .slice(0, 10)
+            .toUpperCase()
+            .replaceAll(/.{3}(?=.)/gu, "$& "),
+      }),
+    );
+    try {
+      const input = tree.getByTestId("code");
+      assert.ok(input instanceof HTMLInputElement);
+      input.focus();
+      const readAfter = (text: string, caret?: number): readonly [string, number | null] => {
+        typeText(input, text, caret);
+        return [input.value, input.selectionStart];
+      };
+      assert.deepEqual(readAfter("abcdef123"), ["ABC DEF 123", 11]);
+      assert.deepEqual(readAfter("ABC DxEF 123", 6), ["ABC DXE F12 3", 6], "an x is added");
+      assert.deepEqual(readAfter("ABC DXyE F12 3", 7), ["ABC DXY EF1 2", 7], "the 3 is cut off");
+      assert.deepEqual(readAfter("ABC DXY zEF1 2", 9), ["ABC DXY ZEF 1", 9]);
+      assert.deepEqual(readAfter("ABC DX?Y ZEF 1", 7), ["ABC DXY ZEF 1", 6], "a ? is refused");
+      assert.deepEqual(readAfter("ABCDXY ZEF 1", 3), ["ABC DXY ZEF 1", 3], "a space comes back");
+      assert.deepEqual(readAfter("BC DXY ZEF 1", 0), ["BCD XYZ EF1", 0]);
+
+      const button = tree.query("button");
+      act(() => {
+        button?.focus();
+      });
+      typeText(input, "9BC DXY ZEF 1", 1);
+      assert.equal(document.activeElement, button, "a field without the focus does not take it");
+    } finally {
       tree.unmount();
     }
   });
