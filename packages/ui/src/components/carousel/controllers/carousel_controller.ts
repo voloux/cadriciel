@@ -36,6 +36,26 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
     this.#collectionController = new CollectionController<string>(model.getCollectionModel());
   }
 
+  /**
+   * Keeps the box around the track from scrolling. Browsers scroll to what gets the focus, and
+   * Safari does so while its slide is still on the way, which would leave the slide out of sight.
+   */
+  static keepUnscrolled(viewport: unknown): (() => void) | undefined {
+    if (!DomInteractionController.isHtmlElement(viewport)) {
+      return undefined;
+    }
+    const handleScroll = (): void => {
+      const { x, y } = DomInteractionController.readScrollOffset(viewport);
+      if (x !== 0 || y !== 0) {
+        DomInteractionController.scrollToPoint(viewport, { x: 0, y: 0 });
+      }
+    };
+    viewport.addEventListener("scroll", handleScroll);
+    return (): void => {
+      viewport.removeEventListener("scroll", handleScroll);
+    };
+  }
+
   getCollectionController(): CollectionController<string> {
     return this.#collectionController;
   }

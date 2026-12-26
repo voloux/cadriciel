@@ -12,6 +12,7 @@ import {
 } from "@voloux/ui/surface";
 import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
@@ -69,6 +70,14 @@ export function Carousel(props: CarouselProps): ReactElement {
   const controlShadow = CarouselStyleResolver.resolveControlShadow(scheme);
 
   const trackRef = useRef<unknown>(null);
+  const frameRef = useRef<unknown>(null);
+  useFocusRecovery(frameRef);
+  const viewportRef = useRef<unknown>(null);
+  const hasSlides = slides.length > 0;
+  useEffect(
+    () => (hasSlides ? CarouselController.keepUnscrolled(viewportRef.current) : undefined),
+    [hasSlides],
+  );
   const slideIds = useMemo(() => slides.map((slide) => slide.id), [slides]);
 
   const [state, controller] = useMvcController<CarouselState, CarouselController>(
@@ -166,6 +175,7 @@ export function Carousel(props: CarouselProps): ReactElement {
       <SurfaceFrame
         emphasis="outline"
         radius={tokens.radii.lg}
+        ref={frameRef}
         style={{
           position: "relative",
           overflow: "hidden",
@@ -250,7 +260,7 @@ export function Carousel(props: CarouselProps): ReactElement {
           </MotionView>
         ) : null}
 
-        {slides.length > 0 ? (
+        {hasSlides ? (
           <Box
             onLostPointerCapture={(event) => {
               controller.handleTrackPointerCancel(event, {
@@ -315,6 +325,7 @@ export function Carousel(props: CarouselProps): ReactElement {
                 onTactile: tactile.trigger,
               });
             }}
+            ref={viewportRef}
             style={{
               width: "100%",
               overflow: "hidden",
@@ -350,6 +361,7 @@ export function Carousel(props: CarouselProps): ReactElement {
                     ariaLabel={
                       slide.label ?? `Slide ${String(idx + 1)} of ${String(slides.length)}`
                     }
+                    inert={!isActiveSlide}
                     key={slide.id}
                     role="group"
                     style={{

@@ -12,11 +12,32 @@ import {
   CarouselModel,
 } from "../../../../dist/components/carousel/index.js";
 
+import type { ReactElement } from "react";
+
 const SLIDES = [
   { id: "s1", label: "First", content: "Slide One Content" },
   { id: "s2", label: "Second", content: "Slide Two Content" },
   { id: "s3", label: "Third", content: "Slide Three Content" },
 ];
+
+/** Slides with a link each, in an app that renders everything anew. */
+const linkCarousel = (visited: number[], autoPlayMs?: number): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(Carousel, {
+      autoPlayMs,
+      loop: true,
+      onIndexChange: (nextIndex: number) => {
+        visited.push(nextIndex);
+      },
+      slides: ["one", "two", "three"].map((id) => ({
+        id,
+        content: createElement("a", { "data-testid": `link-${id}`, href: `#${id}` }, id),
+      })),
+      testId: "links",
+    }),
+  );
 
 await describe("Carousel", async () => {
   await it("navigates via buttons, expanding-pill dots, and ArrowLeft/ArrowRight with loop support", () => {
@@ -121,6 +142,44 @@ await describe("Carousel", async () => {
           .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
       });
       assert.deepEqual(visited, [1]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard in the slide that is shown", () => {
+    const tree = DomTestController.renderWeb(linkCarousel([]));
+    const reachable = (): readonly string[] =>
+      tree
+        .queryAll('[data-testid^="link-"]')
+        .filter((link) => link.closest("[inert]") === null)
+        .map((link) => link.textContent);
+    try {
+      assert.deepEqual(reachable(), ["one"]);
+      const link = tree.getByTestId("link-one");
+      act(() => {
+        link.focus();
+      });
+      DomTestController.dispatchKey(link, "ArrowRight");
+      assert.deepEqual(reachable(), ["two"]);
+      assert.ok(document.activeElement === tree.getByTestId("link-two"));
+      DomTestController.dispatchKey(tree.getByTestId("link-two"), "ArrowLeft");
+      DomTestController.dispatchKey(tree.getByTestId("link-one"), "ArrowLeft");
+      assert.deepEqual(reachable(), ["three"]);
+      assert.ok(document.activeElement === tree.getByTestId("link-three"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("does not stay scrolled when a browser scrolls to a slide that is on its way", () => {
+    const tree = DomTestController.renderWeb(linkCarousel([]));
+    try {
+      const viewport = tree.getByTestId("links-track").parentElement;
+      assert.ok(viewport !== null);
+      viewport.scrollLeft = 300;
+      viewport.dispatchEvent(new Event("scroll"));
+      assert.equal(viewport.scrollLeft, 0);
     } finally {
       tree.unmount();
     }
