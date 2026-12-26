@@ -26,6 +26,7 @@ import {
   LineNumberStyleResolver,
   MicroTextStyleResolver,
   OptionTypeaheadController,
+  RatioFrameStyleResolver,
   RowHeightStyleResolver,
   SpacingValueResolver,
   SurfaceEffectsResolver,
@@ -369,6 +370,12 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       width: "min(240px, 100%)",
       maxWidth: "100%",
     });
+  });
+
+  await it("lets the content of a frame with a ratio grow instead of taking a percentage", () => {
+    const { CONTENT, FRAME } = RatioFrameStyleResolver;
+    assert.deepEqual(FRAME, { display: "flex", flexDirection: "column" });
+    assert.deepEqual(CONTENT, { flex: 1, alignSelf: "stretch", minHeight: 0 });
   });
 
   await it("cuts off what a folding row holds only while the row moves", () => {

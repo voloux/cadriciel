@@ -92,9 +92,10 @@ export function Image(props: ImageProps): ReactElement {
     [tokens, config, scheme, state, width, height, aspectRatio, placeholderColor, radius, style],
   );
 
+  const boxElement = onPress !== undefined ? "span" : "div";
   const mediaNode = state.hasError ? (
     <Box
-      as={onPress !== undefined ? "span" : "div"}
+      as={boxElement}
       style={styles.fallbackWrapperStyle}
       testId={testId !== undefined ? `${testId}-fallback` : undefined}
     >
@@ -129,6 +130,15 @@ export function Image(props: ImageProps): ReactElement {
       width="100%"
     />
   );
+
+  const content =
+    styles.contentStyle === undefined || state.hasError ? (
+      mediaNode
+    ) : (
+      <Box as={boxElement} style={styles.contentStyle}>
+        {mediaNode}
+      </Box>
+    );
 
   if (onPress !== undefined) {
     return (
@@ -167,7 +177,7 @@ export function Image(props: ImageProps): ReactElement {
           testId={testId}
           type="button"
         >
-          {mediaNode}
+          {content}
         </PressablePrimitive>
       </MotionView>
     );
@@ -175,7 +185,7 @@ export function Image(props: ImageProps): ReactElement {
 
   return (
     <Box id={id} ref={ref} style={styles.frameStyle} testId={testId}>
-      {mediaNode}
+      {content}
     </Box>
   );
 }

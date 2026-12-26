@@ -10,6 +10,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
+import { RatioFrameStyleResolver } from "../../../shared/index.js";
 import { AspectRatioController } from "../controllers/aspect_ratio_controller.js";
 import { AspectRatioStyleResolver } from "../styles/aspect_ratio_style_resolver.js";
 
@@ -50,16 +51,25 @@ export function AspectRatio(props: AspectRatioProps): ReactElement {
     },
   );
 
+  const hasContentBox = AspectRatioStyleResolver.hasContentBox(props);
   const computedStyle = useMemo(
     (): PrimitiveStyle =>
       AspectRatioStyleResolver.resolve({
         safeRatio: state.safeRatio,
+        hasContentBox,
         overflow: props.overflow,
         resolvedRadius: state.resolvedRadius,
         reducedMotion: state.reducedMotion,
         style: props.style,
       }),
-    [state.safeRatio, props.overflow, state.resolvedRadius, state.reducedMotion, props.style],
+    [
+      state.safeRatio,
+      hasContentBox,
+      props.overflow,
+      state.resolvedRadius,
+      state.reducedMotion,
+      props.style,
+    ],
   );
 
   return (
@@ -73,7 +83,13 @@ export function AspectRatio(props: AspectRatioProps): ReactElement {
         style={computedStyle}
         testId={props.testId}
       >
-        {props.children}
+        {hasContentBox ? (
+          <Box as={props.as === "span" ? "span" : "div"} style={RatioFrameStyleResolver.CONTENT}>
+            {props.children}
+          </Box>
+        ) : (
+          props.children
+        )}
       </Box>
     </ConcentricRadiusContext>
   );

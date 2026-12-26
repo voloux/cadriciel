@@ -415,6 +415,8 @@ await describe("ImageCropper", async () => {
         return [left, top, shownWidth, shownHeight];
       };
       const readTransform = (): string => view.getByTestId("reach-transform").style.transform;
+      // In the flow, the picture gives a container that hugs the cropper its width.
+      assert.equal(image.style.position, "relative");
 
       press("ArrowRight");
       assert.ok(readTransform().startsWith("translate(0px, 0px)"));

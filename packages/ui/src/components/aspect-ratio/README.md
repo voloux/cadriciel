@@ -38,5 +38,6 @@ _Source: `packages/ui/src/components/aspect-ratio/types/aspect_ratio_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `AspectRatioModel`, behavior in `AspectRatioController`, and style resolution in `AspectRatioStyleResolver` under unidirectional `MVC` layer rules.
+- **Exact fit:** Content with `height: "100%"` ends exactly at the lower edge in every browser. It stands in a box that fills the frame, except when `style` lays out the content (`display`, `alignItems`, `gap`, …), `overflow` is `"visible"`, or `as` is a list, figure, or fieldset: then it stands directly in the frame.
 - **Configuration integration:** Reads `config.motion.durationScale`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

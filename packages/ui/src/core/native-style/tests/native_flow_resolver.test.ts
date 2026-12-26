@@ -125,9 +125,11 @@ await describe("NativeFlowResolver", async () => {
     assert.deepEqual(readHeight({ aspectRatio: "16 / 9" }), [true, false]);
     assert.deepEqual(readHeight({ position: "absolute", top: 0, bottom: 0 }), [true, false]);
     assert.deepEqual(readHeight({ position: "absolute", top: 0 }), [false, true]);
-    // Growing gives an item some height, of which its own items cannot take a percentage.
-    assert.deepEqual(readHeight({ flex: 1 }, TALL_COLUMN), [false, false]);
+    // Growing gives an item a share of the height, if the column has one.
+    assert.deepEqual(readHeight({ flex: 1 }, TALL_COLUMN), [true, false]);
     assert.deepEqual(readHeight({ flex: 1 }, COLUMN), [false, true]);
+    // A smallest height makes room, of which nobody knows how much it will be.
+    assert.deepEqual(readHeight({ minHeight: 200 }), [false, false]);
     // The rows of a grid share out its height.
     assert.deepEqual(readHeight({ display: "grid", height: 200 }), [false, false]);
   });
@@ -169,12 +171,12 @@ await describe("NativeFlowResolver", async () => {
 
   await it("takes percentages of a height the container has, and fills or ignores the others", () => {
     const resolve = NativeFlowResolver.resolveHeightPercentage;
-    const growing = NativeFlowResolver.resolve({ flex: 1 }, TALL_COLUMN);
-    const stretchedRow = NativeFlowResolver.resolve({ display: "flex", flex: 1 }, TALL_COLUMN);
+    const roomy = NativeFlowResolver.resolve({ minHeight: 200 });
+    const roomyRow = NativeFlowResolver.resolve({ display: "flex", minHeight: 200 });
     assert.deepEqual(resolve("height", "50%", TALL_COLUMN), { height: "50%", flexShrink: 1 });
     assert.deepEqual(resolve("height", "100%", COLUMN), {});
-    assert.deepEqual(resolve("height", "100%", growing), { flexGrow: 1, flexShrink: 1 });
-    assert.deepEqual(resolve("minHeight", "100%", stretchedRow), { alignSelf: "stretch" });
-    assert.deepEqual(resolve("height", "50%", growing), {});
+    assert.deepEqual(resolve("height", "100%", roomy), { flexGrow: 1, flexShrink: 1 });
+    assert.deepEqual(resolve("minHeight", "100%", roomyRow), { alignSelf: "stretch" });
+    assert.deepEqual(resolve("height", "50%", roomy), {});
   });
 });

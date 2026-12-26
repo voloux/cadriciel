@@ -230,10 +230,19 @@ export class NativeFlowResolver extends BaseStyleResolver<NativeFlowStyle | unde
     if (aspectRatio !== undefined && aspectRatio !== "auto") {
       return true;
     }
+    if (NativeFlowResolver.#isOutOfFlow(style)) {
+      return (
+        (style.top ?? style.insetBlockStart ?? insetBlock) !== undefined &&
+        (style.bottom ?? style.insetBlockEnd ?? insetBlock) !== undefined
+      );
+    }
+    // An item that grows in a column takes a share of the height that the column has.
     return (
-      NativeFlowResolver.#isOutOfFlow(style) &&
-      (style.top ?? style.insetBlockStart ?? insetBlock) !== undefined &&
-      (style.bottom ?? style.insetBlockEnd ?? insetBlock) !== undefined
+      parent.ownsHeight &&
+      parent.axis === "column" &&
+      !parent.isBlock &&
+      !parent.scrolls &&
+      NativeFlowResolver.#isFlexible(style)
     );
   }
 

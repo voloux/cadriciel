@@ -5,6 +5,7 @@ import {
   BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
+  RatioFrameStyleResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -131,7 +132,8 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
     const height = Math.max(1, 1 / wide);
     return {
       ...base,
-      position: "absolute",
+      // In the flow, so that a container that hugs the cropper gets as wide as the picture.
+      position: "relative",
       left: `${String((1 - width) * 50)}%`,
       top: `${String((1 - height) * 50)}%`,
       width: `${String(width * 100)}%`,
@@ -172,12 +174,13 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
       stageFrameStyle: {
         position: "relative",
         width: "100%",
+        ...RatioFrameStyleResolver.FRAME,
         aspectRatio: String(state.safeAspectRatio),
         minHeight: 160,
         overflow: "hidden",
         zIndex: 0,
       },
-      measuredStyle: { width: "100%", height: "100%" },
+      measuredStyle: RatioFrameStyleResolver.CONTENT,
       viewportStyle: {
         position: "relative",
         width: "100%",

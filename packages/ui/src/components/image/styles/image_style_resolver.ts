@@ -4,6 +4,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import {
   BoxStyleResolver,
   FittedWidthStyleResolver,
+  RatioFrameStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 
@@ -35,9 +36,14 @@ export class ImageStyleResolver extends BaseStyleResolver<ImageStyleInput, Image
     const resolvedPlaceholder = placeholderColor ?? TonalFillResolver.resolve(schemeTokens);
     const shimmerHighlight = TonalFillResolver.resolve(schemeTokens, "medium");
 
+    const hasContentBox =
+      (style?.aspectRatio ?? aspectRatio) !== undefined &&
+      // An app may lay out the frame in another way.
+      style?.display === undefined &&
+      style?.flexDirection === undefined;
     const baseFrameStyle: PrimitiveStyle = {
       position: "relative",
-      display: "block",
+      ...(hasContentBox ? RatioFrameStyleResolver.FRAME : { display: "block" }),
       overflow: "hidden",
       ...FittedWidthStyleResolver.resolveGiven(width),
       height,
@@ -57,6 +63,7 @@ export class ImageStyleResolver extends BaseStyleResolver<ImageStyleInput, Image
     const frameStyle: PrimitiveStyle =
       style !== undefined ? { ...baseFrameStyle, ...style } : baseFrameStyle;
     const box = BoxStyleResolver.split(frameStyle);
+    const contentStyle = hasContentBox ? RatioFrameStyleResolver.CONTENT : undefined;
 
     return {
       frameStyle,
@@ -73,9 +80,9 @@ export class ImageStyleResolver extends BaseStyleResolver<ImageStyleInput, Image
         ...(state.focused ? { boxShadow: focusRingShadow } : {}),
       },
       motionContainerStyle: { display: "block", ...box.outer },
+      contentStyle,
       fallbackWrapperStyle: {
-        width: "100%",
-        height: "100%",
+        ...(contentStyle ?? { width: "100%", height: "100%" }),
         minHeight: 48,
         display: "flex",
         alignItems: "center",

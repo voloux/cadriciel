@@ -140,6 +140,43 @@ await describe("Image", async () => {
     assert.equal(typeof ImageStyleResolver.resolve, "function");
   });
 
+  await it("ends the picture exactly at the edge of a frame with a ratio", () => {
+    const picture = { src: "/a.jpg", alt: "A lake" };
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Image, { ...picture, aspectRatio: 1.5, testId: "ratio" }),
+        createElement(Image, { ...picture, aspectRatio: 1.5, onPress: () => {}, testId: "button" }),
+        createElement(Image, { ...picture, style: { aspectRatio: "1.5" }, testId: "styled" }),
+        createElement(Image, { ...picture, testId: "plain" }),
+        createElement(Image, {
+          ...picture,
+          aspectRatio: 1.5,
+          style: { display: "inline-block" },
+          testId: "own",
+        }),
+      ),
+    );
+    try {
+      // For a height of 100%, Safari rounds the ratio and forgets the padding of the frame.
+      for (const testId of ["ratio", "button", "styled"]) {
+        const frame = view.getByTestId(testId);
+        const box = view.getByTestId(`${testId}-media`).parentElement;
+        assert.equal(box?.parentElement, frame, testId);
+        assert.equal(box.style.flexGrow, "1", testId);
+        assert.equal(frame.style.flexDirection, "column", testId);
+      }
+      for (const testId of ["plain", "own"]) {
+        const frame = view.getByTestId(testId);
+        assert.equal(view.getByTestId(`${testId}-media`).parentElement, frame, testId);
+      }
+      assert.equal(view.getByTestId("own").style.display, "inline-block");
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("takes the same size with and without a press, and stays inside its container", () => {
     const view = DomTestController.renderWeb(
       createElement(
