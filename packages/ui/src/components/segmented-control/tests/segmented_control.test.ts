@@ -290,4 +290,33 @@ await describe("SegmentedControl", async () => {
     assert.equal(controller.selectOption("month"), false);
     assert.deepEqual(observed, ["week"]);
   });
+
+  await it("keeps room for the longest word of its labels in every segment", () => {
+    const options = [
+      ...VIEW_OPTIONS,
+      { value: "all", label: "Unsubscribed only" },
+      { value: "new", label: "New", icon: "plus" },
+    ];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { scheme: "light" },
+        createElement(SegmentedControl, { ariaLabel: "View", options, testId: "seg" }),
+      ),
+    );
+    try {
+      for (const { value, label, icon } of options.map((option) => ({ icon: "", ...option }))) {
+        const segment = view.getByTestId(`seg-option-${value}`);
+        const spare = [...segment.querySelectorAll<HTMLElement>("*")].find(
+          (element) => element.style.visibility === "hidden",
+        );
+        // More room than for its own label would part the label from its icon.
+        assert.equal(spare?.textContent, icon === "" ? `${label}\nUnsubscribed` : label);
+        assert.ok(spare.closest("[aria-hidden=true]") !== null);
+        assert.equal(spare.style.whiteSpace, icon === "" ? "pre-line" : "");
+      }
+    } finally {
+      view.unmount();
+    }
+  });
 });

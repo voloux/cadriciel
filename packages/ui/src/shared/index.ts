@@ -31,6 +31,7 @@ export { ShakeOnInvalidController } from "./controllers/shake_on_invalid_control
 export { StaggerDelayController } from "./controllers/stagger_delay_controller.js";
 export { SwipeGestureController } from "./controllers/swipe_gesture_controller.js";
 export { BorderStyleResolver } from "./styles/border_style_resolver.js";
+export { BoxStyleResolver } from "./styles/box_style_resolver.js";
 export { ButtonFillResolver } from "./styles/button_fill_resolver.js";
 export { ButtonRadiusResolver } from "./styles/button_radius_resolver.js";
 export { ComponentTokenOverrideResolver } from "./styles/component_token_override_resolver.js";
@@ -77,6 +78,7 @@ export type { AdaptivePresentationInput } from "./types/adaptive_presentation_in
 export type { AdaptivePresentationMode } from "./types/adaptive_presentation_mode.js";
 export type { AnchoredPanelOptions } from "./types/anchored_panel_options.js";
 export type { AnchoredPanelPosition } from "./types/anchored_panel_position.js";
+export type { BoxStyles } from "./types/box_styles.js";
 export type { ButtonFillInput } from "./types/button_fill_input.js";
 export type { CodeSyntaxToken } from "./types/code_syntax_token.js";
 export type { ComponentRadiusToken } from "./types/component_radius_token.js";

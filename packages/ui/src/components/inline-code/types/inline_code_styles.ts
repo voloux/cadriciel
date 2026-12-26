@@ -6,5 +6,6 @@ export interface InlineCodeStyles {
   readonly copiedBadgeStyle: PrimitiveStyle;
   readonly copiedTextStyle: PrimitiveStyle;
   readonly buttonStyle: PrimitiveStyle;
+  readonly motionStyle: PrimitiveStyle;
   readonly srStatusStyle: PrimitiveStyle;
 }

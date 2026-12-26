@@ -6,6 +6,7 @@ import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "
 import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import {
+  BoxStyleResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
   IconSlot,
@@ -37,6 +38,7 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
     },
   );
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "flex",
@@ -48,13 +50,11 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
       paddingInline: state.compact ? (tokens.spacing["4"] ?? 16) : (tokens.spacing["6"] ?? 24),
       paddingBlock: state.compact ? (tokens.spacing["5"] ?? 20) : (tokens.spacing["8"] ?? 32),
       width: "100%",
+      flexGrow: 1,
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [state.compact, tokens.spacing, props.style]);
+    return { ...base, ...box.surface };
+  }, [state.compact, tokens.spacing, box]);
 
   const iconSize = TextScaleResolver.resolve(tokens, state.iconSize);
   const iconFrameSize = TextScaleResolver.resolveRoom(tokens, state.iconContainerSize);
@@ -68,6 +68,8 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
       ariaLabelledBy={props.ariaLabel === undefined ? titleId : undefined}
       id={props.id}
       role="region"
+      // The content stays in the middle of whatever height the app gives.
+      style={{ display: "flex", flexDirection: "column", ...box.outer }}
       testId={props.testId}
     >
       <SurfaceFrame

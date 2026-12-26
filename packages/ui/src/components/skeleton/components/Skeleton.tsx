@@ -12,6 +12,7 @@ import {
 } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
+import { FittedWidthStyleResolver } from "../../../shared/index.js";
 import { SkeletonController } from "../controllers/skeleton_controller.js";
 
 import type { ReactElement } from "react";
@@ -85,7 +86,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
 
     const base: PrimitiveStyle = {
       display: "block",
-      width: props.width ?? defaultWidth,
+      ...FittedWidthStyleResolver.resolveGiven(props.width ?? defaultWidth),
       height: props.height ?? defaultHeight,
       borderRadius: shapeRadius,
       ...shimmerStyle,
@@ -132,7 +133,7 @@ export function Skeleton(props: SkeletonProps): ReactElement {
           display: "flex",
           flexDirection: "column",
           gap: tokens.spacing["2"] ?? 8,
-          width: props.width ?? "100%",
+          ...FittedWidthStyleResolver.resolveGiven(props.width ?? "100%"),
           pointerEvents: "none",
           ...props.style,
         }}
@@ -143,7 +144,8 @@ export function Skeleton(props: SkeletonProps): ReactElement {
             key={row.key}
             style={{
               display: "block",
-              width: row.width,
+              // A single line has the width that its box already has.
+              width: lineDescriptors.length === 1 ? "100%" : row.width,
               height: props.height ?? 14,
               borderRadius: tokens.radii.xs,
               ...shimmerStyle,

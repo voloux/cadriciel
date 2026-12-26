@@ -108,7 +108,7 @@ export function useCollapsible(options: CollapsibleOptions): CollapsibleResult {
   const containerStyle = useMemo<CSSProperties>(() => {
     const transition =
       canAnimate && effectiveDurationMs > 0
-        ? `grid-template-rows ${String(effectiveDurationMs)}ms var(--vx-motion-ease-standard, ease-out), opacity ${String(effectiveDurationMs)}ms ease-out`
+        ? `grid-template-rows ${String(effectiveDurationMs)}ms var(--vx-motion-ease-standard, ease-out), margin ${String(effectiveDurationMs)}ms var(--vx-motion-ease-standard, ease-out), opacity ${String(effectiveDurationMs)}ms ease-out`
         : "none";
 
     const style: CSSProperties = {

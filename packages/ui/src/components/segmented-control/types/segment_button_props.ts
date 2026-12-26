@@ -23,6 +23,8 @@ export interface SegmentButtonProps {
   readonly focusRingShadow: string;
   readonly fontSize: number;
   readonly lineHeight: number;
+  /** The longest word of all labels, which every segment without an icon keeps room for. */
+  readonly longestWord: string;
   readonly reducedMotion: boolean;
   readonly testId: string | undefined;
   readonly onBlur: () => void;

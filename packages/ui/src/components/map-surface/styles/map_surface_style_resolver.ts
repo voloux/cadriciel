@@ -4,6 +4,7 @@ import { TextScaleResolver } from "@voloux/ui/tokens";
 import {
   ButtonRadiusResolver,
   FirstLineStyleResolver,
+  FittedWidthStyleResolver,
   FontWeightStyleResolver,
   MicroTextStyleResolver,
   SurfaceEffectsResolver,
@@ -206,7 +207,7 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
 
     const baseRootStyle: PrimitiveStyle = {
       position: "relative",
-      width: explicitWidth ?? "100%",
+      ...FittedWidthStyleResolver.resolveGiven(explicitWidth ?? "100%"),
       height: state.height,
       overflow: "hidden",
       boxSizing: "border-box",

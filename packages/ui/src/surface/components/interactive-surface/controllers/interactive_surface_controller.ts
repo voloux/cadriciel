@@ -48,6 +48,9 @@ export class InteractiveSurfaceController extends BaseController<
     "right",
     "bottom",
     "left",
+    // An inner element cannot hide the control or take it out of reach.
+    "visibility",
+    "pointerEvents",
   ]);
   static readonly #HOISTED_LAYOUT_PREFIX = /^(?:margin|inset)/u;
   /** Hoisted keys that can make the outer element larger than its content along the main axis. */
@@ -59,6 +62,8 @@ export class InteractiveSurfaceController extends BaseController<
     "justifySelf",
     "placeSelf",
     "alignSelf",
+    "inset",
+    "insetInline",
   ]);
 
   readonly #rippleTimers = new Map<number, ReturnType<typeof globalThis.setTimeout>>();
@@ -117,7 +122,6 @@ export class InteractiveSurfaceController extends BaseController<
     let display: string | undefined;
     let hasWidth = false;
     let hasHeight = false;
-    let isStretchable = false;
     let hasOverflow = false;
     let hasFrame = false;
 
@@ -126,11 +130,10 @@ export class InteractiveSurfaceController extends BaseController<
       if (value === undefined) {
         continue;
       }
-      if (InteractiveSurfaceController.#isHoisted(key, value)) {
+      if (InteractiveSurfaceController.isLayoutStyle(key, value)) {
         buttonLayout[key] = value;
         hasWidth ||= key === "width";
         hasHeight ||= key === "height";
-        isStretchable ||= InteractiveSurfaceController.#STRETCHING_KEYS.has(key);
       } else {
         if (key === "display" && typeof value === "string") {
           display = value;
@@ -146,7 +149,7 @@ export class InteractiveSurfaceController extends BaseController<
       display,
       hasWidth,
       hasHeight,
-      isStretchable,
+      isStretchable: InteractiveSurfaceController.canStretch(buttonLayout),
       hasOverflow,
       strippedFrameStyle: hasFrame ? frame : undefined,
     };
@@ -185,7 +188,7 @@ export class InteractiveSurfaceController extends BaseController<
       if (value === undefined) {
         continue;
       }
-      if (InteractiveSurfaceController.#isHoisted(key, value)) {
+      if (InteractiveSurfaceController.isLayoutStyle(key, value)) {
         pressable[key] = value;
         hasPressable = true;
         if (key === "height") {
@@ -213,8 +216,8 @@ export class InteractiveSurfaceController extends BaseController<
     isBlock = false,
   ): Record<string, unknown> {
     return {
-      ...pressableStyle,
       display: isBlock ? "flex" : (frameStyle?.display ?? "inline-flex"),
+      ...pressableStyle,
       flexDirection: "column",
     };
   }
@@ -287,12 +290,25 @@ export class InteractiveSurfaceController extends BaseController<
     return base;
   }
 
-  /** Percentage heights resolve against the parent, so only those move to the outer element. */
-  static #isHoisted(key: string, value: unknown): boolean {
+  /**
+   * Whether a style sizes or places a control among its neighbors, and so belongs on its outermost
+   * element. Of the heights, only percentages do, because they resolve against the parent.
+   */
+  static isLayoutStyle(key: string, value: unknown): boolean {
     return (
       InteractiveSurfaceController.#HOISTED_LAYOUT_KEYS.has(key) ||
       InteractiveSurfaceController.#HOISTED_LAYOUT_PREFIX.test(key) ||
-      (key === "height" && typeof value === "string" && value.endsWith("%"))
+      (key === "height" && typeof value === "string" && value.endsWith("%")) ||
+      (key === "display" && value === "none")
+    );
+  }
+
+  /** Whether layout styles can make an element wider than its content. */
+  static canStretch(layout: object): boolean {
+    return (
+      Object.keys(layout).some((key) => InteractiveSurfaceController.#STRETCHING_KEYS.has(key)) ||
+      ("left" in layout && "right" in layout) ||
+      ("insetInlineStart" in layout && "insetInlineEnd" in layout)
     );
   }
 

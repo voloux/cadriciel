@@ -18,6 +18,7 @@ import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   BorderStyleResolver,
+  BoxStyleResolver,
   ButtonRadiusResolver,
   FoldStyleResolver,
   FontWeightStyleResolver,
@@ -89,6 +90,7 @@ export function Banner(props: BannerProps): ReactElement | null {
     },
   });
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "flex",
@@ -109,11 +111,8 @@ export function Banner(props: BannerProps): ReactElement | null {
       boxShadow: "none",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens, schemeTokens, emphasis, ramp.step6, hasAction, props.style]);
+    return { ...base, ...box.surface };
+  }, [tokens, schemeTokens, emphasis, ramp.step6, hasAction, box]);
 
   if (!dismissCollapsible.isMounted) {
     return null;
@@ -150,7 +149,8 @@ export function Banner(props: BannerProps): ReactElement | null {
         gridTemplateRows: dismissCollapsible.isExpanded ? "1fr" : "0fr",
         opacity: dismissCollapsible.isExpanded ? 1 : 0,
         transition: dismissCollapsible.containerStyle.transition,
-        width: "100%",
+        ...BoxStyleResolver.resolveFullWidth(box.outer),
+        ...FoldStyleResolver.resolveOuter(dismissCollapsible.isExpanded, box.outer),
       }}
     >
       <Box style={FoldStyleResolver.resolveInner(dismissCollapsible.isSettled)}>

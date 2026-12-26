@@ -133,4 +133,24 @@ await describe("QrCode", async () => {
     assert.equal(controller.getState().paths.length, 2);
     assert.equal(typeof QrCodeStyleResolver.resolve, "function");
   });
+
+  await it("shrinks as a whole in a narrow container", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(QrCode, { value: "https://voloux.dev", size: 240, testId: "qr" }),
+      ),
+    );
+    try {
+      const { style } = view.getByTestId("qr");
+      assert.deepEqual([style.width, style.maxWidth, style.flexShrink], ["240px", "100%", "0"]);
+      const canvas = view.getByTestId("qr").querySelector("svg");
+      assert.ok(canvas !== null);
+      assert.equal(canvas.parentElement?.style.aspectRatio, "1 / 1");
+      assert.deepEqual([canvas.style.width, canvas.style.height], ["100%", "100%"]);
+    } finally {
+      view.unmount();
+    }
+  });
 });

@@ -30,8 +30,8 @@ export function Example() {
 | `onSelectMarker`   | `((markerId: string \| null) => void)` | `undefined` | Callback invoked on select marker                                        |
 | `onZoomChange`     | `((zoom: number) => void)`             | `undefined` | Callback invoked on zoom change                                          |
 | `onCenterChange`   | `((center: MapCoordinate) => void)`    | `undefined` | Callback invoked on center change                                        |
-| `width`            | `number`                               | `undefined` | Configures width behavior                                                |
-| `height`           | `number`                               | `undefined` | Configures height behavior                                               |
+| `width`            | `number`                               | `undefined` | Width where there is room; the map otherwise fills its container         |
+| `height`           | `number`                               | `undefined` | Height of the map in pixels                                              |
 | `ariaLabel`        | `string`                               | `undefined` | Accessible label exposed to assistive technologies                       |
 | `id`               | `string`                               | `undefined` | Explicit element identifier used for label association and DOM targeting |
 | `testId`           | `string`                               | `undefined` | Stable `data-testid` selector for automated tests                        |

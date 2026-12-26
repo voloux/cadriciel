@@ -81,6 +81,21 @@ Override icon rendering or defaults for an entire subtree using `IconAdapterCont
 - **`IconAdapterContext`:** Provide a `{ renderIcon }` adapter to delegate icon rendering to a custom SVG set, native symbol library, or `react-native-svg` renderer. The adapter receives `name`, `size`, `color`, `ariaLabel`, `testId`, and the `strokeWidth` and `lineCap` of the brand, so an outline set can follow the `icons` axis. `Icon` applies `rotate`, `flip`, `spin`, `mirrorInRtl`, and `style` around the result, so an adapter only draws the icon.
 - **String icon slots via `IconSlot`:** Every component prop that accepts an icon (such as `leadingIcon` of `Button`, `icon` of `Alert`, or the items of menus and navigation) renders through the shared `IconSlot` component. Passing a `BootstrapIconName` string (such as `"check-circle"`), a structural icon alias, or a custom React node renders consistently without boilerplate JSX.
 
+## Placing and Sizing Components
+
+Every component takes a `style`. Keys that size or place it (`width`, `flex`, `alignSelf`, `margin`, `position`, `order`, and so on) act on its outermost element. All other keys act on the box that is painted. This also holds for components that consist of several boxes, such as a `Button` or a `Card` with `onPress`, so each one behaves in a flex or grid layout like a plain element:
+
+```tsx
+<Stack direction="horizontal" gap="2">
+  <Button emphasis="outline" style={{ flex: 1 }}>
+    Cancel
+  </Button>
+  <Button style={{ flex: 1 }}>Save</Button>
+</Stack>
+```
+
+An `Image`, `Skeleton`, `QrCode`, `MapSurface`, or `SignaturePad` with a width in pixels keeps it next to long text, but never gets wider than its container. A share of the container, such as `width="50%"`, gives way like any other content.
+
 ## Global Control Shapes and Component Defaults
 
 Configure brand-wide control shapes, borderless inputs, switch geometry, button typography, card surface presentation, and tab indicators once under `defaults` in `voloux.config.json` instead of repeating variant props at every call site. Per-instance component props still override these defaults when a single screen needs an exception.

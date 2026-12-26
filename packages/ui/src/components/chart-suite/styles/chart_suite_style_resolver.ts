@@ -4,6 +4,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import {
   BorderStyleResolver,
+  FittedWidthStyleResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
   MicroTextStyleResolver,
@@ -138,7 +139,9 @@ export class ChartSuiteStyleResolver extends BaseStyleResolver<
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["3"] ?? 12,
-      width: state.type === "sparkline" && explicitWidth !== undefined ? explicitWidth : "100%",
+      ...FittedWidthStyleResolver.resolveGiven(
+        state.type === "sparkline" && explicitWidth !== undefined ? explicitWidth : "100%",
+      ),
       boxSizing: "border-box",
     };
 

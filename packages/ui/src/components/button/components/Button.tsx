@@ -14,7 +14,12 @@ import {
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ButtonFillResolver, ControlLabelStyleResolver, IconSlot } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  ButtonFillResolver,
+  ControlLabelStyleResolver,
+  IconSlot,
+} from "../../../shared/index.js";
 import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonController } from "../controllers/button_controller.js";
 import { ButtonMetricsStyleResolver } from "../styles/button_metrics_style_resolver.js";
@@ -187,14 +192,16 @@ export function Button(props: ButtonProps): ReactElement {
   }, [controller]);
 
   const fillsWidth = props.fullWidth === true || isJoined;
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const outerWrapperStyle: PrimitiveStyle = useMemo(
     () => ({
       display: props.fullWidth === true ? "flex" : "inline-flex",
       width: props.fullWidth === true ? "100%" : undefined,
       ...ControlLabelStyleResolver.CONTROL,
       ...joint.containerStyle,
+      ...box.outer,
     }),
-    [props.fullWidth, joint.containerStyle],
+    [props.fullWidth, joint.containerStyle, box.outer],
   );
 
   const buttonWrapperStyle: PrimitiveStyle = useMemo(
@@ -202,6 +209,7 @@ export function Button(props: ButtonProps): ReactElement {
       display: fillsWidth ? "flex" : "inline-flex",
       width: fillsWidth ? "100%" : undefined,
       ...ControlLabelStyleResolver.WRAPPER,
+      ...box.fill,
       padding: 0,
       margin: 0,
       borderWidth: 0,
@@ -209,7 +217,7 @@ export function Button(props: ButtonProps): ReactElement {
       textDecoration: "none",
       boxSizing: "border-box",
     }),
-    [fillsWidth],
+    [fillsWidth, box.fill],
   );
 
   const hasLabel = props.children !== undefined;
@@ -252,10 +260,7 @@ export function Button(props: ButtonProps): ReactElement {
       ...configuredFill,
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    return { ...base, ...box.fill, ...box.surface };
   }, [
     config.geometry.opticalIconPadding,
     configuredFill,
@@ -268,7 +273,7 @@ export function Button(props: ButtonProps): ReactElement {
     textStyle,
     config.typography.fontFamily,
     config.typography.roles.ui,
-    props.style,
+    box,
   ]);
 
   const leadingSlot = useMemo(() => {
@@ -335,6 +340,7 @@ export function Button(props: ButtonProps): ReactElement {
           display: fillsWidth ? "flex" : "inline-flex",
           width: fillsWidth ? "100%" : undefined,
           ...ControlLabelStyleResolver.WRAPPER,
+          ...box.fill,
         }}
         tier="micro"
         translateX={magnetic.offsetX}

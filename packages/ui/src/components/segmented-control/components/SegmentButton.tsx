@@ -34,6 +34,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
     focusRingShadow,
     fontSize,
     lineHeight,
+    longestWord,
     reducedMotion,
     testId,
     onBlur,
@@ -56,6 +57,12 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
     hoverLift: 0,
     reducedMotion,
   });
+
+  // Room for more than its own label would push the label away from its icon.
+  const reserveLabel =
+    typeof option.label === "string" && option.icon === undefined
+      ? `${option.label}\n${longestWord}`
+      : undefined;
 
   // Most of the room beside the label gives way before the label itself has to.
   const edgePadding = Math.min(paddingInline, tokens.spacing["1"] ?? 4);
@@ -89,7 +96,6 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        minWidth: 0,
         minHeight: itemHeight,
         paddingInline: edgePadding,
         paddingBlock: tokens.spacing["0.5"] ?? 2,
@@ -140,6 +146,7 @@ export function SegmentButton(btnProps: SegmentButtonProps): ReactElement {
           <NoJitterLabel
             active={isSelected}
             label={option.label}
+            reserveLabel={reserveLabel}
             reserveWeight={FontWeightStyleResolver.resolve(config.typography.weights.semibold)}
             style={{
               fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),

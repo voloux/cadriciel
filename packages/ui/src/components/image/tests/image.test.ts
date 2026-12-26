@@ -139,4 +139,38 @@ await describe("Image", async () => {
     assert.equal(controller.getState().hasError, true);
     assert.equal(typeof ImageStyleResolver.resolve, "function");
   });
+
+  await it("takes the same size with and without a press, and stays inside its container", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Image, { src: "/a.jpg", alt: "A lake", width: 200, testId: "plain" }),
+        createElement(Image, {
+          src: "/a.jpg",
+          alt: "A lake",
+          width: "50%",
+          height: "100%",
+          onPress: () => {},
+          testId: "pressable",
+        }),
+      ),
+    );
+    try {
+      const plain = view.getByTestId("plain");
+      assert.equal(plain.style.width, "200px");
+      assert.equal(plain.style.maxWidth, "100%");
+      // Long text next to it wraps instead of squeezing it.
+      assert.equal(plain.style.flexShrink, "0");
+
+      // Shares of the container count once, for the outermost box.
+      const button = view.getByTestId("pressable");
+      const outer = button.parentElement;
+      assert.ok(outer !== null);
+      assert.deepEqual([outer.style.width, outer.style.height], ["50%", "100%"]);
+      assert.deepEqual([button.style.width, button.style.height], ["100%", "100%"]);
+    } finally {
+      view.unmount();
+    }
+  });
 });

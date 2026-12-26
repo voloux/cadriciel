@@ -14,7 +14,11 @@ import { TonalFillResolver, TokenCompilerController } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { ButtonRadiusResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  ButtonRadiusResolver,
+  readNodeText,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SegmentedControlController } from "../controllers/segmented_control_controller.js";
 import { SegmentButton } from "./SegmentButton.js";
@@ -117,6 +121,15 @@ export function SegmentedControl<TValue extends string = string>(
     [controller],
   );
 
+  const animateIndicator = config.motion.layoutTransitions && !reducedMotion;
+
+  const indicator = useSlidingIndicator({
+    containerRef: trackRef,
+    activeElement: state.selectedIndex >= 0 ? activeSegmentEl : null,
+    orientation: "horizontal",
+    reducedMotion: !animateIndicator,
+  });
+
   const trackPadding = tokens.spacing["1"] ?? 4;
   const outerRadius = ButtonRadiusResolver.resolve(tokens, "lg");
   const innerRadius = TokenCompilerController.computeConcentricRadius(
@@ -131,14 +144,10 @@ export function SegmentedControl<TValue extends string = string>(
   const itemPaddingInline = fullWidth ? (tokens.spacing["1"] ?? 4) : (tokens.spacing["3"] ?? 12);
   const typo = tokens.typography[size];
   const optionCount = props.options.length;
-  const animateIndicator = config.motion.layoutTransitions && !reducedMotion;
-
-  const indicator = useSlidingIndicator({
-    containerRef: trackRef,
-    activeElement: state.selectedIndex >= 0 ? activeSegmentEl : null,
-    orientation: "horizontal",
-    reducedMotion: !animateIndicator,
-  });
+  // Next to long text, every segment keeps room for the longest word of all labels.
+  const longestWord = props.options
+    .flatMap((option) => (readNodeText(option.label) ?? "").split(/\s+/u))
+    .reduce((longest, word) => (word.length > longest.length ? word : longest), "");
 
   const containerStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
@@ -209,8 +218,10 @@ export function SegmentedControl<TValue extends string = string>(
         style={{
           position: "relative",
           display: "grid",
+          // `0%` counts as nothing in a narrow container, but as the content for the size that the
+          // control asks for.
           gridTemplateColumns:
-            optionCount > 0 ? `repeat(${String(optionCount)}, minmax(0, 1fr))` : undefined,
+            optionCount > 0 ? `repeat(${String(optionCount)}, minmax(0%, 1fr))` : undefined,
           alignItems: "stretch",
           minHeight: controlHeight,
           width: fullWidth ? "100%" : "fit-content",
@@ -261,6 +272,7 @@ export function SegmentedControl<TValue extends string = string>(
               itemHeight={itemHeight}
               key={option.value}
               lineHeight={typo.lineHeight}
+              longestWord={longestWord}
               onBlur={() => {
                 controller.handleItemBlur(idx);
               }}

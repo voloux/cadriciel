@@ -9,6 +9,7 @@ import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  BoxStyleResolver,
   ControlLabelStyleResolver,
   FontWeightStyleResolver,
   IconSlot,
@@ -106,6 +107,7 @@ export function Chip(props: ChipProps): ReactElement {
   const labelPaddingStart = hasLeading ? (tokens.spacing["2"] ?? 8) : labelPadding;
   const radius = PillRadiusResolver.resolveChip(tokens);
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "inline-flex",
@@ -131,10 +133,8 @@ export function Chip(props: ChipProps): ReactElement {
         ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease), background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), border-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
         : undefined,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    // A chip that only shows a status is a single box.
+    return { ...base, ...(isStatusOnly ? box.outer : box.fill), ...box.surface };
   }, [
     tokens.controlHeights.sm,
     tokens.typography.xs.fontSize,
@@ -154,7 +154,7 @@ export function Chip(props: ChipProps): ReactElement {
     focused,
     focusRingShadow,
     isMotionReduced,
-    props.style,
+    box,
   ]);
 
   const leadingSlot = useMemo(() => {
@@ -217,7 +217,12 @@ export function Chip(props: ChipProps): ReactElement {
   return (
     <Box
       id={props.id}
-      style={{ display: "inline-flex", alignItems: "center", ...ControlLabelStyleResolver.CONTROL }}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        ...ControlLabelStyleResolver.CONTROL,
+        ...box.outer,
+      }}
       testId={props.testId}
     >
       <SurfaceFrame

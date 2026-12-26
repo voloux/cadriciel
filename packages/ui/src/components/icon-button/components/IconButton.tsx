@@ -18,6 +18,7 @@ import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
 import {
   AnchoredPanel,
+  BoxStyleResolver,
   ButtonFillResolver,
   ComponentTokenOverrideResolver,
   HintController,
@@ -223,6 +224,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
     [handleUse, triggerRipple],
   );
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
@@ -237,11 +239,8 @@ export function IconButton(props: IconButtonProps): ReactElement {
       ...configuredFill,
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [dimension, joint.cornerStyle, configuredFill, props.style]);
+    return { ...base, ...box.fill, ...box.surface };
+  }, [dimension, joint.cornerStyle, configuredFill, box]);
 
   const showTooltip =
     tooltip !== undefined &&
@@ -301,8 +300,10 @@ export function IconButton(props: IconButtonProps): ReactElement {
         display: "inline-flex",
         alignItems: "center",
         ...joint.containerStyle,
-        // In a crowded row or button group the labels get shorter, not the icons.
+        // In a crowded or wide row or button group, only the buttons with a label change their size.
+        flexGrow: 0,
         flexShrink: 0,
+        ...box.outer,
       }}
     >
       <Box
@@ -310,12 +311,12 @@ export function IconButton(props: IconButtonProps): ReactElement {
         onPointerEnter={handleHoverIn}
         onPointerLeave={handleHoverOut}
         onPointerMove={magnetic.onPointerMove}
-        style={{ display: "inline-flex" }}
+        style={{ display: "inline-flex", ...box.fill }}
       >
         <MotionView
           opacity={pressMotion.opacity}
           scale={pressMotion.scale}
-          style={{ display: "inline-flex" }}
+          style={{ display: "inline-flex", ...box.fill }}
           tier="micro"
           translateX={magnetic.offsetX}
           translateY={pressMotion.translateY + magnetic.offsetY}
@@ -339,6 +340,7 @@ export function IconButton(props: IconButtonProps): ReactElement {
             ref={props.ref}
             style={{
               display: "inline-flex",
+              ...box.fill,
               padding: 0,
               margin: 0,
               borderWidth: 0,

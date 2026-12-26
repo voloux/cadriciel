@@ -12,7 +12,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { ControlLabelStyleResolver } from "../../../shared/index.js";
+import { BoxStyleResolver, ControlLabelStyleResolver } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { HoldToConfirmButtonController } from "../controllers/hold_to_confirm_button_controller.js";
 import { useHoldProgress } from "../hooks/use_hold_progress.js";
@@ -207,6 +207,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
   const effectiveScale =
     holdState.holding && !reducedMotion ? 1 + clampedProgress * 0.025 : pressMotion.scale;
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
@@ -227,16 +228,13 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
       whiteSpace: "nowrap",
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    return { ...base, ...box.fill, ...box.surface };
   }, [
     metrics,
     config.typography.fontFamily,
     config.typography.roles.ui,
     textStyle.fontWeight,
-    props.style,
+    box,
   ]);
 
   const displayContent =
@@ -248,7 +246,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
     <MotionView
       opacity={pressMotion.opacity}
       scale={effectiveScale}
-      style={{ display: "inline-flex", ...ControlLabelStyleResolver.CONTROL }}
+      style={{ display: "inline-flex", ...ControlLabelStyleResolver.CONTROL, ...box.outer }}
       tier="micro"
       translateY={pressMotion.translateY}
     >
@@ -267,6 +265,7 @@ export function HoldToConfirmButton(props: HoldToConfirmButtonProps): ReactEleme
         style={{
           display: "inline-flex",
           ...ControlLabelStyleResolver.WRAPPER,
+          ...box.fill,
           padding: 0,
           margin: 0,
           borderWidth: 0,

@@ -1,7 +1,7 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { TonalFillResolver } from "@voloux/ui/tokens";
+import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
-import { BorderStyleResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, BoxStyleResolver } from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -12,8 +12,13 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
   InlineCodeStyleInput,
   InlineCodeStyles
 > {
+  /** Longer words, such as paths and hashes, would hold a narrow column open. */
+  static readonly #LONGEST_WHOLE_WORD = 24;
+  static readonly #TEXT_STYLE =
+    /^(?:color$|font|letterSpacing|lineHeight|overflow|text|white|word)/u;
+
   static resolve(input: InlineCodeStyleInput): InlineCodeStyles {
-    const { tokens, config, scheme, state, style } = input;
+    const { tokens, config, scheme, state, style, text = "" } = input;
     const scale = tokens.typography[state.size];
     const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
     const ramp = schemeTokens.ramps[state.tone];
@@ -25,17 +30,27 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
     );
     const pillBorder = state.tone === "neutral" ? schemeTokens.borderSubtle : ramp.step6;
 
-    const baseCodeStyle: PrimitiveStyle = {
+    const box = BoxStyleResolver.split(style);
+    const surfaceEntries = Object.entries(box.surface);
+    const ownTextStyle: PrimitiveStyle = Object.fromEntries(
+      surfaceEntries.filter(([key]) => InlineCodeStyleResolver.#TEXT_STYLE.test(key)),
+    );
+    const ownChipStyle: PrimitiveStyle = Object.fromEntries(
+      surfaceEntries.filter(([key]) => !InlineCodeStyleResolver.#TEXT_STYLE.test(key)),
+    );
+    const hasLongWord = text
+      .split(/\s+/u)
+      .some((word) => word.length > InlineCodeStyleResolver.#LONGEST_WHOLE_WORD);
+
+    const codeStyle: PrimitiveStyle = {
       fontFamily: config.typography.fontFamily.mono.join(", "),
       fontSize: scale.fontSize,
       lineHeight: `${String(scale.lineHeight)}px`,
       color,
       minWidth: 0,
-      overflowWrap: "anywhere",
+      overflowWrap: hasLongWord ? "anywhere" : "break-word",
+      ...ownTextStyle,
     };
-
-    const codeStyle: PrimitiveStyle =
-      style === undefined ? baseCodeStyle : { ...baseCodeStyle, ...style };
 
     const padX = tokens.spacing["1"] ?? 4;
     const padY = Math.max(1, Math.round((tokens.spacing["1"] ?? 4) / 2));
@@ -45,6 +60,8 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "baseline",
       width: "fit-content",
+      // Next to long text, a word that may break anywhere would end up with one letter per line.
+      minWidth: hasLongWord ? TextScaleResolver.resolveRoom(tokens, 96) : undefined,
       maxWidth: "100%",
       boxSizing: "border-box",
       paddingInline: padX + 2,
@@ -56,6 +73,8 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       transition: state.reducedMotion
         ? undefined
         : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
+      ...(state.copyable ? box.fill : box.outer),
+      ...ownChipStyle,
     };
 
     const copiedBadgeStyle: PrimitiveStyle = {
@@ -97,6 +116,7 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       borderWidth: 0,
       backgroundColor: "transparent",
       cursor: "pointer",
+      ...box.outer,
     };
 
     const srStatusStyle: PrimitiveStyle = {
@@ -108,7 +128,15 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       pointerEvents: "none",
     };
 
-    return { chipStyle, codeStyle, copiedBadgeStyle, copiedTextStyle, buttonStyle, srStatusStyle };
+    return {
+      chipStyle,
+      codeStyle,
+      copiedBadgeStyle,
+      copiedTextStyle,
+      buttonStyle,
+      motionStyle: { display: "inline-flex", ...box.fill },
+      srStatusStyle,
+    };
   }
 
   resolve(input: InlineCodeStyleInput): InlineCodeStyles {

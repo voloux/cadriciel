@@ -249,6 +249,12 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
     for (const [key, raw] of Object.entries(source)) {
       const value = NativeStyleNormalizer.#readValue(raw, variables);
       if (value !== undefined && value !== null && !NativeStyleNormalizer.#isLeftOut(key, value)) {
+        if (key === "flex") {
+          // As in CSS, the shorthand also replaces what stands before it.
+          delete ownStyle.flexGrow;
+          delete ownStyle.flexShrink;
+          delete ownStyle.flexBasis;
+        }
         Object.assign(ownStyle, NativeStyleNormalizer.#convert(key, value, flow));
       }
     }

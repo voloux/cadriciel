@@ -14,7 +14,10 @@ export function NoJitterLabel(props: {
   readonly label: ReactNode;
   readonly active: boolean;
   readonly reserveWeight: PrimitiveStyle["fontWeight"];
-  /** The widest text that the label changes to, for labels that show a value. */
+  /**
+   * The widest text that the label changes to, for labels that show a value. The widest one of
+   * several lines counts.
+   */
   readonly reserveLabel?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;
   readonly preventWeightShift?: boolean | undefined;
@@ -40,7 +43,8 @@ export function NoJitterLabel(props: {
         alignItems: "center",
         justifyItems: "center",
         ...(numberOfLines !== undefined
-          ? { gridTemplateColumns: "minmax(0, max-content)", minWidth: 0, maxWidth: "100%" }
+          ? // `0%` lets the label shrink, but counts as its longest word for the size it asks for.
+            { gridTemplateColumns: "minmax(0%, max-content)", minWidth: 0, maxWidth: "100%" }
           : {}),
       }}
     >
@@ -57,22 +61,26 @@ export function NoJitterLabel(props: {
       >
         {label}
       </TextPrimitive>
-      <Box
-        ariaHidden
-        as="span"
-        style={{
-          ...style,
-          gridColumn: "1",
-          gridRow: "1",
-          fontWeight: reserveWeight,
-          visibility: "hidden",
-          height: 0,
-          overflow: "hidden",
-          pointerEvents: "none",
-          userSelect: "none",
-        }}
-      >
-        {reserveLabel ?? label}
+      {/* Cut off itself, this box would not count for the size that the label asks for. */}
+      <Box ariaHidden as="span" style={{ gridColumn: "1", gridRow: "1" }}>
+        <Box
+          as="span"
+          style={{
+            ...style,
+            display: "block",
+            fontWeight: reserveWeight,
+            whiteSpace: reserveLabel === undefined ? style?.whiteSpace : "pre-line",
+            // The label itself may break anywhere, so on its own it would ask for a single letter.
+            overflowWrap: "normal",
+            visibility: "hidden",
+            height: 0,
+            overflow: "hidden",
+            pointerEvents: "none",
+            userSelect: "none",
+          }}
+        >
+          {reserveLabel ?? label}
+        </Box>
       </Box>
     </Box>
   );

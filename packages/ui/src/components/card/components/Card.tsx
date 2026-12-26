@@ -18,6 +18,7 @@ import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BoxStyleResolver,
   ComponentTokenOverrideResolver,
   PressTarget,
   readNodeText,
@@ -123,6 +124,7 @@ export function Card(props: CardProps): ReactElement {
   const headerId = `${props.id ?? generatedId}-header`;
   const contentId = `${props.id ?? generatedId}-content`;
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const surfaceStyle = useMemo(() => {
     const containerQueryStyle =
       props.containerQuery === true && config.layout.containerQueries
@@ -131,15 +133,14 @@ export function Card(props: CardProps): ReactElement {
     return CardStyleResolver.resolveSurfaceStyle({
       isInteractive,
       isDisabled,
-      style: { ...containerQueryStyle, ...props.style },
+      // The box that moves with a press gets the app's layout, and the card fills it.
+      style: {
+        ...containerQueryStyle,
+        ...(isInteractive ? { flexGrow: 1 } : box.outer),
+        ...box.surface,
+      },
     });
-  }, [
-    config.layout.containerQueries,
-    isDisabled,
-    isInteractive,
-    props.containerQuery,
-    props.style,
-  ]);
+  }, [config.layout.containerQueries, isDisabled, isInteractive, props.containerQuery, box]);
 
   const bodyContent = (
     <ConcentricRadiusContext value={innerRadius}>
@@ -315,7 +316,7 @@ export function Card(props: CardProps): ReactElement {
       <MotionView
         opacity={pressMotion.opacity}
         scale={pressMotion.scale}
-        style={{ display: "flex", flexDirection: "column" }}
+        style={{ display: "flex", flexDirection: "column", ...box.outer }}
         tier="micro"
         translateY={pressMotion.translateY}
       >

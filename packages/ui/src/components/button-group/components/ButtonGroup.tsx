@@ -5,7 +5,11 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import { SurfaceFrame, useVolouxContext, VolouxContext } from "@voloux/ui/surface";
 
-import { ButtonRadiusResolver, ControlLabelStyleResolver } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  ButtonRadiusResolver,
+  ControlLabelStyleResolver,
+} from "../../../shared/index.js";
 import { ButtonGroupContext } from "../context/button_group_context.js";
 import { ButtonGroupController } from "../controllers/button_group_controller.js";
 import { flattenGroupChildren } from "../utils/flatten_group_children.js";
@@ -80,6 +84,7 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
     tokens.controlHeights[buttonSize] / 2,
   );
 
+  const box = useMemo(() => BoxStyleResolver.split(style), [style]);
   const layoutStyle: PrimitiveStyle = useMemo(() => {
     const baseStyle: PrimitiveStyle = {
       position: attached || state.activeElement !== null ? "relative" : undefined,
@@ -94,11 +99,9 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
         : { gap: tokens.spacing["2"] ?? 8, flexWrap: "wrap", flexShrink: 0 }),
     };
 
-    if (style !== undefined) {
-      return { ...baseStyle, ...style };
-    }
-    return baseStyle;
-  }, [state.activeElement, attached, isElevated, orientation, tokens.spacing, style]);
+    // A group of attached buttons has a box of its own around it.
+    return { ...baseStyle, ...(attached ? box.fill : box.outer), ...box.surface };
+  }, [state.activeElement, attached, isElevated, orientation, tokens.spacing, box]);
 
   const joinedItems = useMemo(
     () => (attached ? flattenGroupChildren(children) : []),
@@ -135,7 +138,7 @@ export function ButtonGroup(props: ButtonGroupProps): ReactElement {
         onFocus={handleFocus}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
-        style={{ display: "inline-flex", ...ControlLabelStyleResolver.CONTROL }}
+        style={{ display: "inline-flex", ...ControlLabelStyleResolver.CONTROL, ...box.outer }}
       >
         <SurfaceFrame
           ariaLabel={ariaLabel}

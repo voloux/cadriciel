@@ -88,7 +88,7 @@ export const InProseAndCopyable: Story = {
 export const SizesAndTones: Story = {
   render: () => (
     <Stack gap="4">
-      <Stack direction="horizontal" gap="3" align="center">
+      <Stack direction="horizontal" gap="3" align="center" wrap>
         {SIZES.map((size) => (
           <InlineCode key={size} size={size}>
             size=&quot;{size}&quot;

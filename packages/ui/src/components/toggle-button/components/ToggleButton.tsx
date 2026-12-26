@@ -8,7 +8,12 @@ import { SurfaceFrame, useVolouxConfig, useVolouxContext } from "@voloux/ui/surf
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
 import { usePressRipple } from "../../../hooks/use-press-ripple/index.js";
-import { ButtonFillResolver, ControlLabelStyleResolver, IconSlot } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  ButtonFillResolver,
+  ControlLabelStyleResolver,
+  IconSlot,
+} from "../../../shared/index.js";
 import { ButtonGroupContext, ButtonGroupItemStyleResolver } from "../../button-group/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { ToggleButtonController } from "../controllers/toggle_button_controller.js";
@@ -197,6 +202,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
   const hasLeadingIcon = props.leadingIcon !== undefined;
   const hasTrailingIcon = props.trailingIcon !== undefined;
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
     const opticalPull =
       config.geometry.opticalIconPadding && hasLabel
@@ -231,10 +237,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
       ...configuredFill,
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    return { ...base, ...box.fill, ...box.surface };
   }, [
     config.geometry.opticalIconPadding,
     configuredFill,
@@ -247,13 +250,14 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
     config.typography.fontFamily,
     config.typography.roles.ui,
     textStyle.fontWeight,
-    props.style,
+    box,
   ]);
 
   const wrapperLayout: PrimitiveStyle = {
     display: isJoined ? "flex" : "inline-flex",
     width: isJoined ? "100%" : undefined,
     ...ControlLabelStyleResolver.WRAPPER,
+    ...box.fill,
   };
 
   return (
@@ -268,6 +272,7 @@ export function ToggleButton(props: ToggleButtonProps): ReactElement {
         display: "inline-flex",
         ...ControlLabelStyleResolver.CONTROL,
         ...joint.containerStyle,
+        ...box.outer,
       }}
     >
       <MotionView

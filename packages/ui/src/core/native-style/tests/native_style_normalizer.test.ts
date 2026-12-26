@@ -176,6 +176,9 @@ await describe("NativeStyleNormalizer", async () => {
   });
 
   await it("reads the shorthands of `flex`", () => {
+    // The later one of a shorthand and its parts wins.
+    assert.deepEqual(viewStyleOf({ flexGrow: 0, flexShrink: 0, flex: 1 }), { flex: 1 });
+    assert.deepEqual(viewStyleOf({ flex: 1, flexShrink: 0 }), { flex: 1, flexShrink: 0 });
     assert.deepEqual(viewStyleOf({ flex: "none" }), { flexGrow: 0, flexShrink: 0 });
     assert.deepEqual(viewStyleOf({ flex: "auto" }), { flexGrow: 1, flexShrink: 1 });
     assert.deepEqual(viewStyleOf({ flex: "2 0 120px" }), {

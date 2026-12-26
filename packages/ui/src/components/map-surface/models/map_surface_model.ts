@@ -15,7 +15,6 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
   #controlledSelectedId: string | null | undefined;
   #uncontrolledSelectedId: string | null;
   #syncedCenterProp: MapCoordinate;
-  #explicitWidth: number | undefined;
   #measuredWidth: number | null = null;
 
   constructor(options?: MapSurfaceOptions) {
@@ -60,7 +59,6 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
     this.#controlledSelectedId = resolved.selectedMarkerId;
     this.#uncontrolledSelectedId = resolved.selectedMarkerId ?? null;
     this.#syncedCenterProp = resolved.center;
-    this.#explicitWidth = resolved.explicitWidth;
   }
 
   static #isSameCoordinate(a: MapCoordinate, b: MapCoordinate): boolean {
@@ -111,7 +109,6 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
     this.#isControlledZoom = options.zoom !== undefined && options.hasOnZoomChange;
     this.#controlledZoom = options.zoom;
     this.#controlledSelectedId = options.selectedMarkerId;
-    this.#explicitWidth = options.explicitWidth;
 
     if (prev.minZoom !== options.minZoom || prev.maxZoom !== options.maxZoom) {
       const limit = (zoom: number): number =>
@@ -147,7 +144,8 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
       this.#controlledSelectedId === undefined
         ? this.#uncontrolledSelectedId
         : this.#controlledSelectedId;
-    const width = this.#explicitWidth ?? this.#measuredWidth ?? mapSurfaceDefaults.fallbackWidth;
+    // The map may have got less room than the app has asked for.
+    const width = this.#measuredWidth ?? options.explicitWidth ?? mapSurfaceDefaults.fallbackWidth;
 
     if (
       prev.activeZoom === activeZoom &&
@@ -259,9 +257,8 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
       return;
     }
     this.#measuredWidth = rounded;
-    const effective = this.#explicitWidth ?? rounded;
-    if (this.getState().width !== effective) {
-      this.#commit({ width: effective });
+    if (this.getState().width !== rounded) {
+      this.#commit({ width: rounded });
     }
   }
 

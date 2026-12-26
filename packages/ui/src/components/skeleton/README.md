@@ -23,7 +23,7 @@ export function Example() {
 | ------------ | ------------------ | --------------- | ------------------------------------------------------------------------ |
 | `variant`    | `SkeletonVariant`  | `"rect"`        | Visual layout variant for the component                                  |
 | `lines`      | `number`           | `undefined`     | Configures lines behavior                                                |
-| `width`      | `number \| string` | `defaultWidth`  | Configures width behavior                                                |
+| `width`      | `number \| string` | `defaultWidth`  | Width where there is room; it never gets wider than its container        |
 | `height`     | `number \| string` | `defaultHeight` | Configures height behavior                                               |
 | `loaded`     | `boolean`          | `undefined`     | Configures loaded behavior                                               |
 | `ariaHidden` | `boolean`          | `true`          | Hides decorative content from the accessibility tree when `true`         |

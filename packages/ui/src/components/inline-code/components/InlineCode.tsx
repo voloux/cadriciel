@@ -14,6 +14,7 @@ import {
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 import { TextScaleResolver } from "@voloux/ui/tokens";
 
+import { readNodeText } from "../../../shared/index.js";
 import { InlineCodeController } from "../controllers/inline_code_controller.js";
 import { InlineCodeStyleResolver } from "../styles/inline_code_style_resolver.js";
 
@@ -72,10 +73,11 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
 
   const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
 
+  const text = readNodeText(props.children);
   const styles = useMemo(
     (): InlineCodeStyles =>
-      InlineCodeStyleResolver.resolve({ tokens, config, scheme, state, style: props.style }),
-    [tokens, config, scheme, state, props.style],
+      InlineCodeStyleResolver.resolve({ tokens, config, scheme, state, style: props.style, text }),
+    [tokens, config, scheme, state, props.style, text],
   );
 
   const handleCopy = useCallback((): void => {
@@ -147,7 +149,7 @@ export function InlineCode(props: InlineCodeProps): ReactElement {
           opacity={pressMotion.opacity}
           reducedMotion={config.motion.reducedMotion}
           scale={pressMotion.scale}
-          style={{ display: "inline-flex" }}
+          style={styles.motionStyle}
           tier="micro"
         >
           {chipContent}

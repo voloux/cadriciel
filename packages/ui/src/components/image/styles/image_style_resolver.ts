@@ -1,7 +1,11 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { SurfaceEffectsResolver } from "../../../shared/index.js";
+import {
+  BoxStyleResolver,
+  FittedWidthStyleResolver,
+  SurfaceEffectsResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -35,7 +39,7 @@ export class ImageStyleResolver extends BaseStyleResolver<ImageStyleInput, Image
       position: "relative",
       display: "block",
       overflow: "hidden",
-      width,
+      ...FittedWidthStyleResolver.resolveGiven(width),
       height,
       aspectRatio: aspectRatio !== undefined ? String(aspectRatio) : undefined,
       borderRadius: resolvedRadius,
@@ -52,18 +56,23 @@ export class ImageStyleResolver extends BaseStyleResolver<ImageStyleInput, Image
 
     const frameStyle: PrimitiveStyle =
       style !== undefined ? { ...baseFrameStyle, ...style } : baseFrameStyle;
+    const box = BoxStyleResolver.split(frameStyle);
 
     return {
       frameStyle,
       pressableFrameStyle: {
-        ...frameStyle,
+        ...box.surface,
+        // A button would hug its content otherwise.
+        width: "100%",
+        height: box.fill.height ?? frameStyle.height,
+        position: "relative",
         borderWidth: 0,
         padding: 0,
         cursor: "pointer",
         outline: "none",
         ...(state.focused ? { boxShadow: focusRingShadow } : {}),
       },
-      motionContainerStyle: { display: "block", width, height },
+      motionContainerStyle: { display: "block", ...box.outer },
       fallbackWrapperStyle: {
         width: "100%",
         height: "100%",

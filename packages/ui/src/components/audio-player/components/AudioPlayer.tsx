@@ -23,7 +23,7 @@ import { useDoubleTap } from "../../../hooks/use-double-tap/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { MinimumWidth } from "../../../shared/index.js";
+import { BoxStyleResolver, MinimumWidth } from "../../../shared/index.js";
 import { formatMediaClock } from "../../video-player/index.js";
 import { audioPlayerDefaults } from "../constants/audio_player_defaults.js";
 import { AudioPlayerController } from "../controllers/audio_player_controller.js";
@@ -157,9 +157,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
     [controller],
   );
 
+  const box = useMemo(() => BoxStyleResolver.split(style), [style]);
   const styles = useMemo(
-    () => AudioPlayerStyleResolver.resolve({ tokens, config, scheme, state, style }),
-    [tokens, config, scheme, state, style],
+    () => AudioPlayerStyleResolver.resolve({ tokens, config, scheme, state, style: box.surface }),
+    [tokens, config, scheme, state, box],
   );
 
   const waveformPaths = useMemo(
@@ -205,7 +206,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       }}
       ref={ref}
       role="region"
-      style={{ borderRadius: tokens.radii.lg }}
+      style={{ borderRadius: box.surface.borderRadius ?? tokens.radii.lg, ...box.outer }}
       tabIndex={0}
       testId={testId}
     >

@@ -21,6 +21,7 @@ import { TextScaleResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  BoxStyleResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
   FontWeightStyleResolver,
@@ -218,10 +219,15 @@ export function StatCard(props: StatCardProps): ReactElement {
     [controller, onPress, tactile.trigger],
   );
 
+  const box = useMemo(() => BoxStyleResolver.split(style), [style]);
   const cardStyle = useMemo(
     () =>
-      StatCardStyleResolver.resolveCardStyle({ interactive: onPress !== undefined, tokens, style }),
-    [onPress, tokens, style],
+      StatCardStyleResolver.resolveCardStyle({
+        interactive: onPress !== undefined,
+        tokens,
+        style: box.surface,
+      }),
+    [onPress, tokens, box],
   );
 
   let sparklineCursor: PrimitiveStyle["cursor"];
@@ -236,7 +242,14 @@ export function StatCard(props: StatCardProps): ReactElement {
       id={id}
       onClick={onPress !== undefined ? handleCardClick : undefined}
       ref={ref}
-      style={{ position: "relative", width: "100%" }}
+      // The card fills the height of its row, so cards side by side end on one line.
+      style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        ...BoxStyleResolver.resolveFullWidth(box.outer),
+        ...box.outer,
+      }}
       testId={testId}
     >
       {onPress !== undefined ? (

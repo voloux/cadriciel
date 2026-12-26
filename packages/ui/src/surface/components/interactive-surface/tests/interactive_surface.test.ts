@@ -330,6 +330,21 @@ await describe("InteractiveSurface", async () => {
     });
     assert.deepEqual(placed.strippedFrameStyle, { height: 40 });
 
+    // A hidden control neither shows nor takes presses, and one over the other edges fills them.
+    const gone = {
+      visibility: "hidden",
+      pointerEvents: "none",
+      display: "none",
+      inset: 0,
+    } as const;
+    const covering = InteractiveSurfaceController.splitWebStyles({ ...gone, color: "red" });
+    assert.deepEqual(covering.buttonLayout, gone);
+    assert.deepEqual(covering.strippedFrameStyle, { color: "red" });
+    assert.equal(InteractiveSurfaceController.canStretch({ inset: 0 }), true);
+    assert.equal(InteractiveSurfaceController.canStretch({ left: 0, top: 0 }), false);
+    const hidden = InteractiveSurfaceController.splitNativeStyles({ display: "none" });
+    assert.equal(InteractiveSurfaceController.resolveNativeOuterStyle(hidden).display, "none");
+
     const grown = InteractiveSurfaceController.splitWebStyles({ flex: 1, height: "100%" });
     assert.deepEqual(grown.buttonLayout, { flex: 1, height: "100%" });
     assert.deepEqual(InteractiveSurfaceController.buildFrameStyle(grown, "tint"), {

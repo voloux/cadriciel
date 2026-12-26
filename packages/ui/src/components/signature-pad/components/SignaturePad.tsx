@@ -202,6 +202,8 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       flexDirection: "column",
       gap: tokens.spacing["2"] ?? 8,
       ...FittedWidthStyleResolver.resolve(width),
+      // The app's own width holds next to long text. The usual one gives way.
+      flexShrink: props.width === undefined ? undefined : 0,
       boxSizing: "border-box",
       fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
     };
@@ -213,6 +215,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
     config.typography.fontFamily,
     config.typography.roles.ui,
     props.style,
+    props.width,
     width,
     tokens.spacing,
   ]);

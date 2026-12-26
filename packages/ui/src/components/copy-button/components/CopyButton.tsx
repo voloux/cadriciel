@@ -7,7 +7,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive, useClipboard } from "@vol
 import { SurfaceFrame, useVolouxConfig, useVolouxContext } from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
-import { ButtonFillResolver } from "../../../shared/index.js";
+import { BoxStyleResolver, ButtonFillResolver } from "../../../shared/index.js";
 import { ButtonMetricsStyleResolver, ButtonTextStyleResolver } from "../../button/index.js";
 import { CopyButtonController } from "../controllers/copy_button_controller.js";
 
@@ -137,6 +137,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
   const iconOnlyLabel = controller.resolveIconOnlyLabel(displayLabel, copied);
   const liveAnnouncement = controller.resolveLiveAnnouncement(copied);
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const surfaceStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "inline-flex",
@@ -163,10 +164,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
       }),
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    return { ...base, ...box.fill, ...box.surface };
   }, [
     tokens,
     activeTokens,
@@ -179,14 +177,17 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
     config.typography.fontFamily,
     config.typography.roles.ui,
     textStyle.fontWeight,
-    props.style,
+    box,
   ]);
 
   return (
-    <Box style={{ display: "inline-flex", alignItems: "center", position: "relative" }}>
+    <Box
+      style={{ display: "inline-flex", alignItems: "center", position: "relative", ...box.outer }}
+    >
       <Box
         style={{
           display: "inline-flex",
+          ...box.fill,
           animation:
             copyFailed && !reducedMotion && config.motion.durationScale > 0
               ? `vx-shake ${String(Math.max(50, Math.round(320 * config.motion.durationScale)))}ms var(--vx-motion-ease-standard)`
@@ -196,7 +197,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
         <MotionView
           opacity={pressMotion.opacity}
           scale={pressMotion.scale}
-          style={{ display: "inline-flex" }}
+          style={{ display: "inline-flex", ...box.fill }}
           tier="micro"
           translateY={pressMotion.translateY}
         >
@@ -214,6 +215,7 @@ export function CopyButton(props: CopyButtonProps): ReactElement {
             ref={props.ref}
             style={{
               display: "inline-flex",
+              ...box.fill,
               padding: 0,
               margin: 0,
               borderWidth: 0,

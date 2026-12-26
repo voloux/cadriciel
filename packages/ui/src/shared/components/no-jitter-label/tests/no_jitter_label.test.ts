@@ -24,7 +24,7 @@ await describe("NoJitterLabel", async () => {
 
     try {
       const wrap = tree.getByTestId("wrap");
-      const ghost = wrap.querySelector('[aria-hidden="true"]');
+      const ghost = wrap.querySelector('[aria-hidden="true"] > span');
       assert.ok(ghost instanceof HTMLElement);
       assert.equal(ghost.textContent, "Overview");
       assert.equal(ghost.style.fontWeight, "700");

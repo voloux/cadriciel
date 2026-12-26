@@ -24,6 +24,7 @@ export class StatCardStyleResolver extends BaseStyleResolver<
       padding: options.tokens.spacing["4"] ?? 16,
       boxSizing: "border-box",
       width: "100%",
+      flexGrow: 1,
       ...(options.interactive ? { cursor: "pointer" } : {}),
     };
     if (options.style !== undefined) {

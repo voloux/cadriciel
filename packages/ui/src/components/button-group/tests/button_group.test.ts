@@ -184,6 +184,8 @@ await describe("ButtonGroup", async () => {
     assert.equal(resolve("solid", { ...last, position: "first" }).separatorStyle, undefined);
     assert.equal(resolve("outline", last).separatorStyle, undefined);
     assert.equal(resolve("outline", last).containerStyle.marginInlineStart, -1);
+    // The buttons share the width of a group that is wider than they are.
+    assert.equal(resolve("solid", last).containerStyle.flexGrow, 1);
     assert.equal(resolve("ghost", last).separatorStyle, undefined);
 
     for (const group of [null, { ...last, attached: false }]) {

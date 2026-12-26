@@ -9,6 +9,7 @@ import { TokenCompilerController } from "@voloux/ui/tokens";
 
 import {
   BodyScrollLockController,
+  BoxStyleResolver,
   CodeTokenizer,
   ComponentTokenOverrideResolver,
   ControlLabelStyleResolver,
@@ -34,6 +35,10 @@ import {
 function placeAt(left: number, width: number): { readonly getBoundingClientRect: () => object } {
   const rect = { left, right: left + width, width, top: 0, bottom: 40, height: 40 };
   return { getBoundingClientRect: () => rect };
+}
+
+function widthWith(margins: object): unknown {
+  return BoxStyleResolver.resolveFullWidth(margins).width;
 }
 
 function countInRoom(
@@ -430,5 +435,65 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     // In a frame with padding a higher button reaches evenly into the padding.
     assert.deepEqual(FirstLineStyleResolver.resolveInFrame(20, 28), { marginBlock: -4 });
     assert.deepEqual(FirstLineStyleResolver.resolveInFrame(20, 18), { marginBlock: 1 });
+  });
+
+  await it("splits a style between the box that is placed and the box that is painted", () => {
+    const split = BoxStyleResolver.split({
+      flex: 1,
+      marginTop: 8,
+      visibility: "hidden",
+      minWidth: undefined,
+      padding: 4,
+      color: "red",
+    });
+    assert.deepEqual(split, {
+      outer: { flex: 1, marginTop: 8, visibility: "hidden" },
+      fill: { flexGrow: 1 },
+      surface: { padding: 4, color: "red" },
+    });
+    assert.deepEqual(BoxStyleResolver.split({ width: "50%", height: "100%" }).fill, {
+      width: "100%",
+      height: "100%",
+    });
+    // Between two edges, a box is as wide as the room that they leave.
+    assert.deepEqual(BoxStyleResolver.split({ position: "absolute", left: 0, right: 0 }).fill, {
+      flexGrow: 1,
+    });
+    assert.deepEqual(BoxStyleResolver.split({ position: "absolute", left: 0 }).fill, {});
+    assert.deepEqual(BoxStyleResolver.split({ display: "none" }).outer, { display: "none" });
+    assert.deepEqual(BoxStyleResolver.split({ display: "flex" }).surface, { display: "flex" });
+    assert.deepEqual(BoxStyleResolver.split(undefined), { outer: {}, fill: {}, surface: {} });
+  });
+
+  await it("takes margins off the width of a component that fills its container", () => {
+    assert.equal(widthWith({}), "100%");
+    assert.equal(widthWith({ marginTop: 12, marginBlock: 4 }), "100%");
+    assert.equal(widthWith({ margin: 12 }), "calc(100% - 12px - 12px)");
+    assert.equal(widthWith({ margin: 12, marginInlineEnd: 0 }), "calc(100% - 12px)");
+    assert.equal(widthWith({ marginInline: -16 }), "calc(100% - -16px - -16px)");
+    assert.equal(widthWith({ marginLeft: "2rem", marginRight: "auto" }), "calc(100% - 2rem)");
+  });
+
+  await it("keeps a given width next to other content, but not beyond the container", () => {
+    assert.deepEqual(FittedWidthStyleResolver.resolveGiven(80), {
+      width: 80,
+      maxWidth: "100%",
+      flexShrink: 0,
+    });
+    assert.equal(FittedWidthStyleResolver.resolveGiven("4.5rem").flexShrink, 0);
+    assert.deepEqual(FittedWidthStyleResolver.resolveGiven("50%"), {
+      width: "50%",
+      maxWidth: "100%",
+    });
+  });
+
+  await it("folds the margins of a row along with it", () => {
+    const style = { marginTop: 8, marginInline: 4 };
+    assert.equal(FoldStyleResolver.resolveOuter(true, style), style);
+    assert.deepEqual(FoldStyleResolver.resolveOuter(false, style), {
+      marginTop: 0,
+      marginBottom: 0,
+      marginInline: 4,
+    });
   });
 });

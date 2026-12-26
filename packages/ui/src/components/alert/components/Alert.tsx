@@ -15,6 +15,7 @@ import { ColorSpaceController, TextScaleResolver, TonalFillResolver } from "@vol
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
+  BoxStyleResolver,
   ButtonRadiusResolver,
   FirstLineStyleResolver,
   FoldStyleResolver,
@@ -75,6 +76,7 @@ export function Alert(props: AlertProps): ReactElement | null {
     }
   }, [controller, onDismiss]);
 
+  const box = useMemo(() => BoxStyleResolver.split(props.style), [props.style]);
   const frameStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       display: "flex",
@@ -84,11 +86,8 @@ export function Alert(props: AlertProps): ReactElement | null {
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, props.style]);
+    return { ...base, ...box.surface };
+  }, [tokens.spacing, box]);
 
   if (!dismissCollapsible.isMounted) {
     return null;
@@ -121,6 +120,7 @@ export function Alert(props: AlertProps): ReactElement | null {
         gridTemplateRows: dismissCollapsible.isExpanded ? "1fr" : "0fr",
         opacity: dismissCollapsible.isExpanded ? 1 : 0,
         transition: dismissCollapsible.containerStyle.transition,
+        ...FoldStyleResolver.resolveOuter(dismissCollapsible.isExpanded, box.outer),
       }}
     >
       <Box style={FoldStyleResolver.resolveInner(dismissCollapsible.isSettled)}>
