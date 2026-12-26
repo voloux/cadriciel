@@ -198,6 +198,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   );
 
   const { oklch, hsv, currentHex, pureHueHex, opaqueCurrentHex } = state;
+  const selectedSwatchIndex = swatches.findIndex((swatch) => toHexColor(swatch) === currentHex);
   const planeXPercent = Math.round(Math.max(0, Math.min(100, hsv.s * 100)) * 100) / 100;
   const planeYPercent = Math.round(Math.max(0, Math.min(100, (1 - hsv.v) * 100)) * 100) / 100;
   const huePercent = Math.round(Math.max(0, Math.min(100, (oklch.h / 360) * 100)) * 100) / 100;
@@ -910,10 +911,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             testId={props.testId !== undefined ? `${props.testId}-swatches` : undefined}
           >
             {swatches.map((swatchHex, swatchIdx) => {
-              const isSelected = swatchHex.toLowerCase() === currentHex.toLowerCase();
-              const selectedSwatchIndex = swatches.findIndex(
-                (hex) => hex.toLowerCase() === currentHex.toLowerCase(),
-              );
+              const isSelected = toHexColor(swatchHex) === currentHex;
               const activeTabIndex = state.focusedSwatchIndex ?? Math.max(selectedSwatchIndex, 0);
               const isTabTarget = swatchIdx === activeTabIndex;
               const swatchTabIndex = !isDisabled && isTabTarget ? 0 : -1;

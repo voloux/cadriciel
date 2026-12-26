@@ -2,6 +2,7 @@ import { BaseModel } from "@voloux/ui/core";
 import { ColorSpaceController, ContrastGuardModel } from "@voloux/ui/tokens";
 
 import { hsvToHex } from "../utils/hsv_to_hex.js";
+import { toHexColor } from "../utils/to_hex_color.js";
 import { ColorChannelsModel } from "./color_channels_model.js";
 
 import type { OklchColor } from "@voloux/ui/tokens";
@@ -150,9 +151,12 @@ export class ColorPickerModel extends BaseModel<ColorPickerState> {
       : ColorChannelsModel.fromHex(nextHex, prev);
   }
 
+  /** Takes over a color in any notation. A text that is no color changes nothing. */
   commitHex(nextHex: string): string | null {
-    const normalized = nextHex.toLowerCase();
-    return this.#commit(normalized, ColorChannelsModel.fromHex(normalized, this.getState()));
+    const hex = toHexColor(nextHex);
+    return hex === null
+      ? null
+      : this.#commit(hex, ColorChannelsModel.fromHex(hex, this.getState()));
   }
 
   /**

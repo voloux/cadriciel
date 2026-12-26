@@ -355,6 +355,39 @@ await describe("ColorPicker", async () => {
     }
   });
 
+  await it("marks the swatch of the color, also when it is written in another way", () => {
+    const seen: string[] = [];
+    const swatches = ["#F00", "rgb(0, 255, 0)", "#0000ff", "no color"];
+    const view = renderPicker(
+      createElement(ColorPicker, {
+        defaultValue: "#ff0000",
+        swatches,
+        testId: "picker",
+        onChange: (hex: string) => {
+          seen.push(hex);
+        },
+      }),
+    );
+    const readMarked = (): ReadonlyArray<string | undefined> =>
+      view
+        .queryAll('[data-testid^="picker-swatch-"]')
+        .flatMap((swatch, index) =>
+          swatch.getAttribute("aria-pressed") === "true" ? [swatches[index]] : [],
+        );
+    try {
+      assert.deepEqual(readMarked(), ["#F00"]);
+      for (const swatch of swatches) {
+        act(() => {
+          view.getByTestId(`picker-swatch-${swatch.replace("#", "")}`).click();
+        });
+        assert.deepEqual(readMarked(), [swatch === "no color" ? "#0000ff" : swatch]);
+      }
+      assert.deepEqual(seen, ["#00ff00", "#0000ff"]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("reads a value in any notation, and shows the default color for an empty one", () => {
     assert.equal(readShownColor("#25E"), "#2255ee");
     assert.equal(readShownColor("2563EB"), BLUE);
