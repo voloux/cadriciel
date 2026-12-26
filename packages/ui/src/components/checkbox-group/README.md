@@ -22,7 +22,7 @@ export function Example() {
 | Name             | Type                                    | Default      | Description                                                              |
 | ---------------- | --------------------------------------- | ------------ | ------------------------------------------------------------------------ |
 | `options`        | `readonly CheckboxGroupOption[]`        | Required     | Selectable option definitions rendered by the control                    |
-| `value`          | `readonly string[]`                     | Derived      | Controlled value of the component                                        |
+| `value`          | `readonly string[]`                     | Derived      | Controlled values; those without an option here, like hidden, are kept   |
 | `defaultValue`   | `readonly string[]`                     | `undefined`  | Initial value used in uncontrolled mode                                  |
 | `onChange`       | `((values: readonly string[]) => void)` | `undefined`  | Callback invoked whenever the active value changes                       |
 | `label`          | `ReactNode`                             | `undefined`  | Visible text label associated with the control                           |
@@ -30,8 +30,8 @@ export function Example() {
 | `selectAllLabel` | `ReactNode`                             | `undefined`  | Configures select all label behavior                                     |
 | `variant`        | `"list" \| "card"`                      | `"list"`     | Visual layout variant for the component                                  |
 | `orientation`    | `"vertical" \| "horizontal"`            | `"vertical"` | Layout axis (`horizontal` or `vertical`)                                 |
-| `min`            | `number`                                | `undefined`  | Minimum allowed numeric value                                            |
-| `max`            | `number`                                | `undefined`  | Maximum allowed numeric value                                            |
+| `min`            | `number`                                | `undefined`  | Fewest values that stay chosen                                           |
+| `max`            | `number`                                | `undefined`  | Most values that can be chosen                                           |
 | `tone`           | `SemanticTone`                          | `"brand"`    | Semantic color ramp applied to background, border, and foreground tokens |
 | `disabled`       | `boolean`                               | `undefined`  | Disables interaction and applies muted visual styling when `true`        |
 | `ariaLabel`      | `string`                                | `undefined`  | Accessible label exposed to assistive technologies                       |

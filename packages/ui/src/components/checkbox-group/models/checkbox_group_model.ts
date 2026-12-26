@@ -45,17 +45,16 @@ export class CheckboxGroupModel extends BaseModel<CheckboxGroupState> {
     return items;
   }
 
+  /**
+   * Values that no press can change: those of disabled options, and those without an option here,
+   * such as the ones that a search hides.
+   */
   static #getLockedValues(
     options: readonly CheckboxGroupOptionDescriptor[],
     currentValues: readonly string[],
   ): readonly string[] {
-    const disabledValues = new Set<string>();
-    for (const option of options) {
-      if (option.disabled === true) {
-        disabledValues.add(option.value);
-      }
-    }
-    return currentValues.filter((value) => disabledValues.has(value));
+    const enabledValues = new Set(CheckboxGroupModel.#getEnabledValues(options));
+    return currentValues.filter((value) => !enabledValues.has(value));
   }
 
   static #createSelectionModel(
@@ -66,8 +65,10 @@ export class CheckboxGroupModel extends BaseModel<CheckboxGroupState> {
   ): SelectionModel {
     const enabledItems = CheckboxGroupModel.#getEnabledValues(options);
     const lockedCount = CheckboxGroupModel.#getLockedValues(options, currentValues).length;
+    const selectedCount = enabledItems.filter((value) => currentValues.includes(value)).length;
     const machineMin = min === undefined ? undefined : Math.max(0, min - lockedCount);
-    const machineMax = max === undefined ? undefined : Math.max(0, max - lockedCount);
+    // A value above the maximum can only shrink, one press at a time.
+    const machineMax = max === undefined ? undefined : Math.max(selectedCount, max - lockedCount);
     return new SelectionModel({
       items: enabledItems,
       mode: "multiple",
@@ -136,6 +137,15 @@ export class CheckboxGroupModel extends BaseModel<CheckboxGroupState> {
 
   getLockedValues(): readonly string[] {
     return CheckboxGroupModel.#getLockedValues(this.#options, this.getState().values);
+  }
+
+  /** The values after the enabled options changed to `nextEnabled`: the others and the order stay. */
+  resolveNextValues(nextEnabled: readonly string[]): readonly string[] {
+    const { values } = this.getState();
+    const remaining = new Set([...this.getLockedValues(), ...nextEnabled]);
+    const kept = values.filter((value) => remaining.has(value));
+    const added = nextEnabled.filter((value) => !values.includes(value));
+    return added.length === 0 && kept.length === values.length ? values : [...kept, ...added];
   }
 
   commitValues(nextValues: readonly string[]): void {
