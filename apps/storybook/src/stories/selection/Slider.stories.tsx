@@ -148,7 +148,7 @@ export const ControlledWithFormatter: Story = {
     const slider = canvas.getByRole("slider", { name: "Worker concurrency" });
     await expect(slider).toHaveAttribute("aria-valuenow", "8");
     slider.focus();
-    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard("{ArrowUp}");
     await expect(slider).toHaveAttribute("aria-valuenow", "10");
     await expect(canvas.getByText("Configured workers: 10")).toBeTruthy();
   },

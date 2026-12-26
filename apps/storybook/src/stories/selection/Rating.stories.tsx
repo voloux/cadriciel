@@ -125,7 +125,7 @@ export const HalfStarAndControlled: Story = {
     const slider = canvas.getByRole("slider", { name: "Interactive half-star rating" });
     await expect(slider).toHaveAttribute("aria-valuenow", "3.5");
     slider.focus();
-    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard("{ArrowUp}");
     await expect(slider).toHaveAttribute("aria-valuenow", "4");
     await expect(canvas.getByText("Current rating: 4 / 5")).toBeTruthy();
   },
