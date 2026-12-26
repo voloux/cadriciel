@@ -837,6 +837,90 @@ await describe("@voloux/ui brand configuration", async () => {
     }
   });
 
+  await it("keeps muted and toned text readable on the tints of a dark brand", () => {
+    const canvas = "#161B23";
+    const color = {
+      scheme: "dark",
+      canvas: { dark: canvas },
+      surface: { dark: "#2B333E" },
+      brand: { dark: "#95B0D9" },
+      foregroundMuted: { dark: "#B5ADA2" },
+    } as const;
+    const guard = new ContrastGuardModel("standard");
+    const inkOf = (element: HTMLElement): string =>
+      element.style.color === "" && element.parentElement !== null
+        ? inkOf(element.parentElement)
+        : element.style.color;
+    const fillBehind = (element: HTMLElement): string => {
+      const frame = element.closest<HTMLElement>("[data-vx-surface]");
+      const around = frame?.parentElement ?? null;
+      return frame === null || around === null
+        ? canvas
+        : ColorSpaceController.compositeOver(frame.style.backgroundColor, fillBehind(around));
+    };
+    const text = "Muted text";
+    const option = { value: "a", label: "Option", description: text };
+
+    withBrand({ color }, createElement(Text, { muted: true }, text), (page) => {
+      assert.equal(inkOf(findByText(page, text)).toUpperCase(), "#B5ADA2", "exact on the page");
+    });
+    for (const [name, element, texts] of [
+      [
+        "toast",
+        createElement(Toast, {
+          items: [
+            {
+              id: "a",
+              title: "Saved",
+              description: text,
+              tone: "brand",
+              actionLabel: "Show",
+              onAction: noop,
+            },
+          ],
+          portalDisabled: true,
+        }),
+        [text, "Show"],
+      ],
+      [
+        "alert on a card",
+        createElement(
+          Card,
+          null,
+          createElement(Alert, { title: "News", description: text, tone: "brand" }),
+        ),
+        [text],
+      ],
+      [
+        "selected option on a card",
+        createElement(
+          Card,
+          null,
+          createElement(RadioGroup, { defaultValue: "a", options: [option], variant: "card" }),
+        ),
+        [text],
+      ],
+      [
+        "surface",
+        createElement(
+          Card,
+          { tier: "overlay", tone: "brand" },
+          createElement(Text, { muted: true }, text),
+        ),
+        [text],
+      ],
+    ] as const) {
+      withBrand({ color }, element, (page) => {
+        for (const item of texts) {
+          const label = findByText(page, item);
+          const fill = fillBehind(label);
+          assert.ok(guard.passes(inkOf(label), fill), `${name}: ${inkOf(label)} on ${fill}`);
+          assert.ok(!guard.passes("#B5ADA2", fill), `${name}: the color of the page is too faint`);
+        }
+      });
+    }
+  });
+
   await it("gives the rows of every dropdown the corners of their panel", () => {
     const options = [
       { value: "a", label: "Alpha" },

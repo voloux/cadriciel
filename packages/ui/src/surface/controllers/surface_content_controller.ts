@@ -1,6 +1,9 @@
 import { ConfigController } from "@voloux/ui/config";
 import { ColorSpaceController, ContrastGuardModel } from "@voloux/ui/tokens";
 
+import { BackdropColorResolver } from "../utils/backdrop_color_resolver.js";
+import { SurfaceRecipeController } from "./surface_recipe_controller.js";
+
 import type { CSSProperties } from "react";
 
 import type { InheritedTextStyle } from "@voloux/ui/core";
@@ -15,7 +18,9 @@ import type { VolouxContextValue } from "../types/voloux_context_value.js";
  * Page-level tokens are only readable on page-level fills. On a solid or inverted surface the same
  * foreground, muted ink, borders, and focus ring can disappear, so those surfaces hand their
  * children a derived context whose scheme and tokens are resolved against the surface's own fill.
- * Every component reads its colors from that context, so any content adapts without extra props.
+ * Tinted and lifted surfaces keep the page theme, and only move the text colors that get too faint
+ * on them. Every component reads its colors from that context, so any content adapts without extra
+ * props.
  */
 export class SurfaceContentController {
   static readonly #TONES: readonly SemanticTone[] = [
@@ -59,7 +64,7 @@ export class SurfaceContentController {
       return SurfaceContentController.#resolveFillContext(context, input.fill);
     }
     if (!SurfaceContentController.needsContentTheme(input)) {
-      return context;
+      return SurfaceContentController.#resolveTintedContext(context, input);
     }
     const isSolid = input.emphasis === "solid";
     const tone = input.tone ?? "neutral";
@@ -97,6 +102,59 @@ export class SurfaceContentController {
     });
   }
 
+  /**
+   * Text colors are chosen for the page, its cards, and its fields. The tint of a tone comes on top
+   * of the lift of a tier, so muted and toned text of the page can be too faint there. Only these
+   * inks move, as far as they have to, and everything else stays as on the page.
+   */
+  static #resolveTintedContext(
+    context: VolouxContextValue,
+    input: SurfaceContentInput,
+  ): VolouxContextValue {
+    const { tier = "base", emphasis = "soft", tone = "neutral", selected = false } = input;
+    if (emphasis === "ghost" || tier === "canvas") {
+      return context;
+    }
+    const { activeTokens, config, scheme, tokens } = context;
+    const backdrop = input.backdrop ?? activeTokens.canvas;
+    const state = selected ? "selected" : "rest";
+    const key = ["tinted", tier, emphasis, tone, state, backdrop].join(":");
+    return SurfaceContentController.#cached(context, key, () => {
+      const { backgroundColor } = SurfaceRecipeController.resolve(tokens, {
+        tier,
+        emphasis,
+        tone,
+        state,
+        scheme,
+        backdrop,
+      });
+      const fill = BackdropColorResolver.flatten(backgroundColor, backdrop);
+      const guard = new ContrastGuardModel(config.color.contrast);
+      const { foreground, foregroundMuted, ramps } = activeTokens;
+      const inks = [
+        foreground,
+        foregroundMuted,
+        ...Object.values(ramps).flatMap(({ step11, step12 }) => [step11, step12]),
+      ];
+      if (inks.every((ink) => guard.passes(ink, fill, "text"))) {
+        return context;
+      }
+      const fit = (ink: string): string =>
+        guard.resolveNearestReadable(ColorSpaceController.parseToOklch(ink), [fill]);
+      const fittedRamps = { ...ramps };
+      for (const item of ["neutral", ...SurfaceContentController.#TONES] as const) {
+        const { step11, step12 } = ramps[item];
+        fittedRamps[item] = { ...ramps[item], step11: fit(step11), step12: fit(step12) };
+      }
+      return SurfaceContentController.#createContext(context, {
+        ...activeTokens,
+        foreground: fit(foreground),
+        foregroundMuted: fit(foregroundMuted),
+        ramps: fittedRamps,
+      });
+    });
+  }
+
   static #cached(
     context: VolouxContextValue,
     key: string,
@@ -120,7 +178,13 @@ export class SurfaceContentController {
     fill: string,
     ink: string,
   ): VolouxContextValue {
-    const content = SurfaceContentController.#buildContentTokens(context.tokens, fill, ink);
+    return SurfaceContentController.#createContext(
+      context,
+      SurfaceContentController.#buildContentTokens(context.tokens, fill, ink),
+    );
+  }
+
+  static #createContext(context: VolouxContextValue, content: SchemeTokenSet): VolouxContextValue {
     const derived: VolouxContextValue = {
       ...context,
       scheme: content.scheme,

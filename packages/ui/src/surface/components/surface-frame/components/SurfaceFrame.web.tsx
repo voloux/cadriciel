@@ -34,7 +34,9 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
     tier,
     emphasis,
     tone,
+    selected: props.selected === true || state === "selected",
     fill,
+    backdrop: behind,
   });
   const contentTokens = contentContext === context ? null : contentContext.activeTokens;
   const emitsContentVars = props.emitContentVars !== false;

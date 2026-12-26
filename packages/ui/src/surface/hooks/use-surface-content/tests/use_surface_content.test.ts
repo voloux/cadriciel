@@ -5,21 +5,28 @@ import { createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { PortalPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, VolouxProvider, useVolouxContext } from "@voloux/ui/surface";
-import { ContrastGuardModel } from "@voloux/ui/tokens";
+import {
+  SurfaceFrame,
+  SurfaceRecipeController,
+  VolouxProvider,
+  useVolouxContext,
+} from "@voloux/ui/surface";
+import { ColorSpaceController, ContrastGuardModel } from "@voloux/ui/tokens";
 
 import { useSurfaceContent } from "../../../../../dist/surface/hooks/use-surface-content/index.js";
 
 import type { ReactElement, ReactNode } from "react";
 
+import type { PartialVolouxConfig } from "@voloux/ui/config";
 import type { SurfaceContentInput, VolouxContextValue } from "@voloux/ui/surface";
 
 function renderInProvider(
   scheme: "light" | "dark",
   children: ReactNode,
+  color?: PartialVolouxConfig["color"],
 ): ReturnType<typeof DomTestController.renderWeb> {
   return DomTestController.renderWeb(
-    createElement(VolouxProvider, { config: { preset: "elevated" }, scheme }, children),
+    createElement(VolouxProvider, { config: { preset: "elevated", color }, scheme }, children),
   );
 }
 
@@ -27,6 +34,7 @@ function renderInProvider(
 function readContexts(
   scheme: "light" | "dark",
   inputs: readonly SurfaceContentInput[],
+  color?: PartialVolouxConfig["color"],
 ): { readonly page: VolouxContextValue; readonly contents: readonly VolouxContextValue[] } {
   const pages: VolouxContextValue[] = [];
   const contents: VolouxContextValue[] = [];
@@ -40,6 +48,7 @@ function readContexts(
   const tree = renderInProvider(
     scheme,
     inputs.map((input) => createElement(useProbe, { input, key: JSON.stringify(input) })),
+    color,
   );
   tree.unmount();
   const [page] = pages;
@@ -87,6 +96,52 @@ await describe("useSurfaceContent", async () => {
         }
       }
     }
+  });
+
+  await it("moves only the text colors that a tint makes too faint", () => {
+    const guard = new ContrastGuardModel("standard");
+    const color = {
+      canvas: { dark: "#161B23" },
+      surface: { dark: "#2B333E" },
+      brand: { dark: "#95B0D9" },
+      foregroundMuted: { dark: "#B5ADA2" },
+    };
+    const inputs: readonly SurfaceContentInput[] = [
+      { tier: "overlay", tone: "brand" },
+      { tier: "raised", tone: "brand", selected: true, backdrop: "#2B333E" },
+    ];
+    const { page, contents } = readContexts("dark", inputs, color);
+    for (const [index, context] of contents.entries()) {
+      const { canvas, foregroundMuted, foreground, ramps } = page.activeTokens;
+      const {
+        tier = "base",
+        tone = "neutral",
+        selected = false,
+        backdrop = canvas,
+      } = inputs[index] ?? {};
+      const { backgroundColor } = SurfaceRecipeController.resolve(page.tokens, {
+        tier,
+        emphasis: "soft",
+        tone,
+        state: selected ? "selected" : "rest",
+        scheme: "dark",
+        backdrop,
+      });
+      const fill = ColorSpaceController.compositeOver(backgroundColor, backdrop);
+      assert.ok(!guard.passes(foregroundMuted, fill), "the color of the page is too faint");
+      const { activeTokens } = context;
+      assert.ok(guard.passes(activeTokens.foregroundMuted, fill));
+      for (const ramp of Object.values(activeTokens.ramps)) {
+        assert.ok(guard.passes(ramp.step11, fill) && guard.passes(ramp.step12, fill));
+      }
+      assert.equal(activeTokens.foreground, foreground);
+      assert.equal(activeTokens.canvas, canvas);
+      assert.equal(activeTokens.ramps.brand.step9, ramps.brand.step9);
+      assert.equal(context.scheme, page.scheme);
+    }
+
+    const [plain] = readContexts("dark", [{ tier: "raised" }], color).contents;
+    assert.equal(plain?.activeTokens.foregroundMuted, page.activeTokens.foregroundMuted);
   });
 
   await it("hands derived tokens to SurfaceFrame children but resets them for portals and nested providers", () => {

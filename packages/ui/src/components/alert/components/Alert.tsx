@@ -3,7 +3,13 @@ import { useCallback, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 import { ColorSpaceController, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
@@ -28,8 +34,7 @@ import type { AlertState } from "../types/alert_state.js";
 export function Alert(props: AlertProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const { activeTokens: pageTokens } = useVolouxContext();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -46,6 +51,9 @@ export function Alert(props: AlertProps): ReactElement | null {
 
   const tone = props.tone ?? "info";
   const emphasis = props.emphasis ?? "soft";
+  const { activeTokens: contentTokens } = useSurfaceContent({ tier: "raised", emphasis, tone });
+  // The ink of a solid alert is part of the ramp that also fills it.
+  const schemeTokens = emphasis === "solid" ? pageTokens : contentTokens;
   // Only errors interrupt the screen reader; warnings are announced politely like other tones.
   const resolvedRole = AlertController.resolveRole(tone, props.role);
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);

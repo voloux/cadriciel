@@ -3,7 +3,13 @@ import { useCallback, useMemo, useRef } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 import { ColorSpaceController, TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
@@ -31,8 +37,7 @@ import type { BannerState } from "../types/banner_state.js";
 export function Banner(props: BannerProps): ReactElement | null {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
+  const { activeTokens: pageTokens } = useVolouxContext();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
@@ -49,6 +54,9 @@ export function Banner(props: BannerProps): ReactElement | null {
 
   const tone = props.tone ?? "info";
   const emphasis = props.emphasis ?? "soft";
+  const { activeTokens: contentTokens } = useSurfaceContent({ tier: "base", emphasis, tone });
+  // The ink of a solid banner is part of the ramp that also fills it.
+  const schemeTokens = emphasis === "solid" ? pageTokens : contentTokens;
   const ramp = schemeTokens.ramps[tone];
   const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
     config.interaction.focusRing,

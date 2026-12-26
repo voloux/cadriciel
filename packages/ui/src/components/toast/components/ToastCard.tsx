@@ -2,7 +2,12 @@ import { useState } from "react";
 
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
@@ -49,14 +54,17 @@ export function ToastCard(props: ToastCardProps): ReactElement {
 
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
   const { messages } = useVolouxMessages();
-  const schemeTokens = scheme === "dark" ? tokens.dark : tokens.light;
   const [hoveredControl, setHoveredControl] = useState<"action" | "undo" | "dismiss" | null>(null);
   const [focusedControl, setFocusedControl] = useState<"action" | "undo" | "dismiss" | null>(null);
   const focusModality = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const surfaceTone = ToastController.mapToneToSurfaceTone(item.tone);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "overlay",
+    emphasis: "soft",
+    tone: surfaceTone,
+  });
   const isAlert = item.tone === "danger";
   const ramp = schemeTokens.ramps[surfaceTone];
   const hasFiniteDuration = Number.isFinite(item.durationMs) && item.durationMs > 0;
