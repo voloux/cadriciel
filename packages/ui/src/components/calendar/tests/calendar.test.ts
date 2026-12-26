@@ -43,6 +43,21 @@ const readRoom = (spacingUnit: number): number => {
   }
 };
 
+/** The title and three days of January 2026, as a calendar with these settings writes them. */
+function readJanuary(locale: string, timeZone: string | undefined): readonly string[] {
+  const html = DomTestController.renderSsr(
+    createElement(
+      VolouxProvider,
+      { config: { defaults: { date: { timeZone } } } },
+      createElement(Calendar, { locale, year: 2026, month: 0, id: "zoned", testId: "zoned" }),
+    ),
+  );
+  return ["title", "day-2026-01-01", "day-2026-01-15", "day-2026-01-31"].map((part) => {
+    const start = html.indexOf(`data-testid="zoned-${part}"`);
+    return /^[^>]*>(?:<[^>]*>)*([^<]*)/u.exec(html.slice(start))?.[1] ?? "";
+  });
+}
+
 await describe("Calendar", async () => {
   await it("respects config.defaults.date.firstDayOfWeek and selects dates", () => {
     let selected: string | null = null;
@@ -356,6 +371,13 @@ await describe("Calendar", async () => {
       assert.ok(document.activeElement === tree.getByTestId("focus-cal-day-2026-03-15"));
     } finally {
       tree.unmount();
+    }
+  });
+
+  await it("writes the same days in every time zone", () => {
+    for (const timeZone of [undefined, "UTC", "Pacific/Pago_Pago", "Pacific/Auckland"]) {
+      assert.deepEqual(readJanuary("en-US", timeZone), ["January 2026", "1", "15", "31"]);
+      assert.deepEqual(readJanuary("de-DE", timeZone), ["Januar 2026", "1", "15", "31"]);
     }
   });
 

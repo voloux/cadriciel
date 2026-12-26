@@ -127,7 +127,6 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
     view: state.leftView,
     locale: resolvedLocale,
     calendar: resolvedCalendar,
-    timeZone: resolvedTimeZone,
     fallback: state.leftTitle,
   });
   const formattedRightTitle = CalendarLocaleFormatter.formatHeaderLabel({
@@ -136,7 +135,6 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
     view: state.rightView,
     locale: resolvedLocale,
     calendar: resolvedCalendar,
-    timeZone: resolvedTimeZone,
     fallback: state.rightTitle,
   });
 

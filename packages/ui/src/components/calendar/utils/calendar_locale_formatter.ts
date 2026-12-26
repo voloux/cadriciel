@@ -5,6 +5,7 @@ import { resolveOrderedWeekdays } from "./resolve_ordered_weekdays.js";
 
 import type { CalendarView } from "../types/calendar_view.js";
 
+/** Days of a calendar have no time zone. They are built and formatted in UTC, so none can shift. */
 export class CalendarLocaleFormatter {
   static formatHeaderLabel(options: {
     readonly year: number;
@@ -12,39 +13,35 @@ export class CalendarLocaleFormatter {
     readonly view: CalendarView;
     readonly locale: string;
     readonly calendar?: string | undefined;
-    readonly timeZone?: string | undefined;
     readonly fallback: string;
   }): string {
-    const { year, month, view, locale, calendar, timeZone, fallback } = options;
+    const { year, month, view, locale, calendar, fallback } = options;
     const isDefaultEnGregory =
-      locale.toLowerCase().startsWith("en") &&
-      (calendar === undefined || calendar === "gregory") &&
-      timeZone === undefined;
+      locale.toLowerCase().startsWith("en") && (calendar === undefined || calendar === "gregory");
     if (isDefaultEnGregory) {
       return fallback;
     }
 
-    const tz = timeZone ?? "UTC";
     try {
       if (view === "decade") {
         const decadeStart = Math.floor(year / 10) * 10;
         if (calendar === undefined || calendar === "gregory") {
           return `${String(decadeStart)}–${String(decadeStart + 9)}`;
         }
-        const fmt = new Intl.DateTimeFormat(locale, { year: "numeric", calendar, timeZone: tz });
+        const fmt = new Intl.DateTimeFormat(locale, { year: "numeric", calendar, timeZone: "UTC" });
         const startText = fmt.format(new Date(Date.UTC(decadeStart, 5, 15, 12)));
         const endText = fmt.format(new Date(Date.UTC(decadeStart + 9, 5, 15, 12)));
         return `${startText}–${endText}`;
       }
       if (view === "year") {
-        const fmt = new Intl.DateTimeFormat(locale, { year: "numeric", calendar, timeZone: tz });
+        const fmt = new Intl.DateTimeFormat(locale, { year: "numeric", calendar, timeZone: "UTC" });
         return fmt.format(new Date(Date.UTC(year, 5, 15, 12)));
       }
       const fmt = new Intl.DateTimeFormat(locale, {
         month: "long",
         year: "numeric",
         calendar,
-        timeZone: tz,
+        timeZone: "UTC",
       });
       return fmt.format(new Date(Date.UTC(year, month, 15, 12)));
     } catch {
@@ -52,19 +49,9 @@ export class CalendarLocaleFormatter {
     }
   }
 
-  static formatMonthShort(
-    year: number,
-    month: number,
-    locale: string,
-    calendar?: string,
-    timeZone?: string,
-  ): string {
+  static formatMonthShort(year: number, month: number, locale: string, calendar?: string): string {
     try {
-      const fmt = new Intl.DateTimeFormat(locale, {
-        month: "short",
-        calendar,
-        timeZone: timeZone ?? "UTC",
-      });
+      const fmt = new Intl.DateTimeFormat(locale, { month: "short", calendar, timeZone: "UTC" });
       return fmt.format(new Date(Date.UTC(year, month, 15, 12)));
     } catch {
       return String(month + 1);
@@ -76,12 +63,9 @@ export class CalendarLocaleFormatter {
     fallbackDay: number,
     locale: string,
     calendar?: string,
-    timeZone?: string,
   ): string {
     const isDefaultGregory =
-      locale.toLowerCase().startsWith("en") &&
-      (calendar === undefined || calendar === "gregory") &&
-      timeZone === undefined;
+      locale.toLowerCase().startsWith("en") && (calendar === undefined || calendar === "gregory");
     if (isDefaultGregory) {
       return String(fallbackDay);
     }
@@ -90,11 +74,7 @@ export class CalendarLocaleFormatter {
       return String(fallbackDay);
     }
     try {
-      const fmt = new Intl.DateTimeFormat(locale, {
-        day: "numeric",
-        calendar,
-        timeZone: timeZone ?? "UTC",
-      });
+      const fmt = new Intl.DateTimeFormat(locale, { day: "numeric", calendar, timeZone: "UTC" });
       return fmt.format(new Date(Date.UTC(parsed.year, parsed.month, parsed.day, 12)));
     } catch {
       return String(fallbackDay);

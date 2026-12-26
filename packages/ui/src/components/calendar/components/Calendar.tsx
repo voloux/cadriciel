@@ -48,7 +48,6 @@ export function Calendar(props: CalendarProps): ReactElement {
   const tone = props.tone ?? "brand";
   const firstDayOfWeek = props.firstDayOfWeek ?? config.defaults.date.firstDayOfWeek;
   const resolvedCalendar = props.calendar ?? config.defaults.date.calendar;
-  const resolvedTimeZone = props.timeZone ?? config.defaults.date.timeZone;
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
   const navHitSlop = Math.max(0, Math.ceil((config.geometry.touchTargetMin - 32) / 2));
   const dayButtonRefs = useRef<Map<string, unknown>>(new Map());
@@ -111,7 +110,6 @@ export function Calendar(props: CalendarProps): ReactElement {
         view: state.activeView,
         locale: resolvedLocale,
         calendar: resolvedCalendar,
-        timeZone: resolvedTimeZone,
         fallback: state.headerLabel,
       }),
     [
@@ -121,7 +119,6 @@ export function Calendar(props: CalendarProps): ReactElement {
       state.headerLabel,
       resolvedLocale,
       resolvedCalendar,
-      resolvedTimeZone,
     ],
   );
 
@@ -444,7 +441,6 @@ export function Calendar(props: CalendarProps): ReactElement {
                     cell.day,
                     resolvedLocale,
                     resolvedCalendar,
-                    resolvedTimeZone,
                   );
                   const cellEvents = eventsByDate.get(cell.isoDate);
                   const hasCellEvents = cellEvents !== undefined && cellEvents.length > 0;
@@ -662,7 +658,6 @@ export function Calendar(props: CalendarProps): ReactElement {
                     cell.month,
                     resolvedLocale,
                     resolvedCalendar,
-                    resolvedTimeZone,
                   );
             const isCurrent = cell.month === state.viewMonth;
             const periodKey = `month-${String(cell.month)}`;
