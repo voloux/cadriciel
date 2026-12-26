@@ -2,6 +2,8 @@ import type { ComboboxOption } from "./combobox_option.js";
 
 export interface ComboboxSyncOptions {
   readonly options: readonly ComboboxOption[];
+  /** The text that `options` were found for. They are listed as they are while it stays. */
+  readonly searchedQuery?: string | undefined;
   readonly controlled: boolean;
   readonly value?: string | undefined;
   readonly disabled: boolean;

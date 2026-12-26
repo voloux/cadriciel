@@ -19,6 +19,20 @@ const SAMPLE_OPTIONS = [
   { value: "svelte", label: "Svelte" },
 ];
 
+/** React listens to no `input` events here, because it was loaded before there was a document. */
+const typeText = (input: HTMLElement, text: string): void => {
+  const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
+  const props: unknown = Reflect.get(input, propsKey ?? "");
+  assert.ok(typeof props === "object" && props !== null && "onChange" in props);
+  const { onChange } = props;
+  assert.ok(typeof onChange === "function");
+  act(() => {
+    Reflect.apply(onChange, undefined, [
+      { currentTarget: { value: text }, target: { value: text } },
+    ]);
+  });
+};
+
 /** Lets the timers and promises of a render without delays finish. */
 const passTime = async (): Promise<void> => {
   await act(async () => {
@@ -189,6 +203,44 @@ await describe("Combobox", async () => {
       assert.deepEqual(chosen, ["vue"]);
     } finally {
       loading.unmount();
+    }
+  });
+
+  await it("lists what was found for the text as it is", async () => {
+    const chosen: string[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Combobox, {
+          debounceMs: 0,
+          options: SAMPLE_OPTIONS,
+          testId: "combo",
+          onChange: (value: string) => {
+            chosen.push(value);
+          },
+          onLoadOptions: async (query: string) => {
+            await Promise.resolve();
+            return query === "FJS" ? [{ value: "munich", label: "Munich Airport" }] : [];
+          },
+        }),
+      ),
+    );
+    const readList = (): string | undefined =>
+      view.query('[data-testid="combo-listbox"]')?.textContent;
+    try {
+      const input = view.getByTestId("combo-input");
+      typeText(input, "FJS");
+      await passTime();
+      assert.equal(readList(), "Munich Airport");
+      // What was found for an earlier text is searched until the next answer.
+      typeText(input, "FJSx");
+      assert.equal(readList(), "No results found");
+      typeText(input, "FJS");
+      DomTestController.dispatchKey(input, "Enter");
+      assert.deepEqual(chosen, ["munich"]);
+    } finally {
+      view.unmount();
     }
   });
 

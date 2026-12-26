@@ -25,7 +25,7 @@ export function Example() {
 | `value`          | `string`                                                                    | `props.defaultValue`          | Controlled value of the component                                           |
 | `defaultValue`   | `string`                                                                    | `undefined`                   | Initial value used in uncontrolled mode                                     |
 | `onChange`       | `((value: string) => void)`                                                 | `undefined`                   | Callback invoked whenever the active value changes                          |
-| `onLoadOptions`  | `\| ((query: string, signal: AbortSignal) => Promise<readonly ComboboxO...` | `undefined`                   | Callback invoked on load options                                            |
+| `onLoadOptions`  | `\| ((query: string, signal: AbortSignal) => Promise<readonly ComboboxO...` | `undefined`                   | Finds options for the text, listed as returned; rejecting shows `errorSlot` |
 | `debounceMs`     | `number`                                                                    | `180`                         | Configures debounce ms behavior                                             |
 | `placeholder`    | `string`                                                                    | `"Search options..."`         | Hint text shown while the input value is empty                              |
 | `disabled`       | `boolean`                                                                   | `undefined`                   | Disables interaction and applies muted visual styling when `true`           |

@@ -58,6 +58,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
   const composingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const [asyncOptions, setAsyncOptions] = useState<readonly ComboboxOption[] | null>(null);
+  const [asyncQuery, setAsyncQuery] = useState<string | undefined>(undefined);
   const [asyncLoading, setAsyncLoading] = useState(false);
   const [asyncError, setAsyncError] = useState<unknown>(null);
   const [retryCounter, setRetryCounter] = useState(0);
@@ -106,6 +107,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
     (instance) => {
       instance.syncOptions({
         options: effectiveOptions,
+        searchedQuery: asyncQuery,
         controlled: isControlled,
         value: props.value,
         disabled: isDisabled,
@@ -135,6 +137,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
           const loaded = await onLoadOptions(state.query, abortController.signal);
           if (!abortController.signal.aborted) {
             setAsyncOptions(loaded);
+            setAsyncQuery(state.query);
             setAsyncLoading(false);
           }
         } catch (error: unknown) {

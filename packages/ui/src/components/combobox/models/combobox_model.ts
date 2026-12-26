@@ -7,6 +7,7 @@ import type { ComboboxState } from "../types/combobox_state.js";
 
 export class ComboboxModel extends BaseModel<ComboboxState> {
   #options: readonly ComboboxOption[];
+  #searchedQuery: string | undefined;
   #controlled: boolean;
   #trackedValue: string | undefined;
   #trackedSelectedLabel: string;
@@ -32,7 +33,7 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
 
     super({
       ...inputs,
-      ...ComboboxModel.#deriveQueryState(options.options, inputs),
+      ...ComboboxModel.#deriveQueryState(options.options, undefined, inputs),
       open: false,
       focused: false,
       disabled: options.disabled === true,
@@ -58,6 +59,7 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
 
   static #deriveQueryState(
     options: readonly ComboboxOption[],
+    searchedQuery: string | undefined,
     input: Pick<
       ComboboxState,
       "activeIndex" | "creatable" | "failed" | "loading" | "query" | "value"
@@ -76,7 +78,8 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     const isSelectionResolved =
       input.value === undefined || options.some((option) => option.value === input.value);
     const trimmedQuery = input.query.trim();
-    const filterQuery = input.query === selectedLabel ? "" : input.query;
+    const isFiltered = input.query !== selectedLabel && input.query !== searchedQuery;
+    const filterQuery = isFiltered ? input.query : "";
     // A message takes the place of the options then, so none of them can be chosen.
     const filteredOptions =
       input.loading || input.failed
@@ -127,6 +130,7 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
 
   syncExternal(options: {
     readonly options: readonly ComboboxOption[];
+    readonly searchedQuery?: string | undefined;
     readonly controlled: boolean;
     readonly value?: string | undefined;
     readonly disabled: boolean;
@@ -136,8 +140,10 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     readonly creatable: boolean;
   }): void {
     const isFailed = options.failed === true;
-    const optionsChanged = this.#options !== options.options;
+    const optionsChanged =
+      this.#options !== options.options || this.#searchedQuery !== options.searchedQuery;
     this.#options = options.options;
+    this.#searchedQuery = options.searchedQuery;
     this.#controlled = options.controlled;
 
     this.syncStateSilent((prev) => {
@@ -188,7 +194,10 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
 
   /** The state with everything that follows from its text, its value, and the options. */
   #derive(state: ComboboxState): ComboboxState {
-    return { ...state, ...ComboboxModel.#deriveQueryState(this.#options, state) };
+    return {
+      ...state,
+      ...ComboboxModel.#deriveQueryState(this.#options, this.#searchedQuery, state),
+    };
   }
 
   selectOption(option: ComboboxOption): boolean {
