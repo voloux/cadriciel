@@ -4,6 +4,7 @@ import { qrDefaultOptions } from "../constants/qr_default_options.js";
 import { buildQrPaths } from "../utils/build_qr_paths.js";
 import { countUtf8Bytes } from "../utils/count_utf8_bytes.js";
 import { resolveQrErrorCorrection } from "../utils/resolve_qr_error_correction.js";
+import { resolveQrLogoPlan } from "../utils/resolve_qr_logo_plan.js";
 
 import type { QrCodeOptions } from "../types/qr_code_options.js";
 import type { QrCodeState } from "../types/qr_code_state.js";
@@ -41,13 +42,14 @@ export class QrCodeModel extends PresentationModel<QrCodeState> {
 
   static #deriveState(options: QrCodeOptions): QrCodeState {
     const safeSize = Math.max(64, Math.round(options.size));
+    const quietZone = Math.max(0, Math.floor(options.quietZone));
+    const payloadBytes = countUtf8Bytes(options.value);
     const requestedCorrection = options.errorCorrection ?? (options.hasLogo ? "H" : "M");
-    const resolvedCorrection = resolveQrErrorCorrection(
-      countUtf8Bytes(options.value),
-      requestedCorrection,
-    );
+    const logoPlan = options.hasLogo ? resolveQrLogoPlan(payloadBytes, quietZone) : null;
+    const resolvedCorrection = options.hasLogo
+      ? (logoPlan?.errorCorrection ?? null)
+      : resolveQrErrorCorrection(payloadBytes, requestedCorrection);
     const isOverCapacity = resolvedCorrection === null;
-    const showLogo = options.hasLogo && !isOverCapacity;
     const paths =
       resolvedCorrection === null
         ? [
@@ -63,8 +65,9 @@ export class QrCodeModel extends PresentationModel<QrCodeState> {
             rounded: options.rounded,
             foregroundColor: options.foregroundColor,
             backgroundColor: options.backgroundColor,
-            quietZone: Math.max(0, Math.floor(options.quietZone)),
-            clearCenter: options.hasLogo,
+            quietZone,
+            version: logoPlan?.version,
+            clearedModules: logoPlan?.clearedModules ?? 0,
           });
 
     return {
@@ -74,7 +77,8 @@ export class QrCodeModel extends PresentationModel<QrCodeState> {
       requestedCorrection,
       resolvedCorrection,
       isOverCapacity,
-      showLogo,
+      showLogo: logoPlan !== null,
+      logoShare: logoPlan?.logoShare ?? 0,
       foregroundColor: options.foregroundColor,
       backgroundColor: options.backgroundColor,
       resolvedAriaLabel: options.ariaLabel ?? `QR code for ${options.value}`,

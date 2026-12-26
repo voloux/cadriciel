@@ -10,6 +10,7 @@ import type { QrCodeStyles } from "../types/qr_code_styles.js";
 export class QrCodeStyleResolver extends BaseStyleResolver<QrCodeStyleInput, QrCodeStyles> {
   static resolve(input: QrCodeStyleInput): QrCodeStyles {
     const { tokens, config, state, style } = input;
+    const logoSize = `${String(Math.round(state.logoShare * 1000) / 10)}%`;
     const baseRootStyle: PrimitiveStyle = {
       position: "relative",
       display: "inline-flex",
@@ -44,8 +45,8 @@ export class QrCodeStyleResolver extends BaseStyleResolver<QrCodeStyleInput, QrC
       },
       logoSlotStyle: {
         position: "absolute",
-        width: "24%",
-        height: "24%",
+        width: logoSize,
+        height: logoSize,
         borderRadius: tokens.radii.sm,
         backgroundColor: state.backgroundColor,
         display: "flex",

@@ -11,7 +11,9 @@ export function buildQrPaths(options: {
   readonly foregroundColor: string;
   readonly backgroundColor: string;
   readonly quietZone: number;
-  readonly clearCenter: boolean;
+  readonly version?: number | undefined;
+  /** Side of the square in the middle that stays free, in modules. */
+  readonly clearedModules: number;
 }): readonly QrVectorPath[] {
   const {
     value,
@@ -21,16 +23,17 @@ export function buildQrPaths(options: {
     foregroundColor,
     backgroundColor,
     quietZone,
-    clearCenter,
+    version,
+    clearedModules,
   } = options;
 
-  const matrix = QrMatrixEncoder.encodeQrMatrix(value, { errorCorrection, quietZone: 0 });
+  const matrix = QrMatrixEncoder.encodeQrMatrix(value, { errorCorrection, quietZone: 0, version });
   const moduleCount = matrix.length;
   const totalCells = moduleCount + quietZone * 2;
   const cellSize = size / totalCells;
 
-  const centerMin = Math.floor(moduleCount * 0.36);
-  const centerMax = Math.ceil(moduleCount * 0.64);
+  const clearedStart = (moduleCount - clearedModules) / 2;
+  const clearedEnd = clearedStart + clearedModules;
   const roundedSize = String(Math.round(size * 100) / 100);
 
   const bgPath: QrVectorPath = {
@@ -49,13 +52,7 @@ export function buildQrPaths(options: {
       if (rowData[col] !== true) {
         continue;
       }
-      if (
-        clearCenter &&
-        row >= centerMin &&
-        row <= centerMax &&
-        col >= centerMin &&
-        col <= centerMax
-      ) {
+      if (row >= clearedStart && row < clearedEnd && col >= clearedStart && col < clearedEnd) {
         continue;
       }
       const x = (col + quietZone) * cellSize;
