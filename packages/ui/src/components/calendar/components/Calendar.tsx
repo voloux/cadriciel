@@ -53,6 +53,8 @@ export function Calendar(props: CalendarProps): ReactElement {
   const navHitSlop = Math.max(0, Math.ceil((config.geometry.touchTargetMin - 32) / 2));
   const dayButtonRefs = useRef<Map<string, unknown>>(new Map());
   const isRtl = direction === "rtl";
+  const isDisabled = props.disabled === true;
+  const buttonCursor = isDisabled ? "not-allowed" : "pointer";
 
   const modelOptions = {
     value: props.value,
@@ -135,7 +137,7 @@ export function Calendar(props: CalendarProps): ReactElement {
 
   const monthSwipe = useSwipeGesture({
     axis: "horizontal",
-    enabled: state.activeView === "month" && props.disableSwipe !== true,
+    enabled: state.activeView === "month" && props.disableSwipe !== true && !isDisabled,
     onSwipeCommit: (dir) => {
       const step: -1 | 1 = (dir === -1) === isRtl ? -1 : 1;
       controller.navigatePeriod(step, { onMonthChange, onHaptic: haptics.trigger });
@@ -149,9 +151,10 @@ export function Calendar(props: CalendarProps): ReactElement {
         tokens,
         schemeTokens,
         isEmbedded: props.embedded === true,
+        isDisabled,
         style: props.style,
       }),
-    [config, tokens, schemeTokens, props.embedded, props.style],
+    [config, tokens, schemeTokens, props.embedded, isDisabled, props.style],
   );
 
   const hasRangeSelection = props.rangeStart !== undefined && props.rangeStart !== null;
@@ -181,6 +184,7 @@ export function Calendar(props: CalendarProps): ReactElement {
         >
           <CalendarHeaderButton
             ariaLabel={messages.previousMonth}
+            disabled={isDisabled}
             hitSlop={navHitSlop}
             onBlur={() => {
               controller.clearNavFocused("prev");
@@ -216,7 +220,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   : "transparent",
               boxShadow: state.navFocused === "prev" ? focusRingShadow : undefined,
               outline: "none",
-              cursor: "pointer",
+              cursor: buttonCursor,
               color: schemeTokens.foreground,
             }}
             testId={prefix !== undefined ? `${prefix}prev` : undefined}
@@ -227,6 +231,7 @@ export function Calendar(props: CalendarProps): ReactElement {
           <CalendarHeaderButton
             ariaLabel={`Switch calendar view from ${state.activeView}`}
             canShrink
+            disabled={isDisabled}
             onBlur={() => {
               controller.clearNavFocused("title");
             }}
@@ -262,7 +267,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   : "transparent",
               boxShadow: state.navFocused === "title" ? focusRingShadow : undefined,
               outline: "none",
-              cursor: "pointer",
+              cursor: buttonCursor,
               color: schemeTokens.foreground,
               fontWeight: weights.semibold,
               fontSize: tokens.typography.sm.fontSize,
@@ -291,6 +296,7 @@ export function Calendar(props: CalendarProps): ReactElement {
 
           <CalendarHeaderButton
             ariaLabel={messages.nextMonth}
+            disabled={isDisabled}
             hitSlop={navHitSlop}
             onBlur={() => {
               controller.clearNavFocused("next");
@@ -326,7 +332,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   : "transparent",
               boxShadow: state.navFocused === "next" ? focusRingShadow : undefined,
               outline: "none",
-              cursor: "pointer",
+              cursor: buttonCursor,
               color: schemeTokens.foreground,
             }}
             testId={prefix !== undefined ? `${prefix}next` : undefined}
@@ -421,8 +427,9 @@ export function Calendar(props: CalendarProps): ReactElement {
                 {weekRow.cells.map((cell) => {
                   const isSelected = state.selectedIso === cell.isoDate;
                   const isToday = cell.isoDate === state.todayIso;
-                  const isDisabled = controller.isDateDisabled(cell.isoDate);
-                  const isHovered = state.hoveredIso === cell.isoDate && !isDisabled;
+                  const isUnavailable = controller.isDateDisabled(cell.isoDate);
+                  const isInactive = isDisabled || isUnavailable;
+                  const isHovered = state.hoveredIso === cell.isoDate && !isInactive;
                   const isTabTarget = state.tabTargetIso === cell.isoDate;
                   const isDomFocused = state.activeFocusIso === cell.isoDate;
                   const isRangeEndpoint = cell.isRangeStart || cell.isRangeEnd;
@@ -447,7 +454,8 @@ export function Calendar(props: CalendarProps): ReactElement {
                     cell,
                     isSelected,
                     isToday,
-                    isDisabled,
+                    // A disabled calendar is faded as a whole.
+                    isDisabled: isUnavailable && !isDisabled,
                     isHovered,
                     tone,
                     tokens,
@@ -457,12 +465,13 @@ export function Calendar(props: CalendarProps): ReactElement {
                   return (
                     <PressablePrimitive
                       ariaCurrent={isToday ? "date" : undefined}
-                      ariaDisabled={isDisabled ? true : undefined}
+                      ariaDisabled={isUnavailable ? true : undefined}
                       ariaLabel={isToday ? `${cell.isoDate} (${messages.today})` : cell.isoDate}
                       ariaSelected={isSelected || isRangeEndpoint}
                       dataAttributes={
                         isPreviewRange ? { "data-in-preview-range": "true" } : undefined
                       }
+                      disabled={isDisabled}
                       key={cell.isoDate}
                       onBlur={() => {
                         controller.clearActiveFocusIso(cell.isoDate);
@@ -473,7 +482,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                           controller.setActiveFocusIso(cell.isoDate);
                         }
                         if (
-                          !isDisabled &&
+                          !isInactive &&
                           hasRangeSelection &&
                           (props.rangeEnd === undefined || props.rangeEnd === null)
                         ) {
@@ -481,7 +490,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                         }
                       }}
                       onHoverIn={() => {
-                        if (!isDisabled) {
+                        if (!isInactive) {
                           controller.setHoveredIso(cell.isoDate);
                           onHoverDate?.(cell.isoDate);
                           onDayPointerEnter?.(cell.isoDate);
@@ -504,12 +513,12 @@ export function Calendar(props: CalendarProps): ReactElement {
                         });
                       }}
                       onPressIn={() => {
-                        if (!isDisabled) {
+                        if (!isInactive) {
                           onDayPointerDown?.(cell.isoDate);
                         }
                       }}
                       onPressOut={() => {
-                        if (!isDisabled) {
+                        if (!isInactive) {
                           onDayPointerUp?.(cell.isoDate);
                         }
                       }}
@@ -537,7 +546,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                         color: cellVisuals.textColor,
                         boxShadow: isDomFocused ? focusRingShadow : undefined,
                         outline: "none",
-                        cursor: isDisabled ? "not-allowed" : "pointer",
+                        cursor: isInactive ? "not-allowed" : "pointer",
                         opacity: cellVisuals.cellOpacity,
                         padding: 0,
                         fontSize: tokens.typography.sm.fontSize,
@@ -667,6 +676,7 @@ export function Calendar(props: CalendarProps): ReactElement {
             return (
               <PressablePrimitive
                 ariaSelected={isCurrent}
+                disabled={isDisabled}
                 key={cell.isoDate}
                 onHoverIn={() => {
                   controller.setHoveredPeriodKey(periodKey);
@@ -690,7 +700,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   color: isCurrent ? schemeTokens.ramps[tone].onSolid : schemeTokens.foreground,
                   fontSize: tokens.typography.sm.fontSize,
                   fontWeight: isCurrent ? weights.semibold : weights.regular,
-                  cursor: "pointer",
+                  cursor: buttonCursor,
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -736,6 +746,7 @@ export function Calendar(props: CalendarProps): ReactElement {
             return (
               <PressablePrimitive
                 ariaSelected={isCurrent}
+                disabled={isDisabled}
                 key={cell.isoDate}
                 onHoverIn={() => {
                   controller.setHoveredPeriodKey(periodKey);
@@ -760,7 +771,7 @@ export function Calendar(props: CalendarProps): ReactElement {
                   fontSize: tokens.typography.sm.fontSize,
                   fontVariantNumeric: "tabular-nums",
                   fontWeight: isCurrent ? weights.semibold : weights.regular,
-                  cursor: "pointer",
+                  cursor: buttonCursor,
                   transition: reducedMotion
                     ? undefined
                     : "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -790,8 +801,9 @@ export function Calendar(props: CalendarProps): ReactElement {
           }}
         >
           <PressablePrimitive
-            expandHitTarget
             ariaLabel={messages.jumpToToday}
+            disabled={isDisabled}
+            expandHitTarget
             onBlur={() => {
               controller.clearNavFocused("today");
             }}
@@ -830,7 +842,7 @@ export function Calendar(props: CalendarProps): ReactElement {
               color: schemeTokens.ramps[tone].step11,
               boxShadow: state.navFocused === "today" ? focusRingShadow : undefined,
               outline: "none",
-              cursor: "pointer",
+              cursor: buttonCursor,
               fontSize: tokens.typography.xs.fontSize,
               fontWeight: weights.medium,
             }}

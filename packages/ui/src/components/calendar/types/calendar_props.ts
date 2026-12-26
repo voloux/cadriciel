@@ -19,6 +19,7 @@ export interface CalendarProps {
   readonly maxDate?: string | undefined;
   readonly disabledDates?: readonly string[] | undefined;
   readonly isDateDisabled?: ((isoDate: string) => boolean) | undefined;
+  readonly disabled?: boolean | undefined;
   readonly events?: readonly CalendarEventMarker[] | undefined;
   readonly rangeStart?: string | null | undefined;
   readonly rangeEnd?: string | null | undefined;

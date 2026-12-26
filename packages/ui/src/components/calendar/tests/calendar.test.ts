@@ -358,4 +358,59 @@ await describe("Calendar", async () => {
       tree.unmount();
     }
   });
+
+  await it("can be disabled as a whole", () => {
+    const heard: string[] = [];
+    const render = (disabled: boolean, view: "decade" | "month" | "year" = "month") =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", interaction: { disabledOpacity: 0.3 } } },
+        createElement(Calendar, {
+          defaultValue: "2026-03-15",
+          disabled,
+          disabledDates: ["2026-03-20"],
+          onMonthChange: () => {
+            heard.push("month");
+          },
+          onSelectDate: (isoDate) => {
+            heard.push(isoDate);
+          },
+          onViewChange: () => {
+            heard.push("view");
+          },
+          showTodayButton: true,
+          testId: "off",
+          view,
+        }),
+      );
+    const tree = DomTestController.renderWeb(render(true));
+    try {
+      const { style } = tree.getByTestId("off");
+      const blocked = tree.getByTestId("off-day-2026-03-20");
+      assert.equal(style.opacity, "0.3");
+      assert.equal(blocked.style.opacity, "1", "it is faded as a part of the calendar");
+      for (const view of ["month", "year", "decade"] as const) {
+        tree.rerender(render(true, view));
+        const buttons = [...tree.container.querySelectorAll("button")];
+        assert.ok(buttons.length > 10);
+        for (const button of buttons) {
+          assert.equal(button.disabled, true, button.outerHTML.slice(0, 80));
+          act(() => {
+            button.click();
+          });
+        }
+      }
+      assert.deepEqual(heard, []);
+
+      tree.rerender(render(false));
+      assert.equal(style.opacity, "");
+      assert.equal(tree.getByTestId("off-day-2026-03-20").style.opacity, "0.3");
+      act(() => {
+        tree.getByTestId("off-day-2026-03-16").click();
+      });
+      assert.deepEqual(heard, ["2026-03-16"]);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

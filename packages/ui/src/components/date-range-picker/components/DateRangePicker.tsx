@@ -571,6 +571,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
             <Calendar
               calendar={resolvedCalendar}
               disableSwipe
+              disabled={isDisabled}
               embedded
               firstDayOfWeek={props.firstDayOfWeek}
               hideHeader
@@ -613,6 +614,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               }}
               rangeEnd={state.dragPreview !== null ? state.dragPreview.end : state.range.end}
               rangeStart={state.dragPreview !== null ? state.dragPreview.start : state.range.start}
+              style={DateRangePickerStyleResolver.MONTH_STYLE}
               testId={prefix !== undefined ? `${prefix}left` : undefined}
               timeZone={resolvedTimeZone}
               todayDate={state.todayIso}
@@ -625,6 +627,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
               <Calendar
                 calendar={resolvedCalendar}
                 disableSwipe
+                disabled={isDisabled}
                 embedded
                 firstDayOfWeek={props.firstDayOfWeek}
                 hideHeader
@@ -669,6 +672,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
                 rangeStart={
                   state.dragPreview !== null ? state.dragPreview.start : state.range.start
                 }
+                style={DateRangePickerStyleResolver.MONTH_STYLE}
                 testId={prefix !== undefined ? `${prefix}right` : undefined}
                 timeZone={resolvedTimeZone}
                 todayDate={state.todayIso}

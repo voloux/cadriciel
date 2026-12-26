@@ -211,4 +211,35 @@ await describe("DateRangePicker", async () => {
       tree.unmount();
     }
   });
+
+  await it("leaves nothing to reach or to press while it is disabled, and fades once", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated", interaction: { disabledOpacity: 0.4 } } },
+        createElement(DateRangePicker, {
+          disabled: true,
+          referenceDate: "2026-03-15",
+          testId: "off",
+        }),
+      ),
+    );
+    try {
+      const active = [...tree.container.querySelectorAll("button")].filter(
+        (button) => !button.disabled,
+      );
+      assert.equal(active.length, 0, active[0]?.outerHTML.slice(0, 80));
+      let opacity = 1;
+      for (
+        let element: HTMLElement | null = tree.getByTestId("off-left-day-2026-03-15");
+        element !== null;
+        element = element.parentElement
+      ) {
+        opacity *= Number(element.style.opacity === "" ? 1 : element.style.opacity);
+      }
+      assert.equal(opacity, 0.4);
+    } finally {
+      tree.unmount();
+    }
+  });
 });

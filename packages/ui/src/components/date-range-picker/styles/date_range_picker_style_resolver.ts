@@ -6,6 +6,9 @@ import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 export class DateRangePickerStyleResolver {
+  /** A disabled picker is faded as a whole, so its months are not faded again. */
+  static readonly MONTH_STYLE: PrimitiveStyle = { opacity: 1 };
+
   /** The title and the arrows over a month, as wide as the calendar below. */
   static resolveMonthHeaderStyle(tokens: CompiledTokenSet): PrimitiveStyle {
     return {

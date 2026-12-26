@@ -35,6 +35,7 @@ export function Example() {
 | `maxDate`           | `string`                                  | `undefined`                           | Latest selectable ISO date (`YYYY-MM-DD`)                                   |
 | `disabledDates`     | `readonly string[]`                       | `undefined`                           | List of ISO date strings blocked from selection                             |
 | `isDateDisabled`    | `((isoDate: string) => boolean)`          | `undefined`                           | Predicate or flag indicating date disabled                                  |
+| `disabled`          | `boolean`                                 | `undefined`                           | Disables interaction and applies muted visual styling when `true`           |
 | `events`            | `readonly CalendarEventMarker[]`          | `undefined`                           | Scheduled event entries rendered on the timeline or calendar                |
 | `rangeStart`        | `string \| null`                          | `undefined`                           | Configures range start behavior                                             |
 | `rangeEnd`          | `string \| null`                          | `undefined`                           | Configures range end behavior                                               |

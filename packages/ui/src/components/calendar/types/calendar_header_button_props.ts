@@ -9,6 +9,7 @@ export interface CalendarHeaderButtonProps {
   readonly testId?: string | undefined;
   /** Whether the button gives in, so that the ones beside it keep their size. */
   readonly canShrink?: boolean | undefined;
+  readonly disabled: boolean;
   readonly pressScale: number;
   readonly pressOpacity: number;
   readonly reducedMotion: boolean;

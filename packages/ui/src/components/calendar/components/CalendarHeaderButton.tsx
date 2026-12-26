@@ -16,6 +16,7 @@ export function CalendarHeaderButton(props: CalendarHeaderButtonProps): ReactEle
     style,
     testId,
     canShrink,
+    disabled,
     pressScale,
     pressOpacity,
     reducedMotion,
@@ -35,7 +36,7 @@ export function CalendarHeaderButton(props: CalendarHeaderButtonProps): ReactEle
   const pressMotion = usePressMotion({
     pressed: interaction.pressed,
     hovered: interaction.hovered,
-    disabled: false,
+    disabled,
     pressScale,
     pressOpacity,
     hoverLift: 0,
@@ -54,6 +55,7 @@ export function CalendarHeaderButton(props: CalendarHeaderButtonProps): ReactEle
     >
       <PressablePrimitive
         ariaLabel={ariaLabel}
+        disabled={disabled}
         expandHitTarget
         hitSlop={hitSlop}
         onBlur={onBlur}

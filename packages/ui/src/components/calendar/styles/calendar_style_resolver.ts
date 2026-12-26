@@ -40,6 +40,7 @@ export class CalendarStyleResolver {
     readonly tokens: CompiledTokenSet;
     readonly schemeTokens: SchemeTokenSet;
     readonly isEmbedded: boolean;
+    readonly isDisabled: boolean;
     readonly style?: PrimitiveStyle | undefined;
   }): PrimitiveStyle {
     const base: PrimitiveStyle = {
@@ -54,6 +55,7 @@ export class CalendarStyleResolver {
       fontFamily:
         options.config.typography.fontFamily[options.config.typography.roles.ui].join(", "),
       color: options.schemeTokens.foreground,
+      opacity: options.isDisabled ? options.config.interaction.disabledOpacity : undefined,
       boxSizing: "border-box",
     };
     if (options.style !== undefined) {
