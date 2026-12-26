@@ -125,8 +125,15 @@ export function Combobox(props: ComboboxProps): ReactElement {
   );
   useFormFieldValue(state.value);
 
+  // Apps often pass a new function with each render, which is no reason to load again.
+  const onLoadOptionsRef = useRef(onLoadOptions);
   useEffect(() => {
-    if (onLoadOptions === undefined || !state.open || isDisabled) {
+    onLoadOptionsRef.current = onLoadOptions;
+  }, [onLoadOptions]);
+  const loadsOptions = onLoadOptions !== undefined;
+
+  useEffect(() => {
+    if (!loadsOptions || !state.open || isDisabled) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -137,8 +144,8 @@ export function Combobox(props: ComboboxProps): ReactElement {
       setAsyncError(null);
       const execute = async (): Promise<void> => {
         try {
-          const loaded = await onLoadOptions(state.query, abortController.signal);
-          if (!abortController.signal.aborted) {
+          const loaded = await onLoadOptionsRef.current?.(state.query, abortController.signal);
+          if (loaded !== undefined && !abortController.signal.aborted) {
             setAsyncOptions(loaded);
             setAsyncQuery(state.query);
             setAsyncLoading(false);
@@ -156,7 +163,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
       clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [debounceMs, isDisabled, onLoadOptions, retryCounter, state.open, state.query]);
+  }, [debounceMs, isDisabled, loadsOptions, retryCounter, state.open, state.query]);
 
   const handleRetryAsync = useCallback((): void => {
     setRetryCounter((prev) => prev + 1);

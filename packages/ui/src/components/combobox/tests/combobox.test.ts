@@ -45,7 +45,7 @@ const passTime = async (): Promise<void> => {
 };
 
 /** Finds the options that start with the text. */
-const asyncCombobox = (value: string): ReactElement =>
+const asyncCombobox = (value: string, searched: string[] = []): ReactElement =>
   createElement(
     VolouxProvider,
     null,
@@ -55,6 +55,7 @@ const asyncCombobox = (value: string): ReactElement =>
       testId: "combo",
       value,
       onLoadOptions: async (query: string) => {
+        searched.push(query);
         await Promise.resolve();
         return SAMPLE_OPTIONS.filter((option) => option.value.startsWith(query.toLowerCase()));
       },
@@ -297,6 +298,22 @@ await describe("Combobox", async () => {
       // Not among the options that were found for "sve".
       view.rerender(asyncCombobox("react"));
       assert.equal(input.value, "React");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("loads its options once while the app renders again", async () => {
+    const searched: string[] = [];
+    const view = DomTestController.renderWeb(asyncCombobox("vue", searched));
+    try {
+      typeText(view.getByTestId("combo-input"), "s");
+      view.rerender(asyncCombobox("vue", searched));
+      await passTime();
+      view.rerender(asyncCombobox("vue", searched));
+      await passTime();
+      assert.deepEqual(searched, ["s"]);
+      assert.equal(view.getByTestId("combo-listbox").textContent, "Svelte");
     } finally {
       view.unmount();
     }
