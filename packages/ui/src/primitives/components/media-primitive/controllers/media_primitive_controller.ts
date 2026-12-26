@@ -50,6 +50,27 @@ export class MediaPrimitiveController extends BaseController<
       : null;
   }
 
+  /** Reports at once whether a picture has loaded, if the browser is already done with it. */
+  static async reportEarlyResult(
+    image: Pick<HTMLImageElement, "complete" | "decode" | "getAttribute" | "naturalWidth">,
+    report: (isLoaded: boolean) => void,
+  ): Promise<void> {
+    if (!image.complete || (image.getAttribute("src") ?? "") === "") {
+      return;
+    }
+    if (image.naturalWidth > 0) {
+      report(true);
+      return;
+    }
+    // Drawings without a size of their own have a width of 0 too, but can be drawn.
+    try {
+      await image.decode();
+      report(true);
+    } catch {
+      report(false);
+    }
+  }
+
   static hasSource(src: string): boolean {
     return MediaPrimitiveModel.hasSource(src);
   }

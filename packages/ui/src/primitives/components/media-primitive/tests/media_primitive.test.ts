@@ -11,6 +11,30 @@ import {
   MediaPrimitiveController,
 } from "../../../../../dist/primitives/components/media-primitive/index.web.js";
 
+import type { ReactElement } from "react";
+
+/** What is reported right away about a picture that the browser has already asked for. */
+async function reportEarly(
+  image: Partial<Record<"complete" | "naturalWidth" | "src", unknown>>,
+  isDrawable = false,
+): Promise<readonly boolean[]> {
+  const reports: boolean[] = [];
+  await MediaPrimitiveController.reportEarlyResult(
+    {
+      complete: image.complete !== false,
+      decode: async () => {
+        await (isDrawable ? Promise.resolve() : Promise.reject(new Error("EncodingError")));
+      },
+      getAttribute: () => (image.src === undefined ? "photo.jpg" : null),
+      naturalWidth: Number(image.naturalWidth ?? 0),
+    },
+    (isLoaded) => {
+      reports.push(isLoaded);
+    },
+  );
+  return reports;
+}
+
 await describe("MediaPrimitive", async () => {
   await it("renders semantic alt with objectFit and decorative mode with aria-hidden", () => {
     const tree = DomTestController.renderWeb(
@@ -66,28 +90,41 @@ await describe("MediaPrimitive", async () => {
     assert.deepEqual(resolve({ width: 0, height: 0 }, {}), {});
   });
 
+  await it("tells about pictures that a page from the server has loaded before", async () => {
+    assert.deepEqual(await reportEarly({ naturalWidth: 1200 }), [true]);
+    assert.deepEqual(await reportEarly({}), [false], "it has failed");
+    assert.deepEqual(await reportEarly({}, true), [true], "a drawing without a size of its own");
+    assert.deepEqual(await reportEarly({ complete: false }), [], "its events are still to come");
+    assert.deepEqual(await reportEarly({ src: "" }), [], "there is no picture");
+  });
+
   await it("tells the size of the loaded file", () => {
     const sizes: unknown[] = [];
-    const tree = DomTestController.renderWeb(
+    const renderImage = (src: string): ReactElement =>
       createElement(MediaPrimitive, {
-        src: "https://example.com/photo.jpg",
+        src,
         alt: "Photo",
         testId: "sized",
         onLoad: (size: unknown) => {
           sizes.push(size);
         },
-      }),
-    );
+      });
+    const tree = DomTestController.renderWeb(renderImage("https://example.com/photo.jpg"));
     try {
       const image = tree.getByTestId("sized");
-      for (const width of [1200, 0]) {
+      const load = (width: number): void => {
         Object.defineProperty(image, "naturalWidth", { configurable: true, value: width });
         Object.defineProperty(image, "naturalHeight", { configurable: true, value: 800 });
         act(() => {
           image.dispatchEvent(new Event("load"));
         });
-      }
-      assert.deepEqual(sizes, [{ width: 1200, height: 800 }, null]);
+      };
+      load(1200);
+      load(1200);
+      assert.deepEqual(sizes.splice(0), [{ width: 1200, height: 800 }], "once for each file");
+      tree.rerender(renderImage("https://example.com/drawing.svg"));
+      load(0);
+      assert.deepEqual(sizes, [null]);
       assert.equal(MediaPrimitiveController.readNaturalSize(undefined), null);
     } finally {
       tree.unmount();

@@ -101,6 +101,33 @@ await describe("VideoPrimitive", async () => {
     }
   });
 
+  await it("reports a length that is known before it listens, and keeps its rate for other files", () => {
+    const durations: number[] = [];
+    const tree = DomTestController.renderWeb(createElement("div"));
+    const prototype = Reflect.getPrototypeOf(document.createElement("video"));
+    assert.ok(prototype !== null);
+    Object.defineProperty(prototype, "duration", { configurable: true, get: () => 5 });
+    try {
+      tree.rerender(
+        createElement(VideoPrimitive, {
+          src: "https://example.com/video.mp4",
+          playbackRate: 1.5,
+          testId: "player",
+          onDurationChange: (seconds: number) => {
+            durations.push(seconds);
+          },
+        }),
+      );
+      assert.deepEqual(durations, [5]);
+      const player = tree.getByTestId("player");
+      assert.equal(Reflect.get(player, "defaultPlaybackRate"), 1.5, "the rate of the next file");
+      assert.equal(player.getAttribute("tabindex"), "-1", "Firefox would stop at it with Tab");
+    } finally {
+      Reflect.deleteProperty(prototype, "duration");
+      tree.unmount();
+    }
+  });
+
   await it("hands its captions to an app that asks for them, instead of drawing them", () => {
     const track = new CaptionTrack();
     const tracks = new CaptionTrackList([track]);

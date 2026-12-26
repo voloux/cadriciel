@@ -26,6 +26,18 @@ const CROP_OPTIONS = {
   reducedMotion: false,
 } as const;
 
+function renderPicture(name: string): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(ImageCropper, {
+      src: `https://example.com/${name}`,
+      alt: "Wide",
+      testId: "reach",
+    }),
+  );
+}
+
 await describe("ImageCropper", async () => {
   await it("adjusts zoom, rotates 90 degrees, straightens, and shows rule-of-thirds overlay during manipulation", () => {
     const changes: ImageCropValue[] = [];
@@ -383,17 +395,7 @@ await describe("ImageCropper", async () => {
   });
 
   await it("lets every part of a wide or tall picture be moved into the crop", () => {
-    const view = DomTestController.renderWeb(
-      createElement(
-        VolouxProvider,
-        { config: { preset: "elevated" } },
-        createElement(ImageCropper, {
-          src: "https://example.com/wide.jpg",
-          alt: "Wide",
-          testId: "reach",
-        }),
-      ),
-    );
+    const view = DomTestController.renderWeb(renderPicture("wide.jpg"));
     try {
       const image = view.getByTestId("reach-image");
       const press = (key: string): void => {
@@ -405,14 +407,17 @@ await describe("ImageCropper", async () => {
           });
         }
       };
-      const load = (width: number, height: number): readonly string[] => {
+      const load = (name: string, width: number, height: number): readonly string[] => {
+        view.rerender(renderPicture(name));
         Object.defineProperty(image, "naturalWidth", { configurable: true, value: width });
         Object.defineProperty(image, "naturalHeight", { configurable: true, value: height });
         act(() => {
           image.dispatchEvent(new Event("load"));
         });
-        const { left, top, width: shownWidth, height: shownHeight } = image.style;
-        return [left, top, shownWidth, shownHeight];
+        // Counted from the side where the text starts, as a wide picture does in the flow.
+        const start = image.style.getPropertyValue("inset-inline-start");
+        const { top, width: shownWidth, height: shownHeight } = image.style;
+        return [start, top, shownWidth, shownHeight];
       };
       const readTransform = (): string => view.getByTestId("reach-transform").style.transform;
       // In the flow, the picture gives a container that hugs the cropper its width.
@@ -421,15 +426,15 @@ await describe("ImageCropper", async () => {
       press("ArrowRight");
       assert.ok(readTransform().startsWith("translate(0px, 0px)"));
       // The stage is 280px wide here, and the picture 420px.
-      assert.deepEqual(load(600, 400), ["-25%", "0%", "150%", "100%"]);
+      assert.deepEqual(load("wide.jpg", 600, 400), ["-25%", "0%", "150%", "100%"]);
       press("ArrowRight");
       press("ArrowDown");
       assert.ok(readTransform().startsWith("translate(70px, 0px)"), readTransform());
-      assert.deepEqual(load(300, 600), ["0%", "-50%", "100%", "200%"]);
+      assert.deepEqual(load("tall.jpg", 300, 600), ["0%", "-50%", "100%", "200%"]);
       press("ArrowUp");
       assert.ok(readTransform().startsWith("translate(0px, -140px)"), readTransform());
       // Some drawings have no size of their own.
-      assert.deepEqual(load(0, 0), ["0%", "-50%", "100%", "200%"]);
+      assert.deepEqual(load("drawing.svg", 0, 0), ["0%", "-50%", "100%", "200%"]);
     } finally {
       view.unmount();
     }

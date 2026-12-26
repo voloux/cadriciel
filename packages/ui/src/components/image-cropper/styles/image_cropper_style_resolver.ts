@@ -134,7 +134,8 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
       ...base,
       // In the flow, so that a container that hugs the cropper gets as wide as the picture.
       position: "relative",
-      left: `${String((1 - width) * 50)}%`,
+      // A picture that is wider than the stage starts at its right edge from right to left.
+      insetInlineStart: `${String((1 - width) * 50)}%`,
       top: `${String((1 - height) * 50)}%`,
       width: `${String(width * 100)}%`,
       height: `${String(height * 100)}%`,

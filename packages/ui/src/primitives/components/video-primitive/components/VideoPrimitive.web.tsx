@@ -32,12 +32,14 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onCaptionChangeRef = useRef(onCaptionChange);
+  const onDurationChangeRef = useRef(onDurationChange);
   const captionRef = useRef("");
   const isCaptionReported = onCaptionChange !== undefined;
 
   useLayoutEffect(() => {
     onCaptionChangeRef.current = onCaptionChange;
-  }, [onCaptionChange]);
+    onDurationChangeRef.current = onDurationChange;
+  }, [onCaptionChange, onDurationChange]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -72,6 +74,8 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     if (el === null || playbackRate === undefined) {
       return;
     }
+    // Another file would start with the default rate.
+    el.defaultPlaybackRate = playbackRate;
     el.playbackRate = playbackRate;
   }, [playbackRate]);
 
@@ -120,12 +124,15 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     }
   }, [onTimeUpdate]);
 
-  const handleDurationChange = useCallback((): void => {
+  const reportDuration = useCallback((): void => {
     const el = videoRef.current;
     if (el !== null && Number.isFinite(el.duration)) {
-      onDurationChange?.(el.duration);
+      onDurationChangeRef.current?.(el.duration);
     }
-  }, [onDurationChange]);
+  }, []);
+
+  // The length of a file in a page from the server can be known before React listens for it.
+  useEffect(reportDuration, [reportDuration]);
 
   const cssStyle: CSSProperties | undefined = style;
 
@@ -135,7 +142,7 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
       data-testid={testId}
       loop={loop}
       muted={muted}
-      onDurationChange={onDurationChange !== undefined ? handleDurationChange : undefined}
+      onDurationChange={onDurationChange !== undefined ? reportDuration : undefined}
       onEnded={onEnded}
       onTimeUpdate={onTimeUpdate !== undefined ? handleTimeUpdate : undefined}
       playsInline={playsInline ?? true}
@@ -143,6 +150,8 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
       ref={videoRef}
       src={src}
       style={cssStyle}
+      // Firefox makes every video a tab stop, also without controls of its own.
+      tabIndex={-1}
     >
       <track
         default={captionsEnabled === true && !isCaptionReported}

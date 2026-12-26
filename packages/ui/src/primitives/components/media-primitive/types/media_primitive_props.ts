@@ -11,7 +11,8 @@ export interface MediaPrimitiveProps {
   readonly decorative?: boolean | undefined;
   readonly testId?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;
-  /** Gets the size of the picture's file, or `null` where it has none. */
+  /** Called once for each `src`, with the size of the picture's file or `null` where it has none. */
   readonly onLoad?: ((naturalSize: MediaNaturalSize | null) => void) | undefined;
+  /** Called once for each `src` that cannot be shown. */
   readonly onError?: (() => void) | undefined;
 }

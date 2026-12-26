@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Image, View } from "react-native";
 
 import { NativeFlowContext } from "@voloux/ui/core";
@@ -42,6 +42,11 @@ export function MediaPrimitive(props: MediaPrimitiveProps): ReactElement {
   }, [direction, width, height, style, surfaceVariables]);
 
   const needsNaturalSize = hasSource && MediaPrimitiveController.needsNaturalSize(givenStyle);
+  const onErrorRef = useRef(onError);
+
+  useLayoutEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   useEffect(() => {
     if (!needsNaturalSize) {
@@ -57,14 +62,14 @@ export function MediaPrimitive(props: MediaPrimitiveProps): ReactElement {
       },
       () => {
         if (isCurrent) {
-          onError?.();
+          onErrorRef.current?.();
         }
       },
     );
     return (): void => {
       isCurrent = false;
     };
-  }, [needsNaturalSize, onError, src]);
+  }, [needsNaturalSize, src]);
 
   const nativeStyle: ImageStyle =
     needsNaturalSize && naturalSize !== null

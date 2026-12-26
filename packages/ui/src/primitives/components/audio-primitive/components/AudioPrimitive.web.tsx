@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { AudioPrimitiveController } from "../controllers/audio_primitive_controller.js";
 
@@ -25,6 +25,11 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
   } = props;
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const onDurationChangeRef = useRef(onDurationChange);
+
+  useLayoutEffect(() => {
+    onDurationChangeRef.current = onDurationChange;
+  }, [onDurationChange]);
 
   useEffect(() => {
     const el = audioRef.current;
@@ -59,6 +64,8 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
     if (el === null || playbackRate === undefined) {
       return;
     }
+    // Another file would start with the default rate.
+    el.defaultPlaybackRate = playbackRate;
     el.playbackRate = playbackRate;
   }, [playbackRate]);
 
@@ -79,12 +86,15 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
     }
   }, [onTimeUpdate]);
 
-  const handleDurationChange = useCallback((): void => {
+  const reportDuration = useCallback((): void => {
     const el = audioRef.current;
     if (el !== null && Number.isFinite(el.duration)) {
-      onDurationChange?.(el.duration);
+      onDurationChangeRef.current?.(el.duration);
     }
-  }, [onDurationChange]);
+  }, []);
+
+  // The length of a file in a page from the server can be known before React listens for it.
+  useEffect(reportDuration, [reportDuration]);
 
   const cssStyle: CSSProperties | undefined = style;
 
@@ -94,7 +104,7 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
       data-testid={testId}
       loop={loop}
       muted={muted}
-      onDurationChange={onDurationChange !== undefined ? handleDurationChange : undefined}
+      onDurationChange={onDurationChange !== undefined ? reportDuration : undefined}
       onEnded={onEnded}
       onTimeUpdate={onTimeUpdate !== undefined ? handleTimeUpdate : undefined}
       preload={preload}
