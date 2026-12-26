@@ -71,6 +71,21 @@ await describe("Slider", async () => {
     }
   });
 
+  await it("gives its id to the outermost element only", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Slider, { defaultValue: 5, id: "volume", testId: "id-slider" }),
+      ),
+    );
+    try {
+      assert.deepEqual(view.queryAll('[id="volume"]'), [view.getByTestId("id-slider")]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders accessible slider markup in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

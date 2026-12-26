@@ -217,7 +217,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
             ariaLabel={props.dropzoneLabel ?? "Upload files"}
             ariaRequired={formField?.required === true ? true : undefined}
             disabled={dropzoneDisabled}
-            id={props.id ?? formField?.fieldId}
+            id={formField?.fieldId}
             onBlur={() => {
               controller.setDropzoneFocused(false);
             }}

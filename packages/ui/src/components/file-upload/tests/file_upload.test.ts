@@ -279,6 +279,21 @@ await describe("FileUpload", async () => {
     assert.equal(chosen.file, undefined);
   });
 
+  await it("gives its id to the region only", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(FileUpload, { files: [], id: "invoices", testId: "id-upload" }),
+      ),
+    );
+    try {
+      assert.deepEqual(view.queryAll('[id="invoices"]'), [view.getByTestId("id-upload")]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders dropzone in SSR", () => {
     const html = DomTestController.renderSsr(
       createElement(

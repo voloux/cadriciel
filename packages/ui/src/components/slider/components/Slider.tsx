@@ -243,7 +243,7 @@ export function Slider(props: SliderProps): ReactElement {
             ariaValueMin={min}
             ariaValueNow={currentValue}
             ariaValueText={formattedValue}
-            id={props.id ?? formField?.fieldId}
+            id={formField?.fieldId}
             onBlur={handleBlur}
             onClick={(event) => {
               event.stopPropagation();
