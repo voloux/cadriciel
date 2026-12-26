@@ -24,7 +24,6 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
   #createDragState: ScheduleCreateDragState | null = null;
   #dayStep: number | null = null;
   #pendingFocus: SchedulePendingFocus | null = null;
-  #suppressSlotClick = false;
 
   constructor(modelOrOptions: ScheduleViewModel | ScheduleViewModelOptions) {
     super(
@@ -140,8 +139,8 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (this.#suppressSlotClick) {
-      this.#suppressSlotClick = false;
+    // The end of the drag creates an event of its own.
+    if (this.#createDragState?.dragged === true) {
       return;
     }
     callbacks?.onHaptic?.("impactLight");
@@ -196,7 +195,6 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
     event: SchedulePointerEvent,
     context: { readonly hasOnCreateSlot: boolean; readonly gesturesEnabled: boolean },
   ): void {
-    this.#suppressSlotClick = false;
     if (
       !context.hasOnCreateSlot ||
       !context.gesturesEnabled ||
@@ -248,6 +246,10 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       Math.min(endMinutes - state.snapInterval, snapScheduleMinutes(rawMin, state.snapInterval)),
     );
     if (snapped !== drag.currentMinutes) {
+      if (!drag.dragged) {
+        // The day keeps the pointer then, so that nothing around it is dragged as well.
+        DomInteractionController.safeSetPointerCapture(event.currentTarget, drag.pointerId);
+      }
       const updated: ScheduleCreateDragState = { ...drag, currentMinutes: snapped, dragged: true };
       this.#createDragState = updated;
       this.model.setCreateDrag(updated);
@@ -262,16 +264,11 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    const drag = this.#createDragState;
-    if (drag === null || drag.pointerId !== (event.pointerId ?? 0)) {
-      return;
-    }
-    this.#createDragState = null;
-    this.model.setCreateDrag(null);
-    if (drag.dragged && callbacks?.onCreateSlot !== undefined) {
+    const drag = this.#endCreateDrag(event);
+    if (drag?.dragged === true && callbacks?.onCreateSlot !== undefined) {
       const state = this.model.getState();
       const endMinutes = state.endHour * 60;
-      this.#suppressSlotClick = true;
+      DomInteractionController.ignoreClickAfterDrag();
       const rangeStart = Math.min(drag.anchorMinutes, drag.currentMinutes);
       const rangeEnd = Math.min(
         endMinutes,
@@ -284,6 +281,35 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
         endMinutes: rangeEnd,
       });
     }
+  }
+
+  /**
+   * A mouse that is released beside the day still creates an event. A finger is only taken away by
+   * the browser, for example to scroll the page.
+   */
+  handleColumnPointerCancel(
+    event: SchedulePointerEvent,
+    callbacks?: {
+      readonly onCreateSlot?: ((slot: ScheduleSlotRequest) => void) | undefined;
+      readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
+    },
+  ): void {
+    if (DragOwnershipController.isReleased(event)) {
+      this.handleColumnPointerEnd(event, callbacks);
+    } else {
+      this.#endCreateDrag(event);
+    }
+  }
+
+  #endCreateDrag(event: SchedulePointerEvent): ScheduleCreateDragState | null {
+    const drag = this.#createDragState;
+    if (drag === null || drag.pointerId !== (event.pointerId ?? 0)) {
+      return null;
+    }
+    this.#createDragState = null;
+    DomInteractionController.safeReleasePointerCapture(event.currentTarget, drag.pointerId);
+    this.model.setCreateDrag(null);
+    return drag;
   }
 
   setHoveredEventId(eventId: string | null): void {
@@ -310,6 +336,5 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
     this.#dayStep = null;
     this.#pendingFocus = null;
     this.#createDragState = null;
-    this.#suppressSlotClick = false;
   }
 }

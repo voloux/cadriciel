@@ -72,6 +72,62 @@ function openWeek(
   }
 }
 
+const DAY_HOURS = { startHour: 8, endHour: 18 } as const;
+
+/** Drags within a day whose hours are 48px high each, and lists what an app hears of it. */
+function dragOnDay(
+  view: Partial<Parameters<typeof ScheduleView>[0]>,
+  run: (page: {
+    readonly find: (testId: string) => HTMLElement;
+    readonly has: (testId: string) => boolean;
+    readonly send: (target: HTMLElement, type: string, init: PointerEventInit) => void;
+    readonly outside: HTMLElement;
+    readonly calls: Array<readonly unknown[]>;
+  }) => void,
+): void {
+  const calls: Array<readonly unknown[]> = [];
+  const listen =
+    (name: string) =>
+    (...values: readonly unknown[]): void => {
+      calls.push([name, ...values]);
+    };
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(ScheduleView, {
+        ...DAY_HOURS,
+        events: SAMPLE_EVENTS,
+        defaultView: "day",
+        testId: "sched",
+        onCreateSlot: listen("create"),
+        onMoveEvent: listen("move"),
+        onResizeEvent: listen("resize"),
+        ...view,
+      }),
+    ),
+  );
+  try {
+    const column = tree.getByTestId("sched-slot-0-10").parentElement;
+    assert.ok(column !== null);
+    Reflect.set(column, "getBoundingClientRect", () => ({ top: 0, width: 200, height: 480 }));
+    run({
+      find: tree.getByTestId,
+      has: (testId) => tree.query(`[data-testid="${testId}"]`) !== null,
+      send: (target, type, init) => {
+        act(() => {
+          const pointer = { bubbles: true, buttons: 1, pointerId: 1, ...init };
+          target.dispatchEvent(new PointerEvent(type, pointer));
+        });
+      },
+      outside: tree.container,
+      calls,
+    });
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("ScheduleView", async () => {
   await it("scrolls to today in a week whose days would get too narrow", (context) => {
     // A Friday, the sixth day of a week that starts on Sunday.
@@ -374,5 +430,106 @@ await describe("ScheduleView", async () => {
     controller.switchView("week");
     assert.equal(controller.getState().activeView, "week");
     assert.equal(controller.getState().dayColumns.length, 7);
+  });
+
+  await it("creates, moves, and resizes nothing when the browser takes a finger away", () => {
+    dragOnDay({}, ({ find, has, send, calls }) => {
+      const touch = { pointerType: "touch" };
+      const slot = find("sched-slot-0-12");
+      send(slot, "pointerdown", { ...touch, clientY: 200 });
+      send(slot, "pointermove", { ...touch, clientY: 290 });
+      assert.ok(has("sched-create-preview"));
+      send(slot, "pointercancel", { ...touch, buttons: 0, clientY: 290 });
+      assert.ok(!has("sched-create-preview"));
+
+      const event = find("sched-event-standup");
+      send(event, "pointerdown", { ...touch, clientY: 50 });
+      send(event, "pointermove", { ...touch, clientY: 150 });
+      send(event, "pointercancel", { ...touch, buttons: 0, clientY: 150 });
+
+      const handle = find("sched-event-resize-standup");
+      send(handle, "pointerdown", { ...touch, clientY: 90 });
+      send(handle, "pointermove", { ...touch, clientY: 190 });
+      send(handle, "pointercancel", { ...touch, buttons: 0, clientY: 190 });
+      assert.equal(calls.length, 0);
+
+      // The same drags, released by the finger.
+      send(slot, "pointerdown", { ...touch, clientY: 192 });
+      send(slot, "pointermove", { ...touch, clientY: 288 });
+      send(slot, "pointerup", { ...touch, buttons: 0, clientY: 288 });
+      send(handle, "pointerdown", { ...touch, clientY: 90 });
+      send(handle, "pointermove", { ...touch, clientY: 138 });
+      send(handle, "pointerup", { ...touch, buttons: 0, clientY: 138 });
+      assert.deepEqual(calls, [
+        ["create", { dayIndex: 0, startMinutes: 720, endMinutes: 855 }],
+        ["resize", "standup", 120],
+      ]);
+    });
+  });
+
+  await it("ends a drag of the mouse that is released beside the day or below a menu", () => {
+    dragOnDay({}, ({ find, has, send, outside, calls }) => {
+      const mouse = { pointerType: "mouse" };
+      const slot = find("sched-slot-0-12");
+      send(slot, "pointerdown", { ...mouse, clientY: 192 });
+      send(slot, "pointermove", { ...mouse, clientY: 288 });
+      send(outside, "pointerup", { ...mouse, buttons: 0, clientX: 900, clientY: 288 });
+      assert.deepEqual(calls, [["create", { dayIndex: 0, startMinutes: 720, endMinutes: 855 }]]);
+      assert.ok(!has("sched-create-preview"));
+
+      // The right button opens a menu in the middle of a drag.
+      send(slot, "pointerdown", { ...mouse, clientY: 192 });
+      send(slot, "pointermove", { ...mouse, clientY: 288 });
+      act(() => {
+        slot.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2, buttons: 3 }));
+      });
+      assert.ok(!has("sched-create-preview"));
+      send(slot, "pointermove", { ...mouse, buttons: 0, clientY: 330 });
+      assert.equal(calls.length, 1);
+    });
+  });
+
+  await it("creates an event with the first press after a drag", () => {
+    dragOnDay({}, ({ find, send, calls }) => {
+      send(find("sched-slot-0-12"), "pointerdown", { clientY: 192 });
+      send(find("sched-slot-0-12"), "pointermove", { clientY: 288 });
+      // A click goes to what the two slots have in common, and to none of them.
+      send(find("sched-slot-0-14"), "pointerup", { buttons: 0, clientY: 288 });
+      act(() => {
+        find("sched-slot-0-10").click();
+      });
+      assert.deepEqual(calls[1], ["create", { dayIndex: 0, startMinutes: 600, endMinutes: 660 }]);
+    });
+  });
+
+  await it("reports only new times and durations of events", () => {
+    const events: readonly ScheduleEvent[] = [
+      { id: "late", title: "Dinner", startMinutes: 1010, endMinutes: 1080, dayIndex: 0 },
+    ];
+    dragOnDay({ events }, ({ find, send, calls }) => {
+      const handle = find("sched-event-resize-late");
+      send(handle, "pointerdown", { clientY: 480 });
+      send(handle, "pointerup", { buttons: 0, clientY: 480 });
+      const event = find("sched-event-late");
+      DomTestController.dispatchKey(event, "ArrowDown");
+      DomTestController.dispatchKey(event, "ArrowDown", { shiftKey: true });
+      assert.equal(calls.length, 0, "it ends with the day, and 70 minutes are left as they are");
+      DomTestController.dispatchKey(event, "ArrowUp");
+      assert.deepEqual(calls, [["move", "late", 995, 0]]);
+    });
+  });
+
+  await it("names the end of the day in the agenda", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(ScheduleView, {
+          defaultView: "agenda",
+          events: [{ id: "party", title: "Party", startMinutes: 1200, endMinutes: 1440 }],
+        }),
+      ),
+    );
+    assert.ok(html.includes("20:00–24:00"));
   });
 });

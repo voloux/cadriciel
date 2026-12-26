@@ -94,13 +94,11 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
       );
       blockController.setLiveDurationMinutes(snappedDur);
     },
-    onResizeEnd: (finalPx) => {
-      const snappedDur = Math.max(
-        snapInterval,
-        Math.min(maxDurationMinutes, snapScheduleMinutes(finalPx / pxPerMinute, snapInterval)),
-      );
-      blockController.setLiveDurationMinutes(null);
-      onResizeEvent?.(event.id, snappedDur);
+    onResizeEnd: () => {
+      const nextDuration = blockController.finishResize(durationMinutes);
+      if (nextDuration !== null) {
+        onResizeEvent?.(event.id, nextDuration);
+      }
     },
   });
 
@@ -139,7 +137,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
       onLostPointerCapture={
         onMoveEvent !== undefined
           ? (pointerEvent) => {
-              blockController.handleMovePointerEnd(pointerEvent, {
+              blockController.handleMovePointerCancel(pointerEvent, {
                 eventId: event.id,
                 isWeekView,
                 onMoveEvent,
@@ -151,7 +149,7 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
       onPointerCancel={
         onMoveEvent !== undefined
           ? (pointerEvent) => {
-              blockController.handleMovePointerEnd(pointerEvent, {
+              blockController.handleMovePointerCancel(pointerEvent, {
                 eventId: event.id,
                 isWeekView,
                 onMoveEvent,
@@ -292,8 +290,14 @@ export function ScheduleEventBlock(props: ScheduleEventBlockProps): ReactElement
           ariaLabel={`Resize duration of ${event.title}`}
           onDoubleClick={resizeHandle.handlers.onDoubleClick}
           onKeyDown={resizeHandle.handlers.onKeyDown}
-          onLostPointerCapture={resizeHandle.handlers.onLostPointerCapture}
-          onPointerCancel={resizeHandle.handlers.onPointerCancel}
+          onLostPointerCapture={(pointerEvent) => {
+            blockController.handleResizeCancel(pointerEvent);
+            resizeHandle.handlers.onLostPointerCapture(pointerEvent);
+          }}
+          onPointerCancel={(pointerEvent) => {
+            blockController.handleResizeCancel(pointerEvent);
+            resizeHandle.handlers.onPointerCancel(pointerEvent);
+          }}
           onPointerDown={(pointerEvent) => {
             pointerEvent.stopPropagation();
             resizeHandle.handlers.onPointerDown(pointerEvent);

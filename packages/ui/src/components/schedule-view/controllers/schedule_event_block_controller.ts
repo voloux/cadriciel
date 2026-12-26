@@ -20,7 +20,6 @@ export class ScheduleEventBlockController extends BaseController<
 > {
   readonly #edgeScroll = new EdgeScrollController();
   #moveSession: ScheduleEventMoveSession | null = null;
-  #suppressSelect = false;
 
   constructor(model: ScheduleEventBlockModel = new ScheduleEventBlockModel()) {
     super(model);
@@ -30,12 +29,24 @@ export class ScheduleEventBlockController extends BaseController<
     this.model.setLiveDurationMinutes(durationMinutes);
   }
 
-  handleSelect(event: ScheduleEvent, onSelect: (event: ScheduleEvent) => void): void {
-    if (this.#suppressSelect) {
-      this.#suppressSelect = false;
-      return;
+  /** Call this before the resize handle ends a drag that was not released. */
+  handleResizeCancel(pointerEvent: SchedulePointerEvent): void {
+    if (!DragOwnershipController.isReleased(pointerEvent)) {
+      this.model.setLiveDurationMinutes(null);
     }
-    onSelect(event);
+  }
+
+  /** Returns the duration that was chosen with the handle, or `null` when nothing has changed. */
+  finishResize(durationMinutes: number): number | null {
+    const { liveDurationMinutes } = this.getState();
+    this.model.setLiveDurationMinutes(null);
+    return liveDurationMinutes === durationMinutes ? null : liveDurationMinutes;
+  }
+
+  handleSelect(event: ScheduleEvent, onSelect: (event: ScheduleEvent) => void): void {
+    if (this.#moveSession?.moved !== true) {
+      onSelect(event);
+    }
   }
 
   handleMovePointerDown(
@@ -51,7 +62,6 @@ export class ScheduleEventBlockController extends BaseController<
       readonly isRtl: boolean;
     },
   ): void {
-    this.#suppressSelect = false;
     if (
       !context.hasOnMoveEvent ||
       !context.gesturesEnabled ||
@@ -157,9 +167,42 @@ export class ScheduleEventBlockController extends BaseController<
       readonly onMovingChange: (isMoving: boolean) => void;
     },
   ): void {
+    const session = this.#endMove(pointerEvent, context.onMovingChange);
+    if (
+      session !== null &&
+      (session.lastStartMinutes !== session.initialStartMinutes ||
+        session.lastDayIndex !== session.initialDayIndex)
+    ) {
+      context.onMoveEvent?.(
+        context.eventId,
+        session.lastStartMinutes,
+        context.isWeekView ? session.lastDayIndex : undefined,
+      );
+    }
+  }
+
+  /**
+   * A mouse that is released beside the schedule still moves the event. A finger is only taken away
+   * by the browser, for example when a message covers the page.
+   */
+  handleMovePointerCancel(
+    pointerEvent: SchedulePointerEvent,
+    context: Parameters<ScheduleEventBlockController["handleMovePointerEnd"]>[1],
+  ): void {
+    if (DragOwnershipController.isReleased(pointerEvent)) {
+      this.handleMovePointerEnd(pointerEvent, context);
+    } else {
+      this.#endMove(pointerEvent, context.onMovingChange);
+    }
+  }
+
+  #endMove(
+    pointerEvent: SchedulePointerEvent,
+    onMovingChange: (isMoving: boolean) => void,
+  ): ScheduleEventMoveSession | null {
     const session = this.#moveSession;
     if (session === null || session.pointerId !== pointerEvent.pointerId) {
-      return;
+      return null;
     }
     pointerEvent.stopPropagation?.();
     DomInteractionController.safeReleasePointerCapture(
@@ -169,20 +212,23 @@ export class ScheduleEventBlockController extends BaseController<
     this.#moveSession = null;
     this.#edgeScroll.end();
     this.model.resetMoveState();
+    if (!session.moved) {
+      return null;
+    }
+    onMovingChange(false);
+    DomInteractionController.ignoreClickAfterDrag();
+    return session;
+  }
 
-    if (session.moved) {
-      context.onMovingChange(false);
-      this.#suppressSelect = true;
-      if (
-        session.lastStartMinutes !== session.initialStartMinutes ||
-        session.lastDayIndex !== session.initialDayIndex
-      ) {
-        context.onMoveEvent?.(
-          context.eventId,
-          session.lastStartMinutes,
-          context.isWeekView ? session.lastDayIndex : undefined,
-        );
-      }
+  /** Runs a step of the arrow keys, unless the event is at the end of its way already. */
+  #step(
+    isPossible: boolean,
+    onHaptic: ((event: HapticEvent) => void) | undefined,
+    onStep: () => void,
+  ): void {
+    onHaptic?.(isPossible ? "snap" : "boundary");
+    if (isPossible) {
+      onStep();
     }
   }
 
@@ -207,7 +253,6 @@ export class ScheduleEventBlockController extends BaseController<
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    this.#suppressSelect = false;
     if (keyEvent.shiftKey === true && context.onResizeEvent !== undefined) {
       if (keyEvent.key === "ArrowDown") {
         keyEvent.preventDefault();
@@ -215,8 +260,9 @@ export class ScheduleEventBlockController extends BaseController<
           context.maxDurationMinutes,
           context.durationMinutes + context.snapInterval,
         );
-        context.onHaptic?.(nextDur === context.durationMinutes ? "boundary" : "snap");
-        context.onResizeEvent(context.event.id, nextDur);
+        this.#step(nextDur !== context.durationMinutes, context.onHaptic, () => {
+          context.onResizeEvent?.(context.event.id, nextDur);
+        });
         return;
       }
       if (keyEvent.key === "ArrowUp") {
@@ -225,8 +271,9 @@ export class ScheduleEventBlockController extends BaseController<
           context.snapInterval,
           context.durationMinutes - context.snapInterval,
         );
-        context.onHaptic?.(nextDur === context.durationMinutes ? "boundary" : "snap");
-        context.onResizeEvent(context.event.id, nextDur);
+        this.#step(nextDur !== context.durationMinutes, context.onHaptic, () => {
+          context.onResizeEvent?.(context.event.id, nextDur);
+        });
         return;
       }
     }
@@ -236,8 +283,9 @@ export class ScheduleEventBlockController extends BaseController<
       if (keyEvent.key === "ArrowDown") {
         keyEvent.preventDefault();
         const nextStart = Math.min(maxStart, context.event.startMinutes + context.snapInterval);
-        context.onHaptic?.(nextStart === context.event.startMinutes ? "boundary" : "snap");
-        context.onMoveEvent(context.event.id, nextStart, context.event.dayIndex);
+        this.#step(nextStart !== context.event.startMinutes, context.onHaptic, () => {
+          context.onMoveEvent?.(context.event.id, nextStart, context.event.dayIndex);
+        });
         return;
       }
       if (keyEvent.key === "ArrowUp") {
@@ -246,8 +294,9 @@ export class ScheduleEventBlockController extends BaseController<
           context.startMinutes,
           context.event.startMinutes - context.snapInterval,
         );
-        context.onHaptic?.(nextStart === context.event.startMinutes ? "boundary" : "snap");
-        context.onMoveEvent(context.event.id, nextStart, context.event.dayIndex);
+        this.#step(nextStart !== context.event.startMinutes, context.onHaptic, () => {
+          context.onMoveEvent?.(context.event.id, nextStart, context.event.dayIndex);
+        });
         return;
       }
       if (context.isWeekView && (keyEvent.key === "ArrowLeft" || keyEvent.key === "ArrowRight")) {
@@ -255,11 +304,10 @@ export class ScheduleEventBlockController extends BaseController<
         const delta = (keyEvent.key === "ArrowRight" ? 1 : -1) * (context.isRtl ? -1 : 1);
         const currentDay = context.event.dayIndex ?? 0;
         const nextDay = Math.max(0, Math.min(context.dayCount - 1, currentDay + delta));
-        context.onHaptic?.(nextDay === currentDay ? "boundary" : "snap");
-        if (nextDay !== currentDay) {
+        this.#step(nextDay !== currentDay, context.onHaptic, () => {
           context.onLeaveDay();
-        }
-        context.onMoveEvent(context.event.id, context.event.startMinutes, nextDay);
+          context.onMoveEvent?.(context.event.id, context.event.startMinutes, nextDay);
+        });
       }
     }
   }
@@ -267,6 +315,5 @@ export class ScheduleEventBlockController extends BaseController<
   protected override onUnmount(): void {
     this.#edgeScroll.end();
     this.#moveSession = null;
-    this.#suppressSelect = false;
   }
 }

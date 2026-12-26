@@ -200,8 +200,14 @@ export function ScheduleView(props: ScheduleViewProps): ReactElement {
             ) : null}
 
             <Box
+              onLostPointerCapture={(event) => {
+                controller.handleColumnPointerCancel(event, {
+                  onCreateSlot,
+                  onHaptic: tactile.trigger,
+                });
+              }}
               onPointerCancel={(event) => {
-                controller.handleColumnPointerEnd(event, {
+                controller.handleColumnPointerCancel(event, {
                   onCreateSlot,
                   onHaptic: tactile.trigger,
                 });
