@@ -98,6 +98,7 @@ export interface FlatConfigControls {
   readonly bodyFontRole: "sans" | "display" | "serif" | "mono";
   readonly headingFontRole: "sans" | "display" | "serif" | "mono";
   readonly uiFontRole: "sans" | "display" | "serif" | "mono";
+  readonly quoteFontRole: "sans" | "display" | "serif" | "mono";
   readonly scaleRatio: number;
   readonly weightRegular: number;
   readonly weightMedium: number;

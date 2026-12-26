@@ -805,6 +805,7 @@ export function VolouxConfigStudio(props: VolouxConfigStudioProps): ReactElement
               "mono",
             ])}
             {renderSelect("UI Font Role", "uiFontRole", ["sans", "display", "serif", "mono"])}
+            {renderSelect("Quote Font Role", "quoteFontRole", ["sans", "display", "serif", "mono"])}
             {renderRange("Base Size (px)", "baseSize", 10, 32, 1)}
             {renderRange("Scale Ratio", "scaleRatio", 1.05, 1.5, 0.025)}
             {renderRange("Weight Regular", "weightRegular", 100, 900, 50)}

@@ -11,6 +11,7 @@ export interface TypographyScaleConfig {
         readonly body?: "sans" | "display" | "serif" | "mono" | undefined;
         readonly heading?: "sans" | "display" | "serif" | "mono" | undefined;
         readonly ui?: "sans" | "display" | "serif" | "mono" | undefined;
+        readonly quote?: "sans" | "display" | "serif" | "mono" | undefined;
       }
     | undefined;
   readonly scaleRatio?: number | undefined;

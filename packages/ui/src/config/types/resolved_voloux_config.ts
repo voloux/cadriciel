@@ -16,6 +16,7 @@ export interface ResolvedVolouxConfig {
       readonly body: "sans" | "display" | "serif" | "mono";
       readonly heading: "sans" | "display" | "serif" | "mono";
       readonly ui: "sans" | "display" | "serif" | "mono";
+      readonly quote: "sans" | "display" | "serif" | "mono";
     };
     readonly baseSize: number;
     readonly scaleRatio: number;

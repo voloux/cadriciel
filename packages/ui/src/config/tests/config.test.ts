@@ -76,6 +76,7 @@ await describe("@voloux/ui/config", async () => {
         assert.equal(resolved.typography.roles.body, "serif");
         assert.equal(resolved.typography.roles.heading, "serif");
         assert.equal(resolved.typography.roles.ui, "sans");
+        assert.equal(resolved.typography.roles.quote, "serif");
         assert.equal(resolved.typography.scaleRatio, 1.25);
         assert.equal(resolved.typography.lineHeightScale, 1.55);
         assert.equal(resolved.typography.fontFamily.serif[0], "Newsreader");
@@ -89,6 +90,7 @@ await describe("@voloux/ui/config", async () => {
         assert.equal(resolved.typography.roles.body, "mono");
         assert.equal(resolved.typography.roles.heading, "mono");
         assert.equal(resolved.typography.roles.ui, "mono");
+        assert.equal(resolved.typography.roles.quote, "mono");
         assert.equal(resolved.typography.scaleRatio, 1.125);
         assert.equal(resolved.typography.fontFamily.mono[0], "JetBrains Mono");
       }
@@ -375,7 +377,7 @@ await describe("@voloux/ui/config", async () => {
           elevation: { model: "bottom-lip", shadowTint: "brand" },
         },
         typographyScale: {
-          roles: { body: "sans", heading: "display", ui: "mono" },
+          roles: { body: "sans", heading: "display", ui: "mono", quote: "sans" },
           headingLetterSpacing: -0.04,
           headingTransform: "uppercase",
           uiTransform: "uppercase",
@@ -407,6 +409,7 @@ await describe("@voloux/ui/config", async () => {
       body: "sans",
       heading: "display",
       ui: "mono",
+      quote: "sans",
     });
     assert.equal(brandResolved.typography.headingLetterSpacing, -0.04);
     assert.equal(brandResolved.typography.headingTransform, "uppercase");
@@ -446,7 +449,7 @@ await describe("@voloux/ui/config", async () => {
         elevation: { model: "bottom-lip", shadowTint: "brand" },
       },
       typographyScale: {
-        roles: { body: "display", heading: "serif", ui: "mono" },
+        roles: { body: "display", heading: "serif", ui: "mono", quote: "display" },
         headingLetterSpacing: -0.05,
         headingTransform: "uppercase",
         uiTransform: "none",
@@ -474,7 +477,7 @@ await describe("@voloux/ui/config", async () => {
       },
       surface: { border: { colorMode: "rainbow" }, elevation: { shadowTint: "neon" } },
       typographyScale: {
-        roles: { body: "comic", heading: "brush", ui: "script" },
+        roles: { body: "comic", heading: "brush", ui: "script", quote: "fancy" },
         headingLetterSpacing: 0.5,
         headingTransform: "capitalize",
         uiTransform: "lowercase",
@@ -501,6 +504,7 @@ await describe("@voloux/ui/config", async () => {
     assert.ok(paths.has("/typographyScale/roles/body"));
     assert.ok(paths.has("/typographyScale/roles/heading"));
     assert.ok(paths.has("/typographyScale/roles/ui"));
+    assert.ok(paths.has("/typographyScale/roles/quote"));
     assert.ok(paths.has("/typographyScale/headingLetterSpacing"));
     assert.ok(paths.has("/typographyScale/headingTransform"));
     assert.ok(paths.has("/typographyScale/uiTransform"));

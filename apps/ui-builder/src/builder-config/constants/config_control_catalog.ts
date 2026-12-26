@@ -571,6 +571,16 @@ export const configControlCatalog: readonly ConfigControlDefinition[] = [
     optional: true,
   },
   {
+    path: "typographyScale.roles.quote",
+    resolvedPath: "typography.roles.quote",
+    label: "Quote Font Role",
+    group: "Font Roles",
+    tab: "type-geo",
+    kind: "select",
+    options: ["sans", "display", "serif", "mono"],
+    optional: true,
+  },
+  {
     path: "typography.baseSize",
     label: "Base Font Size",
     group: "Type Scale & Metrics",

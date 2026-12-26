@@ -104,6 +104,7 @@ await describe("@voloux/ui/tokens", async () => {
     assert.ok(css.includes("--vx-font-body:"));
     assert.ok(css.includes("--vx-font-heading:"));
     assert.ok(css.includes("--vx-font-ui:"));
+    assert.ok(css.includes("--vx-font-quote: var(--vx-font-serif);"));
     assert.ok(css.includes("--vx-z-modal:"));
     assert.ok(css.includes("--vx-accent-9:"));
     assert.ok(css.includes("@keyframes vx-spin"));

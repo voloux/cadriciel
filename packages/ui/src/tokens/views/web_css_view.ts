@@ -92,6 +92,7 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
       `    --vx-font-body: var(--vx-font-${tokens.config.typography.roles.body});`,
       `    --vx-font-heading: var(--vx-font-${tokens.config.typography.roles.heading});`,
       `    --vx-font-ui: var(--vx-font-${tokens.config.typography.roles.ui});`,
+      `    --vx-font-quote: var(--vx-font-${tokens.config.typography.roles.quote});`,
       `    --vx-font-base: ${tokens.config.typography.baseSize}px;`,
       `    --vx-max-font-scale: ${tokens.config.typography.maxFontScale};`,
       `    --vx-density-factor: ${densityFactor};`,

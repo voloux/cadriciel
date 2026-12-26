@@ -36,6 +36,7 @@ export interface PresetDefinition {
         readonly bodyRole?: "sans" | "display" | "serif" | "mono" | undefined;
         readonly headingRole?: "sans" | "display" | "serif" | "mono" | undefined;
         readonly uiRole?: "sans" | "display" | "serif" | "mono" | undefined;
+        readonly quoteRole?: "sans" | "display" | "serif" | "mono" | undefined;
         readonly scaleRatio?: number | undefined;
         readonly weights?:
           | {

@@ -57,6 +57,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
     const bodyFamily = familyByRole[typography.roles.body];
     const headingFamily = familyByRole[typography.roles.heading];
     const uiFamily = familyByRole[typography.roles.ui];
+    const quoteFamily = familyByRole[typography.roles.quote];
     const densityFactor = ScopedCssVarsView.#DENSITY_FACTORS[tokens.config.geometry.density];
     const compTokens = tokens.config.defaults.tokens;
     const vars: Record<string, string> = {
@@ -95,6 +96,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       "--vx-font-body": bodyFamily,
       "--vx-font-heading": headingFamily,
       "--vx-font-ui": uiFamily,
+      "--vx-font-quote": quoteFamily,
       "--vx-font-base": `${typography.baseSize}px`,
       "--vx-max-font-scale": String(typography.maxFontScale),
       "--vx-glass-blur": reducedTransparency ? "0px" : `${surface.translucency.blur}px`,

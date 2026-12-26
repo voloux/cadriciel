@@ -224,7 +224,12 @@ export const configSchema: ConfigSchemaNode = ((): ConfigSchemaNode => {
           },
           roles: {
             kind: "object",
-            properties: { body: typographyRole, heading: typographyRole, ui: typographyRole },
+            properties: {
+              body: typographyRole,
+              heading: typographyRole,
+              ui: typographyRole,
+              quote: typographyRole,
+            },
           },
           scaleRatio: { kind: "number", min: 1, max: 2 },
           weights: {

@@ -42,7 +42,7 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
 
     const bodyStyle: PrimitiveStyle = {
       margin: 0,
-      fontFamily: config.typography.fontFamily.serif.join(", "),
+      fontFamily: config.typography.fontFamily[config.typography.roles.quote].join(", "),
       fontSize: tokens.typography.md.fontSize,
       lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
       letterSpacing: `${String(tokens.typography.md.letterSpacing)}em`,

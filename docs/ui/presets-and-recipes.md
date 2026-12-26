@@ -6,7 +6,7 @@ Voloux ships 16 built-in presets in `presetDefinitions` keyed by a single `prese
 
 ## Complete 16-Preset Specification Matrix
 
-The matrix below enumerates every `VolouxPreset` literal and its exact baseline values resolved by `ConfigController.resolve`. Unlisted typography roles default to `sans`; `borderRadiusCap` defaults to `9999` unless noted alongside `radiusMultiplier`.
+The matrix below enumerates every `VolouxPreset` literal and its exact baseline values resolved by `ConfigController.resolve`. Unlisted typography roles default to `sans`, except `quote`, which defaults to `serif` (`mono` in `terminal`); `borderRadiusCap` defaults to `9999` unless noted alongside `radiusMultiplier`.
 
 | Preset            | Material       | Translucency (`opacity` / `blur`) | Border (`width` / `style` / `colorMode`) | Elevation (`model` / `shadowTint`) | Motion Profile | Press Effect     | Defaults (`button` / `input`) | Radius Multiplier | Typography Roles (`body` / `heading` / `ui`) | Target Use Case                                                       |
 | ----------------- | -------------- | --------------------------------- | ---------------------------------------- | ---------------------------------- | -------------- | ---------------- | ----------------------------- | ----------------- | -------------------------------------------- | --------------------------------------------------------------------- |
@@ -211,7 +211,7 @@ This configuration activates the `editorial` preset—mapping `body` and `headin
 
 ### Recipe 7: Developer Console
 
-This configuration uses the `terminal` preset—assigning `mono` to `body`, `heading`, and `ui` roles while capping corner radii at `3px`—for log viewers, query editors, and infrastructure consoles.
+This configuration uses the `terminal` preset—assigning `mono` to every font role while capping corner radii at `3px`—for log viewers, query editors, and infrastructure consoles.
 
 ```json
 {

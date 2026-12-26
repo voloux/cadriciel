@@ -243,6 +243,7 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
       bodyFontRole: resolved.typography.roles.body,
       headingFontRole: resolved.typography.roles.heading,
       uiFontRole: resolved.typography.roles.ui,
+      quoteFontRole: resolved.typography.roles.quote,
       scaleRatio: resolved.typography.scaleRatio,
       weightRegular: resolved.typography.weights.regular,
       weightMedium: resolved.typography.weights.medium,
@@ -550,6 +551,7 @@ export class StorybookConfigModel extends BaseModel<StorybookConfigSnapshot> {
           body: controls.bodyFontRole,
           heading: controls.headingFontRole,
           ui: controls.uiFontRole,
+          quote: controls.quoteFontRole,
         },
         scaleRatio: controls.scaleRatio,
         weights: {

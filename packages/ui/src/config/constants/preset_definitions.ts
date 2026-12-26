@@ -451,6 +451,7 @@ export const presetDefinitions: Record<VolouxPreset, PresetDefinition> = {
       bodyRole: "mono",
       headingRole: "mono",
       uiRole: "mono",
+      quoteRole: "mono",
       scaleRatio: 1.125,
       lineHeightScale: 1.4,
       letterSpacingOffset: -0.01,

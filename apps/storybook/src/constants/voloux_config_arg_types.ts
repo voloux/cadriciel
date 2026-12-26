@@ -393,6 +393,12 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     options: ["sans", "display", "serif", "mono"],
     table: { category: "4. Typography Scale" },
   },
+  quoteFontRole: {
+    description: "Font family slot used for block quotations.",
+    control: { type: "inline-radio" },
+    options: ["sans", "display", "serif", "mono"],
+    table: { category: "4. Typography Scale" },
+  },
   scaleRatio: {
     description: "Modular typographic scale ratio between size steps.",
     control: { type: "range", min: 1.05, max: 1.5, step: 0.025 },

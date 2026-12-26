@@ -209,6 +209,7 @@ export class ConfigController extends BaseController<ResolvedVolouxConfig, Confi
           body: typographyScale.roles?.body ?? presetType?.bodyRole ?? "sans",
           heading: typographyScale.roles?.heading ?? presetType?.headingRole ?? "sans",
           ui: typographyScale.roles?.ui ?? presetType?.uiRole ?? "sans",
+          quote: typographyScale.roles?.quote ?? presetType?.quoteRole ?? "serif",
         },
         baseSize: source.typography.baseSize,
         scaleRatio: typographyScale.scaleRatio ?? presetType?.scaleRatio ?? 1.2,

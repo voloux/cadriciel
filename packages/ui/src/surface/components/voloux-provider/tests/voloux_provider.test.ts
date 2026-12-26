@@ -250,6 +250,7 @@ await describe("VolouxProvider", async () => {
       const terminal = tree.getByTestId("terminal-provider");
       assert.equal(terminalBodyRole, "mono");
       assert.ok(terminal.style.getPropertyValue("--vx-font-body").includes("JetBrains Mono"));
+      assert.ok(terminal.style.getPropertyValue("--vx-font-quote").includes("JetBrains Mono"));
     } finally {
       tree.unmount();
     }

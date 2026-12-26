@@ -13,6 +13,25 @@ import {
   BlockquoteStyleResolver,
 } from "../../../../dist/components/blockquote/index.js";
 
+import type { PartialVolouxConfig } from "@voloux/ui/config";
+
+/** Draws a quote with `config` and reads the font of its text. */
+function readQuoteFont(config: PartialVolouxConfig): string {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      { config, scheme: "light" },
+      createElement(Blockquote, { testId: "quote" }, "Less, but better."),
+    ),
+  );
+  try {
+    const nodes = [...tree.getByTestId("quote").querySelectorAll<HTMLElement>("*")];
+    return nodes.find((node) => node.style.fontStyle === "italic")?.style.fontFamily ?? "";
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("Blockquote", async () => {
   await it("renders semantic blockquote, author, cite, and collapsible toggle", () => {
     const tree = DomTestController.renderWeb(
@@ -55,6 +74,18 @@ await describe("Blockquote", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("draws the quote in the font of the quote role", () => {
+    assert.match(readQuoteFont({ preset: "elevated" }), /Georgia/u);
+    assert.match(readQuoteFont({ preset: "terminal" }), /JetBrains Mono/u);
+    assert.match(
+      readQuoteFont({
+        preset: "elevated",
+        typographyScale: { fontFamily: { display: ["Sora"] }, roles: { quote: "display" } },
+      }),
+      /Sora/u,
+    );
   });
 
   await it("supports SSR rendering", () => {
