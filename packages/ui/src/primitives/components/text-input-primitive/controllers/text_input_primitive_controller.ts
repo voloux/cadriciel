@@ -18,6 +18,8 @@ export class TextInputPrimitiveController extends BaseController<
   /** A size that CSS can compare with another one, unlike `inherit` or `larger`. */
   static readonly #COMPARABLE_SIZE = /^(?:\.?\d|(?:calc|clamp|max|min|var)\()/u;
 
+  static readonly #KEY_EVENTS = ["keydown", "keypress", "keyup"] as const;
+
   constructor(initialValue = "") {
     super(new TextInputPrimitiveModel(initialValue));
   }
@@ -57,6 +59,29 @@ export class TextInputPrimitiveController extends BaseController<
     const { selectionStart, selectionEnd, value } = node;
     const isWhole = value.length > 0 && selectionStart === 0 && selectionEnd === value.length;
     return isWhole ? value : null;
+  }
+
+  /**
+   * Keeps the rest of a key press from what gets the focus while a field handles the key. Browsers
+   * press a button, or start a new line, only with the `keypress` that follows, wherever the focus
+   * is by then: Enter would close a dialog and press the button that has opened it once more.
+   */
+  static confineKeyPress(node: HTMLElement): void {
+    const { ownerDocument } = node;
+    const handleKey = (next: KeyboardEvent): void => {
+      if (next.type === "keypress" || next.repeat) {
+        if (!next.composedPath().includes(node)) {
+          next.preventDefault();
+        }
+        return;
+      }
+      for (const type of TextInputPrimitiveController.#KEY_EVENTS) {
+        ownerDocument.removeEventListener(type, handleKey, true);
+      }
+    };
+    for (const type of TextInputPrimitiveController.#KEY_EVENTS) {
+      ownerDocument.addEventListener(type, handleKey, true);
+    }
   }
 
   /** Makes a text box as tall as its text. Its own `minHeight` and `maxHeight` still apply. */

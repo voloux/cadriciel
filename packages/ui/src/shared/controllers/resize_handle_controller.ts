@@ -127,6 +127,14 @@ export class ResizeHandleController {
     onResizeEnd?.(finalSize);
   }
 
+  /** Ends a drag whose handle is gone, without a size to report. */
+  cancel(onResizingChange: (resizing: boolean) => void): void {
+    if (this.#session !== null) {
+      this.#session = null;
+      onResizingChange(false);
+    }
+  }
+
   handleKeyDown(
     event: ResizeKeyboardEvent,
     config: {

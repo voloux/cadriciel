@@ -146,7 +146,7 @@ export function Modal(props: ModalProps): ReactElement | null {
     defaultSize: defaultWidthPx,
     minSize: minWidth,
     maxSize: maxWidthLimit,
-    enabled: resizable,
+    enabled: resizable && isOpen,
     onSizeChange: handleWidthChange,
   });
 

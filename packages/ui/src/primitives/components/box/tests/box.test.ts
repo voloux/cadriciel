@@ -319,6 +319,33 @@ await describe("Box", async () => {
     );
   });
 
+  await it("does not hear of the mouse any more once it is gone", () => {
+    const heard: number[] = [];
+    const handlers = {
+      onPointerDown: (): void => {},
+      onPointerMove: ({ clientX }: BoxPointerEvent): void => {
+        heard.push(clientX);
+      },
+      onPointerUp: (): void => {},
+    };
+    const tree = DomTestController.renderWeb(createElement(Box, { ...handlers, testId: "handle" }));
+    try {
+      const handle = tree.getByTestId("handle");
+      const init = { bubbles: true, buttons: 1, pointerId: 1, pointerType: "mouse" };
+      act(() => {
+        handle.dispatchEvent(new PointerEvent("pointerdown", { ...init, clientX: 10 }));
+        document.body.dispatchEvent(new PointerEvent("pointermove", { ...init, clientX: 20 }));
+      });
+      tree.rerender(createElement("p", null, "Closed"));
+      act(() => {
+        document.body.dispatchEvent(new PointerEvent("pointermove", { ...init, clientX: 30 }));
+      });
+      assert.deepEqual(heard, [20]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("keeps the browser from scrolling only while it handles the finger", () => {
     assert.equal(holdsBackScrolling({}, 0, 20), false);
     assert.equal(holdsBackScrolling({ swipeDirections: ["down"] }, 0, 20), true);

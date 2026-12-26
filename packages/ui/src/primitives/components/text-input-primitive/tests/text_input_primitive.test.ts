@@ -31,6 +31,13 @@ function typedTextSize(fontSize: string | number): string | number | undefined {
   return TextInputPrimitiveController.resolveWebFieldStyle({ fontSize }).fontSize;
 }
 
+/** Sends an event of the Enter key, and tells whether the browser is kept from handling it. */
+function isKept(target: HTMLElement, type: string, repeat = false): boolean {
+  const event = new KeyboardEvent(type, { key: "Enter", bubbles: true, cancelable: true, repeat });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 /** The test DOM has no layout. Here, each line of a text box is as tall as `LINE_HEIGHT`. */
 function layOutTextBoxes(node: HTMLElement): () => void {
   const prototype: unknown = Object.getPrototypeOf(node);
@@ -181,6 +188,62 @@ await describe("TextInputPrimitive", async () => {
       input.setSelectionRange(2, 2);
       tree.rerender(priceField("12345"));
       assert.notDeepEqual(selection(), [0, 5], "only what was selected on focus");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("does not take the focus back when the text changes after the user has left", () => {
+    const tree = DomTestController.renderWeb(priceField("1.234 €"));
+    try {
+      const input = tree.getByTestId("price");
+      assert.ok(input instanceof HTMLInputElement);
+      let selections = 0;
+      input.select();
+      act(() => {
+        input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+      input.select = (): void => {
+        selections += 1;
+      };
+      tree.rerender(priceField("1234"));
+      assert.equal(selections, 0, "a selection focuses the field in some browsers");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the rest of the Enter key from what gets the focus on submit", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        "div",
+        null,
+        createElement(TextInputPrimitive, {
+          testId: "address",
+          value: "a.dev",
+          onSubmit: () => {
+            document.querySelector<HTMLElement>("button")?.focus();
+          },
+        }),
+        createElement("button", { type: "button" }, "Edit"),
+      ),
+    );
+    try {
+      const input = tree.getByTestId("address");
+      const button = tree.query("button");
+      assert.ok(button !== null);
+      assert.equal(isKept(input, "keydown"), false);
+      assert.equal(document.activeElement, button);
+      assert.equal(isKept(button, "keypress"), true, "it would press the button");
+      assert.equal(isKept(button, "keydown", true), true, "the key is still held");
+      assert.equal(isKept(button, "keypress", true), true);
+      isKept(button, "keyup");
+      assert.equal(isKept(button, "keydown"), false, "a key press of its own");
+      assert.equal(isKept(button, "keypress"), false);
+
+      isKept(input, "keydown");
+      assert.equal(isKept(input, "keypress"), false, "a form around the field is still sent");
     } finally {
       tree.unmount();
     }

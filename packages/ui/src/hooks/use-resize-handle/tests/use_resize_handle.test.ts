@@ -8,6 +8,8 @@ import { VolouxProvider } from "@voloux/ui/surface";
 
 import { useResizeHandle } from "../../../../dist/hooks/use-resize-handle/index.js";
 
+import type { ReactElement } from "react";
+
 import type { VolouxConfig } from "@voloux/ui/config";
 
 function createTestConfig(overrides: Partial<VolouxConfig> = {}): VolouxConfig {
@@ -59,6 +61,7 @@ function useResizeProbe(props: {
   readonly minSize: number;
   readonly maxSize: number;
   readonly step?: number | undefined;
+  readonly enabled?: boolean | undefined;
   readonly snapPoints?: readonly number[] | undefined;
   readonly direction?: "ltr" | "rtl" | undefined;
   readonly formatHud?: ((size: number) => string) | undefined;
@@ -73,6 +76,7 @@ function useResizeProbe(props: {
     minSize: props.minSize,
     maxSize: props.maxSize,
     step: props.step,
+    enabled: props.enabled,
     snapPoints: props.snapPoints,
     direction: props.direction,
     formatHud: props.formatHud,
@@ -126,6 +130,65 @@ await describe("useResizeHandle", async () => {
     assert.equal(sizeAfterDrag("rtl"), 160);
     // Code reads from left to right on every page.
     assert.equal(sizeAfterDrag("ltr"), 240);
+  });
+
+  await it("ends with the mouse button, or with the panel it resizes", () => {
+    let snapshot: ResizeSnapshot | undefined;
+    const sizes: number[] = [];
+    const ends: number[] = [];
+    const renderHandle = (enabled: boolean): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: createTestConfig() },
+        createElement(useResizeProbe, {
+          orientation: "horizontal",
+          size: 200,
+          defaultSize: 200,
+          minSize: 100,
+          maxSize: 400,
+          enabled,
+          onSizeChange: (next) => {
+            sizes.push(next);
+          },
+          onResizeEnd: (size) => {
+            ends.push(size);
+          },
+          onCapture: (value) => {
+            snapshot = value;
+          },
+        }),
+      );
+    const view = DomTestController.renderWeb(renderHandle(true));
+    const mouse = { pointerId: 1, pointerType: "mouse", clientY: 10 };
+    const isResizing = (): boolean | undefined => snapshot?.isResizing;
+    const press = (): void => {
+      act(() => {
+        snapshot?.handlers.onPointerDown({ ...mouse, buttons: 1, clientX: 200 });
+      });
+      assert.equal(isResizing(), true);
+    };
+    const move = (clientX: number, buttons: number): void => {
+      act(() => {
+        snapshot?.handlers.onPointerMove({ ...mouse, buttons, clientX });
+      });
+    };
+    try {
+      press();
+      move(240, 1);
+      move(300, 0);
+      move(320, 0);
+      assert.deepEqual([sizes.splice(0), ends.splice(0)], [[240], [240]]);
+      assert.equal(isResizing(), false);
+
+      press();
+      view.rerender(renderHandle(false));
+      view.rerender(renderHandle(true));
+      assert.equal(isResizing(), false);
+      move(260, 1);
+      assert.deepEqual([sizes, ends], [[], []], "the panel was closed and opened again");
+    } finally {
+      view.unmount();
+    }
   });
 
   await it("supports pointer drag, snapping, keyboard modifiers, double-click reset, and global disable", () => {

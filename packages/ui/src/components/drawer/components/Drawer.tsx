@@ -157,7 +157,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     minSize,
     maxSize,
     invertDelta: resizeInvertDelta,
-    enabled: resizable,
+    enabled: resizable && isOpen,
     onSizeChange: handleDimensionChange,
   });
 

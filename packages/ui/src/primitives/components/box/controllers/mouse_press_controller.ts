@@ -68,7 +68,9 @@ export class MousePressController {
     if (event.pointerId !== this.#press.pointerId) {
       return;
     }
-    if (DragOwnershipController.isReleased(event)) {
+    if (!this.#node.isConnected) {
+      this.stop();
+    } else if (DragOwnershipController.isReleased(event)) {
       this.#cancel(event);
     } else if (
       !this.#isInside(event) &&

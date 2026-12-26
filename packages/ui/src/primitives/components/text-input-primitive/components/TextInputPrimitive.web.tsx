@@ -108,6 +108,12 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     [onFocus],
   );
 
+  const handleBlur = useCallback((): void => {
+    // The focus can move on before the text is drawn again, and selecting it would bring it back.
+    selectedAtFocusRef.current = null;
+    onBlur?.();
+  }, [onBlur]);
+
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
       if (onPaste === undefined) {
@@ -167,7 +173,10 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
           readOnly,
         })
       ) {
-        onSubmit?.(node.value);
+        if (onSubmit !== undefined) {
+          TextInputPrimitiveController.confineKeyPress(node);
+          onSubmit(node.value);
+        }
       }
     };
 
@@ -247,7 +256,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         maxLength={maxLength}
         minLength={minLength}
         name={name}
-        onBlur={onBlur}
+        onBlur={handleBlur}
         onChange={handleChange}
         onCompositionEnd={onCompositionEnd !== undefined ? handleCompositionEnd : undefined}
         onCompositionStart={onCompositionStart !== undefined ? handleCompositionStart : undefined}
@@ -294,7 +303,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       min={min}
       minLength={minLength}
       name={name}
-      onBlur={onBlur}
+      onBlur={handleBlur}
       onChange={handleChange}
       onCompositionEnd={onCompositionEnd !== undefined ? handleCompositionEnd : undefined}
       onCompositionStart={onCompositionStart !== undefined ? handleCompositionStart : undefined}
