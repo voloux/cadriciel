@@ -349,6 +349,30 @@ await describe("ContextMenu", async () => {
     }
   });
 
+  await it("keeps the keyboard on its item while the app changes the items", () => {
+    const tree = DomTestController.renderWeb(regionMenu([]));
+    try {
+      pressRight(getById("region"));
+      DomTestController.dispatchKey(getById("ctx-item-copy"), "ArrowDown");
+      assert.equal(focusedId(), "ctx-item-rename");
+
+      tree.rerender(regionMenu([], [...ITEMS]));
+      DomTestController.dispatchKey(getById("ctx-item-rename"), "ArrowDown");
+      assert.equal(focusedId(), "ctx-item-delete");
+
+      const cut = { id: "cut", label: "Cut" };
+      tree.rerender(regionMenu([], [cut, ...ITEMS]));
+      assert.equal(getById("ctx-item-delete").getAttribute("tabindex"), "0");
+      DomTestController.dispatchKey(getById("ctx-item-delete"), "ArrowUp");
+      assert.equal(focusedId(), "ctx-item-rename");
+
+      tree.rerender(regionMenu([], [cut, ...ITEMS.filter(({ id }) => id !== "rename")]));
+      assert.equal(focusedId(), "ctx-item-delete", "the next item, when its own one is gone");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("delegates to Electron native context menu when useNativeMenu=true and adapter is provided", async () => {
     const selected: string[] = [];
     const nativeCalls: Array<{ readonly count: number; readonly x: number; readonly y: number }> =

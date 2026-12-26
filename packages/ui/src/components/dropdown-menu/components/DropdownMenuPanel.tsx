@@ -64,10 +64,11 @@ export function DropdownMenuPanel(props: DropdownMenuPanelProps): ReactElement {
 
   const focusMap = controller.getFocusMap();
 
-  const initialFocusIndexRef = useRef(state.activeFocusableIndex);
+  // The first item when the panel appears, and the next one when the item that has the focus goes.
+  const activeItemId = controller.getActiveItem()?.id;
   useEffect(() => {
-    controller.focusItem(initialFocusIndexRef.current);
-  }, [controller]);
+    controller.focusItem(controller.getState().activeFocusableIndex);
+  }, [activeItemId, controller]);
 
   const handleMenuRef = useCallback(
     (node: unknown): void => {

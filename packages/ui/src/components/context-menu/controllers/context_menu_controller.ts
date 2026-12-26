@@ -63,15 +63,31 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     this.model.syncControlledOpen(options.controlledOpen);
 
     if (this.#items !== options.items) {
+      const activeItemId = this.getActiveItem()?.id;
       this.#items = options.items;
       this.#actionMeta = ContextMenuModel.buildActionMeta(options.items);
+      const { focusableToItem, disabledIndices } = this.#actionMeta;
+      const movedIndex = focusableToItem.findIndex(
+        (itemIndex) => options.items[itemIndex]?.id === activeItemId,
+      );
       this.#roving = new RovingFocusController({
-        count: this.#actionMeta.focusableToItem.length,
+        count: focusableToItem.length,
         orientation: "vertical",
         wrap: true,
-        disabledIndices: this.#actionMeta.disabledIndices,
+        disabledIndices,
+        initialIndex:
+          movedIndex === -1
+            ? Math.min(this.getState().activeFocusableIndex, focusableToItem.length - 1)
+            : movedIndex,
       });
+      this.model.setActiveFocusableIndex(this.#roving.getActiveIndex());
     }
+  }
+
+  /** The item that the keyboard is on. */
+  getActiveItem(): ContextMenuItem | undefined {
+    const itemIndex = this.#actionMeta.focusableToItem[this.getState().activeFocusableIndex];
+    return itemIndex === undefined ? undefined : this.#items[itemIndex];
   }
 
   getActionMeta(): ContextMenuActionMeta {
@@ -259,9 +275,7 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       event.stopPropagation();
-      const activeIdx = this.getState().activeFocusableIndex;
-      const itemIndex = this.#actionMeta.focusableToItem[activeIdx];
-      const target = itemIndex !== undefined ? this.#items[itemIndex] : undefined;
+      const target = this.getActiveItem();
       if (target !== undefined) {
         this.selectItem(target, onSelectTactile);
       }

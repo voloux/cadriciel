@@ -153,11 +153,12 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     }
   }, [controller, isOpen]);
 
+  const activeItemId = controller.getActiveItem()?.id;
   useEffect(() => {
     if (isOpen) {
       controller.focusActiveItem();
     }
-  }, [controller, isOpen, state.activeFocusableIndex]);
+  }, [activeItemId, controller, isOpen]);
 
   const longPress = useLongPress({
     enabled: !isDisabled,

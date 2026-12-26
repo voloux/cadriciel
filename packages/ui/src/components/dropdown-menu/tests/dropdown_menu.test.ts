@@ -15,6 +15,8 @@ import {
   buildFocusableMenuMap,
 } from "../../../../dist/components/dropdown-menu/index.js";
 
+import type { ReactElement } from "react";
+
 const SAMPLE_ITEMS = [
   { id: "hdr-file", type: "header" as const, label: "File" },
   { id: "new", label: "New Document", shortcut: "⌘N" },
@@ -32,11 +34,33 @@ const SAMPLE_ITEMS = [
   { id: "delete", label: "Delete", tone: "danger" as const },
 ];
 
+/** A menu with some of the sample items, in a new array each time. */
+const viewMenu = (ids: readonly string[]): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(DropdownMenu, {
+      trigger: createElement("span", null, "View"),
+      items: SAMPLE_ITEMS.filter(({ id }) => ids.includes(id)),
+      testId: "view",
+    }),
+  );
+
+/** An element of the page, also inside of a portal. */
+const getById = (testId: string): HTMLElement => {
+  const element = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  assert.ok(element !== null, testId);
+  return element;
+};
+
 const pressKeyOnFocused = (key: string): void => {
   const focused = document.activeElement;
   assert.ok(focused instanceof HTMLElement);
   DomTestController.dispatchKey(focused, key);
 };
+
+const focusedId = (): string | null | undefined =>
+  document.activeElement?.getAttribute("data-testid")?.replace("view-menu-item-", "");
 
 await describe("DropdownMenu", async () => {
   await it("opens menu, renders headers, shortcuts, checkbox/radio items, and selects an item", () => {
@@ -259,6 +283,31 @@ await describe("DropdownMenu", async () => {
       assert.deepEqual(selected, ["exit"]);
       assert.equal(trigger.getAttribute("aria-expanded"), "false");
       assert.equal(document.activeElement, trigger);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard on its item while the app changes the items", () => {
+    const tree = DomTestController.renderWeb(viewMenu(["new", "autosave", "delete"]));
+    try {
+      act(() => {
+        getById("view-trigger").click();
+      });
+      pressKeyOnFocused("ArrowDown");
+      assert.equal(focusedId(), "autosave");
+
+      tree.rerender(viewMenu(["new", "autosave", "delete"]));
+      pressKeyOnFocused("ArrowDown");
+      assert.equal(focusedId(), "delete");
+
+      tree.rerender(viewMenu(["new", "autosave", "theme-dark", "delete"]));
+      assert.equal(getById("view-menu-item-delete").getAttribute("tabindex"), "0");
+      pressKeyOnFocused("ArrowUp");
+      assert.equal(focusedId(), "theme-dark");
+
+      tree.rerender(viewMenu(["new", "autosave", "delete"]));
+      assert.equal(focusedId(), "delete", "the next item, when its own one is gone");
     } finally {
       tree.unmount();
     }
