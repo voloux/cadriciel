@@ -65,12 +65,15 @@ export class NotificationCenterController extends BaseController<
       readonly tabNode?: unknown;
     },
   ): void {
-    options.onHaptic?.("selection");
+    const isNew = nextFilter !== this.getActiveFilter();
     this.model.selectFilter(nextFilter);
     if (options.onActiveTabElementChange !== undefined) {
       options.onActiveTabElementChange(options.tabNode ?? null);
     }
-    options.onFilterChange?.(nextFilter);
+    if (isNew) {
+      options.onHaptic?.("selection");
+      options.onFilterChange?.(nextFilter);
+    }
   }
 
   handleFilterKeyDown(

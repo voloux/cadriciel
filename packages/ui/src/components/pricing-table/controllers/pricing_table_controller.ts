@@ -28,11 +28,14 @@ export class PricingTableController extends BaseController<PricingTableState, Pr
       readonly cycleNode?: unknown;
     },
   ): void {
+    const isNew = nextCycle !== this.getActiveCycle();
     this.model.selectCycle(nextCycle);
     if (options.onActiveCycleElementChange !== undefined) {
       options.onActiveCycleElementChange(options.cycleNode ?? null);
     }
-    options.onBillingCycleChange?.(nextCycle);
+    if (isNew) {
+      options.onBillingCycleChange?.(nextCycle);
+    }
   }
 
   handleCycleKeyDown(

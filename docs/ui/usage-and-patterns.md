@@ -180,6 +180,14 @@ export function FileRow(props: { readonly onOpen: () => void }) {
 }
 ```
 
+## Callbacks for Changes
+
+`onChange` and every other callback that is named after a change, such as `onViewChange` or `onZoomChange`, reports real changes only, as the radio buttons and lists of a browser do:
+
+- **Nothing new:** Choosing the chosen option again, a zoom at its limit, or a letter that a number field drops calls nothing. A panel still closes when its chosen option is pressed.
+- **Changes that an app turns down:** A component compares with its `value`. When an app leaves `value` as it is, the component reports the next attempt again.
+- **Actions:** Callbacks that are named after an action, such as `onSelect` of a `Sidebar` or `onSearch` of a `SearchInput`, report every press. An app can scroll back to the top when the open page is chosen once more.
+
 ## Configurable Advanced Interactions
 
 Global interaction physics live under the `interaction` axis in `voloux.config.json`. Components and hooks read these settings from `useVolouxConfig()`, so a single config change governs gestures, drag-and-drop, resizing, scrubbing, haptics, and tactile audio across the application.

@@ -33,12 +33,14 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
   }
 
   seekTo(nextSec: number, onSeek?: (seconds: number) => void): void {
-    const duration = this.getState().duration;
+    const { currentTime, duration } = this.getState();
     const clamped = Number.isFinite(nextSec)
       ? Math.min(duration, Math.max(0, Math.round(nextSec)))
       : 0;
     this.model.setCurrentTime(clamped);
-    onSeek?.(clamped);
+    if (clamped !== currentTime) {
+      onSeek?.(clamped);
+    }
   }
 
   handleMediaTimeUpdate(nextTime: number): void {

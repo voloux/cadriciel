@@ -60,12 +60,14 @@ export class TabsController extends BaseController<TabsState, TabsModel> {
     return result;
   }
 
+  /** Choosing the open tab again changes nothing, so nothing is reported. */
   selectTab(
     value: string,
     onChange?: (value: string) => void,
     onTactile?: (event: HapticEvent) => void,
   ): boolean {
-    if (!this.model.selectTab(value)) {
+    const isOpen = this.model.getState().activeValue === value;
+    if (isOpen || !this.model.selectTab(value)) {
       return false;
     }
     onTactile?.("selection");

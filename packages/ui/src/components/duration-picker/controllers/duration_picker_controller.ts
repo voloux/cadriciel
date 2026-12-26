@@ -44,9 +44,12 @@ export class DurationPickerController extends TemporalController<DurationPickerM
     if (context.disabled) {
       return null;
     }
-    context.onHaptic?.("selection");
+    const { totalSeconds } = this.getState();
     const clamped = this.model.setTotalSeconds(rawNext);
-    context.onChange?.(clamped);
+    if (clamped !== totalSeconds) {
+      context.onHaptic?.("selection");
+      context.onChange?.(clamped);
+    }
     return clamped;
   }
 

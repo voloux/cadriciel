@@ -40,8 +40,21 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
   }
 
   commitCenter(next: MapCoordinate, onCenterChange?: (center: MapCoordinate) => void): void {
+    const { viewCenter } = this.getState();
     const clamped = this.model.commitCenter(next);
-    onCenterChange?.(clamped);
+    if (clamped.lat !== viewCenter.lat || clamped.lng !== viewCenter.lng) {
+      onCenterChange?.(clamped);
+    }
+  }
+
+  #reportZoom(
+    previousZoom: number,
+    nextZoom: number,
+    onZoomChange: ((zoom: number) => void) | undefined,
+  ): void {
+    if (nextZoom !== previousZoom) {
+      onZoomChange?.(nextZoom);
+    }
   }
 
   updateZoom(
@@ -49,9 +62,10 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     onZoomChange?: (zoom: number) => void,
     onHaptic?: (event: HapticEvent) => void,
   ): void {
+    const { activeZoom } = this.getState();
     const { clamped, hitBoundary } = this.model.updateZoom(nextZoom);
     onHaptic?.(hitBoundary ? "boundary" : "selection");
-    onZoomChange?.(clamped);
+    this.#reportZoom(activeZoom, clamped, onZoomChange);
   }
 
   handleSelectMarker(
@@ -80,14 +94,17 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
   }): void {
     callbacks.onHaptic?.("snap");
-    const result = this.model.recenter();
-    callbacks.onCenterChange?.(result.center);
-    callbacks.onZoomChange?.(result.zoom);
+    const { activeZoom, viewCenter } = this.getState();
+    const { center, zoom } = this.model.recenter();
+    if (center.lat !== viewCenter.lat || center.lng !== viewCenter.lng) {
+      callbacks.onCenterChange?.(center);
+    }
+    this.#reportZoom(activeZoom, zoom, callbacks.onZoomChange);
   }
 
   handlePinchScaleChange(nextScale: number, onZoomChange?: (zoom: number) => void): void {
-    const clamped = this.model.applyPinchScale(nextScale);
-    onZoomChange?.(clamped);
+    const { activeZoom } = this.getState();
+    this.#reportZoom(activeZoom, this.model.applyPinchScale(nextScale), onZoomChange);
   }
 
   handlePinchPanChange(
@@ -124,7 +141,7 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
       );
     }
     const { clamped } = this.model.updateZoom(nextZoom);
-    callbacks.onZoomChange?.(clamped);
+    this.#reportZoom(state.activeZoom, clamped, callbacks.onZoomChange);
   }
 
   handleKeyDown(

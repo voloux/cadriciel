@@ -35,8 +35,11 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     if (nextValue !== null && this.model.isDateDisabled(nextValue)) {
       return false;
     }
+    const isNew = this.model.getState().selectedIso !== nextValue;
     this.model.setSelectedIso(nextValue);
-    onChange?.(nextValue);
+    if (isNew) {
+      onChange?.(nextValue);
+    }
     return true;
   }
 

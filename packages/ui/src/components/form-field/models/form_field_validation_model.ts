@@ -19,6 +19,18 @@ export class FormFieldValidationModel extends BaseModel<FormFieldValidationState
     super({ ...FormFieldValidationModel.#UNTOUCHED, value: undefined });
   }
 
+  /** Flags that say the same stay the same object, so that nobody hears of a change. */
+  static #keepFlags(
+    previous: FormFieldNativeFlags,
+    next: FormFieldNativeFlags,
+  ): FormFieldNativeFlags {
+    const known = new Map(Object.entries({ ...previous }));
+    const isSame = Object.entries({ ...next }).every(
+      ([reason, flag]) => known.get(reason) === flag,
+    );
+    return isSame ? previous : next;
+  }
+
   /** Takes the value that is in the field now, and tells whether it is another one. */
   acceptValue(value: unknown): boolean {
     const before = this.getState();
@@ -43,7 +55,7 @@ export class FormFieldValidationModel extends BaseModel<FormFieldValidationState
       ...prev,
       error,
       hasShownError: prev.hasShownError || error !== undefined,
-      nativeFlags,
+      nativeFlags: FormFieldValidationModel.#keepFlags(prev.nativeFlags, nativeFlags),
     }));
   }
 

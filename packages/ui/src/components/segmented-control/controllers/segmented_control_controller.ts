@@ -44,8 +44,10 @@ export class SegmentedControlController extends BaseController<
     this.model.syncExternal(options);
   }
 
+  /** Choosing the chosen option again changes nothing, so nothing is reported. */
   selectOption(optionValue: string, onTactile?: () => void): boolean {
-    if (!this.model.selectOption(optionValue)) {
+    const isChosen = this.getState().selectedValue === optionValue;
+    if (isChosen || !this.model.selectOption(optionValue)) {
       return false;
     }
     onTactile?.();

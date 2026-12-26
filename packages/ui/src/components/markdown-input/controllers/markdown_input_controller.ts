@@ -61,8 +61,11 @@ export class MarkdownInputController extends BaseController<
   }
 
   handleModeChange(nextMode: MarkdownInputMode): void {
+    const { mode } = this.getState();
     this.model.setMode(nextMode);
-    this.#onModeChange?.(nextMode);
+    if (nextMode !== mode) {
+      this.#onModeChange?.(nextMode);
+    }
   }
 
   handleTabKeyDown(

@@ -72,8 +72,11 @@ export class CalendarController extends TemporalController<CalendarModel> {
   }
 
   updateView(nextView: CalendarView, onViewChange?: (view: CalendarView) => void): void {
+    const { activeView } = this.getState();
     this.model.setCalendarView(nextView);
-    onViewChange?.(nextView);
+    if (nextView !== activeView) {
+      onViewChange?.(nextView);
+    }
   }
 
   selectCalendarDate(

@@ -82,11 +82,12 @@ export class PaginationController extends BaseController<PaginationState, Pagina
     size: number,
     context: {
       readonly disabled: boolean;
+      readonly pageSize: number | undefined;
       readonly onPageSizeChange?: ((pageSize: number) => void) | undefined;
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (context.disabled) {
+    if (context.disabled || size === context.pageSize) {
       return;
     }
     context.onHaptic?.("selection");

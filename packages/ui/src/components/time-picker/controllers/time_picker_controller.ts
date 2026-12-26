@@ -45,9 +45,16 @@ export class TimePickerController extends TemporalController<TimePickerModel> {
     if (context.disabled) {
       return null;
     }
-    context.onHaptic?.("selection");
+    const { hours, minutes, seconds } = this.getState();
     const normalized = this.model.setTime(next);
-    context.onChange?.(normalized);
+    if (
+      normalized.hours !== hours ||
+      normalized.minutes !== minutes ||
+      normalized.seconds !== seconds
+    ) {
+      context.onHaptic?.("selection");
+      context.onChange?.(normalized);
+    }
     return normalized;
   }
 

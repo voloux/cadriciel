@@ -34,8 +34,11 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
   }
 
   commitRange(nextRange: DateRangeValue, onChange?: (range: DateRangeValue) => void): void {
+    const { range } = this.getState();
     this.model.setRange(nextRange);
-    onChange?.(nextRange);
+    if (range.start !== nextRange.start || range.end !== nextRange.end) {
+      onChange?.(nextRange);
+    }
   }
 
   shiftMonths(

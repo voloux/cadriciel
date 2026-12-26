@@ -81,9 +81,12 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
     if (this.#itemCount === 0) {
       return;
     }
+    const { activeIndex } = this.getState();
     const wrapped = this.model.setActiveIndex(nextIndex, this.#itemCount, this.#isControlledIndex);
-    onSelectionTactile?.();
-    this.#onIndexChange?.(wrapped);
+    if (wrapped !== activeIndex) {
+      onSelectionTactile?.();
+      this.#onIndexChange?.(wrapped);
+    }
   }
 
   goNext(onSelectionTactile?: () => void): void {

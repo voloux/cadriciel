@@ -557,6 +557,7 @@ export function Pagination(props: PaginationProps): ReactElement {
                 onPress={() => {
                   controller.selectPageSize(option, {
                     disabled: isDisabled,
+                    pageSize: props.pageSize,
                     onPageSizeChange,
                     onHaptic: haptics.trigger,
                   });

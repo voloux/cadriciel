@@ -65,7 +65,10 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     if (state.disabled || state.readOnly) {
       return;
     }
-    this.emitChange(nextText, selectedCountry);
+    // Characters that are not part of a number are dropped.
+    if (formatPhoneDisplay(nextText, selectedCountry.dialCode) !== state.value) {
+      this.emitChange(nextText, selectedCountry);
+    }
   }
 
   closePicker(): void {
@@ -93,6 +96,9 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     }
     this.model.setCountryCode(country.code);
     this.dismissPicker(triggerNode);
+    if (country.code === state.countryCode) {
+      return;
+    }
     this.#onCountryChange?.(country);
     this.emitChange(state.value, country);
   }

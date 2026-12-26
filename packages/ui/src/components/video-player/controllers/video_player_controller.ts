@@ -105,12 +105,14 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   seekTo(nextSeconds: number, onTimeChange?: (seconds: number) => void): void {
-    const duration = this.getState().duration;
+    const { currentTime, duration } = this.getState();
     const clamped = Number.isFinite(nextSeconds)
       ? Math.min(duration, Math.max(0, Math.round(nextSeconds)))
       : 0;
     this.model.setCurrentTime(clamped);
-    onTimeChange?.(clamped);
+    if (clamped !== currentTime) {
+      onTimeChange?.(clamped);
+    }
   }
 
   handleMediaTimeUpdate(nextTime: number, onTimeChange?: (seconds: number) => void): void {

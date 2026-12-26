@@ -56,12 +56,15 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
   }
 
   selectOption(option: ComboboxOption, onSelectionFeedback?: () => void): boolean {
+    const isNew = this.getState().value !== option.value;
     if (!this.model.selectOption(option)) {
       return false;
     }
     this.#disclosure.close(ComboboxController.#POPOVER_ID);
     onSelectionFeedback?.();
-    this.#onChange?.(option.value);
+    if (isNew) {
+      this.#onChange?.(option.value);
+    }
     return true;
   }
 

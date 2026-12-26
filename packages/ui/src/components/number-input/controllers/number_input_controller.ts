@@ -123,7 +123,9 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     const state = this.getState();
     const clamped = clampNumericValue(nextRaw, state.min, state.max, state.precision);
     this.model.setValue(clamped, true);
-    this.#onChange?.(clamped);
+    if (clamped !== state.value) {
+      this.#onChange?.(clamped);
+    }
     return clamped;
   }
 
@@ -156,7 +158,7 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
   handleChangeText(nextText: string): void {
     this.model.setDraftText(nextText);
     const parsed = this.#parse(nextText);
-    if (parsed !== null) {
+    if (parsed !== null && parsed !== this.getState().value) {
       this.model.setValue(parsed, false);
       this.#onChange?.(parsed);
     }

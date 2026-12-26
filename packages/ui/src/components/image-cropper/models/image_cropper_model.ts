@@ -220,6 +220,21 @@ export class ImageCropperModel extends BaseModel<ImageCropperState> {
     };
   }
 
+  /** The crop as it is shown at present. */
+  getCropValue(): ImageCropValue {
+    const state = this.getState();
+    return this.buildCropValue(
+      {
+        zoom: state.activeZoom,
+        rotation: state.activeRotation,
+        straightenAngle: state.activeStraighten,
+        offsetX: state.offsetX,
+        offsetY: state.offsetY,
+      },
+      state.cropInsets,
+    );
+  }
+
   buildCropValue(base: Omit<ImageCropValue, "frame">, insets?: ImageCropInsets): ImageCropValue {
     const state = this.getState();
     const frameInsets = insets ?? this.#liveCropInsets;

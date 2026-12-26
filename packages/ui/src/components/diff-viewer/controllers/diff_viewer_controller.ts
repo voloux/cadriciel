@@ -77,12 +77,15 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
       readonly modeNode?: unknown;
     },
   ): void {
-    options.onHaptic?.("selection");
+    const isNew = nextMode !== this.getActiveMode();
     this.model.selectMode(nextMode);
     if (options.onActiveElementChange !== undefined) {
       options.onActiveElementChange(options.modeNode ?? null);
     }
-    options.onModeChange?.(nextMode);
+    if (isNew) {
+      options.onHaptic?.("selection");
+      options.onModeChange?.(nextMode);
+    }
   }
 
   handleModeKeyDown(

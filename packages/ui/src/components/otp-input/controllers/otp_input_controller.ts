@@ -170,8 +170,11 @@ export class OtpInputController extends BaseController<OtpInputState, OtpInputMo
     nowComplete: boolean,
     cellNodes?: ReadonlyMap<number, unknown>,
   ): void {
+    const { value } = this.getState();
     this.model.applyValue(nextValue);
-    this.#onChange?.(nextValue);
+    if (nextValue !== value) {
+      this.#onChange?.(nextValue);
+    }
     if (nowComplete && !wasComplete) {
       this.#onComplete?.(nextValue);
     }

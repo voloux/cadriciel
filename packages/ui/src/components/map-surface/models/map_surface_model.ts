@@ -28,7 +28,9 @@ export class MapSurfaceModel extends BaseModel<MapSurfaceState> {
       reducedMotion: false,
       wheelZoomEnabled: true,
     };
-    const initialZoom = resolved.zoom ?? mapSurfaceDefaults.zoom;
+    const initialZoom =
+      resolved.zoom ??
+      Math.max(resolved.minZoom, Math.min(resolved.maxZoom, mapSurfaceDefaults.zoom));
     const isControlledZoom = resolved.zoom !== undefined && resolved.hasOnZoomChange;
     const width = resolved.explicitWidth ?? mapSurfaceDefaults.fallbackWidth;
 

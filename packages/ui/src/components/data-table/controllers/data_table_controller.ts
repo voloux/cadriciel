@@ -319,9 +319,12 @@ export class DataTableController<
     readonly onSelectionChange?: ((selectedIds: readonly string[]) => void) | undefined;
     readonly onTactile?: ((event: HapticEvent) => void) | undefined;
   }): readonly string[] {
+    const previous = new Set(this.getState().selectedRowIds);
     const nextSelected = this.model.selectAllVisible();
-    options?.onTactile?.("selection");
-    options?.onSelectionChange?.(nextSelected);
+    if (nextSelected.length !== previous.size || !nextSelected.every((id) => previous.has(id))) {
+      options?.onTactile?.("selection");
+      options?.onSelectionChange?.(nextSelected);
+    }
     return nextSelected;
   }
 

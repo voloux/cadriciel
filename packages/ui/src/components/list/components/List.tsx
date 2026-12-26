@@ -150,7 +150,11 @@ export function List<T = unknown>(props: ListProps<T>): ReactElement {
       mode: selectionMode,
       initialSelected: activeSelectedKeys,
     });
-    commitSelection(selModel.selectAll(itemKeys));
+    const chosen = new Set(activeSelectedKeys);
+    const next = selModel.selectAll(itemKeys);
+    if (!next.every((key) => chosen.has(key))) {
+      commitSelection(next);
+    }
   }, [activeSelectedKeys, commitSelection, itemKeys, selectionMode]);
 
   const [state, controller] = useMvcController<ListState, ListController>(

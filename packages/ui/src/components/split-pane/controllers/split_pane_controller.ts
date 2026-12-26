@@ -39,12 +39,13 @@ export class SplitPaneController extends PresentationController<SplitPaneState, 
   }
 
   updateRatio(nextRatio: number): void {
+    const { currentRatio } = this.getState();
     this.model.setInternalRatio(nextRatio, this.#controlledRatio !== undefined);
     if (nextRatio > 0) {
       this.#lastExpandedRatio = nextRatio;
     }
-    if (this.#onRatioChange !== undefined) {
-      this.#onRatioChange(nextRatio);
+    if (nextRatio !== currentRatio) {
+      this.#onRatioChange?.(nextRatio);
     }
   }
 

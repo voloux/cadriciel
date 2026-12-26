@@ -49,6 +49,21 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     this.model.closeDropdown();
   }
 
+  /** Choosing all options when all are chosen, or clearing none, changes nothing. */
+  #commit(
+    nextValues: readonly string[],
+    onSelectionFeedback: (() => void) | undefined,
+  ): readonly string[] | null {
+    const current = new Set(this.getState().values);
+    if (nextValues.length === current.size && nextValues.every((value) => current.has(value))) {
+      return null;
+    }
+    this.model.commitValues(nextValues);
+    onSelectionFeedback?.();
+    this.#onChange?.(nextValues);
+    return nextValues;
+  }
+
   toggleOption(
     optionValue: string,
     optionDisabled: boolean | undefined,
@@ -59,10 +74,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     }
     const selection = new SelectionController(this.model.createSelectionModel());
     const nextValues = [...this.model.getLockedValues(), ...selection.toggle(optionValue)];
-    this.model.commitValues(nextValues);
-    onSelectionFeedback?.();
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commit(nextValues, onSelectionFeedback);
   }
 
   removeChip(optionValue: string, onSelectionFeedback?: () => void): readonly string[] | null {
@@ -71,10 +83,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     }
     const selection = new SelectionController(this.model.createSelectionModel());
     const nextValues = [...this.model.getLockedValues(), ...selection.deselect(optionValue)];
-    this.model.commitValues(nextValues);
-    onSelectionFeedback?.();
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commit(nextValues, onSelectionFeedback);
   }
 
   selectAll(onSelectionFeedback?: () => void): readonly string[] | null {
@@ -83,10 +92,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     }
     const selection = new SelectionController(this.model.createSelectionModel());
     const nextValues = [...this.model.getLockedValues(), ...selection.selectAll()];
-    this.model.commitValues(nextValues);
-    onSelectionFeedback?.();
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commit(nextValues, onSelectionFeedback);
   }
 
   clearAll(onSelectionFeedback?: () => void): readonly string[] | null {
@@ -95,10 +101,7 @@ export class MultiSelectController extends BaseController<MultiSelectState, Mult
     }
     const selection = new SelectionController(this.model.createSelectionModel());
     const nextValues = [...this.model.getLockedValues(), ...selection.clearAll()];
-    this.model.commitValues(nextValues);
-    onSelectionFeedback?.();
-    this.#onChange?.(nextValues);
-    return nextValues;
+    return this.#commit(nextValues, onSelectionFeedback);
   }
 
   handleToggleOpen(onSelectionFeedback?: () => void): void {

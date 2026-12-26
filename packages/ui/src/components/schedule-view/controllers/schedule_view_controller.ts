@@ -113,6 +113,9 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
+    if (nextView === this.getState().activeView) {
+      return;
+    }
     callbacks?.onHaptic?.("selection");
     this.model.setViewMode(nextView);
     callbacks?.onViewChange?.(nextView);

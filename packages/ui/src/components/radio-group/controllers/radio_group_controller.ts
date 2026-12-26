@@ -35,8 +35,10 @@ export class RadioGroupController extends BaseController<RadioGroupState, RadioG
     this.model.syncExternal(options);
   }
 
+  /** Choosing the chosen option again changes nothing, so nothing is reported. */
   selectOption(optionValue: string, onSelectionFeedback?: () => void): boolean {
-    if (!this.model.selectOption(optionValue)) {
+    const isChosen = this.getState().selectedValue === optionValue;
+    if (isChosen || !this.model.selectOption(optionValue)) {
       return false;
     }
     onSelectionFeedback?.();

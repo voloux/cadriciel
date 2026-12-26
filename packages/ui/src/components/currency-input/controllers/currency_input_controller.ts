@@ -83,14 +83,17 @@ export class CurrencyInputController extends BaseController<
   }
 
   commitMinorUnits(nextRaw: number): void {
+    const { minorUnits } = this.getState();
     const next = this.model.setMinorUnits(nextRaw, true);
-    this.#onChangeMinorUnits?.(next);
+    if (next !== minorUnits) {
+      this.#onChangeMinorUnits?.(next);
+    }
   }
 
   handleChangeText(nextText: string): void {
     this.model.setDraftText(nextText);
     const parsed = this.#parse(nextText);
-    if (parsed !== undefined) {
+    if (parsed !== undefined && parsed !== this.getState().minorUnits) {
       this.model.setMinorUnits(parsed, false);
       this.#onChangeMinorUnits?.(parsed);
     }
@@ -116,8 +119,8 @@ export class CurrencyInputController extends BaseController<
   }
 
   handleSelectCurrency(nextCurrency: string): boolean {
-    const { disabled, readOnly, minorUnits, exponent } = this.getState();
-    if (disabled || readOnly) {
+    const { currency, disabled, readOnly, minorUnits, exponent } = this.getState();
+    if (disabled || readOnly || nextCurrency === currency) {
       return false;
     }
     this.#chosen = { currency: nextCurrency, minorUnits, exponent };

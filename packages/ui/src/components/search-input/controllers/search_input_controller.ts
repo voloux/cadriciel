@@ -40,8 +40,11 @@ export class SearchInputController extends BaseController<SearchInputState, Sear
   }
 
   selectQuery(nextQuery: string): void {
+    const { value } = this.getState();
     this.model.setValue(nextQuery, false, -1);
-    this.#onChange?.(nextQuery);
+    if (nextQuery !== value) {
+      this.#onChange?.(nextQuery);
+    }
     this.#onSearch?.(nextQuery);
   }
 

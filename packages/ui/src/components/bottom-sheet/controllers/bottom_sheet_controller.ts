@@ -127,13 +127,16 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
   }
 
   commitDetentIndex(nextIndex: number, callbacks?: BottomSheetDragCallbacks): void {
+    const previousIndex = this.getSafeDetentIndex();
     const clamped = this.model.setDetentIndex(nextIndex, this.#detents.length);
     if (clamped === 0 || clamped === this.#detents.length - 1) {
       callbacks?.onBoundary();
     } else {
       callbacks?.onSelection();
     }
-    this.#onDetentChange?.(clamped);
+    if (clamped !== previousIndex) {
+      this.#onDetentChange?.(clamped);
+    }
   }
 
   cycleDetent(callbacks?: BottomSheetDragCallbacks): void {

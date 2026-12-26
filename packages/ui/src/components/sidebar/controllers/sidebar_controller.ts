@@ -67,8 +67,9 @@ export class SidebarController extends BaseController<SidebarState, SidebarModel
       readonly onWidthChange?: ((width: number) => void) | undefined;
     },
   ): void {
+    const { customWidth } = this.getState();
     this.model.setCustomWidth(nextWidth);
-    if (nextWidth > context.collapseThreshold) {
+    if (nextWidth > context.collapseThreshold && nextWidth !== customWidth) {
       context.onWidthChange?.(nextWidth);
     }
   }

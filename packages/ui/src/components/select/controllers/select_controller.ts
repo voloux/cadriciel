@@ -49,13 +49,16 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     triggerNode: unknown,
     onSelectionFeedback?: () => void,
   ): boolean {
+    const isNew = this.getState().selectedValue !== optionValue;
     if (!this.model.commitSelection(optionValue, optionDisabled)) {
       return false;
     }
     this.#disclosure.close(SelectController.#POPOVER_ID);
     onSelectionFeedback?.();
     DomInteractionController.focusDomElement(triggerNode);
-    this.#onChange?.(optionValue);
+    if (isNew) {
+      this.#onChange?.(optionValue);
+    }
     return true;
   }
 
