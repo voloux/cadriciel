@@ -17,6 +17,54 @@ export function Example() {
 }
 ```
 
+### Uploading the files
+
+`onFilesAdded` gets every accepted file as a `FileUploadCandidate`: its `name`, `size`, and `type`, and the `file` itself. The component shows what the app says about the files in `files`, and leaves the upload to the app.
+
+```tsx
+import { useState } from "react";
+
+import { FileUpload } from "@voloux/ui/selection";
+
+import type { FileUploadCandidate, FileUploadItem } from "@voloux/ui/selection";
+
+export function InvoiceUpload() {
+  const [files, setFiles] = useState<readonly FileUploadItem[]>([]);
+
+  const upload = async ({ file, name, size, type }: FileUploadCandidate) => {
+    if (file === undefined) {
+      return;
+    }
+    const id = crypto.randomUUID();
+    setFiles((items) => [...items, { id, name, size, type, status: "uploading" }]);
+
+    const body = new FormData();
+    body.append("invoice", file);
+    const response = await fetch("/api/invoices", { method: "POST", body });
+
+    const status = response.ok ? "complete" : "error";
+    setFiles((items) => items.map((item) => (item.id === id ? { ...item, status } : item)));
+  };
+
+  return (
+    <FileUpload
+      files={files}
+      onFilesAdded={(added) => {
+        for (const candidate of added) {
+          void upload(candidate);
+        }
+      }}
+      onRemoveFile={(id) => {
+        setFiles((items) => items.filter((item) => item.id !== id));
+      }}
+    />
+  );
+}
+```
+
+- **Electron:** candidates also have the `path` of the file when the adapter tells it with `getFilePath`. Files that people choose in the dialog of `openFileDialog` only have a `path`, and no `file`.
+- **React Native:** the component has no file dialog of its own. Open the one of your app in `onBrowsePress`.
+
 ## Props
 
 | Name              | Type                                                                        | Default          | Description                                                              |
@@ -31,7 +79,7 @@ export function Example() {
 | `dropzoneLabel`   | `string`                                                                    | `"Upload files"` | Configures dropzone label behavior                                       |
 | `helperText`      | `string`                                                                    | `undefined`      | Configures helper text behavior                                          |
 | `errorMessage`    | `string`                                                                    | `undefined`      | Configures error message behavior                                        |
-| `onFilesAdded`    | `((files: readonly FileUploadCandidate[]) => void)`                         | `undefined`      | Callback invoked on files added                                          |
+| `onFilesAdded`    | `((files: readonly FileUploadCandidate[]) => void)`                         | `undefined`      | Callback invoked with the accepted files, each with its `file` to upload |
 | `onFilesRejected` | `\| ((rejections: ReadonlyArray<{ readonly name: string; readonly reaso...` | `undefined`      | Callback invoked on files rejected                                       |
 | `onReorderFiles`  | `((files: readonly FileUploadItem[]) => void)`                              | `undefined`      | Callback invoked on reorder files                                        |
 | `onRemoveFile`    | `((fileId: string) => void)`                                                | `undefined`      | Callback invoked on remove file                                          |

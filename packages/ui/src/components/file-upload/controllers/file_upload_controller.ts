@@ -1,4 +1,4 @@
-import { BaseController, NodeBoundsReader } from "@voloux/ui/core";
+import { BaseController, ElectronBridgeController, NodeBoundsReader } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -18,6 +18,7 @@ import type { FileUploadStatus } from "../types/file_upload_status.js";
 import type { FileUploadSyncOptions } from "../types/file_upload_sync_options.js";
 
 export class FileUploadController extends BaseController<FileUploadState, FileUploadModel> {
+  readonly #bridge = new ElectronBridgeController();
   #options: FileUploadSyncOptions = { files: [], dropzoneDisabled: false, canReorder: false };
   #dragSession: FileUploadDragSession | null = null;
   #longPressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -88,6 +89,7 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
 
   syncOptions(options: FileUploadSyncOptions): void {
     this.#options = options;
+    this.#bridge.syncAdapter(options.electronAdapter ?? null);
   }
 
   setDragOver(dragOver: boolean): void {
@@ -109,7 +111,9 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
       if (this.#options.dropzoneDisabled) {
         return;
       }
-      const candidates = extractPastedFileCandidates(event);
+      const candidates = extractPastedFileCandidates(event).map((candidate) =>
+        this.#addPath(candidate),
+      );
       if (candidates.length > 0) {
         this.handleFilesSelected(candidates, onTactile);
       }
@@ -175,6 +179,12 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     this.handleReorder(idx, targetIndex, onTactile);
   }
 
+  #addPath(candidate: FileUploadCandidate): FileUploadCandidate {
+    const path =
+      candidate.file === undefined ? undefined : this.#bridge.getFilePath(candidate.file);
+    return path === undefined || path === "" ? candidate : { ...candidate, path };
+  }
+
   handleFilesSelected(
     pickedFiles: readonly FileUploadCandidate[],
     onTactile?: (event: HapticEvent) => void,
@@ -182,14 +192,8 @@ export class FileUploadController extends BaseController<FileUploadState, FileUp
     if (this.#options.dropzoneDisabled || pickedFiles.length === 0) {
       return;
     }
-    const candidates: readonly FileUploadCandidate[] = pickedFiles.map((file) => ({
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      previewUrl: file.previewUrl,
-    }));
     const validation = validateFileCandidates({
-      candidates,
+      candidates: pickedFiles,
       existingCount: this.#options.files.length,
       accept: this.#options.accept,
       maxSizeBytes: this.#options.maxSizeBytes,

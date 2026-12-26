@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { ElectronAdapterContext, useMvcController } from "@voloux/ui/core";
 import { MotionView, useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -19,13 +19,14 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import { FontWeightStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { FileUploadController } from "../controllers/file_upload_controller.js";
+import { createFileCandidate } from "../utils/create_file_candidate.js";
 import { FileUploadRow } from "./FileUploadRow.js";
 
 import type { ReactElement } from "react";
 
+import type { PickedFileInfo } from "@voloux/ui/primitives";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
-import type { FileUploadCandidate } from "../types/file_upload_candidate.js";
 import type { FileUploadProps } from "../types/file_upload_props.js";
 import type { FileUploadState } from "../types/file_upload_state.js";
 
@@ -37,6 +38,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const formField = useContext(FormFieldContext);
+  const electronAdapter = useContext(ElectronAdapterContext);
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
 
   const rootNodeRef = useRef<unknown>(null);
@@ -70,6 +72,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         multiple: props.multiple,
         dropzoneDisabled,
         canReorder,
+        electronAdapter,
         onFilesAdded: props.onFilesAdded === undefined ? undefined : handleFilesAdded,
         onFilesRejected: props.onFilesRejected,
         onReorderFiles: props.onReorderFiles === undefined ? undefined : handleFilesReordered,
@@ -131,8 +134,9 @@ export function FileUpload(props: FileUploadProps): ReactElement {
   );
 
   const handleFilesSelected = useCallback(
-    (pickedFiles: readonly FileUploadCandidate[]): void => {
-      controller.handleFilesSelected(pickedFiles, tactile.trigger);
+    (pickedFiles: readonly PickedFileInfo[]): void => {
+      const candidates = pickedFiles.map((picked) => createFileCandidate(picked));
+      controller.handleFilesSelected(candidates, tactile.trigger);
     },
     [controller, tactile.trigger],
   );

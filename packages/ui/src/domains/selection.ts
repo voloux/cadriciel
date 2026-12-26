@@ -21,6 +21,7 @@ export type {
 export type { ColorPickerProps } from "../components/color-picker/index.js";
 export type { ComboboxOption, ComboboxProps } from "../components/combobox/index.js";
 export type {
+  FileUploadCandidate,
   FileUploadItem,
   FileUploadProps,
   FileUploadStatus,
