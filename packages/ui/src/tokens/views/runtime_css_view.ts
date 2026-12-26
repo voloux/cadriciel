@@ -265,6 +265,11 @@ export class RuntimeCssView extends BaseView<void, string> {
     ':where([data-vx-scroll-column="true"] > *) {',
     "  flex-shrink: 0;",
     "}",
+    // A form around the fields of a dialog often draws no box of its own, which makes its fields
+    // the items of the column. Markup from the server writes the style without a space.
+    ':where([data-vx-scroll-column="true"] > :is([style*="display: contents"], [style*="display:contents"]) > *) {',
+    "  flex-shrink: 0;",
+    "}",
     // Small controls respond to presses around them: 24px across for a mouse or pen, and the
     // configured touch target for fingers.
     '[data-vx-hit-expand="true"] {',

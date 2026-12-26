@@ -140,8 +140,12 @@ await describe("WebCssView and RuntimeCssView", async () => {
   });
 
   await it("keeps the items of a scrolling column at their size unless they say otherwise", () => {
-    const rule = ruleBody(RuntimeCssView.render(), ':where([data-vx-scroll-column="true"] > *)');
-    assert.ok(rule.includes("flex-shrink: 0;"));
+    const css = RuntimeCssView.render();
+    const boxless = ':is([style*="display: contents"], [style*="display:contents"])';
+    for (const items of ["*", `${boxless} > *`]) {
+      const rule = ruleBody(css, `:where([data-vx-scroll-column="true"] > ${items})`);
+      assert.ok(rule.includes("flex-shrink: 0;"), items);
+    }
   });
 
   await it("publishes the fills of the page for each scheme", () => {
