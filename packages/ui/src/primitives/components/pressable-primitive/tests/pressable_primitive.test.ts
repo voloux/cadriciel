@@ -7,7 +7,10 @@ import { DomTestController } from "@voloux/test-utils";
 
 import { InputModalityController } from "../../../../../dist/core/index.js";
 import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
-import { PressablePrimitive } from "../../../../../dist/primitives/components/pressable-primitive/index.web.js";
+import {
+  PressablePrimitive,
+  PressablePrimitiveController,
+} from "../../../../../dist/primitives/components/pressable-primitive/index.web.js";
 
 import type { ReactElement } from "react";
 
@@ -122,6 +125,74 @@ await describe("PressablePrimitive", async () => {
         readTabIndex({ render: createElement("label") }),
       ],
       ["0", "0", "0", "0", "-1", null, "-1", null],
+    );
+  });
+
+  await it("lets a style replace its own spacing in whatever order the sides are given", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(PressablePrimitive, {
+        style: { paddingInline: 8, padding: 20 },
+        testId: "padded",
+      }),
+    );
+    try {
+      const { style } = tree.getByTestId("padded");
+      assert.deepEqual([style.paddingTop, style.paddingLeft], ["20px", "20px"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("responds to presses around a small control, and leaves a text in front of it alone", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        {},
+        createElement(PressablePrimitive, { testId: "plain" }),
+        createElement(PressablePrimitive, { expandHitTarget: true, testId: "around" }),
+        createElement(PressablePrimitive, { hitSlop: 8, testId: "slop" }),
+        createElement(PressablePrimitive, { expandHitTarget: "end", testId: "end" }),
+      ),
+    );
+    try {
+      assert.deepEqual(
+        ["plain", "around", "slop", "end"].map((id) =>
+          tree.getByTestId(id).getAttribute("data-vx-hit-expand"),
+        ),
+        [null, "true", "true", "end"],
+      );
+    } finally {
+      tree.unmount();
+    }
+
+    const small = { size: { width: 20, height: 20 }, targetSize: 44 } as const;
+    const resolve = PressablePrimitiveController.resolveNativeHitSlop;
+    assert.deepEqual(resolve({ ...small, expandHitTarget: true, direction: "ltr" }), {
+      top: 12,
+      right: 12,
+      bottom: 12,
+      left: 12,
+    });
+    assert.deepEqual(resolve({ ...small, expandHitTarget: "end", direction: "ltr" }), {
+      top: 12,
+      right: 24,
+      bottom: 12,
+      left: 0,
+    });
+    assert.deepEqual(resolve({ ...small, expandHitTarget: "end", direction: "rtl" }), {
+      top: 12,
+      right: 0,
+      bottom: 12,
+      left: 24,
+    });
+    const wide = { width: 120, height: 32 };
+    assert.deepEqual(
+      resolve({ size: wide, targetSize: 44, expandHitTarget: true, direction: "ltr" }),
+      { top: 6, right: 0, bottom: 6, left: 0 },
+    );
+    assert.equal(
+      resolve({ size: wide, targetSize: 24, expandHitTarget: true, direction: "ltr" }),
+      undefined,
     );
   });
 

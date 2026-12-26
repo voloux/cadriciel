@@ -161,10 +161,14 @@ await describe("WebCssView and RuntimeCssView", async () => {
 
   await it("extends small press targets to 24px, and to the configured size for touch", () => {
     const css = RuntimeCssView.render();
-    const area = '[data-vx-hit-expand="true"]::after';
+    const area = "[data-vx-hit-expand]::after";
     assert.ok(ruleBody(css, area).includes("min(24px, var(--vx-touch-target-min, 44px))"));
     const touch = cssFrom(css, "@media (pointer: coarse)");
     assert.ok(ruleBody(touch, area).includes("max(100%, var(--vx-touch-target-min, 44px))"));
+
+    const besideText = ruleBody(css, '[data-vx-hit-expand="end"]::after');
+    assert.ok(besideText.includes("inset-inline-start: 0;"), "the text in front stays free");
+    assert.ok(css.indexOf('[data-vx-hit-expand="end"]') > css.indexOf(area));
   });
 
   await it("keeps the items of a scrolling column at their size unless they say otherwise", () => {

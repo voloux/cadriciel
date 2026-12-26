@@ -193,6 +193,7 @@ declare module "react-native" {
       | StyleProp<ViewStyle>
       | ((state: PressableStateCallbackType) => StyleProp<ViewStyle>)
       | undefined;
+    readonly onLayout?: ((event: LayoutChangeEvent) => void) | undefined;
     readonly onPress?: ((event: GestureResponderEvent) => void) | undefined;
     readonly onPressIn?: ((event: GestureResponderEvent) => void) | undefined;
     readonly onPressOut?: ((event: GestureResponderEvent) => void) | undefined;

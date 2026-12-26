@@ -585,7 +585,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                   </TextPrimitive>
                   <PressablePrimitive
                     ariaLabel={`Remove filter ${summary}`}
-                    expandHitTarget
+                    expandHitTarget="end"
                     onBlur={() => {
                       controller.handleBlurControl(removeKey);
                     }}

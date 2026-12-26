@@ -55,6 +55,7 @@ await describe("MultiSelect", async () => {
 
       // Remove first visible chip ("react")
       const removeReact = tree.getByTestId("tags-multi-chip-remove-react");
+      assert.equal(removeReact.getAttribute("data-vx-hit-expand"), "end");
       act(() => {
         removeReact.click();
       });

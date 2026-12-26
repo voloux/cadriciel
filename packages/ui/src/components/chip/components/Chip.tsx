@@ -294,7 +294,7 @@ export function Chip(props: ChipProps): ReactElement {
               props.removeAriaLabel ?? formatMessage(messages.removeItem, { label: props.label })
             }
             disabled={disabled && !isAccessibleDisabled}
-            expandHitTarget
+            expandHitTarget="end"
             onBlur={() => {
               controller.handleRemoveBlur();
             }}

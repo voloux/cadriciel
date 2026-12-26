@@ -1,4 +1,4 @@
-import { useCallback, useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { Linking, Pressable } from "react-native";
 
 import {
@@ -7,13 +7,13 @@ import {
   useControlRegistration,
   useNativePress,
 } from "@voloux/ui/core";
-import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
+import { ContentLayout, VolouxContext, useSurfaceVariables } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { PressablePrimitiveController } from "../controllers/pressable_primitive_controller.js";
 
 import type { ReactElement } from "react";
-import type { AccessibilityRole, ViewStyle } from "react-native";
+import type { AccessibilityRole, LayoutChangeEvent, ViewStyle } from "react-native";
 
 import type { PressablePrimitiveProps } from "../types/pressable_primitive_props.js";
 
@@ -25,6 +25,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     ariaDisabled,
     ariaBusy,
     hitSlop,
+    expandHitTarget,
     role,
     ariaLabel,
     ariaLabelledBy,
@@ -128,6 +129,26 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     [style, surfaceVariables, flow],
   );
 
+  const context = useContext(VolouxContext);
+  const [size, setSize] = useState<{ readonly width: number; readonly height: number }>();
+  const growth = expandHitTarget === false || hitSlop !== undefined ? undefined : expandHitTarget;
+  const handleLayout = useCallback((event: LayoutChangeEvent): void => {
+    const { width, height } = event.nativeEvent.layout;
+    setSize((last) => (last?.width === width && last.height === height ? last : { width, height }));
+  }, []);
+  const touchSlop = useMemo(
+    () =>
+      growth === undefined || size === undefined
+        ? undefined
+        : PressablePrimitiveController.resolveNativeHitSlop({
+            expandHitTarget: growth,
+            size,
+            targetSize: context?.config.geometry.touchTargetMin ?? 44,
+            direction: context?.direction ?? "ltr",
+          }),
+    [context, growth, size],
+  );
+
   const accessibilityRole: AccessibilityRole | undefined = a11y.accessibilityRole;
 
   if (isPassive) {
@@ -147,12 +168,13 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       accessibilityRole={accessibilityRole}
       accessibilityState={a11y.accessibilityState}
       disabled={disabled === true}
-      hitSlop={hitSlop}
+      hitSlop={hitSlop ?? touchSlop}
       nativeID={id}
       onBlur={onBlur}
       onFocus={onFocus}
       onHoverIn={onHoverIn}
       onHoverOut={onHoverOut}
+      onLayout={growth === undefined ? undefined : handleLayout}
       onLongPress={onLongPress !== undefined ? handleLongPress : undefined}
       onPress={handlePress}
       onPressIn={onPressIn !== undefined ? handlePressIn : undefined}

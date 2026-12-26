@@ -490,7 +490,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                       <PressablePrimitive
                         ariaLabel={formatMessage(messages.removeItem, { label: opt.label })}
                         disabled={isDisabled}
-                        expandHitTarget
+                        expandHitTarget="end"
                         onKeyDown={(event) => {
                           if (event.key === "Backspace" || event.key === "Delete") {
                             event.preventDefault();

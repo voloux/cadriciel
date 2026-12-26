@@ -21,8 +21,10 @@ export interface PressablePrimitiveProps {
   /**
    * Lets a small control respond to presses around it: at least 24px across for a mouse, and
    * `geometryScale.touchTargetMin` for touch. Nothing moves, so use it where neighbors leave room.
+   * `"end"` keeps the side in front of the control as it is, for a button that follows a text, such
+   * as the one that removes a chip.
    */
-  readonly expandHitTarget?: boolean | undefined;
+  readonly expandHitTarget?: boolean | "end" | undefined;
   readonly role?: string | undefined;
   readonly ariaLabel?: string | undefined;
   readonly ariaLabelledBy?: string | undefined;

@@ -33,6 +33,11 @@ await describe("Chip", async () => {
 
     try {
       const trigger = view.getByTestId("filter-chip-trigger");
+      assert.equal(
+        view.getByTestId("filter-chip-remove").getAttribute("data-vx-hit-expand"),
+        "end",
+        "a press on the end of the label does not remove the chip",
+      );
       assert.equal(trigger.getAttribute("aria-pressed"), "true");
       assert.equal(view.getByTestId("filter-chip-check").getAttribute("aria-hidden"), "true");
 

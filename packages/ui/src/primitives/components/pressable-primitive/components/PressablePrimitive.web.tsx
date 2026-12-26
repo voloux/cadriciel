@@ -402,7 +402,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
   // tab index. So does every browser with a link whose address is gone because it is disabled.
   // An app's own element stays as it is, since it may be a label.
   const ownTabIndex = tabIndex ?? (render === undefined || isLink ? 0 : undefined);
-  const shouldExpandHitTarget = expandHitTarget === true || hitSlop !== undefined;
+  const hitExpansion = PressablePrimitiveController.resolveHitExpansion(expandHitTarget, hitSlop);
 
   const computedStyle: CSSProperties = useMemo(
     () =>
@@ -422,7 +422,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     "data-disabled": isEffectivelyDisabled ? "true" : undefined,
     "data-testid": testId,
     "data-vx-focus-ring": showDefaultFocusRing ? focusRing : undefined,
-    "data-vx-hit-expand": shouldExpandHitTarget ? "true" : undefined,
+    "data-vx-hit-expand": hitExpansion,
     "data-vx-pressable": showDefaultFocusRing ? "true" : undefined,
   };
 
