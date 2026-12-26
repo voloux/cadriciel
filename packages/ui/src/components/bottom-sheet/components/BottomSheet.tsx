@@ -217,13 +217,10 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
       gap: tokens.spacing["3"] ?? 12,
       borderEndStartRadius: 0,
       borderEndEndRadius: 0,
-      borderWidth: 0,
-      borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
-      borderTopStyle: "solid",
-      borderTopColor: BorderStyleResolver.resolveColor(
-        tokens,
-        schemeTokens,
-        schemeTokens.borderSubtle,
+      ...BorderStyleResolver.resolveEdge(
+        "Top",
+        BorderStyleResolver.resolveWidth(tokens),
+        BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderSubtle),
       ),
       overflow: "hidden",
       boxSizing: "border-box",

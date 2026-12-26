@@ -3,6 +3,14 @@ import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 /** Borders and dividers that components draw themselves, so that they match the brand's frames. */
 export class BorderStyleResolver {
+  static readonly #OTHER_SIDES = {
+    Top: ["Right", "Bottom", "Left"],
+    Right: ["Top", "Bottom", "Left"],
+    Bottom: ["Top", "Right", "Left"],
+    Left: ["Top", "Right", "Bottom"],
+    InlineStart: ["Top", "InlineEnd", "Bottom"],
+  } as const;
+
   /** Width of a border or a divider: the configured one, and never less than a hairline. */
   static resolveWidth(tokens: CompiledTokenSet): number {
     return Math.max(1, tokens.config.surface.border.width);
@@ -52,6 +60,26 @@ export class BorderStyleResolver {
       borderStyle: "solid",
       borderColor: BorderStyleResolver.resolveColor(tokens, schemeTokens, color),
     };
+  }
+
+  /**
+   * A line along one side of a component. The other sides are given one by one, because a side that
+   * stands after `borderWidth: 0` would also win over the `borderWidth` in the style of an app.
+   */
+  static resolveEdge(
+    side: "Top" | "Right" | "Bottom" | "Left" | "InlineStart",
+    width: number,
+    color: string,
+    line: "solid" | "dashed" = "solid",
+  ): PrimitiveStyle {
+    const edge: PrimitiveStyle = {};
+    for (const other of BorderStyleResolver.#OTHER_SIDES[side]) {
+      Reflect.set(edge, `border${other}Width`, 0);
+    }
+    Reflect.set(edge, `border${side}Width`, width);
+    Reflect.set(edge, `border${side}Style`, line);
+    Reflect.set(edge, `border${side}Color`, color);
+    return edge;
   }
 
   /**

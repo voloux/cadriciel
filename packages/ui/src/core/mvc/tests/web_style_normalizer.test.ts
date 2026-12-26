@@ -300,6 +300,21 @@ await describe("WebStyleNormalizer", async () => {
     );
   });
 
+  await it("puts a style on top of another one, where a repeated shorthand replaces the sides", () => {
+    const base = { borderWidth: 1, borderTopWidth: 4, color: "red", padding: 0 };
+    assert.deepEqual(
+      WebStyleNormalizer.layer(base, { borderWidth: 2, color: undefined, paddingLeft: 3 }),
+      { borderTopWidth: 4, borderWidth: 2, color: "red", padding: 0, paddingLeft: 3 },
+    );
+    assert.deepEqual(base, { borderWidth: 1, borderTopWidth: 4, color: "red", padding: 0 });
+
+    const layered = WebStyleNormalizer.normalize(
+      WebStyleNormalizer.layer(base, { borderWidth: 2 }),
+    );
+    assert.equal(layered.borderWidth, 2);
+    assert.equal(Object.hasOwn(layered, "borderTopWidth"), false);
+  });
+
   await it("sizes padded and bordered boxes with border-box and leaves other styles alone", () => {
     for (const style of [
       { padding: 8 },

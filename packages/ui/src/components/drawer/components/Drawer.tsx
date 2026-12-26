@@ -216,39 +216,10 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   );
 
   const panelStyle: PrimitiveStyle = useMemo(() => {
-    const edgeWidth = BorderStyleResolver.resolveWidth(tokens);
-    const edgeColor = BorderStyleResolver.resolveColor(
-      tokens,
-      schemeTokens,
-      schemeTokens.borderSubtle,
-    );
-    let edgeBorder: PrimitiveStyle;
-    if (layout.physicalSide === "left") {
-      edgeBorder = {
-        borderRightWidth: edgeWidth,
-        borderRightStyle: "solid",
-        borderRightColor: edgeColor,
-      };
-    } else if (layout.physicalSide === "right") {
-      edgeBorder = {
-        borderLeftWidth: edgeWidth,
-        borderLeftStyle: "solid",
-        borderLeftColor: edgeColor,
-      };
-    } else if (layout.physicalSide === "top") {
-      edgeBorder = {
-        borderBottomWidth: edgeWidth,
-        borderBottomStyle: "solid",
-        borderBottomColor: edgeColor,
-      };
-    } else {
-      edgeBorder = {
-        borderTopWidth: edgeWidth,
-        borderTopStyle: "solid",
-        borderTopColor: edgeColor,
-      };
-    }
-
+    // The line runs along the edge that faces the page.
+    const edge = ({ left: "Right", right: "Left", top: "Bottom", bottom: "Top" } as const)[
+      layout.physicalSide
+    ];
     const base: PrimitiveStyle = {
       width: "100%",
       height: "100%",
@@ -256,8 +227,11 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       flexDirection: "column",
       gap: tokens.spacing["4"] ?? 16,
       overflow: "hidden",
-      borderWidth: 0,
-      ...edgeBorder,
+      ...BorderStyleResolver.resolveEdge(
+        edge,
+        BorderStyleResolver.resolveWidth(tokens),
+        BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderSubtle),
+      ),
       boxSizing: "border-box",
     };
     if (props.style !== undefined) {

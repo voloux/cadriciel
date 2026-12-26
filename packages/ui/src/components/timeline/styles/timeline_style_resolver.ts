@@ -25,10 +25,10 @@ export class TimelineStyleResolver extends BaseStyleResolver<
       display: "flex",
       flexDirection: options.isHorizontal ? "row" : "column",
       alignItems: options.isHorizontal ? "flex-start" : "stretch",
-      gap: 0,
+      columnGap: 0,
       // Steps without room for their words go on in the next row.
       flexWrap: options.isHorizontal ? "wrap" : undefined,
-      rowGap: options.isHorizontal ? options.rowGap : undefined,
+      rowGap: options.isHorizontal ? options.rowGap : 0,
       margin: 0,
       padding: 0,
       fontFamily: options.fontFamily,

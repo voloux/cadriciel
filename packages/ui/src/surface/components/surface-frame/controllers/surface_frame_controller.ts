@@ -125,7 +125,7 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
 
     if (extraStyle !== undefined) {
       const baseBgImage = style.backgroundImage;
-      const merged = SurfaceFrameController.#assignDefinedEntries(style, extraStyle);
+      const merged: CSSProperties = WebStyleNormalizer.layer(style, extraStyle);
       if (
         typeof baseBgImage === "string" &&
         baseBgImage.length > 0 &&
@@ -485,20 +485,6 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
       );
     }
     return parts.join(", ");
-  }
-
-  static #assignDefinedEntries(
-    target: CSSProperties,
-    extraStyle: CSSProperties | Record<string, unknown>,
-  ): CSSProperties {
-    const definedEntries: Record<string, unknown> = {};
-    const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(extraStyle);
-    for (const [key, value] of entries) {
-      if (value !== undefined) {
-        definedEntries[key] = value;
-      }
-    }
-    return Object.assign(target, definedEntries);
   }
 
   handlePointerEnter(

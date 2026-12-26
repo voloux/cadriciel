@@ -39,16 +39,17 @@ export class TopAppBarStyleResolver {
       zIndex: options.isSticky ? options.config.layout.zIndex.sticky : undefined,
       width: "100%",
       boxSizing: "border-box",
-      borderWidth: 0,
-      borderBottomWidth: options.isScrolled ? BorderStyleResolver.resolveWidth(options.tokens) : 0,
-      borderStyle: options.isScrolled ? "solid" : undefined,
-      borderBottomColor: options.isScrolled
-        ? BorderStyleResolver.resolveColor(
-            options.tokens,
-            options.schemeTokens,
-            options.schemeTokens.borderSubtle,
-          )
-        : "transparent",
+      ...BorderStyleResolver.resolveEdge(
+        "Bottom",
+        options.isScrolled ? BorderStyleResolver.resolveWidth(options.tokens) : 0,
+        options.isScrolled
+          ? BorderStyleResolver.resolveColor(
+              options.tokens,
+              options.schemeTokens,
+              options.schemeTokens.borderSubtle,
+            )
+          : "transparent",
+      ),
       transition: transitionValue,
     };
 

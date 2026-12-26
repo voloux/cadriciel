@@ -101,13 +101,13 @@ export function Banner(props: BannerProps): ReactElement | null {
       gap: (hasAction ? tokens.spacing["2"] : tokens.spacing["3"]) ?? 8,
       paddingInline: tokens.spacing["4"] ?? 16,
       paddingBlock: tokens.spacing["3"] ?? 12,
-      borderWidth: 0,
-      borderBottomWidth: BorderStyleResolver.resolveWidth(tokens),
-      borderBottomStyle: "solid",
-      borderBottomColor:
+      ...BorderStyleResolver.resolveEdge(
+        "Bottom",
+        BorderStyleResolver.resolveWidth(tokens),
         emphasis === "solid"
           ? "transparent"
           : BorderStyleResolver.resolveColor(tokens, schemeTokens, ramp.step6),
+      ),
       boxShadow: "none",
       boxSizing: "border-box",
     };

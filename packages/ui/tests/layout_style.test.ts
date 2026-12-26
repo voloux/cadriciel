@@ -9,18 +9,25 @@ import {
   Alert,
   AudioPlayer,
   Banner,
+  Blockquote,
+  BottomSheet,
   Button,
   ButtonGroup,
   Card,
   Chip,
   CopyButton,
+  Divider,
+  Drawer,
   EmptyState,
   HoldToConfirmButton,
   IconButton,
   Image,
   InlineCode,
   StatCard,
+  StickyHeader,
+  Timeline,
   ToggleButton,
+  TopAppBar,
   VolouxProvider,
 } from "../dist/index.js";
 
@@ -71,6 +78,25 @@ const OTHERS: Readonly<Record<string, Render>> = {
     createElement(Image, { src: "/a.jpg", alt: "A lake", onPress: press, style }),
 };
 
+/** Components with a line along one side only. */
+const EDGED: Readonly<Record<string, Render>> = {
+  Banner: (style) => createElement(Banner, { title: "Maintenance", style }),
+  Blockquote: (style) => createElement(Blockquote, { style }, "Less is more."),
+  BottomSheet: (style) =>
+    createElement(BottomSheet, { defaultOpen: true, title: "Sheet", style }, "Text"),
+  Divider: (style) => createElement(Divider, { style }),
+  "vertical Divider": (style) => createElement(Divider, { orientation: "vertical", style }),
+  StickyHeader: (style) => createElement(StickyHeader, { style }, "Title"),
+  TopAppBar: (style) => createElement(TopAppBar, { title: "Inbox", style }),
+  ...Object.fromEntries(
+    (["start", "end", "top", "bottom"] as const).map((side) => [
+      `Drawer at the ${side}`,
+      (style: PrimitiveStyle): ReactElement =>
+        createElement(Drawer, { defaultOpen: true, side, title: "Menu", style }, "Text"),
+    ]),
+  ),
+};
+
 /** Renders the element as the only item of a row, and hands over its outermost box. */
 function withOutermostBox(element: ReactElement, inspect: (box: HTMLElement) => void): void {
   const view = DomTestController.renderWeb(
@@ -97,6 +123,12 @@ function withOutermostBox(element: ReactElement, inspect: (box: HTMLElement) => 
 
 function listInside(box: HTMLElement): readonly HTMLElement[] {
   return [...box.querySelectorAll<HTMLElement>("*")];
+}
+
+function readBorders(element: HTMLElement): readonly string[] {
+  return ["top", "right", "bottom", "left"].map((side) =>
+    element.style.getPropertyValue(`border-${side}-width`),
+  );
 }
 
 await describe("layout styles", async () => {
@@ -126,6 +158,42 @@ await describe("layout styles", async () => {
           assert.ok(element.parentElement !== null);
           element = element.parentElement;
         }
+      });
+    }
+  });
+
+  await it("replace every side of a component that they name together", () => {
+    for (const [name, render] of Object.entries(EDGED)) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated", motion: { reducedMotion: "instant" } } },
+          render({ borderWidth: 5 }),
+        ),
+      );
+      try {
+        const framed = [...globalThis.document.querySelectorAll<HTMLElement>("*")].filter(
+          (element) => readBorders(element).includes("5px"),
+        );
+        assert.deepEqual(framed.map(readBorders), [["5px", "5px", "5px", "5px"]], name);
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
+  await it("set the distance between the steps of a timeline", () => {
+    const items = [
+      { id: "a", title: "Ordered" },
+      { id: "b", title: "Shipped" },
+    ];
+    for (const orientation of ["horizontal", "vertical"] as const) {
+      const element = createElement(Timeline, { items, orientation, style: { gap: 7 } });
+      withOutermostBox(element, (box) => {
+        const distances = ["gap", "row-gap", "column-gap"].map((name) =>
+          box.style.getPropertyValue(name),
+        );
+        assert.deepEqual(distances, ["7px", "", ""], orientation);
       });
     }
   });

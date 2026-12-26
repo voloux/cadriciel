@@ -1,6 +1,10 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
 
-import { FontWeightStyleResolver, UiLabelStyleResolver } from "../../../shared/index.js";
+import {
+  BorderStyleResolver,
+  FontWeightStyleResolver,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
@@ -27,10 +31,7 @@ export class BlockquoteStyleResolver extends BaseStyleResolver<
       paddingInlineStart: padInlineStart,
       paddingInlineEnd: tokens.spacing["2"] ?? 8,
       paddingBlock: padBlock,
-      borderWidth: 0,
-      borderInlineStartWidth: accentBorderWidth,
-      borderInlineStartStyle: "solid",
-      borderInlineStartColor: accentColor,
+      ...BorderStyleResolver.resolveEdge("InlineStart", accentBorderWidth, accentColor),
       backgroundColor: "transparent",
       display: "flex",
       flexDirection: "column",

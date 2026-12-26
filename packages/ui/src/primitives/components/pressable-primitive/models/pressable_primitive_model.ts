@@ -1,4 +1,4 @@
-import { BaseModel } from "@voloux/ui/core";
+import { BaseModel, WebStyleNormalizer } from "@voloux/ui/core";
 
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { PressablePrimitiveState } from "../types/pressable_primitive_state.js";
@@ -61,7 +61,7 @@ export class PressablePrimitiveModel extends BaseModel<PressablePrimitiveState> 
       base.outline = "none";
     }
     if (style !== undefined) {
-      const merged: Record<string, unknown> = { ...base, ...style };
+      const merged = WebStyleNormalizer.layer(base, style);
       if (
         typeof style.lineHeight === "number" &&
         style.lineHeight > PressablePrimitiveModel.MAX_UNITLESS_LINE_HEIGHT

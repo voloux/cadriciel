@@ -100,6 +100,22 @@ export class WebStyleNormalizer extends BaseStyleResolver<CSSProperties, CSSProp
   }
 
   /**
+   * `style` on top of `base`. A key of both stands where `style` has it: at its old place, a
+   * shorthand such as `borderWidth` would lose to a side that `base` gives after it. Entries that
+   * are `undefined` change nothing.
+   */
+  static layer(base: object, style: object): Record<string, unknown> {
+    const out: Record<string, unknown> = { ...base };
+    for (const [key, value] of Object.entries(style)) {
+      if (value !== undefined) {
+        Reflect.deleteProperty(out, key);
+        out[key] = value;
+      }
+    }
+    return out;
+  }
+
+  /**
    * The padding on the top, right, bottom, and left of a box, whatever names a style gives them.
    * Sides that it does not mention are `undefined`.
    */
