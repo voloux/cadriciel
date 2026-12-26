@@ -98,6 +98,35 @@ function setInputValue(element: HTMLElement, nextValue: string): void {
   }
 }
 
+/** What a picker reports for a typed text that is left with Tab, and what its text box shows then. */
+function typeInto(showAlpha: boolean, text: string): readonly string[] {
+  const seen: string[] = [];
+  const view = renderPicker(
+    createElement(ColorPicker, {
+      defaultValue: "#111827",
+      showAlpha,
+      testId: "picker",
+      onChange: (hex: string) => {
+        seen.push(hex);
+      },
+    }),
+  );
+  try {
+    const input = view.getByTestId("picker-hex-input");
+    assert.ok(input instanceof HTMLInputElement);
+    act(() => {
+      input.focus();
+    });
+    setInputValue(input, text);
+    act(() => {
+      input.blur();
+    });
+    return [...seen, input.value];
+  } finally {
+    view.unmount();
+  }
+}
+
 await describe("ColorPicker", async () => {
   await it("selects swatches, steps OKLCH sliders, and computes live contrast", () => {
     const observed: string[] = [];
@@ -414,6 +443,13 @@ await describe("ColorPicker", async () => {
     } finally {
       view.unmount();
     }
+  });
+
+  await it("takes the alpha of a typed color only with an alpha slider", () => {
+    assert.deepEqual(typeInto(false, "#f008"), ["#ff0000", "#ff0000"]);
+    assert.deepEqual(typeInto(false, "#ff000088"), ["#ff0000", "#ff0000"]);
+    assert.deepEqual(typeInto(true, "#f008"), ["#ff000088", "#ff000088"]);
+    assert.deepEqual(typeInto(true, "#ff000088"), ["#ff000088", "#ff000088"]);
   });
 
   await it("paints each place of the hue slider in the hue that it chooses", () => {

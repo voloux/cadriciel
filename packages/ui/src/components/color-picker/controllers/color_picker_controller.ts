@@ -284,12 +284,19 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
   handleHexChange(nextText: string, onTactile?: () => void): void {
     const trimmed = nextText.trim();
     const digitCount = trimmed.replace("#", "").length;
-    const hex = digitCount === 6 || digitCount === 8 ? toHexColor(trimmed) : null;
+    const hex = digitCount === 6 || digitCount === 8 ? this.#readTypedColor(trimmed) : null;
     if (hex !== null) {
       this.#committedHexDraft = trimmed;
       this.commitHex(hex, onTactile);
     }
     this.model.setHexDraft(nextText);
+  }
+
+  /** Without the alpha slider, typed colors are opaque like those of the other sliders. */
+  #readTypedColor(text: string): string | null {
+    const { currentHex, showAlpha } = this.getState();
+    const hex = toHexColor(text);
+    return showAlpha || hex === currentHex ? hex : (hex?.slice(0, 7) ?? null);
   }
 
   handleHexFocus(focusVisible: boolean): void {
@@ -304,7 +311,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     const isUnchanged =
       trimmed.toLowerCase() === state.currentHex.toLowerCase() ||
       trimmed === this.#committedHexDraft;
-    const hex = isUnchanged ? null : toHexColor(trimmed);
+    const hex = isUnchanged ? null : this.#readTypedColor(trimmed);
     if (hex !== null) {
       this.commitHex(hex, onTactile);
     } else {
