@@ -77,6 +77,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     maxDate: props.maxDate,
     disabledDates: props.disabledDates,
     todayDate: props.todayDate,
+    timeZone: resolvedTimeZone,
   };
 
   const [_temporalSnapshot, controller] = useMvcController<TemporalState, DatePickerController>(

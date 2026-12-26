@@ -14,13 +14,14 @@ export class DatePickerModel extends TemporalModel {
   #maxDate: string | undefined;
   #disabledDates: ReadonlySet<string>;
   #todayDateOverride: string | undefined;
+  #timeZone: string | undefined;
 
   constructor(options: DatePickerModelOptions = {}) {
     const isControlled = options.value !== undefined;
     const uncontrolledValue = options.defaultValue ?? null;
     const committedValue = isControlled ? (options.value ?? null) : uncontrolledValue;
     const initialParsed = parseIsoDate(committedValue);
-    const todayIso = resolveTodayIso(options.todayDate);
+    const todayIso = resolveTodayIso(options.todayDate, options.timeZone);
     const parsedToday = parseIsoDate(todayIso);
     const viewYear = initialParsed?.year ?? parsedToday?.year ?? new Date().getFullYear();
     const viewMonth = initialParsed?.month ?? parsedToday?.month ?? new Date().getMonth();
@@ -56,6 +57,7 @@ export class DatePickerModel extends TemporalModel {
     this.#maxDate = options.maxDate;
     this.#disabledDates = new Set<string>(options.disabledDates ?? []);
     this.#todayDateOverride = options.todayDate;
+    this.#timeZone = options.timeZone;
 
     this.syncStateSilent(() => initialState);
   }
@@ -79,7 +81,8 @@ export class DatePickerModel extends TemporalModel {
 
   syncOptions(options: DatePickerModelOptions): void {
     const prev = this.#pickerState;
-    const prevTodayOverride = this.#todayDateOverride;
+    const isTodayStable =
+      this.#todayDateOverride === options.todayDate && this.#timeZone === options.timeZone;
 
     this.#isControlled = options.value !== undefined;
     this.#controlledValue = options.value;
@@ -87,12 +90,14 @@ export class DatePickerModel extends TemporalModel {
     this.#maxDate = options.maxDate;
     this.#disabledDates = new Set<string>(options.disabledDates ?? []);
     this.#todayDateOverride = options.todayDate;
+    this.#timeZone = options.timeZone;
 
     const committedValue = this.#isControlled
       ? (this.#controlledValue ?? null)
       : this.#uncontrolledValue;
-    const todayIso =
-      prevTodayOverride === options.todayDate ? prev.todayIso : resolveTodayIso(options.todayDate);
+    const todayIso = isTodayStable
+      ? prev.todayIso
+      : resolveTodayIso(options.todayDate, options.timeZone);
 
     if (prev.selectedIso === committedValue && prev.todayIso === todayIso) {
       return;

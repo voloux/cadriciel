@@ -30,7 +30,7 @@ export function Example() {
 | `firstDayOfWeek`    | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6`         | `config.defaults.date.firstDayOfWeek` | Zero-based starting weekday index (`0` for Sunday through `6` for Saturday) |
 | `locale`            | `string`                                  | `contextLocale`                       | BCP 47 locale tag overriding the active i18n provider locale                |
 | `calendar`          | `string`                                  | `config.defaults.date.calendar`       | Calendar system identifier passed to `Intl.DateTimeFormat`                  |
-| `timeZone`          | `string`                                  | `config.defaults.date.timeZone`       | IANA time zone identifier passed to date formatters                         |
+| `timeZone`          | `string`                                  | `config.defaults.date.timeZone`       | IANA time zone that decides which day is today                              |
 | `minDate`           | `string`                                  | `undefined`                           | Earliest selectable ISO date (`YYYY-MM-DD`)                                 |
 | `maxDate`           | `string`                                  | `undefined`                           | Latest selectable ISO date (`YYYY-MM-DD`)                                   |
 | `disabledDates`     | `readonly string[]`                       | `undefined`                           | List of ISO date strings blocked from selection                             |

@@ -64,6 +64,7 @@ export function Calendar(props: CalendarProps): ReactElement {
     defaultView: props.defaultView,
     firstDayOfWeek,
     todayDate: props.todayDate,
+    timeZone: props.timeZone ?? config.defaults.date.timeZone,
     minDate: props.minDate,
     maxDate: props.maxDate,
     disabledDates: props.disabledDates,

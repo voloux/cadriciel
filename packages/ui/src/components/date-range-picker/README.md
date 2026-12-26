@@ -30,7 +30,7 @@ export function Example() {
 | `firstDayOfWeek` | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6`   | `undefined`                     | Zero-based starting weekday index (`0` for Sunday through `6` for Saturday) |
 | `locale`         | `string`                            | `contextLocale`                 | BCP 47 locale tag overriding the active i18n provider locale                |
 | `calendar`       | `string`                            | `config.defaults.date.calendar` | Calendar system identifier passed to `Intl.DateTimeFormat`                  |
-| `timeZone`       | `string`                            | `config.defaults.date.timeZone` | IANA time zone identifier passed to date formatters                         |
+| `timeZone`       | `string`                            | `config.defaults.date.timeZone` | IANA time zone that decides which day is today                              |
 | `disabled`       | `boolean`                           | `undefined`                     | Disables interaction and applies muted visual styling when `true`           |
 | `readOnly`       | `boolean`                           | `undefined`                     | Prevents edits while keeping value focusable and selectable                 |
 | `ariaLabel`      | `string`                            | `undefined`                     | Accessible label exposed to assistive technologies                          |

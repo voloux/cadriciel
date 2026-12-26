@@ -21,12 +21,13 @@ export class DateRangePickerModel extends TemporalModel {
   #minDate: string | undefined;
   #maxDate: string | undefined;
   #referenceDate: string | undefined;
+  #timeZone: string | undefined;
 
   constructor(options: DateRangePickerModelOptions = {}) {
     const isControlled = options.value !== undefined;
     const uncontrolledRange = options.defaultValue ?? { start: null, end: null };
     const range = isControlled ? (options.value ?? { start: null, end: null }) : uncontrolledRange;
-    const todayIso = resolveTodayIso(options.referenceDate);
+    const todayIso = resolveTodayIso(options.referenceDate, options.timeZone);
     // Without a selection, the months start at today, or at the nearest day that can be chosen.
     const initialYm = resolveInitialYearMonth(
       undefined,
@@ -77,6 +78,7 @@ export class DateRangePickerModel extends TemporalModel {
     this.#minDate = options.minDate;
     this.#maxDate = options.maxDate;
     this.#referenceDate = options.referenceDate;
+    this.#timeZone = options.timeZone;
 
     this.syncStateSilent(() => initialState);
   }
@@ -128,21 +130,22 @@ export class DateRangePickerModel extends TemporalModel {
 
   syncOptions(options: DateRangePickerModelOptions): void {
     const prev = this.#rangeState;
-    const prevReference = this.#referenceDate;
+    const isTodayStable =
+      this.#referenceDate === options.referenceDate && this.#timeZone === options.timeZone;
 
     this.#isControlled = options.value !== undefined;
     this.#controlledRange = options.value;
     this.#minDate = options.minDate;
     this.#maxDate = options.maxDate;
     this.#referenceDate = options.referenceDate;
+    this.#timeZone = options.timeZone;
 
     const range = this.#isControlled
       ? (this.#controlledRange ?? { start: null, end: null })
       : this.#uncontrolledRange;
-    const todayIso =
-      prevReference === options.referenceDate
-        ? prev.todayIso
-        : resolveTodayIso(options.referenceDate);
+    const todayIso = isTodayStable
+      ? prev.todayIso
+      : resolveTodayIso(options.referenceDate, options.timeZone);
 
     if (
       prev.range.start === range.start &&

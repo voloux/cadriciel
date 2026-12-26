@@ -300,6 +300,34 @@ await describe("DatePicker", async () => {
     }
   });
 
+  await it("takes today from the time zone of the configuration", (context) => {
+    context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 31, 11, 30) });
+    const changes: Array<string | null> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { defaults: { date: { timeZone: "Pacific/Kiritimati" } } } },
+        createElement(DatePicker, {
+          testId: "zone",
+          onChange: (next) => {
+            changes.push(next);
+          },
+        }),
+      ),
+    );
+    try {
+      act(() => {
+        tree.getByTestId("zone-trigger").click();
+      });
+      act(() => {
+        tree.getByTestId("zone-today").click();
+      });
+      assert.deepEqual(changes, ["2027-01-01"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("offers no shortcut to a day outside of its limits", () => {
     const tree = DomTestController.renderWeb(
       createElement(

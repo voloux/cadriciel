@@ -29,7 +29,7 @@ export function Example() {
 | `firstDayOfWeek` | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6`                                   | `undefined`                      | Zero-based starting weekday index (`0` for Sunday through `6` for Saturday) |
 | `locale`         | `string`                                                            | `contextLocale`                  | BCP 47 locale tag overriding the active i18n provider locale                |
 | `calendar`       | `string`                                                            | `config.defaults.date.calendar`  | Calendar system identifier passed to `Intl.DateTimeFormat`                  |
-| `timeZone`       | `string`                                                            | `config.defaults.date.timeZone`  | IANA time zone identifier passed to date formatters                         |
+| `timeZone`       | `string`                                                            | `config.defaults.date.timeZone`  | IANA time zone that decides which day is today                              |
 | `segmented`      | `boolean`                                                           | `config.defaults.date.segmented` | Enables segmented spinbutton date entry fields                              |
 | `placeholder`    | `string`                                                            | `"YYYY-MM-DD"`                   | Hint text shown while the input value is empty                              |
 | `todayDate`      | `string`                                                            | `undefined`                      | Deterministic ISO date override for highlighting today                      |

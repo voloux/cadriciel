@@ -12,7 +12,10 @@ import {
   CalendarController,
   CalendarLocaleFormatter,
   CalendarModel,
+  resolveTodayIso,
 } from "../../../../dist/components/calendar/index.js";
+
+import type { ReactElement } from "react";
 
 function orderOf(locale: string): string {
   return CalendarLocaleFormatter.resolveDateSegmentOrder(locale).join(" ");
@@ -56,6 +59,14 @@ function readJanuary(locale: string, timeZone: string | undefined): readonly str
     const start = html.indexOf(`data-testid="zoned-${part}"`);
     return /^[^>]*>(?:<[^>]*>)*([^<]*)/u.exec(html.slice(start))?.[1] ?? "";
   });
+}
+
+function newYearIn(timeZone: string): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { defaults: { date: { timeZone } } } },
+    createElement(Calendar, { defaultValue: "2026-12-31", testId: "zone" }),
+  );
 }
 
 /** The day that has the focus after a key was pressed on another one. */
@@ -395,6 +406,25 @@ await describe("Calendar", async () => {
     for (const timeZone of [undefined, "UTC", "Pacific/Pago_Pago", "Pacific/Auckland"]) {
       assert.deepEqual(readJanuary("en-US", timeZone), ["January 2026", "1", "15", "31"]);
       assert.deepEqual(readJanuary("de-DE", timeZone), ["Januar 2026", "1", "15", "31"]);
+    }
+  });
+
+  await it("takes today from the time zone of the configuration", (context) => {
+    context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 31, 11, 30) });
+    assert.equal(resolveTodayIso(undefined, "Pacific/Kiritimati"), "2027-01-01");
+    assert.equal(resolveTodayIso(undefined, "Pacific/Pago_Pago"), "2026-12-31");
+    assert.equal(resolveTodayIso("2026-03-15", "Pacific/Kiritimati"), "2026-03-15");
+    assert.equal(resolveTodayIso(undefined, "Nowhere"), resolveTodayIso(undefined));
+
+    const tree = DomTestController.renderWeb(newYearIn("Pacific/Kiritimati"));
+    const readToday = (): string | null | undefined =>
+      tree.query('[aria-current="date"]')?.getAttribute("data-testid");
+    try {
+      assert.equal(readToday(), "zone-day-2027-01-01");
+      tree.rerender(newYearIn("Pacific/Pago_Pago"));
+      assert.equal(readToday(), "zone-day-2026-12-31");
+    } finally {
+      tree.unmount();
     }
   });
 

@@ -37,12 +37,13 @@ export class CalendarModel extends TemporalModel {
   #rangeEnd: string | null | undefined;
   #hoverDate: string | null | undefined;
   #todayDateOverride: string | undefined;
+  #timeZone: string | undefined;
 
   constructor(options: CalendarModelOptions) {
     const isSelectedControlled = options.value !== undefined;
     const uncontrolledSelected = options.defaultValue ?? null;
     const selectedDate = isSelectedControlled ? (options.value ?? null) : uncontrolledSelected;
-    const todayIso = resolveTodayIso(options.todayDate);
+    const todayIso = resolveTodayIso(options.todayDate, options.timeZone);
     // Without a selection, the calendar starts at today, or at the nearest day that can be chosen.
     const startIso = clampIsoDate(todayIso, options.minDate, options.maxDate);
     const initialYm = resolveInitialYearMonth(options.year, options.month, selectedDate, startIso);
@@ -123,6 +124,7 @@ export class CalendarModel extends TemporalModel {
     this.#rangeEnd = options.rangeEnd;
     this.#hoverDate = options.hoverDate;
     this.#todayDateOverride = options.todayDate;
+    this.#timeZone = options.timeZone;
 
     this.syncStateSilent(() => initialCalendarState);
   }
@@ -210,7 +212,8 @@ export class CalendarModel extends TemporalModel {
     const prevRangeStart = this.#rangeStart;
     const prevRangeEnd = this.#rangeEnd;
     const prevHoverDate = this.#hoverDate;
-    const prevTodayOverride = this.#todayDateOverride;
+    const isTodayStable =
+      this.#todayDateOverride === options.todayDate && this.#timeZone === options.timeZone;
 
     this.#isSelectedControlled = options.value !== undefined;
     this.#controlledValue = options.value;
@@ -226,9 +229,11 @@ export class CalendarModel extends TemporalModel {
     this.#rangeEnd = options.rangeEnd;
     this.#hoverDate = options.hoverDate;
     this.#todayDateOverride = options.todayDate;
+    this.#timeZone = options.timeZone;
 
-    const todayIso =
-      prevTodayOverride === options.todayDate ? prev.todayIso : resolveTodayIso(options.todayDate);
+    const todayIso = isTodayStable
+      ? prev.todayIso
+      : resolveTodayIso(options.todayDate, options.timeZone);
     const selectedDate = this.#isSelectedControlled
       ? (this.#controlledValue ?? null)
       : this.#uncontrolledSelected;

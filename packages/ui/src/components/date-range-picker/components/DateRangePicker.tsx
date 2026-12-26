@@ -58,6 +58,7 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
     value: props.value,
     defaultValue: props.defaultValue,
     referenceDate: props.referenceDate,
+    timeZone: resolvedTimeZone,
     minDate: props.minDate,
     maxDate: props.maxDate,
   };
@@ -80,8 +81,8 @@ export function DateRangePicker(props: DateRangePickerProps): ReactElement {
   const isCompact = isNarrowContainer || (breakpoint.width > 0 && breakpoint.isBelow("md"));
 
   const presets = useMemo(
-    () => props.presets ?? buildDefaultRangePresets(props.referenceDate),
-    [props.presets, props.referenceDate],
+    () => props.presets ?? buildDefaultRangePresets(state.todayIso),
+    [props.presets, state.todayIso],
   );
 
   const onChange = useFormFieldChange(props.onChange);

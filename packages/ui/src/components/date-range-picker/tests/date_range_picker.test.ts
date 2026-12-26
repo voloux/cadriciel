@@ -177,6 +177,37 @@ await describe("DateRangePicker", async () => {
     assert.equal(controller.getState().rightTitle, "May 2026");
   });
 
+  await it("counts its presets from today in the time zone of the configuration", (context) => {
+    context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 31, 11, 30) });
+    const updates: DateRangeValue[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { defaults: { date: { timeZone: "Pacific/Kiritimati" } } } },
+        createElement(DateRangePicker, {
+          testId: "zone",
+          onChange: (next) => {
+            updates.push(next);
+          },
+        }),
+      ),
+    );
+    try {
+      act(() => {
+        tree.getByTestId("zone-preset-last-7-days").click();
+      });
+      act(() => {
+        tree.getByTestId("zone-today").click();
+      });
+      assert.deepEqual(updates, [
+        { start: "2026-12-26", end: "2027-01-01" },
+        { start: "2027-01-01", end: "2027-01-01" },
+      ]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("offers the part of a preset that its limits allow", () => {
     const updates: DateRangeValue[] = [];
     const tree = DomTestController.renderWeb(
