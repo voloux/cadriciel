@@ -31,7 +31,7 @@ export class SpacingValueResolver {
     if (typeof resolved !== "string") {
       return resolved;
     }
-    const pixels = /^(\d+(?:\.\d+)?)px$/.exec(resolved.trim())?.[1];
+    const pixels = /^((?:\d*\.)?\d+)px$/.exec(resolved.trim())?.[1];
     return pixels === undefined ? undefined : Number(pixels);
   }
 }

@@ -164,7 +164,7 @@ await describe("@voloux/ui/config schema contract", async () => {
   });
 
   await it("accepts only lengths it can calculate with as component radii", () => {
-    for (const valid of ["0", "8", "8px", "0.5rem", "12.5px"]) {
+    for (const valid of ["0", "8", "8px", "0.5rem", ".5rem", "12.5px"]) {
       assert.deepEqual(radiusIssues(valid), [], valid);
     }
     for (const invalid of ["50%", "var(--radius)", "-4px", "large", "8em", ""]) {

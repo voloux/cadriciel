@@ -137,6 +137,8 @@ await describe("NativeTextStyleResolver", async () => {
     assert.equal(NativeTextStyleResolver.parsePixels("1.5rem"), 24);
     assert.equal(NativeTextStyleResolver.parsePixels("12px"), 12);
     assert.equal(NativeTextStyleResolver.parsePixels("-4"), -4);
+    assert.equal(NativeTextStyleResolver.parsePixels(".875rem"), 14);
+    assert.equal(NativeTextStyleResolver.parsePixels("-.5px"), -0.5);
     assert.equal(NativeTextStyleResolver.parsePixels("50%"), undefined);
     assert.equal(NativeTextStyleResolver.parsePixels(Number.NaN), undefined);
   });

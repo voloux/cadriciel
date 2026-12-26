@@ -7,6 +7,7 @@ export { validPresets } from "./constants/valid_presets.js";
 export { ConfigController } from "./controllers/config_controller.js";
 export { ConfigModel } from "./models/config_model.js";
 export { ConfigSchemaModel } from "./models/config_schema_model.js";
+export { ColorInputParser } from "./utils/color_input_parser.js";
 
 export type { ColorAxisConfig } from "./types/color_axis_config.js";
 export type { ColorInput } from "./types/color_input.js";

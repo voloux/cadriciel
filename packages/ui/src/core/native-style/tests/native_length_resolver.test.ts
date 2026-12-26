@@ -12,6 +12,7 @@ await describe("NativeLengthResolver", async () => {
     assert.equal(NativeLengthResolver.resolve("10svw", PHONE), 40);
     assert.equal(NativeLengthResolver.resolve("10vmin", PHONE), 40);
     assert.equal(NativeLengthResolver.resolve("10vmax", PHONE), 80);
+    assert.equal(NativeLengthResolver.resolve(".5vw", PHONE), 2);
     assert.equal(NativeLengthResolver.resolve("50vh"), undefined);
   });
 

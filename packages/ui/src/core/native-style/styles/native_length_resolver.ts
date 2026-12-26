@@ -10,7 +10,7 @@ export class NativeLengthResolver {
   static readonly #WIDTH = "--vx-viewport-width";
   static readonly #HEIGHT = "--vx-viewport-height";
   static readonly #FUNCTION = /^(calc|min|max)\((.*)\)$/iu;
-  static readonly #VIEWPORT_LENGTH = /^(-?\d+(?:\.\d+)?)(?:[dsl]?(v[whib])|(vmin|vmax))$/iu;
+  static readonly #VIEWPORT_LENGTH = /^(-?(?:\d*\.)?\d+)(?:[dsl]?(v[whib])|(vmin|vmax))$/iu;
 
   /** The size of the window in the `variables` that every native style resolver takes. */
   static buildVariables(viewport: NativeViewport): Readonly<Record<string, string>> {

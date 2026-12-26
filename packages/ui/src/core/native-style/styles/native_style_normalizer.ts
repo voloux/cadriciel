@@ -203,13 +203,13 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
   ]);
   static readonly #OFFSET = /^(?:top|right|bottom|left|inset.*)$/u;
 
-  static readonly #NUMBER = /^-?\d+(?:\.\d+)?$/;
+  static readonly #NUMBER = /^-?(?:\d*\.)?\d+$/;
   /** As good as nothing for React Native, but still enough to shrink an item. */
   static readonly #LEAST_SHRINK = 5e-5;
-  static readonly #PERCENT = /^-?\d+(?:\.\d+)?%$/;
+  static readonly #PERCENT = /^-?(?:\d*\.)?\d+%$/;
   /** Lengths relative to the viewport, the font, or the smallest content. */
   static readonly #UNKNOWN_LENGTH =
-    /^(?:min-content|-?\d+(?:\.\d+)?(?:[dsl]?v[hwib]|vmin|vmax|cq[whib]|ch|em|ex|cap|ic|lh))$/i;
+    /^(?:min-content|-?(?:\d*\.)?\d+(?:[dsl]?v[hwib]|vmin|vmax|cq[whib]|ch|em|ex|cap|ic|lh))$/i;
   static readonly #UNKNOWN_FUNCTION =
     /^(?:calc|min|max|clamp|env|var|anchor|anchor-size|oklch|oklab|lch|lab|color|color-mix|light-dark)\(/i;
   static readonly #CSS_KEYWORD = /^(?:inherit|initial|unset|currentcolor)$/i;

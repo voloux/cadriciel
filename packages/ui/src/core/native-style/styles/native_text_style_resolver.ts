@@ -45,10 +45,10 @@ export class NativeTextStyleResolver {
     "textTransform",
   ]);
 
-  static readonly #PIXELS = /^(-?\d+(?:\.\d+)?)(?:px)?$/i;
-  static readonly #EM = /^(-?\d+(?:\.\d+)?)em$/i;
-  static readonly #REM = /^(-?\d+(?:\.\d+)?)rem$/i;
-  static readonly #PERCENT = /^(-?\d+(?:\.\d+)?)%$/;
+  static readonly #PIXELS = /^(-?(?:\d*\.)?\d+)(?:px)?$/i;
+  static readonly #EM = /^(-?(?:\d*\.)?\d+)em$/i;
+  static readonly #REM = /^(-?(?:\d*\.)?\d+)rem$/i;
+  static readonly #PERCENT = /^(-?(?:\d*\.)?\d+)%$/;
   /** Keywords that take a value from the parent. Leaving the style out does the same. */
   static readonly #INHERITING_KEYWORD = /^(?:inherit|initial|unset|currentcolor)$/i;
 

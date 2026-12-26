@@ -4,7 +4,7 @@ import { NativeTextStyleResolver } from "./native_text_style_resolver.js";
 /** Reads `transform` and `transform-origin` for React Native. */
 export class NativeTransformResolver {
   static readonly #FUNCTION = /([a-zA-Z0-9]+)\(([^)]+)\)/g;
-  static readonly #PERCENT = /^-?\d+(?:\.\d+)?%$/;
+  static readonly #PERCENT = /^-?(?:\d*\.)?\d+%$/;
   static readonly #ORIGINS: ReadonlyMap<string, number | string> = new Map<string, number | string>(
     [
       ["left", 0],

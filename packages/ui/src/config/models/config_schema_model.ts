@@ -1,5 +1,6 @@
 import { configSchema } from "../constants/config_schema.js";
 import { defaultBreakpoints } from "../constants/default_breakpoints.js";
+import { ColorInputParser } from "../utils/color_input_parser.js";
 
 import type { ColorInput } from "../types/color_input.js";
 import type { ConfigSchemaNode } from "../types/config_schema_node.js";
@@ -11,14 +12,7 @@ import type { ConfigValidationIssue } from "../types/config_validation_issue.js"
  */
 export class ConfigSchemaModel {
   static readonly #BREAKPOINT_ORDER = ["sm", "md", "lg", "xl", "xxl"] as const;
-  static readonly #HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-  static readonly #LENGTH = /^\d+(?:\.\d+)?\s*(?:px|rem)?$/;
-  static readonly #OKLCH_COLOR =
-    /^oklch\(\s*(?:\d+(?:\.\d+)?%?)\s+(?:\d+(?:\.\d+)?)\s+(?:-?\d+(?:\.\d+)?(?:deg)?)\s*(?:\/\s*(?:\d+(?:\.\d+)?%?))?\s*\)$/;
-  static readonly #RGB_COLOR =
-    /^rgba?\(\s*\d{1,3}(?:\.\d+)?\s*[,\s]\s*\d{1,3}(?:\.\d+)?\s*[,\s]\s*\d{1,3}(?:\.\d+)?(?:\s*[,/]\s*\d+(?:\.\d+)?%?)?\s*\)$/;
-  static readonly #HSL_COLOR =
-    /^hsla?\(\s*-?\d+(?:\.\d+)?(?:deg)?\s*[,\s]\s*\d+(?:\.\d+)?%\s*[,\s]\s*\d+(?:\.\d+)?%(?:\s*[,/]\s*\d+(?:\.\d+)?%?)?\s*\)$/;
+  static readonly #LENGTH = /^(?:\d*\.)?\d+\s*(?:px|rem)?$/;
 
   readonly #schema: ConfigSchemaNode;
 
@@ -65,16 +59,7 @@ export class ConfigSchemaModel {
   }
 
   static isValidColorInput(value: unknown): value is ColorInput {
-    if (typeof value !== "string") {
-      return false;
-    }
-    const trimmed = value.trim();
-    return (
-      ConfigSchemaModel.#HEX_COLOR.test(trimmed) ||
-      ConfigSchemaModel.#OKLCH_COLOR.test(trimmed) ||
-      ConfigSchemaModel.#RGB_COLOR.test(trimmed) ||
-      ConfigSchemaModel.#HSL_COLOR.test(trimmed)
-    );
+    return typeof value === "string" && ColorInputParser.parse(value) !== undefined;
   }
 
   static #isRecord(value: unknown): value is Record<string, unknown> {
