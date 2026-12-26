@@ -111,7 +111,16 @@ await describe("Toast", async () => {
     assert.ok(html.includes("Connection lost"));
   });
 
-  await it("renders countdown progress bar and preserves remaining time across hover pause/resume", async () => {
+  await it("renders countdown progress bar and preserves remaining time across hover pause/resume", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
+    const wait = (durationMs: number): void => {
+      act(() => {
+        // In small steps, since the clock of the mock is ahead of the timers inside of a step.
+        for (let passedMs = 0; passedMs < durationMs; passedMs += 20) {
+          context.mock.timers.tick(20);
+        }
+      });
+    };
     const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
@@ -129,14 +138,10 @@ await describe("Toast", async () => {
       const progress = view.getByTestId("timer-toast-progress-t1");
       assert.equal(progress.style.width, "100%");
 
-      await act(async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 260);
-        });
-      });
+      wait(260);
 
       const widthBeforePause = Number.parseFloat(progress.style.width);
-      assert.ok(widthBeforePause < 100 && widthBeforePause > 0);
+      assert.equal(widthBeforePause, 80);
 
       const invokeRegionProp = (propName: "onPointerEnter" | "onPointerLeave"): void => {
         const propsKey = Object.keys(region).find((key) => key.startsWith("__reactProps$"));
@@ -154,11 +159,7 @@ await describe("Toast", async () => {
 
       invokeRegionProp("onPointerEnter");
 
-      await act(async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 260);
-        });
-      });
+      wait(260);
 
       const widthWhilePaused = Number.parseFloat(progress.style.width);
       assert.equal(widthWhilePaused, widthBeforePause);
@@ -168,14 +169,13 @@ await describe("Toast", async () => {
       // Resuming must NOT reset progress back to 100%
       assert.equal(Number.parseFloat(progress.style.width), widthBeforePause);
 
-      await act(async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 260);
-        });
-      });
+      wait(260);
 
-      const widthAfterResume = Number.parseFloat(progress.style.width);
-      assert.ok(widthAfterResume < widthBeforePause);
+      // The 60ms since the last step before the pause count as well.
+      assert.equal(Number.parseFloat(progress.style.width), 54);
+
+      wait(800);
+      assert.equal(view.query("[data-testid='timer-toast-progress-t1']"), null);
     } finally {
       view.unmount();
     }
