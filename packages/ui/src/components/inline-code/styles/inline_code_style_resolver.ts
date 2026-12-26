@@ -14,6 +14,8 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
 > {
   /** Longer words, such as paths and hashes, would hold a narrow column open. */
   static readonly #LONGEST_WHOLE_WORD = 24;
+  /** Code up to this length, such as `npm run dev`, stays in one piece beside other content. */
+  static readonly #LONGEST_UNSHRUNK_CODE = 16;
   static readonly #TEXT_STYLE =
     /^(?:color$|font|letterSpacing|lineHeight|overflow|text|white|word)/u;
 
@@ -42,6 +44,9 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       .split(/\s+/u)
       .some((word) => word.length > InlineCodeStyleResolver.#LONGEST_WHOLE_WORD);
 
+    const flexShrink =
+      text.length <= InlineCodeStyleResolver.#LONGEST_UNSHRUNK_CODE ? 0 : undefined;
+
     const codeStyle: PrimitiveStyle = {
       fontFamily: config.typography.fontFamily.mono.join(", "),
       fontSize: scale.fontSize,
@@ -60,6 +65,7 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "baseline",
       width: "fit-content",
+      flexShrink,
       // Next to long text, a word that may break anywhere would end up with one letter per line.
       minWidth: hasLongWord ? TextScaleResolver.resolveRoom(tokens, 96) : undefined,
       maxWidth: "100%",
@@ -111,6 +117,7 @@ export class InlineCodeStyleResolver extends BaseStyleResolver<
       display: "inline-flex",
       alignItems: "baseline",
       width: "fit-content",
+      flexShrink,
       padding: 0,
       borderRadius: tokens.radii.xs,
       borderWidth: 0,

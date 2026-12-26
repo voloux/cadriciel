@@ -121,6 +121,11 @@ await describe("InlineCode", async () => {
       [4, undefined],
     );
 
+    // Short code stays in one piece beside long text, in a chip and in a button.
+    assert.equal(plain.chipStyle.flexShrink, 0);
+    assert.equal(copyable.buttonStyle.flexShrink, 0);
+    assert.equal(resolve("pnpm --filter ui run build").chipStyle.flexShrink, undefined);
+
     // Short words stay in one piece. A path may break anywhere, but not after every letter.
     assert.equal(plain.codeStyle.overflowWrap, "break-word");
     assert.equal(plain.chipStyle.minWidth, undefined);
