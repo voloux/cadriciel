@@ -20,7 +20,8 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   >(() => new InteractiveSurfaceController());
 
   // `loading` and `accessibleDisabled` block activation without native `disabled` so the control
-  // stays reachable via Tab and screen readers (e.g. for explanatory tooltips or busy status).
+  // stays reachable via Tab and screen readers (e.g. for explanatory tooltips or busy status). So
+  // does a control that the keyboard is on when it is disabled, until the focus leaves it.
   const isNativelyDisabled = props.disabled === true && props.accessibleDisabled !== true;
   const isEffectivelyDisabled = props.disabled === true || props.accessibleDisabled === true;
   const isDisabled = isEffectivelyDisabled || props.loading === true;
@@ -292,7 +293,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       data-vx-hit-expand={props.expandHitTarget === true ? "true" : undefined}
       data-vx-interactive="true"
       data-vx-state={derivedState}
-      disabled={isNativelyDisabled}
+      disabled={isNativelyDisabled && !surfaceState.hasKeyboardFocus}
       id={props.id}
       onBlur={handleBlur}
       onClick={handleClick}

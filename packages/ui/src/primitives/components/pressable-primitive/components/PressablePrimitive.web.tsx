@@ -16,6 +16,7 @@ import type {
 } from "react";
 
 import type { PressablePrimitiveProps } from "../types/pressable_primitive_props.js";
+import type { PressablePrimitiveState } from "../types/pressable_primitive_state.js";
 
 export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement {
   const {
@@ -74,13 +75,19 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     volouxCtx?.config.interaction.press.touchSyntheticMouseDelayMs ?? 500;
   const focusVisibility = volouxCtx?.config.interaction.focusRing.visibility ?? "keyboard-only";
 
-  const isNativeDisabled = disabled === true && accessibleDisabled !== true;
-  const isAccessibleDisabled = accessibleDisabled === true || ariaDisabled === true;
+  const [{ hasKeyboardFocus }, controller] = useMvcController<
+    PressablePrimitiveState,
+    PressablePrimitiveController
+  >(() => new PressablePrimitiveController());
+  // Browsers take the focus from a button that is disabled, so that the next key reaches nothing.
+  // One that disables itself, such as "Next page" on the last page, keeps it until the user leaves.
+  const isFocusKept = disabled === true && accessibleDisabled !== true && hasKeyboardFocus;
+  const isNativeDisabled = disabled === true && accessibleDisabled !== true && !hasKeyboardFocus;
+  const isAccessibleDisabled = accessibleDisabled === true || ariaDisabled === true || isFocusKept;
   const isEffectivelyDisabled = PressablePrimitiveController.isEffectivelyDisabled(
     disabled,
     isAccessibleDisabled,
   );
-  const [, controller] = useMvcController(() => new PressablePrimitiveController());
   const nodeRef = useRef<HTMLElement | null>(null);
   const pressOriginRef = useRef<{
     readonly x: number;
@@ -316,9 +323,13 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
           delete nodeRef.current.dataset.focusVisible;
         }
       }
+      controller.setKeyboardFocus(
+        InputModalityController.getModality() !== "pointer",
+        isEffectivelyDisabled,
+      );
       onFocus?.();
     },
-    [focusVisibility, onFocus],
+    [controller, focusVisibility, isEffectivelyDisabled, onFocus],
   );
 
   const handleBlur = useCallback(
@@ -329,9 +340,10 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       if (nodeRef.current !== null) {
         delete nodeRef.current.dataset.focusVisible;
       }
+      controller.setKeyboardFocus(false, isEffectivelyDisabled);
       onBlur?.();
     },
-    [onBlur],
+    [controller, isEffectivelyDisabled, onBlur],
   );
 
   const handleKeyDown = useCallback(
@@ -340,7 +352,10 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       if (event.target !== event.currentTarget) {
         return;
       }
-      onKeyDown?.(event);
+      controller.setKeyboardFocus(true, isEffectivelyDisabled);
+      if (!isFocusKept) {
+        onKeyDown?.(event);
+      }
       if (isEffectivelyDisabled) {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -374,7 +389,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         }
       }
     },
-    [onKeyDown, isEffectivelyDisabled, href, onPress, type],
+    [controller, onKeyDown, isEffectivelyDisabled, isFocusKept, href, onPress, type],
   );
 
   const safeHref = PressablePrimitiveController.sanitizeHref(href);

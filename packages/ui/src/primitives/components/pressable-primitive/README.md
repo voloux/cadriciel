@@ -71,5 +71,6 @@ _Source: `packages/ui/src/primitives/components/pressable-primitive/types/pressa
 - **Architecture and state:** Separates state in `PressablePrimitiveModel` and behavior in `PressablePrimitiveController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.press` from the active `VolouxProvider` context.
 - **Controls inside:** A press or a key on a link, button, or text box inside, or in a panel that one of them has opened, reaches only that control.
+- **Keyboard focus:** A button that is disabled while the keyboard is on it, such as "Next page" on the last page, keeps the focus: it is marked with `aria-disabled` and ignores all keys, and gets the native `disabled` once the focus leaves it.
 - **Touch screens:** A tap presses the control that was touched. For `config.interaction.press.touchSyntheticMouseDelayMs` after a touch, all others ignore clicks: when a touch closes a layer at once, the browser clicks what lies below it.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

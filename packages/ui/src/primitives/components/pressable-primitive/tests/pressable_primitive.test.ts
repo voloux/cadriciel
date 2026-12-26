@@ -19,7 +19,74 @@ function mouseClick(): MouseEvent {
   return new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
 }
 
+function readDisabled(button: HTMLElement): readonly [boolean, string | null] {
+  return [button.hasAttribute("disabled"), button.getAttribute("aria-disabled")];
+}
+
 await describe("PressablePrimitive", async () => {
+  await it("keeps the keyboard on a button that is disabled under it, until the focus leaves", () => {
+    const log: string[] = [];
+    const renderButton = (disabled: boolean): ReactElement =>
+      createElement(
+        PressablePrimitive,
+        {
+          disabled,
+          onKeyDown: (event) => {
+            log.push(event.key);
+          },
+          onPress: () => {
+            log.push("press");
+          },
+          testId: "next",
+        },
+        "Next page",
+      );
+    InputModalityController.resetForTests("keyboard");
+    const tree = DomTestController.renderWeb(renderButton(false));
+
+    try {
+      const button = tree.getByTestId("next");
+      act(() => {
+        button.focus();
+      });
+      DomTestController.dispatchKey(button, "Enter");
+      assert.deepEqual(log.splice(0), ["Enter", "press"]);
+
+      tree.rerender(renderButton(true));
+      assert.deepEqual(readDisabled(button), [false, "true"]);
+      DomTestController.dispatchKey(button, "Enter");
+      DomTestController.dispatchKey(button, "ArrowDown");
+      act(() => {
+        button.click();
+      });
+      assert.equal(log.length, 0, "it is as disabled as any other");
+
+      tree.rerender(renderButton(false));
+      assert.deepEqual(readDisabled(button), [false, null]);
+      tree.rerender(renderButton(true));
+      act(() => {
+        button.blur();
+      });
+      assert.deepEqual(readDisabled(button), [true, null]);
+
+      // A click needs no focus, unless the keyboard takes over.
+      tree.rerender(renderButton(false));
+      InputModalityController.setModality("pointer");
+      act(() => {
+        button.focus();
+      });
+      tree.rerender(renderButton(true));
+      assert.deepEqual(readDisabled(button), [true, null]);
+      tree.rerender(renderButton(false));
+      DomTestController.dispatchKey(button, "Enter");
+      tree.rerender(renderButton(true));
+      assert.deepEqual(readDisabled(button), [false, "true"]);
+    } finally {
+      tree.unmount();
+      InputModalityController.resetForTests();
+    }
+  });
+
   await it("handles click, keyboard Enter/Space, ariaDisabled, and href", () => {
     let pressCount = 0;
     let disabledPressCount = 0;

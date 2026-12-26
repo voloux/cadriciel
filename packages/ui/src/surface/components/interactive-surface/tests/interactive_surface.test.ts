@@ -14,6 +14,8 @@ import {
   InteractiveSurfaceController,
 } from "../../../../../dist/surface/components/interactive-surface/index.web.js";
 
+import type { ReactElement } from "react";
+
 function nativeOuterStyle(style: object, isBlock?: boolean): Record<string, unknown> {
   return InteractiveSurfaceController.resolveNativeOuterStyle(
     InteractiveSurfaceController.splitNativeStyles(style),
@@ -472,6 +474,56 @@ await describe("InteractiveSurface", async () => {
     } finally {
       InputModalityController.resetForTests();
       tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard on a surface that is disabled under it, until the focus leaves", () => {
+    let presses = 0;
+    const renderSurface = (disabled: boolean): ReactElement =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          InteractiveSurface,
+          {
+            disabled,
+            onPress: () => {
+              presses += 1;
+            },
+            testID: "zoom",
+          },
+          "+",
+        ),
+      );
+    InputModalityController.resetForTests("keyboard");
+    const tree = DomTestController.renderWeb(renderSurface(false));
+    try {
+      const surface = tree.getByTestId("zoom");
+      act(() => {
+        surface.focus();
+      });
+      tree.rerender(renderSurface(true));
+      assert.equal(surface.hasAttribute("disabled"), false);
+      assert.equal(surface.getAttribute("aria-disabled"), "true");
+      act(() => {
+        surface.click();
+      });
+      assert.equal(presses, 0);
+      act(() => {
+        surface.blur();
+      });
+      assert.equal(surface.hasAttribute("disabled"), true);
+
+      tree.rerender(renderSurface(false));
+      InputModalityController.setModality("pointer");
+      act(() => {
+        surface.focus();
+      });
+      tree.rerender(renderSurface(true));
+      assert.equal(surface.hasAttribute("disabled"), true, "a click needs no focus");
+    } finally {
+      tree.unmount();
+      InputModalityController.resetForTests();
     }
   });
 

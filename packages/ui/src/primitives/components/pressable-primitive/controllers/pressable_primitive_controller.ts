@@ -181,6 +181,10 @@ export class PressablePrimitiveController extends BaseController<
     }
   }
 
+  setKeyboardFocus(hasKeyboardFocus: boolean, isDisabled: boolean): void {
+    this.model.setKeyboardFocus(hasKeyboardFocus, isDisabled);
+  }
+
   protected override onUnmount(): void {
     this.clearLongPressTimer();
   }

@@ -374,6 +374,7 @@ export class InteractiveSurfaceController extends BaseController<
 
   handleKeyDown(isDisabled: boolean, key: string): void {
     this.#hadPointerDown = false;
+    this.model.setKeyboardFocus(true);
     if (!isDisabled && (key === " " || key === "Enter")) {
       this.model.setPressed(true);
     }
@@ -474,6 +475,9 @@ export class InteractiveSurfaceController extends BaseController<
     const shouldShowRing =
       focusVisibility === "always" ||
       (!this.#hadPointerDown && InputModalityController.shouldShowFocusVisible(target));
+    this.model.setKeyboardFocus(
+      !this.#hadPointerDown && InputModalityController.getModality() !== "pointer",
+    );
     this.#hadPointerDown = false;
     this.model.setFocusVisible(shouldShowRing);
     if (onFocusChange !== undefined) {

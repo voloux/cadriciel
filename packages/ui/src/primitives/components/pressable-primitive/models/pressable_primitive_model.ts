@@ -8,7 +8,7 @@ export class PressablePrimitiveModel extends BaseModel<PressablePrimitiveState> 
   static readonly MAX_UNITLESS_LINE_HEIGHT = 4;
 
   constructor() {
-    super({ isPressed: false, longPressFired: false });
+    super({ isPressed: false, longPressFired: false, hasKeyboardFocus: false });
   }
 
   static isEffectivelyDisabled(
@@ -91,5 +91,14 @@ export class PressablePrimitiveModel extends BaseModel<PressablePrimitiveState> 
     this.syncStateSilent((prev) =>
       prev.longPressFired === longPressFired ? prev : { ...prev, longPressFired },
     );
+  }
+
+  /** Draws the control again only while it is disabled, because nothing else depends on this. */
+  setKeyboardFocus(hasKeyboardFocus: boolean, isDisabled: boolean): void {
+    if (isDisabled) {
+      this.updateState((prev) => ({ ...prev, hasKeyboardFocus }));
+    } else {
+      this.syncStateSilent((prev) => ({ ...prev, hasKeyboardFocus }));
+    }
   }
 }

@@ -56,4 +56,5 @@ _Source: `packages/ui/src/surface/components/interactive-surface/types/interacti
 - **Architecture and state:** Separates state in `InteractiveSurfaceModel` and behavior in `InteractiveSurfaceController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction`, `config.interaction.focusRing`, `config.interaction.haptics`, `config.interaction.hover`, `config.interaction.press`, `config.motion` from the active `VolouxProvider` context.
 - **Controls inside:** A press or a key on a link, button, or text box inside, or in a panel that one of them has opened, reaches only that control.
+- **Keyboard focus:** A surface that is disabled while the keyboard is on it, such as a zoom button at its limit, keeps the focus: it is marked with `aria-disabled` and ignores all keys, and gets the native `disabled` once the focus leaves it.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.
