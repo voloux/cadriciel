@@ -3,10 +3,10 @@ import { useContext, useMemo } from "react";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { VolouxContext } from "@voloux/ui/surface";
 
-import { bootstrapIconPaths } from "../constants/bootstrap_icon_paths.js";
 import { IconAdapterContext } from "../context/icon_adapter_context.js";
 import { IconDefaultsContext } from "../context/icon_defaults_context.js";
 import { IconController } from "../controllers/icon_controller.js";
+import { IconRegistryController } from "../controllers/icon_registry_controller.js";
 
 import type { CSSProperties, ReactNode } from "react";
 
@@ -82,7 +82,7 @@ export function Icon(props: IconProps): ReactNode {
     );
   }
 
-  const entries = bootstrapIconPaths[props.name];
+  const entries = IconRegistryController.resolvePaths(props.name);
   const isDecorative = props.ariaLabel === undefined;
   const seenKeys = new Map<string, number>();
 

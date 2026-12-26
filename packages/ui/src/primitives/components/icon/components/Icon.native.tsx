@@ -10,10 +10,10 @@ import {
 
 import { Box } from "../../box/components/Box.native.js";
 import { VectorCanvas } from "../../vector-canvas/components/VectorCanvas.native.js";
-import { bootstrapIconPaths } from "../constants/bootstrap_icon_paths.js";
 import { IconAdapterContext } from "../context/icon_adapter_context.js";
 import { IconDefaultsContext } from "../context/icon_defaults_context.js";
 import { IconController } from "../controllers/icon_controller.js";
+import { IconRegistryController } from "../controllers/icon_registry_controller.js";
 
 import type { ReactNode } from "react";
 
@@ -74,7 +74,7 @@ export function Icon(props: IconProps): ReactNode {
   );
 
   const vectorPaths = useMemo(
-    () => IconController.toVectorPaths(bootstrapIconPaths[props.name], color),
+    () => IconController.toVectorPaths(IconRegistryController.resolvePaths(props.name), color),
     [props.name, color],
   );
 

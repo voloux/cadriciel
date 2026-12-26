@@ -35,4 +35,5 @@ _Source: `packages/ui/src/primitives/components/icon/types/icon_props.ts`._
 - **Architecture and state:** Separates state in `IconModel` and behavior in `IconController`, `IconRegistryController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.icons.autoMirrorDirectionalIcons`, `config.icons.defaultSize`, `config.motion.profile`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.
+- **Unknown names:** A name that is not in the icon set, for example from stored data, draws an empty picture of the same size.
 - **Custom icon sets:** An adapter from `IconAdapterContext` receives `name`, `size`, `color`, `strokeWidth`, `lineCap`, `ariaLabel`, and `testId`, and only draws the icon. `Icon` applies `rotate`, `flip`, `spin`, `mirrorInRtl`, and `style` around it, on every platform.

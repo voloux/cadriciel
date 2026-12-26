@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { createElement, isValidElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
@@ -10,6 +10,7 @@ import { Box } from "../../../../../dist/primitives/components/box/index.web.js"
 import {
   Icon,
   IconAdapterContext,
+  IconRegistryController,
 } from "../../../../../dist/primitives/components/icon/index.web.js";
 
 import type { IconAdapter } from "../../../../../dist/primitives/components/icon/index.web.js";
@@ -86,6 +87,25 @@ await describe("Icon", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("draws an empty picture for a name that is not in the icon set", () => {
+    // Stored data knows no types.
+    const icon: unknown = Reflect.apply(createElement, undefined, [
+      Icon,
+      { name: "no-such-icon", size: 18, testId: "unknown" },
+    ]);
+    assert.ok(isValidElement(icon));
+    const tree = DomTestController.renderWeb(icon);
+    try {
+      const picture = tree.getByTestId("unknown");
+      assert.equal(picture.getAttribute("width"), "18");
+      assert.equal(picture.childElementCount, 0);
+    } finally {
+      tree.unmount();
+    }
+    assert.deepEqual(IconRegistryController.resolvePaths("constructor"), []);
+    assert.ok(IconRegistryController.resolvePaths("alarm").length > 0);
   });
 
   await it("lets named sizes follow the text of the brand and keeps numbers in pixels", () => {
