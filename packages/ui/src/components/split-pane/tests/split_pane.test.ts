@@ -140,4 +140,29 @@ await describe("SplitPane", async () => {
     assert.equal(clampSplitRatio(1.2, 0.15, 0.85), 0.85);
     assert.equal(typeof SplitPaneStyleResolver.resolve, "function");
   });
+
+  await it("moves the divider when its limits change later, but keeps a collapsed pane closed", () => {
+    const options = {
+      collapsible: true,
+      resizingEnabled: true,
+      doubleClickWindowMs: 300,
+      systemReducedMotion: false,
+      configReducedMotion: "system",
+      durationScale: 1,
+    } as const;
+    const controller = new SplitPaneController({ ...options, initialRatio: 0.5 });
+    const sync = (changed: {
+      minRatio?: number;
+      maxRatio?: number;
+      collapsible?: boolean;
+    }): number => {
+      controller.syncOptions({ ...options, ...changed });
+      return controller.getState().currentRatio;
+    };
+    assert.equal(sync({ maxRatio: 0.4 }), 0.4);
+    assert.equal(sync({ minRatio: 0.6 }), 0.6);
+    controller.toggleCollapse(() => undefined);
+    assert.equal(sync({ minRatio: 0.3 }), 0);
+    assert.equal(sync({ minRatio: 0.3, collapsible: false }), 0.3);
+  });
 });

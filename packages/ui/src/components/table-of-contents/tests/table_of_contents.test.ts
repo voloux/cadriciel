@@ -109,4 +109,23 @@ await describe("TableOfContents", async () => {
     controller.toggleExpanded();
     assert.equal(controller.getState().expanded, true);
   });
+
+  await it("folds its list when it becomes compact, and shows it otherwise", () => {
+    const controller = new TableOfContentsController({ items: HEADINGS });
+    const sync = (compact: boolean, defaultExpanded?: boolean): boolean => {
+      controller.syncOptions({
+        items: HEADINGS,
+        compact,
+        ...(defaultExpanded === undefined ? {} : { defaultExpanded }),
+      });
+      return controller.getState().expanded;
+    };
+    assert.equal(sync(true), false);
+    controller.toggleExpanded();
+    assert.equal(sync(true), true);
+    assert.equal(sync(false), true);
+    assert.equal(sync(true), false);
+    assert.equal(sync(false), true);
+    assert.equal(sync(true, true), true);
+  });
 });

@@ -77,11 +77,23 @@ export class SplitPaneModel extends PresentationModel<SplitPaneState> {
     };
   }
 
+  /** Limits that change later move the divider. A collapsed pane stays collapsed. */
+  static #limitRatio(prev: Readonly<SplitPaneState>, options: SplitPaneOptions): number {
+    const minRatio = options.minRatio ?? 0.15;
+    const maxRatio = options.maxRatio ?? 0.85;
+    const collapsible = options.collapsible === true;
+    const isUnchanged =
+      prev.minRatio === minRatio && prev.maxRatio === maxRatio && prev.collapsible === collapsible;
+    return isUnchanged || (collapsible && prev.internalRatio === 0)
+      ? prev.internalRatio
+      : clampSplitRatio(prev.internalRatio, minRatio, maxRatio);
+  }
+
   syncOptions(options: SplitPaneOptions): void {
     this.syncStateSilent((prev) => {
       const next = SplitPaneModel.#deriveState(
         options,
-        prev.internalRatio,
+        SplitPaneModel.#limitRatio(prev, options),
         prev.focused,
         prev.hovered,
         prev.containerSpan,

@@ -36,6 +36,16 @@ function useOwnedPicker(props: { readonly onChange: OnChange }): ReactElement {
   });
 }
 
+function readBadge(contrastBackground: string): string {
+  return DomTestController.renderSsr(
+    createElement(
+      VolouxProvider,
+      { config: { preset: "elevated" } },
+      createElement(ColorPicker, { value: "#111827", contrastBackground, id: "badge" }),
+    ),
+  );
+}
+
 function renderPicker(element: ReactElement): RenderedWebTree {
   return DomTestController.renderWeb(createElement(VolouxProvider, null, element));
 }
@@ -403,5 +413,44 @@ await describe("ColorPicker", async () => {
     assert.equal(controller.getState().currentHex, "#ef4444");
     assert.deepEqual(observed, ["#ef4444"]);
     assert.equal(isValidHexColor("#ef4444"), true);
+  });
+
+  await it("can be disabled, enabled, and given an alpha slider later", () => {
+    const observed: string[] = [];
+    const render = (disabled: boolean, showAlpha = false): ReactElement =>
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(ColorPicker, {
+          defaultValue: BLUE,
+          disabled,
+          onChange: (hex: string) => {
+            observed.push(hex);
+          },
+          showAlpha,
+          testId: "picker",
+        }),
+      );
+    const view = DomTestController.renderWeb(render(true));
+    try {
+      pressKeys(view, "lightness", ["ArrowRight"]);
+      assert.equal(observed.length, 0);
+      view.rerender(render(false));
+      pressKeys(view, "lightness", ["ArrowRight"]);
+      assert.equal(observed.length, 1);
+      view.rerender(render(true));
+      pressKeys(view, "lightness", ["ArrowRight"]);
+      assert.equal(observed.length, 1);
+      view.rerender(render(false, true));
+      pressKeys(view, "alpha", ["ArrowLeft"]);
+      assert.equal(observed.at(-1)?.length, 9, "a color with alpha");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("measures the contrast on the page, if its background is no color", () => {
+    assert.equal(readBadge("no color"), readBadge(""));
+    assert.notEqual(readBadge("no color"), readBadge("#111827"));
   });
 });

@@ -67,6 +67,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
 
   const nodeRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const selectedAtFocusRef = useRef<string | null>(null);
+  const hasFittedHeightRef = useRef(false);
 
   const assignRef = useCallback(
     (node: HTMLInputElement | HTMLTextAreaElement | null): void => {
@@ -84,6 +85,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   const fitHeight = useCallback((): void => {
     const node = nodeRef.current;
     if (growsWithText && node !== null && "rows" in node) {
+      hasFittedHeightRef.current = true;
       TextInputPrimitiveController.fitHeight(node);
     }
   }, [growsWithText]);
@@ -180,6 +182,15 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
 
   // A new value, font, or padding all change the height.
   useLayoutEffect(fitHeight);
+
+  // A box that no longer grows gets its own height back, which React does not know as changed.
+  useLayoutEffect(() => {
+    const node = nodeRef.current;
+    if (!growsWithText && hasFittedHeightRef.current && node !== null) {
+      hasFittedHeightRef.current = false;
+      TextInputPrimitiveController.restoreHeight(node, cssStyle.height);
+    }
+  });
 
   // Fields may show another text while they are edited, such as a number without its currency. What
   // Tab has selected stays selected.

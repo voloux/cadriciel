@@ -235,4 +235,31 @@ await describe("TextInputPrimitive", async () => {
       50,
     );
   });
+
+  await it("gets its own height back when it stops growing", () => {
+    const tree = DomTestController.renderWeb(growingBox("one\ntwo\nthree"));
+    const node = tree.getByTestId("notes");
+    const restore = layOutTextBoxes(node);
+    const render = (style: { readonly height?: number }): string => {
+      tree.rerender(growingBox("one\ntwo"));
+      assert.equal(node.style.height, "42px");
+      tree.rerender(
+        createElement(TextInputPrimitive, {
+          testId: "notes",
+          multiline: true,
+          value: "one\ntwo",
+          onChangeText: () => {},
+          style,
+        }),
+      );
+      return node.style.height;
+    };
+    try {
+      assert.equal(render({}), "");
+      assert.equal(render({ height: 90 }), "90px");
+    } finally {
+      restore();
+      tree.unmount();
+    }
+  });
 });

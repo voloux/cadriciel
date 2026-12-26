@@ -70,7 +70,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   // An empty form field hands over an empty text.
   const value = isControlled ? (toHexColor(props.value) ?? initialHex) : undefined;
   const swatches = props.swatches ?? defaultColorSwatches;
-  const contrastBackground = props.contrastBackground ?? schemeTokens.canvas;
+  const contrastBackground = toHexColor(props.contrastBackground ?? "") ?? schemeTokens.canvas;
   const swatchRefs = useRef<unknown[]>([]);
 
   const supportsEyeDropper = useSyncExternalStore(

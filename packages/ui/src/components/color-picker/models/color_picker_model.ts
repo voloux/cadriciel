@@ -81,9 +81,14 @@ export class ColorPickerModel extends BaseModel<ColorPickerState> {
   > {
     const guard = new ContrastGuardModel(contrastMode);
     const contrastWcagRatio = guard.computeWcagRatio(hex, contrastBackground);
+    // Named one by one: the channels can be those of the whole state before.
+    const { oklch, chosenChroma, hsv, planeHue } = channels;
     return {
-      ...channels,
-      pureHueHex: hsvToHex(channels.planeHue, 1, 1),
+      oklch,
+      chosenChroma,
+      hsv,
+      planeHue,
+      pureHueHex: hsvToHex(planeHue, 1, 1),
       opaqueCurrentHex: ColorSpaceController.oklchToSrgbHex({
         ...ColorSpaceController.parseToOklch(hex),
         alpha: 1,

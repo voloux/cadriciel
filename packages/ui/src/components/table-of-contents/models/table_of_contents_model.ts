@@ -7,19 +7,23 @@ import type { TableOfContentsState } from "../types/table_of_contents_state.js";
 export class TableOfContentsModel extends BaseModel<TableOfContentsState> {
   #items: readonly TableOfContentsItem[];
   #activeId: string | undefined;
+  #isCompact: boolean;
 
   constructor(options: TableOfContentsModelOptions) {
-    const isCompact = options.compact === true;
-    const expanded = options.defaultExpanded ?? !isCompact;
     const activeIndex = TableOfContentsModel.#resolveActiveIndex(options.items, options.activeId);
     super({
-      expanded,
+      expanded: TableOfContentsModel.#isExpandedAtFirst(options),
       hoveredId: null,
       activeIndex,
       activeItem: activeIndex >= 0 ? options.items[activeIndex] : undefined,
     });
     this.#items = options.items;
     this.#activeId = options.activeId;
+    this.#isCompact = options.compact === true;
+  }
+
+  static #isExpandedAtFirst(options: TableOfContentsModelOptions): boolean {
+    return options.defaultExpanded ?? options.compact !== true;
   }
 
   static #resolveActiveIndex(
@@ -39,14 +43,22 @@ export class TableOfContentsModel extends BaseModel<TableOfContentsState> {
   }
 
   syncOptions(options: TableOfContentsModelOptions): void {
-    if (this.#items === options.items && this.#activeId === options.activeId) {
+    const isCompact = options.compact === true;
+    const hasNewMode = this.#isCompact !== isCompact;
+    if (!hasNewMode && this.#items === options.items && this.#activeId === options.activeId) {
       return;
     }
     this.#items = options.items;
     this.#activeId = options.activeId;
+    this.#isCompact = isCompact;
     const activeIndex = TableOfContentsModel.#resolveActiveIndex(options.items, options.activeId);
     const activeItem = activeIndex >= 0 ? options.items[activeIndex] : undefined;
-    this.syncStateSilent((prev) => ({ ...prev, activeIndex, activeItem }));
+    this.syncStateSilent((prev) => ({
+      ...prev,
+      activeIndex,
+      activeItem,
+      expanded: hasNewMode ? TableOfContentsModel.#isExpandedAtFirst(options) : prev.expanded,
+    }));
   }
 
   toggleExpanded(): void {

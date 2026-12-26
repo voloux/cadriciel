@@ -62,6 +62,15 @@ export class TextInputPrimitiveController extends BaseController<
     node.style.setProperty("height", `${String(height)}px`);
   }
 
+  /** Takes back what `fitHeight` has set. */
+  static restoreHeight(node: HTMLElement, height: number | string | undefined): void {
+    if (height === undefined) {
+      node.style.removeProperty("height");
+    } else {
+      node.style.setProperty("height", typeof height === "number" ? `${String(height)}px` : height);
+    }
+  }
+
   /** The height of `rows` lines on React Native, where only Android knows such a property. */
   static resolveNativeRowsHeight(rows: number, style: Readonly<Record<string, unknown>>): number {
     return TextInputPrimitiveModel.resolveNativeRowsHeight(rows, style);
