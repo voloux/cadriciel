@@ -311,10 +311,22 @@ export class DragOwnershipController {
     if (!hasText || pressed.closest("button") !== null) {
       return false;
     }
-    const style = pressed.ownerDocument.defaultView?.getComputedStyle(pressed);
-    return ["user-select", "-webkit-user-select"].every(
-      (name) => style?.getPropertyValue(name) !== "none",
-    );
+    return DragOwnershipController.#isSelectable(pressed);
+  }
+
+  /** Firefox reports `auto` for a text whose container turns the selection off. */
+  static #isSelectable(pressed: Element): boolean {
+    const view = pressed.ownerDocument.defaultView;
+    for (let node: Element | null = pressed; node !== null; node = node.parentElement) {
+      const style = view?.getComputedStyle(node);
+      const value = ["user-select", "-webkit-user-select"]
+        .map((name) => style?.getPropertyValue(name) ?? "")
+        .find((given) => given !== "" && given !== "auto");
+      if (value !== undefined) {
+        return value !== "none";
+      }
+    }
+    return true;
   }
 
   /** Whether a finger that moves this way scrolls this element, or this native view. */

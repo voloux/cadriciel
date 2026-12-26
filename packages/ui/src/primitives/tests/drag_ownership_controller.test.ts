@@ -128,6 +128,11 @@ await describe("DragOwnershipController", async () => {
       };
       assert.equal(onText("", "mouse"), undefined, "the mouse selects it");
       assert.equal(onText("user-select: none", "mouse"), 0);
+      // What Firefox reports for a text inside of such an element.
+      const [row, label] = nest(document, ["user-select: none", "user-select: auto"]);
+      assert.ok(row !== undefined && label !== undefined);
+      label.textContent = "Some text";
+      assert.equal(whoTakes([row, label], "horizontal", { pointerType: "mouse" }), 1);
       assert.equal(onText("", "touch"), 0);
     } finally {
       env.dispose();
