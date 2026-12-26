@@ -16,5 +16,6 @@ export function formatAnimatedStatValue(parsed: ParsedStatValue, animatedValue: 
     return `${parsed.prefix}${formatted}${parsed.suffix}`;
   }
   const formatted = parsed.decimals > 0 ? rounded.toFixed(parsed.decimals) : String(rounded);
-  return `${parsed.prefix}${formatted}${parsed.suffix}`;
+  const localized = parsed.hasDecimalComma === true ? formatted.replace(".", ",") : formatted;
+  return `${parsed.prefix}${localized}${parsed.suffix}`;
 }

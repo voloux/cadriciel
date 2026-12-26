@@ -5,5 +5,6 @@ export interface ParsedStatValue {
   readonly suffix: string;
   readonly decimals: number;
   readonly useGrouping: boolean;
+  readonly hasDecimalComma?: boolean | undefined;
   readonly rawText: string;
 }

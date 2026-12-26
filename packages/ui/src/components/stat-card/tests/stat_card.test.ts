@@ -7,9 +7,12 @@ import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
+  formatAnimatedStatValue,
+  parseStatValue,
   StatCard,
   StatCardController,
   StatCardModel,
+  StatCardStyleResolver,
 } from "../../../../dist/components/stat-card/index.js";
 
 function press(key: string): void {
@@ -138,6 +141,58 @@ await describe("StatCard", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("shows every value exactly as given, however its number is written", () => {
+    const withCommas = ["12,5 %", "12,50 €", "3,4", "0,125", "1,23,456", "12, 13", "1.234,56 €"];
+    const others = [
+      "$48,200",
+      "1,234.50",
+      "99.90%",
+      "007",
+      "-0",
+      "0:45",
+      "+12",
+      "9007199254740993",
+    ];
+    for (const value of [...withCommas, ...others]) {
+      const html = DomTestController.renderSsr(
+        createElement(
+          VolouxProvider,
+          null,
+          createElement(StatCard, { label: "L", testId: "raw", value }),
+        ),
+      );
+      const shown = /data-testid="raw-value"[^>]*>([^<]*)</u.exec(html)?.[1];
+      assert.equal(shown, value);
+    }
+    for (const value of [0, -5, 1.5, 1e-7, 1.5e-7, 1e21, 1_234_567.891, Number.NaN]) {
+      const parsed = parseStatValue(value);
+      assert.equal(formatAnimatedStatValue(parsed, parsed.target), String(value));
+    }
+  });
+
+  await it("counts numbers with a decimal comma in their own notation", () => {
+    const parsed = parseStatValue("12,5 %");
+    assert.equal(parsed.isNumeric, true);
+    assert.equal(parsed.target, 12.5);
+    assert.equal(formatAnimatedStatValue(parsed, 11.04), "11,0 %");
+    assert.equal(parseStatValue("48,200").target, 48_200);
+    assert.equal(parseStatValue("007").isNumeric, false);
+  });
+
+  await it("points the arrow of the delta the way its sign says, in every notation", () => {
+    const { resolveDeltaTrendIcon } = StatCardStyleResolver;
+    for (const delta of ["-5 %", "\u22125 %", "\u200E-5%", "\u200E\u22125%", " -5"]) {
+      assert.equal(resolveDeltaTrendIcon(delta, "neutral"), "graph-down-arrow");
+      // Fewer cancellations are good news, and still fewer.
+      assert.equal(resolveDeltaTrendIcon(delta, "success"), "graph-down-arrow");
+    }
+    assert.equal(resolveDeltaTrendIcon("+5 %", "danger"), "graph-up-arrow");
+    assert.equal(resolveDeltaTrendIcon("\u061C+5%", "neutral"), "graph-up-arrow");
+    assert.equal(resolveDeltaTrendIcon("On track", "success"), "graph-up-arrow");
+    assert.equal(resolveDeltaTrendIcon("Late", "danger"), "graph-down-arrow");
+    assert.equal(resolveDeltaTrendIcon("0.0%", "neutral"), null);
   });
 
   await it("renders cleanly in SSR", () => {

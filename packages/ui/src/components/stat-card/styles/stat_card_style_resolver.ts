@@ -40,14 +40,15 @@ export class StatCardStyleResolver extends BaseStyleResolver<
     if (delta === undefined) {
       return null;
     }
-    const trimmedDelta = delta.trim();
-    if (deltaTone === "success" || trimmedDelta.startsWith("+")) {
+    // Some languages write a real minus sign, and Arabic and Hebrew a direction mark before it.
+    const sign = /^[\s\u061C\u200E\u200F]*([+\u2212-])/u.exec(delta)?.[1];
+    if (sign !== undefined) {
+      return sign === "+" ? "graph-up-arrow" : "graph-down-arrow";
+    }
+    if (deltaTone === "success") {
       return "graph-up-arrow";
     }
-    if (deltaTone === "danger" || trimmedDelta.startsWith("-")) {
-      return "graph-down-arrow";
-    }
-    return null;
+    return deltaTone === "danger" ? "graph-down-arrow" : null;
   }
 
   resolve(input: {
