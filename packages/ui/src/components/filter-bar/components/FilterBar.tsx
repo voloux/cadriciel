@@ -75,7 +75,8 @@ export function FilterBar(props: FilterBarProps): ReactElement {
 
   const selectedFacet = controller.getSelectedFacet();
   const effectiveFacetId = selectedFacet?.id ?? "";
-  const activeFacetOptions = selectedFacet?.options;
+  const listedOptions = controller.getListedOptions();
+  const shownDraftValue = controller.getShownDraftValue();
 
   const handleAddFilter = useCallback((): void => {
     controller.addFilter(activeFilters, onChange, haptics.trigger);
@@ -429,21 +430,19 @@ export function FilterBar(props: FilterBarProps): ReactElement {
               })}
             </Box>
 
-            {activeFacetOptions !== undefined &&
-            activeFacetOptions.length > 0 &&
-            state.selectedOperator !== "between" ? (
+            {listedOptions.length > 0 ? (
               <Select
                 ariaLabel="Filter value"
                 key={effectiveFacetId}
                 onChange={(next) => {
                   controller.setDraftValue(next);
                 }}
-                options={activeFacetOptions.map((option) => ({ label: option, value: option }))}
+                options={listedOptions.map((option) => ({ label: option, value: option }))}
                 placeholder="Select value…"
                 size="sm"
                 style={{ minWidth: TextScaleResolver.resolveRoom(tokens, 140) }}
                 testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
-                value={state.draftValue}
+                value={shownDraftValue}
               />
             ) : (
               <TextField
@@ -456,7 +455,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
                 size="sm"
                 style={{ width: TextScaleResolver.resolveRoom(tokens, 120) }}
                 testId={props.testId !== undefined ? `${props.testId}-value` : undefined}
-                value={state.draftValue}
+                value={shownDraftValue}
               />
             )}
 

@@ -28,6 +28,14 @@ export class FilterBarController extends BaseController<FilterBarState, FilterBa
     return this.model.getSelectedFacet();
   }
 
+  getListedOptions(): readonly string[] {
+    return this.model.getListedOptions();
+  }
+
+  getShownDraftValue(): string {
+    return this.model.getShownDraftValue();
+  }
+
   selectFacet(facetId: string): void {
     this.model.selectFacet(facetId);
   }

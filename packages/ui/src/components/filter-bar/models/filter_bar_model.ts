@@ -31,6 +31,19 @@ export class FilterBarModel extends BaseModel<FilterBarState> {
     return this.#facets.find((facet) => facet.id === selectedFacetId) ?? this.#facets[0];
   }
 
+  /** Options that the value is chosen from, or none where it is typed. */
+  getListedOptions(): readonly string[] {
+    const { selectedOperator } = this.getState();
+    return selectedOperator === "between" ? [] : (this.getSelectedFacet()?.options ?? []);
+  }
+
+  /** The value as its field shows it. A list of options cannot show a text that was typed before. */
+  getShownDraftValue(): string {
+    const { draftValue } = this.getState();
+    const options = this.getListedOptions();
+    return options.length === 0 || options.includes(draftValue) ? draftValue : "";
+  }
+
   selectFacet(facetId: string): void {
     const currentEffective = this.getSelectedFacet()?.id ?? "";
     this.updateState((prev) => ({
@@ -82,7 +95,7 @@ export class FilterBarModel extends BaseModel<FilterBarState> {
   buildNextFilter(activeFilters: readonly ActiveFilter[]): ActiveFilter | null {
     const state = this.getState();
     const effectiveFacetId = this.getSelectedFacet()?.id ?? "";
-    const trimmed = state.draftValue.trim();
+    const trimmed = this.getShownDraftValue().trim();
     if (effectiveFacetId.length === 0 || trimmed.length === 0) {
       return null;
     }
