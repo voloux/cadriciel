@@ -156,7 +156,7 @@ export function Switch(props: SwitchProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "row",
-      alignItems: props.description !== undefined ? "flex-start" : "center",
+      alignItems: "flex-start",
       gap: tokens.spacing["2.5"] ?? 10,
       padding: 0,
       margin: 0,
@@ -169,13 +169,7 @@ export function Switch(props: SwitchProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [
-    config.interaction.disabledOpacity,
-    props.description,
-    props.style,
-    tokens.spacing,
-    isDisabled,
-  ]);
+  }, [config.interaction.disabledOpacity, props.style, tokens.spacing, isDisabled]);
 
   const descriptionId = mergeDescribedBy(
     props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined),
@@ -238,6 +232,7 @@ export function Switch(props: SwitchProps): ReactElement {
       role="switch"
       style={rootStyle}
       testId={props.testId}
+      textStyle={FirstLineStyleResolver.resolveText(firstLineHeight, metrics.trackHeight)}
     >
       <Box
         as="span"

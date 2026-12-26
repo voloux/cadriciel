@@ -228,7 +228,6 @@ export function CheckboxGroup(props: CheckboxGroupProps): ReactElement {
                   onCheckedChange={() => {
                     handleToggleOption(option.value);
                   }}
-                  style={{ alignItems: "flex-start" }}
                   testId={itemTestId}
                   tone={tone}
                 />

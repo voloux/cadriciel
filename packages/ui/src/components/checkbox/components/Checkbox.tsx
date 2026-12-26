@@ -115,7 +115,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
     const base: PrimitiveStyle = {
       display: "inline-flex",
       flexDirection: "row",
-      alignItems: props.description !== undefined ? "flex-start" : "center",
+      alignItems: "flex-start",
       gap: tokens.spacing["2.5"] ?? 10,
       padding: 0,
       margin: 0,
@@ -128,13 +128,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
       return { ...base, ...props.style };
     }
     return base;
-  }, [
-    config.interaction.disabledOpacity,
-    props.description,
-    props.style,
-    tokens.spacing,
-    isDisabled,
-  ]);
+  }, [config.interaction.disabledOpacity, props.style, tokens.spacing, isDisabled]);
 
   const descriptionId = mergeDescribedBy(
     props.ariaDescribedBy ?? (props.description !== undefined ? generatedDescriptionId : undefined),
@@ -172,11 +166,7 @@ export function Checkbox(props: CheckboxProps): ReactElement {
       role="checkbox"
       style={rootStyle}
       testId={props.testId}
-      textStyle={
-        props.description !== undefined
-          ? FirstLineStyleResolver.resolveText(firstLineHeight, indicatorSize)
-          : undefined
-      }
+      textStyle={FirstLineStyleResolver.resolveText(firstLineHeight, indicatorSize)}
     >
       <MotionView
         opacity={pressMotion.opacity}

@@ -240,6 +240,37 @@ await describe("Switch", async () => {
     assert.equal(metricsFor(2).thumbSize, metricsFor(1).thumbSize - 2);
   });
 
+  await it("puts the first line of its label on the middle of the track", () => {
+    for (const description of [undefined, "You can change this later"]) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(Switch, {
+            label: "Send me the news of this shop",
+            description,
+            size: "lg",
+            testId: "news",
+          }),
+        ),
+      );
+      try {
+        const row = view.getByTestId("news");
+        assert.equal(row.style.alignItems, "flex-start");
+        const parts = [...row.querySelectorAll<HTMLElement>("*")];
+        const track = parts.find((part) => part.style.height !== "");
+        const label = parts.find((part) => part.style.lineHeight !== "");
+        const trackHeight = Number.parseFloat(track?.style.height ?? "");
+        const lineHeight = Number.parseFloat(label?.style.lineHeight ?? "");
+        const offset = Number.parseFloat(label?.parentElement?.style.marginTop ?? "");
+        assert.ok(trackHeight > lineHeight, `${String(trackHeight)} ${String(lineHeight)}`);
+        assert.equal(offset + lineHeight / 2, trackHeight / 2);
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   await it("allows per-instance shape prop to override config.defaults.switch.shape", () => {
     const html = DomTestController.renderSsr(
       createElement(

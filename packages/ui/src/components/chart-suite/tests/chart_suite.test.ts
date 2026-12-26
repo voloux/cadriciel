@@ -204,6 +204,28 @@ await describe("ChartSuite", async () => {
     }
   });
 
+  await it("keeps the width of a sparkline next to text, but stays inside its container", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(ChartSuite, {
+          type: "sparkline",
+          series: SAMPLE_SERIES,
+          width: 120,
+          height: 32,
+          testId: "spark",
+        }),
+      ),
+    );
+    try {
+      const { style } = view.getByTestId("spark");
+      assert.deepEqual([style.width, style.maxWidth, style.flexShrink], ["120px", "100%", "0"]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("renders donut chart, Y/X axis labels, and responsive stage when width is omitted", () => {
     const donutView = DomTestController.renderWeb(
       createElement(

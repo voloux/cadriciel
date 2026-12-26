@@ -127,6 +127,27 @@ await describe("Checkbox", async () => {
     assert.deepEqual(observed, [true]);
   });
 
+  await it("stands on the first line of its label, with and without a description", () => {
+    for (const description of [undefined, "You can change this later"]) {
+      const view = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(Checkbox, {
+            label: "I agree to the terms of use and to the privacy policy",
+            description,
+            testId: "consent",
+          }),
+        ),
+      );
+      try {
+        assert.equal(view.getByTestId("consent").style.alignItems, "flex-start");
+      } finally {
+        view.unmount();
+      }
+    }
+  });
+
   await it("sizes its box and check mark with the text of the brand", () => {
     assert.deepEqual(resolveMetrics(16), { indicatorSize: 20, iconSize: 14 });
     assert.deepEqual(resolveMetrics(22), { indicatorSize: 28, iconSize: 20 });

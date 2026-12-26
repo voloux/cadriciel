@@ -412,6 +412,26 @@ await describe("MapSurface", async () => {
     assert.equal(typeof MapSurfaceStyleResolver.resolve, "function");
   });
 
+  await it("projects onto the width it got, which may be less than the app has asked for", () => {
+    const options = {
+      center: SAN_FRANCISCO,
+      zoom: 12,
+      hasOnZoomChange: false,
+      minZoom: 2,
+      maxZoom: 18,
+      height: 280,
+      explicitWidth: 600,
+      reducedMotion: false,
+      wheelZoomEnabled: true,
+    };
+    const model = new MapSurfaceModel(options);
+    assert.equal(model.getState().width, 600);
+    model.setMeasuredWidth(327.6);
+    assert.equal(model.getState().width, 328);
+    model.syncOptions({ ...options, zoom: 13 });
+    assert.equal(model.getState().width, 328);
+  });
+
   await it("points a pin at its location and centers a cluster on it", () => {
     const view = DomTestController.renderWeb(
       createElement(
