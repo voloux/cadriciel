@@ -58,6 +58,23 @@ function readJanuary(locale: string, timeZone: string | undefined): readonly str
   });
 }
 
+/** The day that has the focus after a key was pressed on another one. */
+function focusAfter(isoDate: string, key: string): string {
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      null,
+      createElement(Calendar, { defaultValue: isoDate, testId: "keys" }),
+    ),
+  );
+  try {
+    DomTestController.dispatchKey(tree.getByTestId(`keys-day-${isoDate}`), key);
+    return document.activeElement?.getAttribute("data-testid")?.replace("keys-day-", "") ?? "";
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("Calendar", async () => {
   await it("respects config.defaults.date.firstDayOfWeek and selects dates", () => {
     let selected: string | null = null;
@@ -379,6 +396,17 @@ await describe("Calendar", async () => {
       assert.deepEqual(readJanuary("en-US", timeZone), ["January 2026", "1", "15", "31"]);
       assert.deepEqual(readJanuary("de-DE", timeZone), ["Januar 2026", "1", "15", "31"]);
     }
+  });
+
+  await it("moves by one month with PageUp and PageDown, also at the end of a month", () => {
+    assert.equal(focusAfter("2026-03-15", "PageDown"), "2026-04-15");
+    assert.equal(focusAfter("2026-01-15", "PageUp"), "2025-12-15");
+    assert.equal(focusAfter("2026-01-31", "PageDown"), "2026-02-28");
+    assert.equal(focusAfter("2028-01-30", "PageDown"), "2028-02-29");
+    assert.equal(focusAfter("2026-05-31", "PageDown"), "2026-06-30");
+    assert.equal(focusAfter("2026-03-31", "PageUp"), "2026-02-28");
+    assert.equal(focusAfter("2026-12-31", "PageUp"), "2026-11-30");
+    assert.equal(focusAfter("2026-12-31", "PageDown"), "2027-01-31");
   });
 
   await it("can be disabled as a whole", () => {

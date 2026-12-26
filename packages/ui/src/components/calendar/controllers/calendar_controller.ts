@@ -3,9 +3,9 @@ import { TemporalController } from "@voloux/ui/core";
 import { DomInteractionController } from "../../../shared/index.js";
 import { CalendarModel } from "../models/calendar_model.js";
 import { clampIsoDate } from "../utils/clamp_iso_date.js";
-import { formatIsoDate } from "../utils/format_iso_date.js";
 import { parseIsoDate } from "../utils/parse_iso_date.js";
 import { shiftIsoDate } from "../utils/shift_iso_date.js";
+import { shiftIsoMonth } from "../utils/shift_iso_month.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
 
@@ -203,17 +203,9 @@ export class CalendarController extends TemporalController<CalendarModel> {
         nextIso = shiftIsoDate(isoDate, 6 - offsetFromStart);
       }
     } else if (event.key === "PageUp") {
-      const parsed = parseIsoDate(isoDate);
-      if (parsed !== null) {
-        const prev = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
-        nextIso = formatIsoDate(prev.getUTCFullYear(), prev.getUTCMonth(), prev.getUTCDate());
-      }
+      nextIso = shiftIsoMonth(isoDate, -1);
     } else if (event.key === "PageDown") {
-      const parsed = parseIsoDate(isoDate);
-      if (parsed !== null) {
-        const next = new Date(Date.UTC(parsed.year, parsed.month + 1, parsed.day));
-        nextIso = formatIsoDate(next.getUTCFullYear(), next.getUTCMonth(), next.getUTCDate());
-      }
+      nextIso = shiftIsoMonth(isoDate, 1);
     }
 
     if (nextIso === null) {

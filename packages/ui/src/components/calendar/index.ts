@@ -13,6 +13,7 @@ export { resolveInitialYearMonth } from "./utils/resolve_initial_year_month.js";
 export { resolveOrderedWeekdays } from "./utils/resolve_ordered_weekdays.js";
 export { resolveTodayIso } from "./utils/resolve_today_iso.js";
 export { shiftIsoDate } from "./utils/shift_iso_date.js";
+export { shiftIsoMonth } from "./utils/shift_iso_month.js";
 
 export type { CalendarEventEntry } from "./types/calendar_event_entry.js";
 export type { CalendarEventMarker } from "./types/calendar_event_marker.js";
