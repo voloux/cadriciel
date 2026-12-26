@@ -146,20 +146,28 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       config,
       coords,
     );
+    const foregroundColor = SurfaceRecipeController.#resolveReadableInk(
+      layer1.foregroundColor,
+      fill,
+      schemeTokens,
+      config,
+      coords,
+    );
+    const carryingFill = SurfaceRecipeController.#yieldToInk(
+      fill,
+      foregroundColor,
+      schemeTokens,
+      config,
+      coords,
+    );
     const backgroundColor =
-      coords.opaque === true && !layer1.isGlassActive && fill !== "transparent"
-        ? BackdropColorResolver.flatten(fill, coords.backdrop ?? schemeTokens.canvas)
-        : fill;
+      coords.opaque === true && !layer1.isGlassActive && carryingFill !== "transparent"
+        ? BackdropColorResolver.flatten(carryingFill, coords.backdrop ?? schemeTokens.canvas)
+        : carryingFill;
 
     return {
       backgroundColor,
-      foregroundColor: SurfaceRecipeController.#resolveReadableInk(
-        layer1.foregroundColor,
-        backgroundColor,
-        schemeTokens,
-        config,
-        coords,
-      ),
+      foregroundColor,
       borderColor: border.borderColor,
       borderWidth: border.borderWidth,
       borderStyle: border.borderStyle,
@@ -186,7 +194,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
   /**
    * The text color of a tone is chosen for the page. Tints add up when a badge sits on a card of
    * the same tone, so there the text takes the tone's strongest step if the usual one gets too
-   * faint.
+   * faint, and the main text color if that one is still too faint.
    */
   static #resolveReadableInk(
     ink: string,
@@ -200,9 +208,36 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       return ink;
     }
     const painted = BackdropColorResolver.flatten(fill, coords.backdrop ?? schemeTokens.canvas);
-    return new ContrastGuardModel(config.color.contrast).passes(ink, painted, "text")
-      ? ink
-      : step12;
+    const guard = new ContrastGuardModel(config.color.contrast);
+    return (
+      [step11, step12, schemeTokens.foreground].find((item) =>
+        guard.passes(item, painted, "text"),
+      ) ?? step12
+    );
+  }
+
+  /**
+   * A solid card leaves little room between its fill and its text. A tint on it that would make all
+   * text too faint, which happens mostly under the pointer, only goes as far as the text allows.
+   */
+  static #yieldToInk(
+    fill: string,
+    ink: string,
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    coords: SurfaceCoordinates,
+  ): string {
+    if (fill === "transparent" || coords.emphasis === "solid" || coords.tier === "canvas") {
+      return fill;
+    }
+    const behind = coords.backdrop ?? schemeTokens.canvas;
+    const painted = BackdropColorResolver.flatten(fill, behind);
+    const readable = new ContrastGuardModel(config.color.contrast).resolveReadableFill(
+      painted,
+      behind,
+      [ink],
+    );
+    return readable === painted ? fill : readable;
   }
 
   /**
@@ -379,7 +414,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       if (tier === "raised") {
         return { bg: schemeTokens.surface, fg: schemeTokens.foreground };
       }
-      const surfaceOklch = ColorSpaceController.parseToOklch(schemeTokens.surface);
+      // These surfaces cover other content, so a translucent color counts as what it looks like.
+      const surfaceOklch = ColorSpaceController.parseToOklch(
+        BackdropColorResolver.flatten(schemeTokens.surface, schemeTokens.canvas),
+      );
       const lift = tier === "overlay" ? 0.04 : 0.02;
       const nextL = isDark
         ? Math.min(0.95, surfaceOklch.l + lift)
@@ -483,19 +521,34 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     return false;
   }
 
+  /**
+   * The shade of a configured surface under the pointer. Where the text would get too faint on it,
+   * as on a card that is already lifted off a solid one, it goes the other way instead.
+   */
   static #stepCustomSurfaceBg(
     baseBg: string,
-    isDark: boolean,
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    backdrop: string | undefined,
     isEffectivePress: boolean,
     isHoverOrSelected: boolean,
   ): string {
     if (!isEffectivePress && !isHoverOrSelected) {
       return baseBg;
     }
-    const oklch = ColorSpaceController.parseToOklch(baseBg);
+    const oklch = ColorSpaceController.parseToOklch(
+      BackdropColorResolver.flatten(baseBg, backdrop ?? schemeTokens.canvas),
+    );
     const delta = isEffectivePress ? 0.06 : 0.03;
-    const nextL = isDark ? Math.min(0.95, oklch.l + delta) : Math.max(0.05, oklch.l - delta);
-    return ColorSpaceController.oklchToSrgbHex({ l: nextL, c: oklch.c, h: oklch.h, alpha: 1 });
+    const shade = (l: number): string =>
+      ColorSpaceController.oklchToSrgbHex({ l, c: oklch.c, h: oklch.h, alpha: 1 });
+    const lighter = shade(Math.min(0.95, oklch.l + delta));
+    const darker = shade(Math.max(0.05, oklch.l - delta));
+    const [usual, other] = schemeTokens.scheme === "dark" ? [lighter, darker] : [darker, lighter];
+    const guard = new ContrastGuardModel(config.color.contrast);
+    const carriesText = (fill: string): boolean =>
+      guard.passes(schemeTokens.foreground, fill, "text");
+    return carriesText(other) && !carriesText(usual) ? other : usual;
   }
 
   static #stepInvertedSurfaceBg(
@@ -513,6 +566,30 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     return ColorSpaceController.formatWithAlpha(
       { l: nextL, c: oklch.c, h: oklch.h, alpha: oklch.alpha },
       1,
+    );
+  }
+
+  /**
+   * Opacity of inverted glass. Its text has the color of the page behind it, which must not show
+   * through more than the text allows.
+   */
+  static #resolveInvertedAlpha(
+    schemeTokens: SchemeTokenSet,
+    config: ResolvedVolouxConfig,
+    coords: SurfaceCoordinates,
+  ): number {
+    const { step1, step12 } = schemeTokens.ramps.neutral;
+    const glass = ColorSpaceController.parseToOklch(step12);
+    const behind = coords.backdrop ?? schemeTokens.canvas;
+    const guard = new ContrastGuardModel(config.color.contrast);
+    return (
+      [0.72, 0.8, 0.88].find((alpha) =>
+        guard.passes(
+          step1,
+          BackdropColorResolver.flatten(ColorSpaceController.formatWithAlpha(glass, alpha), behind),
+          "text",
+        ),
+      ) ?? 0.95
     );
   }
 
@@ -587,7 +664,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
           baseColor = ramp.step3;
           fgColor = ramp.step11;
         }
-        const oklch = ColorSpaceController.parseToOklch(baseColor);
+        const oklch = ColorSpaceController.parseToOklch(
+          BackdropColorResolver.flatten(baseColor, schemeTokens.canvas),
+        );
         const effectiveOpacity =
           config.surface.translucency.opacity >= 0.98 ? 0.72 : config.surface.translucency.opacity;
         let stateDelta = 0;
@@ -596,7 +675,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         } else if (isHoverOrSelected) {
           stateDelta = 0.08;
         }
-        const targetAlpha = Math.min(0.92, effectiveOpacity * 0.72 + stateDelta);
+        const restAlpha = isInverted
+          ? SurfaceRecipeController.#resolveInvertedAlpha(schemeTokens, config, coords)
+          : effectiveOpacity * 0.72;
+        const targetAlpha = Math.min(isInverted ? 0.95 : 0.92, restAlpha + stateDelta);
         const darkBoost =
           !isInverted && isDark && config.color.darkModel === "glass-luminance" ? 0.06 : 0;
         const tintedOklch = {
@@ -638,7 +720,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         return {
           backgroundColor: SurfaceRecipeController.#stepCustomSurfaceBg(
             base.bg,
-            isDark,
+            schemeTokens,
+            config,
+            coords.backdrop,
             isEffectivePress,
             isHoverOrSelected,
           ),
@@ -671,8 +755,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
       };
     }
 
+    // As without glass, a tint takes the place of the inverted color, except on a surface that asks
+    // for glass itself.
+    const isInverted = coords.tier === "inverted" && (coords.tone === "neutral" || isGlassEmphasis);
     if (isGlassActive) {
-      const isInverted = coords.tier === "inverted";
       if (isInverted) {
         const invertedOklch = ColorSpaceController.parseToOklch(neutral.step12);
         let stateDelta = 0;
@@ -681,7 +767,10 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         } else if (isHoverOrSelected) {
           stateDelta = 0.06;
         }
-        const targetAlpha = Math.min(0.95, 0.72 + stateDelta);
+        const targetAlpha = Math.min(
+          0.95,
+          SurfaceRecipeController.#resolveInvertedAlpha(schemeTokens, config, coords) + stateDelta,
+        );
         return {
           backgroundColor: ColorSpaceController.formatWithAlpha(invertedOklch, targetAlpha),
           foregroundColor: neutral.step1,
@@ -705,7 +794,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         }
         const alpha = Number(Math.min(0.92, baseAlpha + stateDelta).toFixed(3));
         // Glass is made of the brand's own surface color, tinted toward the page behind it.
-        const glass = ColorSpaceController.parseToOklch(schemeTokens.surface);
+        const glass = ColorSpaceController.parseToOklch(
+          BackdropColorResolver.flatten(schemeTokens.surface, schemeTokens.canvas),
+        );
         const page = ColorSpaceController.parseToOklch(schemeTokens.canvas);
         const tint = Math.min(0.5, config.surface.translucency.tintStrength);
         const bg = ColorSpaceController.formatWithAlpha(
@@ -743,7 +834,7 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
     }
 
     // Soft emphasis or reduced-transparency interactive fallback for glass
-    if (coords.tier === "inverted" && coords.tone === "neutral") {
+    if (isInverted) {
       return {
         backgroundColor: SurfaceRecipeController.#stepInvertedSurfaceBg(
           neutral.step12,
@@ -767,7 +858,9 @@ export class SurfaceRecipeController extends BaseController<SurfaceRecipe, Surfa
         return {
           backgroundColor: SurfaceRecipeController.#stepCustomSurfaceBg(
             base.bg,
-            isDark,
+            schemeTokens,
+            config,
+            coords.backdrop,
             isEffectivePress,
             isHoverOrSelected,
           ),

@@ -52,6 +52,8 @@ export class TonalFillResolver {
   /** Chroma from which the steps of a ramp are a color of their own instead of a gray. */
   static readonly #COLORFUL_CHROMA = 0.016;
   static readonly #resolved = new WeakMap<SchemeTokenSet, Map<string, TonalFills>>();
+  /** Surfaces with an animated color ask for a new set of fills in every frame. */
+  static readonly #MAX_CACHE_ENTRIES = 256;
 
   /** Whether a borderless shape shows on an opaque color, by its lightness or by its hue. */
   static isVisibleOn(fill: string, backdrop: string): boolean {
@@ -120,6 +122,10 @@ export class TonalFillResolver {
     let fills = resolved.get(key);
     if (fills === undefined) {
       fills = create();
+      const [oldestKey] = resolved.keys();
+      if (resolved.size >= TonalFillResolver.#MAX_CACHE_ENTRIES && oldestKey !== undefined) {
+        resolved.delete(oldestKey);
+      }
       resolved.set(key, fills);
     }
     return fills;

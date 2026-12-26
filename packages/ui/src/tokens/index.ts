@@ -7,6 +7,7 @@ export { TokenSetModel } from "./models/token_set_model.js";
 export { CornerRadiusResolver } from "./utils/corner_radius_resolver.js";
 export { TextScaleResolver } from "./utils/text_scale_resolver.js";
 export { TonalFillResolver } from "./utils/tonal_fill_resolver.js";
+export { ComponentTokenCssVarsView } from "./views/component_token_css_vars_view.js";
 export { FocusRingCssVarsView } from "./views/focus_ring_css_vars_view.js";
 export { MotionCssVarsView } from "./views/motion_css_vars_view.js";
 export { NativeTokenModuleView } from "./views/native_token_module_view.js";

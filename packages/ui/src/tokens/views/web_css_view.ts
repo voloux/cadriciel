@@ -1,6 +1,7 @@
 import { BaseView } from "../../core/mvc/index.js";
 import { OklchColorModel } from "../models/oklch_color_model.js";
 import { TonalFillResolver } from "../utils/tonal_fill_resolver.js";
+import { ComponentTokenCssVarsView } from "./component_token_css_vars_view.js";
 import { FocusRingCssVarsView } from "./focus_ring_css_vars_view.js";
 import { MotionCssVarsView } from "./motion_css_vars_view.js";
 import { RuntimeCssView } from "./runtime_css_view.js";
@@ -49,7 +50,9 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
     const zIndexLines = Object.entries(tokens.config.layout.zIndex).map(
       ([name, value]) => `  --vx-z-${name}: ${value};`,
     );
-    const componentTokenLines = this.#emitComponentTokenVars(tokens);
+    const componentTokenLines = Object.entries(ComponentTokenCssVarsView.render(tokens)).map(
+      ([name, value]) => `  ${name}: ${value};`,
+    );
     const runtimeLines = RuntimeCssView.render()
       .split("\n")
       .map((line) => `  ${line}`);
@@ -71,12 +74,18 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
             "  }",
           ]
         : [];
+    // The selector of the system-dark block is part of it, because that one would win otherwise.
+    const contrastScopes = [
+      ":root",
+      ...(configuredScheme === "system" ? [':root:not([data-vx-scheme="light"])'] : []),
+      "[data-vx-scheme]",
+    ].join(", ");
     const wideGamutLines = wideGamut ? this.#emitWideGamutBlock(tokens) : [];
     const systemContrastLines = respectSystemContrast
       ? [
           "  @media (prefers-contrast: more) {",
           `    :root { --vx-focus-ring-width: ${Math.max(3, tokens.config.interaction.focusRing.width)}px; }`,
-          "    :root, [data-vx-scheme] { --vx-border-subtle: var(--vx-border-strong); }",
+          `    ${contrastScopes} { --vx-border-subtle: var(--vx-border-strong); }`,
           "  }",
         ]
       : [];
@@ -192,28 +201,6 @@ export class WebCssView extends BaseView<CompiledTokenSet, string> {
         `  --vx-${tone}-12: ${ramp.step12};`,
         `  --vx-${tone}-on-solid: ${ramp.onSolid};`,
       );
-    }
-    return lines;
-  }
-
-  #emitComponentTokenVars(tokens: CompiledTokenSet): string[] {
-    const comp = tokens.config.defaults.tokens;
-    const lines: string[] = [];
-    const entries: ReadonlyArray<readonly [string, string | undefined]> = [
-      ["--vx-comp-button-bg", comp.buttonBg],
-      ["--vx-comp-button-radius", comp.buttonRadius],
-      ["--vx-comp-card-bg", comp.cardBg],
-      ["--vx-comp-card-radius", comp.cardRadius],
-      ["--vx-comp-input-bg", comp.inputBg],
-      ["--vx-comp-input-radius", comp.inputRadius],
-      ["--vx-comp-modal-radius", comp.modalRadius],
-      ["--vx-comp-popover-radius", comp.popoverRadius],
-      ["--vx-comp-toast-radius", comp.toastRadius],
-    ];
-    for (const [name, value] of entries) {
-      if (value !== undefined) {
-        lines.push(`  ${name}: ${value};`);
-      }
     }
     return lines;
   }

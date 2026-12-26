@@ -212,15 +212,12 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     const step1 = hexSteps[0] ?? "#ffffff";
     const step3 = hexSteps[2] ?? "#f1f5f9";
     const backdrops = options?.surfaces ?? [];
+    // A color chosen for one scheme is meant for its page, even where it hardly stands out there.
+    const solidBackdrops = options?.explicitForScheme === true ? [] : backdrops.slice(0, 2);
 
     const preserved =
       options?.preserveExactSeed === true
-        ? TokenCompilerController.#resolvePreservedSolidStep(
-            seed,
-            scheme,
-            guard,
-            options.explicitForScheme === true ? [] : backdrops.slice(0, 2),
-          )
+        ? TokenCompilerController.#resolvePreservedSolidStep(seed, scheme, guard, solidBackdrops)
         : undefined;
     const solid =
       preserved ??
@@ -229,7 +226,7 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
         scheme,
         scaledChroma,
         guard,
-        backdrops.slice(0, 2),
+        solidBackdrops,
         isNeutral,
       );
 
@@ -432,7 +429,9 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
     const surfaceRecessed = hasCustomSurfaceRecessed
       ? OklchColorModel.oklchToSrgbHex(OklchColorModel.parseToOklch(customSurfaceRecessedInput))
       : defaultSurfaceRecessed;
-    const surfaces = [canvas, surface, surfaceRecessed];
+    // A translucent fill shows the page behind it, so contrast is measured on the color that is seen.
+    const seenSurface = OklchColorModel.compositeOver(surface, canvas);
+    const surfaces = [canvas, seenSurface, OklchColorModel.compositeOver(surfaceRecessed, canvas)];
 
     // An explicitly configured semantic seed is part of the brand's palette, so it follows the same
     // `preserveBrandSeed` contract as the brand color: kept exact when it passes ContrastGuard,
@@ -577,7 +576,7 @@ export class TokenCompilerController extends BaseController<CompiledTokenSet, To
         : TokenCompilerController.#resolveAccessibleFocusRing(
             ramps.brand.step9,
             canvas,
-            surface,
+            seenSurface,
             scheme,
             guard,
           );

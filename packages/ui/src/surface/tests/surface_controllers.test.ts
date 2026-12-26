@@ -122,6 +122,39 @@ await describe("SurfaceRecipeController", async () => {
     assert.ok(ColorSpaceController.parseToOklch(pane).alpha < 1);
   });
 
+  await it("derives surfaces from what a translucent surface color looks like on the page", () => {
+    const canvas = { light: "#1f3d2b", dark: "#101418" };
+    const surface = { light: "rgba(0, 0, 0, 0.12)", dark: "rgba(255, 255, 255, 0.06)" };
+    const seen = {
+      light: BackdropColorResolver.flatten(surface.light, canvas.light),
+      dark: BackdropColorResolver.flatten(surface.dark, canvas.dark),
+    };
+    for (const preset of ["elevated", "liquid-glass"] as const) {
+      const [translucent, opaque] = [surface, seen].map((color) =>
+        TokenCompilerController.compile(
+          ConfigController.resolve({ preset, color: { canvas, surface: color } }),
+        ),
+      );
+      assert.ok(translucent !== undefined && opaque !== undefined);
+      for (const scheme of ["light", "dark"] as const) {
+        for (const coordinates of [
+          { tier: "floating", emphasis: "soft", state: "rest" },
+          { tier: "overlay", emphasis: "soft", state: "rest" },
+          { tier: "raised", emphasis: "soft", state: "hover" },
+          { tier: "raised", emphasis: "outline", state: "press" },
+          { tier: "raised", emphasis: "glass", state: "rest" },
+        ] as const) {
+          const input = { tone: "neutral", scheme, ...coordinates } as const;
+          assert.equal(
+            SurfaceRecipeController.resolve(translucent, input).backgroundColor,
+            SurfaceRecipeController.resolve(opaque, input).backgroundColor,
+            `${preset} ${scheme} ${JSON.stringify(coordinates)}`,
+          );
+        }
+      }
+    }
+  });
+
   await it("resolves deterministic 4-layer surface recipes across all 8 presets, schemes, and reduced transparency", () => {
     for (const preset of validPresets) {
       const tokens = buildTokensForPreset(preset);
@@ -1330,7 +1363,7 @@ await describe("ScopedCssVarsView", async () => {
         typography: { fontFamily: { sans: ["Inter", "sans-serif"] }, baseSize: 16 },
         geometry: { spacingUnit: 4, radiusBase: 12 },
         geometryScale: { density: "compact" },
-        defaults: { tokens: { buttonBg: "#111111", cardRadius: "18px" } },
+        defaults: { tokens: { buttonBg: "#111111", cardRadius: "18px", inputRadius: "0.5rem" } },
       }),
     );
 
@@ -1343,6 +1376,7 @@ await describe("ScopedCssVarsView", async () => {
     assert.equal(Reflect.get(darkVars, "--vx-density-factor"), "0.85");
     assert.equal(Reflect.get(darkVars, "--vx-comp-button-bg"), "#111111");
     assert.equal(Reflect.get(darkVars, "--vx-comp-card-radius"), "18px");
+    assert.equal(Reflect.get(darkVars, "--vx-comp-input-radius"), "8px");
     assert.notEqual(Reflect.get(darkVars, "--vx-glass-blur"), "0px");
     assert.equal(darkVars.colorScheme, "dark");
     assert.equal(darkVars.WebkitFontSmoothing, "antialiased");

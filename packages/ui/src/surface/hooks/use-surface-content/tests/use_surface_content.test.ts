@@ -6,8 +6,10 @@ import { createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 import { PortalPrimitive } from "@voloux/ui/primitives";
 import {
+  SurfaceContentController,
   SurfaceFrame,
   SurfaceRecipeController,
+  ThemeController,
   VolouxProvider,
   useVolouxContext,
 } from "@voloux/ui/surface";
@@ -23,10 +25,10 @@ import type { SurfaceContentInput, VolouxContextValue } from "@voloux/ui/surface
 function renderInProvider(
   scheme: "light" | "dark",
   children: ReactNode,
-  color?: PartialVolouxConfig["color"],
+  config?: PartialVolouxConfig,
 ): ReturnType<typeof DomTestController.renderWeb> {
   return DomTestController.renderWeb(
-    createElement(VolouxProvider, { config: { preset: "elevated", color }, scheme }, children),
+    createElement(VolouxProvider, { config: { preset: "elevated", ...config }, scheme }, children),
   );
 }
 
@@ -34,7 +36,7 @@ function renderInProvider(
 function readContexts(
   scheme: "light" | "dark",
   inputs: readonly SurfaceContentInput[],
-  color?: PartialVolouxConfig["color"],
+  config?: PartialVolouxConfig,
 ): { readonly page: VolouxContextValue; readonly contents: readonly VolouxContextValue[] } {
   const pages: VolouxContextValue[] = [];
   const contents: VolouxContextValue[] = [];
@@ -48,12 +50,16 @@ function readContexts(
   const tree = renderInProvider(
     scheme,
     inputs.map((input) => createElement(useProbe, { input, key: JSON.stringify(input) })),
-    color,
+    config,
   );
   tree.unmount();
   const [page] = pages;
   assert.ok(page !== undefined && contents.length === inputs.length);
   return { page, contents };
+}
+
+function isLighter(color: string, other: string): boolean {
+  return ColorSpaceController.parseToOklch(color).l > ColorSpaceController.parseToOklch(other).l;
 }
 
 await describe("useSurfaceContent", async () => {
@@ -110,7 +116,7 @@ await describe("useSurfaceContent", async () => {
       { tier: "overlay", tone: "brand" },
       { tier: "raised", tone: "brand", selected: true, backdrop: "#2B333E" },
     ];
-    const { page, contents } = readContexts("dark", inputs, color);
+    const { page, contents } = readContexts("dark", inputs, { color });
     for (const [index, context] of contents.entries()) {
       const { canvas, foregroundMuted, foreground, ramps } = page.activeTokens;
       const {
@@ -140,8 +146,126 @@ await describe("useSurfaceContent", async () => {
       assert.equal(context.scheme, page.scheme);
     }
 
-    const [plain] = readContexts("dark", [{ tier: "raised" }], color).contents;
+    const [plain] = readContexts("dark", [{ tier: "raised" }], { color }).contents;
     assert.equal(plain?.activeTokens.foregroundMuted, page.activeTokens.foregroundMuted);
+  });
+
+  await it("keeps all text of a card inside a solid card readable and on the same side of its fill", () => {
+    const nested = [
+      { tier: "raised", emphasis: "soft", tone: "neutral" },
+      { tier: "raised", emphasis: "outline", tone: "neutral" },
+      { tier: "base", emphasis: "soft", tone: "danger" },
+      { tier: "raised", emphasis: "soft", tone: "brand", selected: true },
+    ] as const;
+    for (const preset of ["elevated", "liquid-glass", "high-contrast"] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        const { page, contents } = readContexts(
+          scheme,
+          (["neutral", "brand", "success"] as const).map((tone) => ({ emphasis: "solid", tone })),
+          { preset },
+        );
+        const guard = new ContrastGuardModel(page.config.color.contrast);
+        for (const solid of contents) {
+          const backdrop = solid.activeTokens.canvas;
+          for (const input of nested) {
+            const { activeTokens } = SurfaceContentController.resolveContext(solid, {
+              ...input,
+              backdrop,
+            });
+            const { backgroundColor, foregroundColor } = SurfaceRecipeController.resolve(
+              solid.tokens,
+              {
+                ...input,
+                state: "selected" in input ? "selected" : "rest",
+                scheme: solid.scheme,
+                backdrop,
+              },
+            );
+            const fill = ColorSpaceController.compositeOver(backgroundColor, backdrop);
+            const label = `${preset} ${scheme} ${JSON.stringify(input)} on ${backdrop}: ${fill}`;
+            const { foreground, foregroundMuted, ramps } = activeTokens;
+            for (const ink of [
+              foregroundColor,
+              foreground,
+              foregroundMuted,
+              ...Object.values(ramps).flatMap(({ step11, step12 }) => [step11, step12]),
+            ]) {
+              assert.ok(guard.passes(ink, fill), `${label} with ${ink}`);
+              assert.equal(isLighter(ink, fill), isLighter(foreground, fill), `${label}, ${ink}`);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  await it("follows inverted glass, which lets some of the page shine through", () => {
+    const inputs = (["soft", "outline", "glass"] as const).map(
+      (emphasis) => ({ tier: "inverted", emphasis }) as const,
+    );
+    const brand = "#2563eb";
+    const brandHue = ColorSpaceController.parseToOklch(brand).h;
+    for (const preset of ["liquid-glass", "frosted-acrylic"] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        const { page, contents } = readContexts(scheme, inputs, { preset, palette: { brand } });
+        const guard = new ContrastGuardModel(page.config.color.contrast);
+        for (const [index, { activeTokens }] of contents.entries()) {
+          const { emphasis = "soft" } = inputs[index] ?? {};
+          const { backgroundColor } = SurfaceRecipeController.resolve(page.tokens, {
+            tier: "inverted",
+            emphasis,
+            tone: "neutral",
+            state: "rest",
+            scheme,
+          });
+          const label = `${preset} ${scheme} ${emphasis}`;
+          const seen = ColorSpaceController.compositeOver(
+            backgroundColor,
+            page.activeTokens.canvas,
+          );
+          assert.equal(activeTokens.canvas, seen, label);
+          assert.notEqual(seen, page.activeTokens.ramps.neutral.step12, `${label} is translucent`);
+          const { foreground, foregroundMuted, ramps } = activeTokens;
+          for (const ink of [foreground, foregroundMuted, ramps.brand.step11]) {
+            assert.ok(guard.passes(ink, seen), `${label}: ${ink} on ${seen}`);
+          }
+          const button = ColorSpaceController.parseToOklch(ramps.brand.step9);
+          assert.ok(button.c > 0.1 && Math.abs(button.h - brandHue) < 12, `${label}: brand button`);
+        }
+      }
+    }
+  });
+
+  await it("keeps the strong borders of prefers-contrast on solid surfaces", () => {
+    const { page } = readContexts("light", [{}]);
+    const { config, tokens } = ThemeController.resolveTheme(
+      JSON.stringify({ preset: "elevated" }),
+      null,
+      null,
+      null,
+      true,
+    );
+    const strong = { ...page, config, tokens, activeTokens: tokens.light };
+    for (const input of [{ emphasis: "solid", tone: "brand" }, { tier: "inverted" }] as const) {
+      const raised = SurfaceContentController.resolveContext(strong, input).activeTokens;
+      assert.equal(raised.borderSubtle, raised.borderStrong);
+      const usual = SurfaceContentController.resolveContext(page, input).activeTokens;
+      assert.notEqual(usual.borderSubtle, usual.borderStrong);
+    }
+  });
+
+  await it("forgets the content of a surface that has long changed its color", () => {
+    const { page } = readContexts("light", [{}]);
+    const context = SurfaceContentController.resolveContext(page, { fill: "#2563eb" });
+    assert.equal(SurfaceContentController.resolveContext(page, { fill: "#2563eb" }), context);
+    // As with a background that is animated for five seconds.
+    for (let frame = 0; frame < 300; frame += 1) {
+      const fill = `#${(0x30_40_50 + frame).toString(16)}`;
+      SurfaceContentController.resolveContext(page, { fill });
+    }
+    const later = SurfaceContentController.resolveContext(page, { fill: "#2563eb" });
+    assert.notEqual(later, context);
+    assert.deepEqual(later.activeTokens, context.activeTokens);
   });
 
   await it("keeps the placeholder of a recessed field readable while it is hovered", () => {
@@ -151,7 +275,7 @@ await describe("useSurfaceContent", async () => {
       surfaceRecessed: { light: "#CCD5DF" },
       foregroundMuted: { light: "#6B6357" },
     };
-    const { page, contents } = readContexts("light", [{ tier: "recessed" }], color);
+    const { page, contents } = readContexts("light", [{ tier: "recessed" }], { color });
     const { foregroundMuted } = contents[0]?.activeTokens ?? page.activeTokens;
     for (const state of ["rest", "hover"] as const) {
       const { backgroundColor } = SurfaceRecipeController.resolve(page.tokens, {

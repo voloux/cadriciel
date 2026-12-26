@@ -25,6 +25,7 @@ import { useProviderTheme } from "../../../hooks/use-provider-theme/index.js";
 import { useReducedTransparency } from "../../../hooks/use-reduced-transparency/index.native.js";
 import { useResolvedDirection } from "../../../hooks/use-resolved-direction/index.native.js";
 import { useSystemScheme } from "../../../hooks/use-system-scheme/index.native.js";
+import { NativeFillResolver } from "../../../utils/native_fill_resolver.js";
 import { LiveAnnouncerRegion } from "../../live-announcer-region/components/LiveAnnouncerRegion.native.js";
 import { VolouxProviderController } from "../controllers/voloux_provider_controller.js";
 
@@ -47,11 +48,12 @@ export function VolouxProvider(props: VolouxProviderProps): ReactElement {
     VolouxProviderController
   >(() => new VolouxProviderController());
 
+  const theme = useProviderTheme(props.config, parentCtx, prefersContrastMore);
   const {
     sourceConfig,
     config: resolvedConfig,
     tokens,
-  } = useProviderTheme(props.config, parentCtx, prefersContrastMore);
+  } = useMemo(() => NativeFillResolver.resolveTheme(theme), [theme]);
 
   const scheme = VolouxProviderController.resolveScheme(
     providerState,

@@ -15,6 +15,7 @@ import { useSurfaceVariables } from "../../../hooks/use-surface-variables/index.
 import { useVolouxContext } from "../../../hooks/use-voloux-context/index.js";
 import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
 import { canDrawBoxShadow } from "../../../utils/can_draw_box_shadow.js";
+import { NativeFillResolver } from "../../../utils/native_fill_resolver.js";
 import { ContentLayout } from "../../content-layout/components/ContentLayout.native.js";
 import { SurfaceFrameController } from "../controllers/surface_frame_controller.js";
 
@@ -37,7 +38,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   const tone = props.tone ?? "neutral";
   const state = props.state ?? "rest";
   const suppressTransform = props.suppressTransform === true;
-  const { fill } = props;
+  const fill = NativeFillResolver.resolve(props.fill);
   const surfaceVariables = useSurfaceVariables();
   const flow = useContext(NativeFlowContext);
   const contentContext = SurfaceContentController.resolveContext(context, {

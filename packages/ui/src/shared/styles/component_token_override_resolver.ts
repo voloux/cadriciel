@@ -1,5 +1,5 @@
 import { BaseStyleResolver } from "@voloux/ui/core";
-import { TokenCompilerController } from "@voloux/ui/tokens";
+import { CornerRadiusResolver, TokenCompilerController } from "@voloux/ui/tokens";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 import type { CompiledTokenSet } from "@voloux/ui/tokens";
@@ -12,8 +12,6 @@ export class ComponentTokenOverrideResolver extends BaseStyleResolver<
   ComponentTokenOverrideInput,
   PrimitiveStyle
 > {
-  static readonly #REM_PX = 16;
-
   /** Step of the radius scale that each token stands in for. */
   static readonly #BASE_STEP: Readonly<Record<ComponentRadiusToken, RadiusStep>> = {
     buttonRadius: "md",
@@ -76,23 +74,7 @@ export class ComponentTokenOverrideResolver extends BaseStyleResolver<
   }
 
   static parseRadiusToken(tokenValue: string | undefined, fallback: number): number {
-    if (tokenValue === undefined) {
-      return fallback;
-    }
-    const trimmed = tokenValue.trim();
-    if (trimmed.length === 0) {
-      return fallback;
-    }
-    const match = /^(-?\d+(?:\.\d+)?)\s*(px|rem)?$/i.exec(trimmed);
-    if (match === null) {
-      return fallback;
-    }
-    const parsed = Number(match[1]);
-    if (!Number.isFinite(parsed)) {
-      return fallback;
-    }
-    const scale = match[2]?.toLowerCase() === "rem" ? ComponentTokenOverrideResolver.#REM_PX : 1;
-    return Math.max(0, parsed * scale);
+    return CornerRadiusResolver.parse(tokenValue) ?? fallback;
   }
 
   static resolveColorToken(tokenValue: string | undefined): string | undefined {

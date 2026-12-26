@@ -60,6 +60,27 @@ await describe("WebCssView and RuntimeCssView", async () => {
     assert.ok(!optedOut.includes("prefers-contrast"));
   });
 
+  await it("strengthens borders for prefers-contrast in the dark scheme of the system, too", () => {
+    const css = renderCss({ color: { scheme: "system" } });
+    const [, darkSelector] =
+      /@media \(prefers-color-scheme: dark\) \{\s*([^{]+?) \{/u.exec(css) ?? [];
+    assert.ok(darkSelector !== undefined);
+    const [selectors = ""] =
+      /[^\n]*(?= \{ --vx-border-subtle)/u.exec(cssFrom(css, "prefers-contrast: more")) ?? [];
+    // A weaker selector would lose against the one that sets the dark colors.
+    assert.ok(selectors.split(",").some((selector) => selector.trim() === darkSelector));
+  });
+
+  await it("gives the radii of components in pixels, whatever unit they are configured in", () => {
+    const css = renderCss({
+      defaults: { tokens: { buttonRadius: "8", cardRadius: "0.75rem", cardBg: "#fafafa" } },
+    });
+    assert.ok(css.includes("  --vx-comp-button-radius: 8px;"));
+    assert.ok(css.includes("  --vx-comp-card-radius: 12px;"));
+    assert.ok(css.includes("  --vx-comp-card-bg: #fafafa;"));
+    assert.ok(!css.includes("--vx-comp-input"), "only what is configured");
+  });
+
   await it("only references motion variables that are emitted", () => {
     const emitted = new Set(
       Object.keys(

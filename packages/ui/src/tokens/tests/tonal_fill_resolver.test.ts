@@ -151,6 +151,20 @@ await describe("TonalFillResolver", async () => {
     }
   });
 
+  await it("forgets the fills of a surface that has long changed its color", () => {
+    const [light] = compile({ preset: "flat" });
+    assert.ok(light !== undefined);
+    const fills = TonalFillResolver.resolveOn(light, "#aabbcc", "standard");
+    assert.equal(TonalFillResolver.resolveOn(light, "#aabbcc", "standard"), fills);
+    // As with a background that is animated for five seconds.
+    for (let frame = 0; frame < 300; frame += 1) {
+      TonalFillResolver.resolveOn(light, `#${(0x80_80_80 + frame).toString(16)}`, "standard");
+    }
+    const later = TonalFillResolver.resolveOn(light, "#aabbcc", "standard");
+    assert.notEqual(later, fills);
+    assert.deepEqual(later, fills);
+  });
+
   await it("refers to the published fills and falls back to the ramp", () => {
     const [light] = compile({ preset: "flat" });
     assert.ok(light !== undefined);

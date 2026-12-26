@@ -1,5 +1,5 @@
 import { ConfigController } from "@voloux/ui/config";
-import { ColorSpaceController, ContrastGuardModel } from "@voloux/ui/tokens";
+import { ColorSpaceController, ContrastGuardModel, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { BackdropColorResolver } from "../utils/backdrop_color_resolver.js";
 import { SurfaceRecipeController } from "./surface_recipe_controller.js";
@@ -39,6 +39,9 @@ export class SurfaceContentController {
   /** Opacity at which soft surfaces of a tone (chips, badges) tint a dark fill. */
   static readonly #SOFT_TONE_ALPHA = 0.16;
 
+  /** A surface with an animated color asks for a new variant in every frame. */
+  static readonly #MAX_VARIANTS = 256;
+
   static readonly #derived = new WeakMap<VolouxContextValue, Map<string, VolouxContextValue>>();
   static readonly #origins = new WeakMap<VolouxContextValue, VolouxContextValue>();
 
@@ -66,14 +69,41 @@ export class SurfaceContentController {
     if (!SurfaceContentController.needsContentTheme(input)) {
       return SurfaceContentController.#resolveTintedContext(context, input);
     }
-    const isSolid = input.emphasis === "solid";
-    const tone = input.tone ?? "neutral";
-    return SurfaceContentController.#cached(context, isSolid ? `solid:${tone}` : "inverted", () => {
-      const ramp = context.activeTokens.ramps[isSolid ? tone : "neutral"];
+    return input.emphasis === "solid"
+      ? SurfaceContentController.#resolveSolidContext(context, input.tone ?? "neutral")
+      : SurfaceContentController.#resolveInvertedContext(context, input);
+  }
+
+  static #resolveSolidContext(context: VolouxContextValue, tone: SemanticTone): VolouxContextValue {
+    return SurfaceContentController.#cached(context, `solid:${tone}`, () => {
+      const { step9, onSolid } = context.activeTokens.ramps[tone];
+      return SurfaceContentController.#deriveContext(context, step9, onSolid);
+    });
+  }
+
+  /** Inverted glass lets some of the page through, so its content follows the color that is seen. */
+  static #resolveInvertedContext(
+    context: VolouxContextValue,
+    { emphasis = "soft", tone = "neutral", backdrop }: SurfaceContentInput,
+  ): VolouxContextValue {
+    const { activeTokens, reducedTransparency, scheme, tokens } = context;
+    const { step1, step12 } = activeTokens.ramps.neutral;
+    const behind = backdrop ?? activeTokens.canvas;
+    return SurfaceContentController.#cached(context, `inverted:${emphasis}:${behind}`, () => {
+      const { backgroundColor } = SurfaceRecipeController.resolve(tokens, {
+        tier: "inverted",
+        emphasis,
+        tone,
+        state: "rest",
+        scheme,
+        backdrop: behind,
+        reducedTransparency,
+      });
       return SurfaceContentController.#deriveContext(
         context,
-        isSolid ? ramp.step9 : ramp.step12,
-        isSolid ? ramp.onSolid : ramp.step1,
+        BackdropColorResolver.flatten(backgroundColor, behind),
+        step1,
+        step12,
       );
     });
   }
@@ -116,7 +146,7 @@ export class SurfaceContentController {
     if (emphasis === "ghost" || tier === "canvas") {
       return context;
     }
-    const { activeTokens, config, scheme, tokens } = context;
+    const { activeTokens, config, reducedTransparency, scheme, tokens } = context;
     const backdrop = input.backdrop ?? activeTokens.canvas;
     const state = selected ? "selected" : "rest";
     const key = ["tinted", tier, emphasis, tone, state, backdrop].join(":");
@@ -130,6 +160,7 @@ export class SurfaceContentController {
             state: shown,
             scheme,
             backdrop,
+            reducedTransparency,
           }).backgroundColor,
           backdrop,
         ),
@@ -144,8 +175,18 @@ export class SurfaceContentController {
       if (inks.every((ink) => fills.every((fill) => guard.passes(ink, fill, "text")))) {
         return context;
       }
-      const fit = (ink: string): string =>
+      const nearest = (ink: string): string =>
         guard.resolveNearestReadable(ColorSpaceController.parseToOklch(ink), fills);
+      const [fill = backdrop] = fills;
+      const main = guard.passes(foreground, fill, "text") ? foreground : nearest(foreground);
+      const isMainLighter = SurfaceContentController.#isLighter(main, fill);
+      const fit = (ink: string): string => {
+        const fitted = nearest(ink);
+        return SurfaceContentController.#isLighter(fitted, fill) === isMainLighter &&
+          fills.every((item) => guard.passes(fitted, item, "text"))
+          ? fitted
+          : SurfaceContentController.#fadeInto(main, ink, fills, guard);
+      };
       const fittedRamps = { ...ramps };
       for (const item of ["neutral", ...SurfaceContentController.#TONES] as const) {
         const { step11, step12 } = ramps[item];
@@ -153,7 +194,7 @@ export class SurfaceContentController {
       }
       return SurfaceContentController.#createContext(context, {
         ...activeTokens,
-        foreground: fit(foreground),
+        foreground: main,
         foregroundMuted: fit(foregroundMuted),
         ramps: fittedRamps,
       });
@@ -173,19 +214,25 @@ export class SurfaceContentController {
     let derived = variants.get(key);
     if (derived === undefined) {
       derived = create();
+      const [oldestKey] = variants.keys();
+      if (variants.size >= SurfaceContentController.#MAX_VARIANTS && oldestKey !== undefined) {
+        variants.delete(oldestKey);
+      }
       variants.set(key, derived);
     }
     return derived;
   }
 
+  /** `ownColor` is the color of a translucent surface without what shows through it. */
   static #deriveContext(
     context: VolouxContextValue,
     fill: string,
     ink: string,
+    ownColor: string = fill,
   ): VolouxContextValue {
     return SurfaceContentController.#createContext(
       context,
-      SurfaceContentController.#buildContentTokens(context.tokens, fill, ink),
+      SurfaceContentController.#buildContentTokens(context.tokens, fill, ink, ownColor),
     );
   }
 
@@ -245,36 +292,43 @@ export class SurfaceContentController {
     return { colorScheme: content.scheme, ...vars };
   }
 
-  static #buildContentTokens(tokens: CompiledTokenSet, fill: string, ink: string): SchemeTokenSet {
+  static #buildContentTokens(
+    tokens: CompiledTokenSet,
+    fill: string,
+    ink: string,
+    ownColor: string,
+  ): SchemeTokenSet {
     const guard = new ContrastGuardModel(tokens.config.color.contrast);
     const inkIsLight = ColorSpaceController.parseToOklch(ink).l > 0.5;
     const base = inkIsLight ? tokens.dark : tokens.light;
 
     // Nested cards lift and nested fields sink relative to the fill, not to the page. The lift is
-    // limited so the ink stays readable on it.
+    // limited so the ink stays readable on it. Where that leaves none, the card gets darker instead.
     const surface =
       (inkIsLight ? [0.1, 0.06, 0.03] : [0.45])
         .map((alpha) => SurfaceContentController.#mix("#ffffff", alpha, fill))
-        .find((candidate) => guard.passes(ink, candidate, "text")) ?? fill;
+        .find((candidate) => guard.passes(ink, candidate, "text")) ??
+      SurfaceContentController.#mix("#000000", 0.1, fill);
     const surfaceRecessed = SurfaceContentController.#mix(
       "#000000",
       inkIsLight ? 0.18 : 0.06,
       fill,
     );
-    // Secondary inks fade toward the main ink, never past it, so all text on the surface keeps the
-    // same polarity.
-    const readable = (color: string, ...layers: readonly string[]): string => {
-      const backdrops = [fill, surface, surfaceRecessed, ...layers];
-      for (let step = 0; step < 10; step += 1) {
-        const candidate = SurfaceContentController.#mix(ink, step / 10, color);
-        if (backdrops.every((item) => guard.passes(candidate, item, "text"))) {
-          return candidate;
-        }
-      }
-      return ink;
-    };
-    const steps = SurfaceContentController.#NEUTRAL_LAYER_ALPHAS.map((alpha) =>
-      SurfaceContentController.#mix(ink, alpha, fill),
+    const readable = (color: string, ...layers: readonly string[]): string =>
+      SurfaceContentController.#fadeInto(
+        ink,
+        color,
+        [fill, surface, surfaceRecessed, ...layers],
+        guard,
+      );
+    // Quiet fills step toward the ink like the grays of a page, or away from it where even a chip
+    // (step 3) would not carry the ink. Lines always step toward it.
+    const alphas = SurfaceContentController.#NEUTRAL_LAYER_ALPHAS;
+    const chipFill = SurfaceContentController.#mix(ink, alphas[2], fill);
+    const awayFromInk = inkIsLight ? "#000000" : "#ffffff";
+    const layer = guard.passes(ink, chipFill, "text") ? ink : awayFromInk;
+    const steps = alphas.map((alpha, index) =>
+      SurfaceContentController.#mix(index <= 4 ? layer : ink, alpha, fill),
     );
     const step3 = steps[2] ?? fill;
     const foregroundMuted = readable(SurfaceContentController.#mix(ink, 0.74, fill), step3);
@@ -304,7 +358,10 @@ export class SurfaceContentController {
       const ramp = base.ramps[tone];
       // A nested fill of the surface's own color would vanish, so it uses the inverse instead (the
       // usual white call-to-action on a brand banner).
-      const solid = guard.computeWcagRatio(ramp.step9, fill) >= 1.5 ? ramp : inverse;
+      const isDistinct =
+        guard.computeWcagRatio(ramp.step9, ownColor) >= 1.5 &&
+        TonalFillResolver.isVisibleOn(ramp.step9, fill);
+      const solid = isDistinct ? ramp : inverse;
       const softLayer = SurfaceContentController.#mix(
         solid.step9,
         SurfaceContentController.#SOFT_TONE_ALPHA,
@@ -321,6 +378,10 @@ export class SurfaceContentController {
     }
 
     const inkOklch = ColorSpaceController.parseToOklch(ink);
+    const borderStrong = ColorSpaceController.formatWithAlpha(inkOklch, 0.55);
+    // `prefers-contrast: more` turns the subtle borders of the page into strong ones.
+    const isBorderPromoted =
+      tokens.config.color.contrast !== "standard" && base.borderSubtle === base.borderStrong;
     return {
       ...base,
       canvas: fill,
@@ -331,11 +392,36 @@ export class SurfaceContentController {
       hasCustomBorder: true,
       foreground: ink,
       foregroundMuted,
-      borderSubtle: ColorSpaceController.formatWithAlpha(inkOklch, 0.24),
-      borderStrong: ColorSpaceController.formatWithAlpha(inkOklch, 0.55),
+      borderSubtle: isBorderPromoted
+        ? borderStrong
+        : ColorSpaceController.formatWithAlpha(inkOklch, 0.24),
+      borderStrong,
       focusRing: ink,
       ramps,
     };
+  }
+
+  /**
+   * `color`, faded toward the main ink until it is readable on every fill. It never goes past that
+   * ink, so that all text on a surface is either lighter or darker than the surface.
+   */
+  static #fadeInto(
+    ink: string,
+    color: string,
+    fills: readonly string[],
+    guard: ContrastGuardModel,
+  ): string {
+    for (let step = 0; step < 10; step += 1) {
+      const candidate = SurfaceContentController.#mix(ink, step / 10, color);
+      if (fills.every((fill) => guard.passes(candidate, fill, "text"))) {
+        return candidate;
+      }
+    }
+    return ink;
+  }
+
+  static #isLighter(color: string, other: string): boolean {
+    return ColorSpaceController.parseToOklch(color).l > ColorSpaceController.parseToOklch(other).l;
   }
 
   /** Flattens `color` at the given opacity onto `backdrop`. */

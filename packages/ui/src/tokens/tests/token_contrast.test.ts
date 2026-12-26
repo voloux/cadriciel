@@ -90,12 +90,37 @@ await describe("Token contrast across brands", async () => {
   });
 
   await it("never changes a brand color that was set for one scheme on purpose", () => {
-    const tokens = compile({
-      palette: { brand: "#122645", neutral: "#64748B" },
-      color: { preserveBrandSeed: true, brand: { dark: "#122645" } },
-    });
-    assert.equal(tokens.light.ramps.brand.step9, "#122645");
-    assert.equal(tokens.dark.ramps.brand.step9, "#122645");
+    for (const preserveBrandSeed of [true, false]) {
+      const tokens = compile({
+        palette: { brand: "#122645", neutral: "#64748B" },
+        color: { preserveBrandSeed, brand: { dark: "#122645" } },
+      });
+      assert.equal(tokens.light.ramps.brand.step9, "#122645");
+      assert.equal(tokens.dark.ramps.brand.step9, "#122645");
+    }
+  });
+
+  await it("measures a translucent surface as the color that is seen on the page", () => {
+    const canvas = { light: "#1f3d2b", dark: "#101418" };
+    const surface = { light: "rgba(0, 0, 0, 0.12)", dark: "rgba(255, 255, 255, .06)" };
+    const seen = {
+      light: OklchColorModel.compositeOver(surface.light, canvas.light),
+      dark: OklchColorModel.compositeOver(surface.dark, canvas.dark),
+    };
+    const palette = { brand: "#ffd60a", neutral: "#64748B" };
+    const translucent = compile({ palette, color: { canvas, surface } });
+    const opaque = compile({ palette, color: { canvas, surface: seen } });
+    for (const scheme of ["light", "dark"] as const) {
+      const { surface: painted, ...tokens } = translucent[scheme];
+      const { surface: flat, ...expected } = opaque[scheme];
+      assert.ok(OklchColorModel.parseToOklch(painted).alpha < 1, "painted as configured");
+      assert.equal(flat, seen[scheme]);
+      assert.deepEqual(tokens, expected, scheme);
+    }
+    assert.deepEqual(
+      ContrastAuditController.audit(translucent),
+      ContrastAuditController.audit(opaque),
+    );
   });
 
   await it("derives usable secondary and accent colors from dark and light brands and none from gray ones", () => {

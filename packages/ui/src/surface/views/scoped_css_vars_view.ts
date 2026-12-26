@@ -1,5 +1,10 @@
 import { BaseView } from "@voloux/ui/core";
-import { FocusRingCssVarsView, MotionCssVarsView, TonalFillResolver } from "@voloux/ui/tokens";
+import {
+  ComponentTokenCssVarsView,
+  FocusRingCssVarsView,
+  MotionCssVarsView,
+  TonalFillResolver,
+} from "@voloux/ui/tokens";
 
 import type { CSSProperties } from "react";
 
@@ -59,7 +64,6 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
     const uiFamily = familyByRole[typography.roles.ui];
     const quoteFamily = familyByRole[typography.roles.quote];
     const densityFactor = ScopedCssVarsView.#DENSITY_FACTORS[tokens.config.geometry.density];
-    const compTokens = tokens.config.defaults.tokens;
     const vars: Record<string, string> = {
       ...MotionCssVarsView.render(tokens),
       "--vx-canvas": activeTokens.canvas,
@@ -104,27 +108,7 @@ export class ScopedCssVarsView extends BaseView<ScopedCssVarsInput, CSSPropertie
       "--vx-glass-saturation": reducedTransparency ? "1" : String(surface.translucency.saturation),
       "--vx-border-width": `${surface.border.width}px`,
       "--vx-radius-md": `${tokens.radii.md}px`,
-      ...(compTokens.buttonBg !== undefined ? { "--vx-comp-button-bg": compTokens.buttonBg } : {}),
-      ...(compTokens.buttonRadius !== undefined
-        ? { "--vx-comp-button-radius": compTokens.buttonRadius }
-        : {}),
-      ...(compTokens.cardBg !== undefined ? { "--vx-comp-card-bg": compTokens.cardBg } : {}),
-      ...(compTokens.cardRadius !== undefined
-        ? { "--vx-comp-card-radius": compTokens.cardRadius }
-        : {}),
-      ...(compTokens.inputBg !== undefined ? { "--vx-comp-input-bg": compTokens.inputBg } : {}),
-      ...(compTokens.inputRadius !== undefined
-        ? { "--vx-comp-input-radius": compTokens.inputRadius }
-        : {}),
-      ...(compTokens.modalRadius !== undefined
-        ? { "--vx-comp-modal-radius": compTokens.modalRadius }
-        : {}),
-      ...(compTokens.popoverRadius !== undefined
-        ? { "--vx-comp-popover-radius": compTokens.popoverRadius }
-        : {}),
-      ...(compTokens.toastRadius !== undefined
-        ? { "--vx-comp-toast-radius": compTokens.toastRadius }
-        : {}),
+      ...ComponentTokenCssVarsView.render(tokens),
     };
     const base: CSSProperties = {
       colorScheme: scheme,

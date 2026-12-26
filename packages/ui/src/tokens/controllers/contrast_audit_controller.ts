@@ -1,4 +1,5 @@
 import { ContrastGuardModel } from "../models/contrast_guard_model.js";
+import { OklchColorModel } from "../models/oklch_color_model.js";
 
 import type { CompiledTokenSet } from "../types/compiled_token_set.js";
 import type { ContrastAuditEntry } from "../types/contrast_audit_entry.js";
@@ -57,10 +58,11 @@ export class ContrastAuditController {
     };
 
     // Text is drawn on every one of these fills: page, cards and overlays, and recessed fields.
+    const { canvas, surface, surfaceRecessed } = schemeTokens;
     const textFills = [
-      ["canvas", schemeTokens.canvas],
-      ["surface", schemeTokens.surface],
-      ["surfaceRecessed", schemeTokens.surfaceRecessed],
+      ["canvas", canvas],
+      ["surface", OklchColorModel.compositeOver(surface, canvas)],
+      ["surfaceRecessed", OklchColorModel.compositeOver(surfaceRecessed, canvas)],
     ] as const;
     for (const [fillName, fill] of textFills) {
       check(`foreground/${fillName}`, schemeTokens.foreground, fill, "text");

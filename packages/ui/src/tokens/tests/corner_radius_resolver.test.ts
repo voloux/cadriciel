@@ -35,6 +35,16 @@ await describe("CornerRadiusResolver", async () => {
     }
   });
 
+  await it("reads radii with and without a unit and tells when a value is no length", () => {
+    for (const value of ["8", "8px", " 8 PX ", "0.5rem", ".5rem"]) {
+      assert.equal(CornerRadiusResolver.parse(value), 8, value);
+    }
+    assert.equal(CornerRadiusResolver.parse("-4px"), 0);
+    for (const value of [undefined, "", "50%", "1em", "round"]) {
+      assert.equal(CornerRadiusResolver.parse(value), undefined, value);
+    }
+  });
+
   await it("keeps a radius that fits and squares the corners of a box without padding", () => {
     assert.equal(CornerRadiusResolver.fit(10, 12), 10);
     assert.equal(CornerRadiusResolver.fit(0, 12), 0);
