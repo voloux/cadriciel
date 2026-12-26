@@ -2,8 +2,13 @@ import { useCallback, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
-import { Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
+import {
+  useColorScheme,
+  useVolouxConfig,
+  useVolouxContext,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { FontWeightStyleResolver, SurfaceEffectsResolver } from "../../../shared/index.js";
@@ -28,6 +33,7 @@ export function Link(props: LinkProps): ReactElement {
   const underline = props.underline ?? config.defaults.link.underline;
   const isExternal = props.external === true;
   const isDisabled = props.disabled === true;
+  const isRtl = useVolouxContext().direction === "rtl";
 
   const [interactionState, controller] = useMvcController<InteractionState, LinkController>(
     () => new LinkController({ disabled: isDisabled }),
@@ -78,6 +84,9 @@ export function Link(props: LinkProps): ReactElement {
       display: "inline",
       // Has no effect on inline text, but keeps the link its own size as a flex or grid item.
       width: "fit-content",
+      // For React Native, where text and icon are boxes: side by side, the icon on the last line.
+      flexDirection: "row",
+      alignItems: "flex-end",
       color: linkColor,
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
       textDecoration: underline === "none" ? "none" : "underline",
@@ -93,6 +102,8 @@ export function Link(props: LinkProps): ReactElement {
       backgroundColor: "transparent",
       borderWidth: 0,
       padding: 0,
+      // Whoever copies a sentence also gets the words of its links.
+      userSelect: "auto",
       transition: reducedMotion
         ? undefined
         : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), text-decoration-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
@@ -139,6 +150,7 @@ export function Link(props: LinkProps): ReactElement {
       <TextPrimitive
         as="span"
         style={{
+          flexShrink: 1,
           color: linkColor,
           transition: reducedMotion
             ? undefined
@@ -148,24 +160,36 @@ export function Link(props: LinkProps): ReactElement {
         {props.children}
       </TextPrimitive>
       {isExternal ? (
-        <TextPrimitive
+        // A browser may start a new line before an icon. The joiner keeps this one with the last word.
+        <Box
+          ariaHidden
           as="span"
           style={{
-            display: "inline-flex",
+            flexDirection: "row",
             alignItems: "center",
-            verticalAlign: "middle",
-            marginInlineStart: tokens.spacing["1"] ?? 4,
-            transform:
-              hovered && !isDisabled && !reducedMotion
-                ? "translate(2px, -2px)"
-                : "translate(0px, 0px)",
-            transition: reducedMotion
-              ? undefined
-              : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            whiteSpace: "nowrap",
+            userSelect: "none",
           }}
         >
-          <Icon color={linkColor} mirrorInRtl name="box-arrow-up-right" size="sm" />
-        </TextPrimitive>
+          <TextPrimitive as="span">{"\u2060"}</TextPrimitive>
+          <Icon
+            color={linkColor}
+            mirrorInRtl
+            name="box-arrow-up-right"
+            size="sm"
+            style={{
+              marginInlineStart: tokens.spacing["1"] ?? 4,
+              verticalAlign: "middle",
+              transform:
+                hovered && !isDisabled && !reducedMotion
+                  ? `translate(${isRtl ? "-2px" : "2px"}, -2px)`
+                  : "translate(0px, 0px)",
+              transition: reducedMotion
+                ? undefined
+                : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
+            }}
+          />
+        </Box>
       ) : null}
     </PressablePrimitive>
   );

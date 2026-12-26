@@ -12,6 +12,7 @@ export interface InheritedTextStyle {
   readonly lineHeight?: number | undefined;
   readonly letterSpacing?: number | undefined;
   readonly textAlign?: string | undefined;
+  readonly textDecorationLine?: string | undefined;
   readonly textTransform?: string | undefined;
   /** Not a style of `Text`: with `"nowrap"` the text gets one line and ends in an ellipsis. */
   readonly whiteSpace?: string | undefined;

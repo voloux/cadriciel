@@ -46,6 +46,77 @@ await describe("Link", async () => {
     }
   });
 
+  await it("keeps the icon of an external link with its last word", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Link,
+          { href: "https://voloux.dev", external: true, testId: "docs-link" },
+          "External documentation",
+        ),
+      ),
+    );
+
+    try {
+      const [text, icon] = tree.getByTestId("docs-link").children;
+      assert.equal(text?.textContent, "External documentation");
+      // Browsers may start a new line before an icon, but not after a word joiner.
+      assert.equal(icon?.textContent, "\u2060");
+      assert.equal(icon.lastElementChild?.matches("svg"), true);
+      assert.match(icon.getAttribute("style") ?? "", /white-space: nowrap/);
+      // Nobody hears or copies the joiner.
+      assert.equal(icon.getAttribute("aria-hidden"), "true");
+      assert.match(icon.getAttribute("style") ?? "", /user-select: none/);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("lets people select its text", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Link, { href: "/pricing", testId: "pricing-link" }, "Pricing"),
+      ),
+    );
+
+    try {
+      assert.equal(tree.getByTestId("pricing-link").style.userSelect, "auto");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("moves the external icon the way it points", () => {
+    for (const { direction, movement } of [
+      { direction: "ltr", movement: "translate(2px, -2px)" },
+      { direction: "rtl", movement: "translate(-2px, -2px) scaleX(-1)" },
+    ] as const) {
+      const tree = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated", layout: { direction } } },
+          createElement(
+            Link,
+            { href: "https://voloux.dev", external: true, testId: "docs-link" },
+            "Documentation",
+          ),
+        ),
+      );
+
+      try {
+        const anchor = tree.getByTestId("docs-link");
+        DomTestController.dispatchPointer(anchor, "pointerover");
+        assert.equal(anchor.querySelector("svg")?.style.transform, movement, direction);
+      } finally {
+        tree.unmount();
+      }
+    }
+  });
+
   await it("renders SSR markup cleanly", () => {
     const html = DomTestController.renderSsr(
       createElement(

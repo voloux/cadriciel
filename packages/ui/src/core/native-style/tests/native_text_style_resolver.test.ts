@@ -94,6 +94,24 @@ await describe("NativeTextStyleResolver", async () => {
     );
   });
 
+  await it("hands the underline of a container down to its text", () => {
+    const link = NativeTextStyleResolver.inherit(
+      null,
+      NativeTextStyleResolver.extract({ textDecoration: "underline" }),
+    );
+    const content = NativeTextStyleResolver.inherit(link, { fontSize: 14 });
+    assert.deepEqual(NativeTextStyleResolver.resolve(content), {
+      fontSize: 14,
+      textDecorationLine: "underline",
+    });
+
+    const button = NativeTextStyleResolver.inherit(
+      content,
+      NativeTextStyleResolver.extract({ textDecoration: "none" }),
+    );
+    assert.equal(button.textDecorationLine, "none");
+  });
+
   await it("resolves the inherited style without what `Text` does not know", () => {
     assert.equal(NativeTextStyleResolver.resolve(null), null);
     assert.deepEqual(

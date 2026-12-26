@@ -119,6 +119,11 @@ export class NativeTextStyleResolver {
       letterSpacing:
         typeof own.letterSpacing === "number" ? own.letterSpacing : parent?.letterSpacing,
       textAlign: typeof own.textAlign === "string" ? own.textAlign : parent?.textAlign,
+      // An underline or a line through a container goes through all of its text.
+      textDecorationLine:
+        typeof own.textDecorationLine === "string"
+          ? own.textDecorationLine
+          : parent?.textDecorationLine,
       textTransform:
         typeof own.textTransform === "string" ? own.textTransform : parent?.textTransform,
       whiteSpace: typeof own.whiteSpace === "string" ? own.whiteSpace : parent?.whiteSpace,
@@ -170,6 +175,7 @@ export class NativeTextStyleResolver {
       ["lineHeight", inherited.lineHeight],
       ["letterSpacing", inherited.letterSpacing],
       ["textAlign", inherited.textAlign],
+      ["textDecorationLine", inherited.textDecorationLine],
       ["textTransform", inherited.textTransform],
     ];
     for (const [key, value] of values) {

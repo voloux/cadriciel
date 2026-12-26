@@ -152,11 +152,12 @@ await describe("BottomSheet", async () => {
       const handle = document.querySelector('[data-testid="drag-sheet-handle"]');
       assert.ok(handle instanceof HTMLElement);
 
+      // Far enough to reach the next detent however slowly the events come.
       for (const [type, clientY] of [
-        ["pointerdown", 400],
-        ["pointermove", 380],
-        ["pointermove", 360],
-        ["pointerup", 360],
+        ["pointerdown", 600],
+        ["pointermove", 500],
+        ["pointermove", 400],
+        ["pointerup", 400],
       ] as const) {
         act(() => {
           handle.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientY }));
