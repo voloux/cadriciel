@@ -88,6 +88,8 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
     readonly pointerType: string;
   } | null>(null);
   const cancelledByDragRef = useRef(false);
+  /** Whether the next click ends a press that has started on this element. */
+  const hasStartedPressRef = useRef(false);
   const isUnderRestingPointerRef = useRef(false);
   const dragCancelResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -118,6 +120,8 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       if (NestedEventGuard.isFromControl(event)) {
         return;
       }
+      const hasStartedPress = hasStartedPressRef.current;
+      hasStartedPressRef.current = false;
       if (isEffectivelyDisabled) {
         event.preventDefault();
         return;
@@ -135,8 +139,11 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
           return;
         }
       }
+      // When a finger presses something that disappears at once, such as a backdrop, the browser
+      // clicks what lies behind it.
       if (
         event.detail > 0 &&
+        !hasStartedPress &&
         InputModalityController.isSyntheticMouseEvent(syntheticMouseDelayMs)
       ) {
         event.preventDefault();
@@ -176,6 +183,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         dragCancelResetTimerRef.current = null;
       }
       cancelledByDragRef.current = false;
+      hasStartedPressRef.current = true;
       pressOriginRef.current = {
         x: event.clientX,
         y: event.clientY,
@@ -204,6 +212,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
       if (Math.hypot(dx, dy) > dragSlopPx) {
         pressOriginRef.current = null;
         cancelledByDragRef.current = true;
+        hasStartedPressRef.current = false;
         if (nodeRef.current !== null) {
           delete nodeRef.current.dataset.pressed;
         }
@@ -238,6 +247,7 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
 
   const handlePointerCancel = useCallback((): void => {
     pressOriginRef.current = null;
+    hasStartedPressRef.current = false;
     if (cancelledByDragRef.current) {
       if (dragCancelResetTimerRef.current !== null) {
         clearTimeout(dragCancelResetTimerRef.current);

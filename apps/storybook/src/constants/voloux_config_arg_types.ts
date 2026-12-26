@@ -819,7 +819,7 @@ export const volouxConfigArgTypes: Partial<ArgTypes<FlatConfigControls>> = {
     table: { category: "7. Interaction" },
   },
   pressTouchSyntheticMouseDelayMs: {
-    description: "Time in milliseconds to ignore mouse events that follow a touch.",
+    description: "Time in milliseconds after a touch in which all other controls ignore clicks.",
     control: { type: "range", min: 0, max: 1000, step: 20 },
     table: { category: "7. Interaction" },
   },

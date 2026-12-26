@@ -5,27 +5,40 @@ import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
+import { InputModalityController } from "../dist/core/index.js";
 import {
+  Accordion,
   Button,
+  Card,
   Carousel,
+  Checkbox,
   ColorPicker,
+  DatePicker,
   Drawer,
+  DropdownMenu,
   DurationPicker,
   FileUpload,
+  IconButton,
   KanbanBoard,
+  Link,
   MapSurface,
   Modal,
   NotificationCenter,
   NumberInput,
+  Popover,
+  RadioGroup,
   RangeSlider,
   ScheduleView,
   SegmentedControl,
+  Select,
   SignaturePad,
   Slider,
   SortableList,
   SwipeableRow,
+  Switch,
   Tabs,
   TimePicker,
+  ToggleButton,
   VolouxProvider,
 } from "../dist/index.js";
 
@@ -105,6 +118,81 @@ function drag(target: HTMLElement, by: Point, kind: PointerKind = "touch", butto
     restore();
   }
 }
+
+/** Touches `target` and lets go. Returns whether the browser still does what it does by default. */
+function tap(target: Element): boolean {
+  const at = { x: 200, y: 200 };
+  send(target, "pointerdown", at, "touch");
+  send(target, "pointerup", at, "touch");
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+  act(() => {
+    target.dispatchEvent(click);
+  });
+  return !click.defaultPrevented;
+}
+
+const CHOICES = ["one", "two"].map((value) => ({ value, label: value }));
+
+/** Controls that report each use, with the part that a finger taps. */
+const TAPPED: Readonly<Record<string, readonly [string, (onUse: () => void) => ReactElement]>> = {
+  Accordion: [
+    "button",
+    (onUse) =>
+      createElement(Accordion, {
+        items: [{ id: "one", title: "One", content: "One" }],
+        onOpenChange: onUse,
+      }),
+  ],
+  Button: ["button", (onUse) => createElement(Button, { onPress: onUse }, "Save")],
+  Card: ["button", (onUse) => createElement(Card, { ariaLabel: "Open", onPress: onUse }, "Text")],
+  Checkbox: [
+    '[role="checkbox"]',
+    (onUse) => createElement(Checkbox, { label: "Agree", onCheckedChange: onUse }),
+  ],
+  IconButton: [
+    "button",
+    (onUse) => createElement(IconButton, { ariaLabel: "Edit", icon: "pencil", onPress: onUse }),
+  ],
+  RadioGroup: [
+    '[role="radio"]',
+    (onUse) => createElement(RadioGroup, { label: "Size", options: CHOICES, onChange: onUse }),
+  ],
+  SegmentedControl: [
+    '[aria-checked="false"]',
+    (onUse) =>
+      createElement(SegmentedControl, {
+        ariaLabel: "Size",
+        defaultValue: "one",
+        options: CHOICES,
+        onChange: onUse,
+      }),
+  ],
+  Switch: [
+    '[role="switch"]',
+    (onUse) => createElement(Switch, { label: "Sound", onCheckedChange: onUse }),
+  ],
+  Tabs: [
+    '[aria-selected="false"]',
+    (onUse) =>
+      createElement(Tabs, {
+        items: CHOICES.map((choice) => ({ ...choice, content: choice.label })),
+        defaultValue: "one",
+        onChange: onUse,
+      }),
+  ],
+  ToggleButton: ["button", (onUse) => createElement(ToggleButton, { onPressedChange: onUse }, "B")],
+};
+
+/** Controls that open a panel. */
+const OPENED: Readonly<Record<string, ReactElement>> = {
+  DatePicker: createElement(DatePicker, { ariaLabel: "Day" }),
+  DropdownMenu: createElement(DropdownMenu, {
+    items: [{ id: "edit", label: "Edit" }],
+    trigger: createElement(Button, null, "More"),
+  }),
+  Popover: createElement(Popover, { trigger: createElement(Button, null, "Details") }, "Text"),
+  Select: createElement(Select, { ariaLabel: "Size", options: CHOICES }),
+};
 
 /** Gives all elements a size, which the test page does not compute. Returns how to undo it. */
 function giveElementsSize({ width, height }: { width: number; height: number }): () => void {
@@ -457,6 +545,53 @@ await describe("gestures", async () => {
     await withPage(createElement(VolouxProvider, { config: off }, swipes), (find) => {
       assert.equal(find("carousel").querySelector('[style*="touch-action"]'), null);
     });
+  });
+});
+
+await describe("taps", async () => {
+  await it("uses a control once with each tap", async () => {
+    for (const [name, [selector, create]] of Object.entries(TAPPED)) {
+      let uses = 0;
+      const control = create(() => {
+        uses += 1;
+      });
+      // oxlint-disable-next-line no-await-in-loop -- Each control has a page of its own.
+      await withPage(createElement("div", { "data-testid": "page" }, control), (find) => {
+        const target = find("page").querySelector(selector);
+        assert.ok(target !== null, `${name} is on the page`);
+        tap(target);
+        assert.equal(uses, 1, `${name} reacts once`);
+      });
+    }
+    InputModalityController.resetForTests();
+  });
+
+  await it("follows links", async () => {
+    const link = createElement(Link, { href: "#terms", testId: "terms" }, "Terms");
+    await withPage(link, (find) => {
+      assert.equal(tap(find("terms")), true);
+    });
+    InputModalityController.resetForTests();
+  });
+
+  await it("opens a panel with one tap and closes it with the next", async () => {
+    for (const [name, control] of Object.entries(OPENED)) {
+      // oxlint-disable-next-line no-await-in-loop -- Each control has a page of its own.
+      await withPage(createElement("div", { "data-testid": "page" }, control), async (find) => {
+        const trigger = (): Element => {
+          const found = find("page").querySelector("button[aria-haspopup], button[aria-expanded]");
+          assert.ok(found !== null, `${name} has a trigger`);
+          return found;
+        };
+        for (const state of ["true", "false", "true"]) {
+          tap(trigger());
+          // oxlint-disable-next-line no-await-in-loop -- The next tap comes after this one.
+          await wait(20);
+          assert.equal(trigger().getAttribute("aria-expanded"), state, name);
+        }
+      });
+    }
+    InputModalityController.resetForTests();
   });
 });
 

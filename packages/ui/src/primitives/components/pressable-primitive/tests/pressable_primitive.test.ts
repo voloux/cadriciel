@@ -5,6 +5,7 @@ import { act, createElement, useEffect } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
+import { InputModalityController } from "../../../../../dist/core/index.js";
 import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
 import { PressablePrimitive } from "../../../../../dist/primitives/components/pressable-primitive/index.web.js";
 
@@ -259,6 +260,53 @@ await describe("PressablePrimitive", async () => {
       assert.deepEqual(calls, ["press"]);
     } finally {
       tree.unmount();
+    }
+  });
+
+  await it("presses the control that a finger taps, and no other one", () => {
+    const calls: string[] = [];
+    const pressable = (name: string): ReactElement =>
+      createElement(PressablePrimitive, {
+        key: name,
+        testId: name,
+        onPress: () => {
+          calls.push(name);
+        },
+      });
+    const tree = DomTestController.renderWeb(
+      createElement(Box, null, pressable("first"), pressable("second")),
+    );
+    const send = (testId: string, event: Event): void => {
+      act(() => {
+        tree.getByTestId(testId).dispatchEvent(event);
+      });
+    };
+    const touch = (testId: string, ...types: readonly string[]): void => {
+      for (const type of types) {
+        send(testId, new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "touch" }));
+      }
+    };
+
+    try {
+      touch("first", "pointerdown", "pointerup");
+      send("first", mouseClick());
+      touch("second", "pointerdown", "pointerup");
+      send("second", mouseClick());
+      assert.deepEqual(calls, ["first", "second"]);
+
+      // Something that closes on the touch, such as a backdrop, leaves the click to what lies below.
+      touch("first", "pointerdown", "pointerup");
+      send("second", mouseClick());
+      assert.deepEqual(calls, ["first", "second"]);
+
+      // A finger that scrolls the page ends its touch without a click.
+      touch("second", "pointerdown", "pointercancel");
+      touch("first", "pointerdown", "pointerup");
+      send("second", mouseClick());
+      assert.deepEqual(calls, ["first", "second"]);
+    } finally {
+      tree.unmount();
+      InputModalityController.resetForTests();
     }
   });
 
