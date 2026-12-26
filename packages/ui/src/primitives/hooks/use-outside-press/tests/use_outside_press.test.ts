@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement, useCallback, useRef } from "react";
+import { act, createElement, useCallback, useRef, useState } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
@@ -93,6 +93,87 @@ await describe("useOutsidePress", async () => {
       assert.equal(leaveCount, 1);
     } finally {
       tree.unmount();
+    }
+  });
+
+  await it("goes on listening while the panel renders with new functions", async () => {
+    let leaveCount = 0;
+    function useInlineHarness(): ReactElement {
+      const panelRef = useRef<unknown>(null);
+      useOutsidePress([panelRef], () => {
+        leaveCount += 1;
+      });
+      return createElement(
+        Box,
+        null,
+        createElement("button", { ref: panelRef, "data-testid": "inside", type: "button" }),
+        createElement("button", { "data-testid": "after", type: "button" }),
+      );
+    }
+
+    const tree = DomTestController.renderWeb(createElement(useInlineHarness));
+    try {
+      const inside = tree.getByTestId("inside");
+      inside.focus();
+      DomTestController.dispatchKey(inside, "Tab");
+      tree.getByTestId("after").focus();
+      tree.rerender(createElement(useInlineHarness));
+      await settle();
+      assert.equal(leaveCount, 1);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the click of a press that it consumes, also when the panel closes at once", () => {
+    const log: string[] = [];
+    function usePanelHarness({
+      mode,
+    }: {
+      readonly mode: "consume" | "pass-through";
+    }): ReactElement {
+      const panelRef = useRef<unknown>(null);
+      const [isOpen, setIsOpen] = useState(true);
+      useOutsidePress(
+        panelRef,
+        () => {
+          log.push("close");
+          setIsOpen(false);
+        },
+        isOpen,
+        { mode },
+      );
+      return createElement(
+        Box,
+        null,
+        isOpen ? createElement(Box, { ref: panelRef }, "Panel") : null,
+        createElement("button", {
+          "data-testid": "behind",
+          onClick: () => {
+            log.push("click");
+          },
+          type: "button",
+        }),
+      );
+    }
+
+    for (const [mode, expected] of [
+      ["consume", ["close", "click"]],
+      ["pass-through", ["close", "click", "click"]],
+    ] as const) {
+      const tree = DomTestController.renderWeb(createElement(usePanelHarness, { mode }));
+      try {
+        const behind = tree.getByTestId("behind");
+        for (let press = 0; press < 2; press += 1) {
+          DomTestController.dispatchPointer(behind, "pointerdown");
+          act(() => {
+            behind.click();
+          });
+        }
+        assert.deepEqual(log.splice(0), expected, mode);
+      } finally {
+        tree.unmount();
+      }
     }
   });
 

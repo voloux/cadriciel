@@ -7,6 +7,9 @@ import type { RefObject } from "react";
 import type { OutsidePressState } from "../types/outside_press_state.js";
 
 export class OutsidePressController extends BaseController<OutsidePressState, OutsidePressModel> {
+  /** What can follow a press: its click, or the start of something else when it has none. */
+  static readonly #NEXT_EVENTS = ["click", "pointerdown", "keydown"] as const;
+
   constructor(enabled = true) {
     super(new OutsidePressModel(enabled));
   }
@@ -57,6 +60,25 @@ export class OutsidePressController extends BaseController<OutsidePressState, Ou
     }
 
     return { inside: false, hasMountedNode };
+  }
+
+  /**
+   * Keeps the click that ends the present press from what was pressed. By then, the panel that
+   * listened for the press is usually gone.
+   */
+  static swallowClick(hostDocument: Document): void {
+    const handleNext = (event: Event): void => {
+      if (event.type === "click") {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      for (const type of OutsidePressController.#NEXT_EVENTS) {
+        hostDocument.removeEventListener(type, handleNext, true);
+      }
+    };
+    for (const type of OutsidePressController.#NEXT_EVENTS) {
+      hostDocument.addEventListener(type, handleNext, true);
+    }
   }
 
   static shouldDismissForEvent(

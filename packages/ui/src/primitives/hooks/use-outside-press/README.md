@@ -28,4 +28,5 @@ _Source: `packages/ui/src/primitives/hooks/use-outside-press/use_outside_press.w
 ## Responsibilities
 
 - **Configuration integration:** Reads `config.interaction.overlayOutsidePressMode` from the active `VolouxProvider` context.
+- **Consumed presses:** With `"consume"`, a press outside only closes the panel. Neither a button nor a dialog behind the panel reacts to it.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

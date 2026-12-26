@@ -1,4 +1,4 @@
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 
 import { OverlayStackController } from "@voloux/ui/core";
 import { VolouxContext } from "@voloux/ui/surface";
@@ -26,6 +26,13 @@ export function useOutsidePress(
   const effectiveMode =
     options?.mode ?? volouxCtx?.config.interaction.overlayOutsidePressMode ?? "pass-through";
   const isModal = options?.isModal === true;
+  // Callers often pass a new function and a new list with every render. Listening anew each time
+  // would move the overlay to the top of the stack and forget a check that is still to come.
+  const latestRef = useRef({ onOutsidePress, ref });
+
+  useLayoutEffect(() => {
+    latestRef.current = { onOutsidePress, ref };
+  }, [onOutsidePress, ref]);
 
   useEffect(() => {
     if (!enabled || typeof document === "undefined") {
@@ -38,25 +45,15 @@ export function useOutsidePress(
       isModal,
       outsidePressMode: effectiveMode,
       containsNode: (node: unknown): boolean =>
-        OutsidePressController.isPathInsideRefs([node], ref).inside,
+        OutsidePressController.isPathInsideRefs([node], latestRef.current.ref).inside,
     });
-
-    let suppressNextClick = false;
-    const handleClickCapture = (event: Event): void => {
-      if (!suppressNextClick) {
-        return;
-      }
-      suppressNextClick = false;
-      event.preventDefault();
-      event.stopPropagation();
-    };
 
     const handlePointerDown = (event: Event): void => {
       const path = OutsidePressController.getEventPath(event);
       if (path.length === 0) {
         return;
       }
-      if (!OutsidePressController.shouldDismissForEvent(event, ref)) {
+      if (!OutsidePressController.shouldDismissForEvent(event, latestRef.current.ref)) {
         return;
       }
       // Do not dismiss an ancestor overlay when the press lands inside a descendant overlay
@@ -73,9 +70,9 @@ export function useOutsidePress(
       if (effectiveMode === "consume") {
         event.preventDefault();
         event.stopPropagation();
-        suppressNextClick = true;
+        OutsidePressController.swallowClick(document);
       }
-      onOutsidePress();
+      latestRef.current.onOutsidePress();
     };
 
     let focusCheck: ReturnType<typeof setTimeout> | undefined;
@@ -92,24 +89,18 @@ export function useOutsidePress(
       focusCheck = setTimeout(() => {
         const activePath = OutsidePressController.getActiveElementPath(document);
         if (!OverlayStackController.isEventInsideOverlayOrDescendants(overlayId, activePath)) {
-          onOutsidePress();
+          latestRef.current.onOutsidePress();
         }
       }, 0);
     };
 
     document.addEventListener("keydown", handleKeyDown, true);
     document.addEventListener("pointerdown", handlePointerDown, true);
-    if (effectiveMode === "consume") {
-      document.addEventListener("click", handleClickCapture, true);
-    }
     return (): void => {
       clearTimeout(focusCheck);
       OverlayStackController.unregister(overlayId);
       document.removeEventListener("keydown", handleKeyDown, true);
       document.removeEventListener("pointerdown", handlePointerDown, true);
-      if (effectiveMode === "consume") {
-        document.removeEventListener("click", handleClickCapture, true);
-      }
     };
-  }, [depth, effectiveMode, enabled, isModal, onOutsidePress, ref]);
+  }, [depth, effectiveMode, enabled, isModal]);
 }
