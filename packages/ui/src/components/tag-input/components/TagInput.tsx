@@ -31,6 +31,7 @@ import {
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
+import { TAG_DRAG_DIRECTIONS } from "../constants/tag_drag_directions.js";
 import { TagInputController } from "../controllers/tag_input_controller.js";
 
 import type { ReactElement } from "react";
@@ -467,6 +468,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                   ? undefined
                   : "vx-scale-in var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
               }}
+              swipeDirections={canReorder && !isEditing ? TAG_DRAG_DIRECTIONS : undefined}
               tabIndex={isDisabled ? undefined : 0}
               testId={props.testId !== undefined ? `${props.testId}-chip-${tag}` : undefined}
             >

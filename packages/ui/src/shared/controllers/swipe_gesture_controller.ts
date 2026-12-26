@@ -41,6 +41,34 @@ export class SwipeGestureController {
     return axis === "horizontal" ? "pan-y pinch-zoom" : "pan-x pinch-zoom";
   }
 
+  /**
+   * Whether the browser scrolls something inside of the element instead. Content that is at its end
+   * keeps a finger that moves on, unless that is a swipe.
+   */
+  static #isScroll(
+    event: SwipePointerEvent,
+    rawSigned: number,
+    config: {
+      readonly axis: "horizontal" | "vertical";
+      readonly dirSign: -1 | 1;
+      readonly allowPositive: boolean;
+      readonly allowNegative: boolean;
+    },
+  ): boolean {
+    const isPositive = rawSigned > 0;
+    const resolve = (allowPositive: boolean): readonly SwipeDirection[] =>
+      SwipeGestureController.resolveDirections({
+        axis: config.axis,
+        dirSign: config.dirSign,
+        allowPositive,
+        allowNegative: !allowPositive,
+      });
+    const isSwipe = isPositive ? config.allowPositive : config.allowNegative;
+    return [...resolve(isPositive), ...(isSwipe ? [] : resolve(!isPositive))].some((direction) =>
+      DragOwnershipController.scrollsInside(event, direction),
+    );
+  }
+
   stopReleaseWatch(): void {
     this.#stopReleaseWatch?.();
     this.#stopReleaseWatch = null;
@@ -148,13 +176,17 @@ export class SwipeGestureController {
       return;
     }
 
+    const rawDelta = config.axis === "horizontal" ? dx : dy;
+    const rawSigned = rawDelta * config.dirSign;
+
     if (!tracking.pointerCaptured) {
+      if (SwipeGestureController.#isScroll(event, rawSigned, config)) {
+        this.dispose();
+        return;
+      }
       tracking.pointerCaptured = true;
       DomInteractionController.safeSetPointerCapture(event.currentTarget, tracking.pointerId);
     }
-
-    const rawDelta = config.axis === "horizontal" ? dx : dy;
-    const rawSigned = rawDelta * config.dirSign;
 
     let dampedSigned = rawSigned;
     if (rawSigned > 0 && !config.allowPositive) {

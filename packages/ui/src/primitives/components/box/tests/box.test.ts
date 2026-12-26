@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 
 import { Box } from "../../../../../dist/primitives/components/box/index.web.js";
+import { DragOwnershipController } from "../../../../../dist/primitives/index.web.js";
 
 import type { ReactElement } from "react";
 
@@ -208,6 +209,51 @@ await describe("Box", async () => {
     try {
       assert.equal(tree.getByTestId("box-lh-px").style.lineHeight, "22px");
       assert.equal(tree.getByTestId("box-lh-unitless").style.lineHeight, "1.4");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("is not left by a finger that it holds, as Safari on an iPhone reports", () => {
+    const leaves: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        Box,
+        {
+          testId: "around",
+          onPointerLeave: () => {
+            leaves.push("around");
+          },
+        },
+        createElement(
+          Box,
+          {
+            testId: "row",
+            onPointerLeave: () => {
+              leaves.push("row");
+            },
+          },
+          createElement(Box, { testId: "content" }),
+        ),
+      ),
+    );
+    try {
+      let isCaptured = true;
+      const row = tree.getByTestId("row");
+      Object.defineProperty(row, "hasPointerCapture", { value: () => isCaptured });
+      DragOwnershipController.recordCapture(row, 5);
+      const leave = (id: string): void => {
+        act(() => {
+          tree
+            .getByTestId(id)
+            .dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerId: 5 }));
+        });
+      };
+      leave("content");
+      assert.deepEqual(leaves, [], "the row has taken the finger from its content");
+      isCaptured = false;
+      leave("row");
+      assert.deepEqual(leaves, ["row", "around"], "the finger is lifted");
     } finally {
       tree.unmount();
     }

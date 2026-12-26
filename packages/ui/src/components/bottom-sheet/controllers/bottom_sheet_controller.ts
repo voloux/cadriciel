@@ -208,6 +208,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
             clientY: nativeEvent.clientY,
             pointerId,
             currentTarget: zone,
+            nativeEvent,
             stopPropagation: (): void => undefined,
           },
           callbacks,
@@ -246,6 +247,10 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
         return;
       }
       if (Math.abs(deltaY) <= BottomSheetController.DRAG_ACTIVATION_PX) {
+        return;
+      }
+      if (DragOwnershipController.scrollsInside(event, deltaY < 0 ? "up" : "down")) {
+        this.#dragStart = null;
         return;
       }
       this.#didDrag = true;

@@ -73,6 +73,10 @@ export class SwipeableRowController extends BaseController<SwipeableRowState, Sw
     const nextAxis = GesturePhysicsController.resolveAxisLock({ dx, dy, currentLock: prevAxis });
     start.axis = nextAxis;
     if (prevAxis === "none" && nextAxis === "horizontal") {
+      if (DragOwnershipController.scrollsInside(event, dx < 0 ? "left" : "right")) {
+        this.handlePointerCancel(event, context);
+        return;
+      }
       DomInteractionController.safeSetPointerCapture(event.currentTarget, start.pointerId);
     }
     if (nextAxis === "vertical") {

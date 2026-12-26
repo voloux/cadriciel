@@ -396,6 +396,74 @@ await describe("useSwipeGesture", async () => {
     }
   });
 
+  await it("stays where it is while a finger scrolls something inside of it", () => {
+    const offsets: number[] = [];
+    let snapshot: SwipeSnapshot | undefined;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: createTestConfig() },
+        createElement(useSwipeProbe, {
+          axis: "vertical",
+          allowNegative: false,
+          onSwipeMove: (offsetPx) => {
+            offsets.push(offsetPx);
+          },
+          onCapture: (value) => {
+            snapshot = value;
+          },
+        }),
+      ),
+    );
+    try {
+      const dialog = document.createElement("div");
+      const area = document.createElement("div");
+      area.style.overflowY = "auto";
+      dialog.append(area);
+      document.body.append(dialog);
+      let scrollTop = 0;
+      Object.defineProperties(area, {
+        clientHeight: { value: 100 },
+        scrollHeight: { value: 300 },
+        scrollTop: { get: () => scrollTop },
+      });
+      const drag = (toY: number, pointerType = "touch"): number => {
+        offsets.length = 0;
+        const send = (clientY: number): object => ({
+          clientX: 20,
+          clientY,
+          composedPath: () => [area, dialog, document.body],
+          currentTarget: dialog,
+          pointerId: 1,
+          pointerType,
+          buttons: 1,
+        });
+        act(() => {
+          const { onPointerDown, onPointerMove, onPointerUp } = snapshot?.handlers ?? {};
+          const [start, end] = [send(100), send(toY)].map((event) => ({
+            clientX: 20,
+            clientY: 0,
+            ...event,
+          }));
+          assert.ok(start !== undefined && end !== undefined);
+          onPointerDown?.(start);
+          onPointerMove?.(end);
+          onPointerUp?.(end);
+        });
+        return offsets.length;
+      };
+      assert.equal(drag(60), 0, "the finger scrolls down");
+      assert.equal(drag(140), 1, "nothing is above, so that the dialog moves");
+      assert.equal(drag(60, "mouse"), 1, "a mouse does not scroll");
+      scrollTop = 200;
+      assert.equal(drag(140), 0, "the finger scrolls back");
+      assert.equal(drag(60), 0, "the browser shows the end of the content");
+      dialog.remove();
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("tells the element which swipes and touches it handles", () => {
     assert.deepEqual(readSwipe("ltr", {}).swipeDirections, ["left", "right"]);
     assert.deepEqual(readSwipe("ltr", { allowNegative: false }).swipeDirections, ["right"]);

@@ -143,28 +143,14 @@ await describe("Toast", async () => {
       const widthBeforePause = Number.parseFloat(progress.style.width);
       assert.equal(widthBeforePause, 80);
 
-      const invokeRegionProp = (propName: "onPointerEnter" | "onPointerLeave"): void => {
-        const propsKey = Object.keys(region).find((key) => key.startsWith("__reactProps$"));
-        assert.ok(propsKey !== undefined);
-        const reactProps: unknown = Reflect.get(region, propsKey);
-        assert.ok(typeof reactProps === "object" && reactProps !== null && propName in reactProps);
-        const handler: unknown = Reflect.get(reactProps, propName);
-        if (typeof handler !== "function") {
-          throw new TypeError(`Expected ${propName} handler`);
-        }
-        act(() => {
-          Reflect.apply(handler, undefined, []);
-        });
-      };
-
-      invokeRegionProp("onPointerEnter");
+      DomTestController.dispatchPointer(region, "pointerover");
 
       wait(260);
 
       const widthWhilePaused = Number.parseFloat(progress.style.width);
       assert.equal(widthWhilePaused, widthBeforePause);
 
-      invokeRegionProp("onPointerLeave");
+      DomTestController.dispatchPointer(region, "pointerout");
 
       // Resuming must NOT reset progress back to 100%
       assert.equal(Number.parseFloat(progress.style.width), widthBeforePause);

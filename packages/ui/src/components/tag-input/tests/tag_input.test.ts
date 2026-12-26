@@ -34,6 +34,16 @@ function setInputValue(element: HTMLElement, nextValue: string): void {
   }
 }
 
+/** Sends a touch event with one finger and returns whether its default was prevented. */
+function touch(element: HTMLElement, type: string, clientX: number, clientY: number): boolean {
+  const event = new Event(type, { bubbles: true, cancelable: true, composed: true });
+  Object.defineProperty(event, "touches", { value: [{ clientX, clientY }] });
+  act(() => {
+    element.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+}
+
 await describe("TagInput", async () => {
   await it("creates tags via delimiters, rejects duplicates, and supports backspace highlight-then-delete", () => {
     let latestTags: readonly string[] = [];
@@ -166,6 +176,43 @@ await describe("TagInput", async () => {
     assert.equal(drop(4, 170, 40), 5);
     assert.equal(drop(0, 20, 10, true), 2, "the lines start at the right");
     assert.equal(drop(2, 160, 10, true), 0);
+  });
+
+  await it("keeps the page from scrolling while a finger drags a tag to another line", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(TagInput, { defaultTags: ["one", "two"], testId: "tags" }),
+      ),
+    );
+    try {
+      const chip = tree.getByTestId("tags-chip-one");
+      assert.ok(chip instanceof HTMLElement);
+      const isPageHeld = (moves: ReadonlyArray<readonly [number, number]>): boolean[] => {
+        touch(chip, "touchstart", 10, 10);
+        const held = moves.map(([x, y]) => touch(chip, "touchmove", x, y));
+        touch(chip, "touchend", 10, 10);
+        return held;
+      };
+      assert.deepEqual(
+        isPageHeld([
+          [20, 12],
+          [40, 60],
+        ]),
+        [true, true],
+      );
+      assert.deepEqual(
+        isPageHeld([
+          [12, 20],
+          [40, 60],
+        ]),
+        [false, false],
+        "the page scrolls",
+      );
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("splits, adds, edits, and reorders tags via TagInputModel and TagInputController", () => {

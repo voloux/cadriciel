@@ -74,6 +74,14 @@ export function Box(props: BoxProps): ReactElement {
     },
     [onLostPointerCapture],
   );
+  const handlePointerLeave = useCallback(
+    (event: BoxPointerEvent): void => {
+      if (!DragOwnershipController.isHeld(event)) {
+        onPointerLeave?.(event);
+      }
+    },
+    [onPointerLeave],
+  );
 
   // Whoever hears a press, its moves, and its end handles a drag.
   const isDragged =
@@ -154,7 +162,7 @@ export function Box(props: BoxProps): ReactElement {
     onPointerCancel,
     onPointerDown: isDragged ? handleDragStart : onPointerDown,
     onPointerEnter: props.onPointerEnter,
-    onPointerLeave,
+    onPointerLeave: onPointerLeave === undefined ? undefined : handlePointerLeave,
     onPointerMove,
     onPointerUp,
     role: props.role,

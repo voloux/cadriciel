@@ -209,6 +209,10 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
     }
 
     if (!start.captured) {
+      if (DragOwnershipController.scrollsInside(event, rawDx < 0 ? "left" : "right")) {
+        this.#dragStart = null;
+        return;
+      }
       start.captured = true;
       DomInteractionController.safeSetPointerCapture(event.currentTarget, start.pointerId);
     }

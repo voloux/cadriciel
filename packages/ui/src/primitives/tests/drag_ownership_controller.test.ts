@@ -185,6 +185,48 @@ await describe("DragOwnershipController", async () => {
     }
   });
 
+  await it("knows whether a finger scrolls something inside of the element that it would move", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const { document } = env;
+      const [outer, dialog, area, text] = nest(document, [
+        "overflow-y: auto",
+        "touch-action: pan-x",
+        "overflow-y: auto",
+        "",
+      ]);
+      assert.ok(outer !== undefined && dialog !== undefined);
+      assert.ok(area !== undefined && text !== undefined);
+      fill(outer, 500, 50);
+      fill(area, 500, 0);
+      const scrolls = (handler: HTMLElement, pointerType: string): readonly boolean[] => {
+        let result: readonly boolean[] = [];
+        handler.addEventListener(
+          "pointermove",
+          (event) => {
+            result = (["up", "down", "left"] as const).map((direction) =>
+              DragOwnershipController.scrollsInside(event, direction),
+            );
+          },
+          { once: true },
+        );
+        text.dispatchEvent(
+          new PointerEvent("pointermove", { bubbles: true, composed: true, pointerType }),
+        );
+        return result;
+      };
+      assert.deepEqual(scrolls(dialog, "touch"), [true, false, false]);
+      fill(area, 500, 400);
+      assert.deepEqual(scrolls(dialog, "touch"), [false, true, false], "at the end");
+      assert.deepEqual(scrolls(dialog, "mouse"), [false, false, false], "a mouse scrolls nothing");
+      assert.deepEqual(scrolls(area, "touch"), [false, true, false], "the area itself");
+      area.style.touchAction = "none";
+      assert.deepEqual(scrolls(area, "touch"), [false, false, false], "it handles all drags");
+    } finally {
+      env.dispose();
+    }
+  });
+
   await it("treats a mouse without a pressed button as released", () => {
     const { isReleased } = DragOwnershipController;
     assert.equal(isReleased({ pointerType: "mouse", buttons: 0 }), true);

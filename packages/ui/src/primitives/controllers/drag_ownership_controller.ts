@@ -100,6 +100,21 @@ export class DragOwnershipController {
   }
 
   /**
+   * Whether the pointer still belongs to the element that handles the event, or to something inside
+   * of it. When a container takes a finger from what was pressed inside of it, Safari on an iPhone
+   * reports that the finger has left all of them. Other browsers name the container as its new
+   * place, and only what was pressed is left.
+   */
+  static isHeld(event: object): boolean {
+    const pointerId: unknown = Reflect.get(event, "pointerId");
+    return (
+      typeof pointerId === "number" &&
+      (DragOwnershipController.#hasCapture(Reflect.get(event, "currentTarget"), pointerId) ||
+        DragOwnershipController.isCapturedInside(event))
+    );
+  }
+
+  /**
    * Whether an event was sent to the element that handles it instead of to something inside of it.
    * A container that captures a finger takes it from the pressed element inside, and the
    * `lostpointercapture` event of that element reaches the container as well.
@@ -122,11 +137,30 @@ export class DragOwnershipController {
 
   /** Whether a finger that moves this way can still scroll what is under it or an area around it. */
   static canScroll(event: object, direction: SwipeDirection): boolean {
+    return readEventPath(event).some((node) => DragOwnershipController.#gives(node, direction));
+  }
+
+  /**
+   * Whether a finger that starts to move this way scrolls something inside of the element that
+   * handles the event, or the element itself. The element must stay where it is then: Safari on an
+   * iPhone stops scrolling when something around the scrolled area is moved.
+   */
+  static scrollsInside(event: object, direction: SwipeDirection): boolean {
+    const pointerType: unknown =
+      Reflect.get(event, "pointerType") ??
+      Reflect.get(DragOwnershipController.#readNativeEvent(event), "pointerType");
+    if (pointerType === "mouse") {
+      return false;
+    }
+    const axis = direction === "left" || direction === "right" ? "horizontal" : "vertical";
+    const handler: unknown = Reflect.get(event, "currentTarget");
     const path = readEventPath(event);
-    return path.some((node) =>
-      DragOwnershipController.#isElement(node)
-        ? DragOwnershipController.#hasRoom(node, direction)
-        : DragOwnershipController.#call(node, "canScroll", direction) === true,
+    const inside = path.slice(0, Math.max(0, path.indexOf(handler)));
+    return (
+      inside.some((node) => DragOwnershipController.#gives(node, direction)) ||
+      (path.includes(handler) &&
+        !DragOwnershipController.#isDraggedItself(handler, axis) &&
+        DragOwnershipController.#gives(handler, direction))
     );
   }
 
@@ -281,6 +315,13 @@ export class DragOwnershipController {
     return ["user-select", "-webkit-user-select"].every(
       (name) => style?.getPropertyValue(name) !== "none",
     );
+  }
+
+  /** Whether a finger that moves this way scrolls this element, or this native view. */
+  static #gives(node: unknown, direction: SwipeDirection): boolean {
+    return DragOwnershipController.#isElement(node)
+      ? DragOwnershipController.#hasRoom(node, direction)
+      : DragOwnershipController.#call(node, "canScroll", direction) === true;
   }
 
   static #resolveDirection(dx: number, dy: number): SwipeDirection {
