@@ -13,6 +13,8 @@ import {
 } from "../../../../dist/components/combobox/index.js";
 import { FormField } from "../../../../dist/components/form-field/index.js";
 
+import type { ReactElement } from "react";
+
 const SAMPLE_OPTIONS = [
   { value: "react", label: "React" },
   { value: "vue", label: "Vue" },
@@ -41,6 +43,23 @@ const passTime = async (): Promise<void> => {
     });
   });
 };
+
+/** Finds the options that start with the text. */
+const asyncCombobox = (value: string): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(Combobox, {
+      debounceMs: 0,
+      options: SAMPLE_OPTIONS,
+      testId: "combo",
+      value,
+      onLoadOptions: async (query: string) => {
+        await Promise.resolve();
+        return SAMPLE_OPTIONS.filter((option) => option.value.startsWith(query.toLowerCase()));
+      },
+    }),
+  );
 
 await describe("Combobox", async () => {
   await it("renders ARIA combobox attributes and selects an option", () => {
@@ -239,6 +258,45 @@ await describe("Combobox", async () => {
       typeText(input, "FJS");
       DomTestController.dispatchKey(input, "Enter");
       assert.deepEqual(chosen, ["munich"]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("shows the chosen option again when the field is left", async () => {
+    const view = DomTestController.renderWeb(asyncCombobox("vue"));
+    const input = view.getByTestId("combo-input");
+    assert.ok(input instanceof HTMLInputElement);
+    const search = async (text: string): Promise<void> => {
+      act(() => {
+        input.focus();
+      });
+      typeText(input, text);
+      await passTime();
+    };
+    const leave = (): string => {
+      act(() => {
+        input.blur();
+      });
+      return input.value;
+    };
+    try {
+      await search("rea");
+      assert.equal(view.getByTestId("combo-listbox").textContent, "React");
+      DomTestController.dispatchKey(input, "Escape");
+      assert.equal(input.value, "rea", "the text can still be corrected");
+      assert.equal(leave(), "Vue");
+
+      await search("sve");
+      act(() => {
+        input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+      assert.equal(input.value, "sve", "only the window has lost the focus");
+      assert.equal(leave(), "Vue");
+
+      // Not among the options that were found for "sve".
+      view.rerender(asyncCombobox("react"));
+      assert.equal(input.value, "React");
     } finally {
       view.unmount();
     }

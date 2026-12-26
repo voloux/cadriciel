@@ -107,6 +107,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
     (instance) => {
       instance.syncOptions({
         options: effectiveOptions,
+        unlistedOptions: props.options,
         searchedQuery: asyncQuery,
         controlled: isControlled,
         value: props.value,
@@ -212,7 +213,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
   }, [controller]);
 
   const handleBlur = useCallback((): void => {
-    controller.handleBlur();
+    controller.handleBlur(inputRef.current);
     formField?.notifyBlur();
   }, [controller, formField]);
 

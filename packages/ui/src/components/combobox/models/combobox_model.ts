@@ -6,11 +6,12 @@ import type { ComboboxOption } from "../types/combobox_option.js";
 import type { ComboboxState } from "../types/combobox_state.js";
 
 export class ComboboxModel extends BaseModel<ComboboxState> {
+  /** Every option seen so far: the chosen one keeps its label while others are listed. */
+  readonly #knownOptions: Map<string, ComboboxOption>;
   #options: readonly ComboboxOption[];
+  #unlistedOptions: readonly ComboboxOption[] | undefined;
   #searchedQuery: string | undefined;
   #controlled: boolean;
-  #trackedValue: string | undefined;
-  #trackedSelectedLabel: string;
 
   constructor(options: {
     readonly options: readonly ComboboxOption[];
@@ -21,9 +22,11 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     readonly loading?: boolean | undefined;
     readonly creatable?: boolean | undefined;
   }) {
-    const selectedLabel = ComboboxModel.#findOptionLabel(options.options, options.initialValue);
+    const knownOptions = new Map(options.options.map((option) => [option.value, option]));
+    const selectedLabel = ComboboxModel.#readLabel(knownOptions, options.initialValue);
     const inputs = {
       value: options.initialValue,
+      selectedLabel,
       query: selectedLabel,
       activeIndex: 0,
       loading: options.loading === true,
@@ -39,22 +42,16 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
       disabled: options.disabled === true,
       invalid: options.invalid === true,
     });
+    this.#knownOptions = knownOptions;
     this.#options = options.options;
     this.#controlled = options.controlled === true;
-    this.#trackedValue = options.initialValue;
-    this.#trackedSelectedLabel = selectedLabel;
   }
 
-  static #findOptionLabel(options: readonly ComboboxOption[], value: string | undefined): string {
-    if (value === undefined) {
-      return "";
-    }
-    for (const option of options) {
-      if (option.value === value) {
-        return option.label;
-      }
-    }
-    return value;
+  static #readLabel(
+    knownOptions: ReadonlyMap<string, ComboboxOption>,
+    value: string | undefined,
+  ): string {
+    return value === undefined ? "" : (knownOptions.get(value)?.label ?? value);
   }
 
   static #deriveQueryState(
@@ -62,23 +59,18 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     searchedQuery: string | undefined,
     input: Pick<
       ComboboxState,
-      "activeIndex" | "creatable" | "failed" | "loading" | "query" | "value"
+      "activeIndex" | "creatable" | "failed" | "loading" | "query" | "selectedLabel"
     >,
   ): Pick<
     ComboboxState,
     | "clampedActiveIndex"
     | "filteredOptions"
-    | "isSelectionResolved"
-    | "selectedLabel"
     | "showCreateRow"
     | "totalActionableCount"
     | "trimmedQuery"
   > {
-    const selectedLabel = ComboboxModel.#findOptionLabel(options, input.value);
-    const isSelectionResolved =
-      input.value === undefined || options.some((option) => option.value === input.value);
     const trimmedQuery = input.query.trim();
-    const isFiltered = input.query !== selectedLabel && input.query !== searchedQuery;
+    const isFiltered = input.query !== input.selectedLabel && input.query !== searchedQuery;
     const filterQuery = isFiltered ? input.query : "";
     // A message takes the place of the options then, so none of them can be chosen.
     const filteredOptions =
@@ -103,8 +95,6 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
       totalActionableCount > 0 ? Math.min(input.activeIndex, totalActionableCount - 1) : -1;
 
     return {
-      selectedLabel,
-      isSelectionResolved,
       trimmedQuery,
       filteredOptions,
       showCreateRow,
@@ -130,6 +120,7 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
 
   syncExternal(options: {
     readonly options: readonly ComboboxOption[];
+    readonly unlistedOptions?: readonly ComboboxOption[] | undefined;
     readonly searchedQuery?: string | undefined;
     readonly controlled: boolean;
     readonly value?: string | undefined;
@@ -141,30 +132,26 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
   }): void {
     const isFailed = options.failed === true;
     const optionsChanged =
-      this.#options !== options.options || this.#searchedQuery !== options.searchedQuery;
+      this.#options !== options.options ||
+      this.#unlistedOptions !== options.unlistedOptions ||
+      this.#searchedQuery !== options.searchedQuery;
+    if (optionsChanged) {
+      for (const option of [...(options.unlistedOptions ?? []), ...options.options]) {
+        this.#knownOptions.set(option.value, option);
+      }
+    }
     this.#options = options.options;
+    this.#unlistedOptions = options.unlistedOptions;
     this.#searchedQuery = options.searchedQuery;
     this.#controlled = options.controlled;
 
     this.syncStateSilent((prev) => {
       const nextValue = options.controlled ? options.value : prev.value;
-      const nextSelectedLabel = ComboboxModel.#findOptionLabel(this.#options, nextValue);
-      const isSelectionResolved =
-        nextValue === undefined || this.#options.some((option) => option.value === nextValue);
-
-      let nextQuery = prev.query;
-      if (this.#trackedValue !== nextValue || this.#trackedSelectedLabel !== nextSelectedLabel) {
-        const prevTrackedValue = this.#trackedValue;
-        const prevTrackedLabel = this.#trackedSelectedLabel;
-        this.#trackedValue = nextValue;
-        this.#trackedSelectedLabel = nextSelectedLabel;
-        if (
-          prevTrackedValue !== nextValue ||
-          (isSelectionResolved && prev.query === prevTrackedLabel)
-        ) {
-          nextQuery = nextSelectedLabel;
-        }
-      }
+      // A text that is being typed stays until something else is chosen.
+      const nextQuery =
+        prev.value !== nextValue || prev.query === prev.selectedLabel
+          ? ComboboxModel.#readLabel(this.#knownOptions, nextValue)
+          : prev.query;
 
       if (
         !optionsChanged &&
@@ -194,9 +181,14 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
 
   /** The state with everything that follows from its text, its value, and the options. */
   #derive(state: ComboboxState): ComboboxState {
+    const selectedLabel = ComboboxModel.#readLabel(this.#knownOptions, state.value);
     return {
       ...state,
-      ...ComboboxModel.#deriveQueryState(this.#options, this.#searchedQuery, state),
+      selectedLabel,
+      ...ComboboxModel.#deriveQueryState(this.#options, this.#searchedQuery, {
+        ...state,
+        selectedLabel,
+      }),
     };
   }
 
@@ -206,8 +198,6 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
       return false;
     }
     const nextValue = this.#controlled ? state.value : option.value;
-    this.#trackedValue = nextValue;
-    this.#trackedSelectedLabel = ComboboxModel.#findOptionLabel(this.#options, nextValue);
     this.updateState((prev) =>
       this.#derive({ ...prev, value: nextValue, query: option.label, open: false }),
     );
@@ -221,8 +211,6 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     }
     const created = state.trimmedQuery;
     const nextValue = this.#controlled ? state.value : created;
-    this.#trackedValue = nextValue;
-    this.#trackedSelectedLabel = ComboboxModel.#findOptionLabel(this.#options, nextValue);
     this.updateState((prev) =>
       this.#derive({ ...prev, value: nextValue, query: created, open: false }),
     );
@@ -243,12 +231,21 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
 
   closeDropdown(resetQuery: boolean): void {
     this.updateState((prev) => {
-      const nextQuery = resetQuery && prev.isSelectionResolved ? prev.selectedLabel : prev.query;
+      const nextQuery = resetQuery ? prev.selectedLabel : prev.query;
       if (!prev.open && nextQuery === prev.query) {
         return prev;
       }
       return this.#derive({ ...prev, query: nextQuery, open: false });
     });
+  }
+
+  /** Shows the chosen option again in place of a text that was only typed. */
+  resetQuery(): void {
+    this.updateState((prev) =>
+      prev.query === prev.selectedLabel
+        ? prev
+        : this.#derive({ ...prev, query: prev.selectedLabel }),
+    );
   }
 
   setFocused(focused: boolean): void {

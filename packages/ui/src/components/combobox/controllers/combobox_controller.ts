@@ -96,8 +96,12 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
     this.model.setFocused(true);
   }
 
-  handleBlur(): void {
+  handleBlur(inputNode: unknown): void {
     this.model.setFocused(false);
+    // A window that is left gives the focus back later. The field stays active until then.
+    if (DomInteractionController.getActiveElement(inputNode) !== inputNode) {
+      this.model.resetQuery();
+    }
   }
 
   handleToggleOpen(inputNode: unknown): void {
