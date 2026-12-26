@@ -100,17 +100,22 @@ export function Carousel(props: CarouselProps): ReactElement {
     controller.goPrev(onIndexChange, tactile.trigger);
   }, [controller, onIndexChange, tactile.trigger]);
 
+  const onIndexChangeRef = useRef(onIndexChange);
+  useEffect(() => {
+    onIndexChangeRef.current = onIndexChange;
+  }, [onIndexChange]);
+
   useEffect(() => {
     if (!isAutoRotating) {
       return undefined;
     }
     const timer = setInterval(() => {
-      controller.goToIndex(state.activeIndex + 1, true, onIndexChange, tactile.trigger);
+      controller.goToIndex(state.activeIndex + 1, true, onIndexChangeRef.current, tactile.trigger);
     }, autoPlayMs);
     return () => {
       clearInterval(timer);
     };
-  }, [isAutoRotating, autoPlayMs, controller, state.activeIndex, onIndexChange, tactile.trigger]);
+  }, [isAutoRotating, autoPlayMs, controller, state.activeIndex, tactile.trigger]);
 
   const handleKeyDown = useCallback(
     (event: CarouselKeyEvent): void => {

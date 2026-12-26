@@ -185,6 +185,23 @@ await describe("Carousel", async () => {
     }
   });
 
+  await it("advances by itself while the app renders more often than that", (context) => {
+    context.mock.timers.enable({ apis: ["setInterval"] });
+    const visited: number[] = [];
+    const tree = DomTestController.renderWeb(linkCarousel(visited, 500));
+    try {
+      for (let passed = 0; passed < 1600; passed += 100) {
+        tree.rerender(linkCarousel(visited, 500));
+        act(() => {
+          context.mock.timers.tick(100);
+        });
+      }
+      assert.deepEqual(visited, [1, 2, 0]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("clamps bounds when loop is false and renders SSR", () => {
     const tree = DomTestController.renderWeb(
       createElement(
