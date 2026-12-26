@@ -16,5 +16,7 @@ export interface ComboboxState {
   readonly disabled: boolean;
   readonly invalid: boolean;
   readonly loading: boolean;
+  /** Whether the options could not be loaded. */
+  readonly failed: boolean;
   readonly creatable: boolean;
 }

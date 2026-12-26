@@ -19,6 +19,15 @@ const SAMPLE_OPTIONS = [
   { value: "svelte", label: "Svelte" },
 ];
 
+/** Lets the timers and promises of a render without delays finish. */
+const passTime = async (): Promise<void> => {
+  await act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  });
+};
+
 await describe("Combobox", async () => {
   await it("renders ARIA combobox attributes and selects an option", () => {
     const selected: string[] = [];
@@ -104,6 +113,82 @@ await describe("Combobox", async () => {
       assert.equal(input.getAttribute("aria-expanded"), "false");
     } finally {
       view.unmount();
+    }
+  });
+
+  await it("chooses nothing while a message takes the place of its options", async () => {
+    const chosen: string[] = [];
+    let isServerDown = true;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Combobox, {
+          debounceMs: 0,
+          options: SAMPLE_OPTIONS,
+          testId: "combo",
+          onChange: (value: string) => {
+            chosen.push(value);
+          },
+          onLoadOptions: async () => {
+            await Promise.resolve();
+            if (isServerDown) {
+              throw new Error("Server is down");
+            }
+            return SAMPLE_OPTIONS;
+          },
+        }),
+      ),
+    );
+    try {
+      const input = view.getByTestId("combo-input");
+      const chooseNext = (): void => {
+        DomTestController.dispatchKey(input, "ArrowDown");
+        DomTestController.dispatchKey(input, "Enter");
+      };
+      DomTestController.dispatchKey(input, "ArrowDown");
+      await passTime();
+      assert.ok(view.getByTestId("combo-listbox").textContent.includes("Server is down"));
+      assert.equal(input.getAttribute("aria-activedescendant"), null);
+      chooseNext();
+      assert.equal(chosen.length, 0);
+      assert.equal(input.getAttribute("aria-expanded"), "true");
+
+      isServerDown = false;
+      DomTestController.dispatchKey(input, "Escape");
+      DomTestController.dispatchKey(input, "ArrowDown");
+      await passTime();
+      const activeId = input.getAttribute("aria-activedescendant");
+      assert.equal(activeId, view.getByTestId("combo-option-react").id);
+      chooseNext();
+      assert.deepEqual(chosen, ["vue"]);
+    } finally {
+      view.unmount();
+    }
+
+    const loading = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Combobox, {
+          loading: true,
+          options: SAMPLE_OPTIONS,
+          testId: "combo",
+          onChange: (value: string) => {
+            chosen.push(value);
+          },
+        }),
+      ),
+    );
+    try {
+      const input = loading.getByTestId("combo-input");
+      for (const key of ["ArrowDown", "ArrowDown", "Enter"]) {
+        DomTestController.dispatchKey(input, key);
+      }
+      assert.equal(input.getAttribute("aria-activedescendant"), null);
+      assert.deepEqual(chosen, ["vue"]);
+    } finally {
+      loading.unmount();
     }
   });
 

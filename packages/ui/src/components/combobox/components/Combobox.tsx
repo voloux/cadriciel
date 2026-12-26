@@ -111,6 +111,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
         disabled: isDisabled,
         invalid: isInvalid,
         loading: isLoading,
+        failed: asyncError !== null,
         creatable: isCreatable,
         onChange,
         onCreateOption,

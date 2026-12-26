@@ -7,6 +7,8 @@ export interface ComboboxSyncOptions {
   readonly disabled: boolean;
   readonly invalid: boolean;
   readonly loading: boolean;
+  /** Whether the options could not be loaded. */
+  readonly failed?: boolean | undefined;
   readonly creatable: boolean;
   readonly onChange?: ((value: string) => void) | undefined;
   readonly onCreateOption?: ((query: string) => void) | undefined;

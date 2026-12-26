@@ -21,24 +21,22 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     readonly creatable?: boolean | undefined;
   }) {
     const selectedLabel = ComboboxModel.#findOptionLabel(options.options, options.initialValue);
-    const derived = ComboboxModel.#deriveQueryState({
-      options: options.options,
+    const inputs = {
       value: options.initialValue,
       query: selectedLabel,
       activeIndex: 0,
       loading: options.loading === true,
+      failed: false,
       creatable: options.creatable === true,
-    });
+    };
 
     super({
-      value: options.initialValue,
-      ...derived,
+      ...inputs,
+      ...ComboboxModel.#deriveQueryState(options.options, inputs),
       open: false,
       focused: false,
       disabled: options.disabled === true,
       invalid: options.invalid === true,
-      loading: options.loading === true,
-      creatable: options.creatable === true,
     });
     this.#options = options.options;
     this.#controlled = options.controlled === true;
@@ -58,38 +56,38 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     return value;
   }
 
-  static #deriveQueryState(input: {
-    readonly options: readonly ComboboxOption[];
-    readonly value: string | undefined;
-    readonly query: string;
-    readonly activeIndex: number;
-    readonly loading: boolean;
-    readonly creatable: boolean;
-  }): {
-    readonly selectedLabel: string;
-    readonly isSelectionResolved: boolean;
-    readonly query: string;
-    readonly trimmedQuery: string;
-    readonly filteredOptions: readonly ComboboxOption[];
-    readonly showCreateRow: boolean;
-    readonly totalActionableCount: number;
-    readonly activeIndex: number;
-    readonly clampedActiveIndex: number;
-  } {
-    const selectedLabel = ComboboxModel.#findOptionLabel(input.options, input.value);
+  static #deriveQueryState(
+    options: readonly ComboboxOption[],
+    input: Pick<
+      ComboboxState,
+      "activeIndex" | "creatable" | "failed" | "loading" | "query" | "value"
+    >,
+  ): Pick<
+    ComboboxState,
+    | "clampedActiveIndex"
+    | "filteredOptions"
+    | "isSelectionResolved"
+    | "selectedLabel"
+    | "showCreateRow"
+    | "totalActionableCount"
+    | "trimmedQuery"
+  > {
+    const selectedLabel = ComboboxModel.#findOptionLabel(options, input.value);
     const isSelectionResolved =
-      input.value === undefined || input.options.some((option) => option.value === input.value);
+      input.value === undefined || options.some((option) => option.value === input.value);
     const trimmedQuery = input.query.trim();
     const filterQuery = input.query === selectedLabel ? "" : input.query;
-    const filteredOptions = FuzzyMatcher.fuzzyFilterItems(
-      input.options,
-      filterQuery,
-      (option) => option.label,
-    ).map((entry) => entry.item);
+    // A message takes the place of the options then, so none of them can be chosen.
+    const filteredOptions =
+      input.loading || input.failed
+        ? []
+        : FuzzyMatcher.fuzzyFilterItems(options, filterQuery, (option) => option.label).map(
+            (entry) => entry.item,
+          );
 
     const lower = trimmedQuery.toLowerCase();
     let hasExactMatch = false;
-    for (const option of input.options) {
+    for (const option of options) {
       if (option.label.toLowerCase() === lower || option.value.toLowerCase() === lower) {
         hasExactMatch = true;
         break;
@@ -104,12 +102,10 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     return {
       selectedLabel,
       isSelectionResolved,
-      query: input.query,
       trimmedQuery,
       filteredOptions,
       showCreateRow,
       totalActionableCount,
-      activeIndex: input.activeIndex,
       clampedActiveIndex,
     };
   }
@@ -136,8 +132,10 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     readonly disabled: boolean;
     readonly invalid: boolean;
     readonly loading: boolean;
+    readonly failed?: boolean | undefined;
     readonly creatable: boolean;
   }): void {
+    const isFailed = options.failed === true;
     const optionsChanged = this.#options !== options.options;
     this.#options = options.options;
     this.#controlled = options.controlled;
@@ -169,30 +167,28 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
         prev.disabled === options.disabled &&
         prev.invalid === options.invalid &&
         prev.loading === options.loading &&
+        prev.failed === isFailed &&
         prev.creatable === options.creatable
       ) {
         return prev;
       }
 
-      const derived = ComboboxModel.#deriveQueryState({
-        options: this.#options,
-        value: nextValue,
-        query: nextQuery,
-        activeIndex: prev.activeIndex,
-        loading: options.loading,
-        creatable: options.creatable,
-      });
-
-      return {
+      return this.#derive({
         ...prev,
         value: nextValue,
-        ...derived,
+        query: nextQuery,
         disabled: options.disabled,
         invalid: options.invalid,
         loading: options.loading,
+        failed: isFailed,
         creatable: options.creatable,
-      };
+      });
     });
+  }
+
+  /** The state with everything that follows from its text, its value, and the options. */
+  #derive(state: ComboboxState): ComboboxState {
+    return { ...state, ...ComboboxModel.#deriveQueryState(this.#options, state) };
   }
 
   selectOption(option: ComboboxOption): boolean {
@@ -203,17 +199,9 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     const nextValue = this.#controlled ? state.value : option.value;
     this.#trackedValue = nextValue;
     this.#trackedSelectedLabel = ComboboxModel.#findOptionLabel(this.#options, nextValue);
-    this.updateState((prev) => {
-      const derived = ComboboxModel.#deriveQueryState({
-        options: this.#options,
-        value: nextValue,
-        query: option.label,
-        activeIndex: prev.activeIndex,
-        loading: prev.loading,
-        creatable: prev.creatable,
-      });
-      return { ...prev, value: nextValue, ...derived, open: false };
-    });
+    this.updateState((prev) =>
+      this.#derive({ ...prev, value: nextValue, query: option.label, open: false }),
+    );
     return true;
   }
 
@@ -226,50 +214,22 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
     const nextValue = this.#controlled ? state.value : created;
     this.#trackedValue = nextValue;
     this.#trackedSelectedLabel = ComboboxModel.#findOptionLabel(this.#options, nextValue);
-    this.updateState((prev) => {
-      const derived = ComboboxModel.#deriveQueryState({
-        options: this.#options,
-        value: nextValue,
-        query: created,
-        activeIndex: prev.activeIndex,
-        loading: prev.loading,
-        creatable: prev.creatable,
-      });
-      return { ...prev, value: nextValue, ...derived, open: false };
-    });
+    this.updateState((prev) =>
+      this.#derive({ ...prev, value: nextValue, query: created, open: false }),
+    );
     return created;
   }
 
   setQueryAndOpen(nextText: string): void {
-    this.updateState((prev) => {
-      if (prev.disabled) {
-        return prev;
-      }
-      const derived = ComboboxModel.#deriveQueryState({
-        options: this.#options,
-        value: prev.value,
-        query: nextText,
-        activeIndex: 0,
-        loading: prev.loading,
-        creatable: prev.creatable,
-      });
-      return { ...prev, ...derived, open: true };
-    });
+    this.updateState((prev) =>
+      prev.disabled ? prev : this.#derive({ ...prev, query: nextText, activeIndex: 0, open: true }),
+    );
   }
 
   openDropdown(activeIndex?: number): void {
-    this.updateState((prev) => {
-      const nextActiveIndex = activeIndex ?? prev.activeIndex;
-      const derived = ComboboxModel.#deriveQueryState({
-        options: this.#options,
-        value: prev.value,
-        query: prev.query,
-        activeIndex: nextActiveIndex,
-        loading: prev.loading,
-        creatable: prev.creatable,
-      });
-      return { ...prev, ...derived, open: true };
-    });
+    this.updateState((prev) =>
+      this.#derive({ ...prev, activeIndex: activeIndex ?? prev.activeIndex, open: true }),
+    );
   }
 
   closeDropdown(resetQuery: boolean): void {
@@ -278,15 +238,7 @@ export class ComboboxModel extends BaseModel<ComboboxState> {
       if (!prev.open && nextQuery === prev.query) {
         return prev;
       }
-      const derived = ComboboxModel.#deriveQueryState({
-        options: this.#options,
-        value: prev.value,
-        query: nextQuery,
-        activeIndex: prev.activeIndex,
-        loading: prev.loading,
-        creatable: prev.creatable,
-      });
-      return { ...prev, ...derived, open: false };
+      return this.#derive({ ...prev, query: nextQuery, open: false });
     });
   }
 
