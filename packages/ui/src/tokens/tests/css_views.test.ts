@@ -81,6 +81,13 @@ await describe("WebCssView and RuntimeCssView", async () => {
     );
   });
 
+  await it("keeps Safari on an iPhone from zooming into fields with small text", () => {
+    const css = RuntimeCssView.render();
+    const ios = cssFrom(css, "@supports (-webkit-touch-callout: none)");
+    assert.match(ruleBody(ios, "[data-vx-preset]"), /--vx-field-text-min: 16px;/u);
+    assert.equal(css.split("--vx-field-text-min").length, 2, "only there");
+  });
+
   await it("restores the full chroma of a wide-gamut brand on P3 screens and keeps sRGB brands exact", () => {
     const vivid = "oklch(0.55 0.3 262)";
     const vividCss = renderCss({ palette: { brand: vivid }, color: { preserveBrandSeed: true } });

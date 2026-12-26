@@ -15,6 +15,9 @@ export class TextInputPrimitiveController extends BaseController<
 > {
   static readonly IME_PROCESS_KEY_CODE = TextInputPrimitiveModel.IME_PROCESS_KEY_CODE;
 
+  /** A size that CSS can compare with another one, unlike `inherit` or `larger`. */
+  static readonly #COMPARABLE_SIZE = /^(?:\.?\d|(?:calc|clamp|max|min|var)\()/u;
+
   constructor(initialValue = "") {
     super(new TextInputPrimitiveModel(initialValue));
   }
@@ -25,6 +28,28 @@ export class TextInputPrimitiveController extends BaseController<
     return style === undefined
       ? selectable
       : { ...selectable, ...WebStyleNormalizer.normalize(style) };
+  }
+
+  /** The style of an element that people type into. */
+  static resolveWebFieldStyle(style: PrimitiveStyle | undefined): CSSProperties {
+    const resolved = TextInputPrimitiveController.resolveWebStyle(style);
+    return resolved.fontSize === undefined
+      ? resolved
+      : {
+          ...resolved,
+          fontSize: TextInputPrimitiveController.resolveWebTextSize(resolved.fontSize),
+        };
+  }
+
+  /**
+   * The text size of a field, which is at least `--vx-field-text-min`. The stylesheet of the
+   * provider sets it where a browser would zoom into fields with smaller text.
+   */
+  static resolveWebTextSize(size: string | number): string {
+    const length = typeof size === "number" ? `${String(size)}px` : size;
+    return TextInputPrimitiveController.#COMPARABLE_SIZE.test(length)
+      ? `max(${length}, var(--vx-field-text-min, 0px))`
+      : length;
   }
 
   /** The text of a field that is selected as a whole, as it is after pressing Tab. */

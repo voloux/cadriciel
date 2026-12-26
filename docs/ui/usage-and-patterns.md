@@ -195,6 +195,24 @@ export function FileRow(props: { readonly onOpen: () => void }) {
 }
 ```
 
+## Text Fields on iPhones and iPads
+
+Safari on an iPhone zooms into a field with less than `16px` of text as soon as it gets the focus, and does not zoom back. On iPhones and iPads, all fields therefore show what people type in `16px` at least. `RichTextEditor` keeps its sizes, because Safari only looks at the editor as a whole.
+
+To keep smaller text in the fields, switch off the zoom of Safari in the viewport of your page, and the minimum in your stylesheet:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+```
+
+```css
+[data-vx-preset] {
+  --vx-field-text-min: 0px;
+}
+```
+
+In Safari, people can still zoom with two fingers then. On Android they cannot, so add `maximum-scale=1` only on iPhones.
+
 ## Callbacks for Changes
 
 `onChange` and every other callback that is named after a change, such as `onViewChange` or `onZoomChange`, reports real changes only, as the radio buttons and lists of a browser do:

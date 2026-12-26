@@ -69,4 +69,5 @@ _Source: `packages/ui/src/primitives/components/text-input-primitive/types/text_
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `TextInputPrimitiveModel` and behavior in `TextInputPrimitiveController` under unidirectional `MVC` layer rules.
+- **Text size on iPhones:** Shows typed text in `16px` at least on iPhones and iPads, because Safari zooms into fields with smaller text. The custom property `--vx-field-text-min` holds this minimum.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

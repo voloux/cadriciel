@@ -6,7 +6,6 @@ import type {
   ChangeEvent,
   ClipboardEvent,
   CompositionEvent,
-  CSSProperties,
   FocusEvent,
   ReactElement,
   SyntheticEvent,
@@ -178,7 +177,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     };
   }, [onKeyDown, multiline, onSubmit, disabled, readOnly]);
 
-  const cssStyle: CSSProperties | undefined = TextInputPrimitiveController.resolveWebStyle(style);
+  const cssStyle = TextInputPrimitiveController.resolveWebFieldStyle(style);
 
   // A new value, font, or padding all change the height.
   useLayoutEffect(fitHeight);

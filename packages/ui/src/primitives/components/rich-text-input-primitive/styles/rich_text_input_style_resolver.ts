@@ -1,3 +1,5 @@
+import { TextInputPrimitiveController } from "../../text-input-primitive/controllers/text_input_primitive_controller.js";
+
 import type { CSSProperties } from "react";
 
 import type { RichTextBlockType, RichTextMark, RichTextSourceSegment } from "@voloux/ui/core";
@@ -7,6 +9,7 @@ import type { RichTextInputTheme } from "../types/rich_text_input_theme.js";
 /** Resolves rich text surface styles for every block, leaf, marker, and source segment. */
 export class RichTextInputStyleResolver {
   static readonly MARKER_WIDTH = 24;
+  static readonly #BLOCK_TEXT_SIZE = "var(--vx-rich-text-size, inherit)";
 
   static rootStyle(
     theme: RichTextInputTheme,
@@ -36,6 +39,24 @@ export class RichTextInputStyleResolver {
       WebkitUserSelect: "text",
       caretColor: theme.linkColor,
       tabSize: 4,
+    };
+  }
+
+  /**
+   * Keeps browsers from zooming into small text. They only look at the size of the root, so the
+   * blocks inside keep the size of the theme.
+   */
+  static resolveRootTextSize(style: CSSProperties): CSSProperties {
+    const { fontSize } = style;
+    if (fontSize === undefined) {
+      return style;
+    }
+    const blockSize =
+      typeof fontSize === "number" ? { "--vx-rich-text-size": `${String(fontSize)}px` } : {};
+    return {
+      ...style,
+      ...blockSize,
+      fontSize: TextInputPrimitiveController.resolveWebTextSize(fontSize),
     };
   }
 
@@ -106,6 +127,7 @@ export class RichTextInputStyleResolver {
         alignItems: "flex-start",
         marginTop: isFirst ? 0 : Math.round(theme.blockSpacing / 3),
         paddingInlineStart: indent * theme.listIndent,
+        fontSize: RichTextInputStyleResolver.#BLOCK_TEXT_SIZE,
       };
     }
     if (type === "divider") {
@@ -120,7 +142,11 @@ export class RichTextInputStyleResolver {
     if (type === "code") {
       return { marginTop: spacing, marginBottom: 0 };
     }
-    return { marginTop: spacing, marginBottom: 0 };
+    return {
+      marginTop: spacing,
+      marginBottom: 0,
+      fontSize: RichTextInputStyleResolver.#BLOCK_TEXT_SIZE,
+    };
   }
 
   static contentStyle(

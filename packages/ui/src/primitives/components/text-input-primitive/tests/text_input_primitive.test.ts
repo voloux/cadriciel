@@ -27,6 +27,10 @@ function priceField(value: string): ReturnType<typeof createElement> {
   return createElement(TextInputPrimitive, { testId: "price", value, onChangeText: () => {} });
 }
 
+function typedTextSize(fontSize: string | number): string | number | undefined {
+  return TextInputPrimitiveController.resolveWebFieldStyle({ fontSize }).fontSize;
+}
+
 /** The test DOM has no layout. Here, each line of a text box is as tall as `LINE_HEIGHT`. */
 function layOutTextBoxes(node: HTMLElement): () => void {
   const prototype: unknown = Object.getPrototypeOf(node);
@@ -147,6 +151,17 @@ await describe("TextInputPrimitive", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("shows typed text in the size that the stylesheet asks for at least", () => {
+    assert.equal(typedTextSize(14), "max(14px, var(--vx-field-text-min, 0px))");
+    assert.equal(typedTextSize("0.875rem"), "max(0.875rem, var(--vx-field-text-min, 0px))");
+    assert.equal(typedTextSize("var(--size)"), "max(var(--size), var(--vx-field-text-min, 0px))");
+    // CSS cannot compare a keyword with a length.
+    assert.equal(typedTextSize("inherit"), "inherit");
+    assert.equal(TextInputPrimitiveController.resolveWebFieldStyle({}).fontSize, undefined);
+    // Browsers do not zoom into a list of options, which shares the other styles.
+    assert.equal(TextInputPrimitiveController.resolveWebStyle({ fontSize: 14 }).fontSize, 14);
   });
 
   await it("keeps the text selected that Tab has selected when another one is shown", () => {

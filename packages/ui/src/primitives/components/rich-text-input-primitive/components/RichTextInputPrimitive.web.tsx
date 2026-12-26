@@ -154,7 +154,9 @@ export function RichTextInputPrimitive(props: RichTextInputPrimitiveProps): Reac
 
   const rootStyle = useMemo((): CSSProperties => {
     const base = RichTextInputStyleResolver.rootStyle(theme, minHeight, maxHeight, editable);
-    return style === undefined ? base : { ...base, ...WebStyleNormalizer.normalize(style) };
+    return RichTextInputStyleResolver.resolveRootTextSize(
+      style === undefined ? base : { ...base, ...WebStyleNormalizer.normalize(style) },
+    );
   }, [editable, maxHeight, minHeight, style, theme]);
 
   const showPlaceholder =

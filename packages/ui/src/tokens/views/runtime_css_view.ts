@@ -378,6 +378,13 @@ export class RuntimeCssView extends BaseView<void, string> {
     "[data-vx-preset] {",
     "  overflow-wrap: break-word;",
     "}",
+    // Safari on an iPhone zooms into a field whose text is smaller than 16px as soon as it has the
+    // focus, and does not zoom back. Part of the page is out of sight then.
+    "@supports (-webkit-touch-callout: none) {",
+    "  [data-vx-preset] {",
+    "    --vx-field-text-min: 16px;",
+    "  }",
+    "}",
     // Long text next to an icon takes the room that is left; it never squeezes the icon.
     "[data-vx-icon] {",
     "  flex-shrink: 0;",
