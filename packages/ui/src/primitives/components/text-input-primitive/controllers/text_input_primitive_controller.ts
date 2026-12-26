@@ -1,6 +1,7 @@
 import { BaseController, WebStyleNormalizer } from "@voloux/ui/core";
 
 import { TextInputPrimitiveModel } from "../models/text_input_primitive_model.js";
+import { resolveCaret } from "../utils/resolve_caret.js";
 
 import type { CSSProperties } from "react";
 
@@ -8,6 +9,7 @@ import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { TextInputKeyEvent } from "../types/text_input_key_event.js";
 import type { TextInputPrimitiveProps } from "../types/text_input_primitive_props.js";
 import type { TextInputPrimitiveState } from "../types/text_input_primitive_state.js";
+import type { TextSelectionSnapshot } from "../types/text_selection_snapshot.js";
 
 export class TextInputPrimitiveController extends BaseController<
   TextInputPrimitiveState,
@@ -54,11 +56,28 @@ export class TextInputPrimitiveController extends BaseController<
       : length;
   }
 
-  /** The text of a field that is selected as a whole, as it is after pressing Tab. */
-  static readWholeSelection(node: HTMLInputElement | HTMLTextAreaElement): string | null {
-    const { selectionStart, selectionEnd, value } = node;
-    const isWhole = value.length > 0 && selectionStart === 0 && selectionEnd === value.length;
-    return isWhole ? value : null;
+  /** What is selected in a field, with its text. `null` where the browser does not tell. */
+  static readSelection(node: HTMLInputElement | HTMLTextAreaElement): TextSelectionSnapshot | null {
+    const { selectionStart: start, selectionEnd: end, value } = node;
+    return start === null || end === null || value === "" ? null : { start, end, value };
+  }
+
+  /** Selects the same characters again when the field now writes its text in another way. */
+  static restoreSelection(
+    node: HTMLInputElement | HTMLTextAreaElement,
+    { start, end, value }: TextSelectionSnapshot,
+  ): void {
+    if (node.value === value) {
+      return;
+    }
+    if (start === 0 && end === value.length) {
+      node.select();
+      return;
+    }
+    node.setSelectionRange(
+      resolveCaret(value, start, node.value),
+      resolveCaret(value, end, node.value),
+    );
   }
 
   /**

@@ -13,6 +13,7 @@ import type {
 } from "react";
 
 import type { TextInputPrimitiveProps } from "../types/text_input_primitive_props.js";
+import type { TextSelectionSnapshot } from "../types/text_selection_snapshot.js";
 
 export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement {
   const {
@@ -66,7 +67,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   } = props;
 
   const nodeRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
-  const selectedAtFocusRef = useRef<string | null>(null);
+  const selectionAtFocusRef = useRef<TextSelectionSnapshot | null>(null);
   const hasFittedHeightRef = useRef(false);
   const { shownValue, trackEdit, startComposition, endComposition } = useTextEdit(nodeRef, value);
 
@@ -93,7 +94,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
 
   const handleChange = useCallback(
     (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-      selectedAtFocusRef.current = null;
+      selectionAtFocusRef.current = null;
       fitHeight();
       trackEdit();
       onChangeText?.(event.currentTarget.value);
@@ -103,9 +104,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
 
   const handleFocus = useCallback(
     (event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-      selectedAtFocusRef.current = TextInputPrimitiveController.readWholeSelection(
-        event.currentTarget,
-      );
+      selectionAtFocusRef.current = TextInputPrimitiveController.readSelection(event.currentTarget);
       onFocus?.();
     },
     [onFocus],
@@ -113,7 +112,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
 
   const handleBlur = useCallback((): void => {
     // The focus can move on before the text is drawn again, and selecting it would bring it back.
-    selectedAtFocusRef.current = null;
+    selectionAtFocusRef.current = null;
     onBlur?.();
   }, [onBlur]);
 
@@ -206,14 +205,13 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
   });
 
   // Fields may show another text while they are edited, such as a number without its currency. What
-  // Tab has selected stays selected.
+  // Tab has selected stays selected, and the cursor stays between the same characters: Firefox has
+  // already put it where the mouse is.
   useLayoutEffect(() => {
     const node = nodeRef.current;
-    if (selectedAtFocusRef.current !== null && node !== null) {
-      if (node.value !== selectedAtFocusRef.current) {
-        node.select();
-      }
-      selectedAtFocusRef.current = null;
+    if (selectionAtFocusRef.current !== null && node !== null) {
+      TextInputPrimitiveController.restoreSelection(node, selectionAtFocusRef.current);
+      selectionAtFocusRef.current = null;
     }
   });
 

@@ -230,6 +230,15 @@ await describe("TextInputPrimitive", async () => {
       input.setSelectionRange(2, 2);
       tree.rerender(priceField("12345"));
       assert.notDeepEqual(selection(), [0, 5], "only what was selected on focus");
+
+      // Firefox puts the cursor under the mouse before it tells about the focus.
+      tree.rerender(priceField("1.234 €"));
+      input.setSelectionRange(4, 4);
+      act(() => {
+        input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      });
+      tree.rerender(priceField("1234"));
+      assert.deepEqual(selection(), [3, 3], "still in front of the 4");
     } finally {
       tree.unmount();
     }
