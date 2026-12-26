@@ -44,6 +44,23 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     });
   }
 
+  handlePictureLoad(size: { readonly width: number; readonly height: number } | null): void {
+    if (size !== null) {
+      this.model.applyPictureSize(size);
+    }
+  }
+
+  /** Tells the app of a crop that a new prop or stage size has changed, and not the user. */
+  reportAdjustedCrop(onCropChange?: (crop: ImageCropValue) => void): void {
+    if (onCropChange === undefined) {
+      return;
+    }
+    const crop = this.model.takeAdjustedCrop();
+    if (crop !== null) {
+      onCropChange(crop);
+    }
+  }
+
   flashManipulating(): void {
     this.model.setIsManipulating(true);
     if (this.#manipulateTimer !== null) {
@@ -120,6 +137,14 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     this.#change(() => this.model.applyReset(), onCropChange);
   }
 
+  /** The nearest place at which the picture still covers the stage. */
+  limitPan(
+    pan: { readonly x: number; readonly y: number },
+    zoom: number,
+  ): { readonly x: number; readonly y: number } {
+    return this.model.clampOffsets(pan.x, pan.y, zoom);
+  }
+
   handlePanChange(
     nextX: number,
     nextY: number,
@@ -128,9 +153,12 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     this.#change(() => this.model.applyPan(nextX, nextY), onCropChange);
   }
 
-  handleDoubleTapViewport(onCropChange?: (crop: ImageCropValue) => void): void {
+  handleDoubleTapViewport(
+    onCropChange?: (crop: ImageCropValue) => void,
+    anchor?: { readonly x: number; readonly y: number },
+  ): void {
     this.flashManipulating();
-    this.#change(() => this.model.applyDoubleTapToggle(), onCropChange);
+    this.#change(() => this.model.applyDoubleTapToggle(anchor), onCropChange);
   }
 
   handleViewportKeyDown(

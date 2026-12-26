@@ -8,6 +8,7 @@ export { clampLightboxZoom } from "./utils/clamp_lightbox_zoom.js";
 
 export type { LightboxItem } from "./types/lightbox_item.js";
 export type { LightboxKeyEvent } from "./types/lightbox_key_event.js";
+export type { LightboxPoint } from "./types/lightbox_point.js";
 export type { LightboxPointerEvent } from "./types/lightbox_pointer_event.js";
 export type { LightboxProps } from "./types/lightbox_props.js";
 export type { LightboxSlideDirection } from "./types/lightbox_slide_direction.js";

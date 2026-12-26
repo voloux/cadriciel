@@ -13,6 +13,9 @@ export class NativeTouchController {
   /** Movement in px after which the direction of a finger is known. */
   static readonly #DIRECTION_DISTANCE_PX = 3;
 
+  /** Movement in px up to which a finger taps, even on something that it can drag. */
+  static readonly #TAP_DISTANCE_PX = 6;
+
   /** The touches that views have entered, by the event that began them. */
   static readonly #touches = new WeakMap<object, Map<number, NativeTouchController>>();
 
@@ -25,6 +28,7 @@ export class NativeTouchController {
   #captor: NativeTouchNode | null = null;
   #presser: NativeTouchNode | null = null;
   #isPressPassed = false;
+  #isTap = true;
   #outcome: "undecided" | "drag" | "scroll" = "undecided";
 
   constructor(point: NativeTouchPoint) {
@@ -74,6 +78,11 @@ export class NativeTouchController {
     return this.#captor !== null && this.#outcome === "drag";
   }
 
+  /** Whether the finger has stayed about where it was put down. */
+  get isTap(): boolean {
+    return this.#isTap;
+  }
+
   enter(node: NativeTouchNode): void {
     if (!this.#nodes.includes(node)) {
       this.#nodes.push(node);
@@ -114,6 +123,9 @@ export class NativeTouchController {
     this.#point = point;
     const dx = point.pageX - this.#start.pageX;
     const dy = point.pageY - this.#start.pageY;
+    if (Math.hypot(dx, dy) > NativeTouchController.#TAP_DISTANCE_PX) {
+      this.#isTap = false;
+    }
     if (
       this.#outcome !== "undecided" ||
       Math.max(Math.abs(dx), Math.abs(dy)) < NativeTouchController.#DIRECTION_DISTANCE_PX

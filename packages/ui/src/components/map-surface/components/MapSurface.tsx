@@ -103,12 +103,6 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
     [controller, onCenterChange, onZoomChange],
   );
 
-  const viewportDoubleTap = useDoubleTap({
-    onDoubleTap: (_zone, point) => {
-      handleDoubleTapMap(point.clientX, point.clientY);
-    },
-  });
-
   const pinchPan = usePinchPanZoom({
     zoom: state.zoomScaleValue,
     minZoom: 1,
@@ -118,10 +112,18 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
     onZoomChange: (nextScale) => {
       controller.handlePinchScaleChange(nextScale, onZoomChange);
     },
-    onPanChange: (nextPanX, nextPanY) => {
-      controller.handlePinchPanChange(nextPanX, nextPanY, onCenterChange);
+    onPanChange: (nextPanX, nextPanY, nextScale) => {
+      controller.handlePinchPanChange(nextPanX, nextPanY, onCenterChange, nextScale);
     },
+    snapZoom: (nextScale) => controller.snapPinchScale(nextScale),
     onDoubleTap: handleDoubleTapMap,
+  });
+
+  const viewportDoubleTap = useDoubleTap({
+    enabled: !pinchPan.isEnabled,
+    onDoubleTap: (_zone, point) => {
+      handleDoubleTapMap(point.clientX, point.clientY);
+    },
   });
 
   const isPanning = pinchPan.isPanning || pinchPan.isPinching;
@@ -179,6 +181,7 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
           }}
           onWheel={(event) => {
             controller.handleWheel(event, {
+              onCenterChange,
               onZoomChange,
               onHaptic: (haptic) => {
                 tactile.trigger(haptic);
@@ -202,16 +205,18 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             onPointerDown={pinchPan.handlers.onPointerDown}
             onPointerMove={pinchPan.handlers.onPointerMove}
             onPointerUp={pinchPan.handlers.onPointerUp}
-            style={styles.backdropStyle}
+            style={styles.gestureStyle}
           >
-            <VectorCanvas
-              ariaHidden
-              height={state.height * 3}
-              paths={styles.mapGridPaths}
-              style={styles.canvasStyle}
-              testId={testId !== undefined ? `${testId}-canvas` : undefined}
-              width={state.width * 3}
-            />
+            <Box style={styles.backdropStyle}>
+              <VectorCanvas
+                ariaHidden
+                height={state.height * 3}
+                paths={styles.mapGridPaths}
+                style={styles.canvasStyle}
+                testId={testId !== undefined ? `${testId}-canvas` : undefined}
+                width={state.width * 3}
+              />
+            </Box>
           </Box>
 
           {markers.map((marker) => {

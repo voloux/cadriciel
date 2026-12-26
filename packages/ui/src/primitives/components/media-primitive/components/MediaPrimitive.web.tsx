@@ -33,7 +33,14 @@ export function MediaPrimitive(props: MediaPrimitiveProps): ReactElement {
       data-testid={testId}
       loading={loading}
       onError={onError}
-      onLoad={onLoad}
+      onLoad={(event) => {
+        onLoad?.(
+          MediaPrimitiveController.readNaturalSize({
+            width: event.currentTarget.naturalWidth,
+            height: event.currentTarget.naturalHeight,
+          }),
+        );
+      }}
       src={src}
       style={computedStyle}
     />

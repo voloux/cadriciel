@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createElement } from "react";
+import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 
@@ -64,5 +64,33 @@ await describe("MediaPrimitive", async () => {
       aspectRatio: 1.5,
     });
     assert.deepEqual(resolve({ width: 0, height: 0 }, {}), {});
+  });
+
+  await it("tells the size of the loaded file", () => {
+    const sizes: unknown[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(MediaPrimitive, {
+        src: "https://example.com/photo.jpg",
+        alt: "Photo",
+        testId: "sized",
+        onLoad: (size: unknown) => {
+          sizes.push(size);
+        },
+      }),
+    );
+    try {
+      const image = tree.getByTestId("sized");
+      for (const width of [1200, 0]) {
+        Object.defineProperty(image, "naturalWidth", { configurable: true, value: width });
+        Object.defineProperty(image, "naturalHeight", { configurable: true, value: 800 });
+        act(() => {
+          image.dispatchEvent(new Event("load"));
+        });
+      }
+      assert.deepEqual(sizes, [{ width: 1200, height: 800 }, null]);
+      assert.equal(MediaPrimitiveController.readNaturalSize(undefined), null);
+    } finally {
+      tree.unmount();
+    }
   });
 });

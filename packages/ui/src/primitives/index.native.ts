@@ -172,6 +172,7 @@ export type {
   WindowMeasurable,
 } from "./components/measured-view/index.native.js";
 export type {
+  MediaNaturalSize,
   MediaPrimitiveProps,
   MediaPrimitiveState,
 } from "./components/media-primitive/index.native.js";

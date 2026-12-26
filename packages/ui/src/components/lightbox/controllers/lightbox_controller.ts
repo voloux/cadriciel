@@ -5,14 +5,19 @@ import { defaultLightboxMaxZoom } from "../constants/default_lightbox_max_zoom.j
 import { defaultLightboxMinZoom } from "../constants/default_lightbox_min_zoom.js";
 import { defaultLightboxZoomStep } from "../constants/default_lightbox_zoom_step.js";
 import { LightboxModel } from "../models/lightbox_model.js";
+import { clampLightboxZoom } from "../utils/clamp_lightbox_zoom.js";
 
-import type { OpenChangeDetails, OpenChangeReason } from "@voloux/ui/core";
+import type { BoundingRect, OpenChangeDetails, OpenChangeReason } from "@voloux/ui/core";
 
 import type { LightboxKeyEvent } from "../types/lightbox_key_event.js";
+import type { LightboxPoint } from "../types/lightbox_point.js";
 import type { LightboxState } from "../types/lightbox_state.js";
 import type { LightboxSyncOptions } from "../types/lightbox_sync_options.js";
 
 export class LightboxController extends BaseController<LightboxState, LightboxModel> {
+  /** How far a key moves the zoomed picture, in px. */
+  static readonly KEY_PAN_PX = 80;
+
   #itemCount = 0;
   #isControlledIndex = false;
   #minZoom = defaultLightboxMinZoom;
@@ -24,6 +29,7 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
   #onOpenChange: ((open: boolean, details?: OpenChangeDetails) => void) | undefined;
   #onIndexChange: ((index: number) => void) | undefined;
   #pointerDownInsideContent = false;
+  #isPressOnPicture = false;
   #lastClickTimeMs = 0;
   #lastPinchDoubleTapMs = 0;
 
@@ -33,6 +39,11 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
         ? modelOrOpen
         : new LightboxModel(modelOrOpen === true, initialIndex);
     super(model);
+  }
+
+  /** How far the picture can be moved at present, or `null` before it is measured. */
+  static resolvePanRoom(state: LightboxState): LightboxPoint | null {
+    return LightboxModel.resolvePanRoom(state, state.zoom);
   }
 
   /** Keeps the current thumbnail in sight, and focused if another thumbnail had focus. */
@@ -125,17 +136,41 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
     this.model.setPan(nextX, nextY);
   }
 
-  toggleZoom(): void {
-    if (this.getState().zoom > this.#minZoom) {
-      this.model.resetTransform(this.#minZoom);
-      return;
-    }
-    this.model.setZoom(2, this.#minZoom, this.#maxZoom);
+  limitPan(pan: LightboxPoint, zoom: number): LightboxPoint {
+    return this.model.limitPan(pan, zoom);
   }
 
-  handlePinchDoubleTap(now: number): void {
+  handleViewportMeasure(rect: BoundingRect): void {
+    this.model.setViewport(rect);
+  }
+
+  handlePictureMeasure(rect: BoundingRect): void {
+    this.model.setPicture(rect);
+  }
+
+  /** The zoom that a picture opens with, or the nearest to it that is allowed. */
+  #resolveRestZoom(): number {
+    return clampLightboxZoom(1, this.#minZoom, this.#maxZoom);
+  }
+
+  /** Zooms in on a place in the window, or in on the middle, and back out. */
+  toggleZoom(point?: { readonly clientX: number; readonly clientY: number }): void {
+    const restZoom = this.#resolveRestZoom();
+    if (this.getState().zoom > restZoom) {
+      this.model.resetTransform(restZoom);
+      return;
+    }
+    const anchor =
+      point === undefined ? undefined : this.model.resolveAnchor(point.clientX, point.clientY);
+    this.model.setZoom(2, this.#minZoom, this.#maxZoom, anchor);
+  }
+
+  handlePinchDoubleTap(
+    now: number,
+    point?: { readonly clientX: number; readonly clientY: number },
+  ): void {
     this.#lastPinchDoubleTapMs = now;
-    this.toggleZoom();
+    this.toggleZoom(point);
   }
 
   handleBackdropPointerDown(): void {
@@ -160,7 +195,36 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
     this.#pointerDownInsideContent = false;
   }
 
-  handleStageClick(now: number): void {
+  /** Notes that the press that is about to reach the area around the picture is on the picture. */
+  handlePicturePointerDown(): void {
+    this.#isPressOnPicture = true;
+  }
+
+  handleViewportPointerDown(): void {
+    this.#pointerDownInsideContent = this.#isPressOnPicture;
+    this.#isPressOnPicture = false;
+  }
+
+  /**
+   * Closes the lightbox when the area beside the picture is clicked. Browsers send the click of a
+   * press on the picture here as well, because the area has captured the pointer.
+   */
+  handleViewportClick(
+    now: number,
+    point?: { readonly clientX: number; readonly clientY: number },
+    onImpactLight?: () => void,
+  ): void {
+    if (this.#pointerDownInsideContent) {
+      this.handleStageClick(now, point);
+    } else {
+      this.handleBackdropClick(onImpactLight);
+    }
+  }
+
+  handleStageClick(
+    now: number,
+    point?: { readonly clientX: number; readonly clientY: number },
+  ): void {
     this.#pointerDownInsideContent = false;
     if (now - this.#lastPinchDoubleTapMs <= this.#doubleTapWindowMs) {
       this.#lastClickTimeMs = 0;
@@ -168,16 +232,45 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
     }
     if (now - this.#lastClickTimeMs <= this.#doubleTapWindowMs) {
       this.#lastClickTimeMs = 0;
-      this.toggleZoom();
+      this.toggleZoom(point);
       return;
     }
     this.#lastClickTimeMs = now;
+  }
+
+  /**
+   * How far an arrow key moves the zoomed picture, which shows what is in the direction of the
+   * arrow. The horizontal keys belong to the gallery and do so with Shift, or with one picture.
+   */
+  #resolveKeyPan(event: LightboxKeyEvent): LightboxPoint | null {
+    if (this.getState().zoom <= 1.01) {
+      return null;
+    }
+    const step = LightboxController.KEY_PAN_PX;
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      return { x: 0, y: event.key === "ArrowUp" ? step : -step };
+    }
+    if (
+      (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+      (event.shiftKey === true || this.#itemCount <= 1)
+    ) {
+      return { x: event.key === "ArrowLeft" ? step : -step, y: 0 };
+    }
+    return null;
   }
 
   handleKeyDown(
     event: LightboxKeyEvent,
     callbacks?: { readonly onSelection: () => void; readonly onSnap: () => void },
   ): void {
+    const keyPan = this.#resolveKeyPan(event);
+    if (keyPan !== null) {
+      event.preventDefault();
+      event.stopPropagation();
+      const { panX, panY } = this.getState();
+      this.model.setPan(panX + keyPan.x, panY + keyPan.y);
+      return;
+    }
     if (event.key === "ArrowRight") {
       event.preventDefault();
       event.stopPropagation();
@@ -213,7 +306,7 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
     if (event.key === "0") {
       event.preventDefault();
       event.stopPropagation();
-      this.model.resetTransform(this.#minZoom);
+      this.model.resetTransform(this.#resolveRestZoom());
       callbacks?.onSnap();
     }
   }

@@ -107,15 +107,48 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     this.#reportZoom(activeZoom, this.model.applyPinchScale(nextScale), onZoomChange);
   }
 
+  snapPinchScale(scale: number): number {
+    return this.model.snapPinchScale(scale);
+  }
+
+  /** Moves the map to a place that belongs to `scale`, which an app may not have applied yet. */
   handlePinchPanChange(
     nextPanX: number,
     nextPanY: number,
     onCenterChange?: (center: MapCoordinate) => void,
+    scale?: number,
   ): void {
     const state = this.getState();
-    const nextLng = state.panOrigin.lng - (nextPanX / Math.max(1, state.width)) * state.lngSpan;
-    const nextLat = state.panOrigin.lat + (nextPanY / Math.max(1, state.height)) * state.latSpan;
+    const { lngSpan, latSpan } = MapSurfaceModel.resolveSpan(
+      state.minZoom + Math.log2(scale ?? state.zoomScaleValue),
+    );
+    const nextLng = state.panOrigin.lng - (nextPanX / Math.max(1, state.width)) * lngSpan;
+    const nextLat = state.panOrigin.lat + (nextPanY / Math.max(1, state.height)) * latSpan;
     this.commitCenter({ lat: nextLat, lng: nextLng }, onCenterChange);
+  }
+
+  /** Moves the map so that a place in the window shows the same spot at another zoom. */
+  #centerAround(
+    point: { readonly clientX: number; readonly clientY: number },
+    nextZoom: number,
+    onCenterChange?: (center: MapCoordinate) => void,
+  ): void {
+    const rect = NodeBoundsReader.read(this.#viewportNode);
+    if (rect === null || rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+    const { activeZoom, viewCenter } = this.getState();
+    const span = MapSurfaceModel.resolveSpan(activeZoom);
+    const nextSpan = MapSurfaceModel.resolveSpan(nextZoom);
+    const relX = (point.clientX - rect.left) / rect.width - 0.5;
+    const relY = (point.clientY - rect.top) / rect.height - 0.5;
+    this.commitCenter(
+      {
+        lat: viewCenter.lat - relY * (span.latSpan - nextSpan.latSpan),
+        lng: viewCenter.lng + relX * (span.lngSpan - nextSpan.lngSpan),
+      },
+      onCenterChange,
+    );
   }
 
   handleDoubleTapMap(
@@ -128,18 +161,7 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
   ): void {
     const state = this.getState();
     const nextZoom = Math.min(state.maxZoom, state.activeZoom + 1);
-    const rect = NodeBoundsReader.read(this.#viewportNode);
-    if (rect !== null && rect.width > 0 && rect.height > 0) {
-      const relX = (clientX - rect.left) / rect.width - 0.5;
-      const relY = (clientY - rect.top) / rect.height - 0.5;
-      this.commitCenter(
-        {
-          lat: state.viewCenter.lat - relY * state.latSpan * 0.5,
-          lng: state.viewCenter.lng + relX * state.lngSpan * 0.5,
-        },
-        callbacks.onCenterChange,
-      );
-    }
+    this.#centerAround({ clientX, clientY }, nextZoom, callbacks.onCenterChange);
     const { clamped } = this.model.updateZoom(nextZoom);
     this.#reportZoom(state.activeZoom, clamped, callbacks.onZoomChange);
   }
@@ -210,6 +232,7 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
   handleWheel(
     event: MapWheelEvent,
     callbacks: {
+      readonly onCenterChange?: ((center: MapCoordinate) => void) | undefined;
       readonly onZoomChange?: ((zoom: number) => void) | undefined;
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
@@ -233,7 +256,15 @@ export class MapSurfaceController extends BaseController<MapSurfaceState, MapSur
     }
     const direction = this.#wheelDelta < 0 ? 1 : -1;
     this.#wheelDelta = 0;
-    this.updateZoom(state.activeZoom + direction, callbacks.onZoomChange, callbacks.onHaptic);
+    const nextZoom = state.activeZoom + direction;
+    if (event.clientX !== undefined && event.clientY !== undefined) {
+      this.#centerAround(
+        { clientX: event.clientX, clientY: event.clientY },
+        Math.max(state.minZoom, Math.min(state.maxZoom, nextZoom)),
+        callbacks.onCenterChange,
+      );
+    }
+    this.updateZoom(nextZoom, callbacks.onZoomChange, callbacks.onHaptic);
   }
 
   handleViewportFocus(event: unknown, showRing: boolean): void {

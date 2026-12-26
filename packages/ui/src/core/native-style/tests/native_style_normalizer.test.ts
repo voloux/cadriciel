@@ -303,4 +303,14 @@ await describe("NativeStyleNormalizer", async () => {
     assert.deepEqual(viewStyleOf({ flexBasis: 260 }, SCROLLING_ROW), { width: 260 });
     assert.deepEqual(viewStyleOf({ flexBasis: 260 }, ROW), { flexBasis: 260 });
   });
+
+  await it("leaves out limits that are none, and keeps what else can be none", () => {
+    assert.deepEqual(viewStyleOf({ maxWidth: "none", maxHeight: "none", width: "150%" }), {
+      width: "150%",
+    });
+    assert.deepEqual(viewStyleOf({ maxWidth: 300, pointerEvents: "none" }), {
+      maxWidth: 300,
+      pointerEvents: "none",
+    });
+  });
 });

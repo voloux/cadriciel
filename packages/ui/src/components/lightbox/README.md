@@ -48,5 +48,6 @@ _Source: `packages/ui/src/components/lightbox/types/lightbox_props.ts`._
 
 - **Architecture and state:** Separates state in `LightboxModel` and behavior in `LightboxController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.sheet`, `config.interaction.gestures`, `config.layout.safeArea`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="tab"`, `role="tablist"`. The thumbnails are one Tab stop, and the strip scrolls to keep the current one in sight.
+- **Gestures:** Swipes, pinches, drags, and taps work in the whole area around the picture. The place under the fingers or the mouse pointer stays there while zooming, and a zoomed picture is moved no further than its edges. A double tap zooms to 200% at its place, or back to 100%.
+- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="tab"`, `role="tablist"`. `ArrowLeft` and `ArrowRight` change the picture, `+` and `-` zoom, and `0` returns to 100%. `ArrowUp` and `ArrowDown` move a zoomed picture, as do `Shift+ArrowLeft` and `Shift+ArrowRight`. The thumbnails are one Tab stop, and the strip scrolls to keep the current one in sight.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

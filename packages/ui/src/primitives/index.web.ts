@@ -174,6 +174,7 @@ export type {
   WindowMeasurable,
 } from "./components/measured-view/index.web.js";
 export type {
+  MediaNaturalSize,
   MediaPrimitiveProps,
   MediaPrimitiveState,
 } from "./components/media-primitive/index.web.js";

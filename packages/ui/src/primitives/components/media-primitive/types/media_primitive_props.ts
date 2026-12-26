@@ -1,4 +1,5 @@
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
+import type { MediaNaturalSize } from "./media_natural_size.js";
 
 export interface MediaPrimitiveProps {
   readonly src: string;
@@ -10,6 +11,7 @@ export interface MediaPrimitiveProps {
   readonly decorative?: boolean | undefined;
   readonly testId?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;
-  readonly onLoad?: (() => void) | undefined;
+  /** Gets the size of the picture's file, or `null` where it has none. */
+  readonly onLoad?: ((naturalSize: MediaNaturalSize | null) => void) | undefined;
   readonly onError?: (() => void) | undefined;
 }

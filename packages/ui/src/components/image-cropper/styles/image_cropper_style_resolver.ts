@@ -120,6 +120,27 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
     };
   }
 
+  /** The whole picture around the middle of the stage, as large as it has to be to cover it. */
+  static #resolveImageStyle(state: Readonly<ImageCropperState>): PrimitiveStyle {
+    const base: PrimitiveStyle = { display: "block", pointerEvents: "none" };
+    const wide =
+      state.pictureRatio === null
+        ? 1
+        : (state.pictureRatio * state.stageHeight) / Math.max(1, state.stageWidth);
+    const width = Math.max(1, wide);
+    const height = Math.max(1, 1 / wide);
+    return {
+      ...base,
+      position: "absolute",
+      left: `${String((1 - width) * 50)}%`,
+      top: `${String((1 - height) * 50)}%`,
+      width: `${String(width * 100)}%`,
+      height: `${String(height * 100)}%`,
+      maxWidth: "none",
+      maxHeight: "none",
+    };
+  }
+
   static resolve(input: ImageCropperStyleInput): ImageCropperStyles {
     const { tokens, config, scheme, state, isDragging, isActiveManipulation, style } = input;
     const schemeTokens = tokens[scheme];
@@ -167,6 +188,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
         outline: "none",
       },
       transformStyle: {
+        position: "relative",
         width: "100%",
         height: "100%",
         transform: `translate(${String(state.offsetX)}px, ${String(state.offsetY)}px) scale(${String(state.activeZoom)}) rotate(${String(state.totalAngle)}deg)`,
@@ -176,7 +198,7 @@ export class ImageCropperStyleResolver extends BaseStyleResolver<
             ? "transform var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)"
             : undefined,
       },
-      imageStyle: { width: "100%", height: "100%", display: "block", pointerEvents: "none" },
+      imageStyle: ImageCropperStyleResolver.#resolveImageStyle(state),
       scrimColor: schemeTokens.scrim,
       maskStyle: {
         top: state.cropInsets.top,

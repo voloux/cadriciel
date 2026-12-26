@@ -170,6 +170,37 @@ void describe("primitives NativePointerController", async () => {
     assert.deepEqual(click(300), ["up"], "the finger has left the box");
   });
 
+  await it("counts a finger that hardly moves as a click on what it can drag, but not two fingers", () => {
+    let clicks = 0;
+    const { box } = createBox({
+      onClick: () => {
+        clicks += 1;
+      },
+      onPointerDown: (event) => {
+        event.currentTarget?.setPointerCapture?.(event.pointerId ?? 0);
+      },
+      touchAction: "none",
+    });
+    const touch = (toX: number): number => {
+      clicks = 0;
+      send([box], "onTouchStart", 20, 30);
+      send([box], "onTouchMove", toX, 30);
+      box.handlers.onResponderRelease();
+      send([box], "onTouchEnd", toX, 30);
+      return clicks;
+    };
+    assert.equal(touch(25), 1);
+    assert.equal(touch(28), 0, "a drag");
+
+    send([box], "onTouchStart", 20, 30, 1);
+    send([box], "onTouchStart", 80, 30, 2);
+    send([box], "onTouchEnd", 20, 30, 1);
+    box.handlers.onResponderRelease();
+    send([box], "onTouchEnd", 80, 30, 2);
+    assert.equal(clicks, 0, "a pinch");
+    assert.equal(touch(20), 1, "the next touch is one of its own");
+  });
+
   await it("lets a container swipe away from a button in it, and keeps Android from scrolling", () => {
     const { box, heard } = createBox({
       onPointerMove: (event) => {

@@ -284,7 +284,13 @@ declare module "react-native" {
     readonly testID?: string | undefined;
     readonly nativeID?: string | undefined;
     readonly importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants" | undefined;
-    readonly onLoad?: (() => void) | undefined;
+    readonly onLoad?:
+      | ((event: {
+          readonly nativeEvent: {
+            readonly source?: { readonly width: number; readonly height: number } | undefined;
+          };
+        }) => void)
+      | undefined;
     readonly onError?: (() => void) | undefined;
   }
 

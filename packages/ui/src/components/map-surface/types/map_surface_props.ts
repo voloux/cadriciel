@@ -11,7 +11,8 @@ export interface MapSurfaceProps {
   readonly minZoom?: number | undefined;
   readonly maxZoom?: number | undefined;
   readonly markers?: readonly MapMarker[] | undefined;
-  readonly selectedMarkerId?: string | undefined;
+  /** The marker that is shown as selected, or `null` for none. */
+  readonly selectedMarkerId?: string | null | undefined;
   readonly onSelectMarker?: ((markerId: string | null) => void) | undefined;
   readonly onZoomChange?: ((zoom: number) => void) | undefined;
   readonly onCenterChange?: ((center: MapCoordinate) => void) | undefined;

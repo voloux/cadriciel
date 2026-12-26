@@ -43,6 +43,52 @@ const renderLightbox = (open: boolean) =>
     }),
   );
 
+/** A press that ends where the pointer has moved to, and the click that follows if there is one. */
+function press(testId: string, from: readonly [number, number], to = from, clickId = testId): void {
+  const el = getPortalElement(testId);
+  const init = { bubbles: true, cancelable: true, pointerId: 1, pointerType: "touch" };
+  const steps = [
+    ["pointerdown", from],
+    ["pointermove", [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]],
+    ["pointermove", to],
+    ["pointerup", to],
+  ] as const;
+  for (const [type, [clientX, clientY]] of steps) {
+    act(() => {
+      el.dispatchEvent(new PointerEvent(type, { ...init, clientX, clientY }));
+    });
+  }
+  if (from === to) {
+    act(() => {
+      getPortalElement(clickId).click();
+    });
+  }
+}
+
+const readCounter = (): string => getPortalElement("reopen-counter").textContent;
+
+const readPlace = (testId: string): string =>
+  getPortalElement(`${testId}-stage`).querySelector<HTMLElement>('[style*="translate3d"]')?.style
+    .transform ?? "";
+
+function createMeasuredController(minZoom = 1): LightboxController {
+  const controller = new LightboxController(true);
+  controller.syncOptions({
+    open: true,
+    itemCount: 3,
+    initialIndex: 0,
+    minZoom,
+    maxZoom: 4,
+    zoomStep: 0.5,
+    closeOnBackdrop: true,
+    isRtl: false,
+    doubleTapWindowMs: 300,
+  });
+  controller.handleViewportMeasure({ x: 0, y: 60, width: 1000, height: 600 });
+  controller.handlePictureMeasure({ x: 100, y: 110, width: 800, height: 500 });
+  return controller;
+}
+
 const thumbnailTabStops = (): readonly number[] =>
   [0, 1, 2].map((index) => getPortalElement(`reopen-thumbnail-${String(index)}`).tabIndex);
 
@@ -188,6 +234,103 @@ await describe("Lightbox", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("is swiped, dragged, and closed beside the picture as well", () => {
+    const tree = DomTestController.renderWeb(renderLightbox(true));
+    try {
+      press("reopen-viewport", [300, 20], [100, 24]);
+      assert.ok(readCounter().includes("3 / 3"), readCounter());
+      press("reopen-viewport", [100, 20], [300, 24]);
+      assert.ok(readCounter().includes("2 / 3"), readCounter());
+    } finally {
+      tree.unmount();
+    }
+
+    const reasons: string[] = [];
+    const closing = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Lightbox, {
+          open: true,
+          onOpenChange: (_open, details) => {
+            reasons.push(details?.reason ?? "");
+          },
+          items: GALLERY_ITEMS,
+          testId: "closing",
+        }),
+      ),
+    );
+    try {
+      press("closing-stage", [300, 300]);
+      // The area around the picture has captured the pointer, and browsers may click it instead.
+      press("closing-stage", [300, 300], undefined, "closing-viewport");
+      assert.equal(reasons.length, 0, "the picture was pressed");
+      press("closing-viewport", [20, 20]);
+      assert.deepEqual(reasons, ["backdrop-press"]);
+    } finally {
+      closing.unmount();
+    }
+  });
+
+  await it("moves a zoomed picture with the arrow keys", () => {
+    const tree = DomTestController.renderWeb(renderLightbox(true));
+    try {
+      const dialog = getPortalElement("reopen-dialog");
+      const pressKey = (key: string, shiftKey = false): string => {
+        act(() => {
+          dialog.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true }));
+        });
+        return readPlace("reopen");
+      };
+      assert.ok(pressKey("ArrowDown").includes("translate3d(0px, 0px"), "it is whole");
+      pressKey("+");
+      assert.ok(pressKey("ArrowDown").includes("translate3d(0px, -80px"));
+      assert.ok(pressKey("ArrowUp").includes("translate3d(0px, 0px"));
+      assert.ok(pressKey("ArrowRight", true).includes("translate3d(-80px, 0px"));
+      assert.ok(readCounter().includes("2 / 3"));
+      assert.ok(pressKey("ArrowRight").includes("scale(1)"), "the next picture is whole again");
+      assert.ok(readCounter().includes("3 / 3"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps a zoomed picture within reach, and zooms into the place of a double tap", () => {
+    const controller = createMeasuredController();
+    const readView = (): readonly number[] => {
+      const { zoom, panX, panY } = controller.getState();
+      return [zoom, panX, panY];
+    };
+    controller.setZoomLevel(2);
+    controller.setPanOffset(9000, -9000);
+    // 800 × 500 px at 200% in an area of 1000 × 600 px: 300 px and 200 px stand out on each side.
+    assert.deepEqual(readView(), [2, 300, -200]);
+    controller.zoomOut();
+    assert.deepEqual(readView(), [1.5, 100, -75], "less of it stands out");
+    controller.handlePictureMeasure({ x: 300, y: 160, width: 400, height: 400 });
+    assert.deepEqual(readView(), [1.5, 0, 0], "the next picture is smaller");
+    controller.toggleZoom();
+    assert.deepEqual(readView(), [1, 0, 0]);
+
+    controller.handlePictureMeasure({ x: 100, y: 110, width: 800, height: 500 });
+    controller.handlePinchDoubleTap(1000, { clientX: 700, clientY: 460 });
+    assert.deepEqual(readView(), [2, -200, -100]);
+    controller.handleStageClick(1010, { clientX: 700, clientY: 460 });
+    assert.deepEqual(readView(), [2, -200, -100], "the click that ends the same tap");
+  });
+
+  await it("returns to 100% where the picture can be smaller, too", () => {
+    const controller = createMeasuredController(0.5);
+    controller.toggleZoom();
+    assert.equal(controller.getState().zoom, 2);
+    controller.toggleZoom();
+    assert.equal(controller.getState().zoom, 1);
+    controller.zoomOut();
+    const event = { key: "0", preventDefault: (): void => {}, stopPropagation: (): void => {} };
+    controller.handleKeyDown(event);
+    assert.equal(controller.getState().zoom, 1);
   });
 
   await it("tracks slide navigation, zoom clamping, and reset via LightboxModel and LightboxController", () => {

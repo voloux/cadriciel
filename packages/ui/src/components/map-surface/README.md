@@ -26,7 +26,7 @@ export function Example() {
 | `minZoom`          | `number`                               | `undefined` | Configures min zoom behavior                                             |
 | `maxZoom`          | `number`                               | `undefined` | Configures max zoom behavior                                             |
 | `markers`          | `readonly MapMarker[]`                 | `undefined` | Configures markers behavior                                              |
-| `selectedMarkerId` | `string`                               | `undefined` | Configures selected marker id behavior                                   |
+| `selectedMarkerId` | `string \| null`                       | `undefined` | Marker shown as selected, or `null` for none                             |
 | `onSelectMarker`   | `((markerId: string \| null) => void)` | `undefined` | Callback invoked on select marker                                        |
 | `onZoomChange`     | `((zoom: number) => void)`             | `undefined` | Callback invoked on zoom change                                          |
 | `onCenterChange`   | `((center: MapCoordinate) => void)`    | `undefined` | Callback invoked on center change                                        |
@@ -44,5 +44,6 @@ _Source: `packages/ui/src/components/map-surface/types/map_surface_props.ts`._
 
 - **Architecture and state:** Separates state in `MapSurfaceModel`, behavior in `MapSurfaceController`, and style resolution in `MapSurfaceStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.gestures`, `config.motion.reducedMotion`, `config.typography.fontFamily`, `config.typography.roles`, `config.typography.weights` from the active `VolouxProvider` context.
+- **Gestures:** The map is dragged with a finger or the mouse, and zoomed with two fingers, a double tap, or the wheel, always around the place of the gesture and in whole levels. The wheel with `Ctrl` and trackpad pinches stay with the page zoom of the browser.
 - **Accessibility and keyboard support:** Automatically exposes `role="application"`, `role="region"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

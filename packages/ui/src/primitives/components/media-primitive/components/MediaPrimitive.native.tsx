@@ -96,7 +96,9 @@ export function MediaPrimitive(props: MediaPrimitiveProps): ReactElement {
       accessibilityRole={isDecorative ? undefined : "image"}
       importantForAccessibility={isDecorative ? "no-hide-descendants" : "yes"}
       onError={onError}
-      onLoad={onLoad}
+      onLoad={(event) => {
+        onLoad?.(MediaPrimitiveController.readNaturalSize(event.nativeEvent.source));
+      }}
       resizeMode={MediaPrimitiveController.resolveNativeResizeMode(objectFit)}
       source={{ uri: src }}
       style={nativeStyle}

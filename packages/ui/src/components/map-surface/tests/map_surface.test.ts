@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
@@ -36,6 +36,19 @@ function renderWheelMap(pinchZoom: boolean): ReactElement {
   );
 }
 
+function renderPlainMap(props: Partial<Parameters<typeof MapSurface>[0]>): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(MapSurface, {
+      center: SAN_FRANCISCO,
+      markers: MAP_MARKERS,
+      testId: "later",
+      ...props,
+    }),
+  );
+}
+
 function renderSyncMap(lat: number, lng: number): ReactElement {
   return createElement(
     VolouxProvider,
@@ -54,11 +67,35 @@ function renderSyncMap(lat: number, lng: number): ReactElement {
   );
 }
 
-function wheel(target: Element, deltaY: number): void {
+function wheel(target: Element, deltaY: number, clientX = 0, clientY = 0): void {
   const event = new Event("wheel", { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "deltaY", { value: deltaY });
+  for (const [name, value] of Object.entries({ clientX, clientY, deltaY })) {
+    Object.defineProperty(event, name, { value });
+  }
   act(() => {
     target.dispatchEvent(event);
+  });
+}
+
+interface MapView {
+  readonly zooms: number[];
+  center: { readonly lat: number; readonly lng: number };
+  zoom: number;
+}
+
+function useOwnMapView(props: { readonly seen: MapView }): ReactElement {
+  const [zoom, setZoom] = useState(props.seen.zoom);
+  const [center, setCenter] = useState(props.seen.center);
+  Object.assign(props.seen, { center, zoom });
+  return createElement(MapSurface, {
+    center,
+    onCenterChange: setCenter,
+    onZoomChange: (next) => {
+      props.seen.zooms.push(next);
+      setZoom(next);
+    },
+    testId: "own-map",
+    zoom,
   });
 }
 
@@ -240,6 +277,70 @@ await describe("MapSurface", async () => {
     }
   });
 
+  await it("keeps the place under the fingers or the mouse while an app applies the zoom", () => {
+    const seen: MapView = { zooms: [], center: SAN_FRANCISCO, zoom: 12 };
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(useOwnMapView, { seen }),
+      ),
+    );
+    try {
+      const layer = view.getByTestId("own-map-canvas").parentElement?.parentElement;
+      const viewport = view.getByTestId("own-map-viewport");
+      assert.ok(layer !== null && layer !== undefined);
+      const rect = { left: 0, top: 0, right: 420, bottom: 280, width: 420, height: 280 };
+      for (const element of [layer, viewport]) {
+        Object.defineProperty(element, "getBoundingClientRect", {
+          configurable: true,
+          value: () => ({ ...rect, x: 0, y: 0, toJSON: () => rect }),
+        });
+      }
+      const longitudeAt = (clientX: number): number =>
+        seen.center.lng + ((clientX - 210) / 420) * (360 / 2 ** seen.zoom);
+      let clock = 1000;
+      const pointer = (type: string, pointerId: number, clientX: number): void => {
+        const event = new PointerEvent(type, { bubbles: true, clientX, clientY: 140, pointerId });
+        clock += 20;
+        Object.defineProperty(event, "timeStamp", { value: clock });
+        act(() => {
+          layer.dispatchEvent(event);
+        });
+      };
+
+      const pinched = longitudeAt(320);
+      pointer("pointerdown", 1, 310);
+      pointer("pointerdown", 2, 330);
+      pointer("pointermove", 1, 302);
+      pointer("pointermove", 2, 338);
+      assert.deepEqual(seen.zooms, [13], "×1.8 is nearest to the next level");
+      assert.ok(Math.abs(longitudeAt(320) - pinched) < 1e-9);
+      pointer("pointerup", 1, 302);
+      pointer("pointerup", 2, 338);
+
+      const tapped = longitudeAt(100);
+      for (let tap = 0; tap < 2; tap += 1) {
+        pointer("pointerdown", 1, 100);
+        pointer("pointerup", 1, 100);
+        act(() => {
+          layer.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, clientX: 100, clientY: 140 }),
+          );
+        });
+      }
+      assert.deepEqual(seen.zooms, [13, 14], "one level for one double tap");
+      assert.ok(Math.abs(longitudeAt(100) - tapped) < 1e-9);
+
+      const pointed = longitudeAt(400);
+      wheel(viewport, -120, 400, 140);
+      assert.deepEqual(seen.zooms, [13, 14, 15]);
+      assert.ok(Math.abs(longitudeAt(400) - pointed) < 1e-9);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("recenters to the starting zoom and scales the backdrop when zoom is fully controlled", () => {
     let zoom = 12;
     const renderMap = (): ReactElement =>
@@ -332,6 +433,30 @@ await describe("MapSurface", async () => {
         view.getByTestId("pins-marker-hub").style.transform,
         "translate(-50%, -50%) scale(1)",
       );
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("takes `null` for no selected marker, and applies limits that change later", () => {
+    const view = DomTestController.renderWeb(renderPlainMap({ selectedMarkerId: "hq" }));
+    try {
+      assert.ok(view.getByTestId("later-detail-card").textContent.includes("Voloux HQ"));
+      view.rerender(renderPlainMap({ selectedMarkerId: null }));
+      assert.equal(view.query('[data-testid="later-detail-card"]'), null);
+      act(() => {
+        view.getByTestId("later-marker-hq").click();
+      });
+      assert.equal(view.query('[data-testid="later-detail-card"]'), null);
+
+      view.rerender(renderPlainMap({ minZoom: 14 }));
+      assert.equal(view.getByTestId("later-zoom-level").textContent, "z14");
+      view.rerender(renderPlainMap({ maxZoom: 9 }));
+      assert.equal(view.getByTestId("later-zoom-level").textContent, "z9");
+      act(() => {
+        view.getByTestId("later-recenter").click();
+      });
+      assert.equal(view.getByTestId("later-zoom-level").textContent, "z9");
     } finally {
       view.unmount();
     }

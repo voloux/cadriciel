@@ -71,6 +71,7 @@ export class NativePointerController implements NativeTouchNode {
   #node: unknown = null;
   #lastBounds: NodeBounds | null = null;
   #isClick = false;
+  #isMultiTouch = false;
   #isResponder = false;
 
   get touchAction(): string | undefined {
@@ -135,6 +136,7 @@ export class NativePointerController implements NativeTouchNode {
       const touch = NativeTouchController.open(event.nativeEvent, point);
       touch.enter(this);
       this.#touches.set(touch.pointerId, touch);
+      this.#isMultiTouch = this.#touches.size > 1;
       this.#assignPress(touch);
       const pointerEvent = this.#createEvent(touch, 1, event.nativeEvent);
       // A finger enters a box by touching it, and leaves it by letting go.
@@ -156,19 +158,20 @@ export class NativePointerController implements NativeTouchNode {
   }
 
   #handleTouchEnd(event: NativeTouchEvent): void {
-    const isClick = this.#isClick;
+    const isClick = this.#isClick && !this.#isMultiTouch;
     this.#isClick = false;
     for (const { point, touch } of this.#readTouches(event)) {
       touch.move(point);
       if (!this.#touches.has(touch.pointerId)) {
         continue;
       }
+      // Handlers of the release let go of the finger, and it no longer counts as a drag then.
+      const isOwnClick = isClick && (touch.isTap || !touch.isDrag);
       const pointerEvent = this.#createEvent(touch, 0, event.nativeEvent);
       if (touch.reaches(this) && !NativeTouchController.isStopped(event.nativeEvent)) {
         this.#options.onPointerUp?.(pointerEvent);
       }
       this.#options.onPointerLeave?.(pointerEvent);
-      const isOwnClick = isClick && !touch.isDrag;
       if ((isOwnClick || touch.isPressOf(this)) && this.#contains(point)) {
         this.#options.onClick?.(pointerEvent);
       }

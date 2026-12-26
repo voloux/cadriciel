@@ -5,6 +5,7 @@ import { MediaPrimitiveModel } from "../models/media_primitive_model.js";
 import type { NativeViewport } from "@voloux/ui/core";
 
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
+import type { MediaNaturalSize } from "../types/media_natural_size.js";
 import type { MediaPrimitiveProps } from "../types/media_primitive_props.js";
 import type { MediaPrimitiveState } from "../types/media_primitive_state.js";
 
@@ -40,6 +41,13 @@ export class MediaPrimitiveController extends BaseController<
     style: Readonly<Record<string, unknown>>,
   ): Readonly<Record<string, number>> {
     return MediaPrimitiveModel.resolveNaturalSizeStyle(natural, style);
+  }
+
+  /** The size of a loaded file. Drawings without a size of their own report 0 in some browsers. */
+  static readNaturalSize(source: MediaNaturalSize | undefined): MediaNaturalSize | null {
+    return source !== undefined && source.width > 0 && source.height > 0
+      ? { width: source.width, height: source.height }
+      : null;
   }
 
   static hasSource(src: string): boolean {

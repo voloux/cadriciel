@@ -241,6 +241,7 @@ export class MapSurfaceStyleResolver extends BaseStyleResolver<
         userSelect: "none",
         outline: "none",
       },
+      gestureStyle: { position: "absolute", inset: 0, touchAction: "none" },
       backdropStyle: {
         position: "absolute",
         inset: 0,

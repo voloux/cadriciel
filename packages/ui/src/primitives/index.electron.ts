@@ -174,6 +174,7 @@ export type {
   WindowMeasurable,
 } from "./components/measured-view/index.electron.js";
 export type {
+  MediaNaturalSize,
   MediaPrimitiveProps,
   MediaPrimitiveState,
 } from "./components/media-primitive/index.electron.js";

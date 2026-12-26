@@ -354,6 +354,8 @@ export class NativeStyleNormalizer extends BaseStyleResolver<object, NormalizedN
       NativeStyleNormalizer.#WEB_ONLY_KEYS.has(key) ||
       NativeStyleNormalizer.#WEB_ONLY_PREFIX.test(key) ||
       (key !== "borderStyle" && NativeStyleNormalizer.#SIDE_BORDER_STYLE.test(key)) ||
+      // React Native has no word for "no limit", and fails to read this one.
+      (value === "none" && (key === "maxWidth" || key === "maxHeight")) ||
       (typeof value === "string" && NativeStyleNormalizer.#CSS_KEYWORD.test(value.trim()))
     );
   }

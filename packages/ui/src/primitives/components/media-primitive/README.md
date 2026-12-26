@@ -25,7 +25,7 @@ export function Example() {
 | `decorative` | `boolean`                                                  | `undefined` | Configures decorative behavior                                              |
 | `testId`     | `string`                                                   | `undefined` | Stable `data-testid` selector for automated tests                           |
 | `style`      | `PrimitiveStyle`                                           | `undefined` | Inline style overrides merged onto the root element                         |
-| `onLoad`     | `(() => void)`                                             | `undefined` | Callback invoked on load                                                    |
+| `onLoad`     | `((naturalSize: MediaNaturalSize \| null) => void)`        | `undefined` | Callback invoked on load with the size of the file, if it has one           |
 | `onError`    | `(() => void)`                                             | `undefined` | Callback invoked on error                                                   |
 
 _Source: `packages/ui/src/primitives/components/media-primitive/types/media_primitive_props.ts`._

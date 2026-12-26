@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -90,11 +90,9 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     },
   );
 
-  const handleDoubleTapViewport = useCallback((): void => {
-    controller.handleDoubleTapViewport(onCropChange);
-  }, [controller, onCropChange]);
-
-  const viewportDoubleTap = useDoubleTap({ onDoubleTap: handleDoubleTapViewport });
+  useEffect(() => {
+    controller.reportAdjustedCrop(onCropChange);
+  });
 
   const pinchPan = usePinchPanZoom({
     zoom: state.activeZoom,
@@ -108,7 +106,17 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
     onPanChange: (nextX, nextY) => {
       controller.handlePanChange(nextX, nextY, onCropChange);
     },
-    onDoubleTap: handleDoubleTapViewport,
+    limitPan: (pan, zoom) => controller.limitPan(pan, zoom),
+    onDoubleTap: (_clientX, _clientY, anchor) => {
+      controller.handleDoubleTapViewport(onCropChange, anchor);
+    },
+  });
+
+  const viewportDoubleTap = useDoubleTap({
+    enabled: !pinchPan.isEnabled,
+    onDoubleTap: () => {
+      controller.handleDoubleTapViewport(onCropChange);
+    },
   });
 
   const frameResizeHandle = useResizeHandle({
@@ -212,6 +220,9 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
                 alt={alt}
                 height="100%"
                 objectFit="cover"
+                onLoad={(naturalSize) => {
+                  controller.handlePictureLoad(naturalSize);
+                }}
                 src={src}
                 style={styles.imageStyle}
                 testId={testId !== undefined ? `${testId}-image` : undefined}
