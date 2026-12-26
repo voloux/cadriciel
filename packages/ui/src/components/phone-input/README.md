@@ -17,6 +17,16 @@ export function Example() {
 }
 ```
 
+## Numbers with a calling code
+
+The field shows the calling code of the country in front of the number. A number that is typed or pasted with its own code, such as `+44 20 7946 0958` or `0044 20 7946 0958`, selects its country, and the code leaves the text. `onCountryChange` runs before `onChange` then. The code stays in the text when its country is not among `countries`, or when `countryCode` is given without `onCountryChange`.
+
+`onChange` gets the text of the field, and the whole number in the E.164 format, or `null` while it is too short or too long. Store the second one:
+
+```tsx
+<PhoneInput onChange={(formatted, e164, details) => save(e164, details.countryCode)} />
+```
+
 ## Props
 
 | Name                 | Type                                                                         | Default                            | Description                                                              |
@@ -24,9 +34,9 @@ export function Example() {
 | `ref`                | `Ref<unknown>`                                                               | `undefined`                        | Forwarded reference to the underlying host element                       |
 | `value`              | `string`                                                                     | Derived                            | Controlled value of the component                                        |
 | `defaultValue`       | `string`                                                                     | `undefined`                        | Initial value used in uncontrolled mode                                  |
-| `countryCode`        | `string`                                                                     | Derived                            | Configures country code behavior                                         |
+| `countryCode`        | `string`                                                                     | Derived                            | Code of the selected country, such as `"US"`                             |
 | `defaultCountryCode` | `string`                                                                     | `undefined`                        | Initial uncontrolled country code                                        |
-| `countries`          | `readonly PhoneCountry[]`                                                    | `undefined`                        | Configures countries behavior                                            |
+| `countries`          | `readonly PhoneCountry[]`                                                    | `undefined`                        | Countries to choose from, instead of the ten that are built in           |
 | `onChange`           | `\| ((formatted: string, e164: string \| null, details: PhoneInputChange...` | `undefined`                        | Callback invoked whenever the active value changes                       |
 | `onCountryChange`    | `((country: PhoneCountry) => void)`                                          | `undefined`                        | Callback invoked on country change                                       |
 | `placeholder`        | `string`                                                                     | `"(555`                            | Hint text shown while the input value is empty                           |

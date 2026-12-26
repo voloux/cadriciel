@@ -35,6 +35,36 @@ function setInputValue(element: HTMLElement, nextValue: string): void {
   }
 }
 
+/** Types or pastes one text after the other, and tells what an app hears of it. */
+function enter(
+  countryCode: string,
+  texts: readonly string[],
+  options: { readonly isCountryFixed?: boolean; readonly value?: string } = {},
+): { readonly heard: readonly string[]; readonly shown: string; readonly country: string } {
+  const heard: string[] = [];
+  const controller = new PhoneInputController(options.value ?? "", countryCode);
+  const isFixed = options.isCountryFixed === true;
+  controller.syncOptions({
+    controlledValue: false,
+    controlledCountryCode: isFixed,
+    countryCode,
+    disabled: false,
+    readOnly: false,
+    invalid: false,
+    onChange: (_formatted, e164, details) => {
+      heard.push(`${details.countryCode} ${String(e164)}`);
+    },
+    ...(isFixed ? {} : { onCountryChange: ({ code }) => heard.push(code) }),
+  });
+  for (const text of texts) {
+    const { countryCode: code } = controller.getState();
+    const selected = PhoneInputController.resolveSelectedCountry(defaultPhoneCountries, code);
+    controller.handleInputChange(text, selected, defaultPhoneCountries);
+  }
+  const { value: shown, countryCode: country } = controller.getState();
+  return { heard, shown, country };
+}
+
 await describe("PhoneInput", async () => {
   await it("normalizes phone numbers to E.164 and supports searchable country selection", () => {
     let lastFormatted = "";
@@ -167,5 +197,113 @@ await describe("PhoneInput", async () => {
       PhoneInputController.filterCountries(defaultPhoneCountries, "Japan")[0]?.code,
       "JP",
     );
+  });
+
+  await it("takes the calling code off a number that is pasted with it", () => {
+    for (const text of [
+      "+1 415 555 2671",
+      "0014155552671",
+      "1 (415) 555-2671",
+      "tel:+14155552671",
+    ]) {
+      assert.deepEqual(
+        enter("US", [text]),
+        { heard: ["US +14155552671"], shown: "(415) 555-2671", country: "US" },
+        text,
+      );
+    }
+    for (const text of [
+      "+44 20 7946 0958",
+      "+44 (0)20 7946 0958",
+      "\uFF0B４４ ２０ ７９４６ ０９５８",
+    ]) {
+      assert.equal(enter("GB", [text]).shown, "207 946 095 8", text);
+      assert.deepEqual(enter("GB", [text]).heard, ["GB +442079460958"], text);
+      // Another country of the list takes over.
+      assert.deepEqual(
+        enter("US", [text]),
+        { heard: ["GB", "GB +442079460958"], shown: "207 946 095 8", country: "GB" },
+        text,
+      );
+    }
+    // Canada shares its calling code with the United States, and stays.
+    assert.equal(enter("CA", ["+1 416 555 0100"]).country, "CA");
+  });
+
+  await it("keeps the calling code in the number where its country cannot be shown", () => {
+    assert.deepEqual(enter("US", ["+358 40 123 4567"]), {
+      heard: ["US +358401234567"],
+      shown: "+358401234567",
+      country: "US",
+    });
+    assert.deepEqual(enter("US", ["+44 (0)20 7946 0958"], { isCountryFixed: true }), {
+      heard: ["US +442079460958"],
+      shown: "+442079460958",
+      country: "US",
+    });
+  });
+
+  await it("reads a calling code while it is typed, also in front of a number", () => {
+    assert.deepEqual(enter("US", ["+", "+4", "+44", "2", "20"]), {
+      heard: ["US null", "US null", "GB", "GB null", "GB null", "GB null"],
+      shown: "20",
+      country: "GB",
+    });
+    // The number would start with the code of Australia as soon as the plus is typed.
+    const value = "(613) 555-0100";
+    assert.equal(enter("CA", [`+${value}`], { value }).shown, "+6135550100");
+    assert.equal(enter("CA", [`+${value}`], { value }).country, "CA");
+    assert.deepEqual(enter("CA", ["+16135550100"], { value: "+6135550100" }), {
+      heard: ["CA +16135550100"],
+      shown: value,
+      country: "CA",
+    });
+  });
+
+  await it("reports the number that it shows when too many digits are typed", () => {
+    assert.deepEqual(enter("US", ["415555267199"]), {
+      heard: ["US +14155552671"],
+      shown: "(415) 555-2671",
+      country: "US",
+    });
+    assert.equal(formatPhoneDisplay("02079460958", "+1"), "(207) 946-0958");
+  });
+
+  await it("announces the country that takes over, and leaves Enter to an input method", () => {
+    const changes: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(PhoneInput, {
+          testId: "phone",
+          onCountryChange: ({ code }) => {
+            changes.push(code);
+          },
+        }),
+      ),
+    );
+    try {
+      const { body } = tree.container.ownerDocument;
+      setInputValue(tree.getByTestId("phone-input"), "+33 6 12 34 56 78");
+      assert.deepEqual(changes, ["FR"]);
+      assert.ok(tree.getByTestId("phone-country-trigger").textContent.includes("+33"));
+      assert.ok(body.textContent.includes("France +33"), "the code has left the text");
+
+      act(() => {
+        tree.getByTestId("phone-country-trigger").click();
+      });
+      const search = tree.getByTestId("phone-country-search");
+      setInputValue(search, "Japan");
+      act(() => {
+        const init = { key: "Enter", bubbles: true, cancelable: true, isComposing: true };
+        search.dispatchEvent(new KeyboardEvent("keydown", init));
+      });
+      assert.deepEqual(changes, ["FR"], "this Enter only finishes the word");
+      DomTestController.dispatchKey(search, "Enter");
+      assert.deepEqual(changes, ["FR", "JP"]);
+    } finally {
+      tree.unmount();
+    }
   });
 });

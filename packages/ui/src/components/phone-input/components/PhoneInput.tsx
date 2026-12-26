@@ -13,6 +13,7 @@ import {
 import {
   SurfaceFrame,
   useColorScheme,
+  useLiveAnnouncer,
   useSurfaceContent,
   useVolouxContext,
   useVolouxConfig,
@@ -50,12 +51,14 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
   const { direction } = useVolouxContext();
+  const { announce } = useLiveAnnouncer();
   const schemeTokens = tokens[scheme];
   const formField = useContext(FormFieldContext);
   const generatedId = useId();
   const containerRef = useRef<unknown>(null);
   const triggerRef = useRef<unknown>(null);
   const searchRef = useRef<unknown>(null);
+  const announcedCodeRef = useRef<string | null>(null);
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
 
@@ -125,9 +128,14 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
 
   const handleInputChange = useCallback(
     (nextText: string): void => {
-      controller.handleInputChange(nextText, selectedCountry);
+      const country = controller.handleInputChange(nextText, selectedCountry, countries);
+      // The keyboard of a phone sends the calling code again with every digit after it.
+      if (country !== null && country.code !== announcedCodeRef.current) {
+        announcedCodeRef.current = country.code;
+        announce(`${country.name} ${country.dialCode}`);
+      }
     },
-    [controller, selectedCountry],
+    [announce, controller, countries, selectedCountry],
   );
 
   const closePicker = useCallback((): void => {
@@ -186,6 +194,7 @@ export function PhoneInput(props: PhoneInputProps): ReactElement {
   );
 
   const handleFocus = useCallback((): void => {
+    announcedCodeRef.current = null;
     controller.handleFocus();
   }, [controller]);
 
