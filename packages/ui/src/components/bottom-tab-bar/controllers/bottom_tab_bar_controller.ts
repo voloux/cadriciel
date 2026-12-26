@@ -15,6 +15,8 @@ import type { BottomTabScrubSession } from "../types/bottom_tab_scrub_session.js
 export class BottomTabBarController extends BaseController<BottomTabBarState, BottomTabBarModel> {
   #scrubSession: BottomTabScrubSession | null = null;
   #longPressTargetId: string | null = null;
+  /** Whether the click at the end of a long press is still to come. It must not choose the tab. */
+  #hasLongPressed = false;
 
   constructor(modelOrOptions: BottomTabBarModel | BottomTabBarModelOptions) {
     super(
@@ -42,8 +44,14 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
     this.model.syncOptions(options);
   }
 
-  getLongPressTargetId(): string | null {
-    return this.#longPressTargetId;
+  /** Runs when a tab has been held for long enough. The rest of that press does nothing more. */
+  handleLongPress(onLongPress?: (id: string) => void): void {
+    if (this.#longPressTargetId === null || this.#scrubSession?.scrubbing === true) {
+      return;
+    }
+    this.#hasLongPressed = true;
+    this.#scrubSession = null;
+    onLongPress?.(this.#longPressTargetId);
   }
 
   pressTab(
@@ -55,7 +63,9 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (disabled === true) {
+    const endsLongPress = this.#hasLongPressed;
+    this.#hasLongPressed = false;
+    if (disabled === true || endsLongPress) {
       return;
     }
     if (itemId === this.model.getState().activeId) {
@@ -82,6 +92,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
     if (DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
+    this.#hasLongPressed = false;
     const items = this.model.getItems();
     const hitIdx = BottomTabBarController.#findTabIndexAtClientX(context.tabNodes, event.clientX);
     const hitItem = hitIdx >= 0 ? items[hitIdx] : undefined;
@@ -187,6 +198,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
+    this.#hasLongPressed = false;
     if (!BottomTabBarController.#isHorizontalKey(event.key)) {
       return;
     }

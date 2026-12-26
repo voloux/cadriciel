@@ -71,10 +71,7 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const longPress = useLongPress({
     enabled: onLongPress !== undefined,
     onLongPress: () => {
-      const targetId = controller.getLongPressTargetId();
-      if (targetId !== null && onLongPress !== undefined) {
-        onLongPress(targetId);
-      }
+      controller.handleLongPress(onLongPress);
     },
   });
 

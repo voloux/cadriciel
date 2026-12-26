@@ -20,6 +20,21 @@ const TAB_ITEMS = [
   { id: "profile", label: "Profile", icon: createElement("span", null, "P") },
 ];
 
+const send = (target: Element, type: string, clientX: number): void => {
+  act(() => {
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        detail: type === "click" ? 1 : 0,
+        pointerId: 1,
+        pointerType: "mouse",
+      }),
+    );
+  });
+};
+
 await describe("BottomTabBar", async () => {
   await it("selects inactive tabs, calls onReselect on active tab, and renders badges", () => {
     const selected: string[] = [];
@@ -72,6 +87,74 @@ await describe("BottomTabBar", async () => {
         homeTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
       });
       assert.deepEqual(selected, ["inbox", "inbox"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("does nothing but its long press action when a tab is held", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const log: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(BottomTabBar, {
+          items: TAB_ITEMS,
+          activeId: "home",
+          testId: "tabs",
+          onLongPress: (id: string) => {
+            log.push(`hold ${id}`);
+          },
+          onReselect: (id: string) => {
+            log.push(`again ${id}`);
+          },
+          onSelect: (id: string) => {
+            log.push(`select ${id}`);
+          },
+        }),
+      ),
+    );
+    try {
+      const tabs = tree.queryAll('[role="tab"]');
+      const [home, inbox] = tabs;
+      assert.ok(home !== undefined && inbox !== undefined);
+      for (const [index, tab] of tabs.entries()) {
+        Object.defineProperty(tab, "getBoundingClientRect", {
+          value: () => ({ left: index * 100, top: 0, width: 100, height: 50 }),
+        });
+      }
+      const hold = (tab: Element, clientX: number): void => {
+        send(tab, "pointerdown", clientX);
+        for (let passed = 0; passed < 600; passed += 20) {
+          act(() => {
+            context.mock.timers.tick(20);
+          });
+        }
+      };
+
+      for (const [tab, clientX] of [
+        [home, 50],
+        [inbox, 150],
+      ] as const) {
+        hold(tab, clientX);
+        send(tab, "pointerup", clientX);
+        send(tab, "click", clientX);
+      }
+      assert.deepEqual(log.splice(0), ["hold home", "hold inbox"]);
+
+      // Released beside the tab, so that no click follows.
+      hold(home, 50);
+      send(home, "pointermove", 150);
+      send(home, "pointerup", 150);
+      assert.deepEqual(log.splice(0), ["hold home"]);
+      DomTestController.dispatchKey(home, "Enter");
+      assert.deepEqual(log.splice(0), ["again home"]);
+
+      send(inbox, "pointerdown", 150);
+      send(inbox, "pointerup", 150);
+      send(inbox, "click", 150);
+      assert.deepEqual(log, ["select inbox"]);
     } finally {
       tree.unmount();
     }
