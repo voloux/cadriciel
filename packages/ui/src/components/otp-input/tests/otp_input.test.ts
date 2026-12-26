@@ -122,4 +122,41 @@ await describe("OtpInput", async () => {
     controller.handleCellKeyDown(3, { key: "Backspace", preventDefault: () => undefined });
     assert.equal(controller.getState().value, "123");
   });
+
+  await it("reports every full code once, also when a digit of it is replaced", () => {
+    const completed: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(OtpInput, {
+          length: 4,
+          testId: "otp",
+          onComplete: (code) => {
+            completed.push(code);
+          },
+        }),
+      ),
+    );
+    try {
+      setInputValue(tree.getByTestId("otp-cell-0"), "4829");
+      // The app says that the code is wrong, and people type over a digit.
+      setInputValue(tree.getByTestId("otp-cell-2"), "27");
+      setInputValue(tree.getByTestId("otp-cell-3"), "99");
+      assert.deepEqual(completed, ["4829", "4879"], "the last digit stays the same");
+      DomTestController.dispatchKey(tree.getByTestId("otp-cell-3"), "Backspace");
+      setInputValue(tree.getByTestId("otp-cell-3"), "9");
+      assert.deepEqual(completed, ["4829", "4879", "4879"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("reads the digits of other keyboards", () => {
+    const controller = new OtpInputController("", 4);
+    for (const [index, digit] of ["\uFF14", "٨", "२", "9"].entries()) {
+      controller.handleCellChange(index, digit);
+    }
+    assert.equal(controller.getState().value, "4829");
+  });
 });
