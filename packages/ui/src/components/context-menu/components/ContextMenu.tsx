@@ -88,7 +88,6 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
   const openingPress = useOpeningPress();
-  const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
   const [floatingRect, setFloatingRect] = useState<BoundingRect>(defaultContextMenuFloatingRect);
   const isDisabled = disabled === true;
 
@@ -124,7 +123,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
     controller.closeMenu();
   }, [controller]);
 
-  useOutsidePress(outsidePressRefs, closeMenu, isOpen, { mode: outsidePressMode });
+  useOutsidePress(panelRef, closeMenu, isOpen, { mode: outsidePressMode });
 
   const handleFloatingMeasure = useCallback((rect: BoundingRect): void => {
     if (rect.width > 0 || rect.height > 0) {

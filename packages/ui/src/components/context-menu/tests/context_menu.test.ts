@@ -83,6 +83,9 @@ const pressRight = (target: Element, point = REGION): void => {
   send(target, "contextmenu", { ...point, button: 2, buttons: 2 });
 };
 
+const focusedId = (): string | null | undefined =>
+  document.activeElement?.getAttribute("data-testid");
+
 /** Mocked time passes in small steps, so that what each timer starts can run as well. */
 const passTime = (context: TestContext, ms: number): void => {
   for (let passed = 0; passed < ms; passed += 20) {
@@ -319,6 +322,28 @@ await describe("ContextMenu", async () => {
       send(rename, "pointermove", { clientX: 60, clientY: 130, buttons: 2 });
       send(rename, "pointerup", { clientX: 60, clientY: 130, button: 2 });
       assert.deepEqual(log, ["open", "rename", "closed by item-press"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("closes with a press on its own region, and opens again where the next one is", () => {
+    const log: string[] = [];
+    const tree = DomTestController.renderWeb(regionMenu(log));
+    try {
+      const region = getById("region");
+      pressRight(region);
+      assert.equal(focusedId(), "ctx-item-copy");
+      act(() => {
+        region.focus();
+      });
+      pressRight(region, { clientX: 90, clientY: 20 });
+      assert.deepEqual(log, ["open", "closed by outside-press", "open"]);
+      assert.equal(focusedId(), "ctx-item-copy", "the keyboard is in the menu again");
+
+      send(region, "pointerdown", { ...REGION, pointerType: "mouse" });
+      assert.equal(log.at(-1), "closed by outside-press");
+      assert.equal(document.body.querySelector('[role="menu"]'), null);
     } finally {
       tree.unmount();
     }
