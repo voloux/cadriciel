@@ -26,6 +26,7 @@ import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  NoJitterLabel,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
@@ -438,18 +439,19 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
             }}
             testId={props.testId !== undefined ? `${props.testId}-contrast-badge` : undefined}
           >
-            <TextPrimitive
-              as="span"
+            <NoJitterLabel
+              active
+              label={`${state.contrastRating} · ${String(state.contrastWcagRatio)}:1 · Lc ${String(state.contrastApcaLc)}`}
+              numberOfLines={1}
+              reserveLabel={ColorPickerController.WIDEST_CONTRAST_LABEL}
+              reserveWeight={FontWeightStyleResolver.resolve(config.typography.weights.semibold)}
               style={{
                 fontSize: tokens.typography.xs.fontSize,
-                fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
                 fontVariantNumeric: "tabular-nums",
                 color: contrastRamp.step11,
                 whiteSpace: "nowrap",
               }}
-            >
-              {`${state.contrastRating} · ${String(state.contrastWcagRatio)}:1 · Lc ${String(state.contrastApcaLc)}`}
-            </TextPrimitive>
+            />
           </Box>
         </Box>
 

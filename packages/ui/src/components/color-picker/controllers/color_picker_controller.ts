@@ -18,6 +18,9 @@ import type { ColorPickerSyncOptions } from "../types/color_picker_sync_options.
 import type { ColorPointerEvent } from "../types/color_pointer_event.js";
 
 export class ColorPickerController extends BaseController<ColorPickerState, ColorPickerModel> {
+  /** The widest contrast label: the longest rating with as many digits as it can have. */
+  static readonly WIDEST_CONTRAST_LABEL = "AA Large · 4.44:1 · Lc 44.4";
+
   static readonly CHECKERBOARD_IMAGE =
     "repeating-conic-gradient(rgba(128, 128, 128, 0.25) 0% 25%, transparent 0% 50%)";
 

@@ -112,6 +112,9 @@ await describe("ColorPicker", async () => {
       const badge = view.getByTestId("accent-picker-contrast-badge");
       assert.ok(badge.textContent.includes("AAA"));
       assert.ok(badge.textContent.includes("Lc"));
+      // Room for the longest label keeps the plane below in place while the color changes.
+      const reserved = badge.querySelector('[aria-hidden="true"]');
+      assert.equal(reserved?.textContent, ColorPickerController.WIDEST_CONTRAST_LABEL);
 
       const redSwatch = view.getByTestId("accent-picker-swatch-ef4444");
       act(() => {

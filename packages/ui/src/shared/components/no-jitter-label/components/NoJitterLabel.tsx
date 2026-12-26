@@ -7,18 +7,22 @@ import type { PrimitiveStyle } from "@voloux/ui/primitives";
 /**
  * Reserves the bold width of a label with an invisible aria-hidden ghost copy stacked in the same
  * grid cell so switching between regular and bold font weights on active/selected states causes
- * zero horizontal layout jitter.
+ * zero horizontal layout jitter. With `reserveLabel` the copy shows that text instead, which keeps
+ * the parts around a changing value where they are.
  */
 export function NoJitterLabel(props: {
   readonly label: ReactNode;
   readonly active: boolean;
   readonly reserveWeight: PrimitiveStyle["fontWeight"];
+  /** The widest text that the label changes to, for labels that show a value. */
+  readonly reserveLabel?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;
   readonly preventWeightShift?: boolean | undefined;
   /** Lets the label shrink with its container: it takes up to this many lines, then an ellipsis. */
   readonly numberOfLines?: number | undefined;
 }): ReactElement {
-  const { label, active, reserveWeight, style, preventWeightShift = true, numberOfLines } = props;
+  const { label, active, reserveWeight, reserveLabel, style, numberOfLines } = props;
+  const { preventWeightShift = true } = props;
 
   if (!preventWeightShift || typeof label !== "string") {
     return (
@@ -68,7 +72,7 @@ export function NoJitterLabel(props: {
           userSelect: "none",
         }}
       >
-        {label}
+        {reserveLabel ?? label}
       </Box>
     </Box>
   );

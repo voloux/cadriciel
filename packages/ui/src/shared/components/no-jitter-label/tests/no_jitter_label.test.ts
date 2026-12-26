@@ -41,6 +41,29 @@ await describe("NoJitterLabel", async () => {
     }
   });
 
+  await it("reserves the width of another text for labels that show a value", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        "div",
+        { "data-testid": "wrap" },
+        createElement(NoJitterLabel, {
+          label: "5%",
+          active: true,
+          reserveLabel: "100%",
+          reserveWeight: 600,
+        }),
+      ),
+    );
+
+    try {
+      const wrap = tree.getByTestId("wrap");
+      assert.equal(wrap.querySelector('[aria-hidden="true"]')?.textContent, "100%");
+      assert.equal(wrap.querySelector("span > span:not([aria-hidden])")?.textContent, "5%");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("applies reserveWeight when active and skips the ghost copy when disabled or non-string", () => {
     const tree = DomTestController.renderWeb(
       createElement(
