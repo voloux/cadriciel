@@ -12,6 +12,7 @@ import type { ChatComposerSuggestion } from "../types/chat_composer_suggestion.j
 export class ChatComposerController extends BaseController<ChatComposerState, ChatComposerModel> {
   #voiceHoldActive = false;
   #voiceStartX = 0;
+  /** Whether the click at the end of a hold is still to come. It must not record again. */
   #suppressVoiceClick = false;
 
   constructor(modelOrOptions?: ChatComposerModel | ChatComposerOptions) {
@@ -240,6 +241,11 @@ export class ChatComposerController extends BaseController<ChatComposerState, Ch
         this.handleSend(callbacks.onSend);
       }
     }
+  }
+
+  /** Call for each press of the voice button: holds that end beside it are not clicked at all. */
+  beginVoicePress(): void {
+    this.#suppressVoiceClick = this.#voiceHoldActive;
   }
 
   startVoiceHold(clientX: number, onRecordingChange?: (recording: boolean) => void): void {

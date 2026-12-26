@@ -408,7 +408,10 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                     },
                   });
                 }}
-                onPointerDown={voiceLongPress.handlers.onPointerDown}
+                onPointerDown={(event) => {
+                  controller.beginVoicePress();
+                  voiceLongPress.handlers.onPointerDown(event);
+                }}
                 onPointerMove={(event) => {
                   voiceLongPress.handlers.onPointerMove(event);
                   controller.moveVoiceHold(event.clientX, {
@@ -428,6 +431,9 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   ariaLabel={state.isRecording ? "Stop voice recording" : "Start voice recording"}
                   ariaPressed={state.isRecording}
                   disabled={state.disabled}
+                  onKeyDown={() => {
+                    controller.beginVoicePress();
+                  }}
                   onPress={() => {
                     controller.toggleRecording(onRecordingChange, (haptic) => {
                       tactile.trigger(haptic);
