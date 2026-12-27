@@ -7,4 +7,5 @@ export interface ContentPressEvent {
   readonly detail?: number | undefined;
   readonly nativeEvent?: unknown;
   readonly pointerId?: number | undefined;
+  readonly pointerType?: string | undefined;
 }

@@ -422,7 +422,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   });
                 }}
                 onPointerDown={(event) => {
-                  controller.beginVoicePress();
+                  controller.beginVoicePress(event);
                   voiceLongPress.handlers.onPointerDown(event);
                 }}
                 onPointerMove={(event) => {

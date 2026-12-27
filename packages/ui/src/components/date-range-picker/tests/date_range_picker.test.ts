@@ -234,6 +234,31 @@ await describe("DateRangePicker", async () => {
     assert.equal(controller.getState().rightTitle, "May 2026");
   });
 
+  await it("ignores the click that ends a drag over days, but not the next one", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const controller = new DateRangePickerController({ referenceDate: "2026-03-15" });
+    const drag = (): void => {
+      controller.handleDayPointerDown("2026-03-10", false);
+      controller.handleDayPointerEnter("2026-03-12", { nonInteractive: false });
+      controller.handleDayPointerUp("2026-03-12", { nonInteractive: false });
+    };
+
+    drag();
+    controller.selectRangeDate("2026-03-12", { nonInteractive: false });
+    assert.deepEqual(controller.getState().range, { start: "2026-03-10", end: "2026-03-12" });
+
+    // Browsers click neither of two days when the mouse is pressed on one and released on another.
+    drag();
+    context.mock.timers.tick(1);
+    controller.selectRangeDate("2026-03-20", { nonInteractive: false });
+    assert.deepEqual(controller.getState().range, { start: "2026-03-20", end: null });
+
+    drag();
+    controller.handleDayPointerDown("2026-03-20", false);
+    controller.selectRangeDate("2026-03-20", { nonInteractive: false });
+    assert.deepEqual(controller.getState().range, { start: "2026-03-20", end: null });
+  });
+
   await it("counts its presets from today in the time zone of the configuration", (context) => {
     context.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 31, 11, 30) });
     const updates: DateRangeValue[] = [];

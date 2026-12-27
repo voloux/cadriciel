@@ -6,11 +6,12 @@ import {
 } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { BottomTabBarModel } from "../models/bottom_tab_bar_model.js";
 
 import type { HapticEvent } from "@voloux/ui/motion";
 
+import type { ReleasedPointer } from "../../../shared/index.js";
 import type { BottomTabBarModelOptions } from "../types/bottom_tab_bar_model_options.js";
 import type { BottomTabBarState } from "../types/bottom_tab_bar_state.js";
 import type { BottomTabKeyEvent } from "../types/bottom_tab_key_event.js";
@@ -18,10 +19,10 @@ import type { BottomTabScrubPointerEvent } from "../types/bottom_tab_scrub_point
 import type { BottomTabScrubSession } from "../types/bottom_tab_scrub_session.js";
 
 export class BottomTabBarController extends BaseController<BottomTabBarState, BottomTabBarModel> {
+  /** The click at the end of a long press must not choose the tab. */
+  readonly #releaseClick = new ReleaseClickController();
   #scrubSession: BottomTabScrubSession | null = null;
-  #longPressTargetId: string | null = null;
-  /** Whether the click at the end of a long press is still to come. It must not choose the tab. */
-  #hasLongPressed = false;
+  #longPressTarget: { readonly id: string; readonly pointer: ReleasedPointer } | null = null;
 
   constructor(modelOrOptions: BottomTabBarModel | BottomTabBarModelOptions) {
     super(
@@ -51,12 +52,13 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
 
   /** Runs when a tab has been held for long enough. The rest of that press does nothing more. */
   handleLongPress(onLongPress?: (id: string) => void): void {
-    if (this.#longPressTargetId === null || this.#scrubSession?.scrubbing === true) {
+    const target = this.#longPressTarget;
+    if (target === null || this.#scrubSession?.scrubbing === true) {
       return;
     }
-    this.#hasLongPressed = true;
+    this.#releaseClick.expectAfterRelease(target.pointer);
     this.#scrubSession = null;
-    onLongPress?.(this.#longPressTargetId);
+    onLongPress?.(target.id);
   }
 
   pressTab(
@@ -68,8 +70,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    const endsLongPress = this.#hasLongPressed;
-    this.#hasLongPressed = false;
+    const endsLongPress = this.#releaseClick.consumeClick();
     if (disabled === true || endsLongPress) {
       return;
     }
@@ -97,12 +98,17 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
     if (DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
-    this.#hasLongPressed = false;
+    this.#releaseClick.end();
     const items = this.model.getItems();
     const hitIdx = BottomTabBarController.#findTabIndexAtClientX(context.tabNodes, event.clientX);
     const hitItem = hitIdx >= 0 ? items[hitIdx] : undefined;
     if (hitItem !== undefined && hitItem.disabled !== true) {
-      this.#longPressTargetId = hitItem.id;
+      // React takes the element away from the event once it has been handled.
+      const { currentTarget, pointerId, pointerType } = event;
+      this.#longPressTarget = {
+        id: hitItem.id,
+        pointer: { currentTarget, pointerId, pointerType },
+      };
       context.onLongPressDown({
         pointerId: event.pointerId,
         clientX: event.clientX,
@@ -203,7 +209,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    this.#hasLongPressed = false;
+    this.#releaseClick.end();
     if (!BottomTabBarController.#isHorizontalKey(event.key) || isBrowserShortcut(event)) {
       return;
     }
@@ -237,6 +243,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
 
   protected override onUnmount(): void {
     this.#scrubSession = null;
-    this.#longPressTargetId = null;
+    this.#longPressTarget = null;
+    this.#releaseClick.end();
   }
 }

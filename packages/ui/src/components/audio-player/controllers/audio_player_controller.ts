@@ -1,7 +1,7 @@
 import { MediaPlaybackController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { audioPlaybackRates } from "../constants/audio_playback_rates.js";
 import { audioPlayerDefaults } from "../constants/audio_player_defaults.js";
 import { AudioPlayerModel } from "../models/audio_player_model.js";
@@ -12,8 +12,8 @@ import type { AudioPlayerState } from "../types/audio_player_state.js";
 import type { AudioScrubEvent } from "../types/audio_scrub_event.js";
 
 export class AudioPlayerController extends MediaPlaybackController<AudioPlayerModel> {
+  readonly #releaseClick = new ReleaseClickController();
   #isScrubbing = false;
-  #pointerSeekHandled = false;
   #isDraggingVolume = false;
 
   constructor(modelOrOptions?: AudioPlayerModel | AudioPlayerOptions) {
@@ -92,11 +92,11 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
   }
 
   handleWaveformClick(event: AudioScrubEvent, onSeek?: (seconds: number) => void): void {
-    if (this.#pointerSeekHandled) {
-      this.#pointerSeekHandled = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
-    if (!this.seekFromPointer(event, onSeek)) {
+    // The click of a screen reader has no place on the track.
+    if (event.detail === 0 || !this.seekFromPointer(event, onSeek)) {
       const state = this.getState();
       this.seekTo(
         Math.min(state.duration, Math.round(state.currentTime + state.duration * 0.1)),
@@ -113,11 +113,12 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
     if (DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
+    this.#releaseClick.end();
     this.#isScrubbing = true;
     this.model.setSeeking(true);
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     onTactile?.();
-    this.#pointerSeekHandled = this.seekFromPointer(event, onSeek);
+    this.seekFromPointer(event, onSeek);
   }
 
   handleWaveformPointerMove(event: AudioScrubEvent, onSeek?: (seconds: number) => void): void {
@@ -137,6 +138,10 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
   }
 
   handleWaveformPointerUp(event: AudioScrubEvent): void {
+    // The press has gone to its place already, wherever that is known.
+    if (this.#isScrubbing && this.resolvePointerRatio(event) !== null) {
+      this.#releaseClick.expect(event);
+    }
     this.#isScrubbing = false;
     this.model.setSeeking(false);
     DomInteractionController.safeReleasePointerCapture(event.currentTarget, event.pointerId);
@@ -310,5 +315,9 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
 
   setWaveformFocused(focused: boolean): void {
     this.model.setWaveformFocused(focused);
+  }
+
+  protected override onUnmount(): void {
+    this.#releaseClick.end();
   }
 }

@@ -159,7 +159,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
 
   const viewportLongPress = useLongPress({
     onLongPress: () => {
-      controller.setSuppressNextTap(true);
+      controller.suppressNextTap();
       controller.setIsSpeedBoost(true);
     },
   });
@@ -308,7 +308,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
               controller.setIsSpeedBoost(false);
             }}
             onPointerDown={(event) => {
-              controller.setSuppressNextTap(false);
+              controller.beginTap(event);
               viewportLongPress.handlers.onPointerDown(event);
             }}
             onPointerLeave={() => {

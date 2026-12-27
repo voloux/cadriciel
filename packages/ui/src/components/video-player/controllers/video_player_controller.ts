@@ -1,23 +1,25 @@
 import { MediaPlaybackController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import { DomInteractionController } from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { videoPlaybackRates } from "../constants/video_playback_rates.js";
 import { videoPlayerDefaults } from "../constants/video_player_defaults.js";
 import { VideoPlayerModel } from "../models/video_player_model.js";
 
+import type { ReleasedPointer } from "../../../shared/index.js";
 import type { VideoKeyEvent } from "../types/video_key_event.js";
 import type { VideoPlayerOptions } from "../types/video_player_options.js";
 import type { VideoPlayerState } from "../types/video_player_state.js";
 import type { VideoScrubPointerEvent } from "../types/video_scrub_pointer_event.js";
 
 export class VideoPlayerController extends MediaPlaybackController<VideoPlayerModel> {
+  readonly #releaseClick = new ReleaseClickController();
+  readonly #releaseTap = new ReleaseClickController();
   #rootNode: unknown = null;
   #isScrubbing = false;
-  #pointerSeekHandled = false;
   #isDraggingVolume = false;
   #seekFlashTimer: ReturnType<typeof setTimeout> | null = null;
-  #suppressNextTap = false;
+  #tapPointer: ReleasedPointer = {};
   #isStartReported = true;
 
   constructor(modelOrOptions?: VideoPlayerModel | VideoPlayerOptions) {
@@ -104,16 +106,19 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     this.model.setWidth(Math.round(width));
   }
 
-  setSuppressNextTap(suppress: boolean): void {
-    this.#suppressNextTap = suppress;
+  /** Follows a press on the picture, which may become a long press. */
+  beginTap({ currentTarget, pointerId, pointerType }: ReleasedPointer): void {
+    this.#releaseTap.end();
+    this.#tapPointer = { currentTarget, pointerId, pointerType };
+  }
+
+  /** Call this when the press has become a long press. The click at its end is no tap. */
+  suppressNextTap(): void {
+    this.#releaseTap.expectAfterRelease(this.#tapPointer);
   }
 
   consumeSuppressNextTap(): boolean {
-    if (!this.#suppressNextTap) {
-      return false;
-    }
-    this.#suppressNextTap = false;
-    return true;
+    return this.#releaseTap.consumeClick();
   }
 
   triggerSeekFlash(direction: "back" | "forward"): void {
@@ -200,11 +205,11 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   handleScrubClick(event: VideoScrubPointerEvent, onTimeChange?: (seconds: number) => void): void {
-    if (this.#pointerSeekHandled) {
-      this.#pointerSeekHandled = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
-    if (!this.seekFromPointer(event, onTimeChange)) {
+    // The click of a screen reader has no place on the track.
+    if (event.detail === 0 || !this.seekFromPointer(event, onTimeChange)) {
       const state = this.getState();
       this.seekTo(
         Math.min(state.duration, state.currentTime + videoPlayerDefaults.skipSeconds),
@@ -221,11 +226,12 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     if (DragOwnershipController.isSecondaryPress(event)) {
       return;
     }
+    this.#releaseClick.end();
     this.#isScrubbing = true;
     this.model.setSeeking(true);
     DomInteractionController.safeSetPointerCapture(event.currentTarget, event.pointerId);
     onTactile?.();
-    this.#pointerSeekHandled = this.seekFromPointer(event, onTimeChange);
+    this.seekFromPointer(event, onTimeChange);
   }
 
   handleScrubPointerMove(
@@ -239,6 +245,10 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   handleScrubPointerUp(event: VideoScrubPointerEvent): void {
+    // The press has gone to its place already, wherever that is known.
+    if (this.#isScrubbing && this.resolvePointerRatio(event) !== null) {
+      this.#releaseClick.expect(event);
+    }
     this.#isScrubbing = false;
     this.model.setSeeking(false);
     DomInteractionController.safeReleasePointerCapture(event.currentTarget, event.pointerId);
@@ -514,6 +524,8 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   protected override onUnmount(): void {
+    this.#releaseClick.end();
+    this.#releaseTap.end();
     if (this.#seekFlashTimer !== null) {
       clearTimeout(this.#seekFlashTimer);
       this.#seekFlashTimer = null;

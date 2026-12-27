@@ -1,5 +1,6 @@
 import { TemporalController } from "@voloux/ui/core";
 
+import { ReleaseClickController } from "../../../shared/index.js";
 import { parseIsoDate } from "../../calendar/index.js";
 import { DateRangePickerModel } from "../models/date_range_picker_model.js";
 import { buildDefaultRangePresets } from "../utils/build_default_range_presets.js";
@@ -14,9 +15,9 @@ import type { DateRangePreset } from "../types/date_range_preset.js";
 import type { DateRangeValue } from "../types/date_range_value.js";
 
 export class DateRangePickerController extends TemporalController<DateRangePickerModel> {
+  readonly #releaseClick = new ReleaseClickController();
   #dragAnchor: string | null = null;
   #dragCurrent: string | null = null;
-  #suppressNextSelect = false;
 
   constructor(modelOrOptions: DateRangePickerModel | DateRangePickerModelOptions = {}) {
     super(
@@ -67,8 +68,7 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (context.nonInteractive) {
       return;
     }
-    if (this.#suppressNextSelect) {
-      this.#suppressNextSelect = false;
+    if (this.#releaseClick.consumeClick()) {
       return;
     }
     context.onHaptic?.("selection");
@@ -90,6 +90,7 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (nonInteractive) {
       return;
     }
+    this.#releaseClick.end();
     this.#dragAnchor = isoDate;
     this.#dragCurrent = isoDate;
     this.model.setDragPreview(null);
@@ -128,7 +129,8 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
     if (context.nonInteractive || anchor === null || isoDate === anchor) {
       return;
     }
-    this.#suppressNextSelect = true;
+    // Only a mouse reaches other days, because a finger stays with the day that it presses.
+    this.#releaseClick.expect({});
     const start = isoDate < anchor ? isoDate : anchor;
     const end = isoDate < anchor ? anchor : isoDate;
     context.onHaptic?.("snap");
@@ -279,6 +281,6 @@ export class DateRangePickerController extends TemporalController<DateRangePicke
   protected override onUnmount(): void {
     this.#dragAnchor = null;
     this.#dragCurrent = null;
-    this.#suppressNextSelect = false;
+    this.#releaseClick.end();
   }
 }

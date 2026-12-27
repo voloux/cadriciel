@@ -1,5 +1,6 @@
 import { InteractionController } from "@voloux/ui/core";
 
+import { ReleaseClickController } from "../../../shared/index.js";
 import { CardModel } from "../models/card_model.js";
 import { ContentPressController } from "./content_press_controller.js";
 
@@ -7,12 +8,14 @@ import type { InteractionOptions } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
+import type { ReleasedPointer } from "../../../shared/index.js";
 import type { ContentPressEvent } from "../types/content_press_event.js";
 
 export class CardController extends InteractionController {
   readonly #cardModel: CardModel;
   readonly #contentPress = new ContentPressController();
-  #longPressFired = false;
+  readonly #releaseClick = new ReleaseClickController();
+  #pressedPointer: ReleasedPointer = {};
 
   constructor(modelOrOptions?: CardModel | InteractionOptions) {
     const model =
@@ -45,7 +48,10 @@ export class CardController extends InteractionController {
     if (this.getState().disabled || !isOwnPress) {
       return false;
     }
-    this.#longPressFired = false;
+    this.#releaseClick.end();
+    // React takes the element away from the event once it has been handled.
+    const { currentTarget, pointerId, pointerType } = event ?? {};
+    this.#pressedPointer = { currentTarget, pointerId, pointerType };
     this.send({ type: "POINTER_DOWN", pointerType: "fine" });
     return true;
   }
@@ -73,7 +79,7 @@ export class CardController extends InteractionController {
     if (this.#contentPress.isTaken()) {
       return;
     }
-    this.#longPressFired = true;
+    this.#releaseClick.expectAfterRelease(this.#pressedPointer);
     this.send({ type: "POINTER_UP" });
     this.#contentPress.focusButton();
     onLongPress?.();
@@ -94,8 +100,7 @@ export class CardController extends InteractionController {
     onPress?: () => void,
     onTactile?: (event: HapticEvent) => void,
   ): boolean {
-    if (this.#longPressFired) {
-      this.#longPressFired = false;
+    if (this.#releaseClick.consumeClick()) {
       return false;
     }
     if (!interactive || this.getState().disabled) {
@@ -130,6 +135,6 @@ export class CardController extends InteractionController {
   }
 
   protected override onUnmount(): void {
-    this.#longPressFired = false;
+    this.#releaseClick.end();
   }
 }
