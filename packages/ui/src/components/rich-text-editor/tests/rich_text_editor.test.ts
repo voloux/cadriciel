@@ -259,12 +259,17 @@ await describe("RichTextEditor", async () => {
       if (checkbox === null) {
         assert.fail("Expected task checkbox to be rendered");
       }
+      // The arrow keys of Chrome stop at a box that is empty, so the mark is only hidden.
+      const readMark = (): string | undefined =>
+        tree.query("[data-vx-task-toggle] svg")?.style.opacity;
       assert.equal(checkbox.getAttribute("aria-checked"), "false");
+      assert.equal(readMark(), "0");
       act(() => {
         checkbox.click();
       });
       assert.equal(changes.at(-1), "- [x] Ship editor");
       assert.equal(tree.query("[data-vx-task-toggle]")?.getAttribute("aria-checked"), "true");
+      assert.equal(readMark(), "1");
     } finally {
       tree.unmount();
     }
