@@ -1,4 +1,4 @@
-import { MediaPlaybackController, isBrowserShortcut } from "@voloux/ui/core";
+import { MediaPlaybackController, isBrowserShortcut, matchesShortcutKey } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
@@ -445,19 +445,19 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
     ) {
       return;
     }
-    if (event.key === " " || event.key === "Spacebar" || event.key === "k" || event.key === "K") {
+    if (event.key === " " || event.key === "Spacebar" || matchesShortcutKey(event, "k")) {
       event.preventDefault();
       event.stopPropagation();
       this.togglePlayWithCallback(callbacks.onPlayChange, callbacks.onPlayTactile);
       return;
     }
-    if (event.key === "m" || event.key === "M") {
+    if (matchesShortcutKey(event, "m")) {
       event.preventDefault();
       event.stopPropagation();
       this.toggleMuteWithCallback(callbacks.onMuteChange);
       return;
     }
-    if (event.key === "f" || event.key === "F") {
+    if (matchesShortcutKey(event, "f")) {
       event.preventDefault();
       event.stopPropagation();
       this.toggleFullscreen();

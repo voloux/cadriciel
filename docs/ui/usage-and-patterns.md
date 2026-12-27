@@ -261,7 +261,7 @@ Import these hooks directly from `@voloux/ui`. Each one honors its corresponding
 | `useDoubleTap`       | Detects single-tap versus double-tap gestures and resolves `"left"`, `"center"`, or `"right"` tap zones           | `handleTap`                                                                        |
 | `useTactileFeedback` | Coordinates configured `interaction.haptics` and `interaction.audio` feedback for semantic events                 | `trigger`, `cancel`                                                                |
 
-Two more hooks are about the keyboard. `useKeyboardShortcut({ combo: "Mod+K", onTrigger })` listens for a shortcut. In lists that let people remove items, `useFocusRecovery(containerRef)` moves keyboard focus to the next control when the focused one disappears, such as the remove button of a `Chip`. Components with removable items, such as `TagInput`, `FileUpload`, and `NotificationCenter`, already use it.
+Two more hooks are about the keyboard. `useKeyboardShortcut({ combo: "Mod+K", handler })` listens for a shortcut or for a sequence of keys such as `"g i"`. In lists that let people remove items, `useFocusRecovery(containerRef)` moves keyboard focus to the next control when the focused one disappears, such as the remove button of a `Chip`. Components with removable items, such as `TagInput`, `FileUpload`, and `NotificationCenter`, already use it.
 
 Two hooks from `@voloux/ui/forms` connect your own controls to a surrounding `FormField`: `useFormFieldValue(value)` tells the field which value the control shows, and `useFormFieldChange(onChange)` has the field check it after a change. The `README.md` of `FormField` contains a complete example.
 

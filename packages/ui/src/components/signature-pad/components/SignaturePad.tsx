@@ -1,6 +1,6 @@
 import { useCallback, useContext, useMemo, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { matchesShortcutKey, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive, VectorCanvas } from "@voloux/ui/primitives";
@@ -21,7 +21,6 @@ import {
   FittedWidthStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
-  KeyShortcutMatcher,
   MinimumWidth,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -149,7 +148,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
       if (isDisabled) {
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && KeyShortcutMatcher.matchesKey(event, "z")) {
+      if ((event.metaKey || event.ctrlKey) && matchesShortcutKey(event, "z")) {
         event.preventDefault();
         if (event.shiftKey) {
           handleRedo();
@@ -158,7 +157,7 @@ export function SignaturePad(props: SignaturePadProps): ReactElement {
         }
         return;
       }
-      if (event.ctrlKey && KeyShortcutMatcher.matchesKey(event, "y")) {
+      if (event.ctrlKey && matchesShortcutKey(event, "y")) {
         event.preventDefault();
         handleRedo();
       }

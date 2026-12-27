@@ -118,6 +118,7 @@ const EXPECTED_CORE_EXPORTS = [
   "ShortcutRegistryController",
   "ShortcutRegistryModel",
   "isBrowserShortcut",
+  "matchesShortcutKey",
   "StreamingBufferController",
   "StreamingBufferModel",
   "ToastQueueController",

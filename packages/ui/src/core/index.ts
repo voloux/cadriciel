@@ -126,6 +126,7 @@ export {
   ShortcutRegistryController,
   ShortcutRegistryModel,
   isBrowserShortcut,
+  matchesShortcutKey,
 } from "./shortcuts/index.js";
 export { StreamingBufferController, StreamingBufferModel } from "./streaming-buffer/index.js";
 export { ToastQueueController, ToastQueueModel } from "./toast-queue/index.js";

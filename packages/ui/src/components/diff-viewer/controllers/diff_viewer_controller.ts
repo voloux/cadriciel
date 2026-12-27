@@ -1,4 +1,4 @@
-import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut, matchesShortcutKey } from "@voloux/ui/core";
 
 import { CodeTokenizer, DomInteractionController } from "../../../shared/index.js";
 import { DiffViewerModel } from "../models/diff_viewer_model.js";
@@ -116,6 +116,7 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
   handleViewerKeyDown(
     event: {
       readonly key: string;
+      readonly code?: string | undefined;
       readonly metaKey: boolean;
       readonly ctrlKey: boolean;
       readonly altKey: boolean;
@@ -128,13 +129,13 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
     if (hunkKeys.length === 0 || event.metaKey || event.ctrlKey || event.altKey) {
       return;
     }
-    if (event.key === "n" || event.key === "N") {
+    if (matchesShortcutKey(event, "n")) {
       event.preventDefault();
       const changed = this.model.navigateHunk("next", hunkKeys.length);
       onHaptic?.(changed ? "selection" : "boundary");
       return;
     }
-    if (event.key === "p" || event.key === "P") {
+    if (matchesShortcutKey(event, "p")) {
       event.preventDefault();
       const changed = this.model.navigateHunk("previous", hunkKeys.length);
       onHaptic?.(changed ? "selection" : "boundary");

@@ -1,9 +1,10 @@
 import { useState } from "react";
 
+import { matchesShortcutKey } from "@voloux/ui/core";
 import { Box } from "@voloux/ui/primitives";
 import { useVolouxContext } from "@voloux/ui/surface";
 
-import { DomInteractionController, KeyShortcutMatcher } from "../../../shared/index.js";
+import { DomInteractionController } from "../../../shared/index.js";
 import { ListController } from "../controllers/list_controller.js";
 import { ListStyleResolver } from "../styles/list_style_resolver.js";
 
@@ -29,7 +30,7 @@ export function ListRow(props: ListRowProps): ReactElement {
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey) {
-      const isSelectAll = !event.altKey && KeyShortcutMatcher.matchesKey(event, "a");
+      const isSelectAll = !event.altKey && matchesShortcutKey(event, "a");
       if (isSelectAll && props.onSelectAll !== undefined) {
         event.preventDefault();
         props.onSelectAll();

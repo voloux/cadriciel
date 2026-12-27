@@ -6,10 +6,11 @@ import {
   isComposingKeyEvent,
   NestedEventGuard,
   isBrowserShortcut,
+  matchesShortcutKey,
 } from "@voloux/ui/core";
 import { DragOwnershipController, FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
-import { DomInteractionController, KeyShortcutMatcher } from "../../../shared/index.js";
+import { DomInteractionController } from "../../../shared/index.js";
 import { DataTableModel } from "../models/data_table_model.js";
 import { formatCellValue } from "../utils/format_cell_value.js";
 import { hasNoButtonsPressed } from "../utils/has_no_buttons_pressed.js";
@@ -532,14 +533,13 @@ export class DataTableController<
     const { isEditable, isRtl, onCopy, onTactile, table } = options;
     const position = { rowId: entry.rowId, columnId: column.id };
     if (event.metaKey === true || event.ctrlKey === true) {
-      const shortcut = event.key.toLowerCase();
-      if (shortcut === "c") {
+      if (matchesShortcutKey(event, "c")) {
         event.preventDefault();
         this.#lastCopiedText = this.readRangeText();
         onCopy(this.#lastCopiedText);
         return;
       }
-      if (shortcut === "v") {
+      if (matchesShortcutKey(event, "v")) {
         event.preventDefault();
         void this.pasteCells(table);
         return;
@@ -733,7 +733,7 @@ export class DataTableController<
     const isSelectAll =
       (event.metaKey === true || event.ctrlKey === true) &&
       event.altKey !== true &&
-      KeyShortcutMatcher.matchesKey(event, "a");
+      matchesShortcutKey(event, "a");
     if (
       isSelectAll &&
       options.table.selectable === true &&

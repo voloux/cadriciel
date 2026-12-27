@@ -3,14 +3,11 @@ import {
   TreeController,
   TypeaheadController,
   isBrowserShortcut,
+  matchesShortcutKey,
 } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
-import {
-  DomInteractionController,
-  KeyShortcutMatcher,
-  ReleaseClickController,
-} from "../../../shared/index.js";
+import { DomInteractionController, ReleaseClickController } from "../../../shared/index.js";
 import { TREE_HOVER_EXPAND_DELAY_MS } from "../constants/tree_hover_expand_delay_ms.js";
 import { TREE_PENDING_FOCUS_TTL_MS } from "../constants/tree_pending_focus_ttl_ms.js";
 import { TreeViewModel } from "../models/tree_view_model.js";
@@ -405,10 +402,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
       return;
     }
 
-    if (
-      (event.metaKey === true || event.ctrlKey === true) &&
-      KeyShortcutMatcher.matchesKey(event, "a")
-    ) {
+    if ((event.metaKey === true || event.ctrlKey === true) && matchesShortcutKey(event, "a")) {
       const allSelected = this.model.selectAllVisible();
       if (allSelected !== null) {
         event.preventDefault();

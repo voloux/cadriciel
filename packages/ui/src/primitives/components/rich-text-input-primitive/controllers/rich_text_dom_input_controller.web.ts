@@ -2,6 +2,7 @@ import {
   RichTextClipboardParser,
   RichTextClipboardSerializer,
   RichTextPositionEngine,
+  matchesShortcutKey,
 } from "@voloux/ui/core";
 
 import { RichTextDomSelectionController } from "./rich_text_dom_selection_controller.web.js";
@@ -442,8 +443,7 @@ export class RichTextDomInputController {
       return;
     }
     const mod = RichTextDomInputController.#isMod(event);
-    const key = event.key.toLowerCase();
-    if (mod && !event.altKey && key === "z") {
+    if (mod && !event.altKey && matchesShortcutKey(event, "z")) {
       event.preventDefault();
       if (event.shiftKey) {
         this.#engine.redo();
@@ -452,17 +452,17 @@ export class RichTextDomInputController {
       }
       return;
     }
-    if (event.ctrlKey && !event.metaKey && !event.shiftKey && key === "y") {
+    if (event.ctrlKey && !event.metaKey && !event.shiftKey && matchesShortcutKey(event, "y")) {
       event.preventDefault();
       this.#engine.redo();
       return;
     }
-    if (mod && !event.altKey && !event.shiftKey && key === "a") {
+    if (mod && !event.altKey && !event.shiftKey && matchesShortcutKey(event, "a")) {
       event.preventDefault();
       this.#engine.selectAll();
       return;
     }
-    this.#plainPasteRequested = mod && event.shiftKey && key === "v";
+    this.#plainPasteRequested = mod && event.shiftKey && matchesShortcutKey(event, "v");
   }
 
   // ---------------------------------------------------------------------------------------
