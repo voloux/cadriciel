@@ -471,6 +471,45 @@ await describe("MultiSelect", async () => {
     }
   });
 
+  await it("loads its options once while the app renders again", async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const queries: string[] = [];
+    // A new function each time, as in an app that defines it while it renders.
+    const draw = (): ReturnType<typeof createElement> =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(MultiSelect, {
+          options: [],
+          debounceMs: 40,
+          testId: "people",
+          onLoadOptions: async (query: string) => {
+            queries.push(query);
+            await Promise.resolve();
+            return PEOPLE.slice(0, 1);
+          },
+        }),
+      );
+    const tree = DomTestController.renderWeb(draw());
+    try {
+      act(() => {
+        tree.getByTestId("people-trigger").click();
+      });
+      for (let step = 0; step < 4; step += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- time passes in small steps
+        await act(async () => {
+          context.mock.timers.tick(20);
+          await Promise.resolve();
+        });
+        tree.rerender(draw());
+      }
+      assert.deepEqual(queries, [""]);
+      assert.ok(tree.getByTestId("people-option-alice").textContent.includes("Alice"));
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("chooses nothing with Enter while the options are hidden behind the loading text", () => {
     const changes: Array<readonly string[]> = [];
     const tree = DomTestController.renderWeb(

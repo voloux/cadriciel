@@ -138,8 +138,15 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   );
   useFormFieldValue(state.values);
 
+  // Apps often pass a new function with each render, which is no reason to load again.
+  const onLoadOptionsRef = useRef(onLoadOptions);
   useEffect(() => {
-    if (onLoadOptions === undefined || !state.open || isDisabled) {
+    onLoadOptionsRef.current = onLoadOptions;
+  }, [onLoadOptions]);
+  const loadsOptions = onLoadOptions !== undefined;
+
+  useEffect(() => {
+    if (!loadsOptions || !state.open || isDisabled) {
       return undefined;
     }
     const timer = setTimeout(() => {
@@ -150,8 +157,11 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       setAsyncError(null);
       const execute = async (): Promise<void> => {
         try {
-          const loaded = await onLoadOptions(state.searchQuery, abortController.signal);
-          if (!abortController.signal.aborted) {
+          const loaded = await onLoadOptionsRef.current?.(
+            state.searchQuery,
+            abortController.signal,
+          );
+          if (loaded !== undefined && !abortController.signal.aborted) {
             setAsyncOptions(loaded);
             setAsyncQuery(state.searchQuery);
             setAsyncLoading(false);
@@ -169,7 +179,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       clearTimeout(timer);
       abortRef.current?.abort();
     };
-  }, [debounceMs, isDisabled, onLoadOptions, retryCounter, state.open, state.searchQuery]);
+  }, [debounceMs, isDisabled, loadsOptions, retryCounter, state.open, state.searchQuery]);
 
   const handleRetryAsync = useCallback((): void => {
     setRetryCounter((prev) => prev + 1);
