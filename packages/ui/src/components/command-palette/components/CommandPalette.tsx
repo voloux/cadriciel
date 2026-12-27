@@ -254,11 +254,15 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     state.pageDirection,
   );
 
+  const isSearching = state.query.trim().length > 0;
+  // A search and a sub page list the recent commands in their groups, like the others.
+  const listsRecent = !isSearching && state.pageStack.length === 0;
+
   const emptyMessage = (() => {
     if (props.emptyMessage !== undefined) {
       return props.emptyMessage;
     }
-    if (state.query.trim().length > 0) {
+    if (isSearching) {
       return formatMessage(messages.noCommandsMatch, { query: state.query.trim() });
     }
     return "No matching commands";
@@ -573,7 +577,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                     >
                       {emptyMessage}
                     </TextPrimitive>
-                    {state.query.trim().length > 0 ? (
+                    {isSearching ? (
                       <PressablePrimitive
                         onPress={() => {
                           controller.clearSearch(inputRef.current);
@@ -621,17 +625,15 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 ) : (
                   state.filteredItems.map((entry, itemIndex) => {
                     const { item } = entry;
-                    const trimmedQuery = state.query.trim();
                     const isActive = itemIndex === state.clampedActiveIndex;
-                    const isRecent =
-                      trimmedQuery.length === 0 &&
-                      state.pageStack.length === 0 &&
-                      state.recentSet.has(item.id);
+                    const isRecent = listsRecent && state.recentSet.has(item.id);
                     const hasSubpage = item.children !== undefined && item.children.length > 0;
                     const previousEntry =
                       itemIndex > 0 ? state.filteredItems[itemIndex - 1] : undefined;
                     const followsRecent =
-                      previousEntry !== undefined && state.recentSet.has(previousEntry.item.id);
+                      listsRecent &&
+                      previousEntry !== undefined &&
+                      state.recentSet.has(previousEntry.item.id);
                     // Recent rows are lifted out of their group and tagged "Recent", so the group's
                     // header stays with the rows that remain in it.
                     const showGroupHeader =
@@ -767,7 +769,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                   minWidth: 0,
                                 }}
                               >
-                                {trimmedQuery.length > 0 && entry.labelQueries.length > 0 ? (
+                                {isSearching && entry.labelQueries.length > 0 ? (
                                   <Highlight
                                     queries={entry.labelQueries}
                                     style={{
@@ -798,7 +800,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                   </TextPrimitive>
                                 )}
                                 {item.description !== undefined &&
-                                trimmedQuery.length > 0 &&
+                                isSearching &&
                                 entry.descriptionQueries.length > 0 ? (
                                   <Highlight
                                     queries={entry.descriptionQueries}
@@ -817,8 +819,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                   />
                                 ) : null}
                                 {item.description !== undefined &&
-                                (trimmedQuery.length === 0 ||
-                                  entry.descriptionQueries.length === 0) ? (
+                                (!isSearching || entry.descriptionQueries.length === 0) ? (
                                   <TextPrimitive
                                     as="span"
                                     style={{

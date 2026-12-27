@@ -40,6 +40,23 @@ const renderPalette = (open: boolean) =>
     }),
   );
 
+function typeQuery(input: HTMLElement, query: string): void {
+  assert.ok(input instanceof HTMLInputElement);
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  descriptor?.set?.call(input, query);
+  const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
+  assert.ok(propsKey !== undefined);
+  const reactProps: unknown = Reflect.get(input, propsKey);
+  assert.ok(typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps);
+  const { onChange } = reactProps;
+  if (typeof onChange !== "function") {
+    throw new TypeError("Expected onChange handler");
+  }
+  act(() => {
+    Reflect.apply(onChange, undefined, [{ currentTarget: input, target: input }]);
+  });
+}
+
 await describe("CommandPalette", async () => {
   await it("supports keyboard navigation, nested sub-page stack, Backspace pop, and selection", () => {
     const selectedIds: string[] = [];
@@ -186,30 +203,7 @@ await describe("CommandPalette", async () => {
       // Fuzzy match highlighting renders <mark> spans
       const input = view.getByTestId("cmd-rich-input");
       assert.ok(input instanceof HTMLInputElement);
-      const nativeValueSetter = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )?.set;
-      assert.ok(nativeValueSetter !== undefined);
-
-      const triggerInputChange = (nextValue: string): void => {
-        nativeValueSetter.call(input, nextValue);
-        const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
-        assert.ok(propsKey !== undefined);
-        const reactProps: unknown = Reflect.get(input, propsKey);
-        assert.ok(
-          typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps,
-        );
-        const handler: unknown = Reflect.get(reactProps, "onChange");
-        if (typeof handler !== "function") {
-          throw new TypeError("Expected onChange handler");
-        }
-        act(() => {
-          Reflect.apply(handler, undefined, [{ currentTarget: input, target: input }]);
-        });
-      };
-
-      triggerInputChange("Set");
+      typeQuery(input, "Set");
 
       const highlightedLabel = view.getByTestId("cmd-rich-highlight-label-settings");
       const marks = highlightedLabel.querySelectorAll("mark");
@@ -217,7 +211,7 @@ await describe("CommandPalette", async () => {
       assert.equal(marks[0]?.textContent, "Set");
 
       // Empty state with clear search button
-      triggerInputChange("zzzz-no-match");
+      typeQuery(input, "zzzz-no-match");
 
       const emptyBox = view.getByTestId("cmd-rich-empty");
       assert.ok(emptyBox.textContent.includes('No commands match "zzzz-no-match"'));
@@ -328,6 +322,37 @@ await describe("CommandPalette", async () => {
         files?.compareDocumentPosition(view.getByTestId(testId)) ?? 0;
       assert.equal(order("cmd-item-save"), Node.DOCUMENT_POSITION_PRECEDING);
       assert.equal(order("cmd-item-open"), Node.DOCUMENT_POSITION_FOLLOWING);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("shows a group's header once in the results of a search, also with a recent row", () => {
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(CommandPalette, {
+          open: true,
+          portalDisabled: true,
+          items: [
+            { id: "save", label: "Save file", group: "Files" },
+            { id: "sort", label: "Save files as", group: "Files" },
+            { id: "theme", label: "Switch theme", group: "View" },
+          ],
+          recentIds: ["save"],
+          testId: "cmd",
+        }),
+      ),
+    );
+    try {
+      typeQuery(view.getByTestId("cmd-input"), "save");
+      const headers = [...view.container.querySelectorAll("[data-testid^='cmd-group-']")];
+      assert.deepEqual(
+        headers.map((header) => header.textContent),
+        ["Files"],
+      );
+      assert.equal(view.queryAll("[role='option']").length, 2);
     } finally {
       view.unmount();
     }
