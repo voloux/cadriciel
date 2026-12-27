@@ -34,14 +34,21 @@ export class TextInputPrimitiveController extends BaseController<
    * colors. The stylesheet of the provider keeps its text in `--vx-field-ink` instead.
    */
   static resolveWebStyle(style: PrimitiveStyle | undefined): CSSProperties {
-    // Safari does not let people type where the text of a container cannot be selected.
-    const selectable: CSSProperties = { userSelect: "text", WebkitUserSelect: "text" };
+    const base: CSSProperties = {
+      // Safari does not let people type where the text of a container cannot be selected.
+      userSelect: "text",
+      WebkitUserSelect: "text",
+      // Browsers reset these in form controls, but typed text is to look like the text around it.
+      fontWeight: "inherit",
+      fontVariantNumeric: "inherit",
+      fontOpticalSizing: "inherit",
+    };
     if (style === undefined) {
-      return selectable;
+      return base;
     }
     const resolved = WebStyleNormalizer.normalize(style);
     return {
-      ...selectable,
+      ...base,
       ...resolved,
       ...(resolved.color === undefined ? undefined : { "--vx-field-ink": resolved.color }),
     };

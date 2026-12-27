@@ -220,6 +220,19 @@ await describe("TextInputPrimitive", async () => {
     assert.equal(TextInputPrimitiveController.resolveWebStyle({ fontSize: 14 }).fontSize, 14);
   });
 
+  await it("shows typed text in the weight and with the digits of the text around it", () => {
+    const plain = TextInputPrimitiveController.resolveWebFieldStyle(undefined);
+    assert.equal(plain.fontWeight, "inherit");
+    assert.equal(plain.fontVariantNumeric, "inherit");
+    assert.equal(plain.fontOpticalSizing, "inherit");
+    const styled = TextInputPrimitiveController.resolveWebFieldStyle({
+      fontWeight: 600,
+      fontVariantNumeric: "tabular-nums",
+    });
+    assert.equal(styled.fontWeight, 600);
+    assert.equal(styled.fontVariantNumeric, "tabular-nums");
+  });
+
   await it("lets the stylesheet put a font before the one of the system for the dots of a password", () => {
     const { resolveWebSecretStyle } = TextInputPrimitiveController;
     assert.equal(
