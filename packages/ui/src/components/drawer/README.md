@@ -52,6 +52,7 @@ _Source: `packages/ui/src/components/drawer/types/drawer_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `DrawerModel`, behavior in `DrawerController`, and style resolution in `DrawerLayoutStyleResolver` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.defaults.sheet`, `config.interaction.gestures`, `config.interaction.resizing`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="separator"`.
+- **Configuration integration:** Reads `config.defaults.sheet`, `config.interaction.gestures`, `config.interaction.resizing`, `config.layout.safeArea`, `config.layout.zIndex`, `config.motion.reducedMotion`, `config.typography.fontFamily` from the active `VolouxProvider` context.
+- **Layout:** Paints up to the edges of the window and keeps its parts out of the notch. Longer content scrolls between the title and the footer. Sizes and margins in `style` size the drawer, every other style shapes its panel.
+- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="separator"`. Text that scrolls takes the focus, so that the arrow keys reach all of it.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

@@ -30,6 +30,7 @@ import {
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   IconSlot,
+  PanelSizeStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { ActionSheetController } from "../controllers/action_sheet_controller.js";
@@ -169,22 +170,20 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     [controller, focusedId, focusableRowIds, triggerSelectionTactile],
   );
 
-  const sheetContainerStyle: PrimitiveStyle = useMemo(() => {
+  const { frame: frameStyle, panel: sheetContainerStyle } = useMemo(() => {
+    const { frame, panel } = PanelSizeStyleResolver.split({
+      style,
+      own: { width: "100%", maxWidth: 440, maxHeight: "100dvh" },
+    });
     const base: PrimitiveStyle = {
       position: "relative",
-      width: "100%",
-      maxWidth: 440,
-      display: "flex",
-      flexDirection: "column",
+      ...PanelSizeStyleResolver.FRAME,
       gap: tokens.spacing["2"] ?? 8,
       paddingInline: tokens.spacing["3"] ?? 12,
       paddingBottom: tokens.spacing["3"] ?? 12,
       boxSizing: "border-box",
     };
-    if (style !== undefined) {
-      return { ...base, ...style };
-    }
-    return base;
+    return { frame, panel: { ...base, ...panel } };
   }, [tokens.spacing, style]);
 
   const handleBackdropPointerDown = useCallback((): void => {
@@ -276,6 +275,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
           flexDirection: "column",
           justifyContent: "flex-end",
           alignItems: "center",
+          // Even a sheet with many actions leaves room to press beside it.
+          paddingBlockStart: tokens.spacing["6"] ?? 24,
           paddingBlockEnd: keyboardHeight > 0 ? keyboardHeight : undefined,
           pointerEvents: presence.exitingProps.style?.pointerEvents,
         }}
@@ -302,9 +303,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
           restoreFocus
           style={{
             position: "relative",
-            width: "100%",
-            display: "flex",
-            justifyContent: "center",
+            ...PanelSizeStyleResolver.FRAME,
+            ...frameStyle,
             touchAction: swipe.touchAction,
           }}
           trapped
@@ -324,10 +324,8 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
               onPointerUp={swipe.handlers.onPointerUp}
               role="dialog"
               style={{
-                display: "flex",
-                flexDirection: "column",
+                ...PanelSizeStyleResolver.FRAME,
                 gap: tokens.spacing["2"] ?? 8,
-                width: "100%",
                 transform:
                   swipe.offsetPx !== 0
                     ? `translate3d(0, ${String(swipe.offsetPx)}px, 0)`
@@ -344,332 +342,333 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
               <SurfaceFrame
                 emphasis="soft"
                 radius={panelRadius}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  overflow: "hidden",
-                  width: "100%",
-                }}
+                style={{ ...PanelSizeStyleResolver.FRAME, overflow: "hidden" }}
                 tier="overlay"
                 tone="neutral"
               >
-                {hasHeader ? (
-                  <Box
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      textAlign: "center",
-                      gap: tokens.spacing["1"] ?? 4,
-                      paddingInline: tokens.spacing["4"] ?? 16,
-                      paddingBlock: tokens.spacing["3"] ?? 12,
-                      borderWidth: 0,
-                      borderBottomWidth: dividerWidth,
-                      borderStyle: "solid",
-                      borderBottomColor: schemeTokens.borderSubtle,
-                    }}
-                  >
-                    {title !== undefined ? (
-                      <TextPrimitive
-                        as="span"
-                        id={titleId}
-                        style={{
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                          fontSize: tokens.typography.sm.fontSize,
-                          lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                          fontWeight: FontWeightStyleResolver.resolve(
-                            config.typography.weights.semibold,
-                          ),
-                          color: schemeTokens.foreground,
-                        }}
-                      >
-                        {title}
-                      </TextPrimitive>
-                    ) : null}
-                    {message !== undefined ? (
-                      <TextPrimitive
-                        as="span"
-                        id={messageId}
-                        style={{
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                          fontSize: tokens.typography.xs.fontSize,
-                          lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
-                          color: schemeTokens.foregroundMuted,
-                        }}
-                      >
-                        {message}
-                      </TextPrimitive>
-                    ) : null}
-                  </Box>
-                ) : null}
-
-                {standardActions.length > 0 ? (
-                  <Box
-                    role="group"
-                    style={{ display: "flex", flexDirection: "column" }}
-                    testId={testId !== undefined ? `${testId}-standard-group` : undefined}
-                  >
-                    {standardActions.map((action, index) => (
-                      <StaggeredActionRow
-                        durationScale={config.motion.durationScale}
-                        index={index}
-                        key={action.id}
-                        reducedMotion={isMotionReduced}
-                      >
-                        <PressablePrimitive
-                          disabled={action.disabled === true}
-                          onBlur={() => {
-                            setFocusedId((prev) => (prev === action.id ? null : prev));
-                          }}
-                          onFocus={() => {
-                            setFocusedId(action.id);
-                            setFocusRingVisible(shouldShowFocusRing());
-                          }}
-                          onHoverIn={() => {
-                            if (action.disabled !== true) {
-                              setHoveredId(action.id);
-                            }
-                          }}
-                          onHoverOut={() => {
-                            setHoveredId((prev) => (prev === action.id ? null : prev));
-                            setPressedId((prev) => (prev === action.id ? null : prev));
-                          }}
-                          onPress={() => {
-                            handleActionPress(action);
-                          }}
-                          onPressIn={() => {
-                            if (action.disabled !== true) {
-                              setPressedId(action.id);
-                            }
-                          }}
-                          onPressOut={() => {
-                            setPressedId((prev) => (prev === action.id ? null : prev));
-                          }}
-                          ref={(node) => {
-                            registerRowRef(action.id, node);
-                          }}
+                <Box style={{ ...PanelSizeStyleResolver.FRAME, overflowY: "auto" }}>
+                  {hasHeader ? (
+                    <Box
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        textAlign: "center",
+                        gap: tokens.spacing["1"] ?? 4,
+                        paddingInline: tokens.spacing["4"] ?? 16,
+                        paddingBlock: tokens.spacing["3"] ?? 12,
+                        borderWidth: 0,
+                        borderBottomWidth: dividerWidth,
+                        borderStyle: "solid",
+                        borderBottomColor: schemeTokens.borderSubtle,
+                      }}
+                    >
+                      {title !== undefined ? (
+                        <TextPrimitive
+                          as="span"
+                          id={titleId}
                           style={{
-                            display: "flex",
-                            flexDirection: "row",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: tokens.spacing["2"] ?? 8,
-                            minHeight: 48,
-                            textAlign: "center",
-                            paddingInline: tokens.spacing["4"] ?? 16,
-                            paddingBlock: tokens.spacing["3"] ?? 12,
-                            borderWidth: 0,
-                            ...resolveRowCorners(
-                              !hasHeader && index === 0,
-                              destructiveActions.length === 0 &&
-                                index === standardActions.length - 1,
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                            fontSize: tokens.typography.sm.fontSize,
+                            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                            fontWeight: FontWeightStyleResolver.resolve(
+                              config.typography.weights.semibold,
                             ),
-                            borderTopWidth: index > 0 ? dividerWidth : 0,
-                            borderStyle: "solid",
-                            borderTopColor: schemeTokens.borderSubtle,
-                            backgroundColor: (() => {
-                              if (pressedId === action.id) {
-                                return TonalFillResolver.resolve(schemeTokens, "medium");
-                              }
-                              if (hoveredId === action.id) {
-                                return TonalFillResolver.resolve(schemeTokens);
-                              }
-                              return "transparent";
-                            })(),
-                            color: schemeTokens.ramps.brand.step11,
-                            outline: "none",
-                            boxShadow:
-                              focusRingVisible && focusedId === action.id
-                                ? SurfaceEffectsResolver.resolveInsetFocusRingShadow(
-                                    config.interaction.focusRing,
-                                    schemeTokens,
-                                  )
-                                : undefined,
-                            opacity:
-                              action.disabled === true ? config.interaction.disabledOpacity : 1,
-                            width: "100%",
-                            boxSizing: "border-box",
-                            transition: !isMotionReduced
-                              ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                              : undefined,
+                            color: schemeTokens.foreground,
                           }}
-                          testId={
-                            testId !== undefined ? `${testId}-action-${action.id}` : undefined
-                          }
-                          type="button"
                         >
-                          {action.icon !== undefined ? (
-                            <TextPrimitive
-                              as="span"
-                              style={{ display: "inline-flex", alignItems: "center" }}
-                            >
-                              <IconSlot
-                                icon={action.icon}
-                                size={TextScaleResolver.resolve(tokens, 18)}
-                              />
-                            </TextPrimitive>
-                          ) : null}
-                          <TextPrimitive
-                            as="span"
+                          {title}
+                        </TextPrimitive>
+                      ) : null}
+                      {message !== undefined ? (
+                        <TextPrimitive
+                          as="span"
+                          id={messageId}
+                          style={{
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                            fontSize: tokens.typography.xs.fontSize,
+                            lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
+                            color: schemeTokens.foregroundMuted,
+                          }}
+                        >
+                          {message}
+                        </TextPrimitive>
+                      ) : null}
+                    </Box>
+                  ) : null}
+
+                  {standardActions.length > 0 ? (
+                    <Box
+                      role="group"
+                      style={{ display: "flex", flexDirection: "column" }}
+                      testId={testId !== undefined ? `${testId}-standard-group` : undefined}
+                    >
+                      {standardActions.map((action, index) => (
+                        <StaggeredActionRow
+                          durationScale={config.motion.durationScale}
+                          index={index}
+                          key={action.id}
+                          reducedMotion={isMotionReduced}
+                        >
+                          <PressablePrimitive
+                            disabled={action.disabled === true}
+                            onBlur={() => {
+                              setFocusedId((prev) => (prev === action.id ? null : prev));
+                            }}
+                            onFocus={() => {
+                              setFocusedId(action.id);
+                              setFocusRingVisible(shouldShowFocusRing());
+                            }}
+                            onHoverIn={() => {
+                              if (action.disabled !== true) {
+                                setHoveredId(action.id);
+                              }
+                            }}
+                            onHoverOut={() => {
+                              setHoveredId((prev) => (prev === action.id ? null : prev));
+                              setPressedId((prev) => (prev === action.id ? null : prev));
+                            }}
+                            onPress={() => {
+                              handleActionPress(action);
+                            }}
+                            onPressIn={() => {
+                              if (action.disabled !== true) {
+                                setPressedId(action.id);
+                              }
+                            }}
+                            onPressOut={() => {
+                              setPressedId((prev) => (prev === action.id ? null : prev));
+                            }}
+                            ref={(node) => {
+                              registerRowRef(action.id, node);
+                            }}
                             style={{
-                              fontFamily:
-                                config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                              fontSize: tokens.typography.md.fontSize,
-                              lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-                              fontWeight: FontWeightStyleResolver.resolve(
-                                config.typography.weights.medium,
+                              display: "flex",
+                              flexDirection: "row",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              gap: tokens.spacing["2"] ?? 8,
+                              minHeight: 48,
+                              textAlign: "center",
+                              paddingInline: tokens.spacing["4"] ?? 16,
+                              paddingBlock: tokens.spacing["3"] ?? 12,
+                              borderWidth: 0,
+                              ...resolveRowCorners(
+                                !hasHeader && index === 0,
+                                destructiveActions.length === 0 &&
+                                  index === standardActions.length - 1,
                               ),
+                              borderTopWidth: index > 0 ? dividerWidth : 0,
+                              borderStyle: "solid",
+                              borderTopColor: schemeTokens.borderSubtle,
+                              backgroundColor: (() => {
+                                if (pressedId === action.id) {
+                                  return TonalFillResolver.resolve(schemeTokens, "medium");
+                                }
+                                if (hoveredId === action.id) {
+                                  return TonalFillResolver.resolve(schemeTokens);
+                                }
+                                return "transparent";
+                              })(),
                               color: schemeTokens.ramps.brand.step11,
-                            }}
-                          >
-                            {action.label}
-                          </TextPrimitive>
-                        </PressablePrimitive>
-                      </StaggeredActionRow>
-                    ))}
-                  </Box>
-                ) : null}
-
-                {destructiveActions.length > 0 ? (
-                  <Box
-                    role="group"
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      borderWidth: 0,
-                      borderTopWidth: standardActions.length > 0 ? dividerWidth : 0,
-                      borderStyle: "solid",
-                      borderTopColor: schemeTokens.borderStrong,
-                    }}
-                    testId={testId !== undefined ? `${testId}-destructive-group` : undefined}
-                  >
-                    {destructiveActions.map((action, index) => (
-                      <StaggeredActionRow
-                        durationScale={config.motion.durationScale}
-                        index={standardActions.length + index}
-                        key={action.id}
-                        reducedMotion={isMotionReduced}
-                      >
-                        <PressablePrimitive
-                          disabled={action.disabled === true}
-                          onBlur={() => {
-                            setFocusedId((prev) => (prev === action.id ? null : prev));
-                          }}
-                          onFocus={() => {
-                            setFocusedId(action.id);
-                            setFocusRingVisible(shouldShowFocusRing());
-                          }}
-                          onHoverIn={() => {
-                            if (action.disabled !== true) {
-                              setHoveredId(action.id);
-                            }
-                          }}
-                          onHoverOut={() => {
-                            setHoveredId((prev) => (prev === action.id ? null : prev));
-                            setPressedId((prev) => (prev === action.id ? null : prev));
-                          }}
-                          onPress={() => {
-                            handleActionPress(action);
-                          }}
-                          onPressIn={() => {
-                            if (action.disabled !== true) {
-                              setPressedId(action.id);
-                            }
-                          }}
-                          onPressOut={() => {
-                            setPressedId((prev) => (prev === action.id ? null : prev));
-                          }}
-                          ref={(node) => {
-                            registerRowRef(action.id, node);
-                          }}
-                          style={{
-                            display: "flex",
-                            flexDirection: "row",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: tokens.spacing["2"] ?? 8,
-                            minHeight: 48,
-                            textAlign: "center",
-                            paddingInline: tokens.spacing["4"] ?? 16,
-                            paddingBlock: tokens.spacing["3"] ?? 12,
-                            borderWidth: 0,
-                            ...resolveRowCorners(
-                              !hasHeader && standardActions.length === 0 && index === 0,
-                              index === destructiveActions.length - 1,
-                            ),
-                            borderTopWidth: index > 0 ? dividerWidth : 0,
-                            borderStyle: "solid",
-                            borderTopColor: schemeTokens.borderSubtle,
-                            backgroundColor: (() => {
-                              if (pressedId === action.id) {
-                                return schemeTokens.ramps.danger.step4;
-                              }
-                              if (hoveredId === action.id) {
-                                return schemeTokens.ramps.danger.step3;
-                              }
-                              return "transparent";
-                            })(),
-                            color: schemeTokens.ramps.danger.step11,
-                            outline: "none",
-                            boxShadow:
-                              focusRingVisible && focusedId === action.id
-                                ? SurfaceEffectsResolver.resolveInsetFocusRingShadow(
-                                    config.interaction.focusRing,
-                                    schemeTokens,
-                                  )
+                              outline: "none",
+                              boxShadow:
+                                focusRingVisible && focusedId === action.id
+                                  ? SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+                                      config.interaction.focusRing,
+                                      schemeTokens,
+                                    )
+                                  : undefined,
+                              opacity:
+                                action.disabled === true ? config.interaction.disabledOpacity : 1,
+                              width: "100%",
+                              boxSizing: "border-box",
+                              transition: !isMotionReduced
+                                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                                 : undefined,
-                            opacity:
-                              action.disabled === true ? config.interaction.disabledOpacity : 1,
-                            width: "100%",
-                            boxSizing: "border-box",
-                            transition: !isMotionReduced
-                              ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
-                              : undefined,
-                          }}
-                          testId={
-                            testId !== undefined ? `${testId}-action-${action.id}` : undefined
-                          }
-                          type="button"
-                        >
-                          {action.icon !== undefined ? (
+                            }}
+                            testId={
+                              testId !== undefined ? `${testId}-action-${action.id}` : undefined
+                            }
+                            type="button"
+                          >
+                            {action.icon !== undefined ? (
+                              <TextPrimitive
+                                as="span"
+                                style={{ display: "inline-flex", alignItems: "center" }}
+                              >
+                                <IconSlot
+                                  icon={action.icon}
+                                  size={TextScaleResolver.resolve(tokens, 18)}
+                                />
+                              </TextPrimitive>
+                            ) : null}
                             <TextPrimitive
                               as="span"
-                              style={{ display: "inline-flex", alignItems: "center" }}
+                              style={{
+                                fontFamily:
+                                  config.typography.fontFamily[config.typography.roles.ui].join(
+                                    ", ",
+                                  ),
+                                fontSize: tokens.typography.md.fontSize,
+                                lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                                fontWeight: FontWeightStyleResolver.resolve(
+                                  config.typography.weights.medium,
+                                ),
+                                color: schemeTokens.ramps.brand.step11,
+                              }}
                             >
-                              <IconSlot
-                                icon={action.icon}
-                                size={TextScaleResolver.resolve(tokens, 18)}
-                              />
+                              {action.label}
                             </TextPrimitive>
-                          ) : null}
-                          <TextPrimitive
-                            as="span"
-                            style={{
-                              fontFamily:
-                                config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                              fontSize: tokens.typography.md.fontSize,
-                              lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
-                              fontWeight: FontWeightStyleResolver.resolve(
-                                config.typography.weights.semibold,
-                              ),
-                              color: schemeTokens.ramps.danger.step11,
+                          </PressablePrimitive>
+                        </StaggeredActionRow>
+                      ))}
+                    </Box>
+                  ) : null}
+
+                  {destructiveActions.length > 0 ? (
+                    <Box
+                      role="group"
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        borderWidth: 0,
+                        borderTopWidth: standardActions.length > 0 ? dividerWidth : 0,
+                        borderStyle: "solid",
+                        borderTopColor: schemeTokens.borderStrong,
+                      }}
+                      testId={testId !== undefined ? `${testId}-destructive-group` : undefined}
+                    >
+                      {destructiveActions.map((action, index) => (
+                        <StaggeredActionRow
+                          durationScale={config.motion.durationScale}
+                          index={standardActions.length + index}
+                          key={action.id}
+                          reducedMotion={isMotionReduced}
+                        >
+                          <PressablePrimitive
+                            disabled={action.disabled === true}
+                            onBlur={() => {
+                              setFocusedId((prev) => (prev === action.id ? null : prev));
                             }}
+                            onFocus={() => {
+                              setFocusedId(action.id);
+                              setFocusRingVisible(shouldShowFocusRing());
+                            }}
+                            onHoverIn={() => {
+                              if (action.disabled !== true) {
+                                setHoveredId(action.id);
+                              }
+                            }}
+                            onHoverOut={() => {
+                              setHoveredId((prev) => (prev === action.id ? null : prev));
+                              setPressedId((prev) => (prev === action.id ? null : prev));
+                            }}
+                            onPress={() => {
+                              handleActionPress(action);
+                            }}
+                            onPressIn={() => {
+                              if (action.disabled !== true) {
+                                setPressedId(action.id);
+                              }
+                            }}
+                            onPressOut={() => {
+                              setPressedId((prev) => (prev === action.id ? null : prev));
+                            }}
+                            ref={(node) => {
+                              registerRowRef(action.id, node);
+                            }}
+                            style={{
+                              display: "flex",
+                              flexDirection: "row",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              gap: tokens.spacing["2"] ?? 8,
+                              minHeight: 48,
+                              textAlign: "center",
+                              paddingInline: tokens.spacing["4"] ?? 16,
+                              paddingBlock: tokens.spacing["3"] ?? 12,
+                              borderWidth: 0,
+                              ...resolveRowCorners(
+                                !hasHeader && standardActions.length === 0 && index === 0,
+                                index === destructiveActions.length - 1,
+                              ),
+                              borderTopWidth: index > 0 ? dividerWidth : 0,
+                              borderStyle: "solid",
+                              borderTopColor: schemeTokens.borderSubtle,
+                              backgroundColor: (() => {
+                                if (pressedId === action.id) {
+                                  return schemeTokens.ramps.danger.step4;
+                                }
+                                if (hoveredId === action.id) {
+                                  return schemeTokens.ramps.danger.step3;
+                                }
+                                return "transparent";
+                              })(),
+                              color: schemeTokens.ramps.danger.step11,
+                              outline: "none",
+                              boxShadow:
+                                focusRingVisible && focusedId === action.id
+                                  ? SurfaceEffectsResolver.resolveInsetFocusRingShadow(
+                                      config.interaction.focusRing,
+                                      schemeTokens,
+                                    )
+                                  : undefined,
+                              opacity:
+                                action.disabled === true ? config.interaction.disabledOpacity : 1,
+                              width: "100%",
+                              boxSizing: "border-box",
+                              transition: !isMotionReduced
+                                ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
+                                : undefined,
+                            }}
+                            testId={
+                              testId !== undefined ? `${testId}-action-${action.id}` : undefined
+                            }
+                            type="button"
                           >
-                            {action.label}
-                          </TextPrimitive>
-                        </PressablePrimitive>
-                      </StaggeredActionRow>
-                    ))}
-                  </Box>
-                ) : null}
+                            {action.icon !== undefined ? (
+                              <TextPrimitive
+                                as="span"
+                                style={{ display: "inline-flex", alignItems: "center" }}
+                              >
+                                <IconSlot
+                                  icon={action.icon}
+                                  size={TextScaleResolver.resolve(tokens, 18)}
+                                />
+                              </TextPrimitive>
+                            ) : null}
+                            <TextPrimitive
+                              as="span"
+                              style={{
+                                fontFamily:
+                                  config.typography.fontFamily[config.typography.roles.ui].join(
+                                    ", ",
+                                  ),
+                                fontSize: tokens.typography.md.fontSize,
+                                lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                                fontWeight: FontWeightStyleResolver.resolve(
+                                  config.typography.weights.semibold,
+                                ),
+                                color: schemeTokens.ramps.danger.step11,
+                              }}
+                            >
+                              {action.label}
+                            </TextPrimitive>
+                          </PressablePrimitive>
+                        </StaggeredActionRow>
+                      ))}
+                    </Box>
+                  ) : null}
+                </Box>
               </SurfaceFrame>
 
               <SurfaceFrame
                 emphasis="soft"
                 radius={panelRadius}
-                style={{ display: "flex", overflow: "hidden", width: "100%" }}
+                style={{ display: "flex", flexShrink: 0, overflow: "hidden", width: "100%" }}
                 tier="overlay"
                 tone="neutral"
               >

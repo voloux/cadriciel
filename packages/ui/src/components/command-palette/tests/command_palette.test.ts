@@ -57,6 +57,26 @@ function typeQuery(input: HTMLElement, query: string): void {
   });
 }
 
+const openPalette = (): ReturnType<typeof createElement> =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(CommandPalette, {
+      open: true,
+      testId: "palette",
+      items: [{ id: "home", label: "Go home" }],
+    }),
+  );
+
+/** What stands below the results of `openPalette`, and the room that is left below the panel. */
+function readBottom(): { readonly hasHints: boolean; readonly padding: string | undefined } {
+  const overlay = document.querySelector('[data-testid="palette-overlay"]');
+  return {
+    hasHints: document.querySelector('[data-testid="palette-footer"]') !== null,
+    padding: overlay instanceof HTMLElement ? overlay.style.paddingBottom : undefined,
+  };
+}
+
 await describe("CommandPalette", async () => {
   await it("supports keyboard navigation, nested sub-page stack, Backspace pop, and selection", () => {
     const selectedIds: string[] = [];
@@ -250,6 +270,31 @@ await describe("CommandPalette", async () => {
       assert.ok(view.query('[data-testid="cmd-reset-item-new-file"]') !== null);
     } finally {
       view.unmount();
+    }
+  });
+
+  await it("ends above an open keyboard, without the hints for its keys", () => {
+    const tree = DomTestController.renderWeb(createElement("main"));
+    try {
+      tree.rerender(openPalette());
+      assert.deepEqual(readBottom(), { hasHints: true, padding: "16px" });
+
+      tree.rerender(createElement("main"));
+      const viewport = Object.assign(new EventTarget(), {
+        height: (document.defaultView?.innerHeight ?? 0) - 300,
+        offsetTop: 0,
+        scale: 1,
+      });
+      for (const target of [globalThis, document.defaultView]) {
+        Object.assign(target ?? {}, { visualViewport: viewport });
+      }
+      tree.rerender(openPalette());
+      assert.deepEqual(readBottom(), { hasHints: false, padding: "316px" });
+    } finally {
+      for (const target of [globalThis, document.defaultView]) {
+        Reflect.deleteProperty(target ?? {}, "visualViewport");
+      }
+      tree.unmount();
     }
   });
 

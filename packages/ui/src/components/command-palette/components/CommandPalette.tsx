@@ -21,6 +21,7 @@ import {
   PressablePrimitive,
   TextInputPrimitive,
   TextPrimitive,
+  useKeyboardHeight,
 } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
@@ -44,6 +45,7 @@ import {
   DomInteractionController,
   FieldPressController,
   IconSlot,
+  PanelSizeStyleResolver,
   UiLabelStyleResolver,
   toIdPart,
 } from "../../../shared/index.js";
@@ -67,6 +69,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
   const scheme = useColorScheme();
   const { reducedTransparency } = useVolouxContext();
   const { messages } = useVolouxMessages();
+  const keyboardHeight = useKeyboardHeight();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
   const schemeTokens = tokens[scheme];
@@ -238,16 +241,19 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     [config, schemeTokens, reducedTransparency],
   );
 
-  const { animation: dialogAnimation, ...dialogStyle } = useMemo(
+  const windowMargin = (tokens.spacing["4"] ?? 16) + keyboardHeight;
+  const { frame: frameStyle, panel: panelStyle } = useMemo(
     () =>
-      CommandPaletteStyleResolver.resolveDialogStyle({
+      CommandPaletteStyleResolver.resolvePanelStyles({
         fontFamily,
         isMotionReduced,
         isExiting,
+        bottom: windowMargin,
         style: props.style,
       }),
-    [fontFamily, isMotionReduced, isExiting, props.style],
+    [fontFamily, isMotionReduced, isExiting, props.style, windowMargin],
   );
+  const hasGivenHeight = props.style?.height !== undefined || props.style?.maxHeight !== undefined;
 
   if (!presence.isMounted) {
     return null;
@@ -292,7 +298,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
           display: "flex",
           alignItems: "flex-start",
           justifyContent: "center",
-          paddingTop: 72,
+          paddingTop: CommandPaletteStyleResolver.TOP,
+          paddingBottom: windowMargin,
           paddingInline: tokens.spacing["4"] ?? 16,
           zIndex: config.layout.zIndex.modal,
           pointerEvents: presence.exitingProps.style?.pointerEvents,
@@ -319,7 +326,13 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
           autoFocus
           onEscapeKeyDown={isOpen ? handleEscapeClose : undefined}
           restoreFocus
-          style={{ position: "relative", width: "100%", maxWidth: 560, zIndex: 1 }}
+          style={{
+            position: "relative",
+            zIndex: 1,
+            ...PanelSizeStyleResolver.FRAME,
+            maxHeight: "100%",
+            ...frameStyle,
+          }}
           trapped={isOpen}
         >
           <Box
@@ -343,8 +356,8 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
             ref={composeRefs(props.ref, panelRef)}
             role="dialog"
             style={{
+              ...PanelSizeStyleResolver.FRAME,
               touchAction: swipe.touchAction,
-              ...dialogStyle,
               transform:
                 swipe.offsetPx !== 0 ? `translate3d(0, ${String(swipe.offsetPx)}px, 0)` : undefined,
               transition:
@@ -363,12 +376,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 tokens.radii.lg,
               )}
               ref={FieldPressController.observe}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                overflow: "hidden",
-                animation: dialogAnimation,
-              }}
+              style={panelStyle}
               tier="floating"
               tone="neutral"
             >
@@ -377,6 +385,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   display: "flex",
                   flexDirection: "row",
                   alignItems: "center",
+                  flexShrink: 0,
                   gap: tokens.spacing["2"] ?? 8,
                   paddingInline: tokens.spacing["3.5"] ?? 14,
                   paddingBlock: tokens.spacing["2.5"] ?? 10,
@@ -512,7 +521,10 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                   flexDirection: "column",
                   gap: tokens.spacing["0.5"] ?? 2,
                   padding: tokens.spacing["1.5"] ?? 6,
-                  maxHeight: 320,
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  minHeight: 0,
+                  maxHeight: hasGivenHeight ? undefined : 320,
                   overflowY: "auto",
                   animation: pageAnimation,
                 }}
@@ -897,82 +909,86 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                 )}
               </Box>
 
-              <Box
-                style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: tokens.spacing["3"] ?? 12,
-                  paddingInline: tokens.spacing["3.5"] ?? 14,
-                  paddingBlock: tokens.spacing["2"] ?? 8,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                }}
-                testId={props.testId !== undefined ? `${props.testId}-footer` : undefined}
-              >
+              {/* The keys that it explains are missing while the keyboard of a phone is open. */}
+              {keyboardHeight > 0 ? null : (
                 <Box
                   style={{
-                    display: "inline-flex",
+                    display: "flex",
                     flexDirection: "row",
+                    flexShrink: 0,
                     alignItems: "center",
-                    gap: tokens.spacing["1.5"] ?? 6,
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: tokens.spacing["3"] ?? 12,
+                    paddingInline: tokens.spacing["3.5"] ?? 14,
+                    paddingBlock: tokens.spacing["2"] ?? 8,
+                    borderWidth: 0,
+                    backgroundColor: "transparent",
                   }}
+                  testId={props.testId !== undefined ? `${props.testId}-footer` : undefined}
                 >
-                  <Kbd keys={["↑", "↓"]} size="xs" />
-                  <TextPrimitive
-                    as="span"
+                  <Box
                     style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      color: schemeTokens.foregroundMuted,
+                      display: "inline-flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: tokens.spacing["1.5"] ?? 6,
                     }}
                   >
-                    {messages.navigate}
-                  </TextPrimitive>
-                </Box>
-                <Box
-                  style={{
-                    display: "inline-flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: tokens.spacing["1.5"] ?? 6,
-                  }}
-                >
-                  <Kbd keys={["↵"]} size="xs" />
-                  <TextPrimitive
-                    as="span"
+                    <Kbd keys={["↑", "↓"]} size="xs" />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        color: schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {messages.navigate}
+                    </TextPrimitive>
+                  </Box>
+                  <Box
                     style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      color: schemeTokens.foregroundMuted,
+                      display: "inline-flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: tokens.spacing["1.5"] ?? 6,
                     }}
                   >
-                    {messages.select}
-                  </TextPrimitive>
-                </Box>
-                <Box
-                  style={{
-                    display: "inline-flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: tokens.spacing["1.5"] ?? 6,
-                  }}
-                >
-                  <Kbd keys={["Esc"]} size="xs" />
-                  <TextPrimitive
-                    as="span"
+                    <Kbd keys={["↵"]} size="xs" />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        color: schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {messages.select}
+                    </TextPrimitive>
+                  </Box>
+                  <Box
                     style={{
-                      fontFamily,
-                      fontSize: tokens.typography.xs.fontSize,
-                      color: schemeTokens.foregroundMuted,
+                      display: "inline-flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: tokens.spacing["1.5"] ?? 6,
                     }}
                   >
-                    {messages.close}
-                  </TextPrimitive>
+                    <Kbd keys={["Esc"]} size="xs" />
+                    <TextPrimitive
+                      as="span"
+                      style={{
+                        fontFamily,
+                        fontSize: tokens.typography.xs.fontSize,
+                        color: schemeTokens.foregroundMuted,
+                      }}
+                    >
+                      {messages.close}
+                    </TextPrimitive>
+                  </Box>
                 </Box>
-              </Box>
+              )}
             </SurfaceFrame>
           </Box>
         </FocusScopePrimitive>

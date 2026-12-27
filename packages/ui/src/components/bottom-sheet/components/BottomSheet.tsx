@@ -28,6 +28,8 @@ import {
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
+  PanelContent,
+  PanelSizeStyleResolver,
   SurfaceEffectsResolver,
   SwipeGestureController,
 } from "../../../shared/index.js";
@@ -196,11 +198,19 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     [controller],
   );
 
-  const panelStyle: PrimitiveStyle = useMemo(() => {
+  const panelPadding = tokens.spacing["5"] ?? 20;
+  const { frame: frameStyle, panel: panelStyle } = useMemo(() => {
+    const { frame, panel } = PanelSizeStyleResolver.split({
+      style: props.style,
+      own: {
+        width: "100%",
+        maxWidth: 640,
+        height: `${String(Math.round(activeDetent * 100))}dvh`,
+        maxHeight: keyboard > 0 ? `calc(95dvh - ${String(keyboard)}px)` : "95dvh",
+      },
+    });
     const base: PrimitiveStyle = {
       width: "100%",
-      height: `${String(Math.round(activeDetent * 100))}vh`,
-      maxHeight: "95vh",
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["3"] ?? 12,
@@ -218,11 +228,16 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
           ? "none"
           : "height var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [activeDetent, state.isDragging, isMotionReduced, schemeTokens, tokens, props.style]);
+    return { frame, panel: { ...base, ...panel } };
+  }, [
+    activeDetent,
+    isMotionReduced,
+    keyboard,
+    props.style,
+    schemeTokens,
+    state.isDragging,
+    tokens,
+  ]);
 
   const backdropBlurStyle = useMemo(
     () =>
@@ -286,8 +301,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
           onEscapeKeyDown={isOpen ? handleEscape : undefined}
           restoreFocus
           style={{
-            width: "100%",
-            maxWidth: 640,
+            ...frameStyle,
             outline: "none",
             touchAction: gesturesConfig.enabled
               ? SwipeGestureController.resolveTouchAction("vertical")
@@ -319,7 +333,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
             >
               <SurfaceFrame
                 emphasis="soft"
-                padding={tokens.spacing["5"] ?? 20}
+                padding={panelPadding}
                 radius={ComponentTokenOverrideResolver.resolveRadius(
                   tokens,
                   "modalRadius",
@@ -431,18 +445,21 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
                   </Box>
                 ) : null}
 
-                <Box
+                <PanelContent
+                  ariaLabelledBy={props.title !== undefined ? titleId : undefined}
+                  hasFooter={false}
+                  hasHeader
                   onLostPointerCapture={handlePointerCancel}
                   onPointerCancel={handlePointerCancel}
                   onPointerDown={handleContentPointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
+                  panelStyle={{ padding: panelPadding, ...panelStyle }}
                   ref={handleContentScrollRef}
-                  style={{ flex: 1, minHeight: 0, overflowY: "auto" }}
                   swipeDirections={gesturesConfig.enabled ? SHEET_SWIPE_DIRECTIONS : undefined}
                 >
                   <SafeAreaPrimitive edges={safeAreaEdges}>{props.children}</SafeAreaPrimitive>
-                </Box>
+                </PanelContent>
               </SurfaceFrame>
             </Box>
           </Box>

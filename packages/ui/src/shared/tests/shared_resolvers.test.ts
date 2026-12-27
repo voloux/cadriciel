@@ -26,11 +26,15 @@ import {
   LineNumberStyleResolver,
   MicroTextStyleResolver,
   OptionTypeaheadController,
+  PanelSizeStyleResolver,
   RatioFrameStyleResolver,
   RowHeightStyleResolver,
   SpacingValueResolver,
   SurfaceEffectsResolver,
 } from "../../../dist/shared/index.js";
+import { ScrollReachStyleResolver } from "../../../dist/shared/styles/scroll_reach_style_resolver.js";
+
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 /** An element of a row, `width` pixels wide. */
 function placeAt(left: number, width: number): { readonly getBoundingClientRect: () => object } {
@@ -73,6 +77,17 @@ function compileTestTokens(overrides?: {
     },
   });
   return TokenCompilerController.compile(config);
+}
+
+/** The box that scrolls below the header of a panel with a style, in a right-to-left page. */
+function reachIn(panelStyle: PrimitiveStyle, reach = 8): PrimitiveStyle {
+  return ScrollReachStyleResolver.resolve({
+    panelStyle,
+    hasHeader: true,
+    hasFooter: false,
+    reach,
+    direction: "rtl",
+  });
 }
 
 await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
@@ -492,6 +507,60 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
       width: "50%",
       maxWidth: "100%",
     });
+  });
+
+  await it("sizes the frame of a dialog, and the height of its panel", () => {
+    const own = { width: "100%", maxWidth: 540, maxHeight: "90dvh" };
+    const split = (style?: PrimitiveStyle): object => PanelSizeStyleResolver.split({ style, own });
+
+    assert.deepEqual(split(), {
+      frame: { width: "100%", maxWidth: 540 },
+      panel: { maxHeight: "90dvh" },
+    });
+    // A given width counts more than the one of the dialog, but not more than the window.
+    assert.deepEqual(split({ width: 700, color: "red" }), {
+      frame: { width: 700, maxWidth: "100%" },
+      panel: { maxHeight: "90dvh", color: "red" },
+    });
+    assert.deepEqual(split({ maxWidth: 800, margin: 30 }), {
+      frame: { margin: 30, width: "calc(100% - 30px - 30px)", maxWidth: 800 },
+      panel: { maxHeight: "90dvh" },
+    });
+    assert.deepEqual(split({ width: 700, maxWidth: 300, minWidth: 200 }), {
+      frame: { width: 300, minWidth: "min(200px, 100%)", maxWidth: "100%" },
+      panel: { maxHeight: "90dvh" },
+    });
+    assert.deepEqual(split({ height: 500, minHeight: "20rem", maxHeight: "none" }), {
+      frame: { width: "100%", maxWidth: 540 },
+      panel: { height: 500, minHeight: "min(20rem, 90dvh)", maxHeight: "90dvh" },
+    });
+    // The frame of a drawer is as high as the window, so its height belongs there too.
+    assert.deepEqual(
+      PanelSizeStyleResolver.split({
+        style: { height: 300, padding: 8 },
+        own: { width: 380, maxWidth: "100%", height: "100%", maxHeight: "100%" },
+        isFrameHigh: true,
+      }),
+      {
+        frame: { width: 380, maxWidth: "100%", height: 300, maxHeight: "100%" },
+        panel: { padding: 8 },
+      },
+    );
+  });
+
+  await it("lets a part that scrolls reach the edges of its panel", () => {
+    const padded = reachIn({ paddingInline: "1rem 24px", paddingBlock: 20, gap: 16 });
+    assert.deepEqual(
+      [padded.marginTop, padded.marginRight, padded.marginBottom, padded.marginLeft],
+      [-8, -16, -20, -24],
+    );
+    assert.deepEqual([padded.paddingTop, padded.scrollPaddingBottom], [8, 20]);
+    // Not farther than the gap to a header, and as far as a wide focus ring needs.
+    assert.equal(reachIn({ padding: 20, gap: 4 }).paddingTop, 4);
+    assert.equal(reachIn({ padding: 20, gap: 16 }, 12).paddingTop, 12);
+    // Only the browser knows how long this one is, so the ring gets the room that it needs.
+    assert.equal(reachIn({ padding: "5vw", gap: 16 }).paddingLeft, 8);
+    assert.equal(reachIn({}).paddingLeft, 0);
   });
 
   await it("folds the margins of a row along with it", () => {

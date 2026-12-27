@@ -8,6 +8,7 @@ import {
   FocusScopePrimitive,
   Icon,
   PortalPrimitive,
+  SafeAreaPrimitive,
   TextPrimitive,
   useKeyboardHeight,
 } from "@voloux/ui/primitives";
@@ -27,10 +28,13 @@ import { useResizeHandle } from "../../../hooks/use-resize-handle/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
+  AdaptivePresentationController,
   BorderStyleResolver,
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
+  PanelContent,
+  PanelSizeStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { DrawerController } from "../controllers/drawer_controller.js";
@@ -39,7 +43,7 @@ import { DrawerLayoutStyleResolver } from "../styles/drawer_layout_style_resolve
 import type { ReactElement } from "react";
 
 import type { DisclosureState } from "@voloux/ui/core";
-import type { PrimitiveStyle } from "@voloux/ui/primitives";
+import type { PrimitiveStyle, SafeAreaEdge } from "@voloux/ui/primitives";
 
 import type { DrawerPointerEvent } from "../types/drawer_pointer_event.js";
 import type { DrawerProps } from "../types/drawer_props.js";
@@ -113,15 +117,10 @@ export function Drawer(props: DrawerProps): ReactElement | null {
   );
 
   const isHorizontalDrawer = layout.physicalSide === "left" || layout.physicalSide === "right";
-  const defaultDimension = useMemo((): number => {
-    if (isHorizontalDrawer && typeof layout.width === "number") {
-      return layout.width;
-    }
-    if (!isHorizontalDrawer && typeof layout.height === "number") {
-      return layout.height;
-    }
-    return 380;
-  }, [isHorizontalDrawer, layout.height, layout.width]);
+  const dimensions = isHorizontalDrawer
+    ? [props.style?.width, layout.width]
+    : [props.style?.height, layout.height];
+  const defaultDimension = dimensions.find((dimension) => typeof dimension === "number") ?? 380;
 
   const minSize = props.minSize ?? 220;
   const maxSize = props.maxSize ?? 720;
@@ -215,7 +214,22 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     [controller],
   );
 
-  const panelStyle: PrimitiveStyle = useMemo(() => {
+  const { frame: frameStyle, panel: panelStyle } = useMemo(() => {
+    const dimension = isHorizontalDrawer ? "width" : "height";
+    const { frame, panel } = PanelSizeStyleResolver.split({
+      // The visitor's own size counts most.
+      style:
+        resizable && customSize !== null
+          ? { ...props.style, [dimension]: customSize }
+          : props.style,
+      own: {
+        width: layout.width,
+        maxWidth: "100%",
+        height: layout.height,
+        maxHeight: keyboardHeight > 0 ? `calc(100dvh - ${String(keyboardHeight)}px)` : "100dvh",
+      },
+      isFrameHigh: true,
+    });
     // The line runs along the edge that faces the page.
     const edge = ({ left: "Right", right: "Left", top: "Bottom", bottom: "Top" } as const)[
       layout.physicalSide
@@ -234,11 +248,17 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       ),
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [layout.physicalSide, schemeTokens, tokens, props.style]);
+    return { frame, panel: { ...base, ...panel } };
+  }, [
+    customSize,
+    isHorizontalDrawer,
+    keyboardHeight,
+    layout,
+    props.style,
+    resizable,
+    schemeTokens,
+    tokens,
+  ]);
 
   const shouldBlurBackdrop = props.backdropBlur ?? config.defaults.sheet.backdropBlur;
   const backdropBlurStyle = useMemo(
@@ -250,9 +270,6 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       }),
     [schemeTokens.scrim, shouldBlurBackdrop, reducedTransparency],
   );
-
-  const resolvedWidth = isHorizontalDrawer && resizable ? currentDimension : layout.width;
-  const resolvedHeight = !isHorizontalDrawer && resizable ? currentDimension : layout.height;
 
   const swipeTransform = useMemo((): string | undefined => {
     if (!swipe.isSwiping && swipe.offsetPx === 0) {
@@ -325,6 +342,19 @@ export function Drawer(props: DrawerProps): ReactElement | null {
       : "vx-fade-in var(--vx-motion-duration-base) var(--vx-motion-ease-enter)";
   }
 
+  const hasHeader = props.title !== undefined || showCloseButton;
+  const panelPadding = tokens.spacing["5"] ?? 20;
+  const { surface: surfaceStyle, parts: partsStyle } =
+    DrawerLayoutStyleResolver.splitPanel(panelStyle);
+  let safeAreaEdges: readonly SafeAreaEdge[] | undefined = [];
+  if (config.layout.safeArea !== "none") {
+    // React Native measures by itself which edges a panel touches.
+    safeAreaEdges =
+      AdaptivePresentationController.getClientPlatformKindSnapshot() === "native"
+        ? undefined
+        : DrawerLayoutStyleResolver.resolveSafeAreaEdges(layout.physicalSide, size);
+  }
+
   return (
     <PortalPrimitive
       disabled={props.portalDisabled}
@@ -360,15 +390,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
           initialFocusRef={props.initialFocusRef}
           onEscapeKeyDown={isOpen ? handleEscape : undefined}
           restoreFocus
-          style={{
-            position: "relative",
-            width: resolvedWidth,
-            maxWidth: "100vw",
-            height: resolvedHeight,
-            maxHeight: keyboardHeight > 0 ? `calc(100dvh - ${String(keyboardHeight)}px)` : "100dvh",
-            display: "flex",
-            outline: "none",
-          }}
+          style={{ position: "relative", display: "flex", outline: "none", ...frameStyle }}
           testId={props.testId !== undefined ? `${props.testId}-focus-scope` : undefined}
           trapped
         >
@@ -508,125 +530,125 @@ export function Drawer(props: DrawerProps): ReactElement | null {
             ) : null}
             <SurfaceFrame
               emphasis="soft"
-              padding={tokens.spacing["5"] ?? 20}
+              padding={panelPadding}
               radius={0}
-              style={panelStyle}
+              style={surfaceStyle}
               tier="overlay"
               tone="neutral"
             >
-              {props.title !== undefined || showCloseButton ? (
-                <Box
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "flex-start",
-                    justifyContent: "space-between",
-                    gap: tokens.spacing["3"] ?? 12,
-                    flexShrink: 0,
-                  }}
-                >
+              <SafeAreaPrimitive edges={safeAreaEdges} style={partsStyle}>
+                {hasHeader ? (
                   <Box
                     style={{
                       display: "flex",
-                      flexDirection: "column",
-                      gap: tokens.spacing["1"] ?? 4,
-                      flex: 1,
+                      flexDirection: "row",
+                      alignItems: "flex-start",
+                      justifyContent: "space-between",
+                      gap: tokens.spacing["3"] ?? 12,
+                      flexShrink: 0,
                     }}
                   >
-                    {props.title !== undefined ? (
-                      <TextPrimitive
-                        as="h2"
-                        id={titleId}
+                    <Box
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: tokens.spacing["1"] ?? 4,
+                        flex: 1,
+                      }}
+                    >
+                      {props.title !== undefined ? (
+                        <TextPrimitive
+                          as="h2"
+                          id={titleId}
+                          style={{
+                            margin: 0,
+                            ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
+                            fontWeight: FontWeightStyleResolver.resolve(
+                              config.typography.weights.semibold,
+                            ),
+                            color: schemeTokens.foreground,
+                          }}
+                        >
+                          {props.title}
+                        </TextPrimitive>
+                      ) : null}
+                      {props.description !== undefined ? (
+                        <TextPrimitive
+                          as="p"
+                          id={descriptionId}
+                          style={{
+                            margin: 0,
+                            fontFamily:
+                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                            fontSize: tokens.typography.sm.fontSize,
+                            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                            color: schemeTokens.foregroundMuted,
+                            textWrap: config.typography.textWrapBody,
+                          }}
+                        >
+                          {props.description}
+                        </TextPrimitive>
+                      ) : null}
+                    </Box>
+                    {showCloseButton ? (
+                      <InteractiveSurface
+                        accessibilityLabel={messages.close}
+                        accessibilityRole="button"
+                        emphasis="ghost"
+                        expandHitTarget
+                        onPress={handleClose}
+                        radius={ButtonRadiusResolver.resolve(tokens, "sm")}
                         style={{
-                          margin: 0,
-                          ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
-                          fontWeight: FontWeightStyleResolver.resolve(
-                            config.typography.weights.semibold,
-                          ),
-                          color: schemeTokens.foreground,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: TextScaleResolver.resolveRoom(tokens, 32),
+                          height: TextScaleResolver.resolveRoom(tokens, 32),
+                          padding: 0,
+                          flexShrink: 0,
                         }}
+                        testID={props.testId !== undefined ? `${props.testId}-close` : undefined}
+                        tier="base"
+                        tone="neutral"
                       >
-                        {props.title}
-                      </TextPrimitive>
-                    ) : null}
-                    {props.description !== undefined ? (
-                      <TextPrimitive
-                        as="p"
-                        id={descriptionId}
-                        style={{
-                          margin: 0,
-                          fontFamily:
-                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                          fontSize: tokens.typography.sm.fontSize,
-                          lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                          color: schemeTokens.foregroundMuted,
-                          textWrap: config.typography.textWrapBody,
-                        }}
-                      >
-                        {props.description}
-                      </TextPrimitive>
+                        <TextPrimitive
+                          as="span"
+                          style={{ display: "inline-flex", alignItems: "center" }}
+                        >
+                          <Icon color={schemeTokens.foregroundMuted} name="x-lg" size="md" />
+                        </TextPrimitive>
+                      </InteractiveSurface>
                     ) : null}
                   </Box>
-                  {showCloseButton ? (
-                    <InteractiveSurface
-                      accessibilityLabel={messages.close}
-                      accessibilityRole="button"
-                      emphasis="ghost"
-                      expandHitTarget
-                      onPress={handleClose}
-                      radius={ButtonRadiusResolver.resolve(tokens, "sm")}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        width: TextScaleResolver.resolveRoom(tokens, 32),
-                        height: TextScaleResolver.resolveRoom(tokens, 32),
-                        padding: 0,
-                        flexShrink: 0,
-                      }}
-                      testID={props.testId !== undefined ? `${props.testId}-close` : undefined}
-                      tier="base"
-                      tone="neutral"
-                    >
-                      <TextPrimitive
-                        as="span"
-                        style={{ display: "inline-flex", alignItems: "center" }}
-                      >
-                        <Icon color={schemeTokens.foregroundMuted} name="x-lg" size="md" />
-                      </TextPrimitive>
-                    </InteractiveSurface>
-                  ) : null}
-                </Box>
-              ) : null}
+                ) : null}
 
-              {props.children !== undefined ? (
-                <Box
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    flex: 1,
-                    minHeight: 0,
-                    overflowY: "auto",
-                  }}
-                >
-                  {props.children}
-                </Box>
-              ) : null}
+                {props.children !== undefined ? (
+                  <PanelContent
+                    ariaLabelledBy={props.title !== undefined ? titleId : undefined}
+                    hasFooter={props.footer !== undefined}
+                    hasHeader={hasHeader}
+                    panelStyle={{ padding: panelPadding, ...panelStyle }}
+                  >
+                    {props.children}
+                  </PanelContent>
+                ) : null}
 
-              {props.footer !== undefined ? (
-                <Box
-                  style={{
-                    display: "flex",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "flex-end",
-                    gap: tokens.spacing["2"] ?? 8,
-                    flexShrink: 0,
-                  }}
-                >
-                  {props.footer}
-                </Box>
-              ) : null}
+                {props.footer !== undefined ? (
+                  <Box
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "flex-end",
+                      gap: tokens.spacing["2"] ?? 8,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {props.footer}
+                  </Box>
+                ) : null}
+              </SafeAreaPrimitive>
             </SurfaceFrame>
           </Box>
         </FocusScopePrimitive>

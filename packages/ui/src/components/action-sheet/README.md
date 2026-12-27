@@ -45,5 +45,6 @@ _Source: `packages/ui/src/components/action-sheet/types/action_sheet_props.ts`._
 
 - **Architecture and state:** Separates state in `ActionSheetModel` and behavior in `ActionSheetController` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.sheet`, `config.interaction.focusRing`, `config.layout.safeArea`, `config.layout.zIndex`, `config.motion.durationScale`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
+- **Layout:** Stays inside the window. A longer list of actions scrolls above the button that cancels.
 - **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="group"`.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

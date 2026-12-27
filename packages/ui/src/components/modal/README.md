@@ -53,6 +53,7 @@ _Source: `packages/ui/src/components/modal/types/modal_props.ts`._
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `ModalModel`, behavior in `ModalController`, and style resolution in `ModalMaxWidthStyleResolver` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.defaults.sheet`, `config.defaults.tokens`, `config.interaction.gestures`, `config.interaction.resizing`, `config.layout.zIndex`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
-- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="separator"`.
+- **Configuration integration:** Reads `config.defaults.sheet`, `config.defaults.tokens`, `config.interaction.gestures`, `config.interaction.resizing`, `config.layout.safeArea`, `config.layout.zIndex`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
+- **Layout:** Stays inside the window and out of its notch. Longer content scrolls between the title and the footer. `width`, `minWidth`, `maxWidth`, and margins in `style` size the dialog, every other style shapes its panel.
+- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`, `role="separator"`. Text that scrolls takes the focus, so that the arrow keys reach all of it.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.

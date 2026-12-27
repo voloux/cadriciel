@@ -9,6 +9,7 @@ import {
   Icon,
   PortalPrimitive,
   PressablePrimitive,
+  SafeAreaPrimitive,
   TextPrimitive,
   useKeyboardHeight,
 } from "@voloux/ui/primitives";
@@ -28,6 +29,8 @@ import {
   ComponentTokenOverrideResolver,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
+  PanelContent,
+  PanelSizeStyleResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -149,20 +152,28 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
     }
   }, [controller, isConfirmBlocked, setOpen, triggerConfirmHaptic]);
 
-  const panelStyle: PrimitiveStyle = useMemo(() => {
+  const windowMargin = tokens.spacing["4"] ?? 16;
+  const panelPadding = tokens.spacing["6"] ?? 24;
+  const { frame: frameStyle, panel: panelStyle } = useMemo(() => {
+    const { frame, panel } = PanelSizeStyleResolver.split({
+      style: props.style,
+      own: {
+        width: "100%",
+        maxWidth: 440,
+        maxHeight: `calc(100dvh - ${String(2 * windowMargin + keyboardHeight)}px)`,
+      },
+    });
     const base: PrimitiveStyle = {
       width: "100%",
-      maxWidth: 440,
+      flexShrink: 1,
+      minHeight: 0,
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["4"] ?? 16,
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, props.style]);
+    return { frame, panel: { ...base, ...panel } };
+  }, [keyboardHeight, props.style, tokens.spacing, windowMargin]);
 
   const handleBackdropPointerDown = useCallback((): void => {
     controller.handleBackdropPointerDown();
@@ -206,6 +217,25 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
       : "vx-pop var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)";
   }
 
+  const actionLabelStyle: PrimitiveStyle = {
+    fontFamily: config.typography.fontFamily[config.typography.roles.ui].join(", "),
+    fontSize: tokens.typography.sm.fontSize,
+    fontWeight: actionFontWeight,
+    color: "inherit",
+    textAlign: "center",
+  };
+  // A label tells what will happen, so a long one goes on in another line instead of being cut.
+  const actionStyle: PrimitiveStyle = {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: tokens.controlHeights.md,
+    paddingBlock: tokens.spacing["1"] ?? 4,
+    paddingInline: tokens.spacing["4"] ?? 16,
+    boxSizing: "border-box",
+    ...UiLabelStyleResolver.resolveButton(config),
+  };
+
   const hasDescription = props.description !== undefined || props.consequence !== undefined;
 
   return (
@@ -224,10 +254,8 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
           inset: 0,
           zIndex: config.layout.zIndex.modal + 20,
           display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: tokens.spacing["4"] ?? 16,
-          paddingBlockEnd: (tokens.spacing["4"] ?? 16) + keyboardHeight,
+          padding: windowMargin,
+          paddingBlockEnd: windowMargin + keyboardHeight,
           ...backdropBlurStyle,
           animation: backdropAnimation,
           boxSizing: "border-box",
@@ -235,377 +263,349 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
         }}
         testId={props.testId !== undefined ? `${props.testId}-backdrop` : undefined}
       >
-        <FocusScopePrimitive
-          autoFocus
-          finalFocusRef={props.finalFocusRef}
-          initialFocusRef={safeInitialFocusRef}
-          onEscapeKeyDown={isOpen ? handleEscapeCancel : undefined}
-          restoreFocus
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "100%",
-            maxWidth: 440,
-            outline: "none",
-          }}
-          testId={props.testId !== undefined ? `${props.testId}-focus-scope` : undefined}
-          trapped
+        <SafeAreaPrimitive
+          edges={config.layout.safeArea === "none" ? [] : undefined}
+          style={PanelSizeStyleResolver.WINDOW}
         >
-          <Box
-            ariaDescribedBy={hasDescription ? descriptionId : undefined}
-            ariaLabelledBy={titleId}
-            ariaModal
-            id={props.id}
-            onPointerDown={handlePanelPointerDown}
-            ref={panelRef}
-            role="alertdialog"
-            style={{ width: "100%" }}
-            testId={props.testId}
+          <FocusScopePrimitive
+            autoFocus
+            finalFocusRef={props.finalFocusRef}
+            initialFocusRef={safeInitialFocusRef}
+            onEscapeKeyDown={isOpen ? handleEscapeCancel : undefined}
+            restoreFocus
+            style={{ ...PanelSizeStyleResolver.FRAME, maxHeight: "100%", ...frameStyle }}
+            testId={props.testId !== undefined ? `${props.testId}-focus-scope` : undefined}
+            trapped
           >
-            <SurfaceFrame
-              emphasis="soft"
-              padding={tokens.spacing["6"] ?? 24}
-              radius={ComponentTokenOverrideResolver.parseRadiusToken(
-                config.defaults.tokens.modalRadius,
-                tokens.radii.xl,
-              )}
-              style={{ animation: panelAnimation, ...panelStyle }}
-              tier="overlay"
-              tone="neutral"
+            <Box
+              ariaDescribedBy={hasDescription ? descriptionId : undefined}
+              ariaLabelledBy={titleId}
+              ariaModal
+              id={props.id}
+              onPointerDown={handlePanelPointerDown}
+              ref={panelRef}
+              role="alertdialog"
+              style={PanelSizeStyleResolver.FRAME}
+              testId={props.testId}
             >
-              <Box
-                style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "flex-start",
-                  gap: tokens.spacing["3"] ?? 12,
-                }}
+              <SurfaceFrame
+                emphasis="soft"
+                padding={panelPadding}
+                radius={ComponentTokenOverrideResolver.parseRadiusToken(
+                  config.defaults.tokens.modalRadius,
+                  tokens.radii.xl,
+                )}
+                style={{ animation: panelAnimation, ...panelStyle }}
+                tier="overlay"
+                tone="neutral"
               >
-                <Box
-                  ariaHidden
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: TextScaleResolver.resolveRoom(tokens, 36),
-                    height: TextScaleResolver.resolveRoom(tokens, 36),
-                    borderRadius: tokens.radii.md,
-                    backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
-                    flexShrink: 0,
-                  }}
+                <PanelContent
+                  ariaLabelledBy={titleId}
+                  gap={panelStyle.rowGap ?? panelStyle.gap}
+                  hasFooter
+                  hasHeader={false}
+                  panelStyle={{ padding: panelPadding, ...panelStyle }}
                 >
-                  <Icon
-                    color={schemeTokens.ramps[tone].step11}
-                    name={iconName}
-                    size={TextScaleResolver.resolve(tokens, 18)}
-                  />
-                </Box>
-                <Box
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: tokens.spacing["1.5"] ?? 6,
-                    flex: 1,
-                  }}
-                >
-                  <TextPrimitive
-                    as="h2"
-                    id={titleId}
+                  <Box
                     style={{
-                      margin: 0,
-                      ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
-                      fontWeight: FontWeightStyleResolver.resolve(
-                        config.typography.weights.semibold,
-                      ),
-                      color: schemeTokens.foreground,
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "flex-start",
+                      gap: tokens.spacing["3"] ?? 12,
                     }}
                   >
-                    {props.title}
-                  </TextPrimitive>
-                  {hasDescription ? (
                     <Box
-                      id={descriptionId}
+                      ariaHidden
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        width: TextScaleResolver.resolveRoom(tokens, 36),
+                        height: TextScaleResolver.resolveRoom(tokens, 36),
+                        borderRadius: tokens.radii.md,
+                        backgroundColor: TonalFillResolver.resolve(schemeTokens, "subtle", tone),
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Icon
+                        color={schemeTokens.ramps[tone].step11}
+                        name={iconName}
+                        size={TextScaleResolver.resolve(tokens, 18)}
+                      />
+                    </Box>
+                    <Box
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: tokens.spacing["1.5"] ?? 6,
+                        flex: 1,
+                      }}
+                    >
+                      <TextPrimitive
+                        as="h2"
+                        id={titleId}
+                        style={{
+                          margin: 0,
+                          ...HeadingTextStyleResolver.resolve(config, tokens.typography.lg),
+                          fontWeight: FontWeightStyleResolver.resolve(
+                            config.typography.weights.semibold,
+                          ),
+                          color: schemeTokens.foreground,
+                        }}
+                      >
+                        {props.title}
+                      </TextPrimitive>
+                      {hasDescription ? (
+                        <Box
+                          id={descriptionId}
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: tokens.spacing["1.5"] ?? 6,
+                          }}
+                        >
+                          {props.description !== undefined ? (
+                            <TextPrimitive
+                              as="p"
+                              style={{
+                                margin: 0,
+                                fontFamily:
+                                  config.typography.fontFamily[config.typography.roles.ui].join(
+                                    ", ",
+                                  ),
+                                fontSize: tokens.typography.sm.fontSize,
+                                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                                color: schemeTokens.foregroundMuted,
+                                textWrap: config.typography.textWrapBody,
+                              }}
+                            >
+                              {props.description}
+                            </TextPrimitive>
+                          ) : null}
+                          {props.consequence !== undefined ? (
+                            <TextPrimitive
+                              as="p"
+                              style={{
+                                margin: 0,
+                                fontFamily:
+                                  config.typography.fontFamily[config.typography.roles.ui].join(
+                                    ", ",
+                                  ),
+                                fontSize: tokens.typography.sm.fontSize,
+                                lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
+                                color: schemeTokens.ramps[tone].step11,
+                                textWrap: config.typography.textWrapBody,
+                              }}
+                              testId={
+                                props.testId !== undefined
+                                  ? `${props.testId}-consequence`
+                                  : undefined
+                              }
+                            >
+                              {props.consequence}
+                            </TextPrimitive>
+                          ) : null}
+                        </Box>
+                      ) : null}
+                    </Box>
+                  </Box>
+
+                  {props.children !== undefined ? (
+                    <Box style={{ display: "flex", flexDirection: "column" }}>{props.children}</Box>
+                  ) : null}
+
+                  {phraseRequired ? (
+                    <Box
                       style={{
                         display: "flex",
                         flexDirection: "column",
                         gap: tokens.spacing["1.5"] ?? 6,
                       }}
                     >
-                      {props.description !== undefined ? (
-                        <TextPrimitive
-                          as="p"
-                          style={{
-                            margin: 0,
-                            fontFamily:
-                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                            fontSize: tokens.typography.sm.fontSize,
-                            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                            color: schemeTokens.foregroundMuted,
-                            textWrap: config.typography.textWrapBody,
-                          }}
-                        >
-                          {props.description}
-                        </TextPrimitive>
-                      ) : null}
-                      {props.consequence !== undefined ? (
-                        <TextPrimitive
-                          as="p"
-                          style={{
-                            margin: 0,
-                            fontFamily:
-                              config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                            fontSize: tokens.typography.sm.fontSize,
-                            lineHeight: `${String(tokens.typography.sm.lineHeight)}px`,
-                            color: schemeTokens.ramps[tone].step11,
-                            textWrap: config.typography.textWrapBody,
-                          }}
+                      <TextPrimitive
+                        as="label"
+                        htmlFor={confirmInputId}
+                        style={{
+                          fontFamily:
+                            config.typography.fontFamily[config.typography.roles.ui].join(", "),
+                          fontSize: tokens.typography.xs.fontSize,
+                          color: schemeTokens.foregroundMuted,
+                        }}
+                      >
+                        {props.confirmInputLabel ??
+                          formatMessage(messages.typeToConfirm, { phrase: confirmPhrase })}
+                      </TextPrimitive>
+                      <FormFieldContext value={undefined}>
+                        <TextField
+                          id={confirmInputId}
+                          onChange={setTypedPhrase}
+                          placeholder={confirmPhrase}
+                          ref={confirmInputRef}
+                          required
                           testId={
-                            props.testId !== undefined ? `${props.testId}-consequence` : undefined
+                            props.testId !== undefined ? `${props.testId}-confirm-input` : undefined
                           }
-                        >
-                          {props.consequence}
-                        </TextPrimitive>
-                      ) : null}
+                          value={typedPhrase}
+                        />
+                      </FormFieldContext>
                     </Box>
                   ) : null}
-                </Box>
-              </Box>
+                </PanelContent>
 
-              {props.children !== undefined ? (
-                <Box style={{ display: "flex", flexDirection: "column" }}>{props.children}</Box>
-              ) : null}
-
-              {phraseRequired ? (
                 <Box
                   style={{
                     display: "flex",
-                    flexDirection: "column",
-                    gap: tokens.spacing["1.5"] ?? 6,
+                    flexDirection: "row",
+                    flexShrink: 0,
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    gap: tokens.spacing["2"] ?? 8,
+                    marginBlockStart: tokens.spacing["2"] ?? 8,
                   }}
                 >
-                  <TextPrimitive
-                    as="label"
-                    htmlFor={confirmInputId}
-                    style={{
-                      fontFamily:
-                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                      fontSize: tokens.typography.xs.fontSize,
-                      color: schemeTokens.foregroundMuted,
+                  <PressablePrimitive
+                    onBlur={() => {
+                      setFocusedAction((prev) => (prev === "cancel" ? null : prev));
                     }}
+                    onFocus={() => {
+                      setFocusedAction(shouldShowFocusRing() ? "cancel" : null);
+                    }}
+                    onHoverIn={() => {
+                      setHoveredAction("cancel");
+                    }}
+                    onHoverOut={() => {
+                      setHoveredAction((prev) => (prev === "cancel" ? null : prev));
+                      setPressedAction((prev) => (prev === "cancel" ? null : prev));
+                    }}
+                    onPress={handleCancel}
+                    onPressIn={() => {
+                      setPressedAction("cancel");
+                    }}
+                    onPressOut={() => {
+                      setPressedAction((prev) => (prev === "cancel" ? null : prev));
+                    }}
+                    ref={cancelButtonRef}
+                    style={{
+                      padding: 0,
+                      margin: 0,
+                      borderWidth: 0,
+                      borderRadius: actionRadius,
+                      backgroundColor: "transparent",
+                      outline: "none",
+                      transform:
+                        pressedAction === "cancel" && !isMotionReduced
+                          ? `scale(${String(config.interaction.press.scale)})`
+                          : "scale(1)",
+                      transition: !isMotionReduced
+                        ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                        : undefined,
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-cancel` : undefined}
+                    type="button"
                   >
-                    {props.confirmInputLabel ??
-                      formatMessage(messages.typeToConfirm, { phrase: confirmPhrase })}
-                  </TextPrimitive>
-                  <FormFieldContext value={undefined}>
-                    <TextField
-                      id={confirmInputId}
-                      onChange={setTypedPhrase}
-                      placeholder={confirmPhrase}
-                      ref={confirmInputRef}
-                      required
-                      testId={
-                        props.testId !== undefined ? `${props.testId}-confirm-input` : undefined
-                      }
-                      value={typedPhrase}
-                    />
-                  </FormFieldContext>
+                    <SurfaceFrame
+                      as="span"
+                      emphasis="outline"
+                      radius={actionRadius}
+                      state={(() => {
+                        if (pressedAction === "cancel") {
+                          return "press";
+                        }
+                        if (focusedAction === "cancel") {
+                          return "focus";
+                        }
+                        if (hoveredAction === "cancel") {
+                          return "hover";
+                        }
+                        return "rest";
+                      })()}
+                      style={actionStyle}
+                      tier="raised"
+                      tone="neutral"
+                    >
+                      <TextPrimitive as="span" style={actionLabelStyle}>
+                        {props.cancelLabel ?? messages.cancel}
+                      </TextPrimitive>
+                    </SurfaceFrame>
+                  </PressablePrimitive>
+
+                  <PressablePrimitive
+                    ariaBusy={props.confirmLoading === true ? true : undefined}
+                    disabled={isConfirmBlocked}
+                    onBlur={() => {
+                      setFocusedAction((prev) => (prev === "confirm" ? null : prev));
+                    }}
+                    onFocus={() => {
+                      setFocusedAction(shouldShowFocusRing() ? "confirm" : null);
+                    }}
+                    onHoverIn={() => {
+                      setHoveredAction("confirm");
+                    }}
+                    onHoverOut={() => {
+                      setHoveredAction((prev) => (prev === "confirm" ? null : prev));
+                      setPressedAction((prev) => (prev === "confirm" ? null : prev));
+                    }}
+                    onPress={handleConfirm}
+                    onPressIn={() => {
+                      setPressedAction("confirm");
+                    }}
+                    onPressOut={() => {
+                      setPressedAction((prev) => (prev === "confirm" ? null : prev));
+                    }}
+                    style={{
+                      padding: 0,
+                      margin: 0,
+                      borderWidth: 0,
+                      borderRadius: actionRadius,
+                      backgroundColor: "transparent",
+                      outline: "none",
+                      opacity: isConfirmBlocked ? config.interaction.disabledOpacity : 1,
+                      transform:
+                        pressedAction === "confirm" && !isMotionReduced && !isConfirmBlocked
+                          ? `scale(${String(config.interaction.press.scale)})`
+                          : "scale(1)",
+                      transition: !isMotionReduced
+                        ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
+                        : undefined,
+                    }}
+                    testId={props.testId !== undefined ? `${props.testId}-confirm` : undefined}
+                    type="button"
+                  >
+                    <SurfaceFrame
+                      as="span"
+                      distinct
+                      emphasis={config.defaults.button.emphasis}
+                      radius={actionRadius}
+                      state={(() => {
+                        if (isConfirmBlocked) {
+                          return "disabled";
+                        }
+                        if (pressedAction === "confirm") {
+                          return "press";
+                        }
+                        if (focusedAction === "confirm") {
+                          return "focus";
+                        }
+                        if (hoveredAction === "confirm") {
+                          return "hover";
+                        }
+                        return "rest";
+                      })()}
+                      style={actionStyle}
+                      tier="raised"
+                      tone={tone}
+                    >
+                      <TextPrimitive as="span" style={actionLabelStyle}>
+                        {props.confirmLabel ?? messages.confirm}
+                      </TextPrimitive>
+                    </SurfaceFrame>
+                  </PressablePrimitive>
                 </Box>
-              ) : null}
-
-              <Box
-                style={{
-                  display: "flex",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                  gap: tokens.spacing["2"] ?? 8,
-                  marginBlockStart: tokens.spacing["2"] ?? 8,
-                }}
-              >
-                <PressablePrimitive
-                  onBlur={() => {
-                    setFocusedAction((prev) => (prev === "cancel" ? null : prev));
-                  }}
-                  onFocus={() => {
-                    setFocusedAction(shouldShowFocusRing() ? "cancel" : null);
-                  }}
-                  onHoverIn={() => {
-                    setHoveredAction("cancel");
-                  }}
-                  onHoverOut={() => {
-                    setHoveredAction((prev) => (prev === "cancel" ? null : prev));
-                    setPressedAction((prev) => (prev === "cancel" ? null : prev));
-                  }}
-                  onPress={handleCancel}
-                  onPressIn={() => {
-                    setPressedAction("cancel");
-                  }}
-                  onPressOut={() => {
-                    setPressedAction((prev) => (prev === "cancel" ? null : prev));
-                  }}
-                  ref={cancelButtonRef}
-                  style={{
-                    padding: 0,
-                    margin: 0,
-                    borderWidth: 0,
-                    borderRadius: actionRadius,
-                    backgroundColor: "transparent",
-                    outline: "none",
-                    transform:
-                      pressedAction === "cancel" && !isMotionReduced
-                        ? `scale(${String(config.interaction.press.scale)})`
-                        : "scale(1)",
-                    transition: !isMotionReduced
-                      ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                      : undefined,
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-cancel` : undefined}
-                  type="button"
-                >
-                  <SurfaceFrame
-                    as="span"
-                    emphasis="outline"
-                    radius={actionRadius}
-                    state={(() => {
-                      if (pressedAction === "cancel") {
-                        return "press";
-                      }
-                      if (focusedAction === "cancel") {
-                        return "focus";
-                      }
-                      if (hoveredAction === "cancel") {
-                        return "hover";
-                      }
-                      return "rest";
-                    })()}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      height: tokens.controlHeights.md,
-                      paddingInline: tokens.spacing["4"] ?? 16,
-                      boxSizing: "border-box",
-                      fontFamily:
-                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                      fontSize: tokens.typography.sm.fontSize,
-                      fontWeight: actionFontWeight,
-                      ...UiLabelStyleResolver.resolveButton(config),
-                    }}
-                    tier="raised"
-                    tone="neutral"
-                  >
-                    <TextPrimitive
-                      as="span"
-                      style={{
-                        fontFamily:
-                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                        fontSize: tokens.typography.sm.fontSize,
-                        fontWeight: actionFontWeight,
-                        color: "inherit",
-                      }}
-                    >
-                      {props.cancelLabel ?? messages.cancel}
-                    </TextPrimitive>
-                  </SurfaceFrame>
-                </PressablePrimitive>
-
-                <PressablePrimitive
-                  ariaBusy={props.confirmLoading === true ? true : undefined}
-                  disabled={isConfirmBlocked}
-                  onBlur={() => {
-                    setFocusedAction((prev) => (prev === "confirm" ? null : prev));
-                  }}
-                  onFocus={() => {
-                    setFocusedAction(shouldShowFocusRing() ? "confirm" : null);
-                  }}
-                  onHoverIn={() => {
-                    setHoveredAction("confirm");
-                  }}
-                  onHoverOut={() => {
-                    setHoveredAction((prev) => (prev === "confirm" ? null : prev));
-                    setPressedAction((prev) => (prev === "confirm" ? null : prev));
-                  }}
-                  onPress={handleConfirm}
-                  onPressIn={() => {
-                    setPressedAction("confirm");
-                  }}
-                  onPressOut={() => {
-                    setPressedAction((prev) => (prev === "confirm" ? null : prev));
-                  }}
-                  style={{
-                    padding: 0,
-                    margin: 0,
-                    borderWidth: 0,
-                    borderRadius: actionRadius,
-                    backgroundColor: "transparent",
-                    outline: "none",
-                    opacity: isConfirmBlocked ? config.interaction.disabledOpacity : 1,
-                    transform:
-                      pressedAction === "confirm" && !isMotionReduced && !isConfirmBlocked
-                        ? `scale(${String(config.interaction.press.scale)})`
-                        : "scale(1)",
-                    transition: !isMotionReduced
-                      ? "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
-                      : undefined,
-                  }}
-                  testId={props.testId !== undefined ? `${props.testId}-confirm` : undefined}
-                  type="button"
-                >
-                  <SurfaceFrame
-                    as="span"
-                    distinct
-                    emphasis={config.defaults.button.emphasis}
-                    radius={actionRadius}
-                    state={(() => {
-                      if (isConfirmBlocked) {
-                        return "disabled";
-                      }
-                      if (pressedAction === "confirm") {
-                        return "press";
-                      }
-                      if (focusedAction === "confirm") {
-                        return "focus";
-                      }
-                      if (hoveredAction === "confirm") {
-                        return "hover";
-                      }
-                      return "rest";
-                    })()}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      height: tokens.controlHeights.md,
-                      paddingInline: tokens.spacing["4"] ?? 16,
-                      boxSizing: "border-box",
-                      fontFamily:
-                        config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                      fontSize: tokens.typography.sm.fontSize,
-                      fontWeight: actionFontWeight,
-                      ...UiLabelStyleResolver.resolveButton(config),
-                    }}
-                    tier="raised"
-                    tone={tone}
-                  >
-                    <TextPrimitive
-                      as="span"
-                      style={{
-                        fontFamily:
-                          config.typography.fontFamily[config.typography.roles.ui].join(", "),
-                        fontSize: tokens.typography.sm.fontSize,
-                        fontWeight: actionFontWeight,
-                        color: "inherit",
-                      }}
-                    >
-                      {props.confirmLabel ?? messages.confirm}
-                    </TextPrimitive>
-                  </SurfaceFrame>
-                </PressablePrimitive>
-              </Box>
-            </SurfaceFrame>
-          </Box>
-        </FocusScopePrimitive>
+              </SurfaceFrame>
+            </Box>
+          </FocusScopePrimitive>
+        </SafeAreaPrimitive>
       </Box>
     </PortalPrimitive>
   );

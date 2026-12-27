@@ -18,10 +18,13 @@ import {
 
 import type { ReactElement } from "react";
 
+import type { PrimitiveStyle } from "@voloux/ui/primitives";
+
 import type { OpenChangeDetails } from "../dist/core/index.js";
 
 interface DialogProps {
   readonly open: boolean;
+  readonly style?: PrimitiveStyle;
   readonly testId: string;
   readonly onOpenChange: (open: boolean, details?: OpenChangeDetails) => void;
 }
@@ -35,13 +38,14 @@ const DIALOGS: Readonly<Record<string, (props: DialogProps) => ReactElement>> = 
   ActionSheet: (props) =>
     createElement(ActionSheet, { ...props, actions: [{ id: "copy", label: "Copy" }] }),
   AlertDialog: (props) => createElement(AlertDialog, { ...props, title: "Delete?" }),
-  BottomSheet: (props) => createElement(BottomSheet, { ...props, title: "Details" }),
+  BottomSheet: (props) => createElement(BottomSheet, { ...props, title: "Details" }, "Text"),
   CommandPalette: (props) =>
     createElement(CommandPalette, { ...props, items: [{ id: "copy", label: "Copy" }] }),
-  Drawer: (props) => createElement(Drawer, { ...props, title: "Details" }),
+  Drawer: (props) => createElement(Drawer, { ...props, title: "Details" }, "Text"),
   Lightbox: (props) =>
     createElement(Lightbox, { ...props, items: [{ id: "one", src: PICTURE, alt: "One" }] }),
-  Modal: (props) => createElement(Modal, { ...props, swipeToDismiss: true, title: "Details" }),
+  Modal: (props) =>
+    createElement(Modal, { ...props, swipeToDismiss: true, title: "Details" }, "Text"),
 };
 
 /** Where a finger starts and how far it goes to close a dialog. AlertDialog ignores swipes. */
@@ -84,8 +88,26 @@ function useDialogStack(props: {
   );
 }
 
-const pageWith = (dialog: (props: DialogProps) => ReactElement, open: boolean): ReactElement =>
-  createElement(VolouxProvider, null, dialog({ open, testId: "again", onOpenChange: noop }));
+const pageWith = (
+  dialog: (props: DialogProps) => ReactElement,
+  open: boolean,
+  style: PrimitiveStyle = {},
+): ReactElement =>
+  createElement(VolouxProvider, null, dialog({ open, style, testId: "again", onOpenChange: noop }));
+
+/** The boxes from the part of the open dialog that scrolls up to the one that covers the window. */
+function readBoxes(): readonly HTMLElement[] {
+  const dialog = document.querySelector('[aria-modal="true"]');
+  const boxes: HTMLElement[] = [];
+  let box: Element | null | undefined = [...(dialog?.querySelectorAll("*") ?? [])].find(
+    (element) => element instanceof HTMLElement && element.style.overflowY === "auto",
+  );
+  while (box instanceof HTMLElement && box.style.position !== "fixed") {
+    boxes.push(box);
+    box = box.parentElement;
+  }
+  return boxes;
+}
 
 /** The look of everything in the open dialog. */
 const readDialog = (): readonly string[] =>
@@ -125,6 +147,31 @@ function swipe([selector, x, y]: readonly [string, number, number]): void {
 }
 
 await describe("Dialogs", async () => {
+  for (const [name, dialog] of Object.entries(DIALOGS)) {
+    if (name === "Lightbox") {
+      continue;
+    }
+    // oxlint-disable-next-line no-await-in-loop -- the tests share one document
+    await it(`stay in the window, however wide or long they are: ${name}`, () => {
+      const tree = DomTestController.renderWeb(pageWith(dialog, true, { width: 700 }));
+      try {
+        const boxes = readBoxes();
+        const frame = boxes.find((box) => box.style.width === "700px");
+        assert.ok(frame !== undefined, "The given width belongs to the box that is placed.");
+        assert.equal(frame.style.maxWidth, "100%");
+
+        const limit = boxes.findIndex((box) => box.style.maxHeight.includes("dvh"));
+        assert.ok(limit > 0, "One of the boxes knows the height of the window.");
+        for (const { style } of boxes.slice(0, limit)) {
+          const canShrink = Number.parseFloat(style.minHeight) === 0 || style.height === "100%";
+          assert.ok(canShrink, `Cannot shrink: ${style.cssText}`);
+        }
+      } finally {
+        tree.unmount();
+      }
+    });
+  }
+
   for (const [name, dialog] of Object.entries(DIALOGS)) {
     // oxlint-disable-next-line no-await-in-loop -- the tests share one document
     await it(`look the same each time they open: ${name}`, () => {

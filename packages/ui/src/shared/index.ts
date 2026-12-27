@@ -3,6 +3,7 @@ export { IconSlot, IconSlotController, IconSlotModel } from "./components/icon-s
 export { LabeledControl, LabeledControlController } from "./components/labeled-control/index.js";
 export { MinimumWidth } from "./components/minimum-width/index.js";
 export { NoJitterLabel } from "./components/no-jitter-label/index.js";
+export { PanelContent } from "./components/panel-content/index.js";
 export { PressTarget } from "./components/press-target/index.js";
 export { TextSlot, TextSlotController, TextSlotModel } from "./components/text-slot/index.js";
 export {
@@ -49,6 +50,7 @@ export { HeadingTextStyleResolver } from "./styles/heading_text_style_resolver.j
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";
 export { LineNumberStyleResolver } from "./styles/line_number_style_resolver.js";
 export { MicroTextStyleResolver } from "./styles/micro_text_style_resolver.js";
+export { PanelSizeStyleResolver } from "./styles/panel_size_style_resolver.js";
 export { PillRadiusResolver } from "./styles/pill_radius_resolver.js";
 export { RatioFrameStyleResolver } from "./styles/ratio_frame_style_resolver.js";
 export { RowHeightStyleResolver } from "./styles/row_height_style_resolver.js";
@@ -73,6 +75,7 @@ export type {
   LabeledControlProps,
 } from "./components/labeled-control/index.js";
 export type { MinimumWidthProps } from "./components/minimum-width/index.js";
+export type { PanelContentProps } from "./components/panel-content/index.js";
 export type { PressTargetProps } from "./components/press-target/index.js";
 export type { TextSlotProps, TextSlotState } from "./components/text-slot/index.js";
 export type {
@@ -115,6 +118,8 @@ export type { OverflowMeasureOptions } from "./types/overflow_measure_options.js
 export type { OverflowMeasureResult } from "./types/overflow_measure_result.js";
 export type { PanLimitConfig } from "./types/pan_limit_config.js";
 export type { PanSession } from "./types/pan_session.js";
+export type { PanelSizeInput } from "./types/panel_size_input.js";
+export type { PanelStyles } from "./types/panel_styles.js";
 export type { PinchPanPointerEvent } from "./types/pinch_pan_pointer_event.js";
 export type { PinchPanTapConfig } from "./types/pinch_pan_tap_config.js";
 export type { PinchPanWheelEvent } from "./types/pinch_pan_wheel_event.js";

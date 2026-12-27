@@ -120,6 +120,25 @@ await describe("Drawer", async () => {
     assert.equal(hasHandle(false), false);
   });
 
+  await it("keeps its parts out of the notch at the edges of the window that it touches", () => {
+    const edgesOf = DrawerLayoutStyleResolver.resolveSafeAreaEdges;
+    assert.deepEqual(edgesOf("left", "md"), ["top", "bottom", "left"]);
+    assert.deepEqual(edgesOf("bottom", "md"), ["right", "bottom", "left"]);
+    assert.deepEqual(edgesOf("right", "full"), ["top", "right", "bottom", "left"]);
+  });
+
+  await it("lets an app arrange its parts and paint its panel", () => {
+    const { parts, surface } = DrawerLayoutStyleResolver.splitPanel({
+      backgroundColor: "#123456",
+      flexDirection: "column-reverse",
+      gap: 4,
+      padding: 32,
+    });
+    assert.equal(parts.flexDirection, "column-reverse");
+    assert.equal(parts.gap, 4);
+    assert.deepEqual(surface, { backgroundColor: "#123456", flexDirection: "column", padding: 32 });
+  });
+
   await it("resolves layout and handles dismissal via DrawerModel, DrawerController, and DrawerLayoutStyleResolver", () => {
     const openChanges: boolean[] = [];
     const model = new DrawerModel(true);
