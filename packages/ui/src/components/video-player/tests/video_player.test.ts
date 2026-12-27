@@ -436,6 +436,40 @@ await describe("VideoPlayer", async () => {
     }
   });
 
+  await it("starts a long file late, also while its length is not known", () => {
+    const view = DomTestController.renderWeb(
+      createElement(usePlaylist, {
+        isSafari: false,
+        film: "first",
+        player: { initialTimeSec: 300 },
+      }),
+    );
+    try {
+      const video = view.getByTestId("list-video");
+      const time = view.getByTestId("list-time");
+      rewindWithFiles(video);
+      assert.equal(Reflect.get(video, "currentTime"), 300);
+      assert.equal(time.textContent, "5:00 / 5:00");
+
+      Object.defineProperty(video, "duration", { configurable: true, value: 400 });
+      act(() => {
+        video.dispatchEvent(new Event("durationchange"));
+      });
+      assert.equal(time.textContent, "5:00 / 6:40");
+      view.rerender(
+        createElement(usePlaylist, {
+          isSafari: false,
+          film: "longer",
+          player: { initialTimeSec: 500 },
+        }),
+      );
+      assert.equal(Reflect.get(video, "currentTime"), 500);
+      assert.equal(time.textContent, "8:20 / 8:20");
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("follows a playback that stops or starts without its button, and reports it once", async () => {
     const playChanges: boolean[] = [];
     const view = DomTestController.renderWeb(

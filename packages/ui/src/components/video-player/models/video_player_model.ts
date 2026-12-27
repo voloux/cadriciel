@@ -19,8 +19,9 @@ export class VideoPlayerModel extends MediaPlaybackModel {
       reducedMotion: false,
       isRtl: false,
     };
-    const safeDuration = VideoPlayerModel.#resolveDuration(resolved.durationSec, null);
-    const initialTime = VideoPlayerModel.#clampTime(resolved.initialTimeSec, safeDuration);
+    const startTime = VideoPlayerModel.#resolveStart(resolved.initialTimeSec);
+    const safeDuration = VideoPlayerModel.#resolveDuration(resolved.durationSec, null, startTime);
+    const initialTime = Math.min(safeDuration, startTime);
     const initialVolume = resolved.muted ? 0 : 1;
 
     super(safeDuration);
@@ -58,16 +59,19 @@ export class VideoPlayerModel extends MediaPlaybackModel {
     this.syncStateSilent(() => this.#videoState);
   }
 
-  static #clampTime(value: number, duration: number): number {
-    return Number.isFinite(value) ? Math.min(duration, Math.max(0, value)) : 0;
+  static #resolveStart(initialTimeSec: number): number {
+    return Number.isFinite(initialTimeSec) ? Math.max(0, initialTimeSec) : 0;
   }
 
   static #resolveDuration(
     explicitDurationSec: number | undefined,
     mediaDurationSec: number | null,
+    currentTime: number,
   ): number {
     const requested =
-      explicitDurationSec ?? mediaDurationSec ?? videoPlayerDefaults.fallbackDurationSec;
+      explicitDurationSec ??
+      // The length of a file is known late, but it is no shorter than the time at which it starts.
+      Math.max(mediaDurationSec ?? videoPlayerDefaults.fallbackDurationSec, currentTime);
     return Number.isFinite(requested) ? Math.max(1, requested) : 1;
   }
 
@@ -91,16 +95,21 @@ export class VideoPlayerModel extends MediaPlaybackModel {
   syncOptions(options: VideoPlayerOptions): void {
     const prev = this.#videoState;
     this.#explicitDurationSec = options.durationSec;
+    const isOtherFile = prev.syncedSrcProp !== options.src;
+    let nextTime = prev.currentTime;
+    if (isOtherFile) {
+      // Another file starts at its beginning, or at the time that comes with it.
+      nextTime = Object.is(prev.syncedTimeProp, options.initialTimeSec)
+        ? 0
+        : VideoPlayerModel.#resolveStart(options.initialTimeSec);
+    }
     const nextDuration = VideoPlayerModel.#resolveDuration(
       options.durationSec,
       prev.mediaDurationSec,
+      nextTime,
     );
-
-    let nextTime = prev.currentTime;
-    if (prev.syncedSrcProp !== options.src) {
-      // Another file starts at its beginning, or at the time that comes with it.
-      const isTimeNew = !Object.is(prev.syncedTimeProp, options.initialTimeSec);
-      nextTime = isTimeNew ? VideoPlayerModel.#clampTime(options.initialTimeSec, nextDuration) : 0;
+    if (isOtherFile) {
+      nextTime = Math.min(nextDuration, nextTime);
     }
 
     let nextMuted = prev.muted;
@@ -198,7 +207,7 @@ export class VideoPlayerModel extends MediaPlaybackModel {
     if (!Number.isFinite(duration) || duration <= 0) {
       return;
     }
-    const resolved = VideoPlayerModel.#resolveDuration(this.#explicitDurationSec, duration);
+    const resolved = VideoPlayerModel.#resolveDuration(this.#explicitDurationSec, duration, 0);
     if (this.#videoState.mediaDurationSec === duration && this.#videoState.duration === resolved) {
       return;
     }
