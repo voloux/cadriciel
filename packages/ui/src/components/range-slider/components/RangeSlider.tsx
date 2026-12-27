@@ -118,9 +118,13 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
 
   const handleThumbKeyDown = useCallback(
     (thumbIndex: 0 | 1, event: RangeKeyEvent): void => {
+      // A key shows the ring of a thumb that a press has focused.
+      if (!isDisabled && shouldShowFocusRing()) {
+        controller.handleThumbFocus(thumbIndex, true);
+      }
       controller.handleThumbKeyDown(thumbIndex, event, isRtl, tactile.trigger);
     },
-    [controller, isRtl, tactile.trigger],
+    [controller, isDisabled, isRtl, shouldShowFocusRing, tactile.trigger],
   );
 
   const handleTrackPointerDown = useCallback(

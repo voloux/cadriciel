@@ -86,9 +86,13 @@ export function Slider(props: SliderProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: SliderKeyEvent): void => {
+      // A key shows the ring of a thumb that a press has focused.
+      if (!isDisabled && shouldShowFocusRing()) {
+        controller.handleFocus(true);
+      }
       controller.handleKeyDown(event, isRtl, tactile.trigger);
     },
-    [controller, isRtl, tactile.trigger],
+    [controller, isDisabled, isRtl, shouldShowFocusRing, tactile.trigger],
   );
 
   const handleTrackPointerDown = useCallback(

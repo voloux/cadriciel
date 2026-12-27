@@ -171,6 +171,10 @@ export function MapSurface(props: MapSurfaceProps): ReactElement {
             controller.handleViewportFocus(event, shouldShowFocusRing());
           }}
           onKeyDown={(event) => {
+            // A key shows the ring of a map that a press has focused.
+            if (shouldShowFocusRing()) {
+              controller.handleViewportFocus(event, true);
+            }
             controller.handleKeyDown(event, {
               onCenterChange,
               onZoomChange,

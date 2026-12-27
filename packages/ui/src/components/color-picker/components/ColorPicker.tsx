@@ -126,18 +126,30 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
     controller.handleEyeDropper(triggerSelection);
   }, [controller, triggerSelection]);
 
+  const showFocusRingForKey = useCallback(
+    (channel: ColorDragChannel): void => {
+      // A key shows the ring of a slider that a press has focused.
+      if (!isDisabled && shouldShowFocusRing()) {
+        controller.handleControlFocus(channel, true);
+      }
+    },
+    [controller, isDisabled, shouldShowFocusRing],
+  );
+
   const handlePlaneKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("plane");
       controller.handlePlaneKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleAlphaKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("alpha");
       controller.handleAlphaKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleHexChange = useCallback(
@@ -149,23 +161,26 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
 
   const handleHueKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("hue");
       controller.handleHueKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleLightnessKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("lightness");
       controller.handleLightnessKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleChromaKeyDown = useCallback(
     (event: ColorChannelKeyEvent): void => {
+      showFocusRingForKey("chroma");
       controller.handleChromaKeyDown(event, triggerSelection);
     },
-    [controller, triggerSelection],
+    [controller, showFocusRingForKey, triggerSelection],
   );
 
   const handleHexFocus = useCallback((): void => {

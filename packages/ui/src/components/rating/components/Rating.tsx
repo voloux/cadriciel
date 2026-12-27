@@ -100,9 +100,13 @@ export function Rating(props: RatingProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: RatingKeyEvent): void => {
+      // A key shows the ring after a press on a star.
+      if (isInteractive && shouldShowFocusRing()) {
+        controller.handleFocus(true);
+      }
       controller.handleKeyDown(event, isRtl, triggerSelection);
     },
-    [controller, isRtl, triggerSelection],
+    [controller, isInteractive, isRtl, shouldShowFocusRing, triggerSelection],
   );
 
   const stars = useMemo(() => {
@@ -259,6 +263,7 @@ export function Rating(props: RatingProps): ReactElement {
                     ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                     : undefined,
               }}
+              suppressDefaultFocusRing
               tabIndex={-1}
               testId={
                 props.testId !== undefined
