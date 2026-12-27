@@ -23,6 +23,23 @@ function keepsFocusAt(target: Element): boolean {
   return isPrevented;
 }
 
+/** Whether a key press in the element is kept from a form around it. */
+function keepsKey(target: Element, press: Partial<KeyboardEventInit>): boolean {
+  let isPrevented = false;
+  DomInteractionController.keepEnter({
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    key: "Enter",
+    ...press,
+    target,
+    preventDefault: () => {
+      isPrevented = true;
+    },
+  });
+  return isPrevented;
+}
+
 async function waitForFrame(): Promise<void> {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 40);
@@ -156,6 +173,26 @@ await describe("DomInteractionController", async () => {
       assert.equal(field.selectionStart, 0);
       assert.equal(field.selectionEnd, field.value.length);
       DomInteractionController.selectText(undefined);
+    } finally {
+      env.dispose();
+    }
+  });
+
+  await it("keeps Enter in a text field from the form around it, but not from other controls", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const field = env.document.createElement("input");
+      const button = env.document.createElement("button");
+      env.document.body.append(field, button);
+
+      assert.equal(keepsKey(field, {}), true);
+      assert.equal(keepsKey(field, { shiftKey: true }), true);
+      assert.equal(keepsKey(field, { key: "a" }), false);
+      assert.equal(keepsKey(button, {}), false, "Enter presses a button");
+      assert.equal(keepsKey(field, { isComposing: true }), false, "it only ends a composed word");
+      assert.equal(keepsKey(field, { metaKey: true }), false, "it may be a shortcut of the app");
+      assert.equal(keepsKey(field, { ctrlKey: true }), false);
+      assert.equal(keepsKey(field, { altKey: true }), false);
     } finally {
       env.dispose();
     }

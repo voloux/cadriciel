@@ -2,6 +2,7 @@ import {
   BrowserNodeGuard,
   InputModalityController,
   InputModalityModel,
+  isComposingKeyEvent,
   NestedEventGuard,
   NodeBoundsReader,
 } from "@voloux/ui/core";
@@ -150,6 +151,31 @@ export class DomInteractionController {
       panel !== active &&
       panel.contains(active) &&
       !NestedEventGuard.isFromFocusableControl(event)
+    ) {
+      event.preventDefault();
+    }
+  }
+
+  /**
+   * For `onKeyDown` around a text field that is no part of the form around the component, such as a
+   * search field: Enter does not submit that form. With Control, Meta, or Alt, the key is left to
+   * the shortcuts of the app.
+   */
+  static keepEnter(event: {
+    readonly key: string;
+    readonly altKey: boolean;
+    readonly ctrlKey: boolean;
+    readonly metaKey: boolean;
+    readonly target?: unknown;
+    readonly preventDefault: () => void;
+  }): void {
+    if (
+      event.key === "Enter" &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      InputModalityModel.isTextInputLike(event.target) &&
+      !isComposingKeyEvent(event)
     ) {
       event.preventDefault();
     }
