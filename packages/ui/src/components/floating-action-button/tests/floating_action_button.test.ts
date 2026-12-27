@@ -22,6 +22,15 @@ function press(key: string, options: { readonly ctrlKey?: boolean } = {}): strin
   return document.activeElement?.getAttribute("data-testid") ?? null;
 }
 
+/** Whether a press on an element leaves the focus where it is. */
+function keepsFocus(target: HTMLElement): boolean {
+  const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+  return event.defaultPrevented;
+}
+
 await describe("FloatingActionButton", async () => {
   await it("expands speed-dial actions with scrim, fires action, and closes on Escape", () => {
     let createdNote = 0;
@@ -114,6 +123,38 @@ await describe("FloatingActionButton", async () => {
       assert.equal(press("End"), "fab-action-file");
       assert.equal(press("Home", { ctrlKey: true }), "fab-action-file");
       assert.equal(press("Escape"), "fab");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the keyboard when the space between two actions is pressed", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(FloatingActionButton, {
+          icon: "plus",
+          testId: "fab",
+          actions: [{ id: "note", label: "Note", icon: "star", onPress: () => {} }],
+        }),
+      ),
+    );
+    try {
+      const fab = tree.getByTestId("fab");
+      act(() => {
+        fab.click();
+        fab.focus();
+      });
+      assert.equal(keepsFocus(tree.getByTestId("fab-actions")), true);
+      assert.equal(keepsFocus(tree.getByTestId("fab-action-note")), false, "it gets the focus");
+
+      // Escape closes the actions also when something else on the page has the focus.
+      act(() => {
+        fab.blur();
+      });
+      assert.equal(press("Escape"), "fab");
+      assert.equal(fab.getAttribute("aria-expanded"), "false");
     } finally {
       tree.unmount();
     }

@@ -28,9 +28,11 @@ import {
 
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useMagneticHover } from "../../../hooks/use-magnetic-hover/index.js";
+import { usePanelEscape } from "../../../hooks/use-panel-escape/index.js";
 import {
   ButtonFillResolver,
   ButtonRadiusResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
   IconSlot,
   PaintStyleResolver,
@@ -163,6 +165,11 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
     [controller, isTopPosition],
   );
 
+  const handleEscapeElsewhere = useCallback((): void => {
+    controller.closeDial(fabNodeRef.current);
+  }, [controller]);
+  usePanelEscape(dialOpen && hasActions, handleEscapeElsewhere);
+
   const handlePressIn = useCallback((): void => {
     controller.handlePressIn();
   }, [controller]);
@@ -253,6 +260,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
         <Box
           id={props.id}
           onKeyDown={handleKeyDown}
+          onMouseDown={DomInteractionController.keepFocusInside}
           style={{
             display: "flex",
             flexDirection: stackDirection,
