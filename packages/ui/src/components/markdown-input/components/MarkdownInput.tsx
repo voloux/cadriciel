@@ -1,4 +1,4 @@
-import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -23,6 +23,7 @@ import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js"
 import {
   BorderStyleResolver,
   ButtonRadiusResolver,
+  DomInteractionController,
   InputSurfaceStyleResolver,
   SegmentedStyleResolver,
 } from "../../../shared/index.js";
@@ -107,6 +108,10 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const activeMode = state.mode;
   const { focused } = state;
   useFormFieldValue(content, focused);
+
+  useLayoutEffect(() => {
+    controller.restoreSelection(textareaRef.current);
+  }, [content, controller]);
 
   const updateValue = useCallback(
     (nextValue: string): void => {
@@ -267,6 +272,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
 
           <Box
             ariaLabel="Markdown shortcuts"
+            onMouseDown={DomInteractionController.keepFocus}
             role="toolbar"
             style={{
               display: "flex",
@@ -368,7 +374,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                 maxLength={props.maxLength}
                 multiline
                 onBlur={() => {
-                  controller.setFocused(false);
+                  controller.handleBlur();
                   formField?.notifyBlur();
                 }}
                 onChangeText={updateValue}
@@ -379,7 +385,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
                   composingRef.current = true;
                 }}
                 onFocus={() => {
-                  controller.setFocused(true);
+                  controller.handleFocus(textareaRef.current);
                 }}
                 onKeyDown={handleEditorKeyDown}
                 placeholder={props.placeholder ?? "Write Markdown..."}

@@ -15,25 +15,43 @@ export class MarkdownInputModel extends BaseModel<MarkdownInputState> {
     { id: "split", label: "Split" },
   ];
 
+  /** A line is a heading or an item of a list, but not both. Inside of a quote it can be either. */
+  static readonly #BLOCK_START = /^(\s*(?:>\s*)*)((?:#{1,6}|[-*+]|\d+[.)])\s+)?/u;
+
   static readonly SHORTCUTS: readonly MarkdownShortcutSpec[] = [
-    { id: "bold", label: "Insert bold", icon: "type-bold", snippet: "**bold**", blockLevel: false },
+    { id: "bold", label: "Insert bold", icon: "type-bold", marker: "**", placeholder: "bold" },
     {
       id: "italic",
       label: "Insert italic",
       icon: "type-italic",
-      snippet: "*italic*",
-      blockLevel: false,
+      marker: "*",
+      placeholder: "italic",
     },
-    { id: "code", label: "Insert code", icon: "code-slash", snippet: "`code`", blockLevel: false },
+    { id: "code", label: "Insert code", icon: "code-slash", marker: "`", placeholder: "code" },
     {
       id: "heading",
       label: "Insert heading",
       icon: "type-h2",
-      snippet: "## Heading",
-      blockLevel: true,
+      marker: "## ",
+      placeholder: "Heading",
+      lineStart: MarkdownInputModel.#BLOCK_START,
     },
-    { id: "quote", label: "Insert quote", icon: "quote", snippet: "> Quote", blockLevel: true },
-    { id: "list", label: "Insert list item", icon: "list-ul", snippet: "- Item", blockLevel: true },
+    {
+      id: "quote",
+      label: "Insert quote",
+      icon: "quote",
+      marker: "> ",
+      placeholder: "Quote",
+      lineStart: /^(\s*)(>\s?)?/u,
+    },
+    {
+      id: "list",
+      label: "Insert list item",
+      icon: "list-ul",
+      marker: "- ",
+      placeholder: "Item",
+      lineStart: MarkdownInputModel.#BLOCK_START,
+    },
   ];
 
   constructor(
@@ -53,28 +71,6 @@ export class MarkdownInputModel extends BaseModel<MarkdownInputState> {
       invalid: false,
       maxLength: undefined,
     });
-  }
-
-  static wrapSelection(content: string, start: number, end: number, shortcutId: string): string {
-    const before = content.slice(0, start);
-    const selected = content.slice(start, end);
-    const after = content.slice(end);
-    if (shortcutId === "bold") {
-      return `${before}**${selected}**${after}`;
-    }
-    if (shortcutId === "italic") {
-      return `${before}*${selected}*${after}`;
-    }
-    if (shortcutId === "code") {
-      return `${before}\`${selected}\`${after}`;
-    }
-    if (shortcutId === "heading") {
-      return `${before}## ${selected}${after}`;
-    }
-    if (shortcutId === "quote") {
-      return `${before}> ${selected}${after}`;
-    }
-    return `${before}- ${selected}${after}`;
   }
 
   syncExternal(options: MarkdownInputSyncOptions): void {
@@ -111,7 +107,11 @@ export class MarkdownInputModel extends BaseModel<MarkdownInputState> {
 
   setValue(nextValue: string): string {
     const state = this.getState();
-    const clamped = state.maxLength !== undefined ? nextValue.slice(0, state.maxLength) : nextValue;
+    // A text that is too long already can become shorter without losing its end.
+    const clamped =
+      state.maxLength !== undefined
+        ? nextValue.slice(0, Math.max(state.maxLength, state.value.length))
+        : nextValue;
     this.updateState((prev) =>
       prev.controlledValue || prev.value === clamped ? prev : { ...prev, value: clamped },
     );
