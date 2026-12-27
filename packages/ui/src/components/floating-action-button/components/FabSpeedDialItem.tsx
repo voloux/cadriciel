@@ -4,7 +4,11 @@ import { InteractiveSurface, useVolouxConfig, useVolouxTokens } from "@voloux/ui
 import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
-import { IconSlot, UiLabelStyleResolver } from "../../../shared/index.js";
+import {
+  ControlLabelStyleResolver,
+  IconSlot,
+  UiLabelStyleResolver,
+} from "../../../shared/index.js";
 import { FloatingActionButtonController } from "../controllers/floating_action_button_controller.js";
 
 import type { ReactElement } from "react";
@@ -25,6 +29,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
     fontWeight,
     radius,
     gap,
+    maxWidth,
     paddingInline,
     testId,
     onSelect,
@@ -48,7 +53,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
 
   return (
     <MotionView
-      style={{ display: "inline-flex", pointerEvents: exiting ? "none" : undefined }}
+      style={{ display: "inline-flex", maxWidth, pointerEvents: exiting ? "none" : undefined }}
       tier="micro"
     >
       <InteractiveSurface
@@ -67,6 +72,7 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
           gap,
           minHeight: FloatingActionButtonController.FAB_ACTION_SIZE_PX,
           paddingInline,
+          ...ControlLabelStyleResolver.CONTROL,
           animation: itemAnimation,
           animationDelay: staggerDelay,
         }}
@@ -74,17 +80,18 @@ export function FabSpeedDialItem(props: FabSpeedDialItemProps): ReactElement {
         tier="floating"
         tone={action.tone ?? "neutral"}
       >
-        <TextPrimitive as="span" style={{ display: "inline-flex", alignItems: "center" }}>
+        <TextPrimitive as="span" style={ControlLabelStyleResolver.ICON}>
           <IconSlot icon={action.icon} size={TextScaleResolver.resolve(tokens, 18)} />
         </TextPrimitive>
         <TextPrimitive
           as="span"
+          numberOfLines={1}
           style={{
+            ...ControlLabelStyleResolver.WRAPPER,
             fontFamily,
             fontSize,
             lineHeight: `${String(lineHeight)}px`,
             fontWeight,
-            whiteSpace: "nowrap",
             ...UiLabelStyleResolver.resolveButton(config),
           }}
         >

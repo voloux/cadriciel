@@ -15,6 +15,7 @@ import {
   PressablePrimitive,
   SafeAreaPrimitive,
   TextPrimitive,
+  useViewport,
 } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
@@ -148,14 +149,17 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
     controller.closeDial();
   }, [controller]);
 
+  const isTopPosition = position === "top-start" || position === "top-end";
+  const menuNodeRef = useRef<unknown>(null);
   const handleKeyDown = useCallback(
     (event: FabKeyEvent): void => {
-      if (event.key === "Escape" && dialOpen) {
-        event.preventDefault();
-        controller.closeDial(fabNodeRef.current);
-      }
+      controller.handleDialKeyDown(event, {
+        button: fabNodeRef.current,
+        menu: menuNodeRef.current,
+        isBelow: isTopPosition,
+      });
     },
-    [dialOpen, controller],
+    [controller, isTopPosition],
   );
 
   const handlePressIn = useCallback((): void => {
@@ -182,6 +186,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
     controller.handleBlur();
   }, [controller]);
 
+  const viewport = useViewport();
   const offset = tokens.spacing["5"] ?? 20;
   const positionStyle: PrimitiveStyle = useMemo(() => {
     const base = FabPositionStyleResolver.resolve({
@@ -195,11 +200,19 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
     return base;
   }, [position, offset, config.layout.zIndex.overlay, props.style]);
 
-  const isTopPosition = position === "top-start" || position === "top-end";
-  const isStartPosition = position === "bottom-start" || position === "top-start";
-
-  const alignItems = isStartPosition ? "flex-start" : "flex-end";
   const stackDirection = isTopPosition ? "column" : "column-reverse";
+  const stackGap = tokens.spacing["3"] ?? 12;
+  const edge = isTopPosition ? positionStyle.top : positionStyle.bottom;
+  const dialStyle = FabPositionStyleResolver.resolveDial({
+    position,
+    taken:
+      (typeof edge === "number" ? edge : offset) +
+      FloatingActionButtonController.FAB_SIZE_PX +
+      stackGap +
+      offset,
+    gap: tokens.spacing["2"] ?? 8,
+    isNarrow: viewport.width < viewport.height,
+  });
   const fabSurfaceState = controller.resolveSurfaceState();
 
   let safeAreaEdges: ReadonlyArray<"top" | "bottom"> = [];
@@ -244,8 +257,8 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
           style={{
             display: "flex",
             flexDirection: stackDirection,
-            alignItems,
-            gap: tokens.spacing["3"] ?? 12,
+            alignItems: FabPositionStyleResolver.resolveAlignment(position),
+            gap: stackGap,
           }}
         >
           <Box
@@ -398,13 +411,9 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
 
           {dialPresence.isMounted && hasActions ? (
             <Box
+              ref={menuNodeRef}
               role="menu"
-              style={{
-                display: "flex",
-                flexDirection: stackDirection,
-                alignItems,
-                gap: tokens.spacing["2"] ?? 8,
-              }}
+              style={dialStyle}
               testId={props.testId !== undefined ? `${props.testId}-actions` : undefined}
             >
               {actions.map((action, index) => (
@@ -419,6 +428,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                   index={index}
                   key={action.id}
                   lineHeight={tokens.typography.sm.lineHeight}
+                  maxWidth={`calc(100vw - ${String(2 * offset)}px)`}
                   onSelect={handleSelectSpeedDialAction}
                   paddingInline={tokens.spacing["3.5"] ?? 14}
                   radius={ButtonRadiusResolver.resolveRound(tokens)}

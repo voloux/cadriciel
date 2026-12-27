@@ -15,6 +15,8 @@ export interface FabSpeedDialItemProps {
   readonly fontWeight: PrimitiveStyle["fontWeight"];
   readonly radius: number;
   readonly gap: number;
+  /** The width of the window without its margins, for a label that is longer. */
+  readonly maxWidth: string;
   readonly paddingInline: number;
   readonly testId: string | undefined;
   readonly onSelect: (action: FloatingActionButtonAction) => void;

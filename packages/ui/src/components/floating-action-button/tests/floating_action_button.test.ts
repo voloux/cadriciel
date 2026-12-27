@@ -14,6 +14,14 @@ import {
   FloatingActionButtonModel,
 } from "../../../../dist/components/floating-action-button/index.js";
 
+/** Presses a key on the focused element, and tells which one has the focus then. */
+function press(key: string, options: { readonly ctrlKey?: boolean } = {}): string | null {
+  const focused = document.activeElement;
+  assert.ok(focused !== null);
+  DomTestController.dispatchKey(focused, key, options);
+  return document.activeElement?.getAttribute("data-testid") ?? null;
+}
+
 await describe("FloatingActionButton", async () => {
   await it("expands speed-dial actions with scrim, fires action, and closes on Escape", () => {
     let createdNote = 0;
@@ -69,6 +77,68 @@ await describe("FloatingActionButton", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("leads from the button to its actions with the arrow keys", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(FloatingActionButton, {
+          icon: createElement(Icon, { name: "plus-lg" }),
+          label: "Create",
+          testId: "fab",
+          actions: ["note", "photo", "file"].map((id) => ({
+            id,
+            label: id,
+            icon: createElement(Icon, { name: "star" }),
+            disabled: id === "photo",
+            onPress: () => {},
+          })),
+        }),
+      ),
+    );
+    try {
+      const fab = tree.getByTestId("fab");
+      fab.focus();
+      assert.equal(press("ArrowUp"), "fab");
+      act(() => {
+        fab.click();
+      });
+      // The actions stand above the button, and the one in the middle is disabled.
+      assert.equal(press("ArrowUp"), "fab-action-note");
+      assert.equal(press("ArrowUp"), "fab-action-file");
+      assert.equal(press("ArrowUp"), "fab-action-note");
+      assert.equal(press("ArrowDown"), "fab-action-file");
+      assert.equal(press("Home"), "fab-action-note");
+      assert.equal(press("End"), "fab-action-file");
+      assert.equal(press("Home", { ctrlKey: true }), "fab-action-file");
+      assert.equal(press("Escape"), "fab");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("keeps the button in the middle and the actions in a low window", () => {
+    assert.equal(FabPositionStyleResolver.resolveAlignment("bottom-center"), "center");
+    assert.equal(FabPositionStyleResolver.resolveAlignment("top-start"), "flex-start");
+    assert.equal(FabPositionStyleResolver.resolveAlignment("bottom-end"), "flex-end");
+
+    const lowWindow = { taken: 108, gap: 8, isNarrow: false } as const;
+    const atEnd = FabPositionStyleResolver.resolveDial({ ...lowWindow, position: "bottom-end" });
+    assert.equal(atEnd.maxHeight, "calc(100dvh - 108px)");
+    // The next column stands towards the page.
+    assert.equal(atEnd.flexWrap, "wrap-reverse");
+    const atStart = FabPositionStyleResolver.resolveDial({ ...lowWindow, position: "top-start" });
+    assert.equal(atStart.flexWrap, "wrap");
+
+    const narrow = FabPositionStyleResolver.resolveDial({
+      ...lowWindow,
+      position: "bottom-end",
+      isNarrow: true,
+    });
+    assert.equal(narrow.overflowY, "auto");
+    assert.equal(narrow.flexWrap, undefined);
   });
 
   await it("hides extended label when collapsed and supports SSR", () => {
