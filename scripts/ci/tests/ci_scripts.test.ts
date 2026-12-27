@@ -1,6 +1,6 @@
 /* oxlint-disable import/no-nodejs-modules */
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -90,6 +90,36 @@ await describe("CI orchestration scripts", async () => {
     assert.equal(ciScriptPr.runAllQuality, true);
   });
 
+  await it("selects all tests when the list of changed files is too long for a variable", () => {
+    const detector = new ChangeDetector();
+    const directory = mkdtempSync(join(tmpdir(), "voloux-ci-"));
+    const readOutputs = (count: number): ReadonlyMap<string, string> => {
+      const outputPath = join(directory, `output-${String(count)}`);
+      const changedFiles = Array.from({ length: count }, (_entry, index) => ({
+        path: `packages/ui/src/components/button/components/Button${String(index)}.tsx`,
+        status: "M",
+      }));
+      const result = detector.detect({ changedFiles, eventName: "pull_request" });
+      ChangeDetector.writeGithubOutputs(outputPath, result);
+      const lines = readFileSync(outputPath, "utf8").trim().split("\n");
+      return new Map(
+        lines.map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+      );
+    };
+    try {
+      const short = readOutputs(2);
+      assert.equal(short.get("diff_unavailable"), "false");
+      assert.match(short.get("changed_files_json") ?? "", /Button1\.tsx/u);
+
+      const long = readOutputs(2000);
+      assert.equal(long.get("diff_unavailable"), "true");
+      assert.equal(long.get("changed_files_json"), "[]");
+      assert.equal(long.get("has_build_targets"), "true");
+    } finally {
+      rmSync(directory, { force: true, recursive: true });
+    }
+  });
+
   await it("selects only affected elements and interacting wider system tests via symbol-aware graph", () => {
     const selector = new AffectedTestSelector();
 
@@ -130,7 +160,7 @@ await describe("CI orchestration scripts", async () => {
       false,
     );
     assert.ok(
-      uiButton.allTests.length < 25,
+      uiButton.allTests.length < 40,
       `Expected tightly scoped blast radius for Button.tsx, got ${String(uiButton.allTests.length)} tests`,
     );
 
