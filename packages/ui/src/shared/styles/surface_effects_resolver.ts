@@ -32,6 +32,11 @@ export class SurfaceEffectsResolver {
     return FocusRingShadowResolver.resolve(focusRing, schemeTokens);
   }
 
+  /** For a control that takes the style of an app: its ring stays in front of a given shadow. */
+  static layerFocusRing(ring: string | undefined, given: string | undefined): string | undefined {
+    return FocusRingShadowResolver.layer(ring, given);
+  }
+
   /** Ring for items inside a clipped or scrolling container, where an outer ring is cut off. */
   static resolveInsetFocusRingShadow(
     focusRing: ResolvedVolouxConfig["interaction"]["focusRing"],

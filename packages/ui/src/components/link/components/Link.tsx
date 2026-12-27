@@ -95,7 +95,6 @@ export function Link(props: LinkProps): ReactElement {
       textUnderlineOffset: "0.18em",
       opacity: isDisabled ? config.interaction.disabledOpacity : 1,
       borderRadius: tokens.radii.xs,
-      boxShadow: focused ? focusRingShadow : undefined,
       outline: "none",
       // A link that wraps gets a complete ring around each line.
       boxDecorationBreak: "clone",
@@ -109,10 +108,14 @@ export function Link(props: LinkProps): ReactElement {
         : "color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), text-decoration-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), opacity var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)",
     };
 
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
+    return {
+      ...base,
+      ...props.style,
+      boxShadow: SurfaceEffectsResolver.layerFocusRing(
+        focused ? focusRingShadow : undefined,
+        props.style?.boxShadow,
+      ),
+    };
   }, [
     tokens.radii.xs,
     linkColor,

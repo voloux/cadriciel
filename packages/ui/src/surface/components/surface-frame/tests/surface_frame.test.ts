@@ -446,6 +446,13 @@ await describe("SurfaceFrame", async () => {
     const focused = build(true, "focus");
     assert.equal(focused.borderWidth, drawn.borderWidth, "the content stays where it is");
     assert.notEqual(focused.boxShadow, drawn.boxShadow, "the focus ring is a shadow");
+    const ring = String(build(true, "focus", { boxShadow: "none" }).boxShadow);
+    assert.notEqual(ring, "undefined", "a given shadow never replaces the ring");
+    assert.ok(String(focused.boxShadow).startsWith(ring));
+    assert.equal(
+      build(true, "focus", { boxShadow: "0 1px 2px red" }).boxShadow,
+      `${ring}, 0 1px 2px red`,
+    );
 
     const plain = build(false, "rest");
     assert.equal(plain.boxShadow, undefined);

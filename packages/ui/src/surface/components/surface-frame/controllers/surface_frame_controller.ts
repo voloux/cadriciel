@@ -4,6 +4,7 @@ import { ColorSpaceController, TonalFillResolver } from "@voloux/ui/tokens";
 import { SurfaceContentController } from "../../../controllers/surface_content_controller.js";
 import { SurfaceRecipeController } from "../../../controllers/surface_recipe_controller.js";
 import { BackdropColorResolver } from "../../../utils/backdrop_color_resolver.js";
+import { FocusRingShadowResolver } from "../../../utils/focus_ring_shadow_resolver.js";
 import { NativeSurfaceStyleNormalizer } from "../../../utils/native_surface_style_normalizer.js";
 import { SurfaceFrameModel } from "../models/surface_frame_model.js";
 
@@ -84,13 +85,9 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
         : recipe.specularGradient;
     }
 
-    const combinedShadow = SurfaceFrameController.#combineShadows(
-      recipe.boxShadow,
-      recipe.fresnelRimGradient,
-      recipe.focusRingShadow,
-    );
-    if (combinedShadow !== undefined) {
-      style.boxShadow = combinedShadow;
+    const boxShadow = SurfaceFrameController.#resolveShadow(recipe, extraStyle?.boxShadow);
+    if (boxShadow !== undefined) {
+      style.boxShadow = boxShadow;
     }
 
     const transition = SurfaceFrameController.#buildTransition(motion, suppressTransform);
@@ -125,7 +122,10 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
 
     if (extraStyle !== undefined) {
       const baseBgImage = style.backgroundImage;
-      const merged: CSSProperties = WebStyleNormalizer.layer(style, extraStyle);
+      const merged: CSSProperties = WebStyleNormalizer.layer(
+        style,
+        extraStyle.boxShadow === undefined ? extraStyle : { ...extraStyle, boxShadow },
+      );
       if (
         typeof baseBgImage === "string" &&
         baseBgImage.length > 0 &&
@@ -428,37 +428,22 @@ export class SurfaceFrameController extends BaseController<SurfaceFrameState, Su
     }
 
     const boxShadow = canDrawBoxShadow
-      ? SurfaceFrameController.#combineShadows(
-          recipe.boxShadow,
-          recipe.fresnelRimGradient,
-          recipe.focusRingShadow,
-        )
+      ? SurfaceFrameController.#resolveShadow(recipe, extraStyle?.boxShadow)
       : undefined;
-    const webStyle =
-      boxShadow === undefined
-        ? extraStyle
-        : { ...extraStyle, boxShadow: extraStyle?.boxShadow ?? boxShadow };
+    const webStyle = boxShadow === undefined ? extraStyle : { ...extraStyle, boxShadow };
     return webStyle === undefined
       ? style
       : { ...style, ...NativeSurfaceStyleNormalizer.normalize(webStyle, surfaceVariables, flow) };
   }
 
-  static #combineShadows(
-    boxShadow: string,
-    fresnelRimShadow: string | null,
-    focusRingShadow: string | null,
-  ): string | undefined {
-    const parts: string[] = [];
-    if (focusRingShadow !== null && focusRingShadow.length > 0) {
-      parts.push(focusRingShadow);
-    }
-    if (fresnelRimShadow !== null && fresnelRimShadow.length > 0) {
-      parts.push(fresnelRimShadow);
-    }
-    if (boxShadow !== "none" && boxShadow.length > 0) {
-      parts.push(boxShadow);
-    }
-    return parts.length > 0 ? parts.join(", ") : undefined;
+  /** A shadow that an app gives replaces all but the focus ring. */
+  static #resolveShadow(recipe: SurfaceRecipe, given: unknown): string | undefined {
+    const { boxShadow, focusRingShadow, fresnelRimGradient } = recipe;
+    const own = [fresnelRimGradient, boxShadow]
+      .filter((part) => part !== null && part !== "" && part !== "none")
+      .join(", ");
+    const shadow = typeof given === "string" ? given : own;
+    return FocusRingShadowResolver.layer(focusRingShadow, shadow === "" ? undefined : shadow);
   }
 
   static #buildNoiseSvgDataUri(grainScale: number): string {

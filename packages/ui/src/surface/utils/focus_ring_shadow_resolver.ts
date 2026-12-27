@@ -69,4 +69,12 @@ export class FocusRingShadowResolver {
       `inset 0 0 0 ${String(gapEnd)}px ${BackdropColorResolver.resolve(schemeTokens)}`,
     ].join(", ");
   }
+
+  /** The ring is a shadow itself. It stays in front of a shadow that an app gives. */
+  static layer(ring: string | null | undefined, shadow: string | undefined): string | undefined {
+    if (typeof ring !== "string" || ring === "") {
+      return shadow;
+    }
+    return shadow === undefined || shadow === "" || shadow === "none" ? ring : `${ring}, ${shadow}`;
+  }
 }

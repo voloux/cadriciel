@@ -125,7 +125,6 @@ export function Chip(props: ChipProps): ReactElement {
       lineHeight: `${String(tokens.typography.xs.lineHeight)}px`,
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.medium),
       opacity: disabled ? config.interaction.disabledOpacity : pressMotion.opacity,
-      boxShadow: focused ? focusRingShadow : undefined,
       transform: !isMotionReduced
         ? `translateY(${String(pressMotion.translateY)}px) scale(${String(pressMotion.scale)})`
         : undefined,
@@ -134,7 +133,15 @@ export function Chip(props: ChipProps): ReactElement {
         : undefined,
     };
     // A chip that only shows a status is a single box.
-    return { ...base, ...(isStatusOnly ? box.outer : box.fill), ...box.surface };
+    return {
+      ...base,
+      ...(isStatusOnly ? box.outer : box.fill),
+      ...box.surface,
+      boxShadow: SurfaceEffectsResolver.layerFocusRing(
+        focused ? focusRingShadow : undefined,
+        box.surface.boxShadow,
+      ),
+    };
   }, [
     tokens.controlHeights.sm,
     tokens.typography.xs.fontSize,

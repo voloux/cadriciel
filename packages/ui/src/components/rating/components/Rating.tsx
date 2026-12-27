@@ -163,14 +163,17 @@ export function Rating(props: RatingProps): ReactElement {
         opacity: isDisabled ? config.interaction.disabledOpacity : 1,
         touchAction: scrubEnabled ? "none" : undefined,
         userSelect: scrubEnabled ? "none" : undefined,
-        boxShadow: state.focused
-          ? SurfaceEffectsResolver.resolveFocusRingShadow(
-              config.interaction.focusRing,
-              schemeTokens,
-            )
-          : undefined,
         outline: "none",
         ...props.style,
+        boxShadow: SurfaceEffectsResolver.layerFocusRing(
+          state.focused
+            ? SurfaceEffectsResolver.resolveFocusRingShadow(
+                config.interaction.focusRing,
+                schemeTokens,
+              )
+            : undefined,
+          props.style?.boxShadow,
+        ),
       }}
       tabIndex={isInteractive ? 0 : -1}
       testId={props.testId}
