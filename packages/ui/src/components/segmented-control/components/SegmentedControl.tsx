@@ -5,7 +5,7 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
-  useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -16,6 +16,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
   ButtonRadiusResolver,
+  PaintStyleResolver,
   readNodeText,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
@@ -36,10 +37,15 @@ export function SegmentedControl<TValue extends string = string>(
 ): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: "soft",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const { direction } = useVolouxContext();
   const formField = useContext(FormFieldContext);
-  const schemeTokens = tokens[scheme];
   const reducedMotion = useReducedMotion();
   const tactile = useTactileFeedback();
   const { shouldShowFocusRing } = useFocusVisibleModality(config.interaction.focusRing.visibility);
@@ -131,7 +137,10 @@ export function SegmentedControl<TValue extends string = string>(
   });
 
   const trackPadding = tokens.spacing["1"] ?? 4;
-  const outerRadius = ButtonRadiusResolver.resolve(tokens, "lg");
+  const outerRadius =
+    typeof given.paint.borderRadius === "number"
+      ? given.paint.borderRadius
+      : ButtonRadiusResolver.resolve(tokens, "lg");
   const innerRadius = TokenCompilerController.computeConcentricRadius(
     outerRadius,
     trackPadding,
@@ -158,11 +167,8 @@ export function SegmentedControl<TValue extends string = string>(
       touchAction: scrubEnabled ? "none" : undefined,
       userSelect: scrubEnabled ? "none" : undefined,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [fullWidth, props.style, scrubEnabled]);
+    return { ...base, ...given.outer };
+  }, [fullWidth, given.outer, scrubEnabled]);
 
   const focusRingShadow = SurfaceEffectsResolver.resolveFocusRingShadow(
     config.interaction.focusRing,
@@ -211,6 +217,7 @@ export function SegmentedControl<TValue extends string = string>(
     >
       <SurfaceFrame
         emphasis="soft"
+        fill={given.fill}
         padding={trackPadding}
         radius={outerRadius}
         ref={trackRef}
@@ -228,6 +235,7 @@ export function SegmentedControl<TValue extends string = string>(
           maxWidth: "100%",
           flexShrink: 1,
           boxSizing: "border-box",
+          ...given.paint,
         }}
         tier="recessed"
         tone="neutral"

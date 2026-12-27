@@ -5,7 +5,7 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, SafeAreaPrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
-  useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -19,6 +19,7 @@ import {
   IconSlot,
   MicroTextStyleResolver,
   MinimumWidth,
+  PaintStyleResolver,
   PillRadiusResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -35,8 +36,6 @@ import type { BottomTabBarState } from "../types/bottom_tab_bar_state.js";
 export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
@@ -46,6 +45,13 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const [activeTabEl, setActiveTabEl] = useState<unknown>(null);
 
   const isFloating = props.floating === true;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: isFloating ? "floating" : "raised",
+    emphasis: isFloating ? "glass" : "soft",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const showLabels = props.showLabels ?? true;
   const useSafeArea = props.safeArea ?? config.layout.safeArea === "auto";
   const tone = props.tone ?? "brand";
@@ -76,8 +82,8 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   });
 
   const navStyle = useMemo(
-    () => BottomTabBarStyleResolver.resolveNavStyle({ isFloating, tokens, style: props.style }),
-    [isFloating, tokens, props.style],
+    () => BottomTabBarStyleResolver.resolveNavStyle({ isFloating, tokens, style: given.outer }),
+    [isFloating, tokens, given.outer],
   );
   const weights = BottomTabBarStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
@@ -86,27 +92,31 @@ export function BottomTabBar(props: BottomTabBarProps): ReactElement {
   const tabListContent = (
     <SurfaceFrame
       emphasis={isFloating ? "glass" : "soft"}
+      fill={given.fill}
       opaque
       padding={isFloating ? (tokens.spacing["1.5"] ?? 6) : (tokens.spacing["2"] ?? 8)}
       radius={isFloating ? tokens.radii.full : tokens.radii.none}
-      style={{
-        width: isFloating ? "auto" : "100%",
-        minWidth: 0,
-        maxWidth: isFloating ? 480 : undefined,
-        ...(isFloating
-          ? {}
-          : {
-              borderWidth: 0,
-              borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
-              borderTopStyle: "solid",
-              borderTopColor: BorderStyleResolver.resolveColor(
-                tokens,
-                schemeTokens,
-                schemeTokens.borderSubtle,
-              ),
-            }),
-        boxSizing: "border-box",
-      }}
+      style={PaintStyleResolver.apply(
+        {
+          width: isFloating ? "auto" : "100%",
+          minWidth: 0,
+          maxWidth: isFloating ? 480 : undefined,
+          ...(isFloating
+            ? {}
+            : {
+                borderWidth: 0,
+                borderTopWidth: BorderStyleResolver.resolveWidth(tokens),
+                borderTopStyle: "solid",
+                borderTopColor: BorderStyleResolver.resolveColor(
+                  tokens,
+                  schemeTokens,
+                  schemeTokens.borderSubtle,
+                ),
+              }),
+          boxSizing: "border-box",
+        },
+        given.paint,
+      )}
       testID={props.testId !== undefined ? `${props.testId}-surface` : undefined}
       tier={isFloating ? "floating" : "raised"}
       tone="neutral"

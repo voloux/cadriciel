@@ -21,6 +21,7 @@ import {
   FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import {
@@ -83,7 +84,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
   const { focused } = fieldState;
   useFormFieldValue(currentValue, focused);
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -234,11 +236,8 @@ export function TextArea(props: TextAreaProps): ReactElement {
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, props.style]);
+    return { ...base, ...given.outer };
+  }, [tokens.spacing, given.outer]);
 
   const hasLabel = props.label !== undefined && props.label.length > 0;
 
@@ -302,6 +301,7 @@ export function TextArea(props: TextAreaProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

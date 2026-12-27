@@ -31,6 +31,7 @@ import {
   FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { TAG_DRAG_DIRECTIONS } from "../constants/tag_drag_directions.js";
@@ -61,7 +62,8 @@ export function TagInput(props: TagInputProps): ReactElement {
   const isInvalid = props.invalid === true || formField?.invalid === true;
   const isControlled = props.tags !== undefined;
   const emphasis = config.defaults.input.emphasis;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -255,11 +257,8 @@ export function TagInput(props: TagInputProps): ReactElement {
       width: "100%",
       fontFamily,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [fontFamily, props.style, tokens.spacing]);
+    return { ...base, ...given.outer };
+  }, [fontFamily, given.outer, tokens.spacing]);
 
   const frameState = controller.deriveSurfaceState();
   const isBorderless = config.defaults.input.borderless && !isInvalid && !focused;
@@ -302,6 +301,7 @@ export function TagInput(props: TagInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

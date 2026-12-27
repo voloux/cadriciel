@@ -28,6 +28,7 @@ import {
   FieldPressController,
   FieldReachStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SearchInputController } from "../controllers/search_input_controller.js";
@@ -78,7 +79,8 @@ export function SearchInput(props: SearchInputProps): ReactElement {
   const { focused, listOpen, activeIndex } = state;
   useFormFieldValue(currentValue, focused);
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -201,11 +203,8 @@ export function SearchInput(props: SearchInputProps): ReactElement {
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   return (
     <Box
@@ -241,6 +240,7 @@ export function SearchInput(props: SearchInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

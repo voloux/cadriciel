@@ -22,41 +22,41 @@ export class TopAppBarStyleResolver {
 
   static resolveHeaderStyle(options: {
     readonly isSticky: boolean;
-    readonly isScrolled: boolean;
-    readonly isMotionReduced: boolean;
     readonly config: ResolvedVolouxConfig;
+    readonly style: PrimitiveStyle;
+  }): PrimitiveStyle {
+    const { isSticky, config, style } = options;
+    return {
+      position: isSticky ? "sticky" : "relative",
+      top: isSticky ? 0 : undefined,
+      zIndex: isSticky ? config.layout.zIndex.sticky : undefined,
+      width: "100%",
+      boxSizing: "border-box",
+      ...style,
+    };
+  }
+
+  /**
+   * Only the edge towards the page has a line. It always takes its room, so no scrolling moves the
+   * page.
+   */
+  static resolveBarStyle(options: {
+    readonly isScrolled: boolean;
     readonly tokens: CompiledTokenSet;
     readonly schemeTokens: SchemeTokenSet;
-    readonly style?: PrimitiveStyle | undefined;
   }): PrimitiveStyle {
-    const transitionValue = !options.isMotionReduced
-      ? "background-color var(--vx-motion-duration-base) var(--vx-motion-ease-standard), box-shadow var(--vx-motion-duration-base) var(--vx-motion-ease-standard), backdrop-filter var(--vx-motion-duration-base) var(--vx-motion-ease-standard)"
-      : undefined;
-
-    const base: PrimitiveStyle = {
-      position: options.isSticky ? "sticky" : "relative",
-      top: options.isSticky ? 0 : undefined,
-      zIndex: options.isSticky ? options.config.layout.zIndex.sticky : undefined,
+    const { isScrolled, tokens, schemeTokens } = options;
+    return {
       width: "100%",
       boxSizing: "border-box",
       ...BorderStyleResolver.resolveEdge(
         "Bottom",
-        options.isScrolled ? BorderStyleResolver.resolveWidth(options.tokens) : 0,
-        options.isScrolled
-          ? BorderStyleResolver.resolveColor(
-              options.tokens,
-              options.schemeTokens,
-              options.schemeTokens.borderSubtle,
-            )
+        BorderStyleResolver.resolveWidth(tokens),
+        isScrolled
+          ? BorderStyleResolver.resolveColor(tokens, schemeTokens, schemeTokens.borderSubtle)
           : "transparent",
       ),
-      transition: transitionValue,
     };
-
-    if (options.style !== undefined) {
-      return { ...base, ...options.style };
-    }
-    return base;
   }
 
   static resolveFontWeights(config: ResolvedVolouxConfig): {

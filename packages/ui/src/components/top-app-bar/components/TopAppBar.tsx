@@ -13,7 +13,7 @@ import {
 } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
-  useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -26,6 +26,7 @@ import {
   ControlLabelStyleResolver,
   HeadingTextStyleResolver,
   IconSlot,
+  PaintStyleResolver,
   TextSlot,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -44,10 +45,8 @@ import type { TopAppBarProps } from "../types/top_app_bar_props.js";
 export function TopAppBar(props: TopAppBarProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
   const { direction } = useVolouxContext();
   const { messages } = useVolouxMessages();
-  const schemeTokens = tokens[scheme];
   const systemReducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
 
@@ -57,6 +56,9 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
   );
 
   const isScrolled = props.scrolled === true;
+  const surfaceProps = TopAppBarStyleResolver.resolveSurfaceProps(config, isScrolled);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({ ...surfaceProps, fill: given.fill });
   const isLargeTitle = props.largeTitle === true;
   const showExpandedLargeTitle = isLargeTitle && !isScrolled;
   const isSticky = props.sticky ?? true;
@@ -99,22 +101,12 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
       ? "chevron-left"
       : "chevron-right";
 
-  const surfaceProps = TopAppBarStyleResolver.resolveSurfaceProps(config, isScrolled);
   const weights = TopAppBarStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const headerStyle = useMemo(
-    () =>
-      TopAppBarStyleResolver.resolveHeaderStyle({
-        isSticky,
-        isScrolled,
-        isMotionReduced,
-        config,
-        tokens,
-        schemeTokens,
-        style: props.style,
-      }),
-    [isSticky, isScrolled, isMotionReduced, config, tokens, schemeTokens, props.style],
+    () => TopAppBarStyleResolver.resolveHeaderStyle({ isSticky, config, style: given.outer }),
+    [isSticky, config, given.outer],
   );
 
   const renderSubtitle = (
@@ -474,9 +466,13 @@ export function TopAppBar(props: TopAppBarProps): ReactElement {
     >
       <SurfaceFrame
         emphasis={surfaceProps.emphasis}
+        fill={given.fill}
         padding={0}
         radius={tokens.radii.none}
-        style={{ width: "100%", boxSizing: "border-box" }}
+        style={PaintStyleResolver.apply(
+          TopAppBarStyleResolver.resolveBarStyle({ isScrolled, tokens, schemeTokens }),
+          given.paint,
+        )}
         tier={surfaceProps.tier}
       >
         {useSafeArea ? (

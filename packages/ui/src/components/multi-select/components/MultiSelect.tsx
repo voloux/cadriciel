@@ -50,6 +50,7 @@ import {
   InputSurfaceStyleResolver,
   MinimumWidth,
   OptionTypeaheadController,
+  PaintStyleResolver,
   RowHeightStyleResolver,
   UiLabelStyleResolver,
   toIdPart,
@@ -369,7 +370,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   } else if (!state.open) {
     triggerTone = "neutral";
   }
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -391,11 +393,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
       flexDirection: "column",
       maxWidth: "100%",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const placeholderText = FieldTextStyleResolver.resolve(config.typography.baseSize);
@@ -433,6 +432,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={triggerTone}

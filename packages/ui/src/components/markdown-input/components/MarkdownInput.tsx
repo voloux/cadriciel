@@ -25,6 +25,7 @@ import {
   ButtonRadiusResolver,
   DomInteractionController,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
   SegmentedStyleResolver,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
@@ -61,7 +62,8 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
   const isControlledMode = props.mode !== undefined;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -170,11 +172,8 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
       width: "100%",
       fontFamily: uiFontFamily,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [uiFontFamily, props.style]);
+    return { ...base, ...given.outer };
+  }, [uiFontFamily, given.outer]);
 
   const isSplit = activeMode === "split";
   const showWrite = activeMode === "write" || isSplit;
@@ -217,6 +216,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

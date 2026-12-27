@@ -10,7 +10,7 @@ import {
 
 import type { ResolvedVolouxConfig } from "@voloux/ui/config";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
-import type { CompiledTokenSet } from "@voloux/ui/tokens";
+import type { CompiledTokenSet, SchemeTokenSet } from "@voloux/ui/tokens";
 
 import type { ChatComposerStyleInput } from "../types/chat_composer_style_input.js";
 import type { ChatComposerStyles } from "../types/chat_composer_styles.js";
@@ -71,13 +71,12 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
 
   static resolveAttachmentChipStyle(options: {
     readonly tokens: CompiledTokenSet;
-    readonly scheme: "light" | "dark";
+    readonly schemeTokens: SchemeTokenSet;
     readonly isDragged: boolean;
     readonly isDropTarget: boolean;
     readonly canReorder: boolean;
   }): PrimitiveStyle {
-    const { tokens, scheme, isDragged, isDropTarget, canReorder } = options;
-    const schemeTokens = tokens[scheme];
+    const { tokens, schemeTokens, isDragged, isDropTarget, canReorder } = options;
     return {
       display: "inline-flex",
       flexDirection: "row",
@@ -97,8 +96,7 @@ export class ChatComposerStyleResolver extends BaseStyleResolver<
   }
 
   static resolve(input: ChatComposerStyleInput): ChatComposerStyles {
-    const { tokens, config, scheme, state, suggestionsEntered, maxRows, style } = input;
-    const schemeTokens = tokens[scheme];
+    const { tokens, config, schemeTokens, state, suggestionsEntered, maxRows, style } = input;
     const sansFont = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
     // One line of text is as tall as the buttons next to it, so that it sits level with them.

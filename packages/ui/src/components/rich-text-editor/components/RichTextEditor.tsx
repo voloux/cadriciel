@@ -12,7 +12,7 @@ import {
 } from "@voloux/ui/surface";
 
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
-import { InputSurfaceStyleResolver, toIdPart } from "../../../shared/index.js";
+import { InputSurfaceStyleResolver, PaintStyleResolver, toIdPart } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultSlashCommands } from "../constants/default_slash_commands.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
@@ -52,7 +52,8 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const isControlled = props.value !== undefined;
   const shakeAnimation = useShakeOnInvalid(isInvalid, reducedMotion, config.motion.durationScale);
   const emphasis = config.defaults.input.emphasis;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -201,8 +202,8 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
 
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const rootStyle = useMemo(
-    () => RichTextEditorStyleResolver.rootStyle(uiFontFamily, props.style),
-    [uiFontFamily, props.style],
+    () => RichTextEditorStyleResolver.rootStyle(uiFontFamily, given.outer),
+    [uiFontFamily, given.outer],
   );
   const surfaceState = controller.deriveSurfaceState();
   const isBorderless = config.defaults.input.borderless && !isInvalid && !ui.focused;
@@ -229,6 +230,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

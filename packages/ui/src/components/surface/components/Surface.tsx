@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 import { useMvcController } from "@voloux/ui/core";
 import {
   InteractiveSurface,
@@ -7,6 +9,7 @@ import {
   useVolouxTokens,
 } from "@voloux/ui/surface";
 
+import { PaintStyleResolver } from "../../../shared/index.js";
 import { SurfaceController } from "../controllers/surface_controller.js";
 
 import type { ReactElement } from "react";
@@ -60,6 +63,8 @@ export function Surface(props: SurfaceProps): ReactElement {
         }
       : props.style;
 
+  const { fill } = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+
   if (props.interactive === true) {
     return (
       <InteractiveSurface
@@ -69,6 +74,7 @@ export function Surface(props: SurfaceProps): ReactElement {
         className={props.className}
         disabled={props.disabled}
         emphasis={props.emphasis}
+        fill={fill}
         id={props.id}
         invalid={props.invalid}
         loading={props.loading}
@@ -97,6 +103,7 @@ export function Surface(props: SurfaceProps): ReactElement {
       as={props.as}
       className={props.className}
       emphasis={props.emphasis}
+      fill={fill}
       id={props.id}
       padding={state.resolvedPadding}
       pointerAngle={props.pointerAngle}

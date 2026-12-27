@@ -24,6 +24,7 @@ export function Example() {
 | `tier`               | `SurfaceTier`                                                                     | `undefined` | Surface elevation tier controlling depth, translucency, and backdrop blur   |
 | `emphasis`           | `SurfaceEmphasis`                                                                 | `undefined` | Surface emphasis tier controlling fill, border, and elevation weight        |
 | `tone`               | `SemanticTone`                                                                    | `undefined` | Semantic color ramp applied to background, border, and foreground tokens    |
+| `fill`               | `string`                                                                          | `undefined` | Color painted instead of the fill of the tier, with readable content        |
 | `radius`             | `number`                                                                          | `undefined` | Corner radius override in pixels or radius token key                        |
 | `padding`            | `number`                                                                          | `undefined` | Inner padding in pixels or spacing token key                                |
 | `disabled`           | `boolean`                                                                         | `undefined` | Disables interaction and applies muted visual styling when `true`           |

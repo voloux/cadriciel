@@ -20,6 +20,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   BoxStyleResolver,
   ComponentTokenOverrideResolver,
+  PaintStyleResolver,
   PressTarget,
   readNodeText,
 } from "../../../shared/index.js";
@@ -72,10 +73,12 @@ export function Card(props: CardProps): ReactElement {
   const tier = props.tier ?? config.defaults.card.tier;
   // The configured card color stands in for the neutral card fill. Toned, solid, and ghost cards ask
   // for a color (or none) of their own.
-  const fill =
+  const configuredFill =
     tone === "neutral" && emphasis !== "ghost" && props.emphasis !== "solid"
       ? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.cardBg)
       : undefined;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fill = given.fill ?? configuredFill;
   const { activeTokens: schemeTokens } = useSurfaceContent({ tier, emphasis, tone, fill });
   const resolvedPadding = props.padding ?? tokens.spacing["4"] ?? 16;
   const concentricRadius = useConcentricRadius(0);

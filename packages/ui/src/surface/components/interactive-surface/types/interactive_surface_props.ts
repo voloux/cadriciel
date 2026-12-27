@@ -9,6 +9,8 @@ export interface InteractiveSurfaceProps {
   readonly tier?: SurfaceTier | undefined;
   readonly emphasis?: SurfaceEmphasis | undefined;
   readonly tone?: SemanticTone | undefined;
+  /** Color painted instead of the tier's own fill, with a theme for the content that suits it. */
+  readonly fill?: string | undefined;
   readonly radius?: number | undefined;
   readonly padding?: number | undefined;
   readonly disabled?: boolean | undefined;

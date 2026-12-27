@@ -9,14 +9,20 @@ import {
   PressablePrimitive,
   TextPrimitive,
 } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useShakeOnInvalid } from "../../../hooks/use-shake-on-invalid/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, PaintStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { FileUploadController } from "../controllers/file_upload_controller.js";
 import { createFileCandidate } from "../utils/create_file_candidate.js";
@@ -157,6 +163,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
     [controller, tactile.trigger],
   );
 
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   let dropzoneState: SurfaceInteractionState = "rest";
   if (dropzoneDisabled) {
     dropzoneState = "disabled";
@@ -175,6 +182,13 @@ export function FileUpload(props: FileUploadProps): ReactElement {
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const dropzoneBorderWidth = Math.max(1, config.surface.border.width);
+  const { activeTokens: dropzoneTokens } = useSurfaceContent({
+    tier: "recessed",
+    emphasis: "outline",
+    tone: dropzoneTone,
+    fill: given.fill,
+  });
+
   let dropzoneBorderColor = schemeTokens.borderStrong;
   if (derivedValidationError !== undefined) {
     dropzoneBorderColor = schemeTokens.ramps.danger.step8;
@@ -194,7 +208,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
         gap: tokens.spacing["2.5"] ?? 10,
         width: "100%",
         fontFamily,
-        ...props.style,
+        ...given.outer,
       }}
       testId={props.testId}
     >
@@ -254,6 +268,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
               <SurfaceFrame
                 as="span"
                 emphasis="outline"
+                fill={given.fill}
                 focused={state.dropzoneFocused}
                 radius={tokens.radii.lg}
                 state={dropzoneState}
@@ -277,17 +292,18 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                   animation: shakeAnimation,
                   boxSizing: "border-box",
                   width: "100%",
+                  ...given.paint,
                 }}
                 tier="recessed"
                 tone={dropzoneTone}
               >
-                <Icon color={schemeTokens.foregroundMuted} name="cloud-arrow-up" size="lg" />
+                <Icon color={dropzoneTokens.foregroundMuted} name="cloud-arrow-up" size="lg" />
                 <TextPrimitive
                   as="span"
                   style={{
                     fontSize: tokens.typography.sm.fontSize,
                     fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
-                    color: schemeTokens.foreground,
+                    color: dropzoneTokens.foreground,
                     textAlign: "center",
                   }}
                 >
@@ -298,7 +314,7 @@ export function FileUpload(props: FileUploadProps): ReactElement {
                   style={{
                     fontSize: tokens.typography.xs.fontSize,
                     fontVariantNumeric: "tabular-nums",
-                    color: schemeTokens.foregroundMuted,
+                    color: dropzoneTokens.foregroundMuted,
                     textAlign: "center",
                   }}
                 >

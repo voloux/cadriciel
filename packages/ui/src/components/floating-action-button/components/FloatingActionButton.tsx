@@ -33,6 +33,7 @@ import {
   ButtonRadiusResolver,
   FontWeightStyleResolver,
   IconSlot,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -188,17 +189,15 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
 
   const viewport = useViewport();
   const offset = tokens.spacing["5"] ?? 20;
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   const positionStyle: PrimitiveStyle = useMemo(() => {
     const base = FabPositionStyleResolver.resolve({
       position,
       offset,
       zIndex: config.layout.zIndex.overlay,
     });
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [position, offset, config.layout.zIndex.overlay, props.style]);
+    return { ...base, ...given.outer };
+  }, [position, offset, config.layout.zIndex.overlay, given.outer]);
 
   const stackDirection = isTopPosition ? "column" : "column-reverse";
   const stackGap = tokens.spacing["3"] ?? 12;
@@ -328,6 +327,7 @@ export function FloatingActionButton(props: FloatingActionButtonProps): ReactEle
                       hasExplicitTone: props.tone !== undefined,
                       state: fabSurfaceState,
                     }),
+                    ...given.paint,
                   }}
                   suppressTransform
                   tier="floating"

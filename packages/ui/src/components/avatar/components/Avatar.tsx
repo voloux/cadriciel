@@ -3,8 +3,14 @@ import { useCallback, useMemo } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, MediaPrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  useColorScheme,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 
+import { PaintStyleResolver } from "../../../shared/index.js";
 import { AvatarController } from "../controllers/avatar_controller.js";
 import { AvatarStyleResolver } from "../styles/avatar_style_resolver.js";
 
@@ -81,9 +87,11 @@ export function Avatar(props: AvatarProps): ReactElement {
     controller.handleImageLoad();
   }, [controller]);
 
+  const given = useMemo(() => PaintStyleResolver.split(style), [style]);
+  const { foreground: fillInk } = useSurfaceContent({ fill: given.fill }).activeTokens;
   const styles = useMemo(
-    () => AvatarStyleResolver.resolve({ tokens, config, scheme, state, style }),
-    [tokens, config, scheme, state, style],
+    () => AvatarStyleResolver.resolve({ tokens, config, scheme, state, given, fillInk }),
+    [tokens, config, scheme, state, given, fillInk],
   );
 
   let fallbackContent: ReactElement | null = null;

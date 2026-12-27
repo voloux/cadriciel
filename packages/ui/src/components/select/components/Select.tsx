@@ -39,6 +39,7 @@ import {
   InputSurfaceStyleResolver,
   MinimumWidth,
   OptionTypeaheadController,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
   toIdPart,
@@ -259,6 +260,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     );
   }
 
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
@@ -266,11 +268,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       flexDirection: "column",
       maxWidth: "100%",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   const minimumWidth =
     props.style?.minWidth === undefined ? (
@@ -287,7 +286,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
   } else if (!state.open) {
     triggerTone = "neutral";
   }
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -377,6 +376,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               invalid: isInvalid,
               borderless: isBorderless,
             }),
+            ...given.paint,
           }}
           tier="recessed"
           tone={triggerTone}
@@ -499,6 +499,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
             margin: 0,
             borderWidth: 0,
             borderRadius: triggerRadius,
+            ...given.corners,
             backgroundColor: "transparent",
             boxShadow: state.triggerFocused
               ? SurfaceEffectsResolver.resolveFocusRingShadow(
@@ -537,6 +538,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                 invalid: isInvalid,
                 borderless: isBorderless,
               }),
+              ...given.paint,
             }}
             tier="recessed"
             tone={triggerTone}

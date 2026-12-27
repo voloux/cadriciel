@@ -2,7 +2,7 @@ import { BaseStyleResolver } from "@voloux/ui/core";
 import { BackdropColorResolver } from "@voloux/ui/surface";
 import { TonalFillResolver } from "@voloux/ui/tokens";
 
-import { FontWeightStyleResolver } from "../../../shared/index.js";
+import { FontWeightStyleResolver, PaintStyleResolver } from "../../../shared/index.js";
 import { avatarSizeMap } from "../constants/avatar_size_map.js";
 import { resolveAvatarRadius } from "../utils/resolve_avatar_radius.js";
 
@@ -28,16 +28,25 @@ export class AvatarStyleResolver extends BaseStyleResolver<AvatarStyleInput, Ava
   }
 
   static resolve(input: AvatarStyleInput): AvatarStyles {
-    const { tokens, config, scheme, state, style } = input;
+    const { tokens, config, scheme, state, fillInk } = input;
+    const given = input.given ?? PaintStyleResolver.split(undefined);
+    const { boxShadow, ...discPaint } = given.paint;
     const schemeTokens = tokens[scheme];
     const metrics = avatarSizeMap[state.size];
-    const borderRadius = resolveAvatarRadius(state.resolvedShape, state.size, tokens.radii);
+    const givenRadius =
+      typeof discPaint.borderRadius === "number" ? discPaint.borderRadius : undefined;
+    const borderRadius =
+      givenRadius ?? resolveAvatarRadius(state.resolvedShape, state.size, tokens.radii);
     const ramp = schemeTokens.ramps[state.resolvedTone];
+    const ink =
+      given.paint.color ?? (given.fill === undefined ? undefined : fillInk) ?? ramp.step11;
     const outerDimension = state.storyRing ? metrics.dimension + 6 : metrics.dimension;
-    const outerRadius =
-      state.resolvedShape === "circle" || state.resolvedShape === "square"
-        ? borderRadius
-        : Math.min(tokens.radii.full, borderRadius + 3);
+    let outerRadius = borderRadius;
+    if (givenRadius !== undefined) {
+      outerRadius = givenRadius + (outerDimension - metrics.dimension) / 2;
+    } else if (state.resolvedShape !== "circle" && state.resolvedShape !== "square") {
+      outerRadius = Math.min(tokens.radii.full, borderRadius + 3);
+    }
 
     const baseRootStyle: PrimitiveStyle = {
       position: "relative",
@@ -54,7 +63,9 @@ export class AvatarStyleResolver extends BaseStyleResolver<AvatarStyleInput, Ava
       borderStyle: state.storyRing ? "solid" : undefined,
       borderColor: state.storyRing ? schemeTokens.ramps.brand.step9 : "transparent",
       transform:
-        state.hovered && !state.reducedMotion && (state.storyRing || style?.cursor === "pointer")
+        state.hovered &&
+        !state.reducedMotion &&
+        (state.storyRing || given.outer.cursor === "pointer")
           ? "translateY(-1px) scale(1.03)"
           : undefined,
       transition: state.reducedMotion
@@ -62,8 +73,12 @@ export class AvatarStyleResolver extends BaseStyleResolver<AvatarStyleInput, Ava
         : "transform var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)",
     };
 
-    const rootStyle: PrimitiveStyle =
-      style !== undefined ? { ...baseRootStyle, ...style } : baseRootStyle;
+    const rootStyle: PrimitiveStyle = {
+      ...baseRootStyle,
+      ...(givenRadius === undefined ? given.corners : {}),
+      ...(boxShadow === undefined ? {} : { boxShadow }),
+      ...given.outer,
+    };
 
     const discStyle: PrimitiveStyle = {
       position: "relative",
@@ -80,6 +95,7 @@ export class AvatarStyleResolver extends BaseStyleResolver<AvatarStyleInput, Ava
       borderStyle: "solid",
       borderColor: ramp.step5,
       boxSizing: "border-box",
+      ...discPaint,
     };
 
     const initialsStyle: PrimitiveStyle = {
@@ -88,7 +104,7 @@ export class AvatarStyleResolver extends BaseStyleResolver<AvatarStyleInput, Ava
       fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.semibold),
       letterSpacing: "0.02em",
       lineHeight: 1,
-      color: ramp.step11,
+      color: ink,
       userSelect: "none",
     };
 
@@ -146,7 +162,7 @@ export class AvatarStyleResolver extends BaseStyleResolver<AvatarStyleInput, Ava
     return {
       dimension: metrics.dimension,
       fallbackIconSize: Math.round(metrics.dimension * 0.55),
-      fallbackColor: ramp.step11,
+      fallbackColor: ink,
       rootStyle,
       discStyle,
       initialsStyle,

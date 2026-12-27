@@ -30,6 +30,7 @@ import {
   FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
   RowHeightStyleResolver,
   toIdPart,
 } from "../../../shared/index.js";
@@ -79,7 +80,8 @@ export function Combobox(props: ComboboxProps): ReactElement {
   const isCreatable = props.creatable === true;
   const debounceMs = Math.max(0, props.debounceMs ?? 180);
   const emphasis = config.defaults.input.emphasis;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -325,7 +327,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
         flexDirection: "column",
         width: "100%",
         fontFamily,
-        ...props.style,
+        ...given.outer,
       }}
       testId={props.testId}
     >
@@ -352,6 +354,7 @@ export function Combobox(props: ComboboxProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

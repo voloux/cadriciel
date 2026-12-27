@@ -22,6 +22,7 @@ import {
   FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
 } from "../../../shared/index.js";
 import {
   FormFieldContext,
@@ -56,7 +57,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
 
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const isInvalid = props.invalid === true || formField?.invalid === true;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -257,11 +259,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = { display: "inline-flex", width: "100%", boxSizing: "border-box" };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   return (
     <Box
@@ -303,6 +302,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

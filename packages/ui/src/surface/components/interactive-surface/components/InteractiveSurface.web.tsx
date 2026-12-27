@@ -314,6 +314,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       <SurfaceFrame
         distinct={props.distinct}
         emphasis={props.emphasis}
+        fill={props.fill}
         focused={surfaceState.focusVisible}
         invalid={props.invalid}
         padding={props.padding}

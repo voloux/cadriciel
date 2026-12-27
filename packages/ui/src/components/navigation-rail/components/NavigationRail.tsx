@@ -3,7 +3,12 @@ import { useMemo, useRef, useState } from "react";
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
-import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import {
+  SurfaceFrame,
+  useSurfaceContent,
+  useVolouxConfig,
+  useVolouxTokens,
+} from "@voloux/ui/surface";
 import { TextScaleResolver, TonalFillResolver } from "@voloux/ui/tokens";
 
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
@@ -13,6 +18,7 @@ import {
   ButtonRadiusResolver,
   IconSlot,
   MicroTextStyleResolver,
+  PaintStyleResolver,
   PillRadiusResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -28,8 +34,13 @@ import type { NavigationRailState } from "../types/navigation_rail_state.js";
 export function NavigationRail(props: NavigationRailProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
-  const schemeTokens = tokens[scheme];
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "raised",
+    emphasis: "soft",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();
   const isMotionReduced = systemReducedMotion || config.motion.reducedMotion === "instant";
@@ -82,9 +93,9 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
         isExpanded,
         isMotionReduced,
         tokens,
-        style: props.style,
+        style: given.outer,
       }),
-    [isExpanded, isMotionReduced, tokens, props.style],
+    [isExpanded, isMotionReduced, tokens, given.outer],
   );
   const weights = NavigationRailStyleResolver.resolveFontWeights(config);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
@@ -111,27 +122,31 @@ export function NavigationRail(props: NavigationRailProps): ReactElement {
     >
       <SurfaceFrame
         emphasis="soft"
+        fill={given.fill}
         padding={NavigationRailStyleResolver.resolvePadding(tokens, isExpanded)}
         radius={tokens.radii.none}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: isExpanded ? "stretch" : "center",
-          justifyContent: "space-between",
-          flex: 1,
-          minHeight: 0,
-          width: "100%",
-          gap: tokens.spacing["3"] ?? 12,
-          borderWidth: 0,
-          borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
-          borderInlineEndStyle: "solid",
-          borderInlineEndColor: BorderStyleResolver.resolveColor(
-            tokens,
-            schemeTokens,
-            schemeTokens.borderSubtle,
-          ),
-          boxSizing: "border-box",
-        }}
+        style={PaintStyleResolver.apply(
+          {
+            display: "flex",
+            flexDirection: "column",
+            alignItems: isExpanded ? "stretch" : "center",
+            justifyContent: "space-between",
+            flex: 1,
+            minHeight: 0,
+            width: "100%",
+            gap: tokens.spacing["3"] ?? 12,
+            borderWidth: 0,
+            borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
+            borderInlineEndStyle: "solid",
+            borderInlineEndColor: BorderStyleResolver.resolveColor(
+              tokens,
+              schemeTokens,
+              schemeTokens.borderSubtle,
+            ),
+            boxSizing: "border-box",
+          },
+          given.paint,
+        )}
         tier="raised"
         tone="neutral"
       >

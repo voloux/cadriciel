@@ -14,6 +14,7 @@ import {
 import {
   SurfaceFrame,
   useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -30,6 +31,7 @@ import {
   ComponentTokenOverrideResolver,
   FieldPressController,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
   toIdPart,
 } from "../../../shared/index.js";
 import { chatComposerDefaults } from "../constants/chat_composer_defaults.js";
@@ -46,6 +48,13 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
   const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
   const scheme = useColorScheme();
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "raised",
+    emphasis: "outline",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const systemReducedMotion = useReducedMotion();
   const reducedMotion = systemReducedMotion || config.motion.reducedMotion === "instant";
   const tactile = useTactileFeedback();
@@ -167,13 +176,13 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
       ChatComposerStyleResolver.resolve({
         tokens,
         config,
-        scheme,
+        schemeTokens,
         state,
         suggestionsEntered: suggestionsPresence.phase === "entered",
         maxRows,
-        style: props.style,
+        style: given.outer,
       }),
-    [tokens, config, scheme, state, suggestionsPresence.phase, maxRows, props.style],
+    [tokens, config, schemeTokens, state, suggestionsPresence.phase, maxRows, given.outer],
   );
 
   return (
@@ -248,11 +257,12 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
 
       <SurfaceFrame
         emphasis="outline"
+        fill={given.fill}
         focused={state.inputFocused || state.dragOverFiles}
         radius={InputSurfaceStyleResolver.resolveBoxRadius(tokens, "lg", tokens.spacing["3"] ?? 12)}
         ref={FieldPressController.observe}
         state={state.disabled ? "disabled" : "rest"}
-        style={styles.composerFrameStyle}
+        style={{ ...styles.composerFrameStyle, ...given.paint }}
         tier="raised"
         tone={state.dragOverFiles ? "brand" : "neutral"}
       >
@@ -318,7 +328,7 @@ export function ChatComposer(props: ChatComposerProps): ReactElement {
                   }
                   style={ChatComposerStyleResolver.resolveAttachmentChipStyle({
                     tokens,
-                    scheme,
+                    schemeTokens,
                     isDragged,
                     isDropTarget,
                     canReorder: state.canReorderAttachments,

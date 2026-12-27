@@ -96,6 +96,12 @@ Every component takes a `style`. Keys that size or place it (`width`, `flex`, `a
 
 The keys of a `style` count in their order, as in CSS: `padding` replaces every side that the component gives itself, `paddingTop` only that one.
 
+Text fields, cards, surfaces, and the navigation bars also adapt to a `backgroundColor`: their texts and icons switch to colors that are readable on it, as they do on a color of the configuration. A `boxShadow` replaces the shadow of a control, but never its focus ring:
+
+```tsx
+<Sidebar sections={sections} style={{ backgroundColor: "#0B1F4B" }} />
+```
+
 An `Image`, `Skeleton`, `QrCode`, `MapSurface`, or `SignaturePad` with a width in pixels keeps it next to long text, but never gets wider than its container. A share of the container, such as `width="50%"`, gives way like any other content.
 
 ## Global Control Shapes and Component Defaults

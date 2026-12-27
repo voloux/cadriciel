@@ -22,6 +22,7 @@ import {
   FieldPressController,
   FieldReachStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import {
@@ -61,7 +62,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
     props.shape !== undefined,
   );
   const isInvalid = props.invalid === true || formField?.invalid === true;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -410,11 +412,8 @@ export function NumberInput(props: NumberInputProps): ReactElement {
 
   const rootStyle = useMemo<PrimitiveStyle>(() => {
     const base: PrimitiveStyle = { display: "inline-flex", width: "100%", boxSizing: "border-box" };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   return (
     <Box
@@ -451,6 +450,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
             invalid: isInvalid,
             borderless: isBorderless,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

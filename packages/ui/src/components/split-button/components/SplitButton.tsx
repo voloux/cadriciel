@@ -29,6 +29,7 @@ import {
   ControlLabelStyleResolver,
   DomInteractionController,
   IconSlot,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { ButtonGroupItemStyleResolver } from "../../button-group/index.js";
@@ -271,6 +272,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     [focusMenuItem, controller],
   );
 
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
   const wrapperStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {
       position: "relative",
@@ -278,11 +280,8 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
       alignItems: "center",
       ...ControlLabelStyleResolver.CONTROL,
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [props.style]);
+    return { ...base, ...given.outer };
+  }, [given.outer]);
 
   const surfaceState = controller.resolveSurfaceState();
   const configuredFill = ButtonFillResolver.resolve({
@@ -293,10 +292,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
     hasExplicitTone: props.tone !== undefined,
     state: "rest",
   });
-  const solidInk =
-    typeof configuredFill.color === "string"
-      ? configuredFill.color
-      : schemeTokens.ramps[tone].onSolid;
+  const solidInk = given.paint.color ?? configuredFill.color ?? schemeTokens.ramps[tone].onSolid;
   const separatorStyle = ButtonGroupItemStyleResolver.resolveSeparator({
     tokens,
     schemeTokens,
@@ -307,7 +303,9 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
   // Each half rounds its own outer corners instead of being clipped by the frame, which would cut
   // off the focus ring as well.
-  const innerRadius = Math.max(0, metrics.radius - config.surface.border.width);
+  const outerRadius =
+    typeof given.paint.borderRadius === "number" ? given.paint.borderRadius : metrics.radius;
+  const innerRadius = Math.max(0, outerRadius - config.surface.border.width);
 
   const hoverOverlay =
     emphasis === "solid"
@@ -356,6 +354,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
           height: metrics.height,
           boxSizing: "border-box",
           ...configuredFill,
+          ...given.paint,
         }}
         suppressTransform
         tier="raised"

@@ -33,6 +33,7 @@ import {
   FieldReachStyleResolver,
   InputSurfaceStyleResolver,
   MinimumWidth,
+  PaintStyleResolver,
   PillRadiusResolver,
 } from "../../../shared/index.js";
 import { Calendar, CalendarStyleResolver } from "../../calendar/index.js";
@@ -94,7 +95,9 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const isDisabled = props.disabled === true || formField?.disabled === true;
   const isInvalid = formField?.invalid === true;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill =
+    given.fill ?? InputSurfaceStyleResolver.resolveFill(config, config.defaults.input.emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis: config.defaults.input.emphasis,
@@ -140,8 +143,8 @@ export function DatePicker(props: DatePickerProps): ReactElement {
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
 
   const wrapperStyle = useMemo(
-    () => DatePickerStyleResolver.resolveWrapperStyle(tokens, uiFontFamily, props.style),
-    [tokens, uiFontFamily, props.style],
+    () => DatePickerStyleResolver.resolveWrapperStyle(tokens, uiFontFamily, given.outer),
+    [tokens, uiFontFamily, given.outer],
   );
 
   const prefix = props.testId !== undefined ? `${props.testId}-` : undefined;
@@ -173,14 +176,17 @@ export function DatePicker(props: DatePickerProps): ReactElement {
         radius={inputRadius}
         ref={FieldPressController.observe}
         state={frameState}
-        style={DatePickerStyleResolver.resolveInputSurfaceStyle({
-          config,
-          tokens,
-          schemeTokens,
-          frameState,
-          isInvalid,
-          isBorderless,
-        })}
+        style={{
+          ...DatePickerStyleResolver.resolveInputSurfaceStyle({
+            config,
+            tokens,
+            schemeTokens,
+            frameState,
+            isInvalid,
+            isBorderless,
+          }),
+          ...given.paint,
+        }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}
       >

@@ -26,6 +26,7 @@ import {
   LineNumberStyleResolver,
   MicroTextStyleResolver,
   OptionTypeaheadController,
+  PaintStyleResolver,
   PanelSizeStyleResolver,
   RatioFrameStyleResolver,
   RowHeightStyleResolver,
@@ -485,6 +486,43 @@ await describe("@voloux/ui/shared resolvers and tokenizer", async () => {
     assert.deepEqual(BoxStyleResolver.split({ display: "none" }).outer, { display: "none" });
     assert.deepEqual(BoxStyleResolver.split({ display: "flex" }).surface, { display: "flex" });
     assert.deepEqual(BoxStyleResolver.split(undefined), { outer: {}, fill: {}, surface: {} });
+  });
+
+  await it("splits a style between the outermost box and a surface that covers it", () => {
+    const split = PaintStyleResolver.split({
+      width: 200,
+      padding: 4,
+      color: "#fff",
+      backgroundColor: "#0b1f4b",
+      borderWidth: undefined,
+      borderTopLeftRadius: 8,
+      boxShadow: "none",
+    });
+    assert.deepEqual(split, {
+      outer: { width: 200, padding: 4 },
+      paint: {
+        color: "#fff",
+        backgroundColor: "#0b1f4b",
+        borderTopLeftRadius: 8,
+        boxShadow: "none",
+      },
+      corners: { borderTopLeftRadius: 8 },
+      fill: "#0b1f4b",
+    });
+    // Texts can only suit a color that can be read.
+    assert.equal(PaintStyleResolver.split({ backgroundColor: "var(--brand)" }).fill, undefined);
+    assert.deepEqual(PaintStyleResolver.split(undefined).paint, {});
+
+    // As in CSS, a width for all sides replaces the one line that a bar draws.
+    const bar = PaintStyleResolver.apply(
+      { gap: 8, borderWidth: 0, borderTopWidth: 1 },
+      { borderWidth: 3 },
+    );
+    assert.deepEqual(Object.entries(bar), [
+      ["gap", 8],
+      ["borderTopWidth", 1],
+      ["borderWidth", 3],
+    ]);
   });
 
   await it("takes margins off the width of a component that fills its container", () => {

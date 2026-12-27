@@ -26,6 +26,7 @@ import {
   FieldReachStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
   TextSlot,
   UiLabelStyleResolver,
@@ -61,7 +62,8 @@ export function TextField(props: TextFieldProps): ReactElement {
   const size = props.size ?? "md";
   const emphasis = props.emphasis ?? config.defaults.input.emphasis;
   const isInvalid = props.invalid === true || formField?.invalid === true;
-  const fieldFill = InputSurfaceStyleResolver.resolveFill(config, emphasis);
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const fieldFill = given.fill ?? InputSurfaceStyleResolver.resolveFill(config, emphasis);
   const { activeTokens: fieldTokens } = useSurfaceContent({
     tier: "recessed",
     emphasis,
@@ -181,11 +183,8 @@ export function TextField(props: TextFieldProps): ReactElement {
       width: "100%",
       boxSizing: "border-box",
     };
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, props.style]);
+    return { ...base, ...given.outer };
+  }, [tokens.spacing, given.outer]);
 
   const inputStyle = useMemo<PrimitiveStyle>(
     () => ({
@@ -275,6 +274,7 @@ export function TextField(props: TextFieldProps): ReactElement {
             borderless: isBorderless,
             fill: props.fill,
           }),
+          ...given.paint,
         }}
         tier="recessed"
         tone={isInvalid ? "danger" : "neutral"}

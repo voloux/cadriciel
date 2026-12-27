@@ -6,7 +6,7 @@ import { useReducedMotion, useSlidingIndicator } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
-  useColorScheme,
+  useSurfaceContent,
   useVolouxConfig,
   useVolouxContext,
   useVolouxTokens,
@@ -19,6 +19,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   BorderStyleResolver,
   IconSlot,
+  PaintStyleResolver,
   PillRadiusResolver,
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
@@ -37,9 +38,14 @@ export function Sidebar(props: SidebarProps): ReactElement {
   const config = useVolouxConfig();
   const { messages } = useVolouxMessages();
   const tokens = useVolouxTokens();
-  const scheme = useColorScheme();
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "raised",
+    emphasis: "soft",
+    tone: "neutral",
+    fill: given.fill,
+  });
   const { direction } = useVolouxContext();
-  const schemeTokens = tokens[scheme];
   const tactile = useTactileFeedback();
   const reducedMotion = useReducedMotion();
   const isMotionReduced = reducedMotion || config.motion.reducedMotion === "instant";
@@ -127,7 +133,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
         layoutTransitions: config.motion.layoutTransitions,
         reducedMotion,
         isResizing: resize.isResizing,
-        style: props.style,
+        style: given.outer,
       }),
     [
       isCollapsed,
@@ -136,7 +142,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
       config.motion.layoutTransitions,
       reducedMotion,
       resize.isResizing,
-      props.style,
+      given.outer,
     ],
   );
   const weights = SidebarStyleResolver.resolveFontWeights(config);
@@ -336,26 +342,30 @@ export function Sidebar(props: SidebarProps): ReactElement {
     >
       <SurfaceFrame
         emphasis="soft"
+        fill={given.fill}
         padding={tokens.spacing["3"] ?? 12}
         radius={tokens.radii.none}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          flex: 1,
-          minHeight: 0,
-          width: "100%",
-          gap: tokens.spacing["3"] ?? 12,
-          borderWidth: 0,
-          borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
-          borderInlineEndStyle: "solid",
-          borderInlineEndColor: BorderStyleResolver.resolveColor(
-            tokens,
-            schemeTokens,
-            schemeTokens.borderSubtle,
-          ),
-          boxSizing: "border-box",
-        }}
+        style={PaintStyleResolver.apply(
+          {
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            flex: 1,
+            minHeight: 0,
+            width: "100%",
+            gap: tokens.spacing["3"] ?? 12,
+            borderWidth: 0,
+            borderInlineEndWidth: BorderStyleResolver.resolveWidth(tokens),
+            borderInlineEndStyle: "solid",
+            borderInlineEndColor: BorderStyleResolver.resolveColor(
+              tokens,
+              schemeTokens,
+              schemeTokens.borderSubtle,
+            ),
+            boxSizing: "border-box",
+          },
+          given.paint,
+        )}
         tier="raised"
         tone="neutral"
       >

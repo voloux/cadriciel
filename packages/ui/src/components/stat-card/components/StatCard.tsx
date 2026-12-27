@@ -25,6 +25,7 @@ import {
   ComponentTokenOverrideResolver,
   DomInteractionController,
   FontWeightStyleResolver,
+  PaintStyleResolver,
   PillRadiusResolver,
   PressTarget,
   UiLabelStyleResolver,
@@ -68,7 +69,9 @@ export function StatCard(props: StatCardProps): ReactElement {
   const config = useVolouxConfig();
   const tokens = useVolouxTokens();
   const { emphasis, tier } = config.defaults.card;
-  const fill = ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.cardBg);
+  const given = useMemo(() => PaintStyleResolver.split(style), [style]);
+  const fill =
+    given.fill ?? ComponentTokenOverrideResolver.resolveColorToken(config.defaults.tokens.cardBg);
   const { activeTokens: schemeTokens } = useSurfaceContent({ tier, emphasis, fill });
   const tactile = useTactileFeedback();
   const systemReducedMotion = useReducedMotion();

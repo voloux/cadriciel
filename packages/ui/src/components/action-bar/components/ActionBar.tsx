@@ -26,6 +26,7 @@ import {
   ButtonRadiusResolver,
   ControlLabelStyleResolver,
   FontWeightStyleResolver,
+  PaintStyleResolver,
   SurfaceEffectsResolver,
 } from "../../../shared/index.js";
 import { DropdownMenu } from "../../dropdown-menu/index.js";
@@ -46,7 +47,13 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
   const tokens = useVolouxTokens();
   const emphasis = props.emphasis ?? "glass";
   const tone = props.tone ?? "neutral";
-  const { activeTokens: schemeTokens } = useSurfaceContent({ tier: "floating", emphasis, tone });
+  const given = useMemo(() => PaintStyleResolver.split(props.style), [props.style]);
+  const { activeTokens: schemeTokens } = useSurfaceContent({
+    tier: "floating",
+    emphasis,
+    tone,
+    fill: given.fill,
+  });
   const { messages } = useVolouxMessages();
   const reducedMotion = useReducedMotion();
   const haptics = useHaptics(config.interaction.haptics);
@@ -140,12 +147,8 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
       justifyContent: "center",
       boxSizing: "border-box",
     };
-
-    if (props.style !== undefined) {
-      return { ...base, ...props.style };
-    }
-    return base;
-  }, [tokens.spacing, placement, gutter, config.layout.zIndex.overlay, props.style]);
+    return { ...base, ...given.outer };
+  }, [tokens.spacing, placement, gutter, config.layout.zIndex.overlay, given.outer]);
 
   if (!state.visible) {
     return null;
@@ -166,12 +169,14 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
         display: "inline-flex",
         ...ControlLabelStyleResolver.WRAPPER,
         borderRadius: barRadius,
+        ...given.corners,
       }}
       tabIndex={-1}
       testId={props.testId}
     >
       <SurfaceFrame
         emphasis={emphasis}
+        fill={given.fill}
         radius={barRadius}
         style={{
           display: "inline-flex",
@@ -185,6 +190,7 @@ export function ActionBar(props: ActionBarProps): ReactElement | null {
           animation: reducedMotion
             ? undefined
             : "vx-slide-up var(--vx-motion-spring-standard-duration) var(--vx-motion-spring-standard-ease)",
+          ...given.paint,
         }}
         tier="floating"
         tone={tone}

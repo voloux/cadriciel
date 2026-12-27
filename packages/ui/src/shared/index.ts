@@ -50,6 +50,7 @@ export { HeadingTextStyleResolver } from "./styles/heading_text_style_resolver.j
 export { InputSurfaceStyleResolver } from "./styles/input_surface_style_resolver.js";
 export { LineNumberStyleResolver } from "./styles/line_number_style_resolver.js";
 export { MicroTextStyleResolver } from "./styles/micro_text_style_resolver.js";
+export { PaintStyleResolver } from "./styles/paint_style_resolver.js";
 export { PanelSizeStyleResolver } from "./styles/panel_size_style_resolver.js";
 export { PillRadiusResolver } from "./styles/pill_radius_resolver.js";
 export { RatioFrameStyleResolver } from "./styles/ratio_frame_style_resolver.js";
@@ -116,6 +117,7 @@ export type { MagneticOffset } from "./types/magnetic_offset.js";
 export type { MagneticPointerEvent } from "./types/magnetic_pointer_event.js";
 export type { OverflowMeasureOptions } from "./types/overflow_measure_options.js";
 export type { OverflowMeasureResult } from "./types/overflow_measure_result.js";
+export type { PaintStyles } from "./types/paint_styles.js";
 export type { PanLimitConfig } from "./types/pan_limit_config.js";
 export type { PanSession } from "./types/pan_session.js";
 export type { PanelSizeInput } from "./types/panel_size_input.js";
