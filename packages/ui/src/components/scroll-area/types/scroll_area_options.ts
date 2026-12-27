@@ -10,7 +10,7 @@ export interface ScrollAreaOptions {
   readonly hasOnRefresh: boolean;
   readonly dragToPan?: boolean | undefined;
   readonly defaultFadeSize: number;
-  readonly configDirection: ResolvedVolouxConfig["layout"]["direction"];
+  readonly direction: "ltr" | "rtl";
   readonly configScrollbar: ResolvedVolouxConfig["layout"]["scrollbar"];
   readonly gesturesEnabled: boolean;
   readonly onScrollOffsetChange?: ScrollAreaProps["onScrollOffsetChange"];

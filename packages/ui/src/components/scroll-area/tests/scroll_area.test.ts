@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 
 import { DomTestController } from "@voloux/test-utils";
 import { VolouxProvider } from "@voloux/ui/surface";
@@ -70,40 +71,55 @@ await describe("ScrollArea", async () => {
     }
   });
 
-  await it("fades the correct edges for a negative RTL scroll offset", () => {
-    const view = DomTestController.renderWeb(
-      createElement(
-        VolouxProvider,
-        { config: { layout: { direction: "rtl" } } },
-        createElement(ScrollArea, { orientation: "horizontal", testId: "scroll-rtl" }, "Wide"),
-      ),
-    );
+  await it("fades the correct edges from right to left, set for the provider or for the page", () => {
+    for (const isSetForPage of [false, true]) {
+      const env = DomTestController.createDomEnv();
+      const container = env.document.createElement("div");
+      env.document.body.append(container);
+      if (isSetForPage) {
+        env.document.documentElement.setAttribute("dir", "rtl");
+      }
+      const root = createRoot(container);
 
-    try {
-      const viewport = view.getByTestId("scroll-rtl-viewport");
-      Object.defineProperty(viewport, "scrollWidth", { value: 1000, configurable: true });
-      Object.defineProperty(viewport, "clientWidth", { value: 200, configurable: true });
+      try {
+        act(() => {
+          root.render(
+            createElement(
+              VolouxProvider,
+              { config: { layout: { direction: isSetForPage ? "auto" : "rtl" } } },
+              createElement(ScrollArea, { orientation: "horizontal", testId: "rtl" }, "Wide"),
+            ),
+          );
+        });
+        const viewport = container.querySelector<HTMLElement>('[data-testid="rtl-viewport"]');
+        assert.ok(viewport !== null);
+        Object.defineProperty(viewport, "scrollWidth", { value: 1000, configurable: true });
+        Object.defineProperty(viewport, "clientWidth", { value: 200, configurable: true });
+        const readMaskAt = (scrollLeft: number): string => {
+          Object.defineProperty(viewport, "scrollLeft", { value: scrollLeft, configurable: true });
+          act(() => {
+            viewport.dispatchEvent(new Event("scroll", { bubbles: true }));
+          });
+          return viewport.style.maskImage;
+        };
 
-      // Scrolled 300px away from the inline start: both edges fade.
-      Object.defineProperty(viewport, "scrollLeft", { value: -300, configurable: true });
-      act(() => {
-        viewport.dispatchEvent(new Event("scroll", { bubbles: true }));
-      });
-      const midMask = viewport.style.maskImage;
-      assert.ok(midMask.includes("to left"));
-      assert.ok(midMask.includes("transparent 0px"));
-      assert.ok(midMask.includes("transparent 100%"));
+        // The offset counts down from zero at the right edge. In the middle, both edges fade.
+        const midMask = readMaskAt(-300);
+        assert.ok(midMask.includes("to left"));
+        assert.ok(midMask.includes("transparent 0px"));
+        assert.ok(midMask.includes("transparent 100%"));
 
-      // Scrolled all the way to the inline end: only the start edge fades.
-      Object.defineProperty(viewport, "scrollLeft", { value: -800, configurable: true });
-      act(() => {
-        viewport.dispatchEvent(new Event("scroll", { bubbles: true }));
-      });
-      const endMask = viewport.style.maskImage;
-      assert.ok(endMask.includes("transparent 0px"));
-      assert.ok(!endMask.includes("transparent 100%"));
-    } finally {
-      view.unmount();
+        // At the left edge, only the right one fades.
+        const endMask = readMaskAt(-800);
+        assert.ok(endMask.includes("to left"));
+        assert.ok(endMask.includes("transparent 0px"));
+        assert.ok(!endMask.includes("transparent 100%"));
+      } finally {
+        act(() => {
+          root.unmount();
+        });
+        env.dispose();
+      }
     }
   });
 

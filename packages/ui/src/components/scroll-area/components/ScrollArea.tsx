@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { Box, Icon, ScrollViewPrimitive } from "@voloux/ui/primitives";
-import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
+import { useVolouxContext } from "@voloux/ui/surface";
 
 import { usePullToRefresh } from "../../../hooks/use-pull-to-refresh/index.js";
 import { ScrollAreaController } from "../controllers/scroll_area_controller.js";
@@ -17,9 +17,7 @@ import type { ScrollMetricsInput } from "../types/scroll_metrics_input.js";
 import type { ScrollPanPointerEvent } from "../types/scroll_pan_pointer_event.js";
 
 export function ScrollArea(props: ScrollAreaProps): ReactElement {
-  const tokens = useVolouxTokens();
-  const config = useVolouxConfig();
-  const scheme = useColorScheme();
+  const { config, direction, scheme, tokens } = useVolouxContext();
   const schemeTokens = tokens[scheme];
   const { onRefresh, onScrollOffsetChange, ref, refreshing } = props;
 
@@ -33,7 +31,7 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
         hasOnRefresh: onRefresh !== undefined,
         dragToPan: props.dragToPan,
         defaultFadeSize: tokens.spacing["6"] ?? 24,
-        configDirection: config.layout.direction,
+        direction,
         configScrollbar: config.layout.scrollbar,
         gesturesEnabled: config.interaction.gestures.enabled,
         onScrollOffsetChange,
@@ -47,7 +45,7 @@ export function ScrollArea(props: ScrollAreaProps): ReactElement {
         hasOnRefresh: onRefresh !== undefined,
         dragToPan: props.dragToPan,
         defaultFadeSize: tokens.spacing["6"] ?? 24,
-        configDirection: config.layout.direction,
+        direction,
         configScrollbar: config.layout.scrollbar,
         gesturesEnabled: config.interaction.gestures.enabled,
         onScrollOffsetChange,

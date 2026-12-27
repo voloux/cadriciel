@@ -18,7 +18,7 @@ export class ScrollAreaModel extends PresentationModel<ScrollAreaState> {
         options ?? {
           hasOnRefresh: false,
           defaultFadeSize: 24,
-          configDirection: "auto",
+          direction: "ltr",
           configScrollbar: "overlay-thin",
           gesturesEnabled: true,
         },
@@ -53,7 +53,7 @@ export class ScrollAreaModel extends PresentationModel<ScrollAreaState> {
     const canPullToRefresh =
       options.hasOnRefresh && (orientation === "vertical" || orientation === "both");
     const canDragToPan = options.dragToPan === true && options.gesturesEnabled;
-    const isRtl = options.configDirection === "rtl";
+    const isRtl = options.direction === "rtl";
 
     return {
       ready: true,
