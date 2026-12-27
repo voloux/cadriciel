@@ -272,7 +272,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleClose}
+      onRequestClose={isOpen ? handleClose : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -309,7 +309,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
 
         <FocusScopePrimitive
           autoFocus
-          onEscapeKeyDown={handleEscapeClose}
+          onEscapeKeyDown={isOpen ? handleEscapeClose : undefined}
           restoreFocus
           style={{ position: "relative", width: "100%", maxWidth: 560, zIndex: 1 }}
           trapped={isOpen}

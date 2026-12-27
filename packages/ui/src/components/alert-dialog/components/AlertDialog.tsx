@@ -205,7 +205,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal + 20}
-      onRequestClose={handleCancel}
+      onRequestClose={isOpen ? handleCancel : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -232,7 +232,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={safeInitialFocusRef}
-          onEscapeKeyDown={handleEscapeCancel}
+          onEscapeKeyDown={isOpen ? handleEscapeCancel : undefined}
           restoreFocus
           style={{
             display: "flex",

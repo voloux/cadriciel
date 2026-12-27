@@ -290,7 +290,7 @@ export function Modal(props: ModalProps): ReactElement | null {
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal + depth * 10}
-      onRequestClose={handleEscape}
+      onRequestClose={isOpen ? handleEscape : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -321,7 +321,7 @@ export function Modal(props: ModalProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={props.initialFocusRef}
-          onEscapeKeyDown={handleEscape}
+          onEscapeKeyDown={isOpen ? handleEscape : undefined}
           restoreFocus
           style={{
             display: "flex",

@@ -163,6 +163,10 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     controller.requestClose(triggerImpactLight);
   }, [controller, triggerImpactLight]);
 
+  const handleEscape = useCallback((): void => {
+    controller.requestClose(triggerImpactLight, "escape-key");
+  }, [controller, triggerImpactLight]);
+
   const handleNext = useCallback((): void => {
     controller.goNext(triggerSelectionTactile);
   }, [controller, triggerSelectionTactile]);
@@ -437,7 +441,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     <PortalPrimitive
       disabled={portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleClose}
+      onRequestClose={open ? handleClose : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -455,9 +459,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
           autoFocus
           finalFocusRef={finalFocusRef}
           initialFocusRef={initialFocusRef}
-          onEscapeKeyDown={() => {
-            controller.requestClose(triggerImpactLight, "escape-key");
-          }}
+          onEscapeKeyDown={open ? handleEscape : undefined}
           restoreFocus
           style={{
             display: "flex",

@@ -267,7 +267,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleClose}
+      onRequestClose={isOpen ? handleClose : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -294,7 +294,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={props.initialFocusRef}
-          onEscapeKeyDown={handleClose}
+          onEscapeKeyDown={isOpen ? handleClose : undefined}
           restoreFocus
           style={{
             width: "100%",

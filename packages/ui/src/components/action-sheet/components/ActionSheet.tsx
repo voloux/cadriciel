@@ -261,7 +261,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     <PortalPrimitive
       disabled={portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleDismiss}
+      onRequestClose={open ? handleDismiss : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -299,7 +299,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={props.initialFocusRef}
-          onEscapeKeyDown={handleDismiss}
+          onEscapeKeyDown={open ? handleDismiss : undefined}
           restoreFocus
           style={{
             position: "relative",

@@ -329,7 +329,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={handleEscape}
+      onRequestClose={isOpen ? handleEscape : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -358,7 +358,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={props.initialFocusRef}
-          onEscapeKeyDown={handleEscape}
+          onEscapeKeyDown={isOpen ? handleEscape : undefined}
           restoreFocus
           style={{
             position: "relative",
