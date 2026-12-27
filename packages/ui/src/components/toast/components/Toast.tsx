@@ -52,7 +52,8 @@ export function Toast(props: ToastProps): ReactElement | null {
   const defaultDurationMs = props.defaultDurationMs ?? 4500;
   const regionRef = useRef<unknown>(null);
   useFocusRecovery(regionRef);
-  const announcedIdsRef = useRef<Set<string>>(new Set());
+  // What the toasts say that have been read out and are still waiting or shown.
+  const contentByIdRef = useRef<Map<string, string>>(new Map());
 
   const [dismissedIds, setDismissedIds] = useState<readonly string[]>([]);
   const [pointerHovered, setPointerHovered] = useState(false);
@@ -153,6 +154,32 @@ export function Toast(props: ToastProps): ReactElement | null {
       instance.syncPaused(paused);
     },
   );
+
+  useEffect(() => {
+    const contentById = contentByIdRef.current;
+    for (const id of contentById.keys()) {
+      // A toast that is only behind newer ones stays known.
+      if (dismissedIds.includes(id) || !sourceEntries.some((entry) => entry.id === id)) {
+        contentById.delete(id);
+        remainingMapRef.current.delete(id);
+      }
+    }
+    for (const item of queueResult.visible) {
+      const content = ToastController.describeContent(item);
+      if (!contentById.has(item.id)) {
+        const text =
+          item.description !== undefined && item.description.length > 0
+            ? `${item.title}. ${item.description}`
+            : item.title;
+        announce(text, item.tone === "danger" ? "assertive" : "polite");
+      }
+      if (contentById.get(item.id) !== content) {
+        contentById.set(item.id, content);
+        // A new text has its full time, however long the last one was shown.
+        remainingMapRef.current.delete(item.id);
+      }
+    }
+  }, [announce, dismissedIds, queueResult.visible, sourceEntries]);
 
   const hasAutoDismiss =
     !paused &&
@@ -272,19 +299,6 @@ export function Toast(props: ToastProps): ReactElement | null {
       consumeElapsed();
     };
   }, [hasAutoDismiss, useGpuCountdown, queueResult.visible, onDismiss]);
-
-  useEffect(() => {
-    for (const item of queueResult.visible) {
-      if (!announcedIdsRef.current.has(item.id)) {
-        announcedIdsRef.current.add(item.id);
-        const text =
-          item.description !== undefined && item.description.length > 0
-            ? `${item.title}. ${item.description}`
-            : item.title;
-        announce(text, item.tone === "danger" ? "assertive" : "polite");
-      }
-    }
-  }, [announce, queueResult.visible]);
 
   useKeyboardShortcut({
     combo: regionHotkey,

@@ -44,6 +44,11 @@ export class ToastController extends ToastQueueController {
     return "info-circle";
   }
 
+  /** Changes with everything that people would have to read again. */
+  static describeContent({ title, description, tone, durationMs }: ToastItem): string {
+    return JSON.stringify([title, description, tone, String(durationMs)]);
+  }
+
   static buildVisibleQueue(
     sourceEntries: readonly ToastEntry[],
     dismissedIds: readonly string[],

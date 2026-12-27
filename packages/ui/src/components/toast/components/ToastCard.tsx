@@ -482,6 +482,8 @@ export function ToastCard(props: ToastCardProps): ReactElement {
         {hasFiniteDuration ? (
           <Box
             ariaHidden
+            // The bar begins again with the time of a new text.
+            key={ToastController.describeContent(item)}
             style={{
               position: "absolute",
               insetInline: 0,

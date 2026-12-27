@@ -15,9 +15,20 @@ import {
   ToastPositionStyleResolver,
 } from "../../../../dist/components/toast/index.js";
 
+import type { TestContext } from "node:test";
+
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 const noop = (): void => {};
+
+function passTime(context: TestContext, durationMs: number): void {
+  act(() => {
+    // In small steps, since the clock of the mock is ahead of the timers inside of a step.
+    for (let passedMs = 0; passedMs < durationMs; passedMs += 20) {
+      context.mock.timers.tick(20);
+    }
+  });
+}
 
 function drawToast(safeArea: "auto" | "none", style?: PrimitiveStyle): string {
   return DomTestController.renderSsr(
@@ -31,6 +42,14 @@ function drawToast(safeArea: "auto" | "none", style?: PrimitiveStyle): string {
         style,
       }),
     ),
+  );
+}
+
+function drawSingleToast(title?: string): ReturnType<typeof createElement> {
+  return createElement(
+    VolouxProvider,
+    null,
+    createElement(Toast, { defaultDurationMs: 1000, testId: "single", title }),
   );
 }
 
@@ -113,14 +132,6 @@ await describe("Toast", async () => {
 
   await it("renders countdown progress bar and preserves remaining time across hover pause/resume", (context) => {
     context.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
-    const wait = (durationMs: number): void => {
-      act(() => {
-        // In small steps, since the clock of the mock is ahead of the timers inside of a step.
-        for (let passedMs = 0; passedMs < durationMs; passedMs += 20) {
-          context.mock.timers.tick(20);
-        }
-      });
-    };
     const view = DomTestController.renderWeb(
       createElement(
         VolouxProvider,
@@ -138,14 +149,14 @@ await describe("Toast", async () => {
       const progress = view.getByTestId("timer-toast-progress-t1");
       assert.equal(progress.style.width, "100%");
 
-      wait(260);
+      passTime(context, 260);
 
       const widthBeforePause = Number.parseFloat(progress.style.width);
       assert.equal(widthBeforePause, 80);
 
       DomTestController.dispatchPointer(region, "pointerover");
 
-      wait(260);
+      passTime(context, 260);
 
       const widthWhilePaused = Number.parseFloat(progress.style.width);
       assert.equal(widthWhilePaused, widthBeforePause);
@@ -155,13 +166,43 @@ await describe("Toast", async () => {
       // Resuming must NOT reset progress back to 100%
       assert.equal(Number.parseFloat(progress.style.width), widthBeforePause);
 
-      wait(260);
+      passTime(context, 260);
 
       // The 60ms since the last step before the pause count as well.
       assert.equal(Number.parseFloat(progress.style.width), 54);
 
-      wait(800);
+      passTime(context, 800);
       assert.equal(view.query("[data-testid='timer-toast-progress-t1']"), null);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("reads out each toast and gives it its full time, also when one follows another", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
+    const view = DomTestController.renderWeb(drawSingleToast("Draft saved"));
+    const readSpoken = (): string =>
+      view.query('[data-vx-live-channel="polite"]')?.textContent ?? "";
+    const readShown = (): string => view.query('[data-testid="single"]')?.textContent ?? "";
+    try {
+      assert.equal(readSpoken().trim(), "Draft saved");
+      passTime(context, 1400);
+      assert.equal(readShown(), "");
+
+      view.rerender(drawSingleToast("Draft deleted"));
+      const spoken = readSpoken();
+      assert.equal(spoken.trim(), "Draft deleted");
+      passTime(context, 1400);
+      view.rerender(drawSingleToast());
+      view.rerender(drawSingleToast("Draft deleted"));
+      assert.notEqual(readSpoken(), spoken, "the same text is read out once more");
+
+      passTime(context, 800);
+      view.rerender(drawSingleToast("Draft restored"));
+      passTime(context, 800);
+      assert.ok(readShown().includes("Draft restored"));
+      passTime(context, 600);
+      assert.equal(readShown(), "");
     } finally {
       view.unmount();
     }
