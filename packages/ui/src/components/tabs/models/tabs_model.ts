@@ -105,6 +105,21 @@ export class TabsModel extends BaseModel<TabsState> {
     return true;
   }
 
+  /** The selected tab or, once it is removed, the nearest one after or before it. */
+  static #findRemaining(
+    selected: string,
+    previousValues: readonly string[],
+    items: readonly TabItemDescriptor[],
+  ): string | undefined {
+    const isAvailable = (value: string): boolean =>
+      items.some((item) => item.value === value && (value === selected || item.disabled !== true));
+    const position = previousValues.indexOf(selected);
+    return (
+      previousValues.slice(position).find(isAvailable) ??
+      previousValues.slice(0, position).findLast(isAvailable)
+    );
+  }
+
   static #resolvePanelDirection(
     prevIndex: number,
     nextIndex: number,
@@ -145,15 +160,16 @@ export class TabsModel extends BaseModel<TabsState> {
     const prevState = this.getState();
 
     if (!TabsModel.#sameStringArray(prevState.orderedValues, orderedValues)) {
-      const preservedSelected = this.#selectionModel.getSelectedIds()[0];
-      const fallback =
-        preservedSelected ??
-        options.defaultValue ??
+      const selected = this.#selectionModel.getSelectedIds()[0];
+      const nextSelected =
+        (selected === undefined
+          ? options.defaultValue
+          : TabsModel.#findRemaining(selected, prevState.orderedValues, orderedDescriptors)) ??
         orderedDescriptors.find((item) => item.disabled !== true)?.value;
       this.#selectionModel = new SelectionModel({
         mode: "single",
         items: orderedValues,
-        initialSelected: fallback !== undefined ? [fallback] : [],
+        initialSelected: nextSelected !== undefined ? [nextSelected] : [],
       });
     }
 

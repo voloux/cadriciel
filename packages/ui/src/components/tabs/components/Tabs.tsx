@@ -13,6 +13,7 @@ import {
 import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import { useContentFit } from "../../../hooks/use-content-fit/index.js";
+import { useFocusRecovery } from "../../../hooks/use-focus-recovery/index.js";
 import { useSwipeGesture } from "../../../hooks/use-swipe-gesture/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
 import {
@@ -46,6 +47,7 @@ export function Tabs<TValue extends string = string>(props: TabsProps<TValue>): 
 
   const tabRefs = useRef<unknown[]>([]);
   const tabListRef = useRef<unknown>(null);
+  useFocusRecovery(tabListRef);
   const [activeTabEl, setActiveTabEl] = useState<unknown>(null);
 
   const dragConfig = config.interaction.dragAndDrop;

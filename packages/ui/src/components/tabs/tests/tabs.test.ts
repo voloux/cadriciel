@@ -196,6 +196,46 @@ await describe("Tabs", async () => {
     }
   });
 
+  await it("shows the nearest tab that is left when the active one is removed", () => {
+    const changes: string[] = [];
+    const draw = (...values: readonly string[]): ReturnType<typeof createElement> =>
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(Tabs, {
+          items: TAB_ITEMS.filter((item) => values.includes(item.value)),
+          testId: "t",
+          onChange: (next: string) => {
+            changes.push(next);
+          },
+        }),
+      );
+    const tree = DomTestController.renderWeb(draw("overview", "activity", "billing", "team"));
+    const readActive = (): string | undefined =>
+      tree.query('[role="tab"][aria-selected="true"]')?.dataset.testid;
+    const readFocused = (): string | undefined => tree.query('[role="tab"]:focus')?.dataset.testid;
+    try {
+      const overview = tree.getByTestId("t-tab-overview");
+      act(() => {
+        overview.focus();
+      });
+      DomTestController.dispatchKey(overview, "ArrowRight");
+      assert.equal(readActive(), "t-tab-activity");
+
+      tree.rerender(draw("overview", "billing", "team"));
+      assert.equal(readActive(), "t-tab-team", "the next one that is enabled");
+      assert.equal(readFocused(), "t-tab-team");
+      tree.rerender(draw("overview", "billing"));
+      assert.equal(readActive(), "t-tab-overview", "there is none after it");
+      assert.equal(readFocused(), "t-tab-overview");
+      tree.rerender(draw("team"));
+      assert.equal(readActive(), "t-tab-team");
+      assert.deepEqual(changes, ["activity"], "only what people choose is reported");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("moves the panel of vertical tabs below them where it would get too narrow", () => {
     assert.deepEqual(wrapOf("vertical"), ["wrap", "160px"]);
     assert.notEqual(wrapOf("horizontal")[0], "wrap");
