@@ -7,7 +7,7 @@ import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primiti
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
 import { useStaggerDelay } from "../../../hooks/use-stagger-delay/index.js";
-import { FoldStyleResolver } from "../../../shared/index.js";
+import { DomInteractionController, FoldStyleResolver } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { TextField } from "../../text-field/index.js";
 import { CommentItemController } from "../controllers/comment_item_controller.js";
@@ -173,6 +173,7 @@ export function CommentItem(props: CommentItemProps): ReactElement {
 
         {state.replyOpen ? (
           <Box
+            onKeyDown={DomInteractionController.keepEnter}
             style={styles.replyComposerRowStyle}
             testId={testId !== undefined ? `${testId}-reply-composer-${comment.id}` : undefined}
           >

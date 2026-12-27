@@ -161,9 +161,9 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
       return;
     }
     if (event.key === "Enter") {
+      event.preventDefault();
       const chosen = filteredCountries[state.activeOptionIndex];
       if (chosen !== undefined) {
-        event.preventDefault();
         this.handleSelectCountry(chosen, triggerNode);
       }
     }

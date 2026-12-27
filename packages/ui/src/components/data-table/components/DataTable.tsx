@@ -343,6 +343,7 @@ export function DataTable<
           >
             {props.filterable === true ? (
               <Box
+                onKeyDown={DomInteractionController.keepEnter}
                 style={{
                   display: "flex",
                   flexDirection: "row",

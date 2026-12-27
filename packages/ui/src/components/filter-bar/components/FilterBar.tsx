@@ -12,6 +12,7 @@ import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js
 import {
   BorderStyleResolver,
   ButtonRadiusResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
   PillRadiusResolver,
   SegmentedStyleResolver,
@@ -125,6 +126,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
       >
         {hasTopRow ? (
           <Box
+            onKeyDown={DomInteractionController.keepEnter}
             style={{
               display: "flex",
               flexDirection: "row",
@@ -323,6 +325,7 @@ export function FilterBar(props: FilterBarProps): ReactElement {
 
         {props.facets.length > 0 ? (
           <Box
+            onKeyDown={DomInteractionController.keepEnter}
             style={{
               display: "flex",
               flexDirection: "row",

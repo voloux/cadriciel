@@ -22,6 +22,7 @@ import {
 
 import {
   ButtonRadiusResolver,
+  DomInteractionController,
   FieldPressController,
   FieldReachStyleResolver,
   InputSurfaceStyleResolver,
@@ -463,6 +464,7 @@ export function Pagination(props: PaginationProps): ReactElement {
 
       {props.showJumpInput === true ? (
         <Box
+          onKeyDown={DomInteractionController.keepEnter}
           style={{
             display: "flex",
             flexDirection: "row",

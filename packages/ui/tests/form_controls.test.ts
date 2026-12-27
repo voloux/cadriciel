@@ -24,12 +24,14 @@ import {
   MultiSelect,
   NumberInput,
   OtpInput,
+  Pagination,
   PasswordInput,
   PhoneInput,
   PinPad,
   RadioGroup,
   RangeSlider,
   Rating,
+  ReactionPicker,
   RichTextEditor,
   SearchInput,
   SegmentedControl,
@@ -116,6 +118,116 @@ function type(text: string, selector = "input, textarea"): Action {
     });
   };
 }
+
+/** Whether a field leaves Enter to the browser, which then submits the form around the field. */
+function leavesEnter(field: HTMLElement): boolean {
+  const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  focus(field);
+  act(() => {
+    field.dispatchEvent(event);
+  });
+  return !event.defaultPrevented;
+}
+
+const FIELDS_IN_FORMS: ReadonlyArray<{
+  readonly name: string;
+  readonly element: ReactElement;
+  readonly actions?: readonly Action[];
+  readonly field: string;
+  readonly isOfForm?: boolean;
+}> = [
+  {
+    name: "TextField",
+    element: createElement(TextField, { onSubmit: () => undefined }),
+    field: "input",
+    isOfForm: true,
+  },
+  { name: "NumberInput", element: createElement(NumberInput), field: "input", isOfForm: true },
+  { name: "PhoneInput", element: createElement(PhoneInput), field: "input", isOfForm: true },
+  {
+    name: "PhoneInput, search of a country",
+    element: createElement(PhoneInput, { testId: "phone" }),
+    actions: [
+      click('[aria-haspopup="listbox"]'),
+      type("nowhere", '[data-testid="phone-country-search"]'),
+    ],
+    field: '[data-testid="phone-country-search"]',
+  },
+  {
+    name: "ReactionPicker, search",
+    element: createElement(ReactionPicker, {
+      expandable: true,
+      reactions: [{ id: "heart", emoji: "\u2764", label: "Heart", count: 1 }],
+      testId: "reactions",
+    }),
+    actions: [
+      click('[data-testid="reactions-expand"]'),
+      type("nothing", '[data-testid="reactions-search"]'),
+    ],
+    field: '[data-testid="reactions-search"]',
+  },
+  {
+    name: "AlertDialog, phrase",
+    element: createElement(AlertDialog, {
+      confirmPhrase: "delete",
+      defaultOpen: true,
+      portalDisabled: true,
+      title: "Delete it?",
+    }),
+    field: "input",
+  },
+  {
+    name: "CommentThread, reply without a text",
+    element: createElement(CommentThread, {
+      comments: [{ id: "1", author: "Ada", body: "Hi", timestamp: "2026-05-01" }],
+      onReply: () => undefined,
+      testId: "thread",
+    }),
+    actions: [click('[data-testid="thread-reply-toggle-1"]')],
+    field: '[data-testid="thread-reply-input-1"]',
+  },
+  {
+    name: "DataTable, filter",
+    element: createElement(DataTable<{ readonly id: string }>, {
+      columns: [{ id: "id", header: "Id" }],
+      filterable: true,
+      getRowId: (row) => row.id,
+      rows: [{ id: "1" }],
+    }),
+    field: 'input[type="search"]',
+  },
+  ...["filters-search", "filters-value", "filters-value-to"].map((testId) => ({
+    name: `FilterBar, ${testId}`,
+    element: createElement(FilterBar, {
+      activeFilters: [],
+      facets: [{ id: "name", label: "Name" }],
+      onChange: () => undefined,
+      onSearchChange: () => undefined,
+      testId: "filters",
+    }),
+    actions: [click('[data-testid="filters-op-between"]')],
+    field: `[data-testid="${testId}"]`,
+  })),
+  {
+    name: "Pagination, page to jump to",
+    element: createElement(Pagination, {
+      onPageChange: () => undefined,
+      page: 1,
+      showJumpInput: true,
+      totalPages: 9,
+    }),
+    field: "input",
+  },
+  {
+    name: "RichTextEditor, address of a link",
+    element: createElement(RichTextEditor, { defaultValue: "text", testId: "editor" }),
+    actions: [
+      click('[data-testid="editor-format-link"]'),
+      type("data:text/html,a", '[data-testid="editor-link-url"]'),
+    ],
+    field: '[data-testid="editor-link-url"]',
+  },
+];
 
 /** Every form control, with what somebody does in it. */
 const CONTROLS: ReadonlyArray<{
@@ -420,6 +532,24 @@ await describe("form controls in a FormField", async () => {
           if (input.id === "field" || input.getAttribute("aria-labelledby") === "field-label") {
             wrong.push(`${name}: ${input.outerHTML.slice(0, 120)}`);
           }
+        }
+      } finally {
+        tree.unmount();
+      }
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  await it("submits a form with Enter in its own fields, not in those that only help with a component", () => {
+    const wrong: string[] = [];
+    for (const { name, element, actions = [], field, isOfForm = false } of FIELDS_IN_FORMS) {
+      const tree = DomTestController.renderWeb(createElement(VolouxProvider, null, element));
+      try {
+        for (const action of actions) {
+          action(tree);
+        }
+        if (leavesEnter(part(tree, field)) !== isOfForm) {
+          wrong.push(name);
         }
       } finally {
         tree.unmount();

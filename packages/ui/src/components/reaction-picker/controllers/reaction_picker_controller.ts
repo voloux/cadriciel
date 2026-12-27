@@ -165,9 +165,9 @@ export class ReactionPickerController extends BaseController<
     if (!state.expanded || event.key !== "Enter" || isComposingKeyEvent(event)) {
       return;
     }
+    event.preventDefault();
     const chosen = state.filteredGridReactions[state.activeGridIndex];
     if (chosen !== undefined) {
-      event.preventDefault();
       this.handleToggle(chosen.id, onTactile);
     }
   }

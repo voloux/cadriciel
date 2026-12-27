@@ -27,6 +27,7 @@ import { useControlledOpen } from "../../../hooks/use-controlled-open/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import {
   ComponentTokenOverrideResolver,
+  DomInteractionController,
   FontWeightStyleResolver,
   HeadingTextStyleResolver,
   PanelContent,
@@ -417,6 +418,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
 
                   {phraseRequired ? (
                     <Box
+                      onKeyDown={DomInteractionController.keepEnter}
                       style={{
                         display: "flex",
                         flexDirection: "column",

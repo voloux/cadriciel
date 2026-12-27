@@ -4,6 +4,7 @@ import { useVolouxMessages } from "@voloux/ui/i18n";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
+import { DomInteractionController } from "../../../shared/index.js";
 import { FormFieldContext } from "../../form-field/index.js";
 import { TextField } from "../../text-field/index.js";
 import { RichTextEditorController } from "../controllers/rich_text_editor_controller.js";
@@ -49,6 +50,7 @@ export function RichTextLinkPanel(props: RichTextLinkPanelProps): ReactElement |
 
   const handleKeyDown = useCallback(
     (event: PrimitiveKeyEvent): void => {
+      DomInteractionController.keepEnter(event);
       if (event.key === "Escape") {
         event.preventDefault();
         onCancel();
