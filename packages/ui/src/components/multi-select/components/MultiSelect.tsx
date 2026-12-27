@@ -47,6 +47,7 @@ import {
   OptionTypeaheadController,
   RowHeightStyleResolver,
   UiLabelStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { MultiSelectController } from "../controllers/multi_select_controller.js";
@@ -306,7 +307,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const activeOption =
     state.open && showsOptions ? state.filteredOptions[state.activeIndex] : undefined;
   const activeOptionId =
-    activeOption !== undefined ? `${listboxId}-option-${activeOption.value}` : undefined;
+    activeOption !== undefined ? `${listboxId}-option-${toIdPart(activeOption.value)}` : undefined;
   const hasDescriptions = useMemo(
     () => state.filteredOptions.some((option) => option.description !== undefined),
     [state.filteredOptions],
@@ -887,7 +888,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
                         <PressablePrimitive
                           ariaSelected={isSelected}
                           disabled={isItemDisabled}
-                          id={`${listboxId}-option-${option.value}`}
+                          id={`${listboxId}-option-${toIdPart(option.value)}`}
                           key={option.value}
                           onHoverIn={() => {
                             controller.setActiveIndex(idx, isItemDisabled);

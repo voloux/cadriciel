@@ -11,8 +11,11 @@ import {
   Combobox,
   CommandPalette,
   DropdownMenu,
+  MultiSelect,
   PhoneInput,
   ReactionPicker,
+  Select,
+  Timeline,
   VolouxProvider,
 } from "../dist/index.js";
 
@@ -81,6 +84,15 @@ const EXAMPLES: Readonly<Record<string, Example>> = {
     presses: ["menu-menu-item-more cities: ArrowRight"],
     references: ["aria-controls"],
   },
+  MultiSelect: {
+    element: createElement(MultiSelect, {
+      ariaLabel: "Cities",
+      options: CITIES.map(({ id, label }) => ({ value: id, label })),
+      testId: "cities",
+    }),
+    presses: ["cities-trigger: ArrowDown", "cities-trigger: ArrowDown"],
+    references: ["aria-activedescendant"],
+  },
   PhoneInput: {
     element: createElement(PhoneInput, {
       ariaLabel: "Phone",
@@ -98,6 +110,23 @@ const EXAMPLES: Readonly<Record<string, Example>> = {
     }),
     presses: ["reactions-expand"],
     references: ["aria-activedescendant"],
+  },
+  Select: {
+    element: createElement(Select, {
+      ariaLabel: "City",
+      options: CITIES.map(({ id, label }) => ({ value: id, label })),
+      testId: "city",
+    }),
+    presses: ["city-trigger: ArrowDown"],
+    references: ["aria-activedescendant"],
+  },
+  Timeline: {
+    element: createElement(Timeline, {
+      items: CITIES.map(({ id, label }) => ({ id, title: label, details: "Text" })),
+      testId: "trip",
+    }),
+    presses: ["trip-toggle-new york"],
+    references: ["aria-controls"],
   },
 };
 

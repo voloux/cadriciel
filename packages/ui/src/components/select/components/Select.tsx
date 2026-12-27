@@ -41,6 +41,7 @@ import {
   OptionTypeaheadController,
   SurfaceEffectsResolver,
   UiLabelStyleResolver,
+  toIdPart,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { SelectController } from "../controllers/select_controller.js";
@@ -315,7 +316,9 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
       return undefined;
     }
     const activeItem = state.visibleOptions[state.activeIndex];
-    return activeItem !== undefined ? `${listboxId}-option-${activeItem.option.value}` : undefined;
+    return activeItem !== undefined
+      ? `${listboxId}-option-${toIdPart(activeItem.option.value)}`
+      : undefined;
   }, [listboxId, state.activeIndex, state.open, state.visibleOptions]);
 
   useActiveOptionScroll({ containerRef, activeOptionId });
@@ -692,7 +695,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                       <PressablePrimitive
                         ariaSelected={isSelected}
                         disabled={isItemDisabled}
-                        id={`${listboxId}-option-${item.option.value}`}
+                        id={`${listboxId}-option-${toIdPart(item.option.value)}`}
                         onHoverIn={() => {
                           controller.handleOptionHover(idx, isItemDisabled);
                         }}
