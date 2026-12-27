@@ -167,6 +167,7 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
       width: "100%",
       flexShrink: 1,
       minHeight: 0,
+      overflow: "hidden",
       display: "flex",
       flexDirection: "column",
       gap: tokens.spacing["4"] ?? 16,

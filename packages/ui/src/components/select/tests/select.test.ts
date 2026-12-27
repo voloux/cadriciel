@@ -407,4 +407,21 @@ await describe("Select", async () => {
       tree.unmount();
     }
   });
+
+  await it("keeps its search field in place while the options scroll", () => {
+    const tree = DomTestController.renderWeb(fruitSelect({ searchable: true }));
+    try {
+      act(() => {
+        tree.getByTestId("fruit-trigger").click();
+      });
+      const list = tree.getByTestId("fruit-listbox");
+      assert.equal(list.style.overflowY, "auto");
+      const search = tree.getByTestId("fruit-search");
+      for (let box = search.parentElement; box !== null; box = box.parentElement) {
+        assert.notEqual(box.style.overflowY, "auto");
+      }
+    } finally {
+      tree.unmount();
+    }
+  });
 });

@@ -586,7 +586,6 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               flexDirection: "column",
               gap: tokens.spacing["1"] ?? 4,
               maxHeight: panelPosition.maxHeight,
-              overflowY: "auto",
               transformOrigin: panelPosition.transformOrigin,
               animation: dropdownAnimation,
             }}
@@ -644,9 +643,18 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
 
             <Box
               ariaLabel={props.ariaLabel ?? "Options"}
+              focusRing="inside"
               id={listboxId}
               role="listbox"
-              style={{ display: "flex", flexDirection: "column", gap: tokens.spacing["0.5"] ?? 2 }}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: tokens.spacing["0.5"] ?? 2,
+                flexShrink: 1,
+                minHeight: 0,
+                overflowY: "auto",
+              }}
+              tabIndex={-1}
               testId={props.testId !== undefined ? `${props.testId}-listbox` : undefined}
             >
               {state.visibleOptions.length === 0 ? (
