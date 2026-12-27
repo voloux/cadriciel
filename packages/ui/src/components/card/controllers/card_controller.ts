@@ -1,14 +1,17 @@
 import { InteractionController } from "@voloux/ui/core";
 
 import { CardModel } from "../models/card_model.js";
-import { isNestedInteractiveEvent } from "../utils/is_nested_interactive_event.js";
+import { ContentPressController } from "./content_press_controller.js";
 
 import type { InteractionOptions } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 import type { SurfaceInteractionState } from "@voloux/ui/surface";
 
+import type { ContentPressEvent } from "../types/content_press_event.js";
+
 export class CardController extends InteractionController {
   readonly #cardModel: CardModel;
+  readonly #contentPress = new ContentPressController();
   #longPressFired = false;
 
   constructor(modelOrOptions?: CardModel | InteractionOptions) {
@@ -22,6 +25,11 @@ export class CardController extends InteractionController {
     this.#cardModel.syncExternal(disabled, selected);
   }
 
+  /** Takes the button behind the content, which gets the focus with a press on the content. */
+  readonly setButton = (node: unknown): void => {
+    this.#contentPress.setButton(node);
+  };
+
   handleHoverIn(): void {
     this.send({ type: "POINTER_ENTER", pointerType: "fine" });
   }
@@ -31,13 +39,26 @@ export class CardController extends InteractionController {
     this.send({ type: "POINTER_UP" });
   }
 
-  handlePointerDown(event: unknown): boolean {
-    if (this.getState().disabled || isNestedInteractiveEvent(event)) {
+  /** Follows a press on the content, or on the button behind it when there is no event. */
+  handlePointerDown(event?: ContentPressEvent): boolean {
+    const isOwnPress = event === undefined || this.#contentPress.begin(event);
+    if (this.getState().disabled || !isOwnPress) {
       return false;
     }
     this.#longPressFired = false;
     this.send({ type: "POINTER_DOWN", pointerType: "fine" });
     return true;
+  }
+
+  /** Returns `false` when something in the content has taken the press, such as a dragged item. */
+  handlePointerMove(): boolean {
+    if (!this.#contentPress.isTaken()) {
+      return true;
+    }
+    if (this.getState().pressed) {
+      this.handlePointerCancel();
+    }
+    return false;
   }
 
   handlePointerUp(): void {
@@ -49,8 +70,12 @@ export class CardController extends InteractionController {
   }
 
   handleLongPress(onLongPress?: () => void): void {
+    if (this.#contentPress.isTaken()) {
+      return;
+    }
     this.#longPressFired = true;
     this.send({ type: "POINTER_UP" });
+    this.#contentPress.focusButton();
     onLongPress?.();
   }
 
@@ -64,7 +89,7 @@ export class CardController extends InteractionController {
   }
 
   handleClick(
-    event: unknown,
+    event: ContentPressEvent | undefined,
     interactive: boolean,
     onPress?: () => void,
     onTactile?: (event: HapticEvent) => void,
@@ -73,7 +98,10 @@ export class CardController extends InteractionController {
       this.#longPressFired = false;
       return false;
     }
-    if (!interactive || this.getState().disabled || isNestedInteractiveEvent(event)) {
+    if (!interactive || this.getState().disabled) {
+      return false;
+    }
+    if (event !== undefined && !this.#contentPress.accept(event)) {
       return false;
     }
     onTactile?.("selection");

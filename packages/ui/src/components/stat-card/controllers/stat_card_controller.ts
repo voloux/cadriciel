@@ -2,7 +2,7 @@ import { BaseController } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
-import { isNestedInteractiveEvent } from "../../card/index.js";
+import { ContentPressController } from "../../card/index.js";
 import { SCRUB_HAPTIC_THROTTLE_MS } from "../constants/scrub_haptic_throttle_ms.js";
 import { StatCardModel } from "../models/stat_card_model.js";
 import { readSparklineRect } from "../utils/read_sparkline_rect.js";
@@ -10,11 +10,13 @@ import { readSparklineRect } from "../utils/read_sparkline_rect.js";
 import type { BoundingRect } from "@voloux/ui/core";
 import type { HapticEvent } from "@voloux/ui/motion";
 
+import type { ContentPressEvent } from "../../card/index.js";
 import type { SparklinePointerEvent } from "../types/sparkline_pointer_event.js";
 import type { StatCardModelOptions } from "../types/stat_card_model_options.js";
 import type { StatCardState } from "../types/stat_card_state.js";
 
 export class StatCardController extends BaseController<StatCardState, StatCardModel> {
+  readonly #contentPress = new ContentPressController();
   #scrubPointerId: number | null = null;
   #lastScrubIndex: number | null = null;
   #lastScrubHapticMs = 0;
@@ -45,6 +47,11 @@ export class StatCardController extends BaseController<StatCardState, StatCardMo
       }
     }
   }
+
+  /** Takes the button of the card, which gets the focus with a press anywhere on the card. */
+  readonly setButton = (node: unknown): void => {
+    this.#contentPress.setButton(node);
+  };
 
   handleSparklineMeasure(rect: BoundingRect): void {
     if (rect.width > 0) {
@@ -124,13 +131,17 @@ export class StatCardController extends BaseController<StatCardState, StatCardMo
     return true;
   }
 
+  handleCardPointerDown(event: ContentPressEvent): void {
+    this.#contentPress.begin(event);
+  }
+
   /** A click anywhere on the card counts, except on a control that handles its own press. */
   handleCardClick(
-    event: unknown,
+    event: ContentPressEvent,
     onPress?: () => void,
     onTactile?: (event: HapticEvent) => void,
   ): boolean {
-    return !isNestedInteractiveEvent(event) && this.handleCardPress(onPress, onTactile);
+    return this.#contentPress.accept(event) && this.handleCardPress(onPress, onTactile);
   }
 
   #updateScrubIndex(

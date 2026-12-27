@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useAnimatedNumber, useReducedMotion, useSupportsCssMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -42,6 +42,7 @@ import type { ReactElement } from "react";
 import type { BoundingRect } from "@voloux/ui/core";
 import type { PrimitiveStyle, VectorPathCommand } from "@voloux/ui/primitives";
 
+import type { ContentPressEvent } from "../../card/index.js";
 import type { SparklinePointerEvent } from "../types/sparkline_pointer_event.js";
 import type { StatCardProps } from "../types/stat_card_props.js";
 import type { StatCardState } from "../types/stat_card_state.js";
@@ -213,10 +214,17 @@ export function StatCard(props: StatCardProps): ReactElement {
   }, [controller, onPress, tactile.trigger]);
 
   const handleCardClick = useCallback(
-    (event: unknown): void => {
+    (event: ContentPressEvent): void => {
       controller.handleCardClick(event, onPress, tactile.trigger);
     },
     [controller, onPress, tactile.trigger],
+  );
+
+  const handleCardPointerDown = useCallback(
+    (event: ContentPressEvent): void => {
+      controller.handleCardPointerDown(event);
+    },
+    [controller],
   );
 
   const box = useMemo(() => BoxStyleResolver.split(style), [style]);
@@ -239,8 +247,10 @@ export function StatCard(props: StatCardProps): ReactElement {
     <Box
       ariaLabel={ariaLabel ?? label}
       as="article"
+      dataAttributes={onPress !== undefined ? NestedEventGuard.PRESS_AREA : undefined}
       id={id}
       onClick={onPress !== undefined ? handleCardClick : undefined}
+      onPointerDown={onPress !== undefined ? handleCardPointerDown : undefined}
       ref={ref}
       // The card fills the height of its row, so cards side by side end on one line.
       style={{
@@ -262,6 +272,7 @@ export function StatCard(props: StatCardProps): ReactElement {
             controller.handleCardFocus(focusModality.shouldShowFocusRing());
           }}
           onPress={handleCardPress}
+          ref={controller.setButton}
           testId={testId !== undefined ? `${testId}-interactive` : undefined}
         />
       ) : null}

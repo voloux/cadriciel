@@ -53,6 +53,11 @@ export function isNestedInteractiveEvent(event: unknown): boolean {
       if (typeof rawRole === "string" && CARD_INTERACTIVE_ROLES.has(rawRole.toLowerCase())) {
         return true;
       }
+      // A line between two texts has the same role as the handle between two panes.
+      const isHandle = rawRole === "separator" && node.getAttribute("tabindex") !== null;
+      if (isHandle || node.getAttribute("data-vx-press-area") === "true") {
+        return true;
+      }
     }
   }
 

@@ -107,6 +107,50 @@ await describe("StatCard", async () => {
     }
   });
 
+  await it("has the focus after a click, but is not pressed by selecting its text", () => {
+    let presses = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(StatCard, {
+          label: "Sessions",
+          testId: "sessions",
+          value: "1,204",
+          onPress: () => {
+            presses += 1;
+          },
+        }),
+      ),
+    );
+    /** Presses the value, selects something with the mouse or not, and releases it there. */
+    const clickValue = (distance: number): void => {
+      const value = tree.getByTestId("sessions-value");
+      const init = { bubbles: true, detail: 1 };
+      act(() => {
+        value.dispatchEvent(new PointerEvent("pointerdown", { ...init, clientX: 10 }));
+        if (distance > 0) {
+          value.ownerDocument.getSelection()?.selectAllChildren(value);
+        }
+        value.dispatchEvent(new MouseEvent("click", { ...init, clientX: 10 + distance }));
+      });
+    };
+
+    try {
+      clickValue(60);
+      assert.equal(presses, 0);
+      clickValue(0);
+      assert.equal(presses, 1);
+      assert.equal(
+        document.activeElement?.getAttribute("data-testid"),
+        "sessions-interactive",
+        "its button has the focus",
+      );
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("enters the sparkline with one Tab stop and moves along it with the arrow keys", () => {
     const tree = DomTestController.renderWeb(
       createElement(

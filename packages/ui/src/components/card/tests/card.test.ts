@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { act, createElement } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
+import { DragOwnershipController } from "@voloux/ui/primitives";
 import { VolouxProvider } from "@voloux/ui/surface";
 
 import {
@@ -13,6 +14,58 @@ import {
   isNestedInteractiveEvent,
 } from "../../../../dist/components/card/index.js";
 import { Stack } from "../../../../dist/components/stack/index.js";
+
+import type { ReactElement } from "react";
+
+interface PressedPage {
+  readonly find: (testId: string) => HTMLElement;
+  /** The test id of the element that has the focus. */
+  readonly focused: () => string | null | undefined;
+  readonly log: string[];
+}
+
+/** Renders a pressable card around `content`, and hands over what was pressed so far. */
+function withPressableCard(
+  content: (record: (name: string) => () => void) => ReactElement,
+  check: (page: PressedPage) => void,
+): void {
+  const log: string[] = [];
+  const record = (name: string) => (): void => {
+    log.push(name);
+  };
+  const tree = DomTestController.renderWeb(
+    createElement(
+      VolouxProvider,
+      null,
+      createElement(
+        Card,
+        { ariaLabel: "Open", testId: "card", onPress: record("card") },
+        content(record),
+      ),
+    ),
+  );
+  try {
+    check({
+      find: tree.getByTestId,
+      focused: () => document.activeElement?.getAttribute("data-testid"),
+      log,
+    });
+  } finally {
+    tree.unmount();
+  }
+}
+
+/** Sends an event of the mouse as browsers do. Clicks of a screen reader have a `detail` of 0. */
+function sendMouse(target: HTMLElement, type: string, clientX: number, detail = 1): void {
+  const init = { bubbles: true, button: 0, cancelable: true, clientX, clientY: 10, detail };
+  act(() => {
+    target.dispatchEvent(
+      type === "click"
+        ? new MouseEvent(type, init)
+        : new PointerEvent(type, { ...init, pointerId: 1, pointerType: "mouse" }),
+    );
+  });
+}
 
 await describe("Card", async () => {
   await it("renders polymorphic slots and stops press propagation from nested controls", () => {
@@ -216,6 +269,98 @@ await describe("Card", async () => {
 
     controller.syncExternal(true, false);
     assert.equal(controller.resolveSurfaceState(true), "disabled");
+  });
+
+  await it("has the focus after a click on its content, and leaves it to the controls there", () => {
+    withPressableCard(
+      (record) =>
+        createElement(
+          "div",
+          null,
+          createElement("p", { "data-testid": "text" }, "Some words"),
+          createElement("button", { "data-testid": "inner", onClick: record("inner") }, "Archive"),
+          createElement(
+            Card,
+            { ariaLabel: "Nested", testId: "nested", onPress: record("nested") },
+            createElement("p", { "data-testid": "nested-text" }, "More words"),
+          ),
+        ),
+      ({ find, focused, log }) => {
+        sendMouse(find("text"), "pointerdown", 10);
+        sendMouse(find("text"), "click", 10);
+        assert.deepEqual(log, ["card"]);
+        assert.equal(focused(), "card-interactive");
+
+        find("inner").focus();
+        sendMouse(find("inner"), "pointerdown", 10);
+        sendMouse(find("inner"), "click", 10);
+        assert.deepEqual(log, ["card", "inner"]);
+        assert.equal(focused(), "inner");
+
+        sendMouse(find("nested-text"), "pointerdown", 10);
+        sendMouse(find("nested-text"), "click", 10);
+        assert.deepEqual(log, ["card", "inner", "nested"], "only the inner card is pressed");
+        assert.equal(focused(), "nested-interactive");
+      },
+    );
+  });
+
+  await it("is not pressed by selecting text, nor by a press that began on a control", () => {
+    withPressableCard(
+      (record) =>
+        createElement(
+          "div",
+          null,
+          createElement("p", { "data-testid": "text" }, "Some words"),
+          createElement("button", { "data-testid": "inner", onClick: record("inner") }, "Archive"),
+        ),
+      ({ find, log }) => {
+        const text = find("text");
+        sendMouse(text, "pointerdown", 10);
+        text.ownerDocument.getSelection()?.selectAllChildren(text);
+        sendMouse(text, "click", 80);
+        assert.equal(log.length, 0, "the mouse has selected the text");
+        sendMouse(text, "pointerdown", 80);
+        sendMouse(text, "click", 81);
+        assert.deepEqual(log, ["card"], "a click counts, whatever is selected");
+        text.ownerDocument.getSelection()?.removeAllRanges();
+
+        // The mouse is released beside the button, so browsers click what is around both places.
+        sendMouse(find("inner"), "pointerdown", 10);
+        sendMouse(find("card-body"), "click", 80);
+        assert.deepEqual(log, ["card"]);
+        sendMouse(find("inner"), "pointerdown", 10);
+        sendMouse(text, "click", 0, 0);
+        assert.deepEqual(log, ["card", "card"], "a screen reader has no press before its click");
+      },
+    );
+  });
+
+  await it("leaves a press to something inside that takes the pointer", () => {
+    const captured = new Set<number>();
+    withPressableCard(
+      () =>
+        createElement("div", {
+          "data-testid": "item",
+          onPointerDown: (event: { currentTarget: unknown; pointerId: number }) => {
+            DragOwnershipController.recordCapture(event.currentTarget, event.pointerId);
+          },
+        }),
+      ({ find, log }) => {
+        const item = find("item");
+        Object.assign(item, { hasPointerCapture: (id: number) => captured.has(id) });
+        captured.add(1);
+        sendMouse(item, "pointerdown", 10);
+        assert.notEqual(find("card").getAttribute("data-vx-state"), "press");
+        captured.clear();
+        sendMouse(item, "click", 10);
+        assert.equal(log.length, 0);
+
+        sendMouse(item, "pointerdown", 10);
+        sendMouse(item, "click", 10);
+        assert.deepEqual(log, ["card"], "nothing has taken this one");
+      },
+    );
   });
 
   await it("applies config.defaults.tokens.cardRadius, cardBg, and opt-in containerQuery", () => {

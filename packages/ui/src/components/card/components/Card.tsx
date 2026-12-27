@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box } from "@voloux/ui/primitives";
 import {
@@ -32,6 +32,7 @@ import type { ReactElement } from "react";
 import type { InteractionState } from "@voloux/ui/core";
 
 import type { CardProps } from "../types/card_props.js";
+import type { ContentPressEvent } from "../types/content_press_event.js";
 
 export function Card(props: CardProps): ReactElement {
   const config = useVolouxConfig();
@@ -114,7 +115,7 @@ export function Card(props: CardProps): ReactElement {
   });
 
   const handleClick = useCallback(
-    (event: unknown): void => {
+    (event?: ContentPressEvent): void => {
       controller.handleClick(event, isInteractive, onPress, tactile.trigger);
     },
     [controller, isInteractive, onPress, tactile.trigger],
@@ -256,19 +257,21 @@ export function Card(props: CardProps): ReactElement {
             controller.handleFocus(focusModality.shouldShowFocusRing());
           }}
           onPress={() => {
-            handleClick(undefined);
+            handleClick();
           }}
           onPressIn={() => {
-            controller.handlePointerDown(undefined);
+            controller.handlePointerDown();
           }}
           onPressOut={() => {
             controller.handlePointerUp();
           }}
+          ref={controller.setButton}
           testId={props.testId !== undefined ? `${props.testId}-interactive` : undefined}
         />
       ) : null}
       {isInteractive ? (
         <Box
+          dataAttributes={NestedEventGuard.PRESS_AREA}
           id={contentId}
           onClick={handleClick}
           onPointerCancel={(event) => {
@@ -289,7 +292,11 @@ export function Card(props: CardProps): ReactElement {
             longPress.handlers.onPointerLeave();
           }}
           onPointerMove={(event) => {
-            longPress.handlers.onPointerMove(event);
+            if (controller.handlePointerMove()) {
+              longPress.handlers.onPointerMove(event);
+            } else {
+              longPress.handlers.onPointerCancel(event);
+            }
           }}
           onPointerUp={(event) => {
             controller.handlePointerUp();
