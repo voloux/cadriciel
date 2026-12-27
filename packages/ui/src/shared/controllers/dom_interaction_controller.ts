@@ -72,6 +72,19 @@ export class DomInteractionController {
   }
 
   /**
+   * Whether the focus has moved on when a control reports a blur. When only the window is left, the
+   * control stays the active element of the page, and gets the focus back together with the
+   * window.
+   */
+  static hasLostFocus(control: unknown): boolean {
+    return (
+      control === null ||
+      control === undefined ||
+      DomInteractionController.getActiveElement(control) !== control
+    );
+  }
+
+  /**
    * Resolves the deepest active focused element, piercing open ShadowRoot boundaries via
    * `getRootNode().activeElement` and recursive `shadowRoot.activeElement`.
    */

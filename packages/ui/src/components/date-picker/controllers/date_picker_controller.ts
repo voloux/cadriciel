@@ -152,6 +152,11 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     this.model.closeAndClearDraft();
   }
 
+  /** Closes the calendar after a press beside it. What is typed stays until the field is left. */
+  dismissOverlay(): void {
+    this.model.setOpen(false);
+  }
+
   handleToggle(context: {
     readonly disabled: boolean;
     readonly readOnly: boolean;
@@ -256,8 +261,7 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
       return;
     }
     this.model.setInputFocused(false);
-    // A window that is left gives the focus back later. The part stays active until then.
-    if (DomInteractionController.getActiveElement(target) !== target) {
+    if (DomInteractionController.hasLostFocus(target)) {
       this.#settleParts(onChange);
     }
   }
@@ -274,9 +278,11 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     this.model.setViewMonth(nextYear, nextMonth);
   }
 
-  blurInput(): void {
+  blurInput(inputNode?: unknown): void {
     this.model.setInputFocused(false);
-    this.model.setDraftText(null);
+    if (DomInteractionController.hasLostFocus(inputNode)) {
+      this.model.setDraftText(null);
+    }
   }
 
   setInputFocused(focused: boolean): void {

@@ -69,6 +69,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
 
   const popoverId = useId();
   const containerRef = useRef<unknown>(null);
+  const inputRef = useRef<unknown>(null);
   const triggerRef = useRef<unknown>(null);
   const returnFocusRef = useRef<unknown>(null);
   const isRtl = direction === "rtl";
@@ -112,7 +113,11 @@ export function DatePicker(props: DatePickerProps): ReactElement {
     controller.closeOverlay();
   }, [controller]);
 
-  useOutsidePress(containerRef, closeOverlay, state.open);
+  const dismissOverlay = useCallback((): void => {
+    controller.dismissOverlay();
+  }, [controller]);
+
+  useOutsidePress(containerRef, dismissOverlay, state.open);
 
   const { minDate, maxDate, todayDate } = props;
   const onChange = useFormFieldChange(props.onChange);
@@ -238,7 +243,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             disabled={isDisabled}
             id={formField?.fieldId}
             onBlur={() => {
-              controller.blurInput();
+              controller.blurInput(inputRef.current);
               formField?.notifyBlur();
             }}
             onChangeText={(nextText) => {
@@ -256,6 +261,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             }}
             placeholder={props.placeholder ?? "YYYY-MM-DD"}
             readOnly={isReadOnly}
+            ref={inputRef}
             style={{
               flex: 1,
               // The field decides on the width, not the input's own size.

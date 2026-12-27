@@ -1,5 +1,6 @@
 import { BaseController, LocaleNumberParser } from "@voloux/ui/core";
 
+import { DomInteractionController } from "../../../shared/index.js";
 import { NumberInputModel } from "../models/number_input_model.js";
 import { clampNumericValue } from "../utils/clamp_numeric_value.js";
 import { parseNumericDraft } from "../utils/parse_numeric_draft.js";
@@ -169,9 +170,16 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
     this.#onFocus?.();
   }
 
-  handleBlur(): void {
-    const state = this.getState();
+  handleBlur(inputNode?: unknown): void {
     this.model.setFocused(false);
+    if (DomInteractionController.hasLostFocus(inputNode)) {
+      this.#settleDraft();
+    }
+    this.#onBlur?.();
+  }
+
+  #settleDraft(): void {
+    const state = this.getState();
     if (state.draftText !== undefined) {
       const parsed = this.#parse(state.draftText);
       if (parsed !== null) {
@@ -185,7 +193,6 @@ export class NumberInputController extends BaseController<NumberInputState, Numb
         this.commitValue(clamped);
       }
     }
-    this.#onBlur?.();
   }
 
   handleHoverIn(): void {

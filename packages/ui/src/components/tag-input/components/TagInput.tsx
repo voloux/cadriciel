@@ -500,7 +500,9 @@ export function TagInput(props: TagInputProps): ReactElement {
                   <TextInputPrimitive
                     ariaLabel={`Edit tag ${tag}`}
                     onBlur={() => {
-                      settleInlineEdit(true);
+                      if (DomInteractionController.hasLostFocus(editInputRef.current)) {
+                        settleInlineEdit(true);
+                      }
                     }}
                     onChangeText={(nextValue) => {
                       controller.setEditingText(nextValue);

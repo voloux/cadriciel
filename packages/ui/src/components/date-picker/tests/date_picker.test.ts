@@ -362,6 +362,45 @@ await describe("DatePicker", async () => {
     }
   });
 
+  await it("keeps what is being typed when a press beside the open calendar closes it", () => {
+    const { tree, changes, focus, read } = renderSegments({ defaultValue: "2026-03-15" });
+    const press = (): void => {
+      act(() => {
+        tree.getByTestId("parts-trigger").click();
+      });
+    };
+    try {
+      press();
+      focus("parts-input-segment-day");
+      pressKeys(["2"]);
+      DomTestController.dispatchPointer(tree.getByTestId("after"), "pointerdown");
+      assert.equal(tree.query('[role="dialog"]'), null);
+      assert.equal(read(), "03/02/2026");
+      focus("after");
+      assert.deepEqual(changes, ["2026-03-02"]);
+    } finally {
+      tree.unmount();
+    }
+
+    const text = renderSegments({ defaultValue: "2026-03-15", segmented: false });
+    try {
+      const field = text.tree.getByTestId("parts-input");
+      act(() => {
+        text.tree.getByTestId("parts-trigger").click();
+      });
+      text.focus("parts-input");
+      setInputValue(field, "2026-0");
+      DomTestController.dispatchPointer(text.tree.getByTestId("after"), "pointerdown");
+      assert.equal(text.tree.query('[role="dialog"]'), null);
+      assert.ok(field instanceof HTMLInputElement);
+      assert.equal(field.value, "2026-0", "a finger beside the field leaves the focus in it");
+      text.focus("after");
+      assert.equal(field.value, "2026-03-15");
+    } finally {
+      text.tree.unmount();
+    }
+  });
+
   await it("shows its date again after parts that were not finished", () => {
     const { tree, changes, focus, read } = renderSegments({ defaultValue: "2026-03-15" });
     const removeMonth = (): void => {

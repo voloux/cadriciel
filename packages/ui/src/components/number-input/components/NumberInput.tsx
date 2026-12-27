@@ -353,7 +353,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
   }, [controller]);
 
   const handleBlur = useCallback((): void => {
-    controller.handleBlur();
+    controller.handleBlur(inputNodeRef.current);
     formField?.notifyBlur();
   }, [controller, formField]);
 

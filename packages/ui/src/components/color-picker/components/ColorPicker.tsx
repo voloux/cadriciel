@@ -72,6 +72,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   const swatches = props.swatches ?? defaultColorSwatches;
   const contrastBackground = toHexColor(props.contrastBackground ?? "") ?? schemeTokens.canvas;
   const swatchRefs = useRef<unknown[]>([]);
+  const hexInputRef = useRef<unknown>(null);
 
   const supportsEyeDropper = useSyncExternalStore(
     ColorPickerController.subscribeNoop,
@@ -188,7 +189,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   }, [controller, shouldShowFocusRing]);
 
   const handleHexBlur = useCallback((): void => {
-    controller.handleHexBlur(triggerSelection);
+    controller.handleHexBlur(triggerSelection, hexInputRef.current);
   }, [controller, triggerSelection]);
 
   const handleChannelPointerDown = useCallback(
@@ -348,6 +349,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                 onChangeText={handleHexChange}
                 onFocus={handleHexFocus}
                 placeholder={showAlpha ? "#3b82f6ff" : "#3b82f6"}
+                ref={hexInputRef}
                 style={{
                   width: "100%",
                   paddingBlock: tokens.spacing["1.5"] ?? 6,

@@ -37,7 +37,9 @@ export function DataTableCellEditor(props: DataTableCellEditorProps): ReactEleme
     <TextInputPrimitive
       ariaLabel={ariaLabel}
       onBlur={() => {
-        settle(draft, null);
+        if (DomInteractionController.hasLostFocus(inputRef.current)) {
+          settle(draft, null);
+        }
       }}
       onChangeText={setDraft}
       onKeyDown={(event) => {

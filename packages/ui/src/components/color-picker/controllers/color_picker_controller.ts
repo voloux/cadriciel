@@ -300,12 +300,22 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
   }
 
   handleHexFocus(focusVisible: boolean): void {
+    const { currentHex, hexFocused } = this.model.getState();
+    if (hexFocused) {
+      // The focus comes back together with the window.
+      this.model.setHexFocus(true, focusVisible);
+      return;
+    }
     this.#committedHexDraft = null;
-    this.model.setHexFocus(true, focusVisible, this.model.getState().currentHex);
+    this.model.setHexFocus(true, focusVisible, currentHex);
   }
 
-  handleHexBlur(onTactile?: () => void): void {
+  handleHexBlur(onTactile?: () => void, inputNode?: unknown): void {
     const state = this.model.getState();
+    if (!DomInteractionController.hasLostFocus(inputNode)) {
+      this.model.setHexFocus(true, false);
+      return;
+    }
     this.model.setHexFocus(false, false);
     const trimmed = state.hexDraft.trim();
     const isUnchanged =

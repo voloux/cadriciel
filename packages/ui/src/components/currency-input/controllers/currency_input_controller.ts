@@ -1,5 +1,6 @@
 import { BaseController, CurrencyFormatter, isBrowserShortcut } from "@voloux/ui/core";
 
+import { DomInteractionController } from "../../../shared/index.js";
 import { CurrencyInputModel } from "../models/currency_input_model.js";
 import { parseCurrencyToMinorUnits } from "../utils/parse_currency_to_minor_units.js";
 
@@ -101,11 +102,17 @@ export class CurrencyInputController extends BaseController<
 
   handleFocus(): void {
     const state = this.getState();
-    this.model.setFocused(true, CurrencyInputModel.formatDraft(state, state.minorUnits));
+    // A text is only there when the focus comes back together with the window.
+    const draftText = state.draftText ?? CurrencyInputModel.formatDraft(state, state.minorUnits);
+    this.model.setFocused(true, draftText);
   }
 
-  handleBlur(): void {
+  handleBlur(inputNode?: unknown): void {
     const state = this.getState();
+    if (!DomInteractionController.hasLostFocus(inputNode)) {
+      this.model.setFocused(false, state.draftText);
+      return;
+    }
     if (state.draftText !== undefined) {
       const parsed = this.#parse(state.draftText);
       // Typing already reported every parsed value; re-emitting an unchanged amount on

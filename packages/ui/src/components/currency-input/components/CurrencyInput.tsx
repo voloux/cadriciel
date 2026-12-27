@@ -1,6 +1,11 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 
-import { CurrencyFormatter, NestedEventGuard, useMvcController } from "@voloux/ui/core";
+import {
+  CurrencyFormatter,
+  NestedEventGuard,
+  composeRefs,
+  useMvcController,
+} from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
@@ -71,6 +76,8 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   const inputId = props.id ?? formField?.fieldId ?? `vx-currency-input-${generatedId}`;
   const describedBy = mergeDescribedBy(props.ariaDescribedBy, formField?.describedBy);
   const tactile = useTactileFeedback();
+  const inputRef = useRef<unknown>(null);
+  const assignInputRef = useMemo(() => composeRefs(inputRef, props.ref), [props.ref]);
 
   const onChangeMinorUnits = useFormFieldChange(props.onChangeMinorUnits);
   const [state, controller] = useMvcController<CurrencyInputState, CurrencyInputController>(
@@ -224,7 +231,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
   }, [controller]);
 
   const handleBlur = useCallback((): void => {
-    controller.handleBlur();
+    controller.handleBlur(inputRef.current);
     formField?.notifyBlur();
   }, [controller, formField]);
 
@@ -324,7 +331,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           onKeyDown={handleKeyDown}
           placeholder={props.placeholder ?? controller.formatPlaceholder()}
           readOnly={isReadOnly}
-          ref={props.ref}
+          ref={assignInputRef}
           style={{
             flexGrow: 1,
             flexShrink: 1,
