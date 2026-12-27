@@ -605,7 +605,7 @@ await describe("VideoPlayer", async () => {
       const frame = viewport.parentElement;
       assert.ok(frame !== null);
       assert.equal(viewport.style.aspectRatio, "16 / 9");
-      assert.equal(frame.style.maxWidth, "480px");
+      assert.equal(root.style.maxWidth, "480px");
 
       let fullscreenElement: Element | null = null;
       Object.defineProperty(document, "fullscreenElement", {
@@ -624,8 +624,8 @@ await describe("VideoPlayer", async () => {
       });
       assert.equal(toggle.getAttribute("aria-label"), "Exit fullscreen");
       assert.equal(viewport.style.aspectRatio, "");
+      assert.equal(root.style.maxWidth, "");
       assert.equal(frame.style.height, "100%");
-      assert.equal(frame.style.maxWidth, "none");
       assert.equal(frame.style.borderRadius, "0px");
       assert.equal(view.getByTestId("screen-video").style.objectFit, "contain");
 
@@ -635,7 +635,7 @@ await describe("VideoPlayer", async () => {
         document.dispatchEvent(new Event("fullscreenchange"));
       });
       assert.equal(toggle.getAttribute("aria-label"), "Enter fullscreen");
-      assert.equal(frame.style.maxWidth, "480px");
+      assert.equal(root.style.maxWidth, "480px");
     } finally {
       view.unmount();
     }

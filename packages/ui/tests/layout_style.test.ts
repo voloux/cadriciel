@@ -28,6 +28,7 @@ import {
   Timeline,
   ToggleButton,
   TopAppBar,
+  VideoPlayer,
   VolouxProvider,
 } from "../dist/index.js";
 
@@ -71,6 +72,7 @@ const OTHERS: Readonly<Record<string, Render>> = {
   EmptyState: (style) => createElement(EmptyState, { title: "Nothing here", style }),
   AudioPlayer: (style) =>
     createElement(AudioPlayer, { src: "/track.mp3", title: "Track", durationSec: 60, style }),
+  VideoPlayer: (style) => createElement(VideoPlayer, { src: "/film.mp4", style }),
   Card: (style) => createElement(Card, { style }, "Text"),
   "pressable Card": (style) => createElement(Card, { onPress: press, style }, "Text"),
   Image: (style) => createElement(Image, { src: "/a.jpg", alt: "A lake", style }),

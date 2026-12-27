@@ -23,6 +23,7 @@ import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modali
 import { useLongPress } from "../../../hooks/use-long-press/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
+import { BoxStyleResolver } from "../../../shared/index.js";
 import { videoPlayerDefaults } from "../constants/video_player_defaults.js";
 import { VideoPlayerController } from "../controllers/video_player_controller.js";
 import { VideoPlayerStyleResolver } from "../styles/video_player_style_resolver.js";
@@ -209,9 +210,18 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
   const isTitleHidden =
     layout.size === "small" && state.captionsOn && (state.playing || isCaptionShown);
 
+  const box = useMemo(() => BoxStyleResolver.split(style), [style]);
   const styles = useMemo(
-    () => VideoPlayerStyleResolver.resolve({ tokens, config, scheme, state, layout, style }),
-    [tokens, config, scheme, state, layout, style],
+    () =>
+      VideoPlayerStyleResolver.resolve({
+        tokens,
+        config,
+        scheme,
+        state,
+        layout,
+        style: { ...box.fill, ...box.surface },
+      }),
+    [tokens, config, scheme, state, layout, box],
   );
 
   return (
@@ -239,7 +249,11 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
       }}
       ref={setRootRef}
       role="region"
-      style={{ borderRadius: tokens.radii.lg }}
+      style={{
+        borderRadius: box.surface.borderRadius ?? tokens.radii.lg,
+        // In fullscreen, the player covers the screen instead of its place on the page.
+        ...(state.isFullscreen ? undefined : box.outer),
+      }}
       tabIndex={0}
       testId={testId}
     >
