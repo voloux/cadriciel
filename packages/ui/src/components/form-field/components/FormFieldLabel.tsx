@@ -1,5 +1,6 @@
 import { useCallback, useContext, useRef } from "react";
 
+import { NestedEventGuard } from "@voloux/ui/core";
 import { Box, DragOwnershipController, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
@@ -70,6 +71,7 @@ export function FormFieldLabel(props: FormFieldLabelProps): ReactElement {
 
   return (
     <Box
+      dataAttributes={hasScrub ? NestedEventGuard.PRESS_AREA : undefined}
       onLostPointerCapture={hasScrub ? handlePointerEnd : undefined}
       onPointerCancel={hasScrub ? handlePointerEnd : undefined}
       onPointerDown={hasScrub ? handlePointerDown : undefined}

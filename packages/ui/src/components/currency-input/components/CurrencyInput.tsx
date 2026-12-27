@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 
-import { CurrencyFormatter, useMvcController } from "@voloux/ui/core";
+import { CurrencyFormatter, NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextInputPrimitive, TextPrimitive } from "@voloux/ui/primitives";
@@ -354,6 +354,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
         {uniqueCurrencies.length > 0 ? (
           <Box
             ariaLabel="Currency selector"
+            dataAttributes={scrubEnabled ? NestedEventGuard.PRESS_AREA : undefined}
             onLostPointerCapture={
               scrubEnabled
                 ? (event) => {
@@ -457,6 +458,7 @@ export function CurrencyInput(props: CurrencyInputProps): ReactElement {
           </Box>
         ) : (
           <Box
+            dataAttributes={scrubEnabled ? NestedEventGuard.PRESS_AREA : undefined}
             onLostPointerCapture={
               scrubEnabled
                 ? (event) => {

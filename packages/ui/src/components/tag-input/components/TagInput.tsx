@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
 import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -324,6 +324,7 @@ export function TagInput(props: TagInputProps): ReactElement {
           return (
             <Box
               ariaSelected={isHighlighted}
+              dataAttributes={NestedEventGuard.PRESS_AREA}
               key={chipKey}
               onClick={(event) => {
                 if (isEditing) {

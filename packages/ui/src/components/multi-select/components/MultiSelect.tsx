@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 
-import { isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
 import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -420,6 +420,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
         tone={triggerTone}
       >
         <Box
+          dataAttributes={NestedEventGuard.PRESS_AREA}
           onClick={handleToggleOpen}
           style={{
             display: "flex",

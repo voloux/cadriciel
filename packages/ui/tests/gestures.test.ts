@@ -13,6 +13,7 @@ import {
   Carousel,
   Checkbox,
   ColorPicker,
+  CurrencyInput,
   DatePicker,
   Drawer,
   DropdownMenu,
@@ -21,8 +22,10 @@ import {
   IconButton,
   KanbanBoard,
   Link,
+  List,
   MapSurface,
   Modal,
+  MultiSelect,
   NotificationCenter,
   NumberInput,
   Popover,
@@ -37,6 +40,7 @@ import {
   SwipeableRow,
   Switch,
   Tabs,
+  TagInput,
   TimePicker,
   ToggleButton,
   VolouxProvider,
@@ -376,6 +380,48 @@ await describe("gestures", async () => {
         clickAfterDrag(find(testId));
         assert.equal(presses, 1, `${testId} was clicked`);
       });
+    }
+  });
+
+  await it("leaves a press beside a control to it, in a card and in a row", async () => {
+    const terms = createElement("span", null, "I agree to the ", createElement("a", { href: "#" }));
+    const pressed: Readonly<Record<string, ReactElement>> = {
+      "slider-track": createElement(Slider, { testId: "slider" }),
+      "range-track": createElement(RangeSlider, { testId: "range" }),
+      "number-scrub": createElement(NumberInput, { scrubbable: true, testId: "number" }),
+      "currency-scrub": createElement(CurrencyInput, { scrubbable: true, testId: "currency" }),
+      "select-chip-one": createElement(MultiSelect, {
+        defaultValue: ["one"],
+        options: CHOICES,
+        testId: "select",
+      }),
+      "tags-chip-one": createElement(TagInput, { defaultTags: ["one"], testId: "tags" }),
+      terms: createElement(Checkbox, {
+        label: createElement("span", { "data-testid": "terms" }, terms),
+      }),
+    };
+    for (const [testId, control] of Object.entries(pressed)) {
+      const log: string[] = [];
+      const around: readonly ReactElement[] = [
+        createElement(Card, { ariaLabel: "Open", onPress: () => log.push("card") }, control),
+        createElement(List<string>, {
+          ariaLabel: "Rows",
+          getItemKey: (key: string) => key,
+          items: ["a"],
+          renderItem: () => control,
+          selectionMode: "multiple",
+          onSelectionChange: () => {
+            log.push("row");
+          },
+        }),
+      ];
+      for (const element of around) {
+        // oxlint-disable-next-line no-await-in-loop -- One page at a time.
+        await withPage(element, (find) => {
+          tap(find(testId));
+        });
+      }
+      assert.deepEqual(log, [], testId);
     }
   });
 

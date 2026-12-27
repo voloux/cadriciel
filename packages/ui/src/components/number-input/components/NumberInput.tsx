@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextInputPrimitive } from "@voloux/ui/primitives";
@@ -545,6 +545,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
         {scrubEnabled ? (
           <Box
             ariaHidden
+            dataAttributes={NestedEventGuard.PRESS_AREA}
             onLostPointerCapture={(event) => {
               scrub.handlers.onLostPointerCapture(NumberInputController.toScrubEvent(event));
             }}

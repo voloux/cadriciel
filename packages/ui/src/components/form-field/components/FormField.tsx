@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useCollapsible, useReducedMotion } from "@voloux/ui/motion";
 import { Box, DragOwnershipController, TextPrimitive } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -162,6 +162,7 @@ export function FormField(props: FormFieldProps): ReactElement {
       >
         {state.hasLabel ? (
           <Box
+            dataAttributes={canScrubLabel ? NestedEventGuard.PRESS_AREA : undefined}
             onLostPointerCapture={
               canScrubLabel
                 ? (event) => {

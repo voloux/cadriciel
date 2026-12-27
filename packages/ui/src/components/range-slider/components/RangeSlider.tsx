@@ -1,6 +1,6 @@
 import { useCallback, useContext, useMemo } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
 import {
@@ -235,6 +235,7 @@ export function RangeSlider(props: RangeSliderProps): ReactElement {
     >
       <MeasuredView onMeasure={handleMeasure} style={{ position: "relative", width: "100%" }}>
         <Box
+          dataAttributes={NestedEventGuard.PRESS_AREA}
           onLostPointerCapture={handleTrackPointerUp}
           onPointerCancel={handleTrackPointerUp}
           onPointerDown={handleTrackPointerDown}
