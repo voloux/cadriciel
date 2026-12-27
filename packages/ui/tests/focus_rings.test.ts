@@ -7,12 +7,14 @@ import { DomTestController } from "@voloux/test-utils";
 import { InputModalityController } from "@voloux/ui/core";
 
 import {
+  AudioPlayer,
   ColorPicker,
   ImageCropper,
   MapSurface,
   RangeSlider,
   Rating,
   Slider,
+  VideoPlayer,
   VolouxProvider,
 } from "../dist/index.js";
 
@@ -36,6 +38,17 @@ const cropper = createElement(ImageCropper, {
   src: "https://example.com/portrait.jpg",
   testId: "control",
 });
+const audio = createElement(AudioPlayer, {
+  durationSec: 100,
+  src: "https://example.com/track.mp3",
+  testId: "control",
+  title: "Track",
+});
+const video = createElement(VideoPlayer, {
+  durationSec: 100,
+  src: "https://example.com/film.mp4",
+  testId: "control",
+});
 
 /** Controls whose keys change a value while the focus stays, and which part has the ring. */
 const EXAMPLES: ReadonlyArray<{
@@ -55,6 +68,10 @@ const EXAMPLES: ReadonlyArray<{
   { element: map, pressed: "control-viewport", ringed: "control-focus-ring" },
   { element: cropper, pressed: "control-viewport", ringed: "control-focus-ring" },
   { element: cropper, pressed: "control-handle-se", ringed: "control-handle-se" },
+  { element: audio, pressed: "control-waveform", ringed: "control-waveform" },
+  { element: audio, pressed: "control-volume", ringed: "control-volume" },
+  { element: video, pressed: "control-scrub", ringed: "control-scrub" },
+  { element: video, pressed: "control-volume", ringed: "control-volume" },
 ];
 
 function render(element: ReactElement): ReturnType<typeof DomTestController.renderWeb> {

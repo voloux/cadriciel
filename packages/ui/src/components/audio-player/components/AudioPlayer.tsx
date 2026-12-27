@@ -357,6 +357,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 controller.setVolumeFocused(shouldShowFocusRing());
               }}
               onKeyDown={(event) => {
+                // A key shows the ring of a slider that a press has focused.
+                if (shouldShowFocusRing()) {
+                  controller.setVolumeFocused(true);
+                }
                 controller.handleVolumeKeyDown(event);
               }}
               onPointerCancel={(event) => {
@@ -446,6 +450,10 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
                 controller.setWaveformFocused(shouldShowFocusRing());
               }}
               onKeyDown={(event) => {
+                // A key shows the ring of a slider that a press has focused.
+                if (shouldShowFocusRing()) {
+                  controller.setWaveformFocused(true);
+                }
                 controller.handleSliderKeyDown(event, onSeek);
               }}
               onPointerCancel={(event) => {

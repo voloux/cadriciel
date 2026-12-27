@@ -396,6 +396,10 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                   controller.setScrubFocused(shouldShowFocusRing());
                 }}
                 onKeyDown={(event) => {
+                  // A key shows the ring of a slider that a press has focused.
+                  if (shouldShowFocusRing()) {
+                    controller.setScrubFocused(true);
+                  }
                   controller.handleScrubKeyDown(event, onTimeChange, () => {
                     tactile.trigger("selection");
                   });
@@ -566,6 +570,10 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
                         controller.setVolumeFocused(shouldShowFocusRing());
                       }}
                       onKeyDown={(event) => {
+                        // A key shows the ring of a slider that a press has focused.
+                        if (shouldShowFocusRing()) {
+                          controller.setVolumeFocused(true);
+                        }
                         controller.handleVolumeKeyDown(event, onMuteChange);
                       }}
                       onPointerCancel={(event) => {
