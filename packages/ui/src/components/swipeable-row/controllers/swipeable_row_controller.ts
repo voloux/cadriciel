@@ -79,7 +79,7 @@ export class SwipeableRowController extends BaseController<SwipeableRowState, Sw
       }
       DomInteractionController.safeSetPointerCapture(event.currentTarget, start.pointerId);
     }
-    if (nextAxis === "vertical") {
+    if (nextAxis !== "horizontal") {
       return;
     }
 

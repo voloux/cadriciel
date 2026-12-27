@@ -192,6 +192,50 @@ await describe("SwipeableRow", async () => {
     }
   });
 
+  await it("stays where it is while a press is no swipe", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          SwipeableRow,
+          {
+            testId: "row",
+            thresholdPx: 60,
+            velocityThreshold: 1_000_000,
+            trailingActions: [{ id: "delete", label: "Delete", onAction: (): void => undefined }],
+          },
+          "Quarterly report",
+        ),
+      ),
+    );
+    /** Where the content is after a press that moved through these points. */
+    const press = (...points: ReadonlyArray<readonly [number, number]>): string => {
+      const row = tree.getByTestId("row");
+      const path = [[200, 20] as const, ...points];
+      const last = path.at(-1) ?? [0, 0];
+      const send = (type: string, [clientX, clientY]: readonly [number, number]): void => {
+        act(() => {
+          const init = { bubbles: true, buttons: 1, clientX, clientY, pointerId: 1 };
+          row.dispatchEvent(new PointerEvent(type, { ...init, pointerType: "touch" }));
+        });
+      };
+      send("pointerdown", [200, 20]);
+      for (const point of points) {
+        send("pointermove", point);
+      }
+      send("pointerup", last);
+      return tree.getByTestId("row-content").style.transform;
+    };
+    try {
+      assert.equal(press([197, 21], [196, 21]), "", "a hand is never quite still");
+      assert.equal(press([197, 22], [196, 26], [196, 60]), "", "the page is scrolled");
+      assert.notEqual(press([190, 20], [150, 20]), "", "its actions are swiped open");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("offers its actions to a resting mouse, not to a finger or beside a swiped row", () => {
     const tree = DomTestController.renderWeb(
       createElement(
