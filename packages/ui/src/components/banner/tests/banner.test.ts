@@ -103,6 +103,35 @@ await describe("Banner", async () => {
     assert.ok(html.includes("System operational"));
   });
 
+  await it("tells the app once that it is dismissed, also when Enter is pressed twice", () => {
+    let dismissed = 0;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Banner, {
+          title: "News",
+          dismissible: true,
+          testId: "news",
+          onDismiss: () => {
+            dismissed += 1;
+          },
+        }),
+      ),
+    );
+    try {
+      const button = view.getByTestId("news-dismiss");
+      // It folds away for a moment, in which its button still has the focus.
+      act(() => {
+        button.click();
+        button.click();
+      });
+      assert.equal(dismissed, 1);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("tracks dismissal and control interaction states via BannerModel and BannerController", () => {
     const model = new BannerModel();
     const controller = new BannerController(model);

@@ -66,10 +66,9 @@ export function Banner(props: BannerProps): ReactElement | null {
   const { onDismiss, onAction } = props;
 
   const handleDismiss = useCallback((): void => {
-    tactile.trigger("impactLight");
-    controller.dismiss();
-    if (onDismiss !== undefined) {
-      onDismiss();
+    if (controller.dismiss()) {
+      tactile.trigger("impactLight");
+      onDismiss?.();
     }
   }, [controller, onDismiss, tactile]);
 

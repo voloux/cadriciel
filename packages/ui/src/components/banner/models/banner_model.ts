@@ -8,11 +8,13 @@ export class BannerModel extends BaseModel<BannerState> {
     super({ dismissed: false, pressedBtn: null, hoveredBtn: null, focusedBtn: null });
   }
 
-  dismiss(): void {
+  dismiss(): boolean {
     const state = this.getState();
-    if (!state.dismissed) {
-      this.setState({ ...state, dismissed: true });
+    if (state.dismissed) {
+      return false;
     }
+    this.setState({ ...state, dismissed: true });
+    return true;
   }
 
   setPressedBtn(pressedBtn: BannerControlId | null): void {

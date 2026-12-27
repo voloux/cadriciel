@@ -75,6 +75,35 @@ await describe("Alert", async () => {
     assert.ok(forcedHtml.includes('role="alert"'));
   });
 
+  await it("tells the app once that it is dismissed, also when Enter is pressed twice", () => {
+    let dismissed = 0;
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Alert, {
+          title: "News",
+          dismissible: true,
+          testId: "news",
+          onDismiss: () => {
+            dismissed += 1;
+          },
+        }),
+      ),
+    );
+    try {
+      const button = view.getByTestId("news-dismiss");
+      // It folds away for a moment, in which its button still has the focus.
+      act(() => {
+        button.click();
+        button.click();
+      });
+      assert.equal(dismissed, 1);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("manages details disclosure, dismissal, and tone icons via AlertModel and AlertController", () => {
     const model = new AlertModel(false);
     const controller = new AlertController(model);

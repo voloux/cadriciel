@@ -70,9 +70,8 @@ export function Alert(props: AlertProps): ReactElement | null {
   }, [controller]);
 
   const handleDismiss = useCallback((): void => {
-    controller.dismiss();
-    if (onDismiss !== undefined) {
-      onDismiss();
+    if (controller.dismiss()) {
+      onDismiss?.();
     }
   }, [controller, onDismiss]);
 
