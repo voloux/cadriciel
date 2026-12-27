@@ -1,8 +1,23 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
-import { Box, MeasuredView, PortalPrimitive, useOutsidePress } from "@voloux/ui/primitives";
+import {
+  Box,
+  FocusScopeDepthContext,
+  MeasuredView,
+  PortalPrimitive,
+  useOutsidePress,
+} from "@voloux/ui/primitives";
 import {
   SurfaceFrame,
   SurfaceRecipeController,
@@ -117,19 +132,43 @@ export function Popover(props: PopoverProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: PopoverKeyEvent): void => {
-      // Something inside of the panel, such as an open select, has used the key.
-      if (event.defaultPrevented === true) {
+      // Something inside of the panel, such as an open select, may have used the key.
+      if (event.key !== "Escape" || !closeOnEscape || !isOpen || event.defaultPrevented === true) {
         return;
       }
-      if (event.key === "Escape" && closeOnEscape && isOpen) {
-        if (setOpen(false, "escape-key", event)) {
-          controller.handleKeyDown(event, triggerTactile);
-        }
-        return;
+      const closes = setOpen(false, "escape-key", event);
+      if (closes) {
+        controller.handleKeyDown(event, triggerTactile);
       }
-      controller.handleKeyDown(event, triggerTactile);
+      // The key is used up as well when the app keeps the panel open.
+      event.preventDefault();
+      event.stopPropagation();
     },
     [closeOnEscape, controller, isOpen, setOpen, triggerTactile],
+  );
+
+  const handleEscapeElsewhere = useCallback(
+    (event: KeyboardEvent): void => {
+      if (setOpen(false, "escape-key", event)) {
+        controller.closePopover(triggerTactile);
+      }
+    },
+    [controller, setOpen, triggerTactile],
+  );
+  const escapeElsewhereRef = useRef(handleEscapeElsewhere);
+  useEffect(() => {
+    escapeElsewhereRef.current = handleEscapeElsewhere;
+  }, [handleEscapeElsewhere]);
+
+  const scopeDepth = useContext(FocusScopeDepthContext);
+  useEffect(
+    () =>
+      isOpen && closeOnEscape
+        ? controller.watchEscape(scopeDepth, (event) => {
+            escapeElsewhereRef.current(event);
+          })
+        : undefined,
+    [closeOnEscape, controller, isOpen, scopeDepth],
   );
 
   const isInline = props.portalDisabled ?? false;

@@ -220,6 +220,80 @@ await describe("Popover", async () => {
     }
   });
 
+  await it("closes on Escape wherever the focus is, and only what lies on top", () => {
+    const closed: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Modal,
+          {
+            defaultOpen: true,
+            title: "Report",
+            onOpenChange: () => {
+              closed.push("dialog");
+            },
+          },
+          createElement("button", { id: "print", type: "button" }, "Print"),
+          createElement(Popover, {
+            defaultOpen: true,
+            trigger: "Filter",
+            onOpenChange: (open, details) => {
+              closed.push(`popover ${String(open)} ${String(details?.reason)}`);
+            },
+          }),
+          createElement(Popover, { closeOnEscape: false, defaultOpen: true, trigger: "Sort" }),
+        ),
+      ),
+    );
+    try {
+      const print = find("#print");
+      act(() => {
+        print.focus();
+      });
+      DomTestController.dispatchKey(print, "Escape");
+      assert.deepEqual(closed, ["popover false escape-key"]);
+      DomTestController.dispatchKey(print, "Escape");
+      assert.deepEqual(closed.slice(1), ["dialog"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("asks an app once whether Escape may close it", () => {
+    let asked = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(
+          Popover,
+          {
+            defaultOpen: true,
+            trigger: "Filter",
+            onOpenChange: (_open, details) => {
+              asked += 1;
+              details?.cancel();
+            },
+          },
+          createElement("input", { id: "draft" }),
+        ),
+      ),
+    );
+    try {
+      const draft = find("#draft");
+      act(() => {
+        draft.focus();
+      });
+      DomTestController.dispatchKey(draft, "Escape");
+      assert.equal(asked, 1);
+      assert.ok(document.querySelector("#draft") !== null, "it stays open");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("keeps Tab among its own fields when it is open above a dialog", () => {
     const tree = DomTestController.renderWeb(
       createElement(

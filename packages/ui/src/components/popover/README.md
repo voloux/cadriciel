@@ -45,5 +45,5 @@ _Source: `packages/ui/src/components/popover/types/popover_props.ts`._
 - **Architecture and state:** Separates state in `PopoverModel`, behavior in `PopoverController`, and style resolution in `PopoverArrowStyleResolver`, `PopoverOriginStyleResolver` under unidirectional `MVC` layer rules.
 - **Configuration integration:** Reads `config.defaults.tokens`, `config.layout.zIndex`, `config.motion.reducedMotion` from the active `VolouxProvider` context.
 - **Triggers:** A control takes the press itself. Any other content gets a button around it. A component of your own passes `onPress` on to its control, or `onClick` to a `<button>`.
-- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`. The panel keeps the place of its trigger in the tab order, and focus returns to the trigger when it closes.
+- **Accessibility and keyboard support:** Automatically exposes `role="dialog"`. The panel keeps the place of its trigger in the tab order, and focus returns to the trigger when it closes. Escape closes it wherever the focus is, but first what lies above it, such as a dialog.
 - **Cross-platform and `SSR` safety:** Renders deterministically across React Web, React Native, Electron, and server-side rendering without touching browser globals during initial render.
