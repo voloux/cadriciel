@@ -69,6 +69,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
   const [state, controller] = useMvcController<AudioPlayerState, AudioPlayerController>(
     () =>
       new AudioPlayerController({
+        src,
         durationSec,
         currentTimeSec: controlledTime,
         variant,
@@ -78,6 +79,7 @@ export function AudioPlayer(props: AudioPlayerProps): ReactElement {
       }),
     (activeController) => {
       activeController.syncOptions({
+        src,
         durationSec,
         currentTimeSec: controlledTime,
         variant,

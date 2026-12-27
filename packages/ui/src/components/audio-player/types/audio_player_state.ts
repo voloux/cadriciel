@@ -5,6 +5,7 @@ import type { AudioPlayerVariant } from "./audio_player_variant.js";
 
 export interface AudioPlayerState extends MediaPlaybackState {
   readonly variant: AudioPlayerVariant;
+  readonly syncedSrcProp?: string | undefined;
   readonly syncedTimeProp?: number | undefined;
   readonly syncedRateProp: number;
   readonly playHovered: boolean;

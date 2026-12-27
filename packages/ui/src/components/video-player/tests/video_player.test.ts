@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { act, createElement } from "react";
+import { act, createElement, useLayoutEffect } from "react";
 
 import { DomTestController } from "@voloux/test-utils";
 import { ConfigController } from "@voloux/ui/config";
@@ -17,6 +17,8 @@ import {
   VideoPlayerModel,
   VideoPlayerStyleResolver,
 } from "../../../../dist/components/video-player/index.js";
+
+import type { ReactElement } from "react";
 
 import type { PartialVolouxConfig } from "@voloux/ui/config";
 import type { VideoPlayerProps } from "@voloux/ui/media";
@@ -69,6 +71,44 @@ function renderFilm(captionText?: string): ReturnType<typeof createElement> {
       testId: "film",
     }),
   );
+}
+
+interface PlaylistProps {
+  /** Safari does not report that another file is at its beginning. */
+  readonly isSafari: boolean;
+  readonly film: string;
+  readonly player?: Partial<VideoPlayerProps>;
+}
+
+/** A page with one player for all films, whose browser reports the time before effects run. */
+function usePlaylist({ isSafari, film, player }: PlaylistProps): ReactElement {
+  useLayoutEffect(() => {
+    if (!isSafari) {
+      document.querySelector("video")?.dispatchEvent(new Event("timeupdate"));
+    }
+  }, [isSafari, film]);
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(VideoPlayer, {
+      src: `https://example.com/${film}.mp4`,
+      testId: "list",
+      ...player,
+    }),
+  );
+}
+
+/** Goes to the beginning with another file, as the media elements of browsers do. */
+function rewindWithFiles(element: HTMLElement): void {
+  const setAttribute = element.setAttribute.bind(element);
+  Object.defineProperty(element, "setAttribute", {
+    value: (name: string, value: string) => {
+      setAttribute(name, value);
+      if (name === "src") {
+        Reflect.set(element, "currentTime", 0);
+      }
+    },
+  });
 }
 
 function hasControl(view: ReturnType<typeof renderAtWidth>, name: string): boolean {
@@ -354,6 +394,45 @@ await describe("VideoPlayer", async () => {
       assert.equal(muteBtn.getAttribute("aria-pressed"), "false");
     } finally {
       view.unmount();
+    }
+  });
+
+  await it("starts another file at its beginning, or at the time that comes with it", () => {
+    for (const isSafari of [true, false]) {
+      const reports: unknown[] = [];
+      const report = (value: unknown): void => {
+        reports.push(value);
+      };
+      const draw = (film: string, player: Partial<VideoPlayerProps>): ReactElement =>
+        createElement(usePlaylist, {
+          isSafari,
+          film,
+          player: { onPlayChange: report, onTimeChange: report, ...player },
+        });
+      const view = DomTestController.renderWeb(draw("first", { initialTimeSec: 90 }));
+      try {
+        const video = view.getByTestId("list-video");
+        rewindWithFiles(video);
+        const readTimes = (): readonly unknown[] => [
+          Reflect.get(video, "currentTime"),
+          view.getByTestId("list-time").textContent,
+        ];
+        press(view.getByTestId("list"), { key: " " });
+        assert.deepEqual(readTimes(), [90, "1:30 / 2:00"]);
+
+        view.rerender(draw("short", { durationSec: 70, initialTimeSec: 90 }));
+        assert.deepEqual(readTimes(), [0, "0:00 / 1:10"]);
+        view.rerender(draw("resumed", { initialTimeSec: 40 }));
+        assert.deepEqual(readTimes(), [40, "0:40 / 2:00"]);
+        view.rerender(draw("last", { initialTimeSec: 40 }));
+        assert.deepEqual(readTimes(), [0, "0:00 / 2:00"]);
+        view.rerender(draw("really last", { initialTimeSec: 40 }));
+
+        assert.equal(Reflect.get(video, "paused"), false, "it goes on playing");
+        assert.deepEqual(reports, [true, 0, 40, 0]);
+      } finally {
+        view.unmount();
+      }
     }
   });
 

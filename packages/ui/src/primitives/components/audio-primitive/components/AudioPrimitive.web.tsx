@@ -69,7 +69,8 @@ export function AudioPrimitive(props: AudioPrimitiveProps): ReactElement {
     el.playbackRate = playbackRate;
   }, [playbackRate]);
 
-  useEffect(() => {
+  // At once, before the browser reports that another file starts at its beginning.
+  useLayoutEffect(() => {
     const el = audioRef.current;
     if (el === null || currentTime === undefined) {
       return;

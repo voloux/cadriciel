@@ -18,6 +18,7 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   #isDraggingVolume = false;
   #seekFlashTimer: ReturnType<typeof setTimeout> | null = null;
   #suppressNextTap = false;
+  #isStartReported = true;
 
   constructor(modelOrOptions?: VideoPlayerModel | VideoPlayerOptions) {
     super(
@@ -62,7 +63,17 @@ export class VideoPlayerController extends MediaPlaybackController<VideoPlayerMo
   }
 
   syncOptions(options: VideoPlayerOptions): void {
+    const { currentTime } = this.getState();
     this.model.syncOptions(options);
+    this.#isStartReported &&= this.getState().currentTime === currentTime;
+  }
+
+  /** Tells the app at which time another file starts, unless the last one was there as well. */
+  reportStart(onTimeChange?: (seconds: number) => void): void {
+    if (!this.#isStartReported) {
+      this.#isStartReported = true;
+      onTimeChange?.(this.getState().currentTime);
+    }
   }
 
   setRootNode(node: unknown): void {

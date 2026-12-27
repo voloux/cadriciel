@@ -79,7 +79,8 @@ export function VideoPrimitive(props: VideoPrimitiveProps): ReactElement {
     el.playbackRate = playbackRate;
   }, [playbackRate]);
 
-  useEffect(() => {
+  // At once, before the browser reports that another file starts at its beginning.
+  useLayoutEffect(() => {
     const el = videoRef.current;
     if (el === null || currentTime === undefined) {
       return;

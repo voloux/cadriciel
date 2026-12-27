@@ -5,6 +5,8 @@ export interface VideoPlayerState extends MediaPlaybackState {
   readonly captionsOn: boolean;
   /** The caption of the file that is due right now, or `""`. */
   readonly captionCue: string;
+  readonly syncedSrcProp?: string | undefined;
+  readonly syncedTimeProp: number;
   readonly syncedMutedProp: boolean;
   readonly syncedCaptionsProp: boolean;
   readonly syncedRateProp: number;

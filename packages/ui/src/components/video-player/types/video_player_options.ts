@@ -1,4 +1,5 @@
 export interface VideoPlayerOptions {
+  readonly src?: string | undefined;
   readonly durationSec?: number | undefined;
   readonly initialTimeSec: number;
   readonly captionsEnabled: boolean;

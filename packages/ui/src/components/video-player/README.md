@@ -25,7 +25,7 @@ export function Example() {
 | `poster`               | `string`                             | `undefined` | Configures poster behavior                                               |
 | `title`                | `string`                             | `undefined` | Primary heading content displayed in the header region                   |
 | `durationSec`          | `number`                             | `undefined` | Configures duration sec behavior                                         |
-| `initialTimeSec`       | `number`                             | `undefined` | Configures initial time sec behavior                                     |
+| `initialTimeSec`       | `number`                             | `undefined` | Where the video starts; a new `src` without a new time starts at 0       |
 | `captionsEnabled`      | `boolean`                            | `undefined` | Whether the captions are switched on                                     |
 | `captionText`          | `string`                             | `undefined` | Caption to show right now, for an app that times its captions itself     |
 | `captionsSrc`          | `string`                             | `undefined` | URL of a WebVTT file, whose captions the player shows when they are due  |

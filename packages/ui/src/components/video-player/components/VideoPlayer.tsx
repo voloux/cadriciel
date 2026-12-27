@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { DurationFormatter, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
@@ -74,6 +74,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
   const [state, controller] = useMvcController<VideoPlayerState, VideoPlayerController>(
     () =>
       new VideoPlayerController({
+        src,
         durationSec,
         initialTimeSec,
         captionsEnabled: initialCaptions,
@@ -84,6 +85,7 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
       }),
     (activeController) => {
       activeController.syncOptions({
+        src,
         durationSec,
         initialTimeSec,
         captionsEnabled: initialCaptions,
@@ -116,6 +118,10 @@ export function VideoPlayer(props: VideoPlayerProps): ReactElement {
   const handleEnded = useCallback((): void => {
     controller.handleEnded(onPlayChange);
   }, [controller, onPlayChange]);
+
+  useEffect(() => {
+    controller.reportStart(onTimeChange);
+  }, [controller, onTimeChange, src]);
 
   const skipBy = useCallback(
     (delta: number): void => {

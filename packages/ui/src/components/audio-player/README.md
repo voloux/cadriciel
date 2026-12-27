@@ -25,7 +25,7 @@ export function Example() {
 | `title`                | `string`                       | Required    | Primary heading content displayed in the header region                   |
 | `artist`               | `string`                       | `undefined` | Configures artist behavior                                               |
 | `durationSec`          | `number`                       | Required    | Configures duration sec behavior                                         |
-| `currentTimeSec`       | `number`                       | `undefined` | Configures current time sec behavior                                     |
+| `currentTimeSec`       | `number`                       | `undefined` | Time that the app sets; a new `src` without a new time starts at 0       |
 | `waveform`             | `readonly number[]`            | `undefined` | Configures waveform behavior                                             |
 | `variant`              | `AudioPlayerVariant`           | `undefined` | Visual layout variant for the component                                  |
 | `playbackRate`         | `number`                       | `undefined` | Configures playback rate behavior                                        |
