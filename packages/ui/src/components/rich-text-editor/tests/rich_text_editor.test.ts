@@ -316,6 +316,48 @@ await describe("RichTextEditor", async () => {
     }
   });
 
+  await it("goes by the letter of a shortcut on keyboards that have it in another place", () => {
+    const changes: string[] = [];
+    const tree = DomTestController.renderWeb(
+      editorTree({
+        defaultValue: "Hello",
+        onChange: (next: string) => {
+          changes.push(next);
+        },
+      }),
+    );
+    try {
+      const root = tree.getByTestId("rte-input");
+      act(() => {
+        root.focus();
+      });
+      DomTestController.dispatchKey(root, "a", { ctrlKey: true });
+      const pressKey = (key: string, code: string): boolean => {
+        const event = new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          code,
+          ctrlKey: true,
+          key,
+        });
+        act(() => {
+          root.dispatchEvent(event);
+        });
+        return event.defaultPrevented;
+      };
+      // Copy and cut on a Dvorak keyboard, in the places of I and B on others.
+      assert.deepEqual([pressKey("c", "KeyI"), pressKey("x", "KeyB")], [false, false]);
+      assert.deepEqual(changes, []);
+      assert.equal(pressKey("b", "KeyN"), true);
+      assert.deepEqual(changes, ["**Hello**"]);
+      // A Russian keyboard has no Latin letters.
+      assert.equal(pressKey("\u0438", "KeyB"), true);
+      assert.deepEqual(changes, ["**Hello**", "Hello"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("supports roving keyboard navigation across toolbar buttons", () => {
     const tree = DomTestController.renderWeb(editorTree({ defaultValue: "Hello" }));
     try {
@@ -468,18 +510,7 @@ await describe("RichTextEditor", async () => {
     }
   });
 
-  await it("matches platform shortcuts and formats their labels", () => {
-    const event = {
-      key: "b",
-      code: "KeyB",
-      shiftKey: false,
-      metaKey: true,
-      ctrlKey: false,
-      altKey: false,
-      repeat: false,
-    };
-    assert.equal(RichTextEditorController.matchesShortcut(event, "Mod+B", true), true);
-    assert.equal(RichTextEditorController.matchesShortcut(event, "Mod+B", false), false);
+  await it("formats the labels of shortcuts and finds commands by other names", () => {
     assert.equal(RichTextEditorController.shortcutLabel("Mod+Shift+X", true), "⌘⇧X");
     assert.equal(RichTextEditorController.shortcutLabel("Mod+Shift+X", false), "Ctrl+Shift+X");
     assert.equal(

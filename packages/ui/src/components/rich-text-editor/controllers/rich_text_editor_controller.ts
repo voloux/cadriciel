@@ -6,6 +6,7 @@ import {
 } from "@voloux/ui/core";
 import { PlatformDetectorController } from "@voloux/ui/primitives";
 
+import { KeyShortcutMatcher } from "../../../shared/index.js";
 import { richTextToolbarActions } from "../constants/rich_text_toolbar_actions.js";
 import { RichTextEditorModel } from "../models/rich_text_editor_model.js";
 
@@ -454,39 +455,6 @@ export class RichTextEditorController extends BaseController<
   // Keyboard
   // ---------------------------------------------------------------------------------------
 
-  static #keyMatches(event: RichTextInputKeyEvent, key: string): boolean {
-    if (/^\d$/u.test(key)) {
-      return event.code === `Digit${key}` || (event.code.length === 0 && event.key === key);
-    }
-    if (key === ".") {
-      return event.code === "Period" || event.key === "." || event.key === ">";
-    }
-    if (key === "\\") {
-      return event.code === "Backslash" || event.key === "\\";
-    }
-    if (key.length === 1) {
-      return (
-        event.code === `Key${key.toUpperCase()}` || event.key.toLowerCase() === key.toLowerCase()
-      );
-    }
-    return event.key === key;
-  }
-
-  /** Matches `Mod+Shift+Alt+Key` notation, where `Mod` is Command on Apple platforms. */
-  static matchesShortcut(event: RichTextInputKeyEvent, shortcut: string, apple: boolean): boolean {
-    const parts = shortcut.split("+");
-    const key = parts.at(-1) ?? "";
-    const wantsMod = parts.includes("Mod");
-    const mod = apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-    const noMod = !event.metaKey && !event.ctrlKey;
-    return (
-      (wantsMod ? mod : noMod) &&
-      event.shiftKey === parts.includes("Shift") &&
-      event.altKey === parts.includes("Alt") &&
-      RichTextEditorController.#keyMatches(event, key)
-    );
-  }
-
   /** Renders shortcut notation for tooltips (`⌘⇧X` on Apple platforms, `Ctrl+Shift+X` elsewhere). */
   static shortcutLabel(shortcut: string, apple: boolean): string {
     const parts = shortcut.split("+");
@@ -559,7 +527,7 @@ export class RichTextEditorController extends BaseController<
       if (
         action.shortcut !== undefined &&
         !RichTextEditorController.#SURFACE_SHORTCUTS.has(action.id) &&
-        RichTextEditorController.matchesShortcut(event, action.shortcut, apple)
+        KeyShortcutMatcher.matches(event, action.shortcut, apple)
       ) {
         this.runAction(action.id);
         return true;
@@ -574,7 +542,7 @@ export class RichTextEditorController extends BaseController<
       return false;
     }
     if (
-      RichTextEditorController.matchesShortcut(event, "Mod+Enter", apple) &&
+      KeyShortcutMatcher.matches(event, "Mod+Enter", apple) &&
       state.formatting.blockType === "task"
     ) {
       const block = state.mode === "document" ? state.selection.focus.block : -1;

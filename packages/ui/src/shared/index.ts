@@ -62,6 +62,7 @@ export { countFittingItems } from "./utils/count_fitting_items.js";
 export { estimateWordWidth } from "./utils/estimate_word_width.js";
 export { findClosestNodeIndex } from "./utils/find_closest_node_index.js";
 export { hasElements } from "./utils/has_elements.js";
+export { KeyShortcutMatcher } from "./utils/key_shortcut_matcher.js";
 export { readNodeText } from "./utils/read_node_text.js";
 export { toIdPart } from "./utils/to_id_part.js";
 
