@@ -180,7 +180,7 @@ export function Drawer(props: DrawerProps): ReactElement | null {
     allowPositive: dismissSignedDir === 1,
     allowNegative: dismissSignedDir === -1,
     onSwipeCommit: () => {
-      handleClose();
+      controller.requestClose(triggerCloseTactile, "swipe-dismiss");
     },
   });
 

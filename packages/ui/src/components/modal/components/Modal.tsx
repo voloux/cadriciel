@@ -164,7 +164,7 @@ export function Modal(props: ModalProps): ReactElement | null {
     allowPositive: true,
     allowNegative: false,
     onSwipeCommit: () => {
-      handleClose();
+      controller.requestClose(triggerCloseTactile, "swipe-dismiss");
     },
   });
 

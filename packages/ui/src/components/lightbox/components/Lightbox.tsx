@@ -242,7 +242,7 @@ export function Lightbox(props: LightboxProps): ReactElement | null {
     allowPositive: true,
     allowNegative: false,
     onSwipeCommit: () => {
-      handleClose();
+      controller.requestClose(triggerImpactLight, "swipe-dismiss");
     },
   });
 

@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef } from "react";
+import { useCallback, useId, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { usePresence, useReducedMotion } from "@voloux/ui/motion";
@@ -36,7 +36,6 @@ import { BottomSheetController } from "../controllers/bottom_sheet_controller.js
 
 import type { ReactElement } from "react";
 
-import type { OpenChangeReason } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { BottomSheetDragCallbacks } from "../types/bottom_sheet_drag_callbacks.js";
@@ -74,13 +73,6 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     defaultOpen: props.defaultOpen,
     onOpenChange,
   });
-  const pendingReasonRef = useRef<OpenChangeReason>("close-button");
-  const handleControllerOpenChange = useCallback(
-    (nextOpen: boolean): void => {
-      setOpen(nextOpen, pendingReasonRef.current);
-    },
-    [setOpen],
-  );
 
   const [state, controller] = useMvcController<BottomSheetState, BottomSheetController>(
     () => new BottomSheetController(isOpen, clampedInitialIndex),
@@ -94,7 +86,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
         rubberBand: gesturesConfig.rubberBand,
         swipeThresholdPx: gesturesConfig.swipeThresholdPx,
         swipeVelocityPxPerSec: gesturesConfig.swipeVelocityPxPerSec,
-        onOpenChange: handleControllerOpenChange,
+        onOpenChange: setOpen,
         onDetentChange,
       });
     },
@@ -123,9 +115,8 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     [tactile],
   );
 
-  const handleClose = useCallback((): void => {
-    pendingReasonRef.current = "escape-key";
-    controller.requestClose(dragCallbacks);
+  const handleEscape = useCallback((): void => {
+    controller.requestClose(dragCallbacks, "escape-key");
   }, [controller, dragCallbacks]);
 
   const handleCycleDetent = useCallback((): void => {
@@ -162,7 +153,6 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
 
   const handlePointerUp = useCallback(
     (event: BottomSheetPointerEvent): void => {
-      pendingReasonRef.current = "swipe-dismiss";
       controller.endSheetDrag(event, dragCallbacks);
     },
     [controller, dragCallbacks],
@@ -180,7 +170,6 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
   }, [controller]);
 
   const handleBackdropClick = useCallback((): void => {
-    pendingReasonRef.current = "outside-press";
     controller.handleBackdropClick(dragCallbacks);
   }, [controller, dragCallbacks]);
 
@@ -267,7 +256,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
     <PortalPrimitive
       disabled={props.portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={isOpen ? handleClose : undefined}
+      onRequestClose={isOpen ? handleEscape : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -294,7 +283,7 @@ export function BottomSheet(props: BottomSheetProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={props.initialFocusRef}
-          onEscapeKeyDown={isOpen ? handleClose : undefined}
+          onEscapeKeyDown={isOpen ? handleEscape : undefined}
           restoreFocus
           style={{
             width: "100%",

@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
@@ -38,7 +38,7 @@ import { StaggeredActionRow } from "./StaggeredActionRow.js";
 
 import type { ReactElement } from "react";
 
-import type { DisclosureState, OpenChangeReason } from "@voloux/ui/core";
+import type { DisclosureState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { ActionSheetAction } from "../types/action_sheet_action.js";
@@ -88,23 +88,11 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     defaultOpen,
     onOpenChange,
   });
-  const pendingReasonRef = useRef<OpenChangeReason>("close-button");
-  const handleControllerOpenChange = useCallback(
-    (nextOpen: boolean): void => {
-      setOpen(nextOpen, pendingReasonRef.current);
-    },
-    [setOpen],
-  );
 
   const [, controller] = useMvcController<DisclosureState, ActionSheetController>(
     () => new ActionSheetController(open),
     (instance) => {
-      instance.syncOptions({
-        open,
-        closeOnBackdropPress,
-        onCancel,
-        onOpenChange: handleControllerOpenChange,
-      });
+      instance.syncOptions({ open, closeOnBackdropPress, onCancel, onOpenChange: setOpen });
     },
   );
 
@@ -131,14 +119,16 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     tactile.trigger("selection");
   }, [tactile]);
 
-  const handleDismiss = useCallback((): void => {
-    pendingReasonRef.current = "escape-key";
+  const handleCancel = useCallback((): void => {
     controller.requestDismiss(triggerSelectionTactile);
+  }, [controller, triggerSelectionTactile]);
+
+  const handleEscape = useCallback((): void => {
+    controller.requestDismiss(triggerSelectionTactile, "escape-key");
   }, [controller, triggerSelectionTactile]);
 
   const handleActionPress = useCallback(
     (action: ActionSheetAction): void => {
-      pendingReasonRef.current = "item-press";
       controller.triggerAction(action, (tone) => {
         tactile.trigger(tone);
       });
@@ -151,8 +141,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     allowPositive: true,
     allowNegative: false,
     onSwipeCommit: () => {
-      pendingReasonRef.current = "swipe-dismiss";
-      controller.requestDismiss(triggerSelectionTactile);
+      controller.requestDismiss(triggerSelectionTactile, "swipe-dismiss");
     },
   });
 
@@ -192,7 +181,6 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
   }, [controller]);
 
   const handleBackdropClick = useCallback((): void => {
-    pendingReasonRef.current = "outside-press";
     controller.handleBackdropClick(triggerSelectionTactile);
   }, [controller, triggerSelectionTactile]);
 
@@ -261,7 +249,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     <PortalPrimitive
       disabled={portalDisabled}
       layer={config.layout.zIndex.modal}
-      onRequestClose={open ? handleDismiss : undefined}
+      onRequestClose={open ? handleEscape : undefined}
       visible={presence.isMounted}
     >
       <Box
@@ -299,7 +287,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
           autoFocus
           finalFocusRef={props.finalFocusRef}
           initialFocusRef={props.initialFocusRef}
-          onEscapeKeyDown={open ? handleDismiss : undefined}
+          onEscapeKeyDown={open ? handleEscape : undefined}
           restoreFocus
           style={{
             position: "relative",
@@ -689,7 +677,7 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
                     setHoveredId((prev) => (prev === cancelRowId ? null : prev));
                     setPressedId((prev) => (prev === cancelRowId ? null : prev));
                   }}
-                  onPress={handleDismiss}
+                  onPress={handleCancel}
                   onPressIn={() => {
                     setPressedId(cancelRowId);
                   }}

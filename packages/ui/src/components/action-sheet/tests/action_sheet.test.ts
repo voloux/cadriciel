@@ -88,6 +88,36 @@ await describe("ActionSheet", async () => {
     }
   });
 
+  await it("tells the app how it was closed", () => {
+    const reasons: Array<string | undefined> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(ActionSheet, {
+          open: true,
+          onOpenChange: (_open, details) => {
+            reasons.push(details?.reason);
+          },
+          testId: "sheet",
+          actions: [{ id: "copy", label: "Copy" }],
+        }),
+      ),
+    );
+    try {
+      for (const part of ["cancel", "action-copy", "backdrop"]) {
+        const element = document.querySelector<HTMLElement>(`[data-testid="sheet-${part}"]`);
+        act(() => {
+          element?.click();
+        });
+      }
+      DomTestController.dispatchKey(document.activeElement ?? document.body, "Escape");
+      assert.deepEqual(reasons, ["close-button", "item-press", "outside-press", "escape-key"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("rounds only the rows at the ends of a panel, following its inner edge", () => {
     const tree = DomTestController.renderWeb(
       createElement(

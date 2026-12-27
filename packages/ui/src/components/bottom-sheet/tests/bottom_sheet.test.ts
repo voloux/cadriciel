@@ -104,6 +104,41 @@ await describe("BottomSheet", async () => {
     }
   });
 
+  await it("tells the app how it was closed", () => {
+    const reasons: Array<string | undefined> = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(BottomSheet, {
+          open: true,
+          onOpenChange: (_open, details) => {
+            reasons.push(details?.reason);
+          },
+          detents: [0.5],
+          title: "Details",
+          testId: "sheet",
+        }),
+      ),
+    );
+    try {
+      const handle = document.querySelector('[data-testid="sheet-handle"]');
+      const backdrop = document.querySelector('[data-testid="sheet-backdrop"]');
+      assert.ok(handle instanceof HTMLElement && backdrop instanceof HTMLElement);
+      DomTestController.dispatchPointer(handle, "pointerdown");
+      DomTestController.dispatchPointer(handle, "pointerup");
+      DomTestController.dispatchKey(handle, "ArrowDown");
+      DomTestController.dispatchPointer(backdrop, "pointerdown");
+      act(() => {
+        backdrop.click();
+      });
+      DomTestController.dispatchKey(handle, "Escape");
+      assert.deepEqual(reasons, ["close-button", "outside-press", "escape-key"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("dismisses on Escape and renders cleanly in SSR", () => {
     let closed = false;
     const tree = DomTestController.renderWeb(

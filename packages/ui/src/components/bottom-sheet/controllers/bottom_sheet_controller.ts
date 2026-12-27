@@ -5,6 +5,8 @@ import { DomInteractionController } from "../../../shared/index.js";
 import { defaultBottomSheetDetents } from "../constants/default_bottom_sheet_detents.js";
 import { BottomSheetModel } from "../models/bottom_sheet_model.js";
 
+import type { OpenChangeReason } from "@voloux/ui/core";
+
 import type { BottomSheetDragCallbacks } from "../types/bottom_sheet_drag_callbacks.js";
 import type { BottomSheetDragStart } from "../types/bottom_sheet_drag_start.js";
 import type { BottomSheetKeyEvent } from "../types/bottom_sheet_key_event.js";
@@ -22,7 +24,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
   #rubberBand = true;
   #swipeThresholdPx = 80;
   #swipeVelocityPxPerSec = 500;
-  #onOpenChange: ((open: boolean) => void) | undefined;
+  #onOpenChange: ((open: boolean, reason: OpenChangeReason) => void) | undefined;
   #onDetentChange: ((index: number) => void) | undefined;
   #pointerDownInsidePanel = false;
   #atBoundary = false;
@@ -126,10 +128,13 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
     return this.#lastReleaseVelocityPxPerMs;
   }
 
-  requestClose(callbacks?: BottomSheetDragCallbacks): void {
+  requestClose(
+    callbacks?: BottomSheetDragCallbacks,
+    reason: OpenChangeReason = "close-button",
+  ): void {
     this.model.closeSheet();
     callbacks?.onImpactMedium();
-    this.#onOpenChange?.(false);
+    this.#onOpenChange?.(false, reason);
   }
 
   commitDetentIndex(nextIndex: number, callbacks?: BottomSheetDragCallbacks): void {
@@ -356,7 +361,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
       (deltaY >= this.#swipeThresholdPx || velocityPxPerSec >= this.#swipeVelocityPxPerSec);
 
     if (projectedFraction < minDetent * 0.45 || meetsSwipeDismiss) {
-      this.requestClose(callbacks);
+      this.requestClose(callbacks, "swipe-dismiss");
       return;
     }
 
@@ -388,7 +393,7 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
       return;
     }
     if (this.#closeOnBackdrop) {
-      this.requestClose(callbacks);
+      this.requestClose(callbacks, "outside-press");
     }
   }
 

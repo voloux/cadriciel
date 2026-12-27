@@ -213,7 +213,11 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
     allowPositive: true,
     allowNegative: false,
     onSwipeCommit: () => {
-      handleClose();
+      controller.close({
+        onOpenChange: forwardOpenChange,
+        onHaptic: tactile.trigger,
+        reason: "swipe-dismiss",
+      });
     },
   });
 

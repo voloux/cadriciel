@@ -3,6 +3,8 @@ import { DisclosureController } from "@voloux/ui/core";
 import { DomInteractionController } from "../../../shared/index.js";
 import { ActionSheetModel } from "../models/action_sheet_model.js";
 
+import type { OpenChangeReason } from "@voloux/ui/core";
+
 import type { ActionSheetAction } from "../types/action_sheet_action.js";
 import type { ActionSheetKeyEvent } from "../types/action_sheet_key_event.js";
 import type { ActionSheetSyncOptions } from "../types/action_sheet_sync_options.js";
@@ -15,7 +17,7 @@ export class ActionSheetController extends DisclosureController {
   #pointerDownInsidePanel = false;
   #closeOnBackdropPress = true;
   #onCancel: (() => void) | undefined;
-  #onOpenChange: ((open: boolean) => void) | undefined;
+  #onOpenChange: ((open: boolean, reason: OpenChangeReason) => void) | undefined;
 
   constructor(modelOrOpen?: ActionSheetModel | boolean) {
     const model =
@@ -63,7 +65,7 @@ export class ActionSheetController extends DisclosureController {
       return;
     }
     if (this.#closeOnBackdropPress) {
-      this.requestDismiss(onTactile);
+      this.requestDismiss(onTactile, "outside-press");
     }
   }
 
@@ -75,11 +77,11 @@ export class ActionSheetController extends DisclosureController {
     this.#pointerDownInsidePanel = false;
   }
 
-  requestDismiss(onTactile?: () => void): void {
+  requestDismiss(onTactile?: () => void, reason: OpenChangeReason = "close-button"): void {
     onTactile?.();
     this.#onCancel?.();
     this.close(ActionSheetModel.SHEET_ID);
-    this.#onOpenChange?.(false);
+    this.#onOpenChange?.(false, reason);
   }
 
   triggerAction(
@@ -92,7 +94,7 @@ export class ActionSheetController extends DisclosureController {
     onTactile?.(action.tone === "destructive" ? "warningError" : "selection");
     action.onPress?.();
     this.close(ActionSheetModel.SHEET_ID);
-    this.#onOpenChange?.(false);
+    this.#onOpenChange?.(false, "item-press");
   }
 
   handleDialogKeyDown(
