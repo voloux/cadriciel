@@ -77,6 +77,49 @@ function placeCaretAtEnd(root: HTMLElement): void {
   });
 }
 
+function findText(root: HTMLElement, text: string): readonly [node: Node, offset: number] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const offset = node.textContent?.indexOf(text) ?? -1;
+    if (offset >= 0) {
+      return [node, offset];
+    }
+  }
+  throw new Error(`Expected the text ${text}`);
+}
+
+/**
+ * Selects a line with a triple click as Chrome and Safari do, up to the start of the next one. Then
+ * types an X and makes it a heading, and returns the values of both steps.
+ */
+function replaceLine(defaultValue: string, line: string, next: string): readonly string[] {
+  const changes: string[] = [];
+  const tree = DomTestController.renderWeb(
+    editorTree({
+      defaultValue,
+      onChange: (value: string) => {
+        changes.push(value);
+      },
+    }),
+  );
+  try {
+    const root = tree.getByTestId("rte-input");
+    act(() => {
+      root.focus();
+      root.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, detail: 3 }));
+      document.getSelection()?.setBaseAndExtent(...findText(root, line), ...findText(root, next));
+      root.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, detail: 3 }));
+    });
+    typeText(root, "X");
+    act(() => {
+      tree.getByTestId("rte-format-heading1").click();
+    });
+    return changes;
+  } finally {
+    tree.unmount();
+  }
+}
+
 await describe("RichTextEditor", async () => {
   await it("renders a WYSIWYG document, toolbar, and history controls during SSR", () => {
     const html = DomTestController.renderSsr(editorTree({ defaultValue: "# Title\n\n- [x] done" }));
@@ -356,6 +399,18 @@ await describe("RichTextEditor", async () => {
     } finally {
       tree.unmount();
     }
+  });
+
+  await it("changes only the line that a triple click selects", () => {
+    assert.deepEqual(replaceLine("one\n\ntwo", "one", "two"), ["X\n\ntwo", "# X\n\ntwo"]);
+    assert.deepEqual(replaceLine("one\n\n---\n\ntwo", "one", "two"), [
+      "X\n\n---\n\ntwo",
+      "# X\n\n---\n\ntwo",
+    ]);
+    assert.equal(
+      replaceLine("```\none\ntwo\nthree\n```", "two", "three")[0],
+      "```\none\nX\nthree\n```",
+    );
   });
 
   await it("supports roving keyboard navigation across toolbar buttons", () => {

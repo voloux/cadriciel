@@ -199,6 +199,26 @@ export class RichTextDomSelectionController {
     return anchor === null || focus === null ? null : { anchor, focus };
   }
 
+  /** Leaves out the line break at the end of a selection, or the way to the start of a block. */
+  static trimLineEnd(root: HTMLElement, { anchor, focus }: RichTextSelection): RichTextSelection {
+    const isForward =
+      anchor.block < focus.block || (anchor.block === focus.block && anchor.offset <= focus.offset);
+    const [start, end] = isForward ? [anchor, focus] : [focus, anchor];
+    let { block, offset } = end;
+    while (offset === 0 && block > start.block) {
+      block -= 1;
+      offset = RichTextDomSelectionController.blockText(root, block)?.length ?? 0;
+    }
+    if (
+      (block > start.block || offset > start.offset) &&
+      RichTextDomSelectionController.blockText(root, block)?.[offset - 1] === "\n"
+    ) {
+      offset -= 1;
+    }
+    const trimmed = { block, offset };
+    return isForward ? { anchor, focus: trimmed } : { anchor: trimmed, focus };
+  }
+
   static rangeFromStatic(root: HTMLElement, range: StaticRange): RichTextRange | null {
     const start = RichTextDomSelectionController.toPosition(
       root,
