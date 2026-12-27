@@ -18,6 +18,22 @@ const SAMPLE_REACTIONS = [
   { id: "rocket", emoji: "🚀", label: "Launch", count: 1 },
 ];
 
+/** The test id of the element that has the focus. */
+function readFocus(): string | null | undefined {
+  return document.activeElement?.getAttribute("data-testid");
+}
+
+/** Focuses an element, which may be in a panel at the end of the page, and presses a key there. */
+function press(testId: string, key: string, isComposing = false): void {
+  const node = document.body.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  act(() => {
+    node?.focus();
+    node?.dispatchEvent(
+      new KeyboardEvent("keydown", { bubbles: true, cancelable: true, isComposing, key }),
+    );
+  });
+}
+
 await describe("ReactionPicker", async () => {
   await it("toggles reactions, updates pill counts, and opens expandable grid", () => {
     const toggled: Array<readonly [string, boolean]> = [];
@@ -131,6 +147,47 @@ await describe("ReactionPicker", async () => {
       DomTestController.dispatchKey(rocket, "ArrowRight");
       DomTestController.dispatchKey(search, "Enter");
       assert.deepEqual(toggled.at(-1), ["heart", true]);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  await it("gives the focus back on Escape, and leaves the keys of an input method to it", () => {
+    const toggled: string[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(ReactionPicker, {
+          expandable: true,
+          reactions: SAMPLE_REACTIONS,
+          testId: "ime",
+          onToggleReaction: (reactionId: string) => {
+            toggled.push(reactionId);
+          },
+        }),
+      ),
+    );
+    const expandButton = view.getByTestId("ime-expand");
+    try {
+      act(() => {
+        expandButton.click();
+      });
+      press("ime-search", "Enter", true);
+      press("ime-search", "Escape", true);
+      assert.equal(toggled.length, 0);
+      assert.equal(expandButton.getAttribute("aria-expanded"), "true");
+
+      press("ime-search", "Escape");
+      assert.equal(expandButton.getAttribute("aria-expanded"), "false");
+      assert.equal(readFocus(), "ime-expand");
+
+      act(() => {
+        expandButton.click();
+      });
+      press("ime-pill-heart", "Escape");
+      assert.equal(expandButton.getAttribute("aria-expanded"), "false");
+      assert.equal(readFocus(), "ime-pill-heart", "the focus was not in the panel");
     } finally {
       view.unmount();
     }

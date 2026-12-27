@@ -71,6 +71,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
   const containerRef = useRef<unknown>(null);
   const panelRef = useRef<unknown>(null);
   const gridRef = useRef<unknown>(null);
+  const expandButtonRef = useRef<unknown>(null);
   const outsidePressRefs = useMemo(() => [containerRef, panelRef], []);
 
   const [state, controller] = useMvcController<ReactionPickerState, ReactionPickerController>(
@@ -156,6 +157,8 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
         {
           columns: ReactionPickerController.countColumns(gridWidth, tileWidth, gridGap),
           isRtl: direction === "rtl",
+          panelNode: panelRef.current,
+          returnNode: expandButtonRef.current,
         },
         triggerSelection,
       );
@@ -339,6 +342,7 @@ export function ReactionPicker(props: ReactionPickerProps): ReactElement {
               controller.handleFocus("__expand__", shouldShowFocusRing());
             }}
             onPress={handleToggleExpand}
+            ref={expandButtonRef}
             style={{
               display: "inline-flex",
               padding: 0,

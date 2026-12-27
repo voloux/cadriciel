@@ -1,5 +1,6 @@
-import { BaseController, DisclosureController } from "@voloux/ui/core";
+import { BaseController, DisclosureController, isComposingKeyEvent } from "@voloux/ui/core";
 
+import { DomInteractionController } from "../../../shared/index.js";
 import { ReactionPickerModel } from "../models/reaction_picker_model.js";
 
 import type { ReactionItem } from "../types/reaction_item.js";
@@ -110,16 +111,30 @@ export class ReactionPickerController extends BaseController<
 
   handlePopoverKeyDown(
     event: ReactionPickerKeyEvent,
-    grid: { readonly columns: number; readonly isRtl: boolean },
+    grid: {
+      readonly columns: number;
+      readonly isRtl: boolean;
+      readonly panelNode?: unknown;
+      /** Gets the focus from the panel once it closes. */
+      readonly returnNode?: unknown;
+    },
     onTactile?: () => void,
   ): void {
     const state = this.model.getState();
-    if (!state.expanded) {
+    // An input method uses the same keys for its list of words.
+    if (!state.expanded || isComposingKeyEvent(event)) {
       return;
     }
     if (event.key === "Escape") {
       event.preventDefault();
       this.closePopover(onTactile);
+      const { panelNode, returnNode } = grid;
+      if (
+        DomInteractionController.isHtmlElement(panelNode) &&
+        panelNode.contains(DomInteractionController.getActiveElement(panelNode))
+      ) {
+        DomInteractionController.focusDomElement(returnNode);
+      }
       return;
     }
     if (state.filteredGridReactions.length === 0) {
@@ -139,7 +154,7 @@ export class ReactionPickerController extends BaseController<
 
   handleSearchKeyDown(event: ReactionPickerKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (!state.expanded || event.key !== "Enter") {
+    if (!state.expanded || event.key !== "Enter" || isComposingKeyEvent(event)) {
       return;
     }
     const chosen = state.filteredGridReactions[state.activeGridIndex];
