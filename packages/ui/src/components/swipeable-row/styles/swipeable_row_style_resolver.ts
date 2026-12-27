@@ -6,10 +6,17 @@ export class SwipeableRowStyleResolver extends BaseStyleResolver<
   { readonly style?: PrimitiveStyle | undefined },
   PrimitiveStyle
 > {
-  static resolveContainerStyle(style?: PrimitiveStyle): PrimitiveStyle {
-    const base: PrimitiveStyle = {
+  /**
+   * The row cuts its content off while that slides. At rest, the shadows and focus rings of the
+   * content may reach past the row, unless the app gave it round corners.
+   */
+  static resolveContainerStyle(style: PrimitiveStyle = {}, isSliding = true): PrimitiveStyle {
+    const hasRadius = Object.entries(style).some(
+      ([name, value]) => name.endsWith("Radius") && value !== undefined && value !== 0,
+    );
+    return {
       position: "relative",
-      overflow: "hidden",
+      overflow: isSliding || hasRadius ? "hidden" : "visible",
       display: "flex",
       flexDirection: "row",
       alignItems: "stretch",
@@ -17,11 +24,8 @@ export class SwipeableRowStyleResolver extends BaseStyleResolver<
       boxSizing: "border-box",
       userSelect: "none",
       touchAction: "pan-y pinch-zoom",
+      ...style,
     };
-    if (style !== undefined) {
-      return { ...base, ...style };
-    }
-    return base;
   }
 
   resolve(input: { readonly style?: PrimitiveStyle | undefined }): PrimitiveStyle {

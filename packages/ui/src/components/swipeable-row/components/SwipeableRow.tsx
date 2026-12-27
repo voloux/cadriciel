@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
-import { useReducedMotion } from "@voloux/ui/motion";
+import { usePresence, useReducedMotion } from "@voloux/ui/motion";
 import { Box, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import {
   BackdropColorResolver,
@@ -22,6 +22,7 @@ import {
   UiLabelStyleResolver,
 } from "../../../shared/index.js";
 import { EMPTY_SWIPE_ACTIONS } from "../constants/empty_swipe_actions.js";
+import { LONGEST_REBOUND_MS } from "../constants/longest_rebound_ms.js";
 import { SWIPE_REBOUND_TRANSITION } from "../constants/swipe_rebound_transition.js";
 import { SwipeableRowController } from "../controllers/swipeable_row_controller.js";
 import { SwipeableRowStyleResolver } from "../styles/swipeable_row_style_resolver.js";
@@ -63,9 +64,14 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
   const rubberBand = gesturesConfig.rubberBand;
   const { onSwipeCommit } = props;
 
+  // Lasts until the content has slid back.
+  const { isMounted: isSliding } = usePresence(state.offsetX !== 0, {
+    elementRef: contentRef,
+    exitDurationMs: LONGEST_REBOUND_MS,
+  });
   const containerStyle = useMemo(
-    () => SwipeableRowStyleResolver.resolveContainerStyle(props.style),
-    [props.style],
+    () => SwipeableRowStyleResolver.resolveContainerStyle(props.style, isSliding),
+    [isSliding, props.style],
   );
 
   const canSwipeTowardEnd = hasLeading || state.offsetX < 0;
@@ -342,7 +348,8 @@ export function SwipeableRow(props: SwipeableRowProps): ReactElement {
           alignItems: "center",
           justifyContent: "space-between",
           width: "100%",
-          backgroundColor: "transparent",
+          // The actions behind the content would show through text and translucent cards.
+          backgroundColor: isSliding ? BackdropColorResolver.resolve(schemeTokens) : "transparent",
           transform:
             visualOffsetX !== 0 ? `translate3d(${String(visualOffsetX)}px, 0, 0)` : undefined,
           transition: !state.dragging && !reducedMotion ? SWIPE_REBOUND_TRANSITION : "none",

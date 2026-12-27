@@ -12,6 +12,24 @@ import {
   SwipeableRowModel,
 } from "../../../../dist/components/swipeable-row/index.js";
 
+import type { ReactElement } from "react";
+
+function rowWith(borderRadius?: number): ReactElement {
+  return createElement(
+    VolouxProvider,
+    { config: { preset: "elevated" } },
+    createElement(
+      SwipeableRow,
+      {
+        style: { borderRadius },
+        testId: "row",
+        trailingActions: [{ id: "a", label: "Archive", onAction: () => undefined }],
+      },
+      "Report",
+    ),
+  );
+}
+
 await describe("SwipeableRow", async () => {
   await it("commits swipe actions past threshold and reveals desktop hover action tray", () => {
     let archived = 0;
@@ -267,6 +285,27 @@ await describe("SwipeableRow", async () => {
       send("pointerdown", "mouse", 100);
       send("pointermove", "mouse", 60);
       assert.equal(isTrayShown(), false);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("cuts its content off only while that slides, or at round corners", () => {
+    const tree = DomTestController.renderWeb(rowWith());
+    try {
+      const row = tree.getByTestId("row");
+      const { style: contentStyle } = tree.getByTestId("row-content");
+      assert.equal(row.style.overflow, "visible");
+      assert.equal(contentStyle.backgroundColor, "transparent");
+      DomTestController.dispatchKey(row, "ArrowLeft");
+      assert.equal(row.style.overflow, "hidden");
+      // Covers the actions behind the content.
+      assert.match(contentStyle.backgroundColor, /^var\(--vx-backdrop, /u);
+      DomTestController.dispatchKey(row, "Escape");
+      assert.equal(row.style.overflow, "visible");
+      assert.equal(contentStyle.backgroundColor, "transparent");
+      tree.rerender(rowWith(12));
+      assert.equal(row.style.overflow, "hidden");
     } finally {
       tree.unmount();
     }
