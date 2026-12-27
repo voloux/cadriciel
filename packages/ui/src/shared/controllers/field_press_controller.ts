@@ -16,7 +16,23 @@ export class FieldPressController {
   /** Pass it as the `ref` of the frame. Presses on React Native are left as they are. */
   static observe(frame: unknown): void {
     if (BrowserNodeGuard.isHtmlElement(frame)) {
+      // A card or a row around the field is not meant either.
+      for (const [name, value] of Object.entries(NestedEventGuard.PRESS_AREA)) {
+        frame.setAttribute(name, value);
+      }
       frame.addEventListener("mousedown", FieldPressController.#handlePress);
+      frame.addEventListener("click", FieldPressController.#handleClick);
+    }
+  }
+
+  /** Areas that can be dragged, such as the code of a currency, keep a press until it has ended. */
+  static #handleClick(event: MouseEvent): void {
+    const { currentTarget: frame } = event;
+    if (
+      BrowserNodeGuard.isHtmlElement(frame) &&
+      !frame.contains(frame.ownerDocument.activeElement)
+    ) {
+      FieldPressController.#handlePress(event);
     }
   }
 
@@ -26,7 +42,7 @@ export class FieldPressController {
       button !== 0 ||
       defaultPrevented ||
       !BrowserNodeGuard.isHtmlElement(frame) ||
-      NestedEventGuard.isFromControl(event)
+      NestedEventGuard.isFromFocusableControl(event)
     ) {
       return;
     }

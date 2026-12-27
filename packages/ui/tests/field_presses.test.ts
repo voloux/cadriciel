@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { DomTestController } from "@voloux/test-utils";
 
 import {
+  Card,
   ChatComposer,
   Combobox,
   CommandPalette,
@@ -98,6 +99,30 @@ await describe("presses in the frame of a text field", async () => {
       try {
         const field = page.query("input, textarea");
         assert.ok(field === null || WIDTHS.has(field.style.width), name);
+      } finally {
+        page.unmount();
+      }
+    }
+  });
+
+  await it("does not press the card that the field is in", () => {
+    let presses = 0;
+    const handlePress = (): void => {
+      presses += 1;
+    };
+    for (const { name, element } of FIELDS) {
+      const page = DomTestController.renderWeb(
+        createElement(
+          VolouxProvider,
+          { config: { preset: "elevated" } },
+          createElement(Card, { onPress: handlePress }, element),
+        ),
+      );
+      try {
+        act(() => {
+          page.query(FIELD)?.parentElement?.click();
+        });
+        assert.equal(presses, 0, name);
       } finally {
         page.unmount();
       }

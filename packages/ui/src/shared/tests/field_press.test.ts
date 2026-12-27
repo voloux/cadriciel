@@ -73,6 +73,25 @@ function answerWith(
 }
 
 await describe("FieldPressController", async () => {
+  await it("takes the click of an area that keeps the press for a drag", () => {
+    const env = DomTestController.createDomEnv();
+    try {
+      const frame = createFrame(
+        env,
+        `<input value="12"><span data-vx-press-area="true">EUR</span>`,
+      );
+      const field = findField(frame);
+      find(frame, "span").click();
+      assert.equal(env.document.activeElement, field);
+      // The cursor of a field that has the focus stays where it is.
+      field.setSelectionRange(1, 1);
+      find(frame, "span").click();
+      assert.equal(field.selectionStart, 1);
+    } finally {
+      env.dispose();
+    }
+  });
+
   await it("puts the cursor into the field after a press beside it", () => {
     const env = DomTestController.createDomEnv();
     try {
