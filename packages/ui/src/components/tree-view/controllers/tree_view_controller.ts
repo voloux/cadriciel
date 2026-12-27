@@ -273,7 +273,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
             const expandTargetId = nextDrop.targetId;
             this.#hoverExpandTimer = setTimeout(() => {
               this.#hoverExpandTimer = null;
-              this.model.setNodeExpanded(expandTargetId, true);
+              this.expandNode(expandTargetId, context.onExpandedChange);
             }, TREE_HOVER_EXPAND_DELAY_MS);
           }
         }
@@ -364,7 +364,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
         if (prevSiblingId !== undefined) {
           event.preventDefault();
           context.onTactile?.("snap");
-          this.model.setNodeExpanded(prevSiblingId, true);
+          this.expandNode(prevSiblingId, context.onExpandedChange);
           this.model.setActiveId(nodeId);
           this.#pendingFocus = {
             id: nodeId,

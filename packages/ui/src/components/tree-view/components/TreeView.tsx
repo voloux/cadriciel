@@ -305,6 +305,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                       touchLongPressToDrag,
                       longPressDelayMs,
                       itemNodes: itemRefs.current,
+                      onExpandedChange,
                       onMoveNode,
                       onTactile: tactile.trigger,
                     });
@@ -326,6 +327,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                       touchLongPressToDrag,
                       longPressDelayMs,
                       itemNodes: itemRefs.current,
+                      onExpandedChange,
                       onMoveNode,
                       onTactile: tactile.trigger,
                     });
@@ -341,6 +343,7 @@ export function TreeView(props: TreeViewProps): ReactElement {
                       touchLongPressToDrag,
                       longPressDelayMs,
                       itemNodes: itemRefs.current,
+                      onExpandedChange,
                       onMoveNode,
                       onTactile: tactile.trigger,
                     });
