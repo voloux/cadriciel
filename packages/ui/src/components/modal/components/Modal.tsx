@@ -65,6 +65,16 @@ export function Modal(props: ModalProps): ReactElement | null {
     defaultOpen: props.defaultOpen,
     onOpenChange,
   });
+
+  // The close button does not hear that the pointer has left it when it is removed.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setCloseHovered(false);
+    }
+  }
+
   const closeOnBackdrop = props.closeOnBackdrop !== false;
   const closeOnEscape = props.closeOnEscape !== false;
   const showCloseButton = props.showCloseButton !== false;

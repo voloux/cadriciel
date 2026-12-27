@@ -13,6 +13,8 @@ import {
   AlertDialogToneIconStyleResolver,
 } from "../../../../dist/components/alert-dialog/index.js";
 
+import type { ReactElement } from "react";
+
 const readConfirmRadius = (shape: "rounded" | "sharp"): number => {
   const tree = DomTestController.renderWeb(
     createElement(
@@ -29,6 +31,37 @@ const readConfirmRadius = (shape: "rounded" | "sharp"): number => {
     tree.unmount();
   }
 };
+
+/** Types into a field. React does not hear `input` events of the test DOM. */
+function typeInto(input: HTMLInputElement, value: string): void {
+  const propsKey = Object.keys(input).find((key) => key.startsWith("__reactProps$"));
+  assert.ok(propsKey !== undefined);
+  const reactProps: unknown = Reflect.get(input, propsKey);
+  assert.ok(typeof reactProps === "object" && reactProps !== null && "onChange" in reactProps);
+  const { onChange } = reactProps;
+  assert.ok(typeof onChange === "function");
+  const target = { value };
+  act(() => {
+    Reflect.apply(onChange, undefined, [{ target, currentTarget: target }]);
+  });
+}
+
+const phraseDialog = (open: boolean): ReactElement =>
+  createElement(
+    VolouxProvider,
+    null,
+    createElement(AlertDialog, { open, title: "Delete?", confirmPhrase: "DELETE", testId: "ask" }),
+  );
+
+/** Finds the field for the phrase, and whether the dialog can be confirmed. */
+function readPhraseDialog(): { readonly input: HTMLInputElement; readonly isBlocked: boolean } {
+  const input = document.querySelector('[role="alertdialog"] input');
+  const confirm = document.querySelector('[data-testid="ask-confirm"]');
+  assert.ok(input instanceof HTMLInputElement && confirm !== null);
+  const isBlocked =
+    confirm.getAttribute("aria-disabled") === "true" || confirm.hasAttribute("disabled");
+  return { input, isBlocked };
+}
 
 await describe("AlertDialog", async () => {
   await it("renders alertdialog role, bans backdrop-tap dismiss, and fires confirm/cancel actions", () => {
@@ -143,6 +176,51 @@ await describe("AlertDialog", async () => {
     controller.requestConfirm();
     assert.deepEqual(events, ["confirm", "open:false"]);
     assert.equal(controller.isDialogOpen(), false);
+  });
+
+  await it("asks for the phrase each time it opens, also after the app has closed it", () => {
+    const tree = DomTestController.renderWeb(phraseDialog(true));
+    try {
+      typeInto(readPhraseDialog().input, "DELETE");
+      assert.equal(readPhraseDialog().isBlocked, false);
+      tree.rerender(phraseDialog(false));
+      tree.rerender(phraseDialog(true));
+      assert.equal(readPhraseDialog().input.value, "");
+      assert.equal(readPhraseDialog().isBlocked, true);
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("confirms once if the app leaves the dialog open after a double click", () => {
+    let confirmed = 0;
+    const tree = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(AlertDialog, {
+          open: true,
+          title: "Delete?",
+          confirmPhrase: "DELETE",
+          testId: "ask",
+          onConfirm: () => {
+            confirmed += 1;
+          },
+        }),
+      ),
+    );
+    try {
+      typeInto(readPhraseDialog().input, "DELETE");
+      const confirm = document.querySelector<HTMLElement>('[data-testid="ask-confirm"]');
+      for (let presses = 0; presses < 2; presses += 1) {
+        act(() => {
+          confirm?.click();
+        });
+      }
+      assert.equal(confirmed, 1);
+    } finally {
+      tree.unmount();
+    }
   });
 
   await it("disables destructive confirmation until confirmPhrase is satisfied", () => {

@@ -39,7 +39,7 @@ import { AlertDialogToneIconStyleResolver } from "../styles/alert_dialog_tone_ic
 
 import type { ReactElement } from "react";
 
-import type { DisclosureState, OpenChangeReason } from "@voloux/ui/core";
+import type { DisclosureState } from "@voloux/ui/core";
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
 import type { AlertDialogProps } from "../types/alert_dialog_props.js";
@@ -70,6 +70,19 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
     defaultOpen: props.defaultOpen,
     onOpenChange,
   });
+
+  // Each opening starts anew: whoever closed the dialog the last time, its buttons were removed
+  // without hearing that the pointer or the focus has left them.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setTypedPhrase("");
+      setPressedAction(null);
+      setHoveredAction(null);
+      setFocusedAction(null);
+    }
+  }
 
   const [, controller] = useMvcController<DisclosureState, AlertDialogController>(
     () => new AlertDialogController(isOpen),
@@ -111,24 +124,15 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
   const isConfirmBlocked =
     props.confirmDisabled === true || props.confirmLoading === true || !phraseMatches;
 
-  const closeWithReason = useCallback(
-    (reason: OpenChangeReason): void => {
-      if (setOpen(false, reason)) {
-        setTypedPhrase("");
-      }
-    },
-    [setOpen],
-  );
-
   const handleCancel = useCallback((): void => {
     controller.requestCancel();
-    closeWithReason("close-button");
-  }, [closeWithReason, controller]);
+    setOpen(false, "close-button");
+  }, [controller, setOpen]);
 
   const handleEscapeCancel = useCallback((): void => {
     controller.requestCancel();
-    closeWithReason("escape-key");
-  }, [closeWithReason, controller]);
+    setOpen(false, "escape-key");
+  }, [controller, setOpen]);
 
   const triggerConfirmHaptic = useCallback((): void => {
     haptics.trigger("impactMedium");
@@ -139,8 +143,11 @@ export function AlertDialog(props: AlertDialogProps): ReactElement | null {
       return;
     }
     controller.requestConfirm(triggerConfirmHaptic);
-    closeWithReason("item-press");
-  }, [closeWithReason, controller, isConfirmBlocked, triggerConfirmHaptic]);
+    if (setOpen(false, "item-press")) {
+      // An app may leave the dialog open while it works, and a second press must not confirm again.
+      setTypedPhrase("");
+    }
+  }, [controller, isConfirmBlocked, setOpen, triggerConfirmHaptic]);
 
   const panelStyle: PrimitiveStyle = useMemo(() => {
     const base: PrimitiveStyle = {

@@ -89,6 +89,17 @@ export function ActionSheet(props: ActionSheetProps): ReactElement | null {
     onOpenChange,
   });
 
+  // Rows do not hear that the pointer or the focus has left them when they are removed.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setPressedId(null);
+      setHoveredId(null);
+      setFocusedId(null);
+    }
+  }
+
   const [, controller] = useMvcController<DisclosureState, ActionSheetController>(
     () => new ActionSheetController(open),
     (instance) => {

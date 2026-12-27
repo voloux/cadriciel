@@ -28,6 +28,8 @@ interface DialogProps {
 
 const PICTURE = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
 
+const noop = (): void => {};
+
 /** Everything that covers the page until it is closed. */
 const DIALOGS: Readonly<Record<string, (props: DialogProps) => ReactElement>> = {
   ActionSheet: (props) =>
@@ -82,6 +84,15 @@ function useDialogStack(props: {
   );
 }
 
+const pageWith = (dialog: (props: DialogProps) => ReactElement, open: boolean): ReactElement =>
+  createElement(VolouxProvider, null, dialog({ open, testId: "again", onOpenChange: noop }));
+
+/** The look of everything in the open dialog. */
+const readDialog = (): readonly string[] =>
+  Array.from(document.querySelectorAll('[aria-modal="true"], [aria-modal="true"] *'), (element) =>
+    element instanceof HTMLElement ? `${element.tagName} ${element.style.cssText}` : "",
+  );
+
 function pressEscape(): void {
   DomTestController.dispatchKey(document.activeElement ?? document.body, "Escape");
 }
@@ -115,6 +126,26 @@ function swipe([selector, x, y]: readonly [string, number, number]): void {
 
 await describe("Dialogs", async () => {
   for (const [name, dialog] of Object.entries(DIALOGS)) {
+    // oxlint-disable-next-line no-await-in-loop -- the tests share one document
+    await it(`look the same each time they open: ${name}`, () => {
+      const tree = DomTestController.renderWeb(pageWith(dialog, false));
+      try {
+        DomTestController.dispatchPointer(document.body, "pointerdown");
+        tree.rerender(pageWith(dialog, true));
+        const atFirst = readDialog();
+        for (const button of document.querySelectorAll('[aria-modal="true"] button')) {
+          DomTestController.dispatchPointer(button, "pointerover");
+          DomTestController.dispatchPointer(button, "pointerdown");
+        }
+        tree.rerender(pageWith(dialog, false));
+        assert.deepEqual(readDialog(), []);
+        tree.rerender(pageWith(dialog, true));
+        assert.deepEqual(readDialog(), atFirst);
+      } finally {
+        tree.unmount();
+      }
+    });
+
     // oxlint-disable-next-line no-await-in-loop -- the tests share one document
     await it(`leave Escape to the dialog below while they close: ${name}`, () => {
       const reports: string[] = [];
