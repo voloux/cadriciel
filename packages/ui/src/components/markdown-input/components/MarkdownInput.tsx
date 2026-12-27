@@ -129,7 +129,7 @@ export function MarkdownInput(props: MarkdownInputProps): ReactElement {
 
   // APG tabs pattern: one tab stop, arrows / Home / End move between tabs.
   const handleTabKeyDown = useCallback(
-    (event: { readonly key: string; readonly preventDefault: () => void }, index: number): void => {
+    (event: PrimitiveKeyEvent, index: number): void => {
       controller.handleTabKeyDown(event, index, isRtl, tabNodesRef.current);
     },
     [controller, isRtl],

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useSyncExternalStore } from "react";
 
+import { isBrowserShortcut } from "@voloux/ui/core";
 import { Box } from "@voloux/ui/primitives";
 import { useColorScheme, useVolouxTokens } from "@voloux/ui/surface";
 
@@ -32,6 +33,9 @@ export function RichTextToolbar(props: RichTextToolbarProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: PrimitiveKeyEvent): void => {
+      if (isBrowserShortcut(event)) {
+        return;
+      }
       const next = RichTextEditorController.nextToolbarIndex(event.key, focusIndex, actions.length);
       if (next === null) {
         return;

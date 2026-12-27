@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 import { PlatformDetectorController } from "@voloux/ui/primitives";
 
 import { DomInteractionController, KeyShortcutMatcher } from "../../../shared/index.js";
@@ -75,11 +75,14 @@ export class MarkdownInputController extends BaseController<
   }
 
   handleTabKeyDown(
-    event: { readonly key: string; readonly preventDefault: () => void },
+    event: Pick<PrimitiveKeyEvent, "altKey" | "ctrlKey" | "key" | "metaKey" | "preventDefault">,
     index: number,
     isRtl: boolean,
     tabNodes: ReadonlyMap<MarkdownInputMode, unknown>,
   ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const tabs = MarkdownInputController.MODE_TABS;
     let nextIndex = -1;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
