@@ -54,6 +54,14 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     return ContextMenuModel.buildActionMeta(items);
   }
 
+  /** The open menu has no other menu behind the right button, so that of the browser stays away. */
+  static keepBrowserMenuClosed(
+    event: Pick<ContextMenuPointerEvent, "preventDefault" | "stopPropagation">,
+  ): void {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   syncOptions(options: ContextMenuSyncOptions): void {
     this.#isControlled = options.controlledOpen !== undefined;
     this.#disabled = options.disabled;

@@ -295,7 +295,7 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
             }}
           >
             <MeasuredView onMeasure={handleFloatingMeasure}>
-              <Box ref={panelRef}>
+              <Box onContextMenu={ContextMenuController.keepBrowserMenuClosed} ref={panelRef}>
                 <SurfaceFrame
                   emphasis="soft"
                   padding={panelPadding}

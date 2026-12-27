@@ -327,6 +327,35 @@ await describe("ContextMenu", async () => {
     }
   });
 
+  await it("keeps the menu of the browser away from the open menu", () => {
+    const log: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(
+        "div",
+        {
+          onContextMenu: () => {
+            log.push("the page");
+          },
+        },
+        regionMenu(log),
+      ),
+    );
+    try {
+      pressRight(getById("region"));
+      assert.deepEqual(log, ["open"]);
+      for (const target of [getById("ctx-item-rename"), getById("ctx-menu")]) {
+        const event = new MouseEvent("contextmenu", { bubbles: true, button: 2, cancelable: true });
+        act(() => {
+          target.dispatchEvent(event);
+        });
+        assert.equal(event.defaultPrevented, true);
+      }
+      assert.deepEqual(log, ["open"], "the menu stays, and nothing around it opens another one");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("closes with a press on its own region, and opens again where the next one is", () => {
     const log: string[] = [];
     const tree = DomTestController.renderWeb(regionMenu(log));
