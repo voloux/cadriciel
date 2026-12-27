@@ -19,6 +19,8 @@ import type { TestContext } from "node:test";
 
 import type { PrimitiveStyle } from "@voloux/ui/primitives";
 
+import type { ToastEntry } from "../../../../dist/components/toast/index.js";
+
 const noop = (): void => {};
 
 function passTime(context: TestContext, durationMs: number): void {
@@ -342,6 +344,64 @@ await describe("Toast", async () => {
       );
       assert.equal(iconRoom, "18px");
       assert.equal(spinnerRoom, iconRoom, "titles stay in line when a loading toast ends");
+    } finally {
+      tree.unmount();
+    }
+  });
+
+  await it("does not answer again while its last toast leaves", () => {
+    const told: string[] = [];
+    const page = (items: readonly ToastEntry[]): ReturnType<typeof createElement> =>
+      createElement(
+        VolouxProvider,
+        { config: { preset: "elevated" } },
+        createElement(Toast, {
+          items,
+          portalDisabled: true,
+          testId: "leaving",
+          onDismiss: () => {
+            told.push("dismiss");
+          },
+        }),
+      );
+    const tree = DomTestController.renderWeb(page([]));
+    // Test pages take no time for animations otherwise.
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Chrome/134" });
+    const press = (control: string): void => {
+      const button = tree.getByTestId(`leaving-${control}-a`);
+      act(() => {
+        button.click();
+      });
+    };
+    try {
+      for (const [control, first] of [
+        ["dismiss", ["dismiss"]],
+        ["undo", ["undo", "dismiss"]],
+      ] as const) {
+        tree.rerender(
+          page([
+            {
+              id: "a",
+              title: "Archived",
+              actionLabel: "Open",
+              onAction: () => {
+                told.push("action");
+              },
+              onUndo: () => {
+                told.push("undo");
+              },
+            },
+          ]),
+        );
+        press(control);
+        assert.deepEqual(told.splice(0), first);
+        press("dismiss");
+        press("undo");
+        press("action");
+        DomTestController.dispatchKey(tree.getByTestId("leaving-dismiss-a"), "Escape");
+        assert.deepEqual(told, [], `again after ${control}`);
+        tree.rerender(page([]));
+      }
     } finally {
       tree.unmount();
     }

@@ -322,8 +322,12 @@ export function Toast(props: ToastProps): ReactElement | null {
     },
   });
 
+  // The last toast stays for a moment while it leaves. Its buttons must not answer again then.
   const handleDismiss = useCallback(
     (id: string): void => {
+      if (!hasVisibleToasts) {
+        return;
+      }
       tactile.trigger("impactLight");
       remainingMapRef.current.delete(id);
       setDismissedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -331,11 +335,14 @@ export function Toast(props: ToastProps): ReactElement | null {
         onDismiss(id);
       }
     },
-    [onDismiss, tactile],
+    [hasVisibleToasts, onDismiss, tactile],
   );
 
   const handleActionPress = useCallback(
     (id: string, entry: ToastEntry | undefined): void => {
+      if (!hasVisibleToasts) {
+        return;
+      }
       tactile.trigger("selection");
       if (entry?.onAction !== undefined) {
         entry.onAction();
@@ -343,16 +350,19 @@ export function Toast(props: ToastProps): ReactElement | null {
         onAction(id);
       }
     },
-    [onAction, tactile],
+    [hasVisibleToasts, onAction, tactile],
   );
 
   const handleUndoPress = useCallback(
     (id: string, entry: ToastEntry | undefined): void => {
+      if (!hasVisibleToasts) {
+        return;
+      }
       tactile.trigger("selection");
       entry?.onUndo?.();
       handleDismiss(id);
     },
-    [handleDismiss, tactile],
+    [handleDismiss, hasVisibleToasts, tactile],
   );
 
   const handlePointerEnter = useCallback((): void => {
