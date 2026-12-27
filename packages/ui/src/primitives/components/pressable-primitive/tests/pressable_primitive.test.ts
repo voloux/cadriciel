@@ -507,6 +507,49 @@ await describe("PressablePrimitive", async () => {
     }
   });
 
+  await it("ignores the click at the end of a long press, but not the next one of a screen reader", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const calls: string[] = [];
+    const tree = DomTestController.renderWeb(
+      createElement(PressablePrimitive, {
+        testId: "held",
+        onLongPress: () => {
+          calls.push("held");
+        },
+        onPress: () => {
+          calls.push("pressed");
+        },
+      }),
+    );
+    const held = tree.getByTestId("held");
+    const hold = (): void => {
+      act(() => {
+        held.dispatchEvent(mousePress("pointerdown"));
+        context.mock.timers.tick(600);
+      });
+    };
+    try {
+      hold();
+      act(() => {
+        held.dispatchEvent(mousePress("pointerup"));
+        held.dispatchEvent(mouseClick());
+      });
+      assert.deepEqual(calls.splice(0), ["held"]);
+
+      // Released beside the element, so that no click follows.
+      hold();
+      act(() => {
+        document.body.dispatchEvent(mousePress("pointerup"));
+      });
+      act(() => {
+        held.click();
+      });
+      assert.deepEqual(calls, ["held", "pressed"]);
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("ignores non-primary buttons and held Space, and leaves submit buttons to native activation", () => {
     let pressIns = 0;
     let pressOuts = 0;

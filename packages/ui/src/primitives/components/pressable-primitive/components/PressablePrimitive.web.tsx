@@ -156,7 +156,9 @@ export function PressablePrimitive(props: PressablePrimitiveProps): ReactElement
         event.preventDefault();
         return;
       }
-      if (controller.consumeLongPressFired()) {
+      // No click follows a long press that is released beside the element. The next one is meant
+      // when it comes from a screen reader.
+      if (controller.consumeLongPressFired() && event.detail > 0) {
         return;
       }
       onPress?.();
