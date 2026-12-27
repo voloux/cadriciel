@@ -2,7 +2,7 @@ import { useCallback, useContext, useMemo } from "react";
 
 import { useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
-import { Box, Icon, PressablePrimitive } from "@voloux/ui/primitives";
+import { Box, Icon } from "@voloux/ui/primitives";
 import {
   useColorScheme,
   useVolouxConfig,
@@ -226,36 +226,34 @@ export function Rating(props: RatingProps): ReactElement {
         const isPopped = state.committedStar === starNumber && fillState !== "empty";
 
         return (
+          // No button, since a slider is one control and takes the focus and the keys itself.
           <Box
             as="span"
             key={`star-${String(starNumber)}`}
+            onClick={() => {
+              controller.handleStarPress(starNumber, triggerSelection);
+            }}
             onPointerDown={(event) => {
               controller.handleStarPointerDown(event, starNumber, isRtl);
+            }}
+            onPointerEnter={(event) => {
+              controller.handleStarPointerEnter(event, starNumber);
+            }}
+            onPointerLeave={(event) => {
+              controller.handleStarPointerLeave(event, starNumber);
             }}
             onPointerMove={(event) => {
               controller.handleStarPointerMove(event, starNumber, isRtl);
             }}
             style={{ display: "inline-flex" }}
           >
-            <PressablePrimitive
-              ariaLabel={`Rate ${String(starNumber)} out of ${String(max)}`}
-              disabled={isDisabled}
-              onHoverIn={() => {
-                controller.handleStarHoverIn(starNumber);
-              }}
-              onHoverOut={() => {
-                controller.handleStarHoverOut(starNumber);
-              }}
-              onPress={() => {
-                controller.handleStarPress(starNumber, triggerSelection);
-              }}
+            <Box
+              as="span"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
                 padding: tokens.spacing["0.5"] ?? 2,
-                borderWidth: 0,
-                backgroundColor: "transparent",
                 cursor: "pointer",
                 transform: isHoverCascaded && !reducedMotion ? "scale(1.12)" : "scale(1)",
                 transition: reducedMotion
@@ -266,17 +264,14 @@ export function Rating(props: RatingProps): ReactElement {
                     ? "vx-bump var(--vx-motion-spring-micro-duration) var(--vx-motion-spring-micro-ease)"
                     : undefined,
               }}
-              suppressDefaultFocusRing
-              tabIndex={-1}
               testId={
                 props.testId !== undefined
                   ? `${props.testId}-star-${String(starNumber)}`
                   : undefined
               }
-              type="button"
             >
               {iconContent}
-            </PressablePrimitive>
+            </Box>
           </Box>
         );
       })}

@@ -274,6 +274,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
   const ariaChecked =
     role === "checkbox" || role === "switch" || role === "radio" ? props.selected : undefined;
   const ariaPressed = role === "button" ? props.selected : undefined;
+  const isOutOfReach = isNativelyDisabled && !surfaceState.hasKeyboardFocus;
 
   return (
     <button
@@ -293,7 +294,7 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       data-vx-hit-expand={props.expandHitTarget === true ? "true" : undefined}
       data-vx-interactive="true"
       data-vx-state={derivedState}
-      disabled={isNativelyDisabled && !surfaceState.hasKeyboardFocus}
+      disabled={isOutOfReach}
       id={props.id}
       onBlur={handleBlur}
       onClick={handleClick}
@@ -309,6 +310,8 @@ export function InteractiveSurface(props: InteractiveSurfaceProps): ReactElement
       onPointerUp={handlePointerUp}
       role={explicitRole}
       style={buttonResetStyle}
+      // Safari focuses a button that is clicked, and stops there with Tab, only when it has one.
+      tabIndex={isOutOfReach ? undefined : 0}
       type="button"
     >
       <SurfaceFrame

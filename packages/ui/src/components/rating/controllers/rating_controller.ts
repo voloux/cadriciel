@@ -241,12 +241,17 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
     this.model.setHoverValue(null);
   }
 
-  handleStarHoverIn(starNumber: number): void {
-    this.model.setHoverValueIfEmpty(starNumber);
+  /** A finger does not hover. */
+  handleStarPointerEnter(event: RatingPointerEvent, starNumber: number): void {
+    if (event.pointerType !== "touch") {
+      this.model.setHoverValueIfEmpty(starNumber);
+    }
   }
 
-  handleStarHoverOut(starNumber: number): void {
-    this.model.clearHoverForStar(starNumber);
+  handleStarPointerLeave(event: RatingPointerEvent, starNumber: number): void {
+    if (event.pointerType !== "touch") {
+      this.model.clearHoverForStar(starNumber);
+    }
   }
 
   #resolveScrubValueFromRoot(event: RatingPointerEvent, isRtl: boolean): number | null {

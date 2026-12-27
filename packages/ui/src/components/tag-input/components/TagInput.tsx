@@ -323,7 +323,8 @@ export function TagInput(props: TagInputProps): ReactElement {
 
           return (
             <Box
-              ariaSelected={isHighlighted}
+              ariaCurrent={isHighlighted ? true : undefined}
+              ariaLabel={tag}
               dataAttributes={NestedEventGuard.PRESS_AREA}
               key={chipKey}
               onClick={(event) => {
@@ -455,6 +456,7 @@ export function TagInput(props: TagInputProps): ReactElement {
                   chipNodesRef.current.delete(tagIndex);
                 }
               }}
+              role="group"
               style={{
                 display: "inline-flex",
                 alignItems: "center",

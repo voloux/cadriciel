@@ -755,6 +755,7 @@ export function CommandPalette(props: CommandPaletteProps): ReactElement | null 
                                 ? "background-color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard), color var(--vx-motion-duration-fast) var(--vx-motion-ease-standard)"
                                 : undefined,
                             }}
+                            tabIndex={-1}
                             testId={
                               props.testId !== undefined
                                 ? `${props.testId}-item-${item.id}`

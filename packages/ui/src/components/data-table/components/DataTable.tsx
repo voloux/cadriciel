@@ -450,6 +450,7 @@ export function DataTable<
               controller.handleScroll(metrics);
             }}
             ref={scrollRef}
+            role="rowgroup"
             style={{
               ...DataTableStyleResolver.resolveScrollAreaStyle({
                 explicitViewportHeight: props.viewportHeight,
@@ -541,10 +542,7 @@ export function DataTable<
                 )}
               </Box>
 
-              <Box
-                role="rowgroup"
-                style={{ display: "flex", flexDirection: "column", width: "100%" }}
-              >
+              <Box style={{ display: "flex", flexDirection: "column", width: "100%" }}>
                 {rows.length > 0 ? (
                   rows
                 ) : (

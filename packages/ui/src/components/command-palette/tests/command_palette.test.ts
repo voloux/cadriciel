@@ -284,6 +284,17 @@ await describe("CommandPalette", async () => {
     }
   });
 
+  await it("leads past its rows with Tab, since the arrow keys lead through them", () => {
+    const view = DomTestController.renderWeb(renderPalette(true));
+    try {
+      const rows = [...view.container.querySelectorAll('[role="option"]')];
+      assert.ok(rows.length > 0);
+      assert.deepEqual(new Set(rows.map((row) => row.getAttribute("tabindex"))), new Set(["-1"]));
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("ends above an open keyboard, without the hints for its keys", () => {
     const tree = DomTestController.renderWeb(createElement("main"));
     try {

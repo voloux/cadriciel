@@ -468,6 +468,67 @@ function buildAllComponentSamples(): ReadonlyArray<readonly [string, ReactElemen
   ];
 }
 
+/** Controls that are read as one text, so nothing in them can take the focus. */
+const WHOLE_CONTROLS = [
+  "button",
+  ...[
+    "button",
+    "checkbox",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "meter",
+    "option",
+    "progressbar",
+    "radio",
+    "slider",
+    "switch",
+    "tab",
+  ].map((role) => `[role="${role}"]`),
+].join(", ");
+const SELECTABLE = new Set([
+  "columnheader",
+  "gridcell",
+  "option",
+  "row",
+  "rowheader",
+  "tab",
+  "treeitem",
+]);
+
+function findAriaProblems(page: Document): string[] {
+  const problems: string[] = [];
+  const report = (problem: string, node: Element): void => {
+    problems.push(`${problem}: ${node.outerHTML.slice(0, 160)}`);
+  };
+  for (const node of page.querySelectorAll("button, a[href], input, select, textarea")) {
+    if (node.parentElement !== null && node.parentElement.closest(WHOLE_CONTROLS) !== null) {
+      report("a control inside of another one", node);
+    }
+  }
+  for (const node of page.querySelectorAll("[aria-selected]")) {
+    if (!SELECTABLE.has(node.getAttribute("role") ?? "")) {
+      report("`aria-selected` without a fitting role", node);
+    }
+  }
+  for (const list of page.querySelectorAll('ol, ul, [role="list"]')) {
+    for (const node of list.children) {
+      if (node.tagName !== "LI" && node.getAttribute("role") !== "listitem") {
+        report("no item of its list", node);
+      }
+    }
+  }
+  for (const row of page.querySelectorAll('[role="row"]')) {
+    let node = row.parentElement;
+    while (node !== null && !node.hasAttribute("role")) {
+      if (node.hasAttribute("tabindex")) {
+        report("a part without a role that takes the focus between a table and its row", node);
+      }
+      node = node.parentElement;
+    }
+  }
+  return problems;
+}
+
 await describe("@voloux/ui 126-component cross-preset uniformity matrix", async () => {
   await it("contains exactly 126 component folders under packages/ui/src/components/", () => {
     const folders = readdirSync(componentsDir, { withFileTypes: true })
@@ -563,6 +624,44 @@ await describe("@voloux/ui 126-component cross-preset uniformity matrix", async 
       mirrored += leftToRight.get(name) === html ? 0 : 1;
     }
     assert.ok(mirrored > 10, "the comparison covers components that mirror their layout");
+  });
+
+  await it("gives every button and link a tab index, without which Safari leaves them out", () => {
+    let checked = 0;
+    for (const [name, element] of buildAllComponentSamples()) {
+      const tree = DomTestController.renderWeb(createElement(VolouxProvider, null, element));
+      try {
+        // Dialogs and pop-ups stand outside of the container.
+        const controls = tree.container.ownerDocument.querySelectorAll(
+          "button:not([disabled]), a[href]",
+        );
+        for (const control of controls) {
+          assert.ok(
+            control.hasAttribute("tabindex"),
+            `${name}: ${control.outerHTML.slice(0, 200)}`,
+          );
+          checked += 1;
+        }
+      } finally {
+        tree.unmount();
+      }
+    }
+    assert.ok(checked > 100, "the samples have many buttons");
+  });
+
+  await it("keeps to the rules of ARIA for what stands in what", () => {
+    const wrong: string[] = [];
+    for (const [name, element] of buildAllComponentSamples()) {
+      const tree = DomTestController.renderWeb(createElement(VolouxProvider, null, element));
+      try {
+        for (const problem of findAriaProblems(tree.container.ownerDocument)) {
+          wrong.push(`${name}: ${problem}`);
+        }
+      } finally {
+        tree.unmount();
+      }
+    }
+    assert.deepEqual(wrong, []);
   });
 
   await it("mounts and rerenders all 126 components under React StrictMode without update loops or style conflicts", () => {

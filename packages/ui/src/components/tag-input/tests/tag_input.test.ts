@@ -81,7 +81,7 @@ await describe("TagInput", async () => {
 
       DomTestController.dispatchKey(input, "Backspace");
       assert.deepEqual(latestTags, ["react", "typescript"]);
-      assert.equal(tree.getByTestId("tags-chip-typescript").getAttribute("aria-selected"), "true");
+      assert.equal(tree.getByTestId("tags-chip-typescript").getAttribute("aria-current"), "true");
 
       DomTestController.dispatchKey(input, "Backspace");
       assert.deepEqual(latestTags, ["react"]);
