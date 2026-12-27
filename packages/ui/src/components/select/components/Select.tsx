@@ -6,6 +6,7 @@ import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/u
 import {
   Box,
   Icon,
+  IconController,
   NativeSelectPrimitive,
   PressablePrimitive,
   TextInputPrimitive,
@@ -27,11 +28,13 @@ import { useAnchoredPanel } from "../../../hooks/use-anchored-panel/index.js";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useOpeningPress } from "../../../hooks/use-opening-press/index.js";
 import {
+  AdaptivePresentationController,
   AnchoredPanel,
   BorderStyleResolver,
   ComponentTokenOverrideResolver,
   DomInteractionController,
   FieldPressController,
+  FieldTextStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   MinimumWidth,
@@ -228,7 +231,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
   });
 
   const controlHeight = tokens.controlHeights[size];
-  const typo = tokens.typography[size];
+  const fieldText = FieldTextStyleResolver.resolve(config.typography.baseSize, size);
   const uiFontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
   const triggerPaddingBySize: Readonly<Record<"sm" | "md" | "lg", number>> = {
     sm: tokens.spacing["2.5"] ?? 10,
@@ -291,6 +294,9 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     fill: fieldFill,
   });
 
+  const arrow = <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size="md" />;
+  const arrowSize = IconController.resolveSize("md", IconController.DEFAULT_SIZE, tokens);
+
   let dropdownAnimation: string | undefined;
   if (!reducedMotion) {
     if (isExiting) {
@@ -325,9 +331,27 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
     [state.allFlatOptions],
   );
 
-  if (props.nativeProgressive === true && !searchable) {
+  const placeholder = props.placeholder ?? "Select...";
+  // React Native has no select element of its own.
+  const usesNativeSelect =
+    (props.nativeProgressive ?? config.defaults.select.nativeProgressive) &&
+    !searchable &&
+    AdaptivePresentationController.getClientPlatformKindSnapshot() !== "native";
+
+  if (usesNativeSelect) {
     return (
-      <Box id={props.id} ref={containerRef} style={wrapperStyle} testId={props.testId}>
+      <Box
+        id={props.id}
+        onPointerEnter={() => {
+          controller.handleTriggerHoverIn();
+        }}
+        onPointerLeave={() => {
+          controller.handleTriggerHoverOut();
+        }}
+        ref={containerRef}
+        style={wrapperStyle}
+        testId={props.testId}
+      >
         <SurfaceFrame
           as="span"
           emphasis={emphasis}
@@ -360,6 +384,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
             ariaInvalid={isInvalid ? true : undefined}
             ariaLabel={props.ariaLabel}
             ariaLabelledBy={props.ariaLabel === undefined ? formField?.labelId : undefined}
+            dataAttributes={{ "data-vx-select-arrow": "none" }}
             disabled={isDisabled}
             id={formField?.fieldId}
             name={props.name}
@@ -379,12 +404,17 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               controller.handleTriggerFocus(shouldShowFocusRing());
             }}
             options={nativeOptions}
-            placeholder={props.placeholder}
+            placeholder={placeholder}
+            ref={assignTriggerRef}
             required={formField?.required === true ? true : undefined}
             style={{
+              alignSelf: "stretch",
+              alignItems: "center",
               width: "100%",
-              minHeight: controlHeight,
-              paddingInline: triggerPaddingInline,
+              paddingBlock: 0,
+              paddingInlineStart: triggerPaddingInline,
+              // The arrow lies above the field, so that a press on it opens the list.
+              paddingInlineEnd: triggerPaddingInline + arrowSize + (tokens.spacing["2"] ?? 8),
               borderWidth: 0,
               backgroundColor: "transparent",
               color:
@@ -392,14 +422,29 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                   ? fieldTokens.foreground
                   : fieldTokens.foregroundMuted,
               fontFamily: uiFontFamily,
-              fontSize: typo.fontSize,
-              lineHeight: `${String(typo.lineHeight)}px`,
+              fontSize: fieldText.fontSize,
+              lineHeight: `${String(fieldText.lineHeight)}px`,
+              textOverflow: "ellipsis",
               outline: "none",
               cursor: isDisabled ? "not-allowed" : "pointer",
             }}
             testId={props.testId !== undefined ? `${props.testId}-trigger` : undefined}
             value={state.selectedValue}
           />
+          <Box
+            ariaHidden
+            as="span"
+            style={{
+              position: "absolute",
+              insetBlock: 0,
+              insetInlineEnd: triggerPaddingInline,
+              display: "flex",
+              alignItems: "center",
+              pointerEvents: "none",
+            }}
+          >
+            {arrow}
+          </Box>
         </SurfaceFrame>
         {minimumWidth}
       </Box>
@@ -497,8 +542,8 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               as="span"
               style={{
                 fontFamily: uiFontFamily,
-                fontSize: typo.fontSize,
-                lineHeight: `${String(typo.lineHeight)}px`,
+                fontSize: fieldText.fontSize,
+                lineHeight: `${String(fieldText.lineHeight)}px`,
                 color:
                   state.selectedOption !== undefined
                     ? fieldTokens.foreground
@@ -508,9 +553,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
                 whiteSpace: "nowrap",
               }}
             >
-              {state.selectedOption !== undefined
-                ? state.selectedOption.label
-                : (props.placeholder ?? "Select...")}
+              {state.selectedOption !== undefined ? state.selectedOption.label : placeholder}
             </TextPrimitive>
             <MotionView
               rotate={state.open ? 180 : 0}
@@ -518,7 +561,7 @@ export function Select<TValue extends string = string>(props: SelectProps<TValue
               tier="micro"
             >
               <Box ariaHidden as="span" style={{ display: "inline-flex", alignItems: "center" }}>
-                <Icon color={fieldTokens.foregroundMuted} name="chevron-down" size="md" />
+                {arrow}
               </Box>
             </MotionView>
           </SurfaceFrame>

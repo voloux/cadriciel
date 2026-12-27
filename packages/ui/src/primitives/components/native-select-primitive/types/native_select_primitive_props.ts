@@ -1,3 +1,5 @@
+import type { Ref } from "react";
+
 import type { PrimitiveStyle } from "../../../types/primitive_style.js";
 import type { NativeSelectOption } from "./native_select_option.js";
 
@@ -15,9 +17,11 @@ export interface NativeSelectPrimitiveProps {
   readonly ariaErrorMessage?: string | undefined;
   readonly ariaInvalid?: boolean | undefined;
   readonly options?: readonly NativeSelectOption[] | undefined;
+  readonly dataAttributes?: Readonly<Record<string, string | undefined>> | undefined;
   readonly testId?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;
   readonly onChangeValue?: ((value: string) => void) | undefined;
   readonly onFocus?: (() => void) | undefined;
   readonly onBlur?: (() => void) | undefined;
+  readonly ref?: Ref<unknown> | undefined;
 }

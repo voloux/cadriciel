@@ -37,6 +37,7 @@ export { ButtonFillResolver } from "./styles/button_fill_resolver.js";
 export { ButtonRadiusResolver } from "./styles/button_radius_resolver.js";
 export { ComponentTokenOverrideResolver } from "./styles/component_token_override_resolver.js";
 export { FieldReachStyleResolver } from "./styles/field_reach_style_resolver.js";
+export { FieldTextStyleResolver } from "./styles/field_text_style_resolver.js";
 export { FillHeightStyleResolver } from "./styles/fill_height_style_resolver.js";
 export { ControlLabelStyleResolver } from "./styles/control_label_style_resolver.js";
 export { FirstLineStyleResolver } from "./styles/first_line_style_resolver.js";

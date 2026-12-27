@@ -123,6 +123,14 @@ await describe("WebCssView and RuntimeCssView", async () => {
     assert.match(ruleBody(forced, "[data-vx-scroll-inset]"), /border-image: linear-gradient\(/u);
   });
 
+  await it("hides the arrow of the browser on a select that draws its own", () => {
+    const css = RuntimeCssView.render();
+    assert.match(ruleBody(css, '[data-vx-select-arrow="none"]'), /-webkit-appearance: none;/u);
+    const customizable = cssFrom(css, "@supports (appearance: base-select)");
+    const icon = '[data-vx-select-arrow="none"]::picker-icon';
+    assert.match(ruleBody(customizable, icon), /display: none;/u);
+  });
+
   await it("does not let Safari take the dots of a password from the font of the system", () => {
     const safari = cssFrom(RuntimeCssView.render(), "@supports (font: -apple-system-body)");
     assert.match(

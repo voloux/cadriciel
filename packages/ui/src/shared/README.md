@@ -32,7 +32,7 @@ import { ComponentTokenOverrideResolver, InputSurfaceStyleResolver } from "./ind
 | `PullToRefreshController`        | Controller                                   |
 | `ResizeHandleController`         | Controller                                   |
 | `ScrubDragController`            | Controller                                   |
-| Additional exports               | 46 additional symbols in the internal barrel |
+| Additional exports               | 47 additional symbols in the internal barrel |
 
 _Source: `packages/ui/src/shared/index.ts`._
 

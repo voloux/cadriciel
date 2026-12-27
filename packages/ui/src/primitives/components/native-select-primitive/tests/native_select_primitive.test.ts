@@ -53,6 +53,7 @@ await describe("NativeSelectPrimitive", async () => {
       assert.equal(options.length, 5);
       assert.equal(options.item(0).textContent, "Choose a country");
       assert.equal(options.item(0).hasAttribute("disabled"), true);
+      assert.equal(options.item(0).hasAttribute("hidden"), true);
       assert.equal(options.item(2).hasAttribute("disabled"), true);
 
       act(() => {

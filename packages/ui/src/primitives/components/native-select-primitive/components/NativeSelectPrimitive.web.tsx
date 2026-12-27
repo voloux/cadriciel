@@ -1,3 +1,7 @@
+import { useMemo } from "react";
+
+import { composeRefs } from "@voloux/ui/core";
+
 import { TextInputPrimitiveController } from "../../text-input-primitive/controllers/text_input_primitive_controller.js";
 
 import type { ReactElement } from "react";
@@ -6,6 +10,9 @@ import type { NativeSelectOption } from "../types/native_select_option.js";
 import type { NativeSelectPrimitiveProps } from "../types/native_select_primitive_props.js";
 
 export function NativeSelectPrimitive(props: NativeSelectPrimitiveProps): ReactElement | null {
+  const { ref } = props;
+  const assignRef = useMemo(() => composeRefs<unknown>(ref), [ref]);
+
   if (props.hiddenOnly === true) {
     if (props.name === undefined) {
       return null;
@@ -33,6 +40,7 @@ export function NativeSelectPrimitive(props: NativeSelectPrimitiveProps): ReactE
 
   return (
     <select
+      {...props.dataAttributes}
       aria-describedby={props.ariaDescribedBy}
       aria-errormessage={props.ariaErrorMessage}
       aria-invalid={props.ariaInvalid === true ? true : undefined}
@@ -53,12 +61,14 @@ export function NativeSelectPrimitive(props: NativeSelectPrimitiveProps): ReactE
       onFocus={() => {
         props.onFocus?.();
       }}
+      ref={assignRef}
       required={props.required}
       style={cssStyle}
       value={props.value ?? ""}
     >
       {props.placeholder !== undefined ? (
-        <option disabled value="">
+        // The text of an empty field is not a choice in its list.
+        <option disabled hidden value="">
           {props.placeholder}
         </option>
       ) : null}

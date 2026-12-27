@@ -40,6 +40,7 @@ import {
   ComponentTokenOverrideResolver,
   DomInteractionController,
   FieldPressController,
+  FieldTextStyleResolver,
   FontWeightStyleResolver,
   InputSurfaceStyleResolver,
   MinimumWidth,
@@ -381,6 +382,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   }, [props.style]);
 
   const fontFamily = config.typography.fontFamily[config.typography.roles.ui].join(", ");
+  const placeholderText = FieldTextStyleResolver.resolve(config.typography.baseSize);
 
   return (
     <Box
@@ -438,8 +440,8 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
               as="span"
               style={{
                 fontFamily,
-                fontSize: tokens.typography.md.fontSize,
-                lineHeight: `${String(tokens.typography.md.lineHeight)}px`,
+                fontSize: placeholderText.fontSize,
+                lineHeight: `${String(placeholderText.lineHeight)}px`,
                 color: fieldTokens.foregroundMuted,
               }}
             >

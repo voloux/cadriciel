@@ -3,6 +3,7 @@ import { TextScaleResolver } from "@voloux/ui/tokens";
 
 import {
   ComponentTokenOverrideResolver,
+  FieldTextStyleResolver,
   InputSurfaceStyleResolver,
 } from "../../../shared/index.js";
 
@@ -16,20 +17,12 @@ export class TextFieldMetricsStyleResolver extends BaseStyleResolver<
 > {
   static readonly #PADDING_KEY: Record<TextFieldSize, string> = { sm: "2.5", md: "3", lg: "3.5" };
   static readonly #PADDING_FALLBACK: Record<TextFieldSize, number> = { sm: 10, md: 12, lg: 14 };
-  static readonly #INPUT_FONT_SIZE_BY_SIZE: Record<TextFieldSize, number> = {
-    sm: 13,
-    md: 14,
-    lg: 15,
-  };
   static readonly #ICON_SIZE_BY_SIZE: Record<TextFieldSize, number> = { sm: 14, md: 16, lg: 18 };
 
   static resolve(input: TextFieldMetricsInput): TextFieldMetrics {
     const { tokens, size, baseSize = 16, shape = "rounded", explicitShape = false } = input;
     const height = tokens.controlHeights[size];
-    const scale = baseSize / 16;
-    const fontSize =
-      Math.round(TextFieldMetricsStyleResolver.#INPUT_FONT_SIZE_BY_SIZE[size] * scale * 100) / 100;
-    const lineHeight = Math.round(fontSize * 1.4);
+    const { fontSize, lineHeight } = FieldTextStyleResolver.resolve(baseSize, size);
 
     let radius = tokens.radii.md;
     if (size === "sm") {
