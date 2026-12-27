@@ -32,7 +32,7 @@ import {
 } from "../../../shared/index.js";
 import { BreadcrumbsController } from "../controllers/breadcrumbs_controller.js";
 import { BreadcrumbsStyleResolver } from "../styles/breadcrumbs_style_resolver.js";
-import { getBreadcrumbItemKey } from "../utils/get_breadcrumb_item_key.js";
+import { getBreadcrumbItemKeys } from "../utils/get_breadcrumb_item_keys.js";
 
 import type { ReactElement } from "react";
 
@@ -60,9 +60,10 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
 
   const itemGap = tokens.spacing["1.5"] ?? 6;
   const leadingCount = Math.max(1, props.itemsBeforeCollapse ?? 1);
+  const itemKeys = getBreadcrumbItemKeys(props.items);
   const measureKeys = props.items.map(
-    (item) =>
-      `${getBreadcrumbItemKey(item)}:${item.label}:${String(tokens.typography.sm.fontSize)}`,
+    (item, index) =>
+      `${itemKeys[index] ?? ""}:${item.label}:${String(tokens.typography.sm.fontSize)}`,
   );
   const overflow = useOverflowMeasure({
     // The first page stays, then the current one and those closest to it.
@@ -156,9 +157,12 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     </Box>
   );
 
-  const renderBreadcrumbNode = (item: BreadcrumbItem, isTerminal: boolean): ReactElement => {
-    const itemTestId =
-      props.testId !== undefined ? `${props.testId}-item-${getBreadcrumbItemKey(item)}` : undefined;
+  const renderBreadcrumbNode = (
+    item: BreadcrumbItem,
+    itemKey: string,
+    isTerminal: boolean,
+  ): ReactElement => {
+    const itemTestId = props.testId !== undefined ? `${props.testId}-item-${itemKey}` : undefined;
 
     if (isTerminal) {
       return (
@@ -195,7 +199,6 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
     }
 
     if (item.href !== undefined || item.onPress !== undefined) {
-      const itemKey = getBreadcrumbItemKey(item);
       const isHovered = state.hoveredKey === itemKey;
       const linkColor = isHovered ? schemeTokens.foreground : schemeTokens.foregroundMuted;
       return (
@@ -286,7 +289,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
   };
 
   const renderItem = (item: BreadcrumbItem, index: number, isTerminal: boolean): ReactElement => (
-    <Box as="li" key={getBreadcrumbItemKey(item)} style={{ display: "inline-flex", flexShrink: 1 }}>
+    <Box as="li" key={itemKeys[index]} style={{ display: "inline-flex", flexShrink: 1 }}>
       <MeasuredView
         measureKey={measureKeys[index]}
         onMeasure={(rect) => {
@@ -294,7 +297,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
         }}
         style={{ display: "inline-flex", flexDirection: "row", alignItems: "center", gap: itemGap }}
       >
-        {renderBreadcrumbNode(item, isTerminal)}
+        {renderBreadcrumbNode(item, itemKeys[index] ?? "", isTerminal)}
         {!isTerminal ? renderSeparator() : null}
       </MeasuredView>
     </Box>
@@ -445,7 +448,7 @@ export function Breadcrumbs(props: BreadcrumbsProps): ReactElement {
                         tone="neutral"
                       >
                         {state.hiddenItems.map((hiddenItem, hiddenIdx) => {
-                          const hiddenKey = getBreadcrumbItemKey(hiddenItem);
+                          const hiddenKey = itemKeys[state.leadingItems.length + hiddenIdx] ?? "";
                           const isHiddenHovered = state.hoveredHiddenKey === hiddenKey;
                           return (
                             <PressablePrimitive
