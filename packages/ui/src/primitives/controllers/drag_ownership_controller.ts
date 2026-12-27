@@ -1,5 +1,6 @@
 import {
   BrowserNodeGuard,
+  InputModalityController,
   InputModalityModel,
   NestedEventGuard,
   TouchActionResolver,
@@ -16,6 +17,9 @@ import type { SwipeDirection } from "@voloux/ui/core";
 export class DragOwnershipController {
   /** Movement in px after which the direction of a finger is known. */
   static readonly #DIRECTION_DISTANCE_PX = 3;
+
+  /** A hand is never quite still, so a press that moves less than this in px is a click. */
+  static readonly #CLICK_DISTANCE_PX = 6;
 
   /** Elements that the browser lets people drag without a `touch-action` that says so. */
   static readonly #DRAGGED_BY_BROWSER = 'input[type="range"], audio[controls], video[controls]';
@@ -76,6 +80,7 @@ export class DragOwnershipController {
     }
     DragOwnershipController.#captors.set(pointerId, target);
     DragOwnershipController.#stopBrowserDrags(target);
+    DragOwnershipController.#ignoreClickOfDrag(target, pointerId);
   }
 
   /**
@@ -262,6 +267,46 @@ export class DragOwnershipController {
     view.addEventListener("pointerup", stop, { capture: true });
     view.addEventListener("pointercancel", stop, { capture: true });
   }
+
+  /**
+   * Browsers end a drag with a click on the element that has captured the pointer, wherever it is
+   * released, and everything around that element would be pressed. Elements that capture a pointer
+   * that has moved already drag something. Others may only have been clicked.
+   */
+  static #ignoreClickOfDrag(captor: unknown, pointerId: number): void {
+    const view = DragOwnershipController.#isElement(captor)
+      ? captor.ownerDocument.defaultView
+      : null;
+    if (view === null) {
+      return;
+    }
+    const isDrag = InputModalityController.getPressDistance() > 0;
+    const handleRelease = (event: PointerEvent): void => {
+      const distance = InputModalityController.getPressDistance();
+      if (
+        event.pointerId === pointerId &&
+        (isDrag || distance > DragOwnershipController.#CLICK_DISTANCE_PX)
+      ) {
+        view.addEventListener("click", DragOwnershipController.#ignoreClick, { capture: true });
+      }
+    };
+    // The next press has a click of its own.
+    const stop = (): void => {
+      view.removeEventListener("pointerup", handleRelease, { capture: true });
+      view.removeEventListener("click", DragOwnershipController.#ignoreClick, { capture: true });
+      view.removeEventListener("pointerdown", stop, { capture: true });
+    };
+    view.addEventListener("pointerup", handleRelease, { capture: true });
+    view.addEventListener("pointerdown", stop, { capture: true });
+  }
+
+  static readonly #ignoreClick = (event: MouseEvent): void => {
+    // Clicks of the keyboard, of a screen reader, and of a script are meant.
+    if (event.isTrusted && event.detail > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
 
   static #isElement(node: unknown): node is Element {
     return BrowserNodeGuard.isElement(node);

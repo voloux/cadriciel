@@ -99,4 +99,27 @@ await describe("@voloux/ui/core/interaction", async () => {
       env.dispose();
     }
   });
+
+  await it("measures how far the pointer has been from its last press", () => {
+    const env = DomTestController.createDomEnv();
+    const detach = InputModalityController.attach();
+    const send = (type: string, clientX: number, clientY: number): number => {
+      env.document.body.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, clientX, clientY, pointerId: 1 }),
+      );
+      return InputModalityController.getPressDistance();
+    };
+    try {
+      InputModalityController.resetForTests("pointer");
+      assert.equal(send("pointermove", 500, 0), 0, "nothing was pressed yet");
+      assert.equal(send("pointerdown", 100, 100), 0);
+      assert.equal(send("pointermove", 103, 104), 5);
+      assert.equal(send("pointermove", 100, 100), 5, "it has been there");
+      assert.equal(send("pointerdown", 100, 100), 0);
+    } finally {
+      detach();
+      InputModalityController.resetForTests("keyboard");
+      env.dispose();
+    }
+  });
 });

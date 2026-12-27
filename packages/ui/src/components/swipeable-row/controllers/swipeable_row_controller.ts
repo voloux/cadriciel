@@ -177,8 +177,6 @@ export class SwipeableRowController extends BaseController<SwipeableRowState, Sw
       }
       return;
     }
-    DomInteractionController.ignoreClickAfterDrag();
-
     const elapsedSec = Math.max(0.016, (Date.now() - start.time) / 1000);
     const delta = this.#latestOffset;
     const velocity = (delta - start.startOffset) / elapsedSec;

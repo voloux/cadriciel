@@ -417,7 +417,6 @@ export class PinchPanZoomController {
       return;
     }
 
-    DomInteractionController.ignoreClickAfterDrag();
     if (wasPanning && config.rubberBand) {
       const { x: velocityX, y: velocityY } = config.getVelocities();
       if (Math.abs(velocityX) > 20 || Math.abs(velocityY) > 20) {

@@ -216,7 +216,6 @@ export class ScheduleEventBlockController extends BaseController<
       return null;
     }
     onMovingChange(false);
-    DomInteractionController.ignoreClickAfterDrag();
     return session;
   }
 

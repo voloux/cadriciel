@@ -268,7 +268,6 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
     if (drag?.dragged === true && callbacks?.onCreateSlot !== undefined) {
       const state = this.model.getState();
       const endMinutes = state.endHour * 60;
-      DomInteractionController.ignoreClickAfterDrag();
       const rangeStart = Math.min(drag.anchorMinutes, drag.currentMinutes);
       const rangeEnd = Math.min(
         endMinutes,

@@ -434,29 +434,6 @@ export class DomInteractionController {
   }
 
   /**
-   * Swallows the click that some browsers send at the end of a drag, which would press the control
-   * that the drag began on.
-   */
-  static ignoreClickAfterDrag(): void {
-    const view = DomInteractionController.getHostDocument()?.defaultView;
-    if (view === null || view === undefined) {
-      return;
-    }
-    view.addEventListener("click", DomInteractionController.#swallowClick, { capture: true });
-    setTimeout(() => {
-      view.removeEventListener("click", DomInteractionController.#swallowClick, { capture: true });
-    }, 0);
-  }
-
-  static readonly #swallowClick = (event: MouseEvent): void => {
-    // Clicks that a script sends are meant.
-    if (event.isTrusted) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  };
-
-  /**
    * Reports the release (`pointerup` / `pointercancel`) of a pointer that is tracked without
    * pointer capture, wherever on the page it happens: the given pointer, or any when `undefined`.
    * `onRelease` runs one task later so the tracking element's own handler sees the event first when

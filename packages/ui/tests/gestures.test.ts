@@ -119,6 +119,15 @@ function drag(target: HTMLElement, by: Point, kind: PointerKind = "touch", butto
   }
 }
 
+/** Sends the click with which browsers end a drag with the mouse. */
+function clickAfterDrag(captor: HTMLElement): void {
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+  Object.defineProperty(click, "isTrusted", { value: true });
+  act(() => {
+    captor.dispatchEvent(click);
+  });
+}
+
 /** Touches `target` and lets go. Returns whether the browser still does what it does by default. */
 function tap(target: Element): boolean {
   const at = { x: 200, y: 200 };
@@ -323,12 +332,7 @@ await describe("gestures", async () => {
     await withPage(rowWith(button, log), async (find) => {
       for (const kind of ["touch", "mouse"] as const) {
         drag(find("open"), { x: -160, y: 0 }, kind);
-        // Browsers send a click at the end of a drag with the mouse.
-        const click = new MouseEvent("click", { bubbles: true, cancelable: true });
-        Object.defineProperty(click, "isTrusted", { value: true });
-        act(() => {
-          find("open").dispatchEvent(click);
-        });
+        clickAfterDrag(find("open"));
         // oxlint-disable-next-line no-await-in-loop -- The second drag starts after the first ends.
         await wait(5);
       }
@@ -339,6 +343,40 @@ await describe("gestures", async () => {
       });
       assert.deepEqual(log, ["delete", "delete", "open"], "later presses count again");
     });
+  });
+
+  await it("presses nothing around something that is dragged", async () => {
+    const items = ["a", "b"].map((id) => ({ id, label: id }));
+    const dragged: Readonly<Record<string, ReactElement>> = {
+      "list-item-a": createElement(SortableList, { items, testId: "list", onReorder: noop }),
+      "board-card-a": createElement(KanbanBoard, {
+        columns: [{ id: "todo", title: "To do", cards: [{ id: "a", title: "Card" }] }],
+        testId: "board",
+        onMoveCard: noop,
+      }),
+      "slider-track": createElement(Slider, { defaultValue: 50, testId: "slider" }),
+    };
+    for (const [testId, element] of Object.entries(dragged)) {
+      let presses = 0;
+      const around = createElement(
+        "div",
+        {
+          onClick: () => {
+            presses += 1;
+          },
+        },
+        element,
+      );
+      // oxlint-disable-next-line no-await-in-loop -- One page at a time.
+      await withPage(around, (find) => {
+        drag(find(testId), { x: 0, y: 40 }, "mouse");
+        clickAfterDrag(find(testId));
+        assert.equal(presses, 0, `${testId} was dragged`);
+        drag(find(testId), { x: 0, y: 0 }, "mouse");
+        clickAfterDrag(find(testId));
+        assert.equal(presses, 1, `${testId} was clicked`);
+      });
+    }
   });
 
   await it("lets the mouse select text where a finger swipes", async () => {

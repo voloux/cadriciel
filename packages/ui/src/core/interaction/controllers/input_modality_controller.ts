@@ -11,6 +11,8 @@ export class InputModalityController extends BaseController<InputModality, Input
   static #pointerPosition: { readonly x: number; readonly y: number } | null = null;
   static #isKeyboardActive = false;
   static #lastPressed: WeakRef<object> | undefined;
+  static #pressPosition: { readonly x: number; readonly y: number } | null = null;
+  static #pressDistance = 0;
 
   constructor(model = new InputModalityModel("keyboard")) {
     super(model);
@@ -46,6 +48,8 @@ export class InputModalityController extends BaseController<InputModality, Input
     InputModalityController.#pointerPosition = null;
     InputModalityController.#isKeyboardActive = false;
     InputModalityController.#lastPressed = undefined;
+    InputModalityController.#pressPosition = null;
+    InputModalityController.#pressDistance = 0;
     InputModalityController.setModality(modality);
   }
 
@@ -63,6 +67,11 @@ export class InputModalityController extends BaseController<InputModality, Input
   /** The element that the last press of a pointer has met, or `null`. */
   static getLastPressed(): unknown {
     return InputModalityController.#lastPressed?.deref() ?? null;
+  }
+
+  /** How far the pointer has been from the place of its last press since then, in px. */
+  static getPressDistance(): number {
+    return InputModalityController.#pressDistance;
   }
 
   /** `true` from a key press until the mouse moves, presses, or scrolls. */
@@ -196,6 +205,13 @@ export class InputModalityController extends BaseController<InputModality, Input
     const clientY: unknown = Reflect.get(event, "clientY");
     if (typeof clientX === "number" && typeof clientY === "number") {
       InputModalityController.trackPointer({ clientX, clientY });
+      const press = InputModalityController.#pressPosition;
+      if (press !== null) {
+        InputModalityController.#pressDistance = Math.max(
+          InputModalityController.#pressDistance,
+          Math.hypot(clientX - press.x, clientY - press.y),
+        );
+      }
     }
   };
 
@@ -206,7 +222,14 @@ export class InputModalityController extends BaseController<InputModality, Input
   static readonly #handlePointerDown = (event: unknown): void => {
     InputModalityController.#lastPointerTimestamp = Date.now();
     InputModalityController.#isKeyboardActive = false;
+    InputModalityController.#pressPosition = null;
+    InputModalityController.#pressDistance = 0;
     if (typeof event === "object" && event !== null) {
+      const x: unknown = Reflect.get(event, "clientX");
+      const y: unknown = Reflect.get(event, "clientY");
+      if (typeof x === "number" && typeof y === "number") {
+        InputModalityController.#pressPosition = { x, y };
+      }
       InputModalityController.#lastPressed = InputModalityController.#getPressed(event);
       const pointerType: unknown = Reflect.get(event, "pointerType");
       if (pointerType === "") {

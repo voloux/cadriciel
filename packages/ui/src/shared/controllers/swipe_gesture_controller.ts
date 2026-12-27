@@ -298,9 +298,6 @@ export class SwipeGestureController {
 
     DomInteractionController.safeReleasePointerCapture(event.currentTarget, event.pointerId ?? 0);
     this.reset(config.onReset);
-    if (tracking.pointerCaptured) {
-      DomInteractionController.ignoreClickAfterDrag();
-    }
 
     if (!config.enabled || !wasLocked) {
       return;

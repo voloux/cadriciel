@@ -309,7 +309,6 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
     } finally {
       if (start.captured) {
         DomInteractionController.safeReleasePointerCapture(event.currentTarget, start.pointerId);
-        DomInteractionController.ignoreClickAfterDrag();
       }
       this.#dragStart = null;
       applyCarouselTrackStyle(

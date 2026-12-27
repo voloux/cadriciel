@@ -320,7 +320,6 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
     if (start === null || !this.#didDrag) {
       return;
     }
-    DomInteractionController.ignoreClickAfterDrag();
     if (this.#rearmTimer !== null) {
       clearTimeout(this.#rearmTimer);
     }

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { DomTestController } from "@voloux/test-utils";
 
+import { InputModalityController } from "../../../dist/core/index.js";
 import { DragOwnershipController } from "../../../dist/primitives/index.web.js";
 
 type Axis = "horizontal" | "vertical";
@@ -63,6 +64,27 @@ function fill(element: HTMLElement, contentHeight: number, scrollTop: number): v
   for (const [name, value] of Object.entries(sizes)) {
     Object.defineProperty(element, name, { configurable: true, value });
   }
+}
+
+/**
+ * Presses `item`, moves the pointer by `distance`, and releases it. The item captures the pointer
+ * with the press or with the first move.
+ */
+function dragItem(item: HTMLElement, captureOn: "pointerdown" | "pointermove", distance: number) {
+  const capture = (event: PointerEvent): void => {
+    DragOwnershipController.recordCapture(item, event.pointerId);
+  };
+  item.addEventListener(captureOn, capture, { once: true });
+  for (const [type, clientX] of [
+    ["pointerdown", 10],
+    ["pointermove", 10 + distance],
+    ["pointerup", 10 + distance],
+  ] as const) {
+    if (type !== "pointermove" || distance > 0) {
+      item.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX, pointerId: 1 }));
+    }
+  }
+  item.removeEventListener(captureOn, capture);
 }
 
 await describe("DragOwnershipController", async () => {
@@ -158,6 +180,44 @@ await describe("DragOwnershipController", async () => {
       hasCapture = false;
       assert.equal(isCapturedInside({ currentTarget: outer, pointerId: 7 }), false);
     } finally {
+      env.dispose();
+    }
+  });
+
+  await it("ignores the click that browsers send at the end of a drag", () => {
+    const env = DomTestController.createDomEnv();
+    const detach = InputModalityController.attach();
+    try {
+      const [card, item] = nest(env.document, ["", ""]);
+      assert.ok(card !== undefined && item !== undefined);
+      let presses = 0;
+      card.addEventListener("click", () => {
+        presses += 1;
+      });
+      /** Whether a click on the item reaches the card around it. */
+      const clicks = (detail: number, isTrusted = true): boolean => {
+        const before = presses;
+        const click = new MouseEvent("click", { bubbles: true, cancelable: true, detail });
+        Object.defineProperty(click, "isTrusted", { value: isTrusted });
+        item.dispatchEvent(click);
+        return presses > before;
+      };
+
+      dragItem(item, "pointerdown", 0);
+      assert.equal(clicks(1), true, "it was only pressed");
+      dragItem(item, "pointerdown", 5);
+      assert.equal(clicks(1), true, "a hand is never quite still");
+      dragItem(item, "pointerdown", 40);
+      assert.equal(clicks(1), false);
+      dragItem(item, "pointermove", 4);
+      assert.equal(clicks(1), false, "what captures a moving pointer drags something");
+
+      assert.equal(clicks(0), true, "the keyboard and a screen reader still press it");
+      assert.equal(clicks(1, false), true, "and so does a script");
+      dragItem(item, "pointerdown", 0);
+      assert.equal(clicks(1), true, "the next press counts again");
+    } finally {
+      detach();
       env.dispose();
     }
   });
