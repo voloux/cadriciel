@@ -1,4 +1,4 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { BaseController, RovingFocusController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { RadioGroupModel } from "../models/radio_group_model.js";
@@ -56,7 +56,7 @@ export class RadioGroupController extends BaseController<RadioGroupState, RadioG
     },
   ): void {
     const state = this.model.getState();
-    if (state.disabled || !isRadioRovingKey(event.key)) {
+    if (state.disabled || !isRadioRovingKey(event.key) || isBrowserShortcut(event)) {
       return;
     }
     const options = this.model.getOptions();

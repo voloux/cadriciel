@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { useMvcController, isBrowserShortcut } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -358,7 +358,10 @@ export function CodeBlock(props: CodeBlockProps): ReactElement {
                         handleLineNumberClick(line.number, event.shiftKey);
                         return;
                       }
-                      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+                      if (
+                        (event.key !== "ArrowDown" && event.key !== "ArrowUp") ||
+                        isBrowserShortcut(event)
+                      ) {
                         return;
                       }
                       const targetLine = line.number + (event.key === "ArrowDown" ? 1 : -1);

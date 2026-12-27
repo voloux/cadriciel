@@ -1,4 +1,9 @@
-import { BaseController, RovingFocusController, SelectionController } from "@voloux/ui/core";
+import {
+  BaseController,
+  RovingFocusController,
+  SelectionController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -123,14 +128,20 @@ export class TabsController extends BaseController<TabsState, TabsModel> {
       } else if (event.key === "ArrowDown") {
         delta = 1;
       }
-      const targetIndex = currentIndex + delta;
-      if (delta !== 0 && targetIndex >= 0 && targetIndex < state.orderedValues.length) {
+      if (delta !== 0) {
+        // Also for the first and last tab, where the browser would leave the page.
         event.preventDefault();
         event.stopPropagation();
-        this.commitOrder(currentIndex, targetIndex, context.onReorder, context.onTactile);
-        DomInteractionController.focusDomElement(context.tabNodes[targetIndex]);
+        const targetIndex = currentIndex + delta;
+        if (targetIndex >= 0 && targetIndex < state.orderedValues.length) {
+          this.commitOrder(currentIndex, targetIndex, context.onReorder, context.onTactile);
+          DomInteractionController.focusDomElement(context.tabNodes[targetIndex]);
+        }
         return;
       }
+    }
+    if (isBrowserShortcut(event)) {
+      return;
     }
 
     const roving = new RovingFocusController({

@@ -122,7 +122,11 @@ export {
 } from "./rich-text/index.js";
 export { RovingFocusController, RovingFocusModel } from "./roving-focus/index.js";
 export { SelectionController, SelectionModel } from "./selection/index.js";
-export { ShortcutRegistryController, ShortcutRegistryModel } from "./shortcuts/index.js";
+export {
+  ShortcutRegistryController,
+  ShortcutRegistryModel,
+  isBrowserShortcut,
+} from "./shortcuts/index.js";
 export { StreamingBufferController, StreamingBufferModel } from "./streaming-buffer/index.js";
 export { ToastQueueController, ToastQueueModel } from "./toast-queue/index.js";
 export { TooltipGroupController, TooltipGroupModel } from "./tooltip-group/index.js";

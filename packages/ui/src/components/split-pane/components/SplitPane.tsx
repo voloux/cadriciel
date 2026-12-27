@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { useMvcController, isBrowserShortcut } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import { Box, MeasuredView, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -117,13 +117,14 @@ export function SplitPane(props: SplitPaneProps): ReactElement {
         });
         return;
       }
-      if (event.key === "Home") {
+      const isPlainKey = !isBrowserShortcut(event);
+      if (event.key === "Home" && isPlainKey) {
         event.preventDefault();
         controller.updateRatio(state.collapsible ? 0 : state.minRatio);
         tactile.trigger("snap");
         return;
       }
-      if (event.key === "End") {
+      if (event.key === "End" && isPlainKey) {
         event.preventDefault();
         controller.updateRatio(state.maxRatio);
         tactile.trigger("snap");

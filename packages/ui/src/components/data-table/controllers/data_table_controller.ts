@@ -5,6 +5,7 @@ import {
   InputModalityModel,
   isComposingKeyEvent,
   NestedEventGuard,
+  isBrowserShortcut,
 } from "@voloux/ui/core";
 import { DragOwnershipController, FocusScopePrimitiveController } from "@voloux/ui/primitives";
 
@@ -344,6 +345,9 @@ export class DataTableController<
       readonly onTactile?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const currentWidth = this.getColumnWidth(columnId);
     const step = event.shiftKey === true ? 48 : 16;
     if (event.key === "ArrowRight") {
@@ -554,6 +558,10 @@ export class DataTableController<
       });
       return;
     }
+    // Ctrl+Home and Ctrl+End lead to the first and last cell, as in every grid.
+    if (isBrowserShortcut(event) && event.key !== "Home" && event.key !== "End") {
+      return;
+    }
     const treeAction =
       columnIndex === 0 && event.shiftKey !== true
         ? DataTableController.resolveTreeAction(event.key, rowEntries, rowIndex, isRtl)
@@ -673,6 +681,9 @@ export class DataTableController<
         onSelectionChange: table.onSelectionChange,
         onTactile,
       });
+      return;
+    }
+    if (isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -946,18 +957,19 @@ export class DataTableController<
     } else if (event.key === "ArrowRight") {
       delta = options.isRtl ? -1 : 1;
     }
-    const targetIndex = colIndex + delta;
-    if (delta !== 0 && targetIndex >= 0 && targetIndex < currentKeys.length) {
-      const targetKey = currentKeys[targetIndex];
-      if (targetKey !== undefined) {
-        event.preventDefault();
-        this.#pendingFocus = { kind: "column", id: columnId };
-        this.handleCommitColumnOrder(
-          reorderStringIds(currentKeys, columnId, targetKey),
-          columnId,
-          options,
-        );
-      }
+    if (delta === 0) {
+      return;
+    }
+    // Also for the first and last column, where the browser would leave the page.
+    event.preventDefault();
+    const targetKey = currentKeys[colIndex + delta];
+    if (targetKey !== undefined) {
+      this.#pendingFocus = { kind: "column", id: columnId };
+      this.handleCommitColumnOrder(
+        reorderStringIds(currentKeys, columnId, targetKey),
+        columnId,
+        options,
+      );
     }
   }
 

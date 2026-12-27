@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -144,7 +144,7 @@ export class RatingController extends BaseController<RatingState, RatingModel> {
 
   handleKeyDown(event: RatingKeyEvent, isRtl: boolean, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (!this.model.isInteractive()) {
+    if (!this.model.isInteractive() || isBrowserShortcut(event)) {
       return;
     }
     const horizontalDelta = isRtl ? -state.step : state.step;

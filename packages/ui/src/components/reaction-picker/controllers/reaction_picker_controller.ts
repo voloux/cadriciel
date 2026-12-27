@@ -1,4 +1,9 @@
-import { BaseController, DisclosureController, isComposingKeyEvent } from "@voloux/ui/core";
+import {
+  BaseController,
+  DisclosureController,
+  isComposingKeyEvent,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { ReactionPickerModel } from "../models/reaction_picker_model.js";
@@ -122,7 +127,7 @@ export class ReactionPickerController extends BaseController<
   ): void {
     const state = this.model.getState();
     // An input method uses the same keys for its list of words.
-    if (!state.expanded || isComposingKeyEvent(event)) {
+    if (!state.expanded || isComposingKeyEvent(event) || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Escape") {

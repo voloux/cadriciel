@@ -1,4 +1,9 @@
-import { BrowserNodeGuard, LocaleNumberParser, TemporalController } from "@voloux/ui/core";
+import {
+  BrowserNodeGuard,
+  LocaleNumberParser,
+  TemporalController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { formatIsoDate, parseIsoDate } from "../../calendar/index.js";
@@ -171,7 +176,7 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
     event: DatePickerKeyEvent,
     context: { readonly disabled: boolean; readonly readOnly: boolean },
   ): void {
-    if (context.disabled || context.readOnly) {
+    if (context.disabled || context.readOnly || isBrowserShortcut(event)) {
       return;
     }
     const { open } = this.model.getState();
@@ -206,7 +211,7 @@ export class DatePickerController extends TemporalController<DatePickerModel> {
       readonly onChange?: ((isoDate: string | null) => void) | undefined;
     },
   ): void {
-    if (context.disabled || context.readOnly) {
+    if (context.disabled || context.readOnly || isBrowserShortcut(event)) {
       return;
     }
     const { key } = event;

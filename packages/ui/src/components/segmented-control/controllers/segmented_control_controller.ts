@@ -1,4 +1,4 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { BaseController, RovingFocusController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController, findClosestNodeIndex } from "../../../shared/index.js";
@@ -146,7 +146,7 @@ export class SegmentedControlController extends BaseController<
   ): void {
     this.#suppressNextPress = false;
     const state = this.model.getState();
-    if (state.disabled || !isSegmentRovingKey(event.key)) {
+    if (state.disabled || !isSegmentRovingKey(event.key) || isBrowserShortcut(event)) {
       return;
     }
     const options = this.model.getOptions();

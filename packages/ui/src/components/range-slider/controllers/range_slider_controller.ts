@@ -1,4 +1,4 @@
-import { BaseController, RangeController } from "@voloux/ui/core";
+import { BaseController, RangeController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -193,7 +193,7 @@ export class RangeSliderController extends BaseController<RangeSliderState, Rang
     onTactile?: (event: HapticEvent) => void,
   ): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const current = thumbIndex === 0 ? state.low : state.high;

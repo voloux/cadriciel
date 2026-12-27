@@ -1,4 +1,4 @@
-import { TemporalController } from "@voloux/ui/core";
+import { TemporalController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { CalendarModel } from "../models/calendar_model.js";
@@ -176,6 +176,9 @@ export class CalendarController extends TemporalController<CalendarModel> {
       readonly onMonthChange?: ((year: number, month: number) => void) | undefined;
     },
   ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const state = this.model.getState();
     const horizontalDayDelta = context.isRtl ? -1 : 1;
     let nextIso: string | null = null;

@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -251,7 +251,7 @@ export class ChartSuiteController extends BaseController<ChartSuiteState, ChartS
     onHaptic?: (event: HapticEvent) => void,
   ): number | null {
     const state = this.getState();
-    if (state.type === "sparkline" || state.categories.length === 0) {
+    if (state.type === "sparkline" || state.categories.length === 0 || isBrowserShortcut(event)) {
       return null;
     }
     if (event.key === "Escape") {

@@ -1,4 +1,4 @@
-import { DisclosureController } from "@voloux/ui/core";
+import { DisclosureController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { ActionSheetModel } from "../models/action_sheet_model.js";
@@ -109,7 +109,7 @@ export class ActionSheetController extends DisclosureController {
       currentFocusedId,
       event.key,
     );
-    if (targetId === null) {
+    if (targetId === null || isBrowserShortcut(event)) {
       return;
     }
     event.preventDefault();

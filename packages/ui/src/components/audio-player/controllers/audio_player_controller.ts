@@ -1,4 +1,4 @@
-import { MediaPlaybackController } from "@voloux/ui/core";
+import { MediaPlaybackController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -172,6 +172,9 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
   }
 
   handleVolumeKeyDown(event: AudioKeyEvent): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const state = this.getState();
     const incrementKey = state.isRtl ? "ArrowLeft" : "ArrowRight";
     const decrementKey = state.isRtl ? "ArrowRight" : "ArrowLeft";
@@ -235,6 +238,9 @@ export class AudioPlayerController extends MediaPlaybackController<AudioPlayerMo
   }
 
   handleSliderKeyDown(event: AudioKeyEvent, onSeek?: (seconds: number) => void): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const state = this.getState();
     const incrementKey = state.isRtl ? "ArrowLeft" : "ArrowRight";
     const decrementKey = state.isRtl ? "ArrowRight" : "ArrowLeft";

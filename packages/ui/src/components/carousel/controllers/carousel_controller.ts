@@ -3,6 +3,7 @@ import {
   CollectionController,
   GesturePhysicsController,
   NestedEventGuard,
+  isBrowserShortcut,
 } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
@@ -138,7 +139,11 @@ export class CarouselController extends BaseController<CarouselState, CarouselMo
       readonly onTactile?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (isEditableKeyTarget(event) || NestedEventGuard.isFromPanel(event)) {
+    if (
+      isBrowserShortcut(event) ||
+      isEditableKeyTarget(event) ||
+      NestedEventGuard.isFromPanel(event)
+    ) {
       return;
     }
     if (event.key === "ArrowRight") {

@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController, EdgeScrollController } from "../../../shared/index.js";
@@ -252,6 +252,9 @@ export class ScheduleEventBlockController extends BaseController<
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
+    if (isBrowserShortcut(keyEvent)) {
+      return;
+    }
     if (keyEvent.shiftKey === true && context.onResizeEvent !== undefined) {
       if (keyEvent.key === "ArrowDown") {
         keyEvent.preventDefault();

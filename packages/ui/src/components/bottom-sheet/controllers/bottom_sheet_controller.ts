@@ -1,4 +1,4 @@
-import { BaseController, GesturePhysicsController } from "@voloux/ui/core";
+import { BaseController, GesturePhysicsController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -160,6 +160,9 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
   }
 
   handleGrabKeyDown(event: BottomSheetKeyEvent, callbacks?: BottomSheetDragCallbacks): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const safeDetentIndex = this.getSafeDetentIndex();
     if (event.key === "ArrowUp") {
       event.preventDefault();

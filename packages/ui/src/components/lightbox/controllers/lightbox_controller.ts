@@ -1,4 +1,4 @@
-import { BaseController, createOpenChangeDetails } from "@voloux/ui/core";
+import { BaseController, createOpenChangeDetails, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { defaultLightboxMaxZoom } from "../constants/default_lightbox_max_zoom.js";
@@ -263,6 +263,9 @@ export class LightboxController extends BaseController<LightboxState, LightboxMo
     event: LightboxKeyEvent,
     callbacks?: { readonly onSelection: () => void; readonly onSnap: () => void },
   ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const keyPan = this.#resolveKeyPan(event);
     if (keyPan !== null) {
       event.preventDefault();

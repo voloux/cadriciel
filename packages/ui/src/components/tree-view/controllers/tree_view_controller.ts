@@ -1,4 +1,9 @@
-import { BaseController, TreeController, TypeaheadController } from "@voloux/ui/core";
+import {
+  BaseController,
+  TreeController,
+  TypeaheadController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -387,6 +392,11 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
         context.onMoveNode({ nodeId, targetId: meta.parentId, position: "after" });
         return;
       }
+      if (event.key.startsWith("Arrow")) {
+        // Where the node can move no further, the focus stays with it, and the browser on the page.
+        event.preventDefault();
+        return;
+      }
     }
 
     if (event.key === "*" && !isNodeDisabled) {
@@ -409,6 +419,9 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
       return;
     }
 
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     if (isTreeViewMoveKey(event.key)) {
       let mappedKey: TreeViewMoveKey = event.key;
       if (context.isRtl && event.key === "ArrowRight") {
@@ -459,12 +472,7 @@ export class TreeViewController extends BaseController<TreeViewState, TreeViewMo
       return;
     }
 
-    if (
-      event.key.length === 1 &&
-      event.altKey !== true &&
-      event.ctrlKey !== true &&
-      event.metaKey !== true
-    ) {
+    if (event.key.length === 1) {
       const visible = this.model.getState().visibleNodes;
       const entries = visible.map((entry) => ({
         id: entry.id,

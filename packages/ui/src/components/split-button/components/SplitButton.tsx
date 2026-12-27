@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { useMvcController, isBrowserShortcut } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { useHaptics, usePresence, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -212,7 +212,7 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
   const handleTriggerKeyDown = useCallback(
     (event: SplitButtonKeyEvent): void => {
-      if (controller.isBlocked()) {
+      if (controller.isBlocked() || isBrowserShortcut(event)) {
         return;
       }
       // Enter/Space are left to the pressable's own activation: handling them here as
@@ -246,6 +246,9 @@ export function SplitButton(props: SplitButtonProps): ReactElement {
 
   const handleItemKeyDown = useCallback(
     (event: SplitButtonKeyEvent, index: number): void => {
+      if (isBrowserShortcut(event)) {
+        return;
+      }
       if (event.key === "ArrowDown") {
         event.preventDefault();
         focusMenuItem("next", index);

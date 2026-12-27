@@ -4,6 +4,7 @@ import {
   ElectronBridgeController,
   NestedEventGuard,
   RovingFocusController,
+  isBrowserShortcut,
 } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -247,6 +248,9 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
   }
 
   handleKeyDown(event: ContextMenuKeyEvent, onSelectTactile?: () => void): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

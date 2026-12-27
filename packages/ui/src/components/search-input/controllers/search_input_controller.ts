@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { SearchInputModel } from "../models/search_input_model.js";
@@ -87,7 +87,7 @@ export class SearchInputController extends BaseController<SearchInputState, Sear
   ): void {
     const state = this.getState();
     // Enter/arrows during an IME composition pick a candidate; they are not a search.
-    if (state.disabled || event.isComposing === true) {
+    if (state.disabled || event.isComposing === true || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "ArrowDown") {

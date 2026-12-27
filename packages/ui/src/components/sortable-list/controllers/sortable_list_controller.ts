@@ -1,4 +1,4 @@
-import { BaseController, CollectionController } from "@voloux/ui/core";
+import { BaseController, CollectionController, isBrowserShortcut } from "@voloux/ui/core";
 
 import {
   applyDragStyle,
@@ -300,6 +300,9 @@ export class SortableListController extends BaseController<SortableListState, So
       event.preventDefault();
       event.stopPropagation();
       this.handleGlobalEscape(context.itemNodes, context.reducedMotion, context.onTactile);
+      return;
+    }
+    if (isBrowserShortcut(event)) {
       return;
     }
     let prevKey = "ArrowUp";

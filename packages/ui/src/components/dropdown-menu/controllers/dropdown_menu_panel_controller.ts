@@ -3,6 +3,7 @@ import {
   GesturePhysicsController,
   RovingFocusController,
   TypeaheadController,
+  isBrowserShortcut,
 } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -216,6 +217,9 @@ export class DropdownMenuPanelController extends BaseController<
   }
 
   handleKeyDown(event: DropdownMenuPanelKeyEvent): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -281,7 +285,7 @@ export class DropdownMenuPanelController extends BaseController<
       return;
     }
 
-    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (event.key.length === 1) {
       event.stopPropagation();
       let session = this.#typeaheadSession;
       if (

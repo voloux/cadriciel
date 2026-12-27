@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { BreadcrumbsModel } from "../models/breadcrumbs_model.js";
@@ -67,7 +67,7 @@ export class BreadcrumbsController extends BaseController<BreadcrumbsState, Brea
     },
   ): void {
     const state = this.model.getState();
-    if (!state.menuOpen) {
+    if (!state.menuOpen || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Escape") {

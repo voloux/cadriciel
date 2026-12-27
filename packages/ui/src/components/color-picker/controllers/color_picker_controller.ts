@@ -1,4 +1,4 @@
-import { BaseController, RovingFocusController } from "@voloux/ui/core";
+import { BaseController, RovingFocusController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 import { ColorSpaceController } from "@voloux/ui/tokens";
 
@@ -183,7 +183,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
 
   handlePlaneKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const { disabled, hsv } = this.model.getState();
-    if (disabled) {
+    if (disabled || isBrowserShortcut(event)) {
       return;
     }
     const step = event.shiftKey === true ? 0.01 : 0.04;
@@ -204,7 +204,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
 
   handleAlphaKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const currentPercent = Math.round(state.oklch.alpha * 100);
@@ -224,7 +224,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
 
   handleHueKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const stepSize = event.shiftKey === true ? 1 : 5;
@@ -243,7 +243,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
 
   handleLightnessKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const currentPercent = Math.round(state.oklch.l * 100);
@@ -263,7 +263,7 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
 
   handleChromaKeyDown(event: ColorChannelKeyEvent, onTactile?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     const currentScaled = Number((state.oklch.c * 100).toFixed(2));
@@ -355,7 +355,12 @@ export class ColorPickerController extends BaseController<ColorPickerState, Colo
     swatchCount: number,
     swatchNodes: readonly unknown[],
   ): void {
-    if (this.model.getState().disabled || swatchCount === 0 || !isSwatchRovingKey(event.key)) {
+    if (
+      this.model.getState().disabled ||
+      swatchCount === 0 ||
+      !isSwatchRovingKey(event.key) ||
+      isBrowserShortcut(event)
+    ) {
       return;
     }
     const roving = new RovingFocusController({

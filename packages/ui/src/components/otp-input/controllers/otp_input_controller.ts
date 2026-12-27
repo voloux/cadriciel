@@ -1,4 +1,9 @@
-import { BaseController, LocaleNumberParser, OtpController } from "@voloux/ui/core";
+import {
+  BaseController,
+  LocaleNumberParser,
+  OtpController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 
 import { OtpInputModel } from "../models/otp_input_model.js";
 import { focusOtpCell } from "../utils/focus_otp_cell.js";
@@ -81,7 +86,7 @@ export class OtpInputController extends BaseController<OtpInputState, OtpInputMo
     cellNodes?: ReadonlyMap<number, unknown>,
   ): void {
     const state = this.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Backspace") {

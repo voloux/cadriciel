@@ -175,7 +175,10 @@ export function Popover(props: PopoverProps): ReactElement {
   const handlePanelKeyDown = useCallback(
     (event: PopoverKeyEvent): void => {
       if (event.key === "Tab" && !isInline) {
-        controller.handlePanelTab(event, panelRef.current);
+        // With Ctrl, Tab leads to another tab of the browser.
+        if (event.ctrlKey !== true && event.metaKey !== true) {
+          controller.handlePanelTab(event, panelRef.current);
+        }
         return;
       }
       handleKeyDown(event);

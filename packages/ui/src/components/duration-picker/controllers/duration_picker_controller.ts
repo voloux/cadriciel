@@ -1,4 +1,4 @@
-import { LocaleNumberParser, TemporalController } from "@voloux/ui/core";
+import { LocaleNumberParser, TemporalController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { DurationPickerModel } from "../models/duration_picker_model.js";
@@ -92,7 +92,7 @@ export class DurationPickerController extends TemporalController<DurationPickerM
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (context.disabled) {
+    if (context.disabled || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {

@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 
-import { LocaleNumberParser, useMvcController } from "@voloux/ui/core";
+import { LocaleNumberParser, useMvcController, isBrowserShortcut } from "@voloux/ui/core";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
@@ -159,7 +159,7 @@ export function PinPad(props: PinPadProps): ReactElement {
 
   const handleRootKeyDown = useCallback(
     (event: { readonly key: string; readonly preventDefault: () => void }): void => {
-      if (isDisabled) {
+      if (isDisabled || isBrowserShortcut(event)) {
         return;
       }
       const digit = LocaleNumberParser.normalizeUnicodeDigits(event.key);

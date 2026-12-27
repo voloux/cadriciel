@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { CodeTokenizer, DomInteractionController } from "../../../shared/index.js";
 import { DiffViewerModel } from "../models/diff_viewer_model.js";
@@ -98,7 +98,7 @@ export class DiffViewerController extends BaseController<DiffViewerState, DiffVi
       readonly onActiveElementChange?: ((node: unknown) => void) | undefined;
     },
   ): void {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+    if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || isBrowserShortcut(event)) {
       return;
     }
     event.preventDefault();

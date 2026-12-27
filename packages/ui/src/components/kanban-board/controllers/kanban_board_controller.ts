@@ -1,4 +1,4 @@
-import { BaseController, CollectionController } from "@voloux/ui/core";
+import { BaseController, CollectionController, isBrowserShortcut } from "@voloux/ui/core";
 
 import {
   applyDragStyle,
@@ -515,13 +515,14 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
     if (delta === 0) {
       return;
     }
+    // Also at the edge of the board, where the browser would leave the page.
+    event.preventDefault();
+    event.stopPropagation();
     const columns = this.model.getColumns();
     const targetIndex = columnIndex + delta;
     if (targetIndex < 0 || targetIndex >= columns.length) {
       return;
     }
-    event.preventDefault();
-    event.stopPropagation();
     this.#pendingFocus = {
       kind: "column",
       id: columnId,
@@ -549,6 +550,9 @@ export class KanbanBoardController extends BaseController<KanbanBoardState, Kanb
       this.clearCardDragState(context.cardNodes, context.reducedMotion);
       context.onTactile?.("selection");
       this.model.setAnnouncement("Drag cancelled");
+      return;
+    }
+    if (isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "ArrowLeft") {

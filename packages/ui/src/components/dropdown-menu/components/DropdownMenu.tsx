@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { useMvcController, isBrowserShortcut } from "@voloux/ui/core";
 import { useHaptics, usePresence } from "@voloux/ui/motion";
 import { Box, MeasuredView, PortalPrimitive, useOutsidePress } from "@voloux/ui/primitives";
 import { useVolouxConfig, useVolouxContext, useVolouxTokens } from "@voloux/ui/surface";
@@ -199,6 +199,7 @@ export function DropdownMenu(props: DropdownMenuProps): ReactElement {
     (event: DropdownMenuTriggerKeyEvent): void => {
       if (
         hasPressedRef.current ||
+        isBrowserShortcut(event) ||
         ControlAttributesController.hasDisabledControl(containerRef.current)
       ) {
         return;

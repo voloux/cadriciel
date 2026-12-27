@@ -1,4 +1,4 @@
-import { BaseController, DisclosureController } from "@voloux/ui/core";
+import { BaseController, DisclosureController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { ComboboxModel } from "../models/combobox_model.js";
@@ -121,7 +121,7 @@ export class ComboboxController extends BaseController<ComboboxState, ComboboxMo
 
   handleKeyDown(event: ComboboxKeyEvent, onSelectionFeedback?: () => void): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "ArrowDown") {

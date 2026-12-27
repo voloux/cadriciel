@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController, isBrowserShortcut } from "@voloux/ui/core";
 import { useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, usePressMotion, useReducedMotion } from "@voloux/ui/motion";
 import { Box, Icon, PressablePrimitive, TextInputPrimitive } from "@voloux/ui/primitives";
@@ -308,7 +308,7 @@ export function NumberInput(props: NumberInputProps): ReactElement {
       readonly shiftKey: boolean;
       readonly preventDefault: () => void;
     }): void => {
-      if (isDisabled || isReadOnly) {
+      if (isDisabled || isReadOnly || isBrowserShortcut(event)) {
         return;
       }
       if (event.key === "ArrowUp") {

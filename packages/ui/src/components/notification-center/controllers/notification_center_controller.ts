@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { NotificationCenterModel } from "../models/notification_center_model.js";
@@ -86,7 +86,7 @@ export class NotificationCenterController extends BaseController<
       readonly onActiveTabElementChange?: ((node: unknown) => void) | undefined;
     },
   ): void {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+    if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || isBrowserShortcut(event)) {
       return;
     }
     event.preventDefault();

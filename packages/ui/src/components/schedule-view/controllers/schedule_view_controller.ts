@@ -1,4 +1,4 @@
-import { TemporalController } from "@voloux/ui/core";
+import { TemporalController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -173,7 +173,7 @@ export class ScheduleViewController extends TemporalController<ScheduleViewModel
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
+    if ((event.key !== "ArrowRight" && event.key !== "ArrowLeft") || isBrowserShortcut(event)) {
       return;
     }
     event.preventDefault();

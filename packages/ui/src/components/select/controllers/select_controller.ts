@@ -1,4 +1,4 @@
-import { BaseController, DisclosureController } from "@voloux/ui/core";
+import { BaseController, DisclosureController, isBrowserShortcut } from "@voloux/ui/core";
 
 import { DomInteractionController, OptionTypeaheadController } from "../../../shared/index.js";
 import { SelectModel } from "../models/select_model.js";
@@ -87,7 +87,7 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     },
   ): void {
     const state = this.model.getState();
-    if (state.disabled) {
+    if (state.disabled || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Tab") {
@@ -208,6 +208,9 @@ export class SelectController extends BaseController<SelectState, SelectModel> {
     triggerNode: unknown,
     onSelectionFeedback?: () => void,
   ): void {
+    if (isBrowserShortcut(event)) {
+      return;
+    }
     const state = this.model.getState();
     if (event.key === "Tab") {
       this.closeDropdown();

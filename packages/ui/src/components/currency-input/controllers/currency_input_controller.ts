@@ -1,4 +1,4 @@
-import { BaseController, CurrencyFormatter } from "@voloux/ui/core";
+import { BaseController, CurrencyFormatter, isBrowserShortcut } from "@voloux/ui/core";
 
 import { CurrencyInputModel } from "../models/currency_input_model.js";
 import { parseCurrencyToMinorUnits } from "../utils/parse_currency_to_minor_units.js";
@@ -168,7 +168,7 @@ export class CurrencyInputController extends BaseController<
     coarseMultiplier: number,
   ): "boundary" | "selection" | null {
     const state = this.getState();
-    if (state.disabled || state.readOnly) {
+    if (state.disabled || state.readOnly || isBrowserShortcut(event)) {
       return null;
     }
     if (

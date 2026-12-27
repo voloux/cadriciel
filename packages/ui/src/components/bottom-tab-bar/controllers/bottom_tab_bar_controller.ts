@@ -1,4 +1,9 @@
-import { BaseController, NodeBoundsReader, RovingFocusController } from "@voloux/ui/core";
+import {
+  BaseController,
+  NodeBoundsReader,
+  RovingFocusController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -199,7 +204,7 @@ export class BottomTabBarController extends BaseController<BottomTabBarState, Bo
     },
   ): void {
     this.#hasLongPressed = false;
-    if (!BottomTabBarController.#isHorizontalKey(event.key)) {
+    if (!BottomTabBarController.#isHorizontalKey(event.key) || isBrowserShortcut(event)) {
       return;
     }
     const items = this.model.getItems();

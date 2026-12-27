@@ -1,4 +1,9 @@
-import { BaseController, DisclosureController, RovingFocusController } from "@voloux/ui/core";
+import {
+  BaseController,
+  DisclosureController,
+  RovingFocusController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { AccordionModel } from "../models/accordion_model.js";
@@ -50,7 +55,7 @@ export class AccordionController extends BaseController<AccordionState, Accordio
     event: AccordionKeyEvent,
     headerNodes: readonly unknown[],
   ): number {
-    if (!isAccordionNavKey(event.key)) {
+    if (!isAccordionNavKey(event.key) || isBrowserShortcut(event)) {
       return currentIndex;
     }
     const roving = new RovingFocusController({

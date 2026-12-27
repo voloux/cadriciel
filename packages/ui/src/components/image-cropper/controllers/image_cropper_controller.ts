@@ -1,4 +1,4 @@
-import { BaseController } from "@voloux/ui/core";
+import { BaseController, isBrowserShortcut } from "@voloux/ui/core";
 import { DragOwnershipController } from "@voloux/ui/primitives";
 
 import { DomInteractionController } from "../../../shared/index.js";
@@ -318,7 +318,7 @@ export class ImageCropperController extends BaseController<ImageCropperState, Im
     onCropChange?: (crop: ImageCropValue) => void,
     onHaptic?: (event: HapticEvent) => void,
   ): void {
-    if (!resizingEnabled) {
+    if (!resizingEnabled || isBrowserShortcut(event)) {
       return;
     }
     const growHorizontal = corner === "nw" || corner === "sw" ? "ArrowLeft" : "ArrowRight";

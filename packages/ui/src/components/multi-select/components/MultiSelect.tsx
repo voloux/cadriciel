@@ -9,7 +9,12 @@ import {
   useState,
 } from "react";
 
-import { NestedEventGuard, isComposingKeyEvent, useMvcController } from "@voloux/ui/core";
+import {
+  NestedEventGuard,
+  isComposingKeyEvent,
+  useMvcController,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 import { formatMessage, useVolouxMessages } from "@voloux/ui/i18n";
 import { MotionView, useHaptics, usePresence, useReducedMotion } from "@voloux/ui/motion";
 import {
@@ -220,7 +225,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
 
   const handleKeyDown = useCallback(
     (event: MultiSelectKeyEvent): void => {
-      if (composingRef.current || isComposingKeyEvent(event)) {
+      if (composingRef.current || isComposingKeyEvent(event) || isBrowserShortcut(event)) {
         return;
       }
       if (event.key === "Backspace" && state.searchQuery.length === 0 && state.values.length > 0) {
@@ -293,7 +298,7 @@ export function MultiSelect(props: MultiSelectProps): ReactElement {
   const handleInnerKeyDown = useCallback(
     (event: MultiSelectKeyEvent): void => {
       // Enter and Space belong to the control that has the focus, such as the button of a chip.
-      if (event.key === "Enter" || event.key === " ") {
+      if (event.key === "Enter" || event.key === " " || isBrowserShortcut(event)) {
         return;
       }
       handleKeyDown(event);

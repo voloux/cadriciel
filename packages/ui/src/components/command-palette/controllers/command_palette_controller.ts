@@ -4,6 +4,7 @@ import {
   DisclosureController,
   isComposingKeyEvent,
   RovingFocusController,
+  isBrowserShortcut,
 } from "@voloux/ui/core";
 import { PlatformDetectorController } from "@voloux/ui/primitives";
 
@@ -226,7 +227,7 @@ export class CommandPaletteController extends BaseController<
       readonly onHaptic?: ((event: HapticEvent) => void) | undefined;
     },
   ): void {
-    if (isComposingKeyEvent(event)) {
+    if (isComposingKeyEvent(event) || isBrowserShortcut(event)) {
       return;
     }
     const state = this.model.getState();

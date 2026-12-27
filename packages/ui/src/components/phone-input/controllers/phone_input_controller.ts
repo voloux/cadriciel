@@ -1,4 +1,9 @@
-import { BaseController, isComposingKeyEvent, PhoneFormatter } from "@voloux/ui/core";
+import {
+  BaseController,
+  isComposingKeyEvent,
+  PhoneFormatter,
+  isBrowserShortcut,
+} from "@voloux/ui/core";
 
 import { DomInteractionController } from "../../../shared/index.js";
 import { PhoneInputModel } from "../models/phone_input_model.js";
@@ -125,7 +130,13 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     triggerNode: unknown,
   ): void {
     const state = this.getState();
-    if (state.disabled || state.readOnly || !state.pickerOpen || isComposingKeyEvent(event)) {
+    if (
+      state.disabled ||
+      state.readOnly ||
+      !state.pickerOpen ||
+      isComposingKeyEvent(event) ||
+      isBrowserShortcut(event)
+    ) {
       return;
     }
     if (event.key === "Escape") {
@@ -164,7 +175,7 @@ export class PhoneInputController extends BaseController<PhoneInputState, PhoneI
     selectedIndex = 0,
   ): void {
     const state = this.getState();
-    if (state.disabled || state.readOnly) {
+    if (state.disabled || state.readOnly || isBrowserShortcut(event)) {
       return;
     }
     if (event.key === "Escape" && state.pickerOpen) {
