@@ -299,6 +299,53 @@ await describe("ContextMenu", async () => {
     }
   });
 
+  await it("opens only the inner one of two menus with a long press", (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const opened: string[] = [];
+    const nested = (isInnerDisabled: boolean): ReactElement =>
+      createElement(
+        VolouxProvider,
+        null,
+        createElement(ContextMenu, {
+          items: ITEMS,
+          testId: "outer",
+          trigger: createElement(ContextMenu, {
+            disabled: isInnerDisabled,
+            items: ITEMS,
+            testId: "inner",
+            trigger: createElement("div", { "data-testid": "region" }, "Region"),
+            onOpenChange: () => {
+              opened.push("inner");
+            },
+          }),
+          onOpenChange: () => {
+            opened.push("outer");
+          },
+        }),
+      );
+    const longPress = (): void => {
+      send(getById("region"), "pointerdown", { ...REGION, pointerType: "touch" });
+      passTime(context, 600);
+      send(getById("region"), "pointerup", { ...REGION, pointerType: "touch" });
+      passTime(context, 20);
+    };
+    const tree = DomTestController.renderWeb(nested(false));
+    try {
+      longPress();
+      assert.deepEqual(opened.splice(0), ["inner"]);
+    } finally {
+      tree.unmount();
+    }
+
+    const treeWithDisabledMenu = DomTestController.renderWeb(nested(true));
+    try {
+      longPress();
+      assert.deepEqual(opened, ["outer"]);
+    } finally {
+      treeWithDisabledMenu.unmount();
+    }
+  });
+
   await it("selects the item that the right button is dragged to", (context) => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const log: string[] = [];

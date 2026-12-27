@@ -177,7 +177,9 @@ export function ContextMenu(props: ContextMenuProps): ReactElement {
   const { onPointerDown: startLongPress } = longPress.handlers;
   const handleTriggerPointerDown = useCallback(
     (event: BoxPointerEvent): void => {
-      controller.handlePressStart();
+      if (!controller.handlePressStart(event)) {
+        return;
+      }
       openingPress.begin({
         pointer: event,
         triggerNode: containerRef.current,

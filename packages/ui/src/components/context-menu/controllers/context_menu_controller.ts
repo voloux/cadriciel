@@ -20,6 +20,9 @@ import type { ContextMenuState } from "../types/context_menu_state.js";
 import type { ContextMenuSyncOptions } from "../types/context_menu_sync_options.js";
 
 export class ContextMenuController extends BaseController<ContextMenuState, ContextMenuModel> {
+  /** The presses that a menu has taken, so that a menu around its area leaves them alone. */
+  static readonly #takenPresses = new WeakSet<object>();
+
   readonly #bridge: ElectronBridgeController;
   readonly #itemRefs = new Map<number, unknown>();
   #items: readonly ContextMenuItem[] = [];
@@ -224,8 +227,18 @@ export class ContextMenuController extends BaseController<ContextMenuState, Cont
     DomInteractionController.restoreFocus(this.#restoreFocusNode);
   }
 
-  handlePressStart(): void {
-    this.#press = "started";
+  /** Returns whether the press belongs to this menu, and not to one inside of its area. */
+  handlePressStart(event?: object): boolean {
+    const nativeEvent: unknown =
+      event === undefined ? undefined : Reflect.get(event, "nativeEvent");
+    const press = typeof nativeEvent === "object" && nativeEvent !== null ? nativeEvent : event;
+    const isOwn =
+      !this.#disabled && (press === undefined || !ContextMenuController.#takenPresses.has(press));
+    if (isOwn && press !== undefined) {
+      ContextMenuController.#takenPresses.add(press);
+    }
+    this.#press = isOwn ? "started" : "none";
+    return isOwn;
   }
 
   handlePressDrag(): void {
