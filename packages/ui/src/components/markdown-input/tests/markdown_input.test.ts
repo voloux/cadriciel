@@ -153,6 +153,28 @@ await describe("MarkdownInput", async () => {
     }
   });
 
+  await it("shows text that is bold and italic in the preview", () => {
+    const html = DomTestController.renderSsr(
+      createElement(
+        VolouxProvider,
+        { config: { preset: "flat" } },
+        createElement(MarkdownInput, {
+          defaultMode: "preview",
+          defaultValue: "***one* two** `*three*` 2 * 3 * 4",
+        }),
+      ),
+    );
+    const text = html
+      .replaceAll(/<(?!\/?(?:strong|em|code)\b)[^>]*>/gu, "")
+      .replaceAll(/ [a-z]+="[^"]*"/gu, "");
+    assert.ok(
+      text.includes(
+        "<strong><em>one</em></strong><strong> two</strong> <code>*three*</code> 2 * 3 * 4",
+      ),
+      text,
+    );
+  });
+
   await it("wraps selections and manages modes via MarkdownInputModel and MarkdownInputController", () => {
     const model = new MarkdownInputModel("hello world", "write", false, false);
     const controller = new MarkdownInputController(model);

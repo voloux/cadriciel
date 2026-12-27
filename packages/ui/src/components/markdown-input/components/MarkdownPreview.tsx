@@ -10,7 +10,7 @@ import {
 import { parseMarkdownBlocks } from "../utils/parse_markdown_blocks.js";
 import { parseMarkdownInline } from "../utils/parse_markdown_inline.js";
 
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import type { MarkdownPreviewProps } from "../types/markdown_preview_props.js";
 
@@ -82,32 +82,12 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
 
         const segments = parseMarkdownInline(block.text);
         const inlineChildren = segments.map((segment) => {
-          if (segment.kind === "bold") {
-            return (
-              <TextPrimitive
-                as="strong"
-                key={segment.id}
-                style={{
-                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.bold),
-                }}
-              >
-                {segment.text}
-              </TextPrimitive>
-            );
-          }
-          if (segment.kind === "italic") {
-            return (
-              <TextPrimitive as="em" key={segment.id} style={{ fontStyle: "italic" }}>
-                {segment.text}
-              </TextPrimitive>
-            );
-          }
-          if (segment.kind === "code") {
-            return (
+          let content: ReactNode = segment.text;
+          if (segment.isCode) {
+            content = (
               <TextPrimitive
                 as="code"
                 dir="ltr"
-                key={segment.id}
                 style={{
                   fontFamily: config.typography.fontFamily.mono.join(", "),
                   paddingInline: 4,
@@ -115,13 +95,32 @@ export function MarkdownPreview(props: MarkdownPreviewProps): ReactElement {
                   backgroundColor: TonalFillResolver.resolve(schemeTokens),
                 }}
               >
-                {segment.text}
+                {content}
+              </TextPrimitive>
+            );
+          }
+          if (segment.isItalic) {
+            content = (
+              <TextPrimitive as="em" style={{ fontStyle: "italic" }}>
+                {content}
+              </TextPrimitive>
+            );
+          }
+          if (segment.isBold) {
+            content = (
+              <TextPrimitive
+                as="strong"
+                style={{
+                  fontWeight: FontWeightStyleResolver.resolve(config.typography.weights.bold),
+                }}
+              >
+                {content}
               </TextPrimitive>
             );
           }
           return (
             <TextPrimitive as="span" key={segment.id}>
-              {segment.text}
+              {content}
             </TextPrimitive>
           );
         });
