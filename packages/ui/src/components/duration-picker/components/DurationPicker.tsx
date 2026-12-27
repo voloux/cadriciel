@@ -15,7 +15,7 @@ import { TonalFillResolver } from "@voloux/ui/tokens";
 import { useFocusVisibleModality } from "../../../hooks/use-focus-visible-modality/index.js";
 import { useScrubDrag } from "../../../hooks/use-scrub-drag/index.js";
 import { useTactileFeedback } from "../../../hooks/use-tactile-feedback/index.js";
-import { BorderStyleResolver, PillRadiusResolver } from "../../../shared/index.js";
+import { BorderStyleResolver, PillRadiusResolver, getUniqueKeys } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { formatTimeSegment } from "../../time-picker/index.js";
 import { defaultDurationPresets } from "../constants/default_duration_presets.js";
@@ -52,6 +52,7 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
   const emphasis = config.defaults.input.emphasis;
   const tone = props.tone ?? "brand";
   const presets = props.presets ?? defaultDurationPresets;
+  const presetKeys = getUniqueKeys(presets.map((preset) => preset.label));
 
   const segmentRefs = useRef<Partial<Record<DurationSegment, unknown>>>({});
 
@@ -542,13 +543,13 @@ export function DurationPicker(props: DurationPickerProps): ReactElement {
           }}
           testId={prefix !== undefined ? `${prefix}presets` : undefined}
         >
-          {presets.map((preset) => {
+          {presets.map((preset, index) => {
             const isSelected = state.totalSeconds === preset.seconds;
             return (
               <DurationPresetButton
                 disabled={isDisabled}
                 isSelected={isSelected}
-                key={preset.label}
+                key={presetKeys[index]}
                 label={preset.label}
                 onPress={() => {
                   controller.commitSeconds(preset.seconds, actionContextRef.current);

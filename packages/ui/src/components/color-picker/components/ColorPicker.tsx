@@ -28,6 +28,7 @@ import {
   InputSurfaceStyleResolver,
   NoJitterLabel,
   SurfaceEffectsResolver,
+  getUniqueKeys,
 } from "../../../shared/index.js";
 import { FormFieldContext, useFormFieldChange, useFormFieldValue } from "../../form-field/index.js";
 import { defaultColorSwatches } from "../constants/default_color_swatches.js";
@@ -70,6 +71,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
   // An empty form field hands over an empty text.
   const value = isControlled ? (toHexColor(props.value) ?? initialHex) : undefined;
   const swatches = props.swatches ?? defaultColorSwatches;
+  const swatchKeys = getUniqueKeys(swatches);
   const contrastBackground = toHexColor(props.contrastBackground ?? "") ?? schemeTokens.canvas;
   const swatchRefs = useRef<unknown[]>([]);
   const hexInputRef = useRef<unknown>(null);
@@ -937,7 +939,7 @@ export function ColorPicker(props: ColorPickerProps): ReactElement {
                   ariaLabel={`Select color ${swatchHex}`}
                   ariaPressed={isSelected}
                   disabled={isDisabled}
-                  key={swatchHex}
+                  key={swatchKeys[swatchIdx]}
                   onBlur={() => {
                     controller.handleSwatchBlur(swatchIdx);
                   }}

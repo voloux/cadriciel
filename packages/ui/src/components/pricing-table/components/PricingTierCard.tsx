@@ -2,7 +2,7 @@ import { useAnimatedNumber } from "@voloux/ui/motion";
 import { Box, Icon, TextPrimitive } from "@voloux/ui/primitives";
 import { SurfaceFrame, useColorScheme, useVolouxConfig, useVolouxTokens } from "@voloux/ui/surface";
 
-import { ComponentTokenOverrideResolver } from "../../../shared/index.js";
+import { ComponentTokenOverrideResolver, getUniqueKeys } from "../../../shared/index.js";
 import { Button } from "../../button/index.js";
 import { PricingTierCardController } from "../controllers/pricing_tier_card_controller.js";
 import { PricingTierCardStyleResolver } from "../styles/pricing_tier_card_style_resolver.js";
@@ -26,6 +26,9 @@ export function PricingTierCard(props: PricingTierCardProps): ReactElement {
   const { exactFormattedPrice, formattedPrice, isMorphingPrice } =
     PricingTierCardController.formatDisplayPrices(activePrice, animatedPrice, currency, locale);
   const periodSuffix = PricingTierCardController.resolvePeriodSuffix(activeCycle);
+  const featureKeys = getUniqueKeys(
+    tier.features.map((feature) => (typeof feature === "string" ? feature : feature.label)),
+  );
 
   const styles = PricingTierCardStyleResolver.instance.resolve({
     config,
@@ -88,12 +91,12 @@ export function PricingTierCard(props: PricingTierCardProps): ReactElement {
         <Box ariaHidden style={styles.dividerStyle} />
 
         <Box as="ul" style={styles.featuresListStyle}>
-          {tier.features.map((feature) => {
+          {tier.features.map((feature, index) => {
             const label = typeof feature === "string" ? feature : feature.label;
             const included = typeof feature === "string" ? true : feature.included !== false;
 
             return (
-              <Box key={label} as="li" style={styles.featureRowStyle}>
+              <Box key={featureKeys[index]} as="li" style={styles.featureRowStyle}>
                 <Icon
                   color={styles.resolveFeatureIconColor(included)}
                   name={included ? "check-lg" : "dash-lg"}
