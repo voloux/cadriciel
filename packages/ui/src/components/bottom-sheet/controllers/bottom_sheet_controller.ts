@@ -98,6 +98,12 @@ export class BottomSheetController extends BaseController<BottomSheetState, Bott
     this.#onOpenChange = options.onOpenChange;
     this.#onDetentChange = options.onDetentChange;
     this.model.syncOpenAndDetents(options.open, this.#detents.length);
+    if (!options.open && this.#dragStart !== null) {
+      // The sheet was closed in the middle of a drag. The release may not reach it anymore.
+      this.stopPendingDragWatch();
+      this.#dragStart = null;
+      this.#didDrag = false;
+    }
   }
 
   setContentScrollNode(node: unknown): void {
