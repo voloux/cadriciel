@@ -288,6 +288,38 @@ await describe("ImageCropper", async () => {
     }
   });
 
+  await it("zooms with two quick clicks on the picture, not with those on a corner", () => {
+    const zooms: number[] = [];
+    const view = DomTestController.renderWeb(
+      createElement(
+        VolouxProvider,
+        { config: { interaction: { gestures: { pinchZoom: false } } } },
+        createElement(ImageCropper, {
+          src: "https://example.com/corner.jpg",
+          alt: "Corner",
+          onCropChange: ({ zoom }: ImageCropValue) => {
+            zooms.push(zoom);
+          },
+          testId: "corner",
+        }),
+      ),
+    );
+    const clickTwice = (testId: string): readonly number[] => {
+      for (let click = 0; click < 2; click += 1) {
+        act(() => {
+          view.getByTestId(testId).click();
+        });
+      }
+      return zooms.splice(0);
+    };
+    try {
+      assert.deepEqual(clickTwice("corner-handle-nw"), []);
+      assert.deepEqual(clickTwice("corner-viewport"), [2]);
+    } finally {
+      view.unmount();
+    }
+  });
+
   await it("reports the pinched zoom with the pan that follows it in the same gesture step", () => {
     const changes: ImageCropValue[] = [];
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 
-import { useMvcController } from "@voloux/ui/core";
+import { NestedEventGuard, useMvcController } from "@voloux/ui/core";
 import { useReducedMotion } from "@voloux/ui/motion";
 import {
   Box,
@@ -191,7 +191,10 @@ export function ImageCropper(props: ImageCropperProps): ReactElement {
               controller.setViewportFocused(false);
             }}
             onClick={(event) => {
-              viewportDoubleTap.handleTap(event);
+              // A double click on a corner resets the frame.
+              if (!NestedEventGuard.isFromControl(event)) {
+                viewportDoubleTap.handleTap(event);
+              }
             }}
             onFocus={(event) => {
               controller.handleViewportFocus(event, shouldShowFocusRing());
