@@ -58,5 +58,5 @@ _Source: `packages/ui/src/surface/components/surface-frame/types/surface_frame_p
 ## Responsibilities
 
 - **Architecture and state:** Separates state in `SurfaceFrameModel` and behavior in `SurfaceFrameController` under unidirectional `MVC` layer rules.
-- **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.hover`, `config.motion`, `config.motion.durationScale`, `config.motion.reducedMotion`, `config.surface.elevation` from the active `VolouxProvider` context.
+- **Configuration integration:** Reads `config.interaction.focusRing`, `config.interaction.hover`, `config.layout.scrollbar`, `config.motion`, `config.motion.durationScale`, `config.motion.reducedMotion`, `config.surface.elevation` from the active `VolouxProvider` context.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -11,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { RichTextBlockFactory, RichTextListNumbering, WebStyleNormalizer } from "@voloux/ui/core";
+import { VolouxContext } from "@voloux/ui/surface";
 
 import { RichTextBlockElementCacheController } from "../controllers/rich_text_block_element_cache_controller.js";
 import { RichTextDomInputController } from "../controllers/rich_text_dom_input_controller.web.js";
@@ -44,6 +46,7 @@ export function RichTextInputPrimitive(props: RichTextInputPrimitiveProps): Reac
     autoFocus,
   } = props;
 
+  const scrollbar = useContext(VolouxContext)?.config.layout.scrollbar;
   const subscribe = useCallback(
     (listener: () => void): (() => void) => controller.subscribe(listener),
     [controller],
@@ -189,6 +192,7 @@ export function RichTextInputPrimitive(props: RichTextInputPrimitiveProps): Reac
         contentEditable={editable}
         data-testid={props.testId}
         data-vx-rich-text-root=""
+        data-vx-scrollbar={scrollbar}
         id={props.id}
         onBlur={onBlur}
         onFocus={onFocus}

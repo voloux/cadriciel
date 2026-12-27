@@ -66,4 +66,5 @@ _Source: `packages/ui/src/primitives/components/rich-text-input-primitive/types/
 - **Architecture and state:** Separates behavior in `RichTextDomInputController`, `RichTextDomSelectionController`, `RichTextInputPrimitiveController` and style resolution in `RichTextInputStyleResolver` under unidirectional `MVC` layer rules.
 - **Accessibility and keyboard support:** Automatically exposes `role="checkbox"`, `role="separator"`, `role="textbox"`.
 - **Text size on iPhones:** Keeps the sizes of the theme, without the zoom of Safari into fields with less than `16px` of text.
+- **Configuration integration:** Reads `config.layout.scrollbar` from the active `VolouxProvider` context for text that scrolls.
 - **Cross-platform delivery:** Ships dedicated platform implementations for Electron, React Native, React Web selected through package export conditions.

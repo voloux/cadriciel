@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useContext, useEffect, useRef } from "react";
 
 import { NativeScrollStyleResolver } from "@voloux/ui/core";
+import { VolouxContext } from "@voloux/ui/surface";
 
 import { DragOwnershipController } from "../../../controllers/drag_ownership_controller.js";
 import { SlotPrimitive } from "../../slot-primitive/components/SlotPrimitive.web.js";
@@ -15,6 +16,7 @@ import type { BoxProps } from "../types/box_props.js";
 export function Box(props: BoxProps): ReactElement {
   const { ref, holdsTouch, onLostPointerCapture, onWheel, swipeDirections } = props;
   const { onPointerCancel, onPointerDown, onPointerLeave, onPointerMove, onPointerUp } = props;
+  const scrollbar = useContext(VolouxContext)?.config.layout.scrollbar;
   const nodeRef = useRef<HTMLElement | null>(null);
   const assignRef = useCallback(
     (node: HTMLElement | null): void => {
@@ -148,6 +150,7 @@ export function Box(props: BoxProps): ReactElement {
     "data-vx-scroll-column": NativeScrollStyleResolver.isScrollingColumn(props.style ?? {})
       ? "true"
       : undefined,
+    "data-vx-scrollbar": isScroller ? scrollbar : undefined,
     dir: props.dir,
     id: props.id,
     inert: props.inert === true ? true : undefined,

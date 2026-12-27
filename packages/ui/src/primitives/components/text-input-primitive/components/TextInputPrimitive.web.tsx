@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
+
+import { VolouxContext } from "@voloux/ui/surface";
 
 import { TextInputPrimitiveController } from "../controllers/text_input_primitive_controller.js";
 import { useTextEdit } from "../hooks/use_text_edit.js";
@@ -66,6 +68,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     onSubmit,
   } = props;
 
+  const scrollbar = useContext(VolouxContext)?.config.layout.scrollbar;
   const nodeRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const selectionAtFocusRef = useRef<TextSelectionSnapshot | null>(null);
   const hasFittedHeightRef = useRef(false);
@@ -239,6 +242,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       <textarea
         {...(dataAttributes ?? {})}
         data-vx-autogrow={growsWithText ? "true" : undefined}
+        data-vx-scrollbar={scrollbar}
         aria-activedescendant={ariaActiveDescendant}
         aria-controls={ariaControls}
         aria-describedby={ariaDescribedBy}

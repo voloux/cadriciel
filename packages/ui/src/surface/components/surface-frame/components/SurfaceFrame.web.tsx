@@ -245,9 +245,8 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
   );
 
   const Tag = props.as ?? "div";
-  const isFocusable =
-    props.tabIndex !== undefined ||
-    NativeScrollStyleResolver.resolveAxis(props.style ?? {}) !== undefined;
+  const isScroller = NativeScrollStyleResolver.resolveAxis(props.style ?? {}) !== undefined;
+  const isFocusable = props.tabIndex !== undefined || isScroller;
   const hasOverlays = noiseStyle !== null || spotlightStyle !== null || sheenStyle !== null;
 
   return (
@@ -267,6 +266,7 @@ export function SurfaceFrame(props: SurfaceFrameProps): ReactElement {
       data-vx-scroll-column={
         NativeScrollStyleResolver.isScrollingColumn(props.style ?? {}) ? "true" : undefined
       }
+      data-vx-scrollbar={isScroller ? config.layout.scrollbar : undefined}
       data-vx-state={state}
       data-vx-surface={tier}
       id={props.id}

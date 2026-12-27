@@ -8,7 +8,7 @@ import {
   useMvcController,
   useNativeScrollArea,
 } from "@voloux/ui/core";
-import { ContentLayout, useSurfaceVariables } from "@voloux/ui/surface";
+import { ContentLayout, useSurfaceVariables, VolouxContext } from "@voloux/ui/surface";
 
 import { NativeStyleNormalizerController } from "../../../controllers/native_style_normalizer_controller.js";
 import { ScrollViewPrimitiveController } from "../controllers/scroll_view_primitive_controller.js";
@@ -39,6 +39,7 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
     children,
   } = props;
 
+  const themeScrollbar = useContext(VolouxContext)?.config.layout.scrollbar;
   const [, controller] = useMvcController(() => new ScrollViewPrimitiveController());
 
   const isWide = minContentWidth !== undefined;
@@ -144,7 +145,7 @@ export function ScrollViewPrimitive(props: ScrollViewPrimitiveProps): ReactEleme
   const contentLayoutStyle = useMemo(() => ({ flexGrow: 1, ...contentStyle }), [contentStyle]);
 
   const showIndicator = ScrollViewPrimitiveController.shouldShowNativeIndicator(
-    scrollbar,
+    ScrollViewPrimitiveController.resolveScrollbar(showScrollIndicator, scrollbar, themeScrollbar),
     showScrollIndicator,
   );
 

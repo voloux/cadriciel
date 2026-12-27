@@ -94,7 +94,10 @@ export function ContentLayout(props: ContentLayoutProps): ReactElement {
           <NativeScrollArea
             axis={scrollAxis}
             contentStyle={scrollContentStyle}
-            showsIndicator={NativeScrollStyleResolver.showsIndicator(style ?? {})}
+            showsIndicator={
+              context?.config.layout.scrollbar !== "hidden" &&
+              NativeScrollStyleResolver.showsIndicator(style ?? {})
+            }
             style={NativeScrollStyleResolver.resolveGrowth(flow.hugsHeight)}
           >
             {layout}

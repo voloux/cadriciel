@@ -184,6 +184,10 @@ export class RuntimeCssView extends BaseView<void, string> {
     "  background-color: var(--vx-border-strong);",
     "  border-radius: 9999px;",
     "}",
+    // Browsers pass these colors on to every area inside.
+    '[data-vx-scrollbar="overlay-thin"] [data-vx-scrollbar="native"] {',
+    "  scrollbar-color: auto;",
+    "}",
     '[data-vx-scrollbar="hidden"] {',
     "  scrollbar-width: none;",
     "  -ms-overflow-style: none;",
