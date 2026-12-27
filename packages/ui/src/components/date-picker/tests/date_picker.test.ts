@@ -156,6 +156,26 @@ await describe("DatePicker", async () => {
     }
   });
 
+  await it("tells assistive technology that the text field opens a dialog", () => {
+    const tree = DomTestController.renderWeb(
+      createElement(VolouxProvider, null, createElement(DatePicker, { testId: "date" })),
+    );
+    try {
+      const field = tree.getByTestId("date-input");
+      const read = (): ReadonlyArray<string | null> =>
+        ["role", "aria-haspopup", "aria-expanded"].map((name) => field.getAttribute(name));
+      assert.deepEqual(read(), ["combobox", "dialog", "false"]);
+      assert.equal(field.getAttribute("aria-controls"), null, "nothing is there yet");
+
+      DomTestController.dispatchKey(field, "ArrowDown");
+      assert.deepEqual(read(), ["combobox", "dialog", "true"]);
+      const panel = document.getElementById(field.getAttribute("aria-controls") ?? "");
+      assert.equal(panel?.getAttribute("role"), "dialog");
+    } finally {
+      tree.unmount();
+    }
+  });
+
   await it("selects quick-select preset chips inside the calendar popover", () => {
     const changes: Array<string | null> = [];
     const tree = DomTestController.renderWeb(

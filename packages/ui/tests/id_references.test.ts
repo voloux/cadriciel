@@ -10,6 +10,7 @@ import {
   ChatComposer,
   Combobox,
   CommandPalette,
+  DatePicker,
   DropdownMenu,
   MultiSelect,
   PhoneInput,
@@ -73,6 +74,11 @@ const EXAMPLES: Readonly<Record<string, Example>> = {
     element: createElement(CommandPalette, { defaultOpen: true, items: CITIES }),
     presses: [],
     references: ["aria-activedescendant"],
+  },
+  DatePicker: {
+    element: createElement(DatePicker, { ariaLabel: "Start", testId: "date" }),
+    presses: ["date-input: ArrowDown"],
+    references: [],
   },
   DropdownMenu: {
     element: createElement(DropdownMenu, {

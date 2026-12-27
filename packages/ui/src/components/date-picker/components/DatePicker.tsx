@@ -237,6 +237,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             ariaDescribedBy={formField?.describedBy}
             ariaErrorMessage={isInvalid ? formField.errorId : undefined}
             ariaExpanded={state.open}
+            ariaHasPopup="dialog"
             ariaInvalid={isInvalid ? true : undefined}
             ariaLabel={props.ariaLabel ?? (formField?.labelId !== undefined ? undefined : "Date")}
             ariaRequired={formField?.required === true ? true : undefined}
@@ -262,6 +263,7 @@ export function DatePicker(props: DatePickerProps): ReactElement {
             placeholder={props.placeholder ?? "YYYY-MM-DD"}
             readOnly={isReadOnly}
             ref={inputRef}
+            role="combobox"
             style={{
               flex: 1,
               // The field decides on the width, not the input's own size.

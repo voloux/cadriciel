@@ -52,6 +52,7 @@ export function Example() {
 | `ariaControls`         | `string`                                                                           | `undefined` | Identifier of the element controlled by this trigger                           |
 | `ariaActiveDescendant` | `string`                                                                           | `undefined` | Configures aria active descendant behavior                                     |
 | `ariaExpanded`         | `boolean`                                                                          | `undefined` | Expanded state announced for disclosure triggers                               |
+| `ariaHasPopup`         | `boolean \| "menu" \| "listbox" \| "tree" \| "grid" \| "dialog"`                   | `undefined` | Popup type announced for a text field that opens one                           |
 | `testId`               | `string`                                                                           | `undefined` | Stable `data-testid` selector for automated tests                              |
 | `style`                | `PrimitiveStyle`                                                                   | `undefined` | Inline style overrides merged onto the root element                            |
 | `onChangeText`         | `((value: string) => void)`                                                        | `undefined` | Callback invoked on change text                                                |

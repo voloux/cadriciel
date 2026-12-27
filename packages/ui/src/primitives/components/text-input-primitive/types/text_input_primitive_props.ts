@@ -60,6 +60,7 @@ export interface TextInputPrimitiveProps {
   readonly ariaControls?: string | undefined;
   readonly ariaActiveDescendant?: string | undefined;
   readonly ariaExpanded?: boolean | undefined;
+  readonly ariaHasPopup?: boolean | "menu" | "listbox" | "tree" | "grid" | "dialog" | undefined;
   readonly testId?: string | undefined;
   readonly style?: PrimitiveStyle | undefined;
   readonly onChangeText?: ((value: string) => void) | undefined;

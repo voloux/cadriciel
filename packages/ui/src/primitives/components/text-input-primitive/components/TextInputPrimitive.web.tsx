@@ -55,6 +55,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
     ariaControls,
     ariaActiveDescendant,
     ariaExpanded,
+    ariaHasPopup,
     testId,
     style,
     onChangeText,
@@ -248,6 +249,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
         aria-describedby={ariaDescribedBy}
         aria-errormessage={ariaErrorMessage}
         aria-expanded={ariaExpanded}
+        aria-haspopup={ariaHasPopup}
         aria-invalid={ariaInvalid}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
@@ -293,6 +295,7 @@ export function TextInputPrimitive(props: TextInputPrimitiveProps): ReactElement
       aria-describedby={ariaDescribedBy}
       aria-errormessage={ariaErrorMessage}
       aria-expanded={ariaExpanded}
+      aria-haspopup={ariaHasPopup}
       aria-invalid={ariaInvalid}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
